@@ -29,13 +29,13 @@ A instalação declara os comandos de terminal do projeto. O backend de build é
 
 ## Primeiro projeto
 
-Crie uma pasta para seu projeto e instale nela as quatro fases demonstrativas:
+Inicialize a estrutura local e instale nela as quatro fases demonstrativas:
 
 ```bash
-neural-link-game examples --project-dir ./meu-projeto
+neural-link-game init --project-dir ./meu-projeto --examples
 ```
 
-O comando não sobrescreve fases de exemplo que já existam. As fases ficam em `meu-projeto/phases/`.
+O comando cria as pastas de fases, experimentos, checkpoints, conhecimento, templates e prefabs, além dos metadados locais do projeto. Ele preserva metadados existentes e não sobrescreve fases de exemplo. Para criar somente a estrutura, remova `--examples`. O comando `neural-link-game examples --project-dir ./meu-projeto` também pode ser usado depois para adicionar as fases.
 
 Abra o editor:
 
@@ -78,6 +78,8 @@ A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de grav
 | Comando | Finalidade |
 |---|---|
 | `neural-link-game --version` | Exibe a versão instalada |
+| `neural-link-game init` | Inicializa a estrutura de um projeto |
+| `neural-link-game init --examples` | Inicializa o projeto e instala exemplos |
 | `neural-link-game editor` | Abre o editor visual |
 | `neural-link-game lab` | Abre o painel de experimentos |
 | `neural-link-game examples` | Instala fases demonstrativas |
