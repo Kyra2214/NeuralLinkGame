@@ -40,6 +40,7 @@ class EpisodeResult:
     experience: dict[str, Any]
     initial_state: dict[str, Any]
     final_state: dict[str, Any]
+    network_traces: tuple[dict[str, Any], ...] = ()
 
 
 class EpisodeRunner:
@@ -297,7 +298,16 @@ class EpisodeRunner:
         """Consulta memória validada e episódica antes de recorrer ao cérebro."""
         if self.agent.brain is None:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
-        neural_action = self.agent.brain.decide(observation)
+        if hasattr(self.agent.brain, "forward_with_trace"):
+            trace = self.agent.brain.forward_with_trace(observation)
+            self.recorder.record_network_trace(
+                tick=self.world.tick + 1,
+                individual_id=self.agent_id,
+                trace=trace,
+            )
+            neural_action = trace.outputs
+        else:
+            neural_action = self.agent.brain.decide(observation)
         self.last_memory_decision = None
         self._last_decision_context_id = None
         context_id = self.resolve_memory_context(observation)
@@ -574,6 +584,7 @@ class EpisodeRunner:
                 generation=self.generation,
                 score=self.score_tracker.score,
             ).to_dict(),
+            network_traces=tuple(data.get("network_traces", ())),
         )
 
     def _finish(self) -> None:
