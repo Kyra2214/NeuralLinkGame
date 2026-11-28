@@ -75,6 +75,8 @@ class ObjectiveGraph:
                 raise ValueError("precondition_mode deve ser all ou any.")
             if objective.postcondition_mode not in {"all", "any"}:
                 raise ValueError("postcondition_mode deve ser all ou any.")
+            if len(objective.prerequisites) != len(set(objective.prerequisites)):
+                raise ValueError(f"Pré-requisitos duplicados no objetivo {objective.objective_id}.")
             missing = set(objective.prerequisites) - known
             if missing:
                 raise ValueError(f"Pré-requisitos inexistentes: {sorted(missing)}.")
@@ -84,6 +86,8 @@ class ObjectiveGraph:
         for group in self.groups:
             if group.mode not in {"all", "any"}:
                 raise ValueError("Modo de grupo deve ser all ou any.")
+            if len(group.objective_ids) != len(set(group.objective_ids)):
+                raise ValueError("Grupo contém IDs de objetivo duplicados.")
             if not group.objective_ids:
                 raise ValueError("Grupo de objetivos não pode ser vazio.")
             if set(group.objective_ids) - known:
