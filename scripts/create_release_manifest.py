@@ -98,6 +98,26 @@ def create_release_manifest(root: Path, dist_dir: Path) -> dict:
             "Release incompleta; faltam " + ", ".join(missing) + ". Nenhum manifesto foi criado."
         )
 
+    try:
+        sbom = json.loads((dist / "SBOM.spdx.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("SBOM.spdx.json inválido ou ilegível.") from exc
+    if not isinstance(sbom, dict) or sbom.get("spdxVersion") != "SPDX-2.3":
+        raise ValueError("O SBOM de release deve usar SPDX-2.3.")
+    sbom_packages = sbom.get("packages")
+    if not isinstance(sbom_packages, list):
+        raise ValueError("O SBOM não contém uma lista de pacotes válida.")
+    sbom_ids = {
+        item.get("SPDXID") for item in sbom_packages if isinstance(item, dict)
+    }
+    if "SPDXRef-OperatingSystem" not in sbom_ids:
+        raise ValueError("O SBOM de release precisa incluir o inventário de plataforma.")
+    if not any(
+        isinstance(identifier, str) and identifier.startswith("SPDXRef-InstalledEnvironment")
+        for identifier in sbom_ids
+    ):
+        raise ValueError("O SBOM de release precisa incluir o ambiente Python instalado.")
+
     manifest = {
         "kind": "neural-link-game-release",
         "schema_version": 1,
