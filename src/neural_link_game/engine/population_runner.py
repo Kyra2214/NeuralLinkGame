@@ -44,7 +44,14 @@ class PopulationRunner:
 
     def step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
         active = self.population.active_members
-        if self.cooperative_codecs:
+        shared_boards = {
+            id(member.episode.shared_objective_board): member.episode.shared_objective_board
+            for member in self.population.members
+            if member.episode.shared_objective_board is not None
+        }
+        if len(shared_boards) > 1:
+            raise ValueError("População contém quadros compartilhados diferentes.")
+        if self.cooperative_codecs or shared_boards:
             # Todas as observações são capturadas antes de publicar mensagens do tick.
             # Isso impede que a ordem de iteração/thread altere quem recebe informação.
             return self._step_cooperative(active)
@@ -161,6 +168,19 @@ class PopulationRunner:
             if codec is not None and outputs is not None:
                 codec.publish_outputs(outputs, tick=member.episode.world.tick + 1)
 
+        boards = {
+            id(member.episode.shared_objective_board): member.episode.shared_objective_board
+            for member in active
+            if member.episode.shared_objective_board is not None
+        }
+        board = next(iter(boards.values())) if boards else None
+        active_ticks = {member.episode.world.tick for member, *_ in staged}
+        if len(active_ticks) > 1:
+            raise RuntimeError("Episódios cooperativos estão em ticks diferentes.")
+        next_tick = (next(iter(active_ticks)) + 1) if active_ticks else 0
+        if board is not None:
+            board.begin_tick(next_tick)
+
         results = []
         for member, action, _codec, _outputs in staged:
             episode = member.episode
@@ -172,6 +192,8 @@ class PopulationRunner:
                 "tick": episode.world.tick,
                 "score": episode.score_tracker.score,
             })
+        if board is not None:
+            board.end_tick(next_tick)
         return tuple(results)
 
     @staticmethod

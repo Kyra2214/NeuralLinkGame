@@ -182,6 +182,8 @@ class SharedObjectiveBoard:
         self.objectives = identifiers
         self._claims: dict[str, ObjectiveClaim] = {}
         self._completed: set[str] = set()
+        self._pending_completed: set[str] = set()
+        self._active_tick: int | None = None
         self._lock = RLock()
 
     def claim(self, objective_id: str, owner_id: str, *, tick: int, lease_ticks: int = 1) -> bool:
@@ -197,16 +199,47 @@ class SharedObjectiveBoard:
             self._claims[objective_id] = ObjectiveClaim(objective_id, owner_id, tick + lease_ticks)
             return True
 
+    def begin_tick(self, tick: int) -> None:
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick deve ser inteiro não negativo.")
+        with self._lock:
+            if self._active_tick is not None:
+                raise RuntimeError("Já existe uma transação de tick ativa.")
+            self._active_tick = tick
+            self._pending_completed.clear()
+
+    def end_tick(self, tick: int) -> tuple[str, ...]:
+        with self._lock:
+            if self._active_tick != tick:
+                raise RuntimeError("Tick finalizado difere da transação ativa.")
+            completed = tuple(sorted(self._pending_completed))
+            self._completed.update(self._pending_completed)
+            for objective_id in self._pending_completed:
+                self._claims.pop(objective_id, None)
+            self._pending_completed.clear()
+            self._active_tick = None
+            return completed
+
+    def abort_tick(self, tick: int) -> None:
+        with self._lock:
+            if self._active_tick != tick:
+                raise RuntimeError("Tick abortado difere da transação ativa.")
+            self._pending_completed.clear()
+            self._active_tick = None
+
     def complete(self, objective_id: str, owner_id: str, *, tick: int) -> bool:
         self._validate(objective_id, owner_id, tick)
         with self._lock:
-            if objective_id in self._completed:
+            if objective_id in self._completed or objective_id in self._pending_completed:
                 return False
             current = self._claims.get(objective_id)
             if current is not None and current.expires_tick >= tick and current.owner_id != owner_id:
                 return False
-            self._completed.add(objective_id)
-            self._claims.pop(objective_id, None)
+            if self._active_tick == tick:
+                self._pending_completed.add(objective_id)
+            else:
+                self._completed.add(objective_id)
+                self._claims.pop(objective_id, None)
             return True
 
     def release_owner(self, owner_id: str) -> int:
@@ -221,6 +254,8 @@ class SharedObjectiveBoard:
         with self._lock:
             self._claims.clear()
             self._completed.clear()
+            self._pending_completed.clear()
+            self._active_tick = None
 
     def is_completed(self, objective_id: str) -> bool:
         with self._lock:
@@ -254,6 +289,8 @@ class SharedObjectiveBoard:
                     for item in sorted(self._claims.values(), key=lambda value: value.objective_id)
                 ],
                 "completed": sorted(self._completed),
+                "pending_completed": sorted(self._pending_completed),
+                "active_tick": self._active_tick,
             }
 
     @classmethod
@@ -276,6 +313,16 @@ class SharedObjectiveBoard:
             claims[claim.objective_id] = claim
         board._claims = claims
         board._completed = completed
+        pending = set(data.get("pending_completed", []))
+        if not pending.issubset(board.objectives) or pending.intersection(completed):
+            raise ValueError("Snapshot contém conclusões pendentes inválidas.")
+        board._pending_completed = pending
+        active_tick = data.get("active_tick")
+        if active_tick is not None and (
+            isinstance(active_tick, bool) or not isinstance(active_tick, int) or active_tick < 0
+        ):
+            raise ValueError("active_tick inválido no snapshot.")
+        board._active_tick = active_tick
         return board
 
     def _validate(self, objective_id: str, owner_id: str, tick: int) -> None:
