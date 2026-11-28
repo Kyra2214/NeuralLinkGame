@@ -113,6 +113,7 @@ class TkPhaseEditor:
         ttk.Button(toolbar, text="Sensores do agente", command=self._edit_agent_sensors).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Testar fase", command=self._test_phase).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Ajuda", command=self._show_help).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Laboratório", command=self._open_lab).pack(side="left", padx=2)
 
         left = ttk.Frame(self.root, padding=6)
         left.grid(row=1, column=0, sticky="ns")
@@ -341,6 +342,13 @@ class TkPhaseEditor:
         self.status_var.set(
             f"Desenho de {entity_type}: clique no início e depois no fim."
         )
+
+    def _open_lab(self) -> None:
+        try:
+            from neural_link_game.lab.tk_dashboard import TkExperimentDashboard
+            TkExperimentDashboard(self.repository.root, parent=self.root)
+        except Exception as exc:
+            self.messagebox.showerror("Laboratório", str(exc), parent=self.root)
 
     def _show_help(self) -> None:
         from pathlib import Path
