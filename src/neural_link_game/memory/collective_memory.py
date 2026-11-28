@@ -402,7 +402,7 @@ class CollectiveMemory:
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         with self._connection() as connection:
             rows = connection.execute(
-                f"SELECT * FROM discoveries{where} ORDER BY first_seen_at, record_id LIMIT ?",
+                f"SELECT * FROM discoveries{where} ORDER BY last_seen_at DESC, record_id LIMIT ?",
                 (*parameters, limit),
             ).fetchall()
             results: list[dict[str, Any]] = []
