@@ -8,7 +8,9 @@ from uuid import uuid4
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.editor.elements import ElementCatalog
 from neural_link_game.editor.model import PhaseEditorModel
+from neural_link_game.editor.validation import PhaseValidator
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.rendering.camera import Camera2D
 from neural_link_game.editor.renderer import TkPhaseRenderer
@@ -34,6 +36,8 @@ class TkPhaseEditor:
         self.simpledialog = simpledialog
         self.repository = repository
         self.model = model or PhaseEditorModel()
+        self.catalog = ElementCatalog()
+        self.validator = PhaseValidator(self.catalog)
         self.mode = "select"
         self._drag_origin: Vector2 | None = None
         self._preview_delta = Vector2()
@@ -71,7 +75,7 @@ class TkPhaseEditor:
         ttk.Combobox(
             toolbar,
             textvariable=self.entity_type_var,
-            values=("circle", "wall", "obstacle", "goal", "danger", "key", "door", "teleporter", "path"),
+            values=tuple(item.entity_type for item in self.catalog.list()),
             width=12,
             state="readonly",
         ).pack(side="left", padx=2)
@@ -83,12 +87,20 @@ class TkPhaseEditor:
         ttk.Button(toolbar, text="Novo", command=self._new_phase).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Abrir", command=self._open_phase).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Salvar", command=self._save_phase).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Validar", command=self._validate_phase).pack(side="left", padx=2)
 
         left = ttk.Frame(self.root, padding=6)
         left.grid(row=1, column=0, sticky="ns")
         ttk.Label(left, text="Elementos").pack(anchor="w")
-        for item in ("circle", "wall", "obstacle", "goal", "danger", "key", "door", "teleporter", "path"):
-            ttk.Button(left, text=item.title(), command=lambda value=item: self._choose_and_place(value)).pack(fill="x", pady=2)
+        for definition in self.catalog.list():
+            item_frame = ttk.Frame(left)
+            item_frame.pack(fill="x", pady=1)
+            tk.Label(item_frame, text="  ", background=definition.preview_color, width=2).pack(side="left", padx=(0, 4))
+            ttk.Button(
+                item_frame,
+                text=definition.label,
+                command=lambda value=definition.entity_type: self._choose_and_place(value),
+            ).pack(side="left", fill="x", expand=True)
         ttk.Separator(left).pack(fill="x", pady=8)
         ttk.Label(left, text="Camadas").pack(anchor="w")
         self.layers_list = tk.Listbox(left, height=9, exportselection=False)
@@ -97,6 +109,8 @@ class TkPhaseEditor:
         ttk.Button(left, text="Adicionar camada", command=self._add_layer).pack(fill="x", pady=2)
         ttk.Button(left, text="Mostrar/ocultar", command=self._toggle_layer_visibility).pack(fill="x", pady=2)
         ttk.Button(left, text="Bloquear/desbloquear", command=self._toggle_layer_lock).pack(fill="x", pady=2)
+        ttk.Button(left, text="Agrupar seleção", command=self._group).pack(fill="x", pady=2)
+        ttk.Button(left, text="Desagrupar", command=self._ungroup).pack(fill="x", pady=2)
 
         center = ttk.Frame(self.root)
         center.grid(row=1, column=1, sticky="nsew")
@@ -163,7 +177,11 @@ class TkPhaseEditor:
             self._drag_origin = None
         else:
             self.selected_cell = None
-            self.model.select(entity_id, additive=additive)
+            selected_entity = next(item for item in self.model.phase.entities if item.entity_id == entity_id)
+            if selected_entity.group_id and not additive:
+                self.model.select_group(selected_entity.group_id)
+            else:
+                self.model.select(entity_id, additive=additive)
             self._drag_origin = world_point
             self._preview_delta = Vector2()
         self._refresh_properties()
@@ -235,16 +253,12 @@ class TkPhaseEditor:
 
     def _place_at(self, position: Vector2) -> None:
         entity_type = self.entity_type_var.get()
-        properties = {"color": "#3978c5"}
-        if entity_type in {"wall", "obstacle", "door", "platform"}:
-            properties.update({"shape": "rect", "width": 1.0, "height": 1.0, "color": "#697586"})
-        elif entity_type == "goal":
-            properties.update({"radius": 0.6, "color": "#3a9d72"})
-        elif entity_type == "danger":
-            properties.update({"radius": 0.6, "color": "#b94a48"})
         try:
+            definition = self.catalog.get(entity_type)
+            properties = definition.default_properties()
+            properties.update({"shape": definition.shape, "color": definition.preview_color})
             self.model.place_entity(entity_type, position, properties=properties)
-            self.status_var.set(f"Elemento {entity_type} criado.")
+            self.status_var.set(f"Elemento {definition.label} criado.")
         except (ValueError, KeyError) as exc:
             self.status_var.set(str(exc))
         self._refresh_properties()
@@ -292,6 +306,29 @@ class TkPhaseEditor:
         self.model.duplicate_selected()
         self._refresh_properties()
         self._render()
+
+    def _group(self) -> None:
+        group_id = self.model.group_selected()
+        self.status_var.set("Grupo criado." if group_id else "Selecione pelo menos dois elementos editáveis.")
+        self._render()
+
+    def _ungroup(self) -> None:
+        self.model.ungroup_selected()
+        self.status_var.set("Elementos desagrupados.")
+        self._render()
+
+    def _validate_phase(self) -> None:
+        result = self.validator.validate(self.model.phase)
+        lines = [
+            f"{issue.severity.value.upper()}: {issue.message}"
+            for issue in result.issues
+        ]
+        if not lines:
+            self.status_var.set("Fase válida.")
+            self.messagebox.showinfo("Validação", "Nenhum problema encontrado.", parent=self.root)
+        else:
+            self.status_var.set(f"Validação: {len(result.errors)} erro(s), {len(result.issues) - len(result.errors)} aviso(s).")
+            self.messagebox.showwarning("Validação da fase", "\n".join(lines), parent=self.root)
 
     def _undo(self) -> None:
         if self.model.undo():
