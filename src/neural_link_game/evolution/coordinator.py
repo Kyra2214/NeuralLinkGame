@@ -10,7 +10,9 @@ from neural_link_game.cooperation.team import SharedObjectiveBoard, TeamCommunic
 from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.evolution.topology import EvolvableTopologyMutator, TopologyMutationConfig
 from neural_link_game.memory.collective_memory import CollectiveMemory
-from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
+from neural_link_game.memory.decision import (
+    EpisodicReplayPolicy, MemoryReplayPolicy, MemoryRetentionPolicy,
+)
 from neural_link_game.evolution.breeding import PopulationBreeder
 from neural_link_game.evolution.evaluation import (
     PopulationEvaluation,
@@ -59,6 +61,7 @@ class EvolutionCoordinator:
         memory_replay_enabled: bool = True,
         memory_replay_maximum_state_distance: float = 0.0,
         memory_context_resolver: Callable[..., str | None] | None = None,
+        memory_retention_policy: MemoryRetentionPolicy | None = None,
         experiment_repository: ExperimentRepository | None = None,
         experiment_id: str | None = None,
         recovery_journal: RunRecoveryJournal | None = None,
@@ -115,6 +118,11 @@ class EvolutionCoordinator:
             else None
         )
         self.memory_context_resolver = memory_context_resolver
+        if memory_retention_policy is not None and not isinstance(
+            memory_retention_policy, MemoryRetentionPolicy
+        ):
+            raise TypeError("memory_retention_policy deve ser MemoryRetentionPolicy.")
+        self.memory_retention_policy = memory_retention_policy
         self.episode_memory = episode_memory_repository
         self.stagnation = StagnationTracker(patience=stagnation_patience)
         self.history = EvolutionHistory()
@@ -323,6 +331,7 @@ class EvolutionCoordinator:
                 self.memory_decision_policy if self.collective_memory is not None else None
             )
             member.episode.memory_context_resolver = self.memory_context_resolver
+            member.episode.memory_retention_policy = self.memory_retention_policy
             if self.episode_memory is not None:
                 member.episode.episode_memory_repository = self.episode_memory
                 member.episode.episodic_replay_policy = (
