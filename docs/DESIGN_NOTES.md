@@ -161,3 +161,8 @@ Os mapas de referência e o `EpisodeRunner` permitem executar episódios headles
 ## Sensores e observação
 
 O indivíduo recebe uma suite de sensores com dimensões fixas e descriptors. A suite padrão do círculo produz 26 valores e não entrega rota; fornece apenas estado próprio, raios, contato, proximidade e vetor relativo da chegada dentro do alcance. Detalhes em `docs/SENSORS.md`.
+
+
+## Cérebro neural inicial
+
+A primeira rede é MLP feedforward autoral em Python padrão, com entradas dimensionadas pela SensorSuite, camadas 16/12, duas saídas tanh e inicialização Xavier. O aprendizado escolhido é evolução populacional dos pesos; mutação/cruzamento serão implementados na Fase 14. ADR-007 documenta a decisão.
