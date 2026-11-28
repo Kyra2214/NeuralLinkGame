@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.evolution.breeding import PopulationBreeder
 from neural_link_game.evolution.evaluation import (
     PopulationEvaluation,
@@ -83,6 +84,9 @@ class EvolutionCoordinator:
             self.checkpoints.save(
                 identifier,
                 next_population,
+                evaluation=evaluation,
+                selection=selection_result,
+                diversity=diversity,
                 genealogy=self.genealogy,
                 stagnation=stagnation_state,
                 history=self.history,
@@ -99,7 +103,7 @@ class EvolutionCoordinator:
             execution_summary=execution_summary,
         )
 
-    def restore_checkpoint(self, checkpoint_id: str, phase) -> Population:
+    def restore_checkpoint(self, checkpoint_id: str, phase: PhaseDocument) -> Population:
         if self.checkpoints is None:
             raise RuntimeError("Nenhum repositório de checkpoints foi configurado.")
         population, document = self.checkpoints.load(checkpoint_id, phase)
