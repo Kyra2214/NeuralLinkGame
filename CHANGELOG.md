@@ -23,7 +23,7 @@
 - Corrigida a localização dos metadados `classifiers` no `pyproject.toml`, movendo-os de `project.urls` para `project.classifiers`.
 - Corrigida documentação do README que ainda dizia não haver licença, embora `LICENSE` MIT já estivesse presente.
 - Pacotes portáteis aceitam arquivos externos selecionados explicitamente via API/CLI, mapeados para `knowledge/external/`; caminhos inseguros e colisões são rejeitados. Cobertura adicionada, ainda não executada.
-- SBOM SPDX agora pode inventariar as distribuições Python presentes no ambiente virtual isolado de release, incluindo versões, PURLs e expressões/licenças disponíveis.
+- SBOM SPDX agora pode inventariar as distribuições Python presentes no ambiente virtual isolado de release, incluindo versões, PURLs e expressões/licenças disponíveis, e registrar inventário detectável de SO/arquitetura/SQLite/Tcl-Tk/bibliotecas nativas via `--include-platform`, sem inventar licenças desconhecidas.
 - Adicionado `BinaryArtifactVerifier` e comandos `binary-manifest` / `verify-binaries` para inventário e verificação SHA-256 somente leitura de arquivos binários selecionados; sem reparo ou exclusão automática.
 - ResearchMatrixRunner agora calcula diferenças pareadas por seed, intervalo bootstrap percentil de 95% e teste bilateral de permutação por inversão de sinais (exato até 16 pares e Monte Carlo acima disso); amostras insuficientes são explicitadas e não há correção para múltiplas comparações. Nenhum experimento foi executado.
 - Adicionada `MemoryRetentionPolicy`, integrada ao EpisodeRunner/EvolutionCoordinator e configurável por variante de pesquisa; filtra replay por idade de geração, confiança e limite por contexto sem apagar registros persistidos.
