@@ -428,7 +428,7 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 - [~] Criar variações determinísticas da geometria de obstáculos e elementos do mapa.
 - [~] Introduzir variações de corredor por reposicionamento determinístico de obstáculos.
 - [~] Gerar layouts inéditos de avaliação por reorganização determinística de obstáculos, preservando corredor direto livre.
-- [ ] Definir progressão gradual de dificuldade.
+- [~] Implementar scheduler de progressão gradual por taxa de sucesso em janela, com avanço/regressão configuráveis e estado serializável.
 - [ ] Reintroduzir fases antigas após novos aprendizados.
 - [ ] Medir retenção de habilidades.
 - [ ] Medir transferência de conhecimento entre fases.
