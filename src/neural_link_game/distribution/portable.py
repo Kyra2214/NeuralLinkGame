@@ -470,7 +470,10 @@ class PortableBundleManager:
     @staticmethod
     def _destination(root: Path, archive_name: str) -> Path:
         parts = PurePosixPath(archive_name).parts
-        destination = root.joinpath(*parts).resolve()
+        candidate = root.joinpath(*parts)
+        if any(parent.is_symlink() for parent in (candidate, *candidate.parents)):
+            raise PortableBundleError(f"Destino contém link simbólico: {archive_name}")
+        destination = candidate.resolve()
         if root != destination and root not in destination.parents:
             raise PortableBundleError(f"Destino escapa do projeto: {archive_name}")
         return destination
