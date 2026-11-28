@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased] - 2026-11-28
+
+### Fase 23: distribuição e ecossistema
+- Adicionado CLI unificado para editor, laboratório, instalação de exemplos e pacotes portáteis.
+- Registrados entry points instaláveis no `pyproject.toml`.
+- Adicionado instalador idempotente de quatro mapas de referência.
+- Adicionado `PortableBundleManager` com manifesto versionado, hashes SHA-256, limites de tamanho, validação de caminhos e importação sem sobrescrita.
+- Adicionada cobertura automatizada para round-trip, conflitos, traversal e integridade de checksum; testes ainda não executados.
+- Adicionados guia do usuário, guia técnico de extensões e política de distribuição/compatibilidade.
+- Definida licença MIT para o código original do projeto.
+- Atualizados README e roadmap para refletir o estado da Fase 23.
+
+# Changelog
+
 Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronológica inversa.
 
 ## 2026-11-28
