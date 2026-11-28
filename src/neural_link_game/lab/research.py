@@ -69,6 +69,7 @@ class ResearchVariant:
                 raise ValueError("role_assignments incompatível com role_vocabulary.")
         elif self.role_assignments:
             raise ValueError("role_assignments exige role_vocabulary.")
+        MemoryReplayPolicy(self.memory_replay_maximum_state_distance)
         MemoryRetentionPolicy(
             max_age_generations=self.memory_max_age_generations,
             max_records_per_context=self.memory_max_records_per_context,
