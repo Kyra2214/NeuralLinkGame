@@ -90,6 +90,7 @@ Pendências Fase 15:
 - `51ff558`, `e5eaaa1`: README e changelog.
 - `5bab1cf`, `654ab66`, `5effc5a`: consulta contextual validada pelos episódios.
 - `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consulta à memória episódica e documentação das duas consultas.
+- `db0025b`, `c5fc1fb`, `366d463`: registro explícito da limitação de recompensa em validações tardias.
 - `0aaddd3`: histórico de validação e evidência conflitante.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
 - `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
