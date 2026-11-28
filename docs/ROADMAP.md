@@ -10,27 +10,39 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 - [x] Registrar a progressão inicial de desafios.
 - [x] Registrar a pontuação proposta.
 - [x] Registrar a diretriz de implementação autoral.
+- [x] Definir o princípio de indivíduo modular, com corpo, colisor, sensores, ações e cérebro independentes.
+- [x] Definir o círculo como primeiro corpo e a origem local (0, 0), com colisor circular ao redor.
+- [x] Definir o editor visual de fases como parte central do projeto.
 - [ ] Definir formalmente uma descoberta válida.
 - [ ] Definir o ciclo de vida de uma experiência e de uma descoberta.
 - [ ] Definir como e quando o conhecimento coletivo será compartilhado.
 - [ ] Aprovar a arquitetura neural inicial.
 - [ ] Aprovar o método inicial de aprendizado e evolução.
+- [ ] Especificar o formato dos arquivos de fase e os componentes configuráveis.
+- [ ] Especificar o modelo de objetivos, condições e eventos das entidades.
 
 **Saída:** especificação técnica suficientemente clara para iniciar o primeiro protótipo.
 
-## Fase 1: ambiente de jogo mínimo
+## Fase 1: ambiente de jogo mínimo e base do editor
 
 - [ ] Criar estrutura inicial do projeto Python.
 - [ ] Implementar mundo bidimensional e sistema de coordenadas.
-- [ ] Implementar bola, movimento e limites do cenário.
+- [ ] Implementar composição de entidades por componentes.
+- [ ] Implementar Transform com origem local e posição no mundo.
+- [ ] Implementar o círculo como primeiro corpo.
+- [ ] Implementar colisor circular separado da representação visual.
 - [ ] Implementar percurso e linha de chegada.
 - [ ] Implementar colisões e condições de término.
 - [ ] Implementar observações do ambiente e ações disponíveis.
 - [ ] Implementar execução determinística com semente configurável.
 - [ ] Criar visualização simples.
 - [ ] Registrar eventos de cada episódio.
+- [ ] Criar a base visual do editor em grade.
+- [ ] Permitir posicionar, selecionar, mover e girar elementos do cenário.
+- [ ] Permitir configurar propriedades básicas dos elementos.
+- [ ] Salvar e carregar fases em formato próprio documentado.
 
-**Saída:** ambiente jogável por um controlador simples, ainda sem exigir inteligência neural.
+**Saída:** ambiente mínimo executável e primeira versão funcional do fluxo de criação e edição de fases.
 
 ## Fase 2: cérebro neural autoral
 
@@ -46,7 +58,7 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 
 ## Fase 3: agente e aprendizado individual
 
-- [ ] Conectar o agente ao ambiente.
+- [ ] Conectar o agente ao ambiente por interfaces de observação e ação.
 - [ ] Implementar ciclo observar, decidir, agir e receber consequência.
 - [ ] Registrar experiências.
 - [ ] Implementar a pontuação inicial.
@@ -83,7 +95,20 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 
 **Saída:** conhecimento coletivo sobrevive a gerações e pode ser reutilizado.
 
-## Fase 6: variação de mapas e generalização
+## Fase 6: editor de fases e entidades configuráveis
+
+- [ ] Expandir a paleta de elementos: caminhos, paredes, obstáculos e armadilhas.
+- [ ] Implementar portas, chaves, teletransportadores e pontos de início/chegada.
+- [ ] Implementar entidades com propriedades e objetivos próprios.
+- [ ] Permitir configurar comportamentos simples de inimigos.
+- [ ] Implementar condições de abertura, ativação e conclusão.
+- [ ] Permitir combinar condições em objetivos compostos.
+- [ ] Validar referências e dependências entre elementos da fase.
+- [ ] Criar pré-visualização e teste de fase diretamente no editor.
+
+**Saída:** o usuário consegue construir desafios variados sem modificar o código do motor ou do cérebro.
+
+## Fase 7: variação de mapas e generalização
 
 - [ ] Variar a posição da chegada.
 - [ ] Gerar percursos diferentes com regras conhecidas.
@@ -94,7 +119,7 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 
 **Saída:** agentes demonstram habilidades que não dependem de uma única configuração.
 
-## Fase 7: obstáculos e perigos
+## Fase 8: obstáculos e perigos
 
 - [ ] Introduzir armadilhas.
 - [ ] Introduzir obstáculos estáticos e móveis.
@@ -105,7 +130,7 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 
 **Saída:** agentes navegam em ambientes com riscos e rotas alternativas.
 
-## Fase 8: entidades e interação com o mundo
+## Fase 9: entidades e interação com o mundo
 
 - [ ] Introduzir inimigos e comportamento observável.
 - [ ] Implementar ações de combate adequadas ao ambiente.
@@ -116,7 +141,7 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 
 **Saída:** agentes interagem com entidades e objetos, não apenas navegam.
 
-## Fase 9: enigmas e planejamento de longo prazo
+## Fase 10: enigmas e planejamento de longo prazo
 
 - [ ] Introduzir enigmas simples.
 - [ ] Introduzir combinações de pistas e mecanismos.
@@ -127,7 +152,7 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 
 **Saída:** agentes resolvem tarefas compostas que exigem planejamento e memória.
 
-## Fase 10: laboratório e observabilidade avançada
+## Fase 11: laboratório e observabilidade avançada
 
 - [ ] Criar painel de população e gerações.
 - [ ] Visualizar trajetórias e decisões.
@@ -139,8 +164,9 @@ Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documenta
 
 **Saída:** experimentos podem ser acompanhados, comparados e reproduzidos.
 
-## Fase 11: expansão
+## Fase 12: expansão
 
+- [ ] Avaliar novos formatos de corpo e conjuntos de capacidades.
 - [ ] Avaliar novas famílias de ambientes.
 - [ ] Avaliar evolução de topologia neural.
 - [ ] Avaliar cooperação entre agentes.
