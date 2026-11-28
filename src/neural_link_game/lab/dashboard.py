@@ -86,6 +86,7 @@ class ExperimentDashboard:
     def discovery_origins(self, experiment_id: str) -> tuple[dict[str, Any], ...]:
         manifest = self.repository.read_manifest(experiment_id)
         origins: dict[str, list[dict[str, Any]]] = {}
+        collective_records: dict[str, dict[str, Any]] = {}
         for generation in manifest.get("generations", []):
             document = self.repository.read_generation(experiment_id, generation)
             for member in document["individuals"]:
@@ -101,9 +102,35 @@ class ExperimentDashboard:
                         "context_id": payload.get("context_id"),
                         "metadata": payload.get("metadata", {}),
                     })
+            snapshot = document.get("knowledge_snapshot")
+            if snapshot:
+                import json
+                from pathlib import Path
+                path = self.repository.root / experiment_id / snapshot
+                knowledge = json.loads(path.read_text(encoding="utf-8"))
+                for record in knowledge.get("discoveries", []):
+                    discovery_id = str(record.get("discovery_id", "unknown"))
+                    collective_records[discovery_id] = {
+                        "record_id": record.get("record_id"),
+                        "status": record.get("status"),
+                        "confidence": record.get("confidence"),
+                        "phase_id": record.get("phase_id"),
+                        "phase_revision": record.get("phase_revision"),
+                        "context_id": record.get("context_id"),
+                        "observation_count": record.get("observation_count"),
+                        "payload": record.get("payload", {}),
+                        "evidence": record.get("evidence", []),
+                        "validation_history": record.get("validation_history", []),
+                        "reward_claim": record.get("reward_claim"),
+                    }
+        discovery_ids = sorted(set(origins) | set(collective_records))
         return tuple({
             "discovery_id": discovery_id,
-            "occurrences": tuple(items),
-            "first_generation": min(item["generation"] for item in items),
-            "occurrence_count": len(items),
-        } for discovery_id, items in sorted(origins.items()))
+            "occurrences": tuple(origins.get(discovery_id, [])),
+            "collective_memory": collective_records.get(discovery_id),
+            "first_generation": min(
+                (item["generation"] for item in origins.get(discovery_id, [])),
+                default=None,
+            ),
+            "occurrence_count": len(origins.get(discovery_id, [])),
+        } for discovery_id in discovery_ids)
