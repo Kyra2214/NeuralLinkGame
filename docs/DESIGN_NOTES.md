@@ -184,4 +184,4 @@ A memória episódica preserva transições e registros completos por indivíduo
 
 ## Memória contextual
 
-A separação entre memória episódica individual e memória coletiva contextual, os critérios mínimos de evidência, a deduplicação por fase/revisão/contexto e o compartilhamento imediato de fatos validados estão registrados em [ADR-009](decisions/ADR-009-contextual-memory.md). A recompensa retroativa para validações tardias e a integração da recuperação ao fluxo neural continuam pendentes.
+A separação entre memória episódica individual e memória coletiva contextual, os critérios mínimos de evidência, a deduplicação por fase/revisão/contexto e o compartilhamento imediato de fatos validados estão registrados em [ADR-009](decisions/ADR-009-contextual-memory.md). O replay coletivo exato já está integrado; generalização para estados próximos, uso automático da memória episódica e recompensa retroativa para validações tardias continuam pendentes.
