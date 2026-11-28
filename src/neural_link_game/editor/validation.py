@@ -6,7 +6,7 @@ from math import isfinite
 from typing import Any
 
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
-from neural_link_game.editor.elements import ElementCatalog, ElementDefinition, PropertySpec
+from neural_link_game.editor.elements import ElementCatalog, ElementDefinition
 
 
 class IssueSeverity(str, Enum):
@@ -122,15 +122,34 @@ class PhaseValidator:
                         entity.entity_id,
                     )
                 )
-            if spec.value_type == "array" and spec.key == "route" and len(value) < 2:
-                issues.append(
-                    PhaseValidationIssue(
-                        "route.too_short",
-                        IssueSeverity.ERROR,
-                        "A rota do obstáculo móvel precisa de pelo menos dois pontos.",
-                        entity.entity_id,
+            if spec.value_type == "array" and spec.key == "route":
+                if len(value) < 2:
+                    issues.append(
+                        PhaseValidationIssue(
+                            "route.too_short",
+                            IssueSeverity.ERROR,
+                            "A rota do obstáculo móvel precisa de pelo menos dois pontos.",
+                            entity.entity_id,
+                        )
                     )
-                )
+                for index, point in enumerate(value):
+                    if (
+                        not isinstance(point, dict)
+                        or not isinstance(point.get("x"), (int, float))
+                        or isinstance(point.get("x"), bool)
+                        or not isinstance(point.get("y"), (int, float))
+                        or isinstance(point.get("y"), bool)
+                        or not isfinite(point.get("x"))
+                        or not isfinite(point.get("y"))
+                    ):
+                        issues.append(
+                            PhaseValidationIssue(
+                                "route.invalid_point",
+                                IssueSeverity.ERROR,
+                                f"Ponto {index} da rota precisa conter coordenadas x/y finitas.",
+                                entity.entity_id,
+                            )
+                        )
         return issues
 
     def _validate_references(
@@ -141,7 +160,7 @@ class PhaseValidator:
         issues: list[PhaseValidationIssue] = []
         if entity.entity_type == "teleporter":
             target_id = entity.properties.get("target_entity_id")
-            target = by_id.get(target_id)
+            target = by_id.get(target_id) if isinstance(target_id, str) else None
             if target is None or target.entity_type != "teleporter" or target.entity_id == entity.entity_id:
                 issues.append(
                     PhaseValidationIssue(
