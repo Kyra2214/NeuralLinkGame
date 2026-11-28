@@ -138,6 +138,57 @@ class EpisodeMemoryRepository:
                 ),
             )
 
+    def apply_discovery_reward(
+        self,
+        *,
+        episode_id: str,
+        record_id: str,
+        delta: int,
+        tick: int,
+    ) -> bool:
+        """Aplica ajuste tardio idempotente ao score episódico persistido."""
+        if not episode_id or not record_id:
+            raise ValueError("episode_id e record_id são obrigatórios.")
+        if isinstance(delta, bool) or not isinstance(delta, int) or delta <= 0:
+            raise ValueError("delta deve ser inteiro positivo.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick deve ser inteiro não negativo.")
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT score, record_json FROM individual_episodes WHERE episode_id = ?",
+                (episode_id,),
+            ).fetchone()
+            if row is None:
+                return False
+            document = json.loads(row["record_json"])
+            if not isinstance(document, dict):
+                raise ValueError("Registro episódico serializado inválido.")
+            adjustments = document.setdefault("score_adjustments", [])
+            if not isinstance(adjustments, list):
+                raise ValueError("score_adjustments deve ser uma lista.")
+            if any(
+                isinstance(item, dict) and item.get("record_id") == record_id
+                for item in adjustments
+            ):
+                return True
+            adjustment = {
+                "record_id": record_id,
+                "delta": delta,
+                "tick": tick,
+                "reason": "late_discovery_validation",
+            }
+            adjustments.append(adjustment)
+            connection.execute(
+                """
+                UPDATE individual_episodes
+                SET score = ?, record_json = ?
+                WHERE episode_id = ?
+                """,
+                (int(row["score"]) + delta, _encode(document), episode_id),
+            )
+            return True
+
     def search(
         self,
         *,
