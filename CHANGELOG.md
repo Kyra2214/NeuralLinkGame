@@ -12,11 +12,14 @@
 - Adicionados guia do usuário, catálogo de fases demonstrativas, guia técnico de extensões, direção visual inicial com asset SVG `brand.svg` e política de distribuição/compatibilidade.
 - Adicionados `update-check`, migração explícita para cópias versionadas, backup completo com snapshot SQLite, verificação e restauração em nova pasta sem sobrescrita.
 - Adicionados `scripts/create_sbom.py` (SPDX 2.3 de dependências declaradas) e `scripts/create_release_manifest.py` (manifesto/checksums SHA-256 para wheel/sdist/SBOM após o build final).
-- Aplicada paleta compartilhada da marca ao editor, laboratório, galeria, janelas de simulação, visualizador populacional e principais diálogos Tk.
+- Aplicada paleta compartilhada da marca pelo adaptador central de janelas Tk, cobrindo também visualizador de episódios neurais e teste manual de fases; editor, laboratório, galeria e visualizador populacional mantêm os estilos próprios de seus widgets.
 - Definida licença MIT para o código original do projeto.
 - Adicionados testes de inicialização, galeria, pacotes portáteis, snapshots SQLite, migrações, restauração e validade dos quatro mapas demonstrativos; não executados conforme o plano de validação final.
 - PhaseValidator agora reconhece `$agent` como alvo válido de regras de proximidade; importação/backup/migração rejeitam componentes de caminho com symlinks.
 - Planejamento de migrações evita reapresentar cópias v2 já geradas e sinaliza saídas existentes sem sobrescrevê-las.
+- Corrigida a localização dos metadados `classifiers` no `pyproject.toml`, movendo-os de `project.urls` para `project.classifiers`.
+- Corrigida documentação do README que ainda dizia não haver licença, embora `LICENSE` MIT já estivesse presente.
+- Corrigido o resumo final do roadmap, que estava desatualizado e contradizia o estado detalhado das Fases 20 a 23.
 - Atualizados README, changelog e roadmap para refletir o estado da Fase 23.
 
 Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronológica inversa.
