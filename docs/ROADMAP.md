@@ -473,25 +473,27 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 ### Objetivo
 Transformar o editor em uma ferramenta completa para construir, testar e organizar cenários.
 
-- [ ] Criar hierarquia/lista de entidades da fase.
-- [ ] Criar painel de camadas.
-- [ ] Criar painel de propriedades contextual.
-- [ ] Criar ferramenta de seleção, alinhamento e distribuição.
-- [ ] Criar grupos e prefabs/modelos reutilizáveis.
-- [ ] Criar duplicação e rotação de grupos.
-- [ ] Criar ferramentas de desenho de caminhos e paredes.
-- [ ] Criar edição de rotas de patrulha visualmente.
-- [ ] Criar edição de sensores e áreas de percepção de entidades.
-- [ ] Criar edição visual de gatilhos e conexões entre eventos.
-- [ ] Criar ferramenta de teste da fase dentro do editor.
-- [ ] Permitir pausar, reiniciar e inspecionar entidades durante o teste.
-- [ ] Exibir erros de configuração e referências quebradas.
-- [ ] Criar templates de fases.
-- [ ] Criar miniaturas e metadados das fases.
-- [ ] Criar organização por projetos, pastas e categorias.
-- [ ] Criar importação/exportação de fases.
-- [ ] Criar compatibilidade entre versões do formato de fase.
-- [ ] Criar documentação e ajuda contextual do editor.
+- [~] Criar hierarquia/lista de entidades da fase.
+- [~] Criar painel de camadas.
+- [~] Criar painel de propriedades contextual.
+- [~] Criar ferramenta de seleção, alinhamento e distribuição.
+- [~] Criar grupos e prefabs/modelos reutilizáveis.
+- [~] Criar duplicação e rotação de grupos.
+- [~] Criar ferramentas de desenho de caminhos e paredes.
+- [~] Criar edição de rotas de patrulha visualmente.
+- [~] Criar edição de sensores e áreas de percepção de entidades.
+- [~] Criar edição visual de gatilhos e conexões entre eventos.
+- [~] Criar ferramenta de teste da fase dentro do editor.
+- [~] Permitir pausar, reiniciar e inspecionar entidades durante o teste.
+- [~] Exibir erros de configuração e referências quebradas.
+- [~] Criar templates de fases.
+- [~] Criar miniaturas e metadados das fases.
+- [~] Criar organização por projetos, pastas e categorias.
+- [~] Criar importação/exportação de fases.
+- [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
+- [~] Criar documentação e ajuda contextual do editor.
+
+**Estado:** adicionados hierarquia de entidades, alinhamento/distribuição, desenho de paredes/caminhos e rotas de patrulha, overlays de sensores e conexões de regras, editor de sensores/regras, teste manual em janela filha, biblioteca com miniaturas e metadados, organização por pasta/categoria/tags, importação/exportação, prefabs, templates e registry de migrações. O grafo de objetivos e propriedades JSON permanecem como editores estruturados, não como canvas de nós. A compatibilidade real com schemas antigos depende de migrações concretas quando versões anteriores forem definidas. Nenhum fluxo foi executado ou validado; os itens permanecem parciais até a etapa final.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
