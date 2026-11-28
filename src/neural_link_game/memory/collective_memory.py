@@ -31,6 +31,10 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def _has_evidence(value: Any) -> bool:
+    return value is not None and value != "" and value != [] and value != {}
+
+
 class CollectiveMemory:
     """Registra descobertas independentemente do score ou vida do autor."""
 
@@ -161,7 +165,7 @@ class CollectiveMemory:
             raise TypeError("metadata deve ser um objeto/dicionário.")
         details = dict(metadata or {})
         if validated and any(
-            key not in details or details[key] is None
+            key not in details or not _has_evidence(details[key])
             for key in ("state", "action", "consequence")
         ):
             raise ValueError(
@@ -337,7 +341,7 @@ class CollectiveMemory:
             if row is None:
                 raise KeyError(f"Descoberta não encontrada: {record_id}")
             payload = json.loads(row["payload_json"])
-            if any(payload.get(key) is None for key in ("state", "action", "consequence")):
+            if any(not _has_evidence(payload.get(key)) for key in ("state", "action", "consequence")):
                 raise ValueError(
                     "Não é possível validar descoberta sem state, action e consequence."
                 )
