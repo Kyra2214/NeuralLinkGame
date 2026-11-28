@@ -549,10 +549,10 @@ Comprovar que a arquitetura modular permite trocar o corpo sem reconstruir os si
 ### Objetivo
 Preparar o laboratório para experimentos longos e projetos de fases maiores.
 
-- [~] Expor contadores da broad phase física (pares possíveis versus candidatos) para instrumentar gargalos de colisão; benchmark comparativo permanece pendente.
+- [~] Expor contadores da broad phase física (pares possíveis versus candidatos) e harness de benchmark para física/renderização; executar e comparar resultados somente na validação final.
 - [~] Otimizar colisões com sweep-and-prune por AABB antes da narrow phase.
 - [~] Adicionar orçamento configurável de passos de população, tempo de parede e workers; benchmark de execução em lote permanece pendente.
-- [~] Implementar limites operacionais de tempo, passos e paralelismo; limite rígido de memória permanece pendente.
+- [~] Implementar limites operacionais de tempo, passos, paralelismo, tamanho da população e entidades por mundo; limite rígido de RAM permanece pendente.
 - [~] Salvamento automático de checkpoints nas fronteiras de cada geração via EvolutionCoordinator + FileGenerationCheckpointRepository.
 - [~] Recuperar simulação após encerramento inesperado a partir do checkpoint íntegro anterior via RunRecoveryJournal.
 - [~] Implementar scanner somente leitura para integridade sintática de JSON de fases, gerações, conhecimento e experimentos.

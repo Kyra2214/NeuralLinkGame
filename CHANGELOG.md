@@ -4,6 +4,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 21: ExecutionBudget também limita tamanho da população e quantidade de entidades por mundo; coordenador rejeita workloads acima dos limites declarados.
+- Fase 21: criado harness reproduzível para benchmark de física e emissão de comandos do renderer; não executado durante a implementação.
+
 - Fase 21: adicionada auditoria lógica somente leitura da memória coletiva: schema, referências, hashes de contexto, registros e evidências; integrada ao scanner geral.
 - Fase 21: documentados perfis provisórios de hardware e plano de benchmarks sem declarar medições inexistentes.
 - Fase 21: documentado o uso dos checkpoints automáticos de fronteira e retomada após interrupção pelo diário durável.

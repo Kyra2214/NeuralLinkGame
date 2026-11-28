@@ -61,3 +61,14 @@ CollectiveMemoryIntegrityAuditor verifica o schema versionado, integridade SQLit
 ## Hardware
 
 Consultar [Requisitos de hardware](HARDWARE_REQUIREMENTS.md). Os perfis são provisórios e explicitamente não medidos. A validação final deverá preencher os benchmarks antes de qualquer recomendação de produção.
+
+
+## Harness de benchmark
+
+O módulo neural_link_game.lab.benchmarks oferece cenários reproduzíveis para medir custo da física e emissão de comandos do renderer com populações sintéticas. O renderer usa canvas de contagem, portanto mede custo de preparação/emissão de comandos Python, não desempenho real de GPU ou compositor Tk. O comando deve ser executado somente na etapa final de validação, por exemplo:
+
+```bash
+python -m neural_link_game.lab.benchmarks --entities 100 --steps 300 --frames 30 --output benchmarks/baseline.json
+```
+
+Não há resultados publicados ainda.

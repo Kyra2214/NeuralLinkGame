@@ -58,6 +58,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Perfis corporais e interfaces sensório-motoras](docs/BODY_PROFILES.md)
 - [Integridade, backup e restauração](docs/DATA_INTEGRITY_BACKUP.md)
 - [Requisitos de hardware](docs/HARDWARE_REQUIREMENTS.md)
+- [Benchmark e robustez operacional](docs/DATA_INTEGRITY_BACKUP.md)
 - [Curriculum e generalização](docs/CURRICULUM.md)
 - [Desafios avançados e interações](docs/ADVANCED_CHALLENGES.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)

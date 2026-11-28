@@ -29,11 +29,11 @@ Esses valores são orientação inicial. O projeto ainda não possui benchmarks 
 
 ## Limites e controle
 
-ExecutionBudget permite configurar max_population_steps, max_wall_seconds e max_workers por execução. O limite de memória ainda não é aplicado automaticamente. Os dados brutos não são removidos por política automática; o usuário mantém controle sobre retenção e backup.
+ExecutionBudget permite configurar max_population_steps, max_wall_seconds, max_workers, max_population_size e max_entities_per_world por execução. O limite de memória ainda não é aplicado automaticamente. Os dados brutos não são removidos por política automática; o usuário mantém controle sobre retenção e backup.
 
 ## Plano de medição
 
-A validação final deverá registrar:
+A validação final deverá executar neural_link_game.lab.benchmarks e registrar:
 - CPU, RAM máxima e tempo por geração em populações pequenas, médias e grandes;
 - custo da broad phase e quantidade de pares candidatos;
 - custo de renderização por quantidade de entidades;
