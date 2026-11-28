@@ -103,3 +103,8 @@ O modelo `PhaseDocument` define camadas e entidades com IDs estáveis, Transform
 ## 13. Catálogo e carregamento de fases
 
 O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py`, `domain/phase_validation.py`). O editor apenas os consome. `PhaseLoader` converte a fase em entidades e componentes de runtime. Estados de itens, portas, teletransportadores, armadilhas e rotas já podem ser representados; comportamentos ativos serão adicionados nos subsistemas de entidades e objetivos.
+
+
+## 14. Entidades de cenário
+
+`ScenarioEntity` e `ScenarioSystem` são distintos de `ModularIndividual`. Comportamentos e regras estão em `engine/scenario.py` e `engine/scenario_rules.py`; componentes de estado e objetivos estão no domínio. O carregador de fase injeta os comportamentos declarados. Documentação e limitações: `docs/SCENARIO_ENTITIES.md`.
