@@ -435,9 +435,9 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 - [ ] Medir transferência de conhecimento entre fases.
 - [ ] Detectar dependência excessiva de mapas decorados.
 - [~] Criar conjuntos separados de treino e avaliação, agrupando variantes pela fase-fonte para evitar vazamento.
-- [ ] Registrar quais habilidades foram demonstradas e em quais condições.
+- [~] Registrar quais habilidades foram demonstradas e em quais condições, usando objetivos explicitamente associados a cada habilidade.
 
-**Estado:** `PhaseVariationGenerator`, `AlternativeRouteGenerator`, `NovelPhaseGenerator`, `PhaseDatasetSplitter` e `DifficultyScheduler` possuem implementação. `CurriculumTrainingOrchestrator` conecta o scheduler ao ciclo evolutivo: agrega sucesso por geração, solicita a próxima fase ao provedor, recria episódios e preserva os parâmetros neurais entre fases; o estado do scheduler acompanha os metadados e os checkpoints de fronteira. Retenção, transferência, reintrodução explícita de fases antigas, detecção de memorização e registro formal de habilidades ainda estão pendentes. A integração foi escrita, mas não foi executada nem validada; validação final permanece reservada.
+**Estado:** `PhaseVariationGenerator`, `AlternativeRouteGenerator`, `NovelPhaseGenerator`, `PhaseDatasetSplitter` e `DifficultyScheduler` possuem implementação. `CurriculumTrainingOrchestrator` conecta o scheduler ao ciclo evolutivo: agrega sucesso por geração, solicita a próxima fase ao provedor, recria episódios e preserva os parâmetros neurais entre fases; o estado do scheduler acompanha os metadados e os checkpoints de fronteira. Retenção, transferência, reintrodução explícita de fases antigas e detecção de memorização ainda estão pendentes. O registro formal de habilidades foi iniciado com definições explícitas vinculadas a IDs de objetivos e evidências por indivíduo/fase/revisão/geração; a curadoria das habilidades e sua cobertura experimental permanecem pendentes. A integração foi escrita, mas não foi executada nem validada; validação final permanece reservada.
 
 **Entrega:** agentes que demonstram aprendizado transferível em mapas variados.
 
