@@ -10,6 +10,7 @@ from neural_link_game.editor.library import (
     PhaseThumbnail,
 )
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.rendering.tk_theme import COLORS, apply_listbox_theme, apply_tk_theme
 
 
 class PhaseLibraryWindow:
@@ -33,6 +34,7 @@ class PhaseLibraryWindow:
         self.phases: dict[str, PhaseDocument] = {}
 
         self.window = tk.Toplevel(root)
+        apply_tk_theme(self.window, ttk)
         self.window.title("NeuralLinkGame | Biblioteca de fases")
         self.window.geometry("900x560")
         self.window.transient(root)
@@ -41,6 +43,7 @@ class PhaseLibraryWindow:
         left.pack(side="left", fill="y")
         ttk.Label(left, text="Fases do projeto").pack(anchor="w")
         self.phase_list = tk.Listbox(left, width=38, height=24, exportselection=False)
+        apply_listbox_theme(self.phase_list)
         self.phase_list.pack(fill="both", expand=True, pady=5)
         self.phase_list.bind("<<ListboxSelect>>", self._on_select)
 
@@ -55,7 +58,7 @@ class PhaseLibraryWindow:
         right = ttk.Frame(self.window, padding=10)
         right.pack(side="left", fill="both", expand=True)
         ttk.Label(right, text="Miniatura").pack(anchor="w")
-        self.preview = tk.Canvas(right, width=520, height=330, background="#171b21", highlightthickness=0)
+        self.preview = tk.Canvas(right, width=520, height=330, background=COLORS["ink"], highlightthickness=0)
         self.preview.pack(fill="both", expand=True, pady=6)
         self.metadata = ttk.Label(right, text="Selecione uma fase para ver os metadados.", justify="left")
         self.metadata.pack(fill="x", pady=5)
