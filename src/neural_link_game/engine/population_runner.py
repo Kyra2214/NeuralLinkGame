@@ -72,7 +72,7 @@ class PopulationRunner:
         episode = member.episode
         if episode.status == "running":
             observation = episode.observe()
-            action = member.brain.decide(observation)
+            action = episode.decide(observation)
             episode.step(action)
             if episode.status != "running" and not member.episode_recorded:
                 result = episode.result()
