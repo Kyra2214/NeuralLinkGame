@@ -8,6 +8,9 @@ from neural_link_game.lab.dashboard import ExperimentDashboard
 from neural_link_game.lab.repository import ExperimentRepository
 from neural_link_game.lab.replay import EpisodeReplay
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.rendering.tk_theme import (
+    COLORS, apply_listbox_theme, apply_text_theme, apply_tk_theme,
+)
 
 
 class TkExperimentDashboard:
@@ -25,6 +28,7 @@ class TkExperimentDashboard:
         self.phases = FilePhaseRepository(self.project_root)
         self._owns_root = parent is None
         self.root = tk.Tk() if parent is None else tk.Toplevel(parent)
+        self.style = apply_tk_theme(self.root, ttk)
         self.root.title("NeuralLinkGame | Laboratório de experimentos")
         self.root.geometry("1180x760")
         self._selected_experiment: str | None = None
@@ -50,13 +54,14 @@ class TkExperimentDashboard:
         self.experiments_list = self.tk.Listbox(
             left, width=38, height=14, selectmode="extended", exportselection=False
         )
+        apply_listbox_theme(self.experiments_list)
         self.experiments_list.pack(fill="x", pady=5)
         self.experiments_list.bind("<<ListboxSelect>>", self._on_experiment_selected)
 
         right = ttk.Frame(body)
         right.pack(side="left", fill="both", expand=True, padx=(10, 0))
         ttk.Label(right, text="Histórico").pack(anchor="w")
-        self.chart = self.tk.Canvas(right, height=230, background="#171b21", highlightthickness=0)
+        self.chart = self.tk.Canvas(right, height=230, background=COLORS["ink"], highlightthickness=0)
         self.chart.pack(fill="x", pady=5)
         generation_bar = ttk.Frame(right)
         generation_bar.pack(fill="x")
@@ -220,6 +225,7 @@ class TkExperimentDashboard:
         window.title(f"Indivíduo | {member_id}")
         window.geometry("820x650")
         text = self.tk.Text(window, wrap="none")
+        apply_text_theme(text)
         text.pack(fill="both", expand=True)
         text.insert("1.0", json.dumps(detail, ensure_ascii=False, indent=2))
         text.configure(state="disabled")
