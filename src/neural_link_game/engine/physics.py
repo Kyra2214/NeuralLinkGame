@@ -6,6 +6,7 @@ from math import hypot, isfinite
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
 from neural_link_game.engine.world import World
@@ -104,7 +105,6 @@ class PhysicsSystem:
         if body is not None:
             body.velocity = Vector2()
             body.acceleration = Vector2()
-        from neural_link_game.domain.movement import DirectionalMovement
         movement = entity.components.try_get(DirectionalMovement)
         if movement is not None:
             movement.direction = Vector2()
@@ -157,8 +157,9 @@ class PhysicsSystem:
             penetration = radius + edge_distance
             normal = local_normal.rotated(rectangle_entity.transform.rotation_radians)
 
-        self._move_entity(circle_entity, normal.scaled(penetration))
         body = circle_entity.components.try_get(PhysicsBody)
+        if body is not None and body.inverse_mass > 0:
+            self._move_entity(circle_entity, normal.scaled(penetration))
         if body is not None:
             velocity_dot = body.velocity.x * normal.x + body.velocity.y * normal.y
             if velocity_dot < 0:
@@ -184,8 +185,9 @@ class PhysicsSystem:
             return None
 
         normal, penetration = max(contacts, key=lambda item: item[1])
-        self._move_entity(entity, normal.scaled(penetration))
         body = entity.components.try_get(PhysicsBody)
+        if body is not None and body.inverse_mass > 0:
+            self._move_entity(entity, normal.scaled(penetration))
         if body is not None:
             velocity_dot = body.velocity.x * normal.x + body.velocity.y * normal.y
             if velocity_dot < 0:
@@ -222,6 +224,30 @@ class PhysicsSystem:
             body_a.velocity = body_a.velocity - impulse.scaled(inv_a)
         if body_b is not None and inv_b:
             body_b.velocity = body_b.velocity + impulse.scaled(inv_b)
+
+        relative = (body_b.velocity if body_b is not None else Vector2()) - (
+            body_a.velocity if body_a is not None else Vector2()
+        )
+        tangent_projection = relative.x * normal.x + relative.y * normal.y
+        tangent = relative - normal.scaled(tangent_projection)
+        tangent_length = hypot(tangent.x, tangent.y)
+        if tangent_length > 1e-12:
+            tangent = tangent.scaled(1.0 / tangent_length)
+            friction_impulse = -(
+                relative.x * tangent.x + relative.y * tangent.y
+            ) / total_inverse
+            friction_a = body_a.friction if body_a is not None else 0.5
+            friction_b = body_b.friction if body_b is not None else 0.5
+            coefficient = (friction_a * friction_b) ** 0.5
+            friction_impulse = max(
+                -impulse_magnitude * coefficient,
+                min(impulse_magnitude * coefficient, friction_impulse),
+            )
+            friction = tangent.scaled(friction_impulse)
+            if body_a is not None and inv_a:
+                body_a.velocity = body_a.velocity - friction.scaled(inv_a)
+            if body_b is not None and inv_b:
+                body_b.velocity = body_b.velocity + friction.scaled(inv_b)
 
     def _move_entity(self, entity, displacement: Vector2) -> None:
         entity.transform = Transform2D(
