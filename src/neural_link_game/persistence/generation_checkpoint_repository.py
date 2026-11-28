@@ -152,10 +152,12 @@ class FileGenerationCheckpointRepository:
             for saved in members_data:
                 member = by_id[saved["member_id"]]
                 brain = NeuralNetwork.from_dict(saved["brain"])
+                member.brain_id = str(saved["brain_id"])
+                member.generation = int(saved["generation"])
                 member.episode.attach_brain(
                     brain,
-                    brain_id=saved["brain_id"],
-                    generation=int(saved["generation"]),
+                    brain_id=member.brain_id,
+                    generation=member.generation,
                 )
                 member.parent_ids = tuple(saved.get("parent_ids", ()))
                 member.history = list(saved.get("history", ()))
