@@ -248,7 +248,16 @@ class ActivateEntityAction:
             target = world.get_entity(self.target_entity_id)
         except KeyError:
             return
+        was_enabled = target.enabled
         target.enabled = self.enabled
+        if self.enabled and not was_enabled:
+            world.emit_event(
+                "entity.activated",
+                {
+                    "entity_id": target.entity_id,
+                    "actor_entity_id": entity.entity_id,
+                },
+            )
 
 
 class ScenarioSystem:
