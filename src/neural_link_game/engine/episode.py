@@ -90,7 +90,7 @@ class EpisodeRunner:
         self.initial_state = IndividualSnapshot.capture(
             self.agent,
             brain_id=self.brain_id,
-            score=self.score_tracker.score if hasattr(self, "score_tracker") else 0,
+            score=self.score_tracker.score,
         ).to_dict()
         self.recorder.record_individual_states(initial=self.initial_state)
         self.trajectory: list[Vector2] = [self.agent.transform.position]
