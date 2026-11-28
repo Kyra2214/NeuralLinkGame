@@ -28,7 +28,8 @@
 - Manifesto de release exige pelo menos um wheel, um sdist e `SBOM.spdx.json`; diretórios de distribuição e destinos de SBOM com links simbólicos são recusados.
 - Ampliado o tema ttk para abas, grupos, seletores, barras de progresso, escalas, rolagem e separadores.
 - Corrigido o resumo final do roadmap, que estava desatualizado e contradizia o estado detalhado das Fases 20 a 23.
-- Atualizados README, changelog e roadmap para refletir o estado da Fase 23.
+- Atualizados README, changelog, roadmap e retomada para refletir o estado real do projeto em 2026-11-28, incluindo o ícone PNG 32×32 embutido nas janelas Tk e as pendências restantes de distribuição.
+- Sequência final desta atualização: `e0f8a96` aplicou o ícone às janelas Tk; `91661cd` documentou o recurso; `e7e6cae` marcou a identidade do ícone como concluída; `1ed9735` registrou o ícone embutido na documentação.
 
 Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronológica inversa.
 
