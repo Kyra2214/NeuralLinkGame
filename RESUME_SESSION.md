@@ -41,7 +41,7 @@ Pendências Fase 14:
 Implementado:
 - `persistence/experience_repository.py`: memória episódica SQLite, com transições, métricas, eventos, snapshots e intercâmbio JSON.
 - `memory/collective_memory.py`: descobertas contextualizadas, evidências, deduplicação por fase/revisão/contexto, estados candidate/validated/refuted/disputed, confiança, histórico de validação, busca e intercâmbio JSON.
-- `memory/decision.py`: replay exato de ações validadas, com fallback neural quando não há correspondência ou há conflito.
+- `memory/decision.py`: replay coletivo exato e replay episódico de transições não negativas de episódios bem-sucedidos, com fallback neural para ausência/conflito.
 - `EpisodeRunner.decide()` e `PopulationRunner`: consultam memória coletiva antes da ação; o contexto pré-ação é reutilizado no registro da consequência.
 - `EpisodeRunner.report_discovery()`: delega novidade à memória coletiva quando conectada e despacha imediatamente eventos explícitos para pontuação e gravação.
 - `EpisodeRunner.query_collective_memory()` e `CollectiveMemory.query_for_agent()`: consultam somente fatos validados no mesmo contexto.
@@ -73,6 +73,7 @@ Pendências Fase 15:
 - `src/neural_link_game/engine/episode.py`
 - `src/neural_link_game/engine/population_runner.py`
 - `src/neural_link_game/engine/recording.py`
+- `src/neural_link_game/domain/experience.py`
 - `docs/ROADMAP.md`
 - `docs/MEMORY.md` (novo)
 - `docs/ARCHITECTURE.md`
