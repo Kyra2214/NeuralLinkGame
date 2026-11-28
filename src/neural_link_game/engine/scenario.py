@@ -1,0 +1,260 @@
+"""Comportamentos e regras das entidades que pertencem ao cenário."""
+
+from dataclasses import dataclass
+from math import atan2, cos, hypot, radians, sin
+
+from neural_link_game.core.coordinates import Transform2D, Vector2
+from neural_link_game.domain.interactions import DoorState, PatrolPath
+from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.scenario_components import (
+    BehaviorComponent,
+    EntityObjective,
+    RuleSetComponent,
+    ScenarioState,
+    ScenarioStateComponent,
+)
+from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.world import World
+
+
+@dataclass(slots=True)
+class ScenarioEntity(WorldEntity):
+    entity_type: str = "scenario"
+
+
+@dataclass(slots=True)
+class PatrolBehavior:
+    route: tuple[Vector2, ...]
+    speed: float = 1.0
+    target_index: int = 0
+    direction: int = 1
+
+    def update(self, world: World, entity: WorldEntity, delta_seconds: float) -> None:
+        if len(self.route) < 2:
+            return
+        target = self.route[self.target_index]
+        offset = target - entity.transform.position
+        distance = hypot(offset.x, offset.y)
+        body = entity.components.try_get(PhysicsBody)
+        if body is None:
+            body = entity.add_component(PhysicsBody())
+        if distance <= max(self.speed * delta_seconds, 1e-6):
+            entity.transform = Transform2D(
+                position=target,
+                rotation_radians=entity.transform.rotation_radians,
+                scale=entity.transform.scale,
+            )
+            body.velocity = Vector2()
+            self._advance_target()
+        elif distance > 0:
+            body.velocity = offset.scaled(self.speed / distance)
+
+    def _advance_target(self) -> None:
+        next_index = self.target_index + self.direction
+        if next_index >= len(self.route) or next_index < 0:
+            self.direction *= -1
+            next_index = self.target_index + self.direction
+        self.target_index = next_index
+
+
+@dataclass(slots=True)
+class ProximityPursuitBehavior:
+    target_entity_id: str
+    detection_range: float = 5.0
+    speed: float = 1.5
+    field_of_view_degrees: float = 360.0
+    fallback: PatrolBehavior | None = None
+
+    def update(self, world: World, entity: WorldEntity, delta_seconds: float) -> None:
+        target = self._find_target(world)
+        if target is None:
+            self._fallback(world, entity, delta_seconds)
+            return
+        offset = target.transform.position - entity.transform.position
+        distance = hypot(offset.x, offset.y)
+        if distance > self.detection_range or not self._inside_field_of_view(entity, offset):
+            self._fallback(world, entity, delta_seconds)
+            return
+        state = entity.components.try_get(ScenarioStateComponent)
+        if state is not None:
+            state.state = ScenarioState.ALERT
+        body = entity.components.try_get(PhysicsBody)
+        if body is None:
+            body = entity.add_component(PhysicsBody())
+        if distance > 1e-9:
+            body.velocity = offset.scaled(self.speed / distance)
+        else:
+            body.velocity = Vector2()
+
+    def _find_target(self, world: World) -> WorldEntity | None:
+        try:
+            return world.get_entity(self.target_entity_id)
+        except KeyError:
+            return None
+
+    def _inside_field_of_view(self, entity: WorldEntity, offset: Vector2) -> bool:
+        if self.field_of_view_degrees >= 360:
+            return True
+        target_angle = atan2(offset.y, offset.x)
+        facing = entity.transform.rotation_radians
+        delta = (target_angle - facing + 3.141592653589793) % (2 * 3.141592653589793) - 3.141592653589793
+        return abs(delta) <= radians(self.field_of_view_degrees) / 2
+
+    def _fallback(self, world: World, entity: WorldEntity, delta_seconds: float) -> None:
+        state = entity.components.try_get(ScenarioStateComponent)
+        if state is not None:
+            state.state = ScenarioState.ACTIVE if self.fallback else ScenarioState.INACTIVE
+        if self.fallback is not None:
+            self.fallback.update(world, entity, delta_seconds)
+        else:
+            body = entity.components.try_get(PhysicsBody)
+            if body is not None:
+                body.velocity = Vector2()
+
+
+@dataclass(slots=True)
+class GuardBehavior:
+    protected_entity_id: str
+    target_entity_id: str
+    guard_radius: float = 2.0
+    detection_range: float = 4.0
+    speed: float = 1.0
+
+    def update(self, world: World, entity: WorldEntity, delta_seconds: float) -> None:
+        try:
+            protected = world.get_entity(self.protected_entity_id)
+        except KeyError:
+            return
+        anchor = protected.transform.position
+        target = None
+        try:
+            target = world.get_entity(self.target_entity_id)
+        except KeyError:
+            pass
+
+        state = entity.components.try_get(ScenarioStateComponent)
+        if target is not None:
+            target_offset = target.transform.position - entity.transform.position
+            target_distance = hypot(target_offset.x, target_offset.y)
+        else:
+            target_distance = float("inf")
+            target_offset = Vector2()
+
+        body = entity.components.try_get(PhysicsBody)
+        if body is None:
+            body = entity.add_component(PhysicsBody())
+
+        if target is not None and target_distance <= self.detection_range:
+            if state is not None:
+                state.state = ScenarioState.ALERT
+            if target_distance > 1e-9:
+                body.velocity = target_offset.scaled(self.speed / target_distance)
+            return
+
+        home_offset = anchor - entity.transform.position
+        home_distance = hypot(home_offset.x, home_offset.y)
+        if home_distance > self.guard_radius and home_distance > 1e-9:
+            if state is not None:
+                state.state = ScenarioState.ACTIVE
+            body.velocity = home_offset.scaled(self.speed / home_distance)
+        else:
+            if state is not None:
+                state.state = ScenarioState.INACTIVE
+            body.velocity = Vector2()
+
+
+@dataclass(frozen=True, slots=True)
+class ProximityCondition:
+    target_entity_id: str
+    radius: float
+
+    def evaluate(self, world: World, entity: WorldEntity) -> bool:
+        try:
+            target = world.get_entity(self.target_entity_id)
+        except KeyError:
+            return False
+        offset = target.transform.position - entity.transform.position
+        return hypot(offset.x, offset.y) <= self.radius
+
+
+@dataclass(frozen=True, slots=True)
+class EventCondition:
+    event_name: str
+    source_entity_id: str | None = None
+
+    def evaluate(self, world: World, entity: WorldEntity) -> bool:
+        for event in world.recent_events:
+            if event.name != self.event_name:
+                continue
+            if self.source_entity_id is not None and event.payload.get("entity_id") != self.source_entity_id:
+                continue
+            return True
+        return False
+
+
+@dataclass(frozen=True, slots=True)
+class SetScenarioStateAction:
+    state: ScenarioState
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        component = entity.components.try_get(ScenarioStateComponent)
+        if component is not None:
+            component.state = self.state
+
+
+@dataclass(frozen=True, slots=True)
+class EmitScenarioEventAction:
+    event_name: str
+    payload: dict
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        data = dict(self.payload)
+        data.setdefault("entity_id", entity.entity_id)
+        world.emit_event(self.event_name, data)
+
+
+@dataclass(frozen=True, slots=True)
+class OpenDoorAction:
+    door_entity_id: str
+    is_open: bool = True
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        try:
+            door = world.get_entity(self.door_entity_id)
+        except KeyError:
+            return
+        state = door.components.try_get(DoorState)
+        if state is not None:
+            state.is_open = self.is_open
+
+
+@dataclass(frozen=True, slots=True)
+class ActivateEntityAction:
+    target_entity_id: str
+    enabled: bool = True
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        try:
+            target = world.get_entity(self.target_entity_id)
+        except KeyError:
+            return
+        target.enabled = self.enabled
+
+
+class ScenarioSystem:
+    def update(self, world: World, delta_seconds: float) -> None:
+        for entity in world.entities:
+            if not entity.enabled:
+                continue
+            behavior = entity.components.try_get(BehaviorComponent)
+            if behavior is not None:
+                behavior.behavior.update(world, entity, delta_seconds)
+            rules = entity.components.try_get(RuleSetComponent)
+            if rules is not None:
+                for rule in rules.rules:
+                    if rule.once and rule.triggered:
+                        continue
+                    if rule.condition.evaluate(world, entity):
+                        for action in rule.actions:
+                            action.execute(world, entity)
+                        rule.triggered = True
