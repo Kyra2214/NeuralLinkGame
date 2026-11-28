@@ -85,3 +85,13 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - Testes e validações não executados e continuam reservados para o final.
 - Último checkpoint de implementação: 79ec33e6df6abc0cde5afe4a02e8a18795e82df8.
 - Próximo submódulo: integrar física com os contratos de movimento/colisão e preparar zonas/objetivos para o editor, sem iniciar testes.
+
+## Fase 5 em andamento
+
+- PhaseDocument/schema 1, PhaseLayer, PhaseEntity e Transform persistível implementados.
+- Codec JSON versionado e FilePhaseRepository com escrita atômica implementados.
+- PhaseEditorModel implementa seleção simples/múltipla, posicionar, mover, girar, duplicar, excluir, copiar/colar, propriedades, camadas, undo e redo.
+- Interface gráfica do editor ainda não foi criada; os checkboxes visuais continuam pendentes.
+- ADR-004 e docs/PHASE_FORMAT.md registram o formato inicial. Schema não contém ainda objetivos e regras avançadas.
+- Nenhum teste ou compilação executado; validação reservada para o final.
+- Próximo submódulo: interface gráfica do editor com grade, viewport, seleção e painel de propriedades.
