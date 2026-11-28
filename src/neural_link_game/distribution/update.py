@@ -114,15 +114,33 @@ class ProjectUpdatePlanner:
                     if not isinstance(document, dict):
                         continue
                     kind, version = document.get("kind"), document.get("schema_version")
+                    candidate = None
                     if kind == "generation_checkpoint" and version == 1:
-                        candidates.append(MigrationCandidate(relative, kind, 1, 2))
+                        candidate = MigrationCandidate(relative, kind, 1, 2)
                     elif kind == "individual_snapshot" and version == 1:
-                        candidates.append(MigrationCandidate(relative, kind, 1, 2))
+                        candidate = MigrationCandidate(relative, kind, 1, 2)
                     elif kind in {"generation_checkpoint", "individual_snapshot"} and version != 2:
                         issues.append(UpdateIssue(
                             "error", "migration.unsupported",
                             f"{relative}: sem migração registrada para schema {version!r}.",
                         ))
+                    if candidate is not None:
+                        migrated_path = (
+                            root / ".neural_link_game" / "migrations"
+                            / f"{relative}.v{candidate.target_schema}.json"
+                        )
+                        if any(parent.is_symlink() for parent in (migrated_path, *migrated_path.parents)):
+                            issues.append(UpdateIssue(
+                                "error", "migration.destination_symlink",
+                                f"Destino de migração contém link simbólico: {migrated_path}.",
+                            ))
+                        elif migrated_path.exists():
+                            issues.append(UpdateIssue(
+                                "warning", "migration.already_created",
+                                f"Versão migrada já existe e foi preservada: {migrated_path}.",
+                            ))
+                        else:
+                            candidates.append(candidate)
                 except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                     issues.append(UpdateIssue(
                         "warning", "project.json_unreadable", f"{path}: {exc}",
