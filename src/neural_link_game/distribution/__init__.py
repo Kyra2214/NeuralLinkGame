@@ -1,15 +1,6 @@
-"""Ferramentas para empacotar e distribuir projetos NeuralLinkGame."""
-
+"""Distribuição, pacotes portáteis e compatibilidade."""
 from neural_link_game.distribution.portable import (
-    BUNDLE_KIND,
-    BUNDLE_SCHEMA_VERSION,
-    PortableBundleError,
-    PortableBundleManager,
+    BUNDLE_KIND, BUNDLE_MANIFEST, PortableBundleError, PortableBundleManager,
 )
 
-__all__ = [
-    "BUNDLE_KIND",
-    "BUNDLE_SCHEMA_VERSION",
-    "PortableBundleError",
-    "PortableBundleManager",
-]
+__all__ = ["BUNDLE_KIND", "BUNDLE_MANIFEST", "PortableBundleError", "PortableBundleManager"]

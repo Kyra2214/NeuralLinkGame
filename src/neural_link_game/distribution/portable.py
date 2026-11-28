@@ -94,9 +94,21 @@ class PortableBundleManager:
         if not selected:
             raise PortableBundleError("Nenhuma fase ou experimento foi selecionado para exportação.")
 
+        if len(selected) > _MAX_ENTRIES:
+            raise PortableBundleError("Quantidade de arquivos excede o limite do pacote.")
+        file_data: list[tuple[str, bytes]] = []
         entries = []
+        total_size = 0
         for archive_name, source in selected:
+            if source.stat().st_size > _MAX_FILE_BYTES:
+                raise PortableBundleError(f"Arquivo excede o limite: {archive_name}")
             data = source.read_bytes()
+            if len(data) > _MAX_FILE_BYTES:
+                raise PortableBundleError(f"Arquivo excede o limite: {archive_name}")
+            total_size += len(data)
+            if total_size > _MAX_TOTAL_BYTES:
+                raise PortableBundleError("Projeto excede o limite total do pacote.")
+            file_data.append((archive_name, data))
             entries.append({
                 "path": archive_name,
                 "size": len(data),
@@ -116,6 +128,8 @@ class PortableBundleManager:
         ).encode("utf-8")
 
         target = Path(destination).expanduser().resolve()
+        if target.exists():
+            raise FileExistsError(target)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary: Path | None = None
         try:
@@ -125,11 +139,12 @@ class PortableBundleManager:
                 temporary = Path(handle.name)
             with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr(BUNDLE_MANIFEST, manifest_bytes)
-                for archive_name, source in selected:
-                    archive.write(source, archive_name)
+                for archive_name, data in file_data:
+                    archive.writestr(archive_name, data)
             with temporary.open("rb") as handle:
                 os.fsync(handle.fileno())
-            os.replace(temporary, target)
+            os.link(temporary, target)
+            temporary.unlink(missing_ok=True)
         except Exception:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
@@ -143,7 +158,6 @@ class PortableBundleManager:
     ) -> tuple[Path, ...]:
         archive_path = Path(source).expanduser().resolve()
         root = Path(project_root).expanduser().resolve()
-        root.mkdir(parents=True, exist_ok=True)
 
         try:
             archive = zipfile.ZipFile(archive_path, "r")
@@ -196,6 +210,7 @@ class PortableBundleManager:
                 staged.append((name, data))
 
         self._validate_payloads(staged)
+        root.mkdir(parents=True, exist_ok=True)
         destinations = [(name, self._destination(root, name)) for name, _ in staged]
         conflicts = [str(path) for _, path in destinations if path.exists()]
         if conflicts:
@@ -212,7 +227,8 @@ class PortableBundleManager:
                     handle.write(data)
                     handle.flush()
                     os.fsync(handle.fileno())
-                os.replace(temporary, destination)
+                os.link(temporary, destination)
+                temporary.unlink(missing_ok=True)
                 written.append(destination)
         except Exception:
             for path in reversed(written):
@@ -293,6 +309,11 @@ class PortableBundleManager:
                     raise PortableBundleError(f"Fase inválida no pacote: {name}: {exc}") from exc
                 if phase.phase_id != Path(name).stem:
                     raise PortableBundleError(f"ID interno da fase diverge do arquivo: {name}")
+                from neural_link_game.domain.phase_validation import PhaseValidator
+                validation = PhaseValidator().validate(phase)
+                if not validation.is_valid:
+                    details = "; ".join(item.message for item in validation.errors)
+                    raise PortableBundleError(f"Fase inválida no pacote {name}: {details}")
             elif parts[-1] == "manifest.json" and len(parts) == 3:
                 try:
                     manifest = json.loads(data.decode("utf-8"))
@@ -313,6 +334,13 @@ class PortableBundleManager:
                     raise PortableBundleError(f"JSON inválido em experimento: {name}") from exc
                 if not isinstance(document, dict):
                     raise PortableBundleError(f"Documento de experimento não é objeto: {name}")
+        expected_experiments = {
+            PurePosixPath(name).parts[1]
+            for name, _ in staged
+            if PurePosixPath(name).parts[0] == "experiments"
+        }
+        if expected_experiments != set(experiments):
+            raise PortableBundleError("Cada experimento precisa de um manifest.json interno.")
         for experiment_id, manifest in experiments.items():
             generation_ids = manifest.get("generations", [])
             if not isinstance(generation_ids, list) or any(
