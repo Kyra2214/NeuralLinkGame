@@ -11,7 +11,7 @@ from typing import Any, Callable
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity, PhaseLayer
 from neural_link_game.editor.model import PhaseEditorModel
-from neural_link_game.editor.phase_codec import decode_phase, encode_phase
+from neural_link_game.editor.phase_codec import encode_phase, PHASE_SCHEMA_VERSION
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 
 
@@ -113,21 +113,27 @@ class PhasePackageManager:
 
     def import_phase(self, source: str | Path) -> PhaseDocument:
         path = Path(source).expanduser().resolve()
-        content = path.read_text(encoding="utf-8")
-        try:
-            return decode_phase(content)
-        except ValueError as envelope_error:
-            try:
-                payload = json.loads(content)
-            except json.JSONDecodeError:
-                raise envelope_error
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(document, dict):
+            raise ValueError("Arquivo de fase deve conter um objeto JSON.")
+        if "kind" in document:
+            if document.get("kind") != "phase":
+                raise ValueError("O pacote importado não é uma fase.")
+            version = document.get("schema_version")
+            payload = document.get("payload")
+            if not isinstance(version, int) or isinstance(version, bool):
+                raise ValueError("schema_version ausente ou inválido.")
             if not isinstance(payload, dict):
-                raise ValueError("Arquivo de fase deve conter um objeto JSON.")
-            version = int(payload.get("schema_version", 1))
-            migrated = self.migrations.migrate(payload, version)
-            phase = PhaseDocument.from_dict(migrated)
-            phase.validate()
-            return phase
+                raise ValueError("payload de fase ausente ou inválido.")
+        else:
+            payload = document
+            version = payload.get("schema_version", PHASE_SCHEMA_VERSION)
+        migrated = self.migrations.migrate(payload, version)
+        phase = PhaseDocument.from_dict(migrated)
+        if phase.schema_version != self.migrations.current_version:
+            raise ValueError("Schema do payload diverge da versão atual após migração.")
+        phase.validate()
+        return phase
 
     def import_into_repository(
         self,
