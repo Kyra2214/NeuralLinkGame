@@ -104,3 +104,15 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - A interface não foi executada nem visualmente validada. Não executar testes/compilações antes da fase final.
 - Último checkpoint de UI: a640b1c3bb8291aef49cc298038c2e933bb74f94.
 - Próximo submódulo: integrar validação do editor com o modelo de fase e preparar a biblioteca de elementos (Fase 6).
+
+## Fase 6 em andamento
+
+- Catálogo declarativo de elementos no domínio: pisos, caminhos, paredes, obstáculos estáticos/móveis, armadilhas, zonas, início, chegada, portas, chaves, teletransportadores e plataformas.
+- Previews e paleta conectados ao catálogo; propriedades tipadas e padrões por tipo.
+- PhaseValidator verifica propriedades, rotas, IDs e referências entre teletransportadores e portas/chaves.
+- PhaseLoader converte fases validadas em entidades do World com componentes visuais, colisores e estados de runtime.
+- Componentes de estado criados para coleta, portas, teletransportadores, patrulha e armadilhas. Comportamentos ativos ainda não implementados; seguem nas Fases 7 e 8.
+- ADR-005 e docs/ELEMENT_CATALOG.md registram arquitetura e limites.
+- Validação final não executada; nenhuma compilação ou teste executado.
+- Último checkpoint de integração: 99711f40e98bae23c51bd5d9dac7aa86630580e0.
+- Próximo submódulo: implementar comportamentos de entidades do cenário e objetivos próprios (Fase 7).
