@@ -15,6 +15,11 @@ COLORS = {
 }
 
 
+_ICON_PNG = (
+    "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAu0lEQVR42u2XwQ2AIAxF3cKDJ8fwbEy8u4wruImLOJeGAwlpWmihgCQc/q3kPWgxOIzT/NbM0AW6QNMC6/XUETBgmGICGDxFoi0BHzxWQvUElu2oLyCVEAsYgA/uxq7Z71NHAALcnmMCBgwTLUDtjqrD4JiEuoCtVRWQwG3PQ8kiEOq/+ARMcQiODV+yALbIhVNQKBh1C3zmHCi1IfZ3gCuQ5UEimd5sL6KS8H8KcKe3yKM0J7j/F3QBmw9tAxA9VTvmjAAAAABJRU5ErkJggg=="
+)
+
+
 def apply_tk_theme(root, ttk):
     """Aplica a paleta NLG sem depender de temas ou pacotes externos."""
     style = ttk.Style(root)
@@ -153,6 +158,14 @@ def apply_tk_theme(root, ttk):
         foreground=[("selected", COLORS["text"])],
     )
     root.configure(background=COLORS["ink"])
+    try:
+        import tkinter as tk
+        icon = tk.PhotoImage(data=_ICON_PNG)
+        root.iconphoto(True, icon)
+        root._neural_link_game_icon = icon
+    except Exception:
+        # A identidade visual não deve impedir a abertura da ferramenta.
+        pass
     return style
 
 
