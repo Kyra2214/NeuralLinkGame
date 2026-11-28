@@ -159,13 +159,15 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 - [ ] Implementar desfazer e refazer.
 - [ ] Implementar painel de propriedades do elemento selecionado.
 - [ ] Implementar camadas visuais e bloqueio/ocultação de camadas.
-- [ ] Implementar salvar fase.
-- [ ] Implementar abrir fase.
-- [ ] Implementar validação de fase antes de executar.
-- [ ] Criar formato de arquivo de fase versionado e documentado.
-- [ ] Criar fase vazia, salvar, fechar e reabrir preservando os dados.
+- [~] Implementar salvar fase.
+- [~] Implementar abrir fase.
+- [~] Implementar validação de fase antes de executar.
+- [~] Criar formato de arquivo de fase versionado e documentado.
+- [~] Criar fase vazia, salvar, fechar e reabrir preservando os dados.
 
 **Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
+
+**Estado:** modelo de fase, schema JSON versionado, codec e repositório atômico implementados. Modelo de edição com seleção, movimentação, rotação, duplicação, exclusão, propriedades, camadas e histórico undo/redo escrito; interface gráfica ainda pendente.
 
 ## Fase 6: biblioteca de elementos e entidades do cenário
 
