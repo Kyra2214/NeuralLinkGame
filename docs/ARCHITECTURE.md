@@ -113,3 +113,8 @@ O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py
 ## 15. Objetivos e lógica de fase
 
 `ObjectiveGraph` faz parte do documento de fase; `ObjectiveSystem` avalia progresso, dependências e eventos. A lógica é independente da população neural e pode ser conduzida por `ManualPhaseSession` ou `ManualPhaseTester`. O reinício restaura o snapshot do mundo, a física e os estados dos objetivos.
+
+
+## 16. Episódios e ambiente de referência
+
+`EpisodeRunner` conecta carregador, indivíduo sem cérebro, física, entidades de cenário, objetivos e gravador. Controladores implementam um contrato simples de decisão; o controlador aleatório é reproduzível. A observação inicial não expõe a chegada. Mapas e execução estão documentados em `docs/REFERENCE_ENVIRONMENT.md`.
