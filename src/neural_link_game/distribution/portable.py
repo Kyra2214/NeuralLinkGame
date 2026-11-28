@@ -151,6 +151,19 @@ class PortableBundleManager:
             raise
         return target
 
+    def verify(self, source: str | Path) -> dict[str, Any]:
+        try:
+            with tempfile.TemporaryDirectory(prefix="nlg-bundle-verify-") as temporary:
+                written = self.import_bundle(source, temporary)
+                return {
+                    "valid": True,
+                    "file_count": len(written),
+                    "files": [str(path.relative_to(Path(temporary))) for path in written],
+                    "issues": [],
+                }
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            return {"valid": False, "file_count": 0, "files": [], "issues": [str(exc)]}
+
     def import_bundle(
         self,
         source: str | Path,
@@ -306,6 +319,10 @@ class PortableBundleManager:
                     from neural_link_game.editor.phase_codec import decode_phase
                     phase = decode_phase(data.decode("utf-8"))
                     phase.validate()
+                    from neural_link_game.domain.phase_validation import PhaseValidator
+                    validation = PhaseValidator().validate(phase)
+                    if not validation.is_valid:
+                        raise ValueError("; ".join(item.message for item in validation.errors))
                 except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
                     raise PortableBundleError(f"Fase inválida no pacote: {name}: {exc}") from exc
                 if phase.phase_id != Path(name).stem:
