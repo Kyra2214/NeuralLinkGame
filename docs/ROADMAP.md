@@ -424,8 +424,8 @@ Garantir que conhecimento útil não desapareça com o indivíduo que o descobri
 ### Objetivo
 Ensinar habilidades progressivamente sem transformar o sistema em memorizador de um único mapa.
 
-- [ ] Criar variações de posição da chegada.
-- [ ] Criar variações de geometria e tamanho dos mapas.
+- [~] Criar variações determinísticas de posição da chegada.
+- [~] Criar variações determinísticas da geometria de obstáculos e elementos do mapa.
 - [ ] Introduzir caminhos alternativos.
 - [ ] Introduzir mapas inéditos para avaliação.
 - [ ] Definir progressão gradual de dificuldade.
@@ -435,6 +435,8 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 - [ ] Detectar dependência excessiva de mapas decorados.
 - [ ] Criar conjuntos de treinamento e avaliação separados.
 - [ ] Registrar quais habilidades foram demonstradas e em quais condições.
+
+**Estado:** iniciado o módulo `neural_link_game.curriculum`: `PhaseVariationGenerator` cria cópias determinísticas de fases, varia a posição da chegada e a geometria de elementos conforme a dificuldade, preserva IDs lógicos e registra proveniência. Caminhos alternativos, mapas inéditos, divisão treino/avaliação, progressão, retenção e transferência continuam pendentes. Integração e validação final reservadas.
 
 **Entrega:** agentes que demonstram aprendizado transferível em mapas variados.
 
