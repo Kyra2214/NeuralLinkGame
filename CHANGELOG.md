@@ -11,7 +11,7 @@
 - Adicionada cobertura automatizada para round-trip, conflitos, traversal e integridade de checksum; testes ainda não executados.
 - Adicionados guia do usuário, catálogo de fases demonstrativas, guia técnico de extensões, direção visual inicial com asset SVG `brand.svg` e política de distribuição/compatibilidade.
 - Adicionados `update-check`, migração explícita para cópias versionadas, backup completo com snapshot SQLite, verificação e restauração em nova pasta sem sobrescrita.
-- Adicionado `scripts/create_release_manifest.py` para gerar manifesto e checksums SHA-256 de wheel/sdist depois do build final.
+- Adicionados `scripts/create_sbom.py` (SPDX 2.3 de dependências declaradas) e `scripts/create_release_manifest.py` (manifesto/checksums SHA-256 para wheel/sdist/SBOM após o build final).
 - Definida licença MIT para o código original do projeto.
 - Adicionados testes de inicialização, galeria, pacotes portáteis, snapshots SQLite, migrações, restauração e validade dos quatro mapas demonstrativos; não executados conforme o plano de validação final.
 - PhaseValidator agora reconhece `$agent` como alvo válido de regras de proximidade; importação/backup/migração rejeitam componentes de caminho com symlinks.
