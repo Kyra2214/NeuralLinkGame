@@ -73,3 +73,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Indivíduos circulares recebem suite padrão de 26 valores; EpisodeRunner entrega observações reais dos sensores aos controladores e registra o vetor.
 - Raios detectam colisores e zonas circulares; chegada é percebida por vetor relativo dentro do alcance, sem rota pronta.
 - Documentado em docs/SENSORS.md. Prévia visual dos sensores e validação final permanecem pendentes.
+
+- Implementada MLP feedforward autoral com camadas configuráveis, ativações tanh/relu/sigmoid/linear, inicialização Xavier e propagação direta.
+- Adicionados trace de ativações, inspeção de pesos/biases, clone, parâmetros planos e serialização versionada.
+- Criado FileBrainRepository com escrita atômica; ModularIndividual valida dimensões do cérebro ao anexar.
+- EpisodeRunner pode executar com cérebro conectado. Estratégia inicial escolhida: evolução populacional, sem backpropagation; atualização genética será implementada na Fase 14.
+- Documentado em docs/NEURAL_NETWORK.md e ADR-007. Experimentos e validação numérica não executados.
