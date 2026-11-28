@@ -66,10 +66,16 @@ class World:
     def emit_event(self, event_name: str, payload: dict[str, object]) -> WorldEvent:
         return self.events.publish(self._tick, event_name, payload)
 
-    def step(self) -> tuple[WorldEvent, ...]:
+    def begin_step(self) -> None:
         self._tick += 1
+
+    def finish_step(self) -> tuple[WorldEvent, ...]:
         self.emit_event("world.step", {"tick": self._tick})
         return self.events.dispatch_pending()
+
+    def step(self) -> tuple[WorldEvent, ...]:
+        self.begin_step()
+        return self.finish_step()
 
     def snapshot(self) -> WorldSnapshot:
         return WorldSnapshot(
