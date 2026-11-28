@@ -4,6 +4,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 21: adicionado JsonIntegrityScanner para inspeção somente leitura de JSON em fases, gerações, conhecimento e experimentos.
+- Fase 21: adicionado ProjectBackup com manifesto, SHA-256 por arquivo, inspeção prévia, rejeição de caminhos inseguros/symlinks e restauração conservadora sem sobrescrita padrão.
+- Fase 21: testes de integridade e backup escritos, reservados para validação final.
+
 - Fase 20: SkillLedger registra body_id, action_schema e schema sensorial na evidência; SkillTransferRegistry avalia compatibilidade de navegação, prevenção de perigos e aproximação de itens entre perfis corporais sem copiar pesos automaticamente.
 
 - Fase 20: criado o perfil sensório-motor BodyProfile e o segundo corpo experimental retangular, com visual/colisor independentes e controle diferencial de duas saídas neurais.

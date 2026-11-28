@@ -555,13 +555,16 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 - [ ] Implementar limites de memória e processamento.
 - [ ] Implementar salvamento automático de checkpoints.
 - [ ] Recuperar simulação após encerramento inesperado.
-- [ ] Validar integridade dos arquivos de fase.
-- [ ] Validar integridade do banco de conhecimento.
+- [~] Implementar scanner somente leitura para integridade sintática de JSON de fases, gerações, conhecimento e experimentos.
+- [ ] Validar integridade semântica dos arquivos de fase.
+- [ ] Validar integridade do banco de conhecimento e SQLite.
 - [ ] Implementar migração de formatos de dados.
-- [ ] Evitar perda de descobertas e histórico.
-- [ ] Criar ferramentas de backup e restauração.
+- [~] Evitar perda de dados por backup portátil com manifesto, SHA-256 e restauração conservadora.
+- [~] Criar ferramentas de backup e restauração para JSONs das áreas de dados.
 - [ ] Criar logs para falhas e experimentos interrompidos.
 - [ ] Documentar requisitos mínimos de hardware.
+
+**Estado:** scanner JSON somente leitura e backup ZIP com manifesto/checksums e restauração sem sobrescrita por padrão foram implementados. Testes escritos, ainda não executados. Recuperação automática, logs, migração, validação semântica e cobertura de SQLite/binários continuam pendentes.
 
 **Entrega:** sistema estável para execuções longas, com recuperação e preservação dos dados.
 
@@ -656,4 +659,4 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 11. Curriculum, generalização e desafios avançados.
 12. Laboratório, robustez, novos corpos e distribuição.
 
-**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 20, com diferentes níveis de integração. Fases 16 a 19 possuem subsistemas escritos/conectados, ainda sem validação final. Fase 20 está em implementação: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência automática de pesos e validação permanecem pendentes. Fases 21 a 23 ainda não foram iniciadas. Nenhuma fase de implementação está declarada validada; testes, builds e baterias de validação estão reservados para o encerramento de 100% do roadmap.
+**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 20, com diferentes níveis de integração. Fases 16 a 19 possuem subsistemas escritos/conectados, ainda sem validação final. Fase 20 está em implementação: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência automática de pesos e validação permanecem pendentes. Fase 21 foi iniciada: scanner de integridade JSON e backup portátil verificado estão implementados, com testes escritos e sem execução. Fases 22 e 23 ainda não foram iniciadas. Nenhuma fase de implementação está declarada validada; testes, builds e baterias de validação estão reservados para o encerramento de 100% do roadmap.

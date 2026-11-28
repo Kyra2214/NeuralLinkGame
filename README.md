@@ -36,7 +36,8 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [~] Curriculum, generalização e desafios avançados (Fases 16 e 17).
 - [~] Editor avançado e laboratório de experimentos (Fases 18 e 19).
 - [~] Novos corpos, sensores e capacidades (Fase 20 em implementação).
-- [ ] Robustez, pesquisa experimental e distribuição (Fases 21 a 23).
+- [~] Robustez, desempenho e segurança dos dados (Fase 21 em implementação).
+- [ ] Pesquisa experimental e distribuição (Fases 22 e 23).
 
 **Situação:** há implementação-base escrita nas Fases 1 a 20, com integrações e validação final pendentes em diferentes graus. A Fase 20 iniciou o segundo corpo experimental retangular, com direção diferencial, sensores próprios, adaptação da dimensão neural, física e persistência. Nenhuma validação foi declarada; testes e builds permanecem reservados para o encerramento do roadmap.
 
