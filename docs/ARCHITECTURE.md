@@ -108,3 +108,8 @@ O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py
 ## 14. Entidades de cenário
 
 `ScenarioEntity` e `ScenarioSystem` são distintos de `ModularIndividual`. Comportamentos e regras estão em `engine/scenario.py` e `engine/scenario_rules.py`; componentes de estado e objetivos estão no domínio. O carregador de fase injeta os comportamentos declarados. Documentação e limitações: `docs/SCENARIO_ENTITIES.md`.
+
+
+## 15. Objetivos e lógica de fase
+
+`ObjectiveGraph` faz parte do documento de fase; `ObjectiveSystem` avalia progresso, dependências e eventos. A lógica é independente da população neural e pode ser conduzida por `ManualPhaseSession` ou `ManualPhaseTester`. O reinício restaura o snapshot do mundo, a física e os estados dos objetivos.
