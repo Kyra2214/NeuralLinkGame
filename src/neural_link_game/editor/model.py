@@ -82,7 +82,7 @@ class PhaseEditorModel:
         return entity_id
 
     def move_selected(self, delta: Vector2) -> None:
-        if not self.selected_ids:
+        if not self._editable_selected_ids():
             return
         self._edit(
             "Move entities",
@@ -98,7 +98,7 @@ class PhaseEditorModel:
     def rotate_selected(self, radians: float) -> None:
         if not isfinite(radians):
             raise ValueError("O ângulo deve ser finito.")
-        if not self.selected_ids:
+        if not self._editable_selected_ids():
             return
         self._edit(
             "Rotate entities",
@@ -274,6 +274,7 @@ class PhaseEditorModel:
         before = deepcopy(self.phase)
         try:
             operation(self.phase)
+            self.phase.revision += 1
             self.phase.validate()
         except Exception:
             self.phase = before
