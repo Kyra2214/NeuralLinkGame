@@ -13,6 +13,14 @@ class StagnationState:
     generations_without_improvement: int
     is_stagnant: bool
 
+    def to_dict(self) -> dict:
+        return {
+            "best_score": self.best_score,
+            "best_generation": self.best_generation,
+            "generations_without_improvement": self.generations_without_improvement,
+            "is_stagnant": self.is_stagnant,
+        }
+
 
 class StagnationTracker:
     def __init__(self, *, patience: int = 10, minimum_improvement: float = 0.0) -> None:
