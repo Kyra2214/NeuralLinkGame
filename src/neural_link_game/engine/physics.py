@@ -1,4 +1,4 @@
-"""Sistema físico inicial: movimento, colisões e zonas circulares."""
+"""Sistema físico 2D com corpos circulares e retangulares."""
 
 from dataclasses import dataclass
 from math import hypot, isfinite
@@ -90,7 +90,23 @@ class PhysicsSystem:
             if boundary_contact is not None:
                 contacts.append(boundary_contact)
 
-        self._process_zones(world, circles, entities)
+        for index, first in enumerate(rectangles):
+            first_body = first.components.try_get(PhysicsBody)
+            if first_body is None or first_body.is_static:
+                continue
+            for second in rectangles[index + 1:]:
+                contact = self._resolve_rectangle_rectangle(first, second)
+                if contact is not None:
+                    contacts.append(contact)
+            boundary_contact = self._resolve_rectangle_bounds(first)
+            if boundary_contact is not None:
+                contacts.append(boundary_contact)
+
+        zone_actors = circles + [
+            entity for entity in rectangles
+            if (body := entity.components.try_get(PhysicsBody)) is not None and not body.is_static
+        ]
+        self._process_zones(world, zone_actors, entities)
         self.last_contacts = tuple(contacts)
         for contact in contacts:
             world.emit_event(
@@ -174,6 +190,69 @@ class PhysicsSystem:
             if velocity_dot < 0:
                 body.velocity = body.velocity - normal.scaled((1 + body.restitution) * velocity_dot)
         return Contact(circle_entity.entity_id, rectangle_entity.entity_id, normal, penetration, "circle_rectangle")
+
+    def _resolve_rectangle_rectangle(self, first, second) -> Contact | None:
+        collider_a = first.components.get(RectangleCollider)
+        collider_b = second.components.get(RectangleCollider)
+        corners_a = collider_a.world_corners(first.transform)
+        corners_b = collider_b.world_corners(second.transform)
+        axes = []
+        for corners in (corners_a, corners_b):
+            for index in range(2):
+                edge = corners[(index + 1) % 4] - corners[index]
+                length = hypot(edge.x, edge.y)
+                if length > 1e-12:
+                    axes.append(Vector2(-edge.y / length, edge.x / length))
+        minimum_overlap = float("inf")
+        best_axis = Vector2(1.0, 0.0)
+        for axis in axes:
+            projection_a = [point.x * axis.x + point.y * axis.y for point in corners_a]
+            projection_b = [point.x * axis.x + point.y * axis.y for point in corners_b]
+            overlap = min(max(projection_a), max(projection_b)) - max(min(projection_a), min(projection_b))
+            if overlap <= 0:
+                return None
+            if overlap < minimum_overlap:
+                minimum_overlap = overlap
+                best_axis = axis
+        center_a = Vector2(
+            sum(point.x for point in corners_a) / 4.0,
+            sum(point.y for point in corners_a) / 4.0,
+        )
+        center_b = Vector2(
+            sum(point.x for point in corners_b) / 4.0,
+            sum(point.y for point in corners_b) / 4.0,
+        )
+        if (center_b.x - center_a.x) * best_axis.x + (center_b.y - center_a.y) * best_axis.y < 0:
+            best_axis = best_axis.scaled(-1.0)
+        self._resolve_impulse(first, second, best_axis, minimum_overlap)
+        return Contact(first.entity_id, second.entity_id, best_axis, minimum_overlap, "rectangle_rectangle")
+
+    def _resolve_rectangle_bounds(self, entity) -> Contact | None:
+        if self.bounds is None:
+            return None
+        collider = entity.components.get(RectangleCollider)
+        corners = collider.world_corners(entity.transform)
+        min_x, max_x = min(p.x for p in corners), max(p.x for p in corners)
+        min_y, max_y = min(p.y for p in corners), max(p.y for p in corners)
+        contacts = []
+        if min_x < self.bounds.min_x:
+            contacts.append((Vector2(1, 0), self.bounds.min_x - min_x))
+        if max_x > self.bounds.max_x:
+            contacts.append((Vector2(-1, 0), max_x - self.bounds.max_x))
+        if min_y < self.bounds.min_y:
+            contacts.append((Vector2(0, 1), self.bounds.min_y - min_y))
+        if max_y > self.bounds.max_y:
+            contacts.append((Vector2(0, -1), max_y - self.bounds.max_y))
+        if not contacts:
+            return None
+        normal, penetration = max(contacts, key=lambda item: item[1])
+        body = entity.components.try_get(PhysicsBody)
+        if body is not None and body.inverse_mass > 0:
+            self._move_entity(entity, normal.scaled(penetration))
+            velocity_dot = body.velocity.x * normal.x + body.velocity.y * normal.y
+            if velocity_dot < 0:
+                body.velocity = body.velocity - normal.scaled((1 + body.restitution) * velocity_dot)
+        return Contact(entity.entity_id, None, normal, penetration, "world_bounds_rectangle")
 
     def _resolve_bounds(self, entity) -> Contact | None:
         if self.bounds is None:
@@ -272,9 +351,17 @@ class PhysicsSystem:
         ]
         current_contacts: set[tuple[str, str]] = set()
         for individual in circles:
-            collider = individual.components.get(CircleCollider)
-            center = collider.world_center(individual.transform)
-            radius = collider.world_radius(individual.transform)
+            circle = individual.components.try_get(CircleCollider)
+            rectangle = individual.components.try_get(RectangleCollider)
+            if circle is not None:
+                center = circle.world_center(individual.transform)
+                radius = circle.world_radius(individual.transform)
+            elif rectangle is not None:
+                corners = rectangle.world_corners(individual.transform)
+                center = individual.transform.position
+                radius = max(hypot(point.x - center.x, point.y - center.y) for point in corners)
+            else:
+                continue
             for zone_entity in zones:
                 zone = zone_entity.components.get(CircularZone)
                 zone_radius = zone.radius * max(
