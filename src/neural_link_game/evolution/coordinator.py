@@ -84,6 +84,40 @@ class EvolutionCoordinator:
         self.genealogy = GenealogyGraph()
         self._checkpointed_generation: int | None = None
 
+    def start_experiment(
+        self,
+        repository: ExperimentRepository,
+        experiment_id: str,
+        name: str,
+        initial_population: Population,
+        *,
+        notes: str = "",
+    ) -> dict[str, Any]:
+        from neural_link_game.lab.metadata import ExperimentMetadataBuilder
+
+        metadata = ExperimentMetadataBuilder.build(
+            initial_population,
+            self,
+            name=name,
+            notes=notes,
+        )
+        repository.create_experiment(
+            experiment_id,
+            name=name,
+            metadata=metadata,
+        )
+        self.experiment_repository = repository
+        self.experiment_id = experiment_id
+        return metadata
+
+    def finish_experiment(self, *, status: str = "completed") -> None:
+        if self.experiment_repository is None or self.experiment_id is None:
+            raise RuntimeError("Nenhum experimento está conectado ao coordenador.")
+        self.experiment_repository.finish_experiment(
+            self.experiment_id,
+            status=status,
+        )
+
     def apply_pending_discovery_rewards(
         self,
         population: Population,
