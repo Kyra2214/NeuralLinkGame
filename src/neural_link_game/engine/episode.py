@@ -228,6 +228,8 @@ class EpisodeRunner:
         metadata: dict[str, Any],
     ) -> None:
         """Registra descoberta e pontua após classificação contextual, quando conectada."""
+        if self._finished:
+            raise RuntimeError("Não é possível reportar descoberta após o encerramento do episódio.")
         if not isinstance(discovery_id, str) or not discovery_id.strip():
             raise ValueError("discovery_id não pode ser vazio.")
         if not isinstance(context_id, str) or not context_id.strip():
@@ -282,6 +284,8 @@ class EpisodeRunner:
         details: dict[str, Any] | None = None,
     ) -> None:
         """Marca erro semântico explícito; colisões físicas não chamam este método."""
+        if self._finished:
+            raise RuntimeError("Não é possível reportar erro após o encerramento do episódio.")
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("reason não pode ser vazio.")
         self.world.emit_event(
