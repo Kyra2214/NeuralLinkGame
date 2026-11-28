@@ -10,6 +10,7 @@ class ExecutionBudget:
     max_workers: int | None = None
     max_population_size: int | None = None
     max_entities_per_world: int | None = None
+    max_memory_bytes: int | None = None
 
     def __post_init__(self) -> None:
         if self.max_population_steps is not None and (
@@ -37,6 +38,12 @@ class ExecutionBudget:
             or self.max_entities_per_world < 1
         ):
             raise ValueError("max_entities_per_world deve ser inteiro positivo.")
+        if self.max_memory_bytes is not None and (
+            isinstance(self.max_memory_bytes, bool)
+            or not isinstance(self.max_memory_bytes, int)
+            or self.max_memory_bytes < 1
+        ):
+            raise ValueError("max_memory_bytes deve ser inteiro positivo.")
         if self.max_workers is not None and (
             isinstance(self.max_workers, bool)
             or not isinstance(self.max_workers, int)
