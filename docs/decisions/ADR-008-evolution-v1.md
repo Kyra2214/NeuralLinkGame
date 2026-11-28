@@ -15,7 +15,7 @@ A Fase 14 precisa produzir gerações reproduzíveis sem misturar a pontuação 
 4. Elitismo é configurável, mas começa desativado (`elite_count=0`).
 5. A primeira reprodução usa mutação gaussiana determinística nos parâmetros da MLP.
 6. Cruzamento de parâmetros fica desativado na primeira versão. Não há ainda uma regra de recombinação demonstrada como segura para pesos e biases desta topologia.
-7. A diversidade é medida por distância euclidiana entre vetores de parâmetros e entra como desempate. Uma política ativa de nichos, distância mínima ou quota de diversidade fica pendente até existirem dados de experimento.
+7. A diversidade é medida por distância euclidiana entre vetores de parâmetros. Após a seleção dos sobreviventes, a reprodução forma um conjunto de até quatro progenitores pelo método farthest-first: começa pelo melhor rankeado e escolhe sucessivamente o genoma mais distante do conjunto já selecionado. O tamanho do conjunto é configurável e persistido. Isso preserva diversidade disponível entre os sobreviventes sem ignorar a aptidão primária.
 8. A estagnação acompanha o melhor score e a geração exata da última observação.
 9. Checkpoints são gravados no início da geração seguinte, junto com avaliação, seleção, diversidade, linhagem, histórico e parâmetros necessários para retomar o ciclo.
 
@@ -23,9 +23,9 @@ A Fase 14 precisa produzir gerações reproduzíveis sem misturar a pontuação 
 
 - A execução inicial é simples, reproduzível e inspecionável.
 - A mutação pode degradar uma linhagem; os relatórios e a genealogia preservam evidências para comparação.
-- Sem cruzamento e sem política ativa de diversidade, pode ocorrer convergência prematura. Essa limitação está explicitamente pendente, não escondida como recurso concluído.
+- O cruzamento permanece desligado. A política farthest-first reduz a concentração de progenitores, mas não garante diversidade quando os sobreviventes já possuem genomas iguais ou muito próximos.
 - Os valores padrão são parâmetros experimentais, não afirmações de que 50% seja a taxa ótima.
 
 ## Revisão
 
-Revisar após a implementação do laboratório e dos experimentos controlados. Comparar variantes de seleção, elitismo, mutação, cruzamento e preservação de diversidade sem apagar resultados negativos.
+Revisar após a implementação do laboratório e dos experimentos controlados. Comparar variantes de seleção, elitismo, mutação, cruzamento e tamanhos do conjunto de progenitores sem apagar resultados negativos.
