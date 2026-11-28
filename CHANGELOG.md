@@ -27,7 +27,7 @@
 - Adicionado `BinaryArtifactVerifier` e comandos `binary-manifest` / `verify-binaries` para inventário e verificação SHA-256 somente leitura de arquivos binários selecionados; sem reparo ou exclusão automática.
 - ResearchMatrixRunner agora calcula diferenças pareadas por seed, intervalo bootstrap percentil de 95% e teste bilateral de permutação por inversão de sinais (exato até 16 pares e Monte Carlo acima disso); amostras insuficientes são explicitadas e não há correção para múltiplas comparações. Nenhum experimento foi executado.
 - Adicionada `MemoryRetentionPolicy`, integrada ao EpisodeRunner/EvolutionCoordinator e configurável por variante de pesquisa; filtra replay por idade de geração, confiança e limite por contexto sem apagar registros persistidos.
-- ExecutionBudget ganhou `max_memory_bytes`; o PopulationRunner amostra RSS/Working Set antes e depois de cada tick e aborta a geração se o teto operacional for excedido. O limite não é uma quota rígida do kernel, e isso permanece documentado.
+- ExecutionBudget ganhou `max_memory_bytes`; o PopulationRunner amostra RSS/Working Set antes e depois de cada tick e aborta a geração se o teto operacional for excedido. O limite não é uma quota rígida do kernel, e isso permanece documentado. O teste do limite amostrado foi adicionado, ainda sem execução.
 - Manifesto de release exige pelo menos um wheel, um sdist e `SBOM.spdx.json`; diretórios de distribuição e destinos de SBOM com links simbólicos são recusados.
 - Ampliado o tema ttk para abas, grupos, seletores, barras de progresso, escalas, rolagem e separadores.
 - Corrigido o resumo final do roadmap, que estava desatualizado e contradizia o estado detalhado das Fases 20 a 23.
