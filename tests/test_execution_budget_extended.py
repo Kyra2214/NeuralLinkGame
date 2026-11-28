@@ -1,7 +1,9 @@
 """Testes dos limites adicionais de recursos. Reservados à validação final."""
 import unittest
+from unittest.mock import patch
 
 from neural_link_game.core.execution_budget import ExecutionBudget
+from neural_link_game.engine.population_runner import PopulationRunner
 
 
 class ExecutionBudgetExtendedTests(unittest.TestCase):
@@ -23,6 +25,35 @@ class ExecutionBudgetExtendedTests(unittest.TestCase):
             ExecutionBudget(max_entities_per_world=0)
         with self.assertRaises(ValueError):
             ExecutionBudget(max_memory_bytes=0)
+
+    def test_memory_budget_stops_generation_at_tick_boundary(self):
+        class FakePopulation:
+            size = 1
+            members = ()
+
+            @property
+            def active_members(self):
+                return (object(),)
+
+            def summary(self):
+                return {}
+
+        runner = PopulationRunner.__new__(PopulationRunner)
+        runner.population = FakePopulation()
+        runner._executor = None
+        runner.step_all = lambda parallel=False: None
+
+        with patch(
+            "neural_link_game.engine.population_runner.process_resident_memory_bytes",
+            side_effect=(100, 200),
+        ):
+            summary = runner.run_batch(
+                budget=ExecutionBudget(max_memory_bytes=150)
+            )
+
+        self.assertTrue(summary["budget_exceeded"])
+        self.assertEqual(summary["stop_reason"], "max_memory_bytes")
+        self.assertEqual(summary["peak_observed_memory_bytes"], 200)
 
 
 if __name__ == "__main__":
