@@ -5,7 +5,10 @@ from math import atan2, cos, hypot, radians, sin
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
-from neural_link_game.domain.interactions import DoorState, Health, PatrolPath, TeleporterLink, TrapState
+from neural_link_game.domain.interactions import (
+    CarrySlot, Carryable, DoorState, Health, PatrolPath, Pushable,
+    TeleporterLink, TrapState,
+)
 from neural_link_game.domain.zones import CircularZone
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.scenario_components import (
@@ -15,6 +18,7 @@ from neural_link_game.domain.scenario_components import (
     ScenarioState,
     ScenarioStateComponent,
 )
+from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.entity import WorldEntity
 from neural_link_game.engine.world import World
 
@@ -173,8 +177,12 @@ class ProximityCondition:
 
     def evaluate(self, world: World, entity: WorldEntity) -> bool:
         try:
-            target = world.get_entity(self.target_entity_id)
-        except KeyError:
+            target = (
+                next(item for item in world.entities if item.enabled and item.entity_type == "individual")
+                if self.target_entity_id == "$agent"
+                else world.get_entity(self.target_entity_id)
+            )
+        except (KeyError, StopIteration):
             return False
         offset = target.transform.position - entity.transform.position
         return hypot(offset.x, offset.y) <= self.radius
@@ -280,6 +288,7 @@ class ScenarioSystem:
                         for action in rule.actions:
                             action.execute(world, entity)
                         rule.triggered = True
+        CarrySystem().update(world)
         self._process_traps(world, delta_seconds)
         self._process_teleporters(world)
 
