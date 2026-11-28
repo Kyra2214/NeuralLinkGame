@@ -85,6 +85,7 @@ class EvolutionCoordinator:
                 next_population,
                 genealogy=self.genealogy,
                 stagnation=stagnation_state,
+                history=self.history,
             )
 
         return EvolutionCycleResult(
@@ -97,6 +98,21 @@ class EvolutionCoordinator:
             next_population=next_population,
             execution_summary=execution_summary,
         )
+
+    def restore_checkpoint(self, checkpoint_id: str, phase) -> Population:
+        if self.checkpoints is None:
+            raise RuntimeError("Nenhum repositório de checkpoints foi configurado.")
+        population, document = self.checkpoints.load(checkpoint_id, phase)
+        genealogy_data = document.get("genealogy")
+        if genealogy_data is not None:
+            self.genealogy = GenealogyGraph.from_dict(genealogy_data)
+        history_data = document.get("history")
+        if history_data is not None:
+            self.history = EvolutionHistory.from_dict(history_data)
+        stagnation_data = document.get("stagnation")
+        if stagnation_data is not None:
+            self.stagnation.restore(StagnationState.from_dict(stagnation_data))
+        return population
 
     def run_generations(
         self,
