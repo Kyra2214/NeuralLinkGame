@@ -30,6 +30,12 @@ Esse gerador produz layouts inéditos a partir de uma estrutura-base; não cria 
 
 A separação não cria sozinha fases inéditas: ela impede vazamento entre as fases fornecidas. A geração e curadoria de um conjunto suficientemente diverso continua sendo responsabilidade do pipeline de curriculum.
 
+## Progressão gradual de dificuldade
+
+`DifficultyScheduler` acompanha uma janela configurável de resultados booleanos. Quando a taxa de sucesso atinge o limiar superior, aumenta a dificuldade em um passo limitado; quando cai abaixo do limiar inferior, reduz em um passo. A faixa mínima/máxima, tamanho da janela, limiares e tamanho do passo são configuráveis. O estado, incluindo resultados recentes ainda não suficientes para uma decisão, pode ser serializado e restaurado.
+
+A política não executa episódios nem decide sozinha quais mapas devem ser apresentados: ela fornece o nível de dificuldade atual para o orquestrador de curriculum. A conexão automática com o coordenador de evolução ainda está pendente.
+
 ## Limites atuais
 
 Este primeiro submódulo não cria caminhos alternativos topológicos, não gera mapas completamente inéditos sem fase-fonte e não divide automaticamente conjuntos de treino/avaliação. Também não mede retenção ou transferência. Esses itens permanecem no roadmap e serão implementados nos próximos submódulos.
