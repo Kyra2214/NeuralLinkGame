@@ -1,6 +1,6 @@
 """Execução de objetivos e sessão manual sem população neural."""
 
-from math import hypot
+from math import hypot, isfinite
 from typing import Any
 
 from neural_link_game.core.coordinates import Vector2
@@ -40,8 +40,8 @@ class ObjectiveSystem:
     def update(self, world: World, delta_seconds: float) -> None:
         if self.phase_state != "running":
             return
-        if delta_seconds < 0:
-            raise ValueError("delta_seconds não pode ser negativo.")
+        if not isfinite(delta_seconds) or delta_seconds < 0:
+            raise ValueError("delta_seconds deve ser finito e não negativo.")
         self.total_elapsed += delta_seconds
 
         if any(
@@ -164,7 +164,7 @@ class ObjectiveSystem:
             state = target.components.try_get(ScenarioStateComponent)
             return bool(
                 (door is not None and door.is_open)
-                or (state is not None and state.state in {ScenarioState.ACTIVE, ScenarioState.COMPLETED})
+                or (state is not None and state.state == ScenarioState.COMPLETED)
             )
         if kind == ObjectiveKind.SURVIVE:
             self.elapsed[objective.objective_id] += delta_seconds
@@ -180,10 +180,15 @@ class ObjectiveSystem:
         if kind == ObjectiveKind.AVOID:
             target_id = objective.target_entity_id
             for event in world.recent_events:
-                if event.name == "collision.resolved" and target_id in {
+                involved = {
                     event.payload.get("entity_a"),
                     event.payload.get("entity_b"),
-                }:
+                }
+                if (
+                    event.name == "collision.resolved"
+                    and self.agent_entity_id in involved
+                    and target_id in involved
+                ):
                     return False
             self.elapsed[objective.objective_id] += delta_seconds
             return self.elapsed[objective.objective_id] >= objective.duration_seconds
@@ -327,6 +332,7 @@ class ManualPhaseSession:
         self.fixed_delta_seconds = fixed_delta_seconds
         self.scenario_system = scenario_system or ScenarioSystem()
         self.physics_system = physics_system
+        self._initial_snapshot = world.snapshot()
 
     def move_agent(self, position: Vector2) -> None:
         agent = self.world.get_entity(self.agent_entity_id)
@@ -348,4 +354,5 @@ class ManualPhaseSession:
             self.world.finish_step()
 
     def restart(self) -> None:
+        self.world.restore(self._initial_snapshot)
         self.objectives.reset(self.world)
