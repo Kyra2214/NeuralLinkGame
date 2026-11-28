@@ -71,6 +71,8 @@ Pendências Fase 15:
 - `src/neural_link_game/memory/decision.py` (novo)
 - `src/neural_link_game/persistence/experience_repository.py` (novo)
 - `src/neural_link_game/engine/episode.py`
+- `src/neural_link_game/engine/population_runner.py`
+- `src/neural_link_game/engine/recording.py`
 - `docs/ROADMAP.md`
 - `docs/MEMORY.md` (novo)
 - `docs/ARCHITECTURE.md`
@@ -101,6 +103,9 @@ Pendências Fase 15:
 - `213b615`, `b70832a`, `5ff8396`, `9c00595`: produtores por objetivo e contexto pré-ação consistente.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`, `87ff08f`, `e9ee18a`, `3161a14`, `41e1ea4`: replay exato de ações validadas e persistência de configuração.
 - `2e4c7da`, `c17c2da`, `89b5645`, `07823bf`, `c7d603c`, `829e899`: decisões e documentação do replay contextual.
+- `213b615`, `b70832a`, `5ff8396`, `9c00595`, `96f8b01`: produtores de objetivo e contexto pré-ação.
+- `c68302f`, `4a4a651`, `ac85eee`, `374b1ae`, `7ba6931`: documentação do contexto dinâmico.
+- `7e44443`, `a671572`, `91444ec`: estabilidade do resolvedor de contexto.
 - `c68302f`, `4a4a651`, `ac85eee`, `374b1ae`, `7ba6931`: documentação de contexto dinâmico e descobertas de objetivos.
 - `2e4c7da`, `c17c2da`, `89b5645`, `07823bf`, `c7d603c`: documentação da recuperação contextual e replay exato.
 - `829e899`: atualização das decisões de arquitetura após integrar replay.
