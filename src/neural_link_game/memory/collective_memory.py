@@ -140,6 +140,24 @@ class CollectiveMemory:
                 )
             elif int(row["value"]) == 1 and _SCHEMA_VERSION == 2:
                 connection.execute(
+                    """
+                    INSERT OR IGNORE INTO discovery_reward_claims(
+                        record_id, individual_id, episode_id, tick, amount, created_at
+                    )
+                    SELECT d.record_id, e.individual_id, e.episode_id, e.tick, 2, e.recorded_at
+                    FROM discoveries d
+                    JOIN discovery_evidence e ON e.record_id = d.record_id
+                    WHERE d.status = 'validated'
+                      AND EXISTS (
+                          SELECT 1 FROM validation_history h
+                          WHERE h.record_id = d.record_id
+                            AND h.status = 'validated'
+                            AND h.reviewer != 'episode-reporter'
+                      )
+                    ORDER BY e.recorded_at, e.evidence_id
+                    """
+                )
+                connection.execute(
                     "UPDATE memory_metadata SET value = ? WHERE key = 'schema_version'",
                     (str(_SCHEMA_VERSION),),
                 )
