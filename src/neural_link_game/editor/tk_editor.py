@@ -45,6 +45,8 @@ class TkPhaseEditor:
         self._preview_delta = Vector2()
         self._pan_origin: tuple[int, int] | None = None
         self._pan_last: tuple[int, int] | None = None
+        self._path_start: Vector2 | None = None
+        self._path_entity_type = "path"
         self.selected_cell: tuple[int, int] | None = None
 
         self.root = tk.Tk()
@@ -82,6 +84,8 @@ class TkPhaseEditor:
             state="readonly",
         ).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Posicionar", command=self._place_mode).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Desenhar caminho", command=lambda: self._draw_path_mode("path")).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Desenhar parede", command=lambda: self._draw_path_mode("wall")).pack(side="left", padx=2)
         self.snap_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(toolbar, text="Encaixar na grade", variable=self.snap_var, command=self._sync_snap).pack(side="left", padx=8)
         ttk.Button(toolbar, text="Desfazer", command=self._undo).pack(side="left", padx=2)
@@ -146,6 +150,7 @@ class TkPhaseEditor:
         self.properties_text = tk.Text(right, width=30, height=18, wrap="word")
         self.properties_text.pack(fill="both", expand=True, pady=4)
         ttk.Button(right, text="Aplicar propriedades", command=self._apply_properties).pack(fill="x", pady=4)
+        ttk.Button(right, text="Editar rota de patrulha", command=self._edit_patrol_route).pack(fill="x", pady=2)
 
         self.status_var = tk.StringVar(value="Pronto")
         status = ttk.Label(self.root, textvariable=self.status_var, anchor="w", padding=5)
@@ -174,6 +179,26 @@ class TkPhaseEditor:
 
     def _on_press(self, event) -> None:
         world_point = self.camera.screen_to_world(Vector2(event.x, event.y))
+        if self.mode in {"draw_path", "draw_wall"}:
+            if self._path_start is None:
+                self._path_start = world_point
+                self.status_var.set("Ponto inicial definido. Clique no ponto final.")
+            else:
+                try:
+                    self.model.draw_path(
+                        self._path_entity_type,
+                        self._path_start,
+                        world_point,
+                        spacing=max(self.model.phase.cell_width, 0.25),
+                    )
+                    self.status_var.set("Caminho desenhado.")
+                except Exception as exc:
+                    self.messagebox.showerror("Erro ao desenhar", str(exc), parent=self.root)
+                self._path_start = None
+                self.mode = "select"
+                self._refresh_properties()
+                self._render()
+            return
         if self.mode == "place":
             self._place_at(world_point)
             return
@@ -282,6 +307,49 @@ class TkPhaseEditor:
         self.entity_type_var.set(entity_type)
         self.mode = "place"
         self.status_var.set(f"Clique na grade para posicionar: {entity_type}")
+
+    def _draw_path_mode(self, entity_type: str) -> None:
+        self.mode = "draw_path" if entity_type == "path" else "draw_wall"
+        self._path_entity_type = entity_type
+        self._path_start = None
+        self.status_var.set(
+            f"Desenho de {entity_type}: clique no início e depois no fim."
+        )
+
+    def _edit_patrol_route(self) -> None:
+        selected = [
+            item for item in self.model.phase.entities
+            if item.entity_id in self.model.selected_ids
+        ]
+        if len(selected) != 1:
+            self.messagebox.showinfo(
+                "Editar rota", "Selecione um único obstáculo móvel ou inimigo.",
+                parent=self.root,
+            )
+            return
+        entity = selected[0]
+        if entity.entity_type not in {"moving_obstacle", "enemy"}:
+            self.messagebox.showinfo(
+                "Editar rota", "A seleção não possui rota de patrulha.",
+                parent=self.root,
+            )
+            return
+        raw = self.simpledialog.askstring(
+            "Editar rota de patrulha",
+            "Pontos em JSON (lista de objetos x/y):",
+            initialvalue=json.dumps(entity.properties.get("route", []), ensure_ascii=False, indent=2),
+            parent=self.root,
+        )
+        if raw is None:
+            return
+        try:
+            points = json.loads(raw)
+            self.model.set_patrol_route(entity.entity_id, points)
+            self._refresh_properties()
+            self._render()
+            self.status_var.set("Rota de patrulha atualizada.")
+        except Exception as exc:
+            self.messagebox.showerror("Rota inválida", str(exc), parent=self.root)
 
     def _select_mode(self) -> None:
         self.mode = "select"
@@ -516,6 +584,7 @@ class TkPhaseEditor:
 
     def _refresh_hierarchy(self) -> None:
         self.hierarchy_list.delete(0, "end")
+        self.hierarchy_list.selection_clear(0, "end")
         self._hierarchy_ids = []
         layers = {layer.layer_id: layer.name for layer in self.model.phase.layers}
         for entity in self.model.phase.entities:
