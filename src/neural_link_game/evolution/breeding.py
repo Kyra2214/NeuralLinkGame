@@ -46,6 +46,7 @@ class PopulationBreeder:
             selection_result.survivor_ids,
         )
         parents = [by_id[member_id] for member_id in diversity_selection.parent_ids]
+        elite_parents = [by_id[member_id] for member_id in selection_result.survivor_ids]
         if not parents:
             raise RuntimeError("A seleção não deixou progenitores disponíveis.")
 
@@ -65,10 +66,10 @@ class PopulationBreeder:
         )
 
         rng = random.Random(seed)
-        elite_count = min(self.selection.policy.elite_count, len(parents), size)
+        elite_count = min(self.selection.policy.elite_count, len(elite_parents), size)
         for index, child_member in enumerate(next_population.members):
             if index < elite_count:
-                parent = parents[index]
+                parent = elite_parents[index]
                 child_brain = parent.brain.clone()
                 mutation_count = 0
                 mutation_seed = None
