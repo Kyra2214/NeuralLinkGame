@@ -13,7 +13,8 @@
 - Adicionados `update-check`, migração explícita para cópias versionadas, backup completo com snapshot SQLite, verificação e restauração em nova pasta sem sobrescrita.
 - Adicionado `scripts/create_release_manifest.py` para gerar manifesto e checksums SHA-256 de wheel/sdist depois do build final.
 - Definida licença MIT para o código original do projeto.
-- Adicionados testes de inicialização, galeria, pacotes portáteis, snapshots SQLite, migrações e restauração; não executados conforme o plano de validação final.
+- Adicionados testes de inicialização, galeria, pacotes portáteis, snapshots SQLite, migrações, restauração e validade dos quatro mapas demonstrativos; não executados conforme o plano de validação final.
+- PhaseValidator agora reconhece `$agent` como alvo válido de regras de proximidade; importação/backup também rejeitam componentes de destino/origem com symlinks.
 - Atualizados README, changelog e roadmap para refletir o estado da Fase 23.
 
 Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronológica inversa.
