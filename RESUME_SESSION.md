@@ -108,6 +108,7 @@ Pendências Fase 15:
 - `c405544`, `d6031f7`, `cb1303a`, `edc11c6`: documentação e roadmap da recompensa tardia.
 - `1c818f8`, `38f2255`, `41308af`: migração e integridade de reivindicações de recompensa.
 - `83526a0`: changelog da migração de memória coletiva.
+- `9bc60e5`, `20391da`: sincronização das pendências de retomada e roadmap.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`: política de replay coletivo na decisão e sua configuração.
 - `213b615`, `b70832a`, `5ff8396`, `9c00595`: produtores por objetivo e contexto pré-ação consistente.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`, `87ff08f`, `e9ee18a`, `3161a14`, `41e1ea4`: replay exato de ações validadas e persistência de configuração.
