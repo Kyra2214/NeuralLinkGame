@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity, PhaseLayer
+from neural_link_game.domain.objectives import ObjectiveGraph
 from neural_link_game.editor.commands import PhaseSnapshotCommand, create_snapshot_command
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 
@@ -297,6 +298,10 @@ class PhaseEditorModel:
         )
         self._normalize_active_layer()
         return True
+
+    def set_objective_graph(self, graph: ObjectiveGraph) -> None:
+        graph.validate_structure()
+        self._edit("Edit objective graph", lambda phase: setattr(phase, "objectives", deepcopy(graph)))
 
     def save(self, repository: FilePhaseRepository):
         return repository.save(self.phase)
