@@ -59,10 +59,11 @@ class OverfittingDetector:
             raise ValueError("maximum_allowed_gap deve estar entre 0 e 1.")
 
     def evaluate(self, outcomes: Iterable[PhaseOutcome]) -> GeneralizationReport:
+        items = tuple(outcomes)
         rates: dict[str, float | None] = {}
         counts: dict[str, int] = {}
         for cohort in ("training", "evaluation", "novel"):
-            selected = [item for item in outcomes if item.cohort == cohort]
+            selected = [item for item in items if item.cohort == cohort]
             counts[cohort] = len(selected)
             rates[cohort] = (
                 sum(item.success for item in selected) / len(selected)
