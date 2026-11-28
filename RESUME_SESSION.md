@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** `main`  
-**Último checkpoint publicado:** `9ffc461f5a796fc0ffbec793ac1938e9f87b035a`
+**Último checkpoint publicado:** `8f61f3679916973604c1a386b875f613989ed34f`
 
 ## Estado real
 
@@ -10,7 +10,7 @@
 - Fases 0 a 15: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes conforme o roadmap.
 - Fase 16: curriculum com variações, rotas alternativas, mapas inéditos, divisão de conjuntos, scheduler integrado, preservação dos cérebros entre fases, registro explícito de habilidades, reintrodução programada, retenção, transferência e detector de dependência de mapas memorizados implementados em código. A curadoria dos metadados e a validação empírica ainda faltam.
 - Fase 17: implementados saúde/inventário, armadilhas contact/proximity/timed, teletransportadores perigosos com cooldown/rearmamento, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra pickup/drop/push/neutralize, portas condicionais por chave e transporte com soltura automática.
-- Fase 17 pendente: cenários de referência de exploração e retorno, além da validação combinada das habilidades antigas em fases compostas.
+- Fase 17: adicionados `create_exploration_return_phase()` e `create_compound_interaction_phase()` em `examples/reference_maps.py`. O segundo combina chave/porta, neutralização, transporte e chegada. Esses cenários ainda não foram executados. Pendente validação combinada das habilidades antigas em fases compostas.
 - Fases 18 a 23 ainda não iniciadas.
 - Nenhum teste, build ou validação foi executado durante a implementação. Todos permanecem reservados para a etapa final.
 - Percentual global não calculado.
@@ -30,7 +30,7 @@ Arquivos principais alterados na Fase 17:
 
 ## Próxima ação
 
-Continuar a Fase 17 criando cenários de referência que exijam exploração, retorno ao início e combinação de habilidades antigas; depois avançar para a Fase 18. Não executar testes/builds/validações antes de implementar 100% do roadmap.
+A Fase 17 tem os sistemas e cenários-base escritos; revisar e completar itens independentes restantes sem executar validação. Em seguida iniciar a Fase 18. Não executar testes/builds/validações antes de implementar 100% do roadmap.
 
 ## Regras permanentes
 
