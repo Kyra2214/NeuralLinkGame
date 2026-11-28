@@ -46,7 +46,13 @@ class PhaseLoader:
     def __init__(self, validator: PhaseValidator | None = None) -> None:
         self.validator = validator or PhaseValidator()
 
-    def load(self, phase: PhaseDocument, *, spawn_individual: bool = False) -> LoadedPhase:
+    def load(
+        self,
+        phase: PhaseDocument,
+        *,
+        spawn_individual: bool = False,
+        individual_id: str = "manual-agent",
+    ) -> LoadedPhase:
         result = self.validator.validate(phase)
         if not result.is_valid:
             details = "; ".join(issue.message for issue in result.errors)
@@ -65,11 +71,13 @@ class PhaseLoader:
 
         agent_entity_id = None
         if spawn_individual and starts:
+            if not individual_id.strip():
+                raise ValueError("individual_id não pode ser vazio.")
             start = world.get_entity(starts[0])
-            agent_entity_id = "manual-agent"
+            agent_entity_id = individual_id
             suffix = 1
             while any(item.entity_id == agent_entity_id for item in world.entities):
-                agent_entity_id = f"manual-agent-{suffix}"
+                agent_entity_id = f"{individual_id}-{suffix}"
                 suffix += 1
             world.add_entity(
                 ModularIndividual.create_circle(
