@@ -164,6 +164,69 @@ class PortableBundleManager:
         except (OSError, ValueError, zipfile.BadZipFile) as exc:
             return {"valid": False, "file_count": 0, "files": [], "issues": [str(exc)]}
 
+    def verify(self, source: str | Path) -> dict[str, Any]:
+        """Verifica um pacote sem extrair ou alterar arquivos do projeto."""
+        archive_path = Path(source).expanduser().resolve()
+        try:
+            with zipfile.ZipFile(archive_path, "r") as archive:
+                infos = archive.infolist()
+                if len(infos) < 2 or len(infos) > _MAX_ENTRIES + 1:
+                    raise PortableBundleError("Quantidade de entradas do pacote inválida.")
+                names: set[str] = set()
+                total_size = 0
+                for info in infos:
+                    name = self._safe_archive_path(info.filename)
+                    if name in names:
+                        raise PortableBundleError(f"Entrada duplicada no pacote: {name}")
+                    names.add(name)
+                    mode = (info.external_attr >> 16) & 0xFFFF
+                    if stat.S_ISLNK(mode) or info.is_dir():
+                        raise PortableBundleError(f"Tipo de entrada não permitido: {name}")
+                    if info.file_size > _MAX_FILE_BYTES:
+                        raise PortableBundleError(f"Arquivo excede o limite: {name}")
+                    total_size += info.file_size
+                    if total_size > _MAX_TOTAL_BYTES:
+                        raise PortableBundleError("Pacote excede o limite total de descompactação.")
+                if BUNDLE_MANIFEST not in names:
+                    raise PortableBundleError("Manifesto do pacote ausente.")
+                info = archive.getinfo(BUNDLE_MANIFEST)
+                if info.file_size > _MAX_MANIFEST_BYTES:
+                    raise PortableBundleError("Manifesto excede o tamanho permitido.")
+                try:
+                    manifest = json.loads(archive.read(BUNDLE_MANIFEST).decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise PortableBundleError("Manifesto JSON inválido.") from exc
+                expected = self._validate_manifest(manifest)
+                if names != expected | {BUNDLE_MANIFEST}:
+                    raise PortableBundleError("As entradas do ZIP divergem do manifesto.")
+                staged = []
+                for entry in manifest["entries"]:
+                    name = entry["path"]
+                    data = archive.read(name)
+                    if len(data) != entry["size"]:
+                        raise PortableBundleError(f"Tamanho divergente: {name}")
+                    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                        raise PortableBundleError(f"Checksum SHA-256 divergente: {name}")
+                    staged.append((name, data))
+            self._validate_payloads(staged)
+            return {
+                "valid": True,
+                "kind": manifest["kind"],
+                "schema_version": manifest["schema_version"],
+                "application_version": manifest.get("application_version"),
+                "entry_count": len(staged),
+                "total_size": sum(len(data) for _, data in staged),
+                "phase_ids": sorted(
+                    Path(name).stem for name, _ in staged if name.startswith("phases/")
+                ),
+                "experiment_ids": sorted({
+                    PurePosixPath(name).parts[1]
+                    for name, _ in staged if name.startswith("experiments/")
+                }),
+            }
+        except (OSError, zipfile.BadZipFile, PortableBundleError, KeyError, TypeError) as exc:
+            return {"valid": False, "error": str(exc)}
+
     def import_bundle(
         self,
         source: str | Path,
