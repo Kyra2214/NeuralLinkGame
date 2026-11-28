@@ -59,6 +59,15 @@ class ProjectIntegrityTests(unittest.TestCase):
             )
             restored.close()
 
+    def test_backup_rejects_file_above_configured_size_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            (root / "phases").mkdir(parents=True)
+            (root / "phases" / "large.json").write_text('{"data":"123456"}', encoding="utf-8")
+            backup = ProjectBackup(root, max_file_bytes=4, max_total_bytes=8)
+            with self.assertRaises(ValueError):
+                backup.create(Path(directory) / "limited.nlgbak")
+
     def test_backup_manifest_checksums_and_restore(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "project"

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import stat
 from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
@@ -15,8 +16,21 @@ _DEFAULT_DIRECTORIES = ("phases", "generations", "knowledge", "experiments")
 
 
 class ProjectBackup:
-    def __init__(self, project_root: str | Path) -> None:
+    def __init__(
+        self,
+        project_root: str | Path,
+        *,
+        max_file_bytes: int = 512 * 1024 * 1024,
+        max_total_bytes: int = 2 * 1024 * 1024 * 1024,
+    ) -> None:
+        for name, value in (("max_file_bytes", max_file_bytes), ("max_total_bytes", max_total_bytes)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} deve ser inteiro positivo.")
+        if max_file_bytes > max_total_bytes:
+            raise ValueError("max_file_bytes não pode exceder max_total_bytes.")
         self.root = Path(project_root).expanduser().resolve()
+        self.max_file_bytes = max_file_bytes
+        self.max_total_bytes = max_total_bytes
 
     def create(
         self,
@@ -38,6 +52,14 @@ class ProjectBackup:
                 if source.is_file():
                     relative = source.relative_to(self.root).as_posix()
                     files.append((relative, source))
+        declared_total = 0
+        for relative, source in files:
+            size = source.stat().st_size
+            if size > self.max_file_bytes:
+                raise ValueError(f"Arquivo excede max_file_bytes: {relative}")
+            declared_total += size
+            if declared_total > self.max_total_bytes:
+                raise ValueError("Backup excede max_total_bytes.")
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -47,6 +69,11 @@ class ProjectBackup:
             with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 for relative, source in files:
                     data = self._read_consistent_bytes(source)
+                    if len(data) > self.max_file_bytes:
+                        raise ValueError(f"Snapshot excede max_file_bytes: {relative}")
+                    current_total = sum(int(item["size"]) for item in entries.values()) + len(data)
+                    if current_total > self.max_total_bytes:
+                        raise ValueError("Snapshot do backup excede max_total_bytes.")
                     archive.writestr(relative, data)
                     entries[relative] = {
                         "size": len(data),
@@ -88,8 +115,20 @@ class ProjectBackup:
                     raise ValueError("Manifesto de backup inválido.")
                 if set(names) != set(expected) | {"BACKUP_MANIFEST.json"}:
                     raise ValueError("Conteúdo do arquivo não corresponde ao manifesto.")
+                total_size = 0
                 for relative, metadata in expected.items():
                     self._validate_archive_path(relative)
+                    info = archive.getinfo(relative)
+                    mode = info.external_attr >> 16
+                    if stat.S_ISLNK(mode):
+                        raise ValueError(f"Backup contém link simbólico: {relative}")
+                    if info.file_size > self.max_file_bytes:
+                        raise ValueError(f"Arquivo excede max_file_bytes: {relative}")
+                    total_size += info.file_size
+                    if total_size > self.max_total_bytes:
+                        raise ValueError("Backup excede max_total_bytes.")
+                    if not isinstance(metadata, dict) or metadata.get("size") != info.file_size:
+                        raise ValueError(f"Tamanho declarado inválido: {relative}")
                     data = archive.read(relative)
                     if len(data) != metadata.get("size"):
                         raise ValueError(f"Tamanho divergente: {relative}")
@@ -111,7 +150,13 @@ class ProjectBackup:
         with zipfile.ZipFile(source, "r") as archive:
             staged: list[tuple[Path, Path]] = []
             staging_root = self.root / ".restore-staging"
+            if staging_root.is_symlink():
+                raise ValueError("Diretório de staging não pode ser link simbólico.")
             staging_root.mkdir(parents=True, exist_ok=True)
+            try:
+                staging_root.resolve().relative_to(self.root)
+            except ValueError as exc:
+                raise ValueError("Staging de restauração fora do projeto.") from exc
             try:
                 for relative in manifest["files"]:
                     target = self._safe_target(relative)
