@@ -138,4 +138,16 @@ def builtin_elements() -> tuple[ElementDefinition, ...]:
         ElementDefinition("platform", "Plataforma", "terrain", "rect", "#647d83", (
             number("width", 2.0, 0.01), number("height", 0.5, 0.01),
         ), True),
+        ElementDefinition("enemy", "Inimigo", "entities", "circle", "#b84c54", (
+            number("radius", 0.4, 0.01),
+            PropertySpec("behavior", "string", default="patrol", choices=("patrol", "pursue", "guard")),
+            PropertySpec("route", "array", default=[]),
+            PropertySpec("target_entity_id", "string", default=""),
+            PropertySpec("guard_target_id", "string", default=""),
+            number("speed", 1.0, 0.0),
+            number("detection_range", 5.0, 0.0),
+            number("fov_degrees", 360.0, 0.0),
+            number("guard_radius", 2.0, 0.0),
+            PropertySpec("objective", "string", default="protect"),
+        ), True),
     )
