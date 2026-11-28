@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.evolution.breeding import PopulationBreeder
 from neural_link_game.evolution.evaluation import (
     PopulationEvaluation,
@@ -41,11 +42,13 @@ class EvolutionCoordinator:
         selection_policy: SelectionPolicy | None = None,
         checkpoint_repository: FileGenerationCheckpointRepository | None = None,
         stagnation_patience: int = 10,
+        collective_memory: CollectiveMemory | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
         self.breeder = PopulationBreeder(selection_policy=selection_policy)
         self.checkpoints = checkpoint_repository
+        self.collective_memory = collective_memory
         self.stagnation = StagnationTracker(patience=stagnation_patience)
         self.history = EvolutionHistory()
         self.genealogy = GenealogyGraph()
@@ -58,6 +61,9 @@ class EvolutionCoordinator:
         parallel: bool = False,
         checkpoint_id: str | None = None,
     ) -> EvolutionCycleResult:
+        if self.collective_memory is not None:
+            for member in population.members:
+                member.episode.discovery_classifier = self.collective_memory.classify_and_record
         execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
         evaluation = self.evaluator.evaluate(population)
         diversity = measure_population_diversity(population)
