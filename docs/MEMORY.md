@@ -43,7 +43,7 @@ Cada registro inclui:
 - confiança, primeira/última ocorrência e contagem de observações;
 - evidências com indivíduo, geração, episódio e tick de origem.
 
-A chave de deduplicação combina fase, revisão, contexto e ID da descoberta. O contexto é obrigatório na classificação coletiva para impedir que um fato local seja tratado como universal. A mesma descoberta em outra fase/revisão/contexto forma outro registro.
+A chave de deduplicação combina fase, revisão, contexto e ID da descoberta. O contexto é obrigatório na classificação coletiva para impedir que um fato local seja tratado como universal. A mesma descoberta em outra fase/revisão/contexto forma outro registro. Uma descoberta reportada como validada precisa conter evidências não vazias de estado, ação e consequência; a validação posterior também rejeita registros sem esses três elementos.
 
 A classificação e a inserção da evidência são transacionais. A primeira ocorrência contextual retorna `True`; ocorrências posteriores retornam `False` e acrescentam evidência, sem apagar a origem. A memória não consulta score, status de vida ou flag de eliminação do autor.
 
