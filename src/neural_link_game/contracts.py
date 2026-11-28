@@ -4,7 +4,11 @@ Os protocolos evitam que editor, motor, indivíduo, cenário e cérebro
 dependam das implementações concretas uns dos outros.
 """
 
-from typing import Any, Protocol, runtime_checkable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from neural_link_game.domain.phase import PhaseDocument
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 
@@ -90,6 +94,6 @@ class BrainPort(Protocol):
 class PhaseRepository(Protocol):
     """Persistência de documentos de fase versionados."""
 
-    def load(self, phase_id: str) -> dict[str, Any]: ...
+    def load(self, phase_id: str) -> "PhaseDocument": ...
 
-    def save(self, phase_id: str, document: dict[str, Any]) -> None: ...
+    def save(self, phase: "PhaseDocument") -> Path: ...
