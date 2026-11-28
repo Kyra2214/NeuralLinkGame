@@ -581,7 +581,12 @@ class EpisodeRunner:
         memory_context_resolver = self.memory_context_resolver
         if not self._finished:
             self.recorder.detach()
-        fresh = EpisodeRunner(self.phase, self.config, individual_id=self.agent_id)
+        fresh = EpisodeRunner(
+            self.phase,
+            self.config,
+            individual_id=self.agent_id,
+            shared_objective_board=self.shared_objective_board,
+        )
         if brain is not None:
             fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
         fresh.discovery_classifier = discovery_classifier

@@ -69,6 +69,15 @@ class PopulationRunner:
             self._executor = None
 
     def reset(self) -> None:
+        boards = {
+            id(member.episode.shared_objective_board): member.episode.shared_objective_board
+            for member in self.population.members
+            if member.episode.shared_objective_board is not None
+        }
+        if len(boards) > 1:
+            raise ValueError("População contém quadros de objetivos compartilhados diferentes.")
+        for board in boards.values():
+            board.reset()
         for member in self.population.members:
             member.episode.reset()
             member.episode_recorded = False
