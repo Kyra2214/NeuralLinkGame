@@ -169,6 +169,7 @@ class TkPhaseEditor:
         ttk.Button(right, text="Aplicar propriedades", command=self._apply_properties).pack(fill="x", pady=4)
         ttk.Button(right, text="Editar rota (JSON)", command=self._edit_patrol_route).pack(fill="x", pady=2)
         ttk.Button(right, text="Desenhar rota", command=self._draw_patrol_route).pack(fill="x", pady=2)
+        ttk.Button(right, text="Editar gatilhos/regras", command=self._edit_rules).pack(fill="x", pady=2)
 
         self.status_var = tk.StringVar(value="Pronto")
         status = ttk.Label(self.root, textvariable=self.status_var, anchor="w", padding=5)
@@ -423,6 +424,80 @@ class TkPhaseEditor:
             application.run()
         except Exception as exc:
             self.messagebox.showerror("Falha no teste da fase", str(exc), parent=self.root)
+
+    def _edit_rules(self) -> None:
+        selected = [
+            item for item in self.model.phase.entities
+            if item.entity_id in self.model.selected_ids
+        ]
+        if len(selected) != 1:
+            self.messagebox.showinfo(
+                "Regras de cenário", "Selecione uma única entidade.", parent=self.root
+            )
+            return
+        entity = selected[0]
+        raw = self.simpledialog.askstring(
+            "Gatilhos e conexões",
+            "Regras em JSON (condition + actions):",
+            initialvalue=json.dumps(
+                entity.properties.get("rules", []),
+                ensure_ascii=False,
+                indent=2,
+            ),
+            parent=self.root,
+        )
+        if raw is None:
+            return
+        try:
+            rules = json.loads(raw)
+            if not isinstance(rules, list):
+                raise ValueError("As regras precisam ser uma lista.")
+            self.model.set_property(entity.entity_id, "rules", rules)
+            result = self.validator.validate(self.model.phase)
+            if not result.is_valid:
+                messages = "\n".join(item.message for item in result.errors)
+                raise ValueError(messages)
+            self._refresh_properties()
+            self._render()
+            self.status_var.set("Gatilhos e regras atualizados.")
+        except Exception as exc:
+            self.messagebox.showerror("Regras inválidas", str(exc), parent=self.root)
+
+    def _render_rule_overlays(self) -> None:
+        selected = [
+            item for item in self.model.phase.entities
+            if item.entity_id in self.model.selected_ids
+        ]
+        if not selected:
+            return
+        by_id = {item.entity_id: item for item in self.model.phase.entities}
+        for source in selected:
+            rules = source.properties.get("rules", [])
+            if not isinstance(rules, list):
+                continue
+            for rule in rules:
+                if not isinstance(rule, dict):
+                    continue
+                references = []
+                condition = rule.get("condition", {})
+                if isinstance(condition, dict):
+                    references.append(condition.get("source_entity_id"))
+                for action in rule.get("actions", []):
+                    if isinstance(action, dict):
+                        references.extend((
+                            action.get("target_entity_id"),
+                            action.get("door_entity_id"),
+                        ))
+                origin = self.camera.world_to_screen(source.transform.position)
+                for target_id in references:
+                    target = by_id.get(target_id) if isinstance(target_id, str) else None
+                    if target is None:
+                        continue
+                    destination = self.camera.world_to_screen(target.transform.position)
+                    self.canvas.create_line(
+                        origin.x, origin.y, destination.x, destination.y,
+                        fill="#d6a8ff", width=2, dash=(2, 4), arrow="last",
+                    )
 
     def _edit_agent_sensors(self) -> None:
         current = self.model.phase.metadata.get(
@@ -980,3 +1055,4 @@ class TkPhaseEditor:
             )
             self._render_route_overlays()
             self._render_sensor_overlays()
+            self._render_rule_overlays()
