@@ -181,6 +181,22 @@ class EvolutionCoordinator:
         parallel: bool = False,
         checkpoint_id: str | None = None,
     ) -> EvolutionCycleResult:
+        if self.execution_budget is not None:
+            if (
+                self.execution_budget.max_population_size is not None
+                and population.size > self.execution_budget.max_population_size
+            ):
+                raise ValueError("População excede max_population_size do orçamento.")
+            if self.execution_budget.max_entities_per_world is not None:
+                limit = self.execution_budget.max_entities_per_world
+                oversized = [
+                    member.member_id for member in population.members
+                    if len(member.episode.world.entities) > limit
+                ]
+                if oversized:
+                    raise ValueError(
+                        "Episódios excedem max_entities_per_world: " + ", ".join(oversized)
+                    )
         if self.checkpoints is not None:
             population.metadata["evolution_settings"] = {
                 "selection_policy": {
