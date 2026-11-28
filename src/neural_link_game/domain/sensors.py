@@ -328,6 +328,10 @@ class RaySensor:
 class BodyDimensionsSensor:
     maximum_dimension: float = 4.0
 
+    def __post_init__(self) -> None:
+        if not isfinite(self.maximum_dimension) or self.maximum_dimension <= 0:
+            raise ValueError("maximum_dimension deve ser positivo e finito.")
+
     @property
     def descriptor(self) -> SensorDescriptor:
         return SensorDescriptor("body_dimensions", 2, "Largura e altura normalizadas do corpo.")

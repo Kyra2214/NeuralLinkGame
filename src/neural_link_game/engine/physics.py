@@ -84,6 +84,10 @@ class PhysicsSystem:
             for rectangle in rectangles:
                 if rectangle.entity_id == first.entity_id:
                     continue
+                circle_body = first.components.try_get(PhysicsBody)
+                rectangle_body = rectangle.components.try_get(PhysicsBody)
+                if circle_body is not None and not circle_body.is_static and rectangle_body is not None and not rectangle_body.is_static:
+                    continue
                 contact = self._resolve_circle_rectangle(first, rectangle)
                 if contact is not None:
                     contacts.append(contact)
@@ -95,6 +99,14 @@ class PhysicsSystem:
             first_body = first.components.try_get(PhysicsBody)
             if first_body is None or first_body.is_static:
                 continue
+            for circle_entity in circles:
+                circle_body = circle_entity.components.try_get(PhysicsBody)
+                if circle_body is not None and not circle_body.is_static:
+                    if first.entity_id > circle_entity.entity_id:
+                        continue
+                contact = self._resolve_rectangle_circle(first, circle_entity)
+                if contact is not None:
+                    contacts.append(contact)
             for second in rectangles:
                 if first.entity_id == second.entity_id:
                     continue
@@ -200,6 +212,38 @@ class PhysicsSystem:
             if velocity_dot < 0:
                 body.velocity = body.velocity - normal.scaled((1 + body.restitution) * velocity_dot)
         return Contact(circle_entity.entity_id, rectangle_entity.entity_id, normal, penetration, "circle_rectangle")
+
+    def _resolve_rectangle_circle(self, rectangle_entity, circle_entity) -> Contact | None:
+        rectangle = rectangle_entity.components.get(RectangleCollider)
+        circle = circle_entity.components.get(CircleCollider)
+        center_world = circle.world_center(circle_entity.transform)
+        center_local = rectangle_entity.transform.world_to_local(center_world)
+        left, top, right, bottom = rectangle.local_bounds()
+        closest_local = Vector2(
+            min(max(center_local.x, left), right),
+            min(max(center_local.y, top), bottom),
+        )
+        closest_world = rectangle_entity.transform.local_to_world(closest_local)
+        delta = center_world - closest_world
+        distance = hypot(delta.x, delta.y)
+        radius = circle.world_radius(circle_entity.transform)
+        if distance > 0:
+            penetration = radius - distance
+            if penetration <= 0:
+                return None
+            normal = delta.scaled(1.0 / distance)
+        else:
+            distances = (
+                (center_local.x - left, Vector2(-1.0, 0.0)),
+                (right - center_local.x, Vector2(1.0, 0.0)),
+                (center_local.y - top, Vector2(0.0, -1.0)),
+                (bottom - center_local.y, Vector2(0.0, 1.0)),
+            )
+            edge_distance, local_normal = min(distances, key=lambda item: item[0])
+            penetration = radius + edge_distance
+            normal = local_normal.rotated(rectangle_entity.transform.rotation_radians)
+        self._resolve_impulse(rectangle_entity, circle_entity, normal, penetration)
+        return Contact(rectangle_entity.entity_id, circle_entity.entity_id, normal, penetration, "rectangle_circle")
 
     def _resolve_rectangle_rectangle(self, first, second) -> Contact | None:
         collider_a = first.components.get(RectangleCollider)
