@@ -72,6 +72,7 @@ class FileGenerationCheckpointRepository:
                     "parent_ids": list(member.parent_ids),
                     "history": member.history,
                     "eliminated": member.eliminated,
+                    "role_id": member.role_id,
                     "brain": member.brain.to_dict(),
                 }
                 for member in population.members
@@ -181,7 +182,16 @@ class FileGenerationCheckpointRepository:
                     (metadata.get("cooperative_interface") or {}).get("message_payload_size", 0)
                 ),
                 cooperative_max_messages=int(
-                    (metadata.get("cooperative_interface") or {}).get("max_messages", 4)
+                    (metadata.get("cooperative_interface") or {}).get("max_messages", 0)
+                    or 4
+                ),
+                cooperative_role_vocabulary=tuple(
+                    (metadata.get("cooperative_interface") or {}).get("role_vocabulary", ())
+                ),
+                cooperative_role_ids=(
+                    tuple(item.get("role_id") for item in members_data)
+                    if (metadata.get("cooperative_interface") or {}).get("role_vocabulary")
+                    else ()
                 ),
             )
             by_id = {member.member_id: member for member in population.members}
@@ -201,6 +211,7 @@ class FileGenerationCheckpointRepository:
                 member.parent_ids = tuple(str(value) for value in saved.get("parent_ids", ()))
                 member.history = list(saved.get("history", ()))
                 member.eliminated = bool(saved.get("eliminated", False))
+                member.role_id = saved.get("role_id")
             population.metadata = dict(metadata)
         except (KeyError, TypeError, ValueError) as exc:
             raise PersistenceError(f"Checkpoint inconsistente: {exc}") from exc

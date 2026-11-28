@@ -68,6 +68,7 @@ class EvolutionCoordinator:
         cooperative_max_messages: int = 4,
         topology_mutation_config: TopologyMutationConfig | None = None,
         shared_objective_board: SharedObjectiveBoard | None = None,
+        cooperative_role_vocabulary: tuple[str, ...] = (),
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -98,6 +99,11 @@ class EvolutionCoordinator:
         self.cooperative_max_messages = cooperative_max_messages
         self.topology_mutation_config = topology_mutation_config
         self.shared_objective_board = shared_objective_board
+        if len(cooperative_role_vocabulary) != len(set(cooperative_role_vocabulary)) or any(
+            not role.strip() for role in cooperative_role_vocabulary
+        ):
+            raise ValueError("cooperative_role_vocabulary inválido.")
+        self.cooperative_role_vocabulary = tuple(cooperative_role_vocabulary)
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -473,15 +479,20 @@ class EvolutionCoordinator:
     def _build_cooperative_codecs(
         self, population: Population
     ) -> dict[str, CooperativeDecisionCodec]:
-        if self.cooperative_bus is None or self.cooperative_message_payload_size == 0:
+        if self.cooperative_message_payload_size == 0 and not self.cooperative_role_vocabulary:
             return {}
+        if self.cooperative_message_payload_size and self.cooperative_bus is None:
+            raise ValueError("Comunicação cooperativa exige cooperative_bus.")
         member_ids = tuple(member.member_id for member in population.members)
         interface = population.metadata.get("cooperative_interface")
         if not isinstance(interface, dict):
             raise ValueError("População não foi criada com interface neural cooperativa.")
         if (
             int(interface.get("message_payload_size", -1)) != self.cooperative_message_payload_size
-            or int(interface.get("max_messages", -1)) != self.cooperative_max_messages
+            or int(interface.get("max_messages", -1)) != (
+                self.cooperative_max_messages if self.cooperative_message_payload_size else 0
+            )
+            or tuple(interface.get("role_vocabulary", ())) != self.cooperative_role_vocabulary
         ):
             raise ValueError("Dimensões cooperativas da população não correspondem ao coordenador.")
         codecs = {}
@@ -493,7 +504,12 @@ class EvolutionCoordinator:
                 member.episode.agent.get_component(SensorSuite).input_size,
                 member.episode.agent.action_size,
                 self.cooperative_message_payload_size,
-                self.cooperative_max_messages,
+                (
+                    self.cooperative_max_messages
+                    if self.cooperative_message_payload_size else 0
+                ),
+                role_id=member.role_id,
+                role_vocabulary=self.cooperative_role_vocabulary,
             )
         return codecs
 
@@ -517,14 +533,17 @@ class EvolutionCoordinator:
             raise ValueError("Checkpoint não contém configuração de objetivos compartilhados.")
         cooperative = population.metadata.get("cooperative_interface")
         if cooperative:
-            if self.cooperative_bus is None:
+            if self.cooperative_message_payload_size and self.cooperative_bus is None:
                 raise RuntimeError("Checkpoint cooperativo exige cooperative_bus para retomar.")
             if (
                 int(cooperative.get("message_payload_size", -1)) != self.cooperative_message_payload_size
-                or int(cooperative.get("max_messages", -1)) != self.cooperative_max_messages
+                or int(cooperative.get("max_messages", -1)) != (
+                    self.cooperative_max_messages if self.cooperative_message_payload_size else 0
+                )
+                or tuple(cooperative.get("role_vocabulary", ())) != self.cooperative_role_vocabulary
             ):
                 raise ValueError("Configuração cooperativa difere do checkpoint.")
-        elif self.cooperative_message_payload_size:
+        elif self.cooperative_message_payload_size or self.cooperative_role_vocabulary:
             raise ValueError("Checkpoint não possui interface cooperativa configurada.")
         settings = population.metadata.get("evolution_settings", {})
         selection_data = settings.get("selection_policy")
