@@ -56,7 +56,7 @@ class ActionReceiver(Protocol):
 class ScenarioBehavior(Protocol):
     """Comportamento de entidade do cenário, separado do cérebro neural."""
 
-    def update(self, delta_seconds: float, world: "WorldPort") -> None: ...
+    def update(self, world: "WorldPort", entity: Any, delta_seconds: float) -> None: ...
 
 
 @runtime_checkable
