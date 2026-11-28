@@ -44,6 +44,8 @@ class Population:
             raise ValueError("population_id não pode ser vazio.")
         if self.generation < 0:
             raise ValueError("generation não pode ser negativa.")
+        if not self.members:
+            raise ValueError("A população precisa conter ao menos um indivíduo.")
         member_ids = [member.member_id for member in self.members]
         brain_ids = [member.brain_id for member in self.members]
         if len(member_ids) != len(set(member_ids)):
