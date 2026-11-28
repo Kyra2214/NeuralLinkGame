@@ -70,6 +70,10 @@ def _build_parser() -> argparse.ArgumentParser:
     export.add_argument("--phase", action="append", dest="phase_ids")
     export.add_argument("--experiment", action="append", dest="experiment_ids")
     export.add_argument("--no-project-data", action="store_true", help="Omitir knowledge/, generations/ e checkpoints/.")
+    export.add_argument(
+        "--external-file", action="append", dest="external_files", default=[], metavar="NOME=CAMINHO",
+        help="Incluir arquivo externo em knowledge/external/NOME (pode ser repetido).",
+    )
     imported = bundle_commands.add_parser("import", help="Importar um pacote sem sobrescrever dados.")
     imported.add_argument("--project-dir", type=Path, default=Path.cwd())
     imported.add_argument("--source", type=Path, required=True)
@@ -196,7 +200,14 @@ def main(argv: list[str] | None = None) -> int:
                 phase_ids=tuple(args.phase_ids) if args.phase_ids else None,
                 experiment_ids=tuple(args.experiment_ids) if args.experiment_ids else None,
                 include_project_data=not args.no_project_data,
+                extra_files=tuple(
+                    (f"knowledge/external/{spec.split('=', 1)[0]}", spec.split('=', 1)[1])
+                    for spec in args.external_files
+                    if "=" in spec and spec.split("=", 1)[0] and spec.split("=", 1)[1]
+                ),
             )
+            if any("=" not in spec or not all(spec.split("=", 1)) for spec in args.external_files):
+                parser.error("--external-file exige o formato NOME=CAMINHO.")
             print(f"Pacote exportado: {destination}")
             return 0
         if args.bundle_command == "verify":
