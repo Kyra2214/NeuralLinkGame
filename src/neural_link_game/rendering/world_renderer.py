@@ -36,7 +36,7 @@ class TkWorldRenderer:
                 continue
             point = self.camera.world_to_screen(entity.transform.position)
             visual = entity.components.try_get(CircleVisual)
-            radius = visual.radius * self.camera.zoom if visual else 5
+            radius = visual.world_radius(entity.transform) * self.camera.zoom if visual else 5
             fill = visual.color if visual else "#3978c5"
             self.canvas.create_oval(
                 point.x - radius,
