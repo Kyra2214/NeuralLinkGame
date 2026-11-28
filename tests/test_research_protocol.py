@@ -34,11 +34,33 @@ class ResearchProtocolTests(unittest.TestCase):
                 result.write_json(path)
 
 
+    def test_paired_statistics_reports_exact_sign_flip_and_bootstrap_interval(self):
+        from neural_link_game.lab.research import ResearchMatrixRunner
+
+        differences = [1.0] * 8
+        first = ResearchMatrixRunner._paired_statistics(differences, seed=123)
+        second = ResearchMatrixRunner._paired_statistics(differences, seed=123)
+
+        self.assertEqual(first, second)
+        self.assertEqual(first["n"], 8)
+        self.assertEqual(first["confidence_interval_95"], [1.0, 1.0])
+        self.assertAlmostEqual(first["p_value_two_sided"], 2 / 256)
+        self.assertEqual(first["status"], "statistically_significant_at_0.05")
+
+
+    def test_paired_statistics_marks_single_seed_as_insufficient(self):
+        from neural_link_game.lab.research import ResearchMatrixRunner
+
+        result = ResearchMatrixRunner._paired_statistics([0.5], seed=123)
+
+        self.assertEqual(result["status"], "insufficient_samples")
+        self.assertIsNone(result["p_value_two_sided"])
+        self.assertIsNone(result["confidence_interval_95"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
-
-    def test_paired_statistics_reports_exact_sign_flip_and_bootstrap_interval(self):
         from neural_link_game.lab.research import ResearchMatrixRunner
 
         differences = [1.0] * 8
