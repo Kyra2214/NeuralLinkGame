@@ -10,7 +10,8 @@
 - NLGBundle agora inclui opcionalmente `generations/`, `knowledge/` e `checkpoints/`, com opção CLI para excluir os dados globais.
 - Adicionada cobertura automatizada para round-trip, conflitos, traversal e integridade de checksum; testes ainda não executados.
 - Adicionados guia do usuário, guia técnico de extensões, direção visual inicial com asset SVG `brand.svg` e política de distribuição/compatibilidade.
-- Adicionados `update-check`, migração explícita para cópias versionadas, backup completo, verificação e restauração em nova pasta sem sobrescrita.
+- Adicionados `update-check`, migração explícita para cópias versionadas, backup completo com snapshot SQLite, verificação e restauração em nova pasta sem sobrescrita.
+- Adicionado `scripts/create_release_manifest.py` para gerar manifesto e checksums SHA-256 de wheel/sdist depois do build final.
 - Definida licença MIT para o código original do projeto.
 - Adicionados testes de inicialização, galeria, pacotes portáteis, snapshots SQLite, migrações e restauração; não executados conforme o plano de validação final.
 - Atualizados README, changelog e roadmap para refletir o estado da Fase 23.
