@@ -2,6 +2,10 @@
 
 from neural_link_game.curriculum.dataset import PhaseDatasetSplit, PhaseDatasetSplitter
 from neural_link_game.curriculum.novel import NovelPhaseGenerator
+from neural_link_game.curriculum.orchestrator import (
+    CurriculumTrainingOrchestrator,
+    CurriculumTrainingResult,
+)
 from neural_link_game.curriculum.progression import DifficultyChange, DifficultyScheduler
 from neural_link_game.curriculum.routes import AlternativeRouteGenerator
 from neural_link_game.curriculum.variants import (
@@ -14,6 +18,8 @@ __all__ = [
     "AlternativeRouteGenerator",
     "DifficultyChange",
     "DifficultyScheduler",
+    "CurriculumTrainingOrchestrator",
+    "CurriculumTrainingResult",
     "NovelPhaseGenerator",
     "PhaseDatasetSplit",
     "PhaseDatasetSplitter",
