@@ -60,3 +60,7 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - Nenhum teste, build ou compilação foi executado, conforme a regra de execução. Validação reservada para a etapa final.
 - Último checkpoint de engine: 909d6fe35c19b9d83457d407600ca925f835ac8d.
 - Próximo submódulo: integração de renderização básica com o mundo e documentação operacional da engine, sem executar testes.
+
+- Integração visual adicionada: `WorldApplication` conecta `SimulationRunner`, `TkGameWindow` e `TkWorldRenderer`. Marcadores genéricos são somente visualização de depuração, não substituem Body/Visual da Fase 3.
+- Último checkpoint de engine/renderização: 3e9c61218f872f6893427e2a2a42e1b51fc12592.
+- Próximo submódulo: Fase 3, composição de entidades por componentes e corpo circular modular.
