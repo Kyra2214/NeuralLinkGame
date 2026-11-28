@@ -2,8 +2,8 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último checkpoint anterior:** 4719ef0e632129f7b49ed9caa2e689590d9a49db
-**Última sequência de implementação:** commits de correção de metadados, exportação explícita, SBOM de ambiente e refinamento de tema; checkpoint será atualizado neste commit.
+**Último commit documentado:** `1ed973595ab34a30df9d4be9b92ce0733d398909` (`docs: record embedded application icon`).
+**Sequência recente:** correções de metadados e testes; retenção configurável da memória de replay; análise estatística pareada; SBOM do ambiente de release; suporte à seleção explícita de arquivos externos; refinamento do tema ttk; aplicação do ícone PNG embutido às janelas Tk; atualização da documentação. A branch `main` permanece autorizada.
 
 ## Estado real do roadmap
 
@@ -14,13 +14,13 @@
 - Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução e recuperação por checkpoint de fronteira foram implementados. Sweep-and-prune AABB, ExecutionBudget e BinaryArtifactVerifier com manifesto SHA-256 para arquivos binários selecionados estão escritos. Benchmarks reais, limite rígido de RAM e migrações adicionais continuam pendentes.
 - Fase 22: implementação integrada em código. Comunicação limitada/TTL, quadro de objetivos compartilhados com leases e commit na fronteira do tick, papéis one-hot, codec neural, lockstep de duas fases, mutação topológica, topologias heterogêneas, ObservationMask, replay/memória controlada, SkillTransferMatrixEvaluator, RoleSpecializationEvaluator e ResearchMatrixRunner estão escritos. ResearchMatrixRunner inclui análise pareada por seed com bootstrap 95% e permutação exata/Monte Carlo; sem correção múltipla e sem alegação causal. MemoryRetentionPolicy filtra consultas por idade, confiança e limite por contexto sem apagar histórico. Especialização causal, consolidação/esquecimento físico, validação empírica da retenção e transferência efetiva dependem de experimentos/decisões. Nenhum experimento foi executado.
 - Fase 23: implementação principal avançada. CLI `nlg`/`neural-link-game`, inicializador não destrutivo, entry points, quatro mapas demonstrativos, galeria visual/CLI somente leitura, validação semântica de fases, NLGBundle com manifesto/SHA-256, snapshots SQLite de `knowledge/`, `generations/` e `checkpoints/`, importação sem sobrescrita, backup completo, migrações copy-on-write, restauração em nova pasta, licença MIT, brand SVG, guias e scripts SPDX/release foram adicionados.
-- Pendências Fase 23: inventário de bibliotecas nativas por plataforma; build wheel/sdist, gerar SBOM/checksums e preparar publicação após validação final. O SBOM agora possui modo `--include-installed` para inventariar as distribuições Python do venv isolado de build. Arquivos externos individuais podem ser selecionados via `--external-file NOME=CAMINHO` e mapeados para `knowledge/external/`; diretórios externos não são varridos automaticamente. A identidade visual está centralizada no adaptador de janelas Tk e inclui widgets ttk secundários; ícones específicos permanecem como refinamento.
+- Pendências Fase 23: inventário de bibliotecas nativas por plataforma; build wheel/sdist, gerar SBOM/checksums e preparar publicação após validação final. O SBOM possui modo `--include-installed` para inventariar as distribuições Python do venv isolado de build. Arquivos externos individuais podem ser selecionados via `--external-file NOME=CAMINHO` e mapeados para `knowledge/external/`; diretórios externos não são varridos automaticamente. A identidade visual está centralizada no adaptador de janelas Tk, inclui widgets ttk secundários e aplica ícone PNG 32×32 embutido sem dependências externas.
 - Percentual global: não calculado. Há módulos parciais e nenhuma validação final.
 - Testes foram adicionados para novos módulos, mas nenhum teste, build ou benchmark foi executado. Permanecem reservados à validação final.
 
 ## Últimos submódulos publicados
 
-- Último commit do checkpoint inicial: `4719ef0e632129f7b49ed9caa2e689590d9a49db`; commits subsequentes avançaram tema, SBOM e documentação.
+- Último commit verificado nesta atualização: `1ed973595ab34a30df9d4be9b92ce0733d398909` (`docs: record embedded application icon`). Os commits imediatamente anteriores registram a aplicação do ícone nas janelas, atualização da documentação visual, correção de bloco de teste duplicado e persistência dos parâmetros de retenção.
 - Fase 23: distribuição, inicialização, CLI, exemplos, galeria/validação, pacote portátil, backup/migração, identidade visual ampliada, documentação, SBOM SPDX com inventário opcional do ambiente Python e manifesto de release que exige wheel/sdist/SBOM.
 - Arquivos centrais adicionados/modificados:
   - `src/neural_link_game/persistence/binary_integrity.py`
@@ -41,10 +41,11 @@
 Continuar a Fase 23 na ordem do roadmap:
 1. Revisar o inventário de dependências e a cobertura do SBOM para ambientes de release.
 2. Continuar as pendências de robustez da Fase 21, em especial limite de memória operacional e migrações adicionais justificadas por fixtures reais.
-3. Refinar ícones específicos e revisar visualmente os fluxos secundários.
-4. Concluir a implementação restante das Fases 20 a 23 e registrar o estado no roadmap/changelog/retomada.
-5. Após a construção integral, executar a validação final e então as duas auditorias em partes separadas.
-6. Aplicar refinamentos e correções encontrados nas auditorias; só então preparar/publicar os artefatos de release.
+3. Concluir o inventário de bibliotecas nativas por plataforma e revisar a cobertura do SBOM.
+4. Concluir as pendências de implementação das Fases 20 a 23, sem antecipar testes/builds/benchmarks.
+5. Atualizar roadmap, changelog e retomada após cada submódulo.
+6. Após a construção integral, executar a validação final e então as duas auditorias em partes separadas.
+7. Aplicar refinamentos e correções encontrados nas auditorias; só então preparar/publicar os artefatos de release.
 
 ## Regras permanentes de desenvolvimento
 
