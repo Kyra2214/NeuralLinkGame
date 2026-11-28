@@ -39,6 +39,7 @@ class TeleporterLink:
     dangerous: bool = False
     cooldown_steps: int = 1
     last_trigger_tick: int = field(default=-2, init=False)
+    armed: bool = field(default=True, init=False)
     entity_id: EntityId | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
