@@ -339,11 +339,19 @@ class EpisodeRunner:
         brain = self.agent.brain
         brain_id = self.brain_id
         generation = self.generation
+        discovery_classifier = self.discovery_classifier
+        collective_memory = self.collective_memory
+        completion_handler = self.completion_handler
+        episode_memory_repository = self.episode_memory_repository
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(self.phase, self.config, individual_id=self.agent_id)
         if brain is not None:
             fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
+        fresh.discovery_classifier = discovery_classifier
+        fresh.collective_memory = collective_memory
+        fresh.completion_handler = completion_handler
+        fresh.episode_memory_repository = episode_memory_repository
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
