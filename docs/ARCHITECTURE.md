@@ -98,3 +98,8 @@ A física é um sistema do motor, não parte do corpo visual. `PhysicsBody` cont
 ## 12. Fases e persistência do editor
 
 O modelo `PhaseDocument` define camadas e entidades com IDs estáveis, Transform e propriedades. O schema JSON versionado está em `docs/PHASE_FORMAT.md`; `FilePhaseRepository` salva atomicamente em `phases/<phase_id>.json`. `PhaseEditorModel` concentra operações de edição e undo/redo, mantendo a UI separada do domínio.
+
+
+## 13. Catálogo e carregamento de fases
+
+O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py`, `domain/phase_validation.py`). O editor apenas os consome. `PhaseLoader` converte a fase em entidades e componentes de runtime. Estados de itens, portas, teletransportadores, armadilhas e rotas já podem ser representados; comportamentos ativos serão adicionados nos subsistemas de entidades e objetivos.
