@@ -140,3 +140,14 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - WorldApplication reinicia física e objetivos junto com o mundo.
 - Guia: docs/OBJECTIVES.md. Nenhum teste/compilação executado.
 - Próximo submódulo: primeiro ambiente de referência, percurso até chegada, controles manuais e controlador aleatório (Fase 9).
+
+## Fase 9 em andamento
+
+- Mapas de referência: create_simple_route_phase e create_alternative_route_phase.
+- PhaseLoader cria indivíduo circular sem cérebro no start.
+- EpisodeRunner executa passos fixos headless, objetivos, sucesso/falha/timeout, reinício e gravação.
+- Observação inicial contém posição própria normalizada e velocidade, sem posição da chegada. Ação é vetor direcional contínuo; (0,0) freia.
+- RandomController reproduzível e CLI em examples.run_reference.
+- ManualPhaseTester oferece controle por teclado sem população neural.
+- Guia: docs/REFERENCE_ENVIRONMENT.md. Nenhum episódio foi executado; testes/validação reservados ao final.
+- Próximo submódulo: sensores e contrato de percepção do indivíduo (Fase 10).
