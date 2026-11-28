@@ -160,6 +160,25 @@ class EvolutionCoordinator:
             seed=seed,
         )
         self.genealogy.add_population(next_population)
+        next_population.metadata["evolution_settings"] = {
+            "selection_policy": {
+                "survival_ratio": self.selection.policy.survival_ratio,
+                "minimum_survivors": self.selection.policy.minimum_survivors,
+                "elite_count": self.selection.policy.elite_count,
+            },
+            "mutation_config": {
+                "parameter_probability": self.breeder.mutation.config.parameter_probability,
+                "gaussian_sigma": self.breeder.mutation.config.gaussian_sigma,
+                "ensure_at_least_one": self.breeder.mutation.config.ensure_at_least_one,
+            },
+            "diversity_policy": {
+                "parent_pool_size": self.breeder.diversity.policy.parent_pool_size,
+            },
+            "stagnation_patience": self.stagnation.patience,
+            "stagnation_minimum_improvement": self.stagnation.minimum_improvement,
+            "memory_replay_enabled": self.memory_replay_enabled,
+            "memory_replay_maximum_state_distance": self.memory_replay_maximum_state_distance,
+        }
 
         if self.checkpoints is not None:
             identifier = checkpoint_id or f"generation-{next_population.generation:04d}"
