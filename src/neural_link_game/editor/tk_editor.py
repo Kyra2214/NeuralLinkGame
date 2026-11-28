@@ -332,8 +332,8 @@ class TkPhaseEditor:
             properties = json.loads(self.properties_text.get("1.0", "end"))
             if not isinstance(properties, dict):
                 raise ValueError("Propriedades precisam formar um objeto JSON.")
-            self.model.set_transform(entity.entity_id, transform)
             self.model.set_properties(entity.entity_id, properties)
+            self.model.set_transform(entity.entity_id, transform)
             self.status_var.set("Propriedades aplicadas.")
         except (ValueError, json.JSONDecodeError, KeyError) as exc:
             self.status_var.set(f"Erro nas propriedades: {exc}")
