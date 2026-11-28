@@ -1,5 +1,6 @@
 """Reprodução determinística de episódios por seed e revisão de fase."""
 
+import hashlib
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -58,6 +59,13 @@ class EpisodeReplay:
             raise ValueError(
                 f"Revisão incompatível: registro={phase_revision!r}, fornecida={phase.revision!r}."
             )
+        expected_fingerprint = metadata.get("phase_sha256")
+        actual_fingerprint = hashlib.sha256(json.dumps(
+            phase.to_dict(), ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        if expected_fingerprint and expected_fingerprint != actual_fingerprint:
+            raise ValueError("O conteúdo da fase diverge do fingerprint registrado.")
         actions = sorted(document.get("actions", []), key=lambda item: int(item["tick"]))
         if not actions:
             raise ValueError("O registro não contém ações para reprodução.")
