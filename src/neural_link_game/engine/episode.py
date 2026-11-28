@@ -460,12 +460,17 @@ class EpisodeRunner:
         """Consulta fatos validados apenas na fase/revisão/contexto atuais."""
         if self.collective_memory is None:
             return ()
-        return self.collective_memory.query_for_agent(
+        memories = self.collective_memory.query_for_agent(
             phase_id=self.phase.phase_id,
             phase_revision=self.phase.revision,
             context_id=context_id,
-            limit=limit,
+            limit=10000 if self.memory_retention_policy is not None else limit,
         )
+        if self.memory_retention_policy is not None:
+            memories = self.memory_retention_policy.filter_collective(
+                memories, current_generation=self.generation
+            )
+        return memories
 
     def report_discovery(
         self,
