@@ -151,3 +151,13 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - ManualPhaseTester oferece controle por teclado sem população neural.
 - Guia: docs/REFERENCE_ENVIRONMENT.md. Nenhum episódio foi executado; testes/validação reservados ao final.
 - Próximo submódulo: sensores e contrato de percepção do indivíduo (Fase 10).
+
+## Fase 10 em andamento
+
+- Contrato Sensor + SensorDescriptor e SensorSuite com dimensão estável, concatenação e validação de valores finitos.
+- Suite padrão do círculo: SelfState (4), RaySensor 8 raios (16), Contact (1), GoalVector (3), Proximity (2), total 26.
+- RaySensor detecta círculos, retângulos e zonas circulares; ProximitySensor filtra tipos; GoalVector só retorna vetor dentro do alcance.
+- ModularIndividual usa sensores padrão; EpisodeRunner passa a observação da suite ao controlador e grava os valores.
+- Limites: GoalVector sem oclusão; sem visão por pixels; prévia visual dos sensores ainda pendente.
+- Guia: docs/SENSORS.md. Nenhum teste/compilação executado.
+- Próximo submódulo: cérebro neural autoral e contrato de decisão (Fase 11).
