@@ -9,7 +9,7 @@ from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.components import ComponentHost
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.physics_body import PhysicsBody
-from neural_link_game.domain.sensors import SensorSuite
+from neural_link_game.domain.sensors import Sensor, SensorSuite, default_agent_sensors
 from neural_link_game.engine.entity import WorldEntity
 
 
@@ -32,11 +32,12 @@ class ModularIndividual(WorldEntity):
         collider_radius: float = 0.5,
         max_speed: float = 1.0,
         color: str = "#3978c5",
+        sensors: tuple[Sensor, ...] | None = None,
     ) -> "ModularIndividual":
         individual = cls(entity_id=entity_id, transform=transform)
         individual.add_component(CircleVisual(visual_radius, color))
         individual.add_component(CircleCollider(collider_radius))
-        individual.add_component(SensorSuite())
+        individual.add_component(SensorSuite(sensors if sensors is not None else default_agent_sensors()))
         individual.add_component(DirectionalMovement(max_speed))
         individual.add_component(PhysicsBody())
         return individual
