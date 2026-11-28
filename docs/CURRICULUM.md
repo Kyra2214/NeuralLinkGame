@@ -34,7 +34,39 @@ A separação não cria sozinha fases inéditas: ela impede vazamento entre as f
 
 `DifficultyScheduler` acompanha uma janela configurável de resultados booleanos. Quando a taxa de sucesso atinge o limiar superior, aumenta a dificuldade em um passo limitado; quando cai abaixo do limiar inferior, reduz em um passo. A faixa mínima/máxima, tamanho da janela, limiares e tamanho do passo são configuráveis. O estado, incluindo resultados recentes ainda não suficientes para uma decisão, pode ser serializado e restaurado.
 
-A política não executa episódios nem decide sozinha quais mapas devem ser apresentados: ela fornece o nível de dificuldade atual para o orquestrador de curriculum. A conexão automática com o coordenador de evolução ainda está pendente.
+A política não executa episódios nem decide sozinha quais mapas devem ser apresentados: ela fornece o nível de dificuldade atual para o orquestrador de curriculum.
+
+## Orquestração de treino entre fases
+
+`CurriculumTrainingOrchestrator` conecta o scheduler ao `EvolutionCoordinator`. Em cada geração, usa a taxa de conclusão da população executada para produzir uma observação agregada (a geração é considerada bem-sucedida quando a taxa atinge `generation_success_threshold`). A janela do scheduler, portanto, representa gerações, e não indivíduos.
+
+Após cada geração, o provedor de fases recebe `(dificuldade, próxima_geração, seed)` e retorna uma nova `PhaseDocument`. O orquestrador recria os episódios da próxima geração nessa fase, preservando IDs, linhagem e uma cópia integral dos pesos/biases de cada cérebro. A conexão dos sensores valida a compatibilidade da interface antes de substituir os episódios. Se a construção de qualquer episódio falhar, a troca não é aplicada parcialmente.
+
+O estado serializável do scheduler é mantido nos metadados da população. Quando há repositório de checkpoints, o orquestrador grava um checkpoint adicional na fronteira após a troca de fase, para que a fase e o nível de dificuldade correspondam aos episódios persistidos. A restauração do scheduler ocorre automaticamente ao iniciar com uma população que contenha esses metadados.
+
+Uso básico:
+
+```python
+from neural_link_game.curriculum import CurriculumTrainingOrchestrator
+
+trainer = CurriculumTrainingOrchestrator(
+    coordinator,
+    phase_provider=lambda difficulty, generation, seed: variation_generator.generate(
+        source_phase,
+        seed=seed,
+        variation_index=generation,
+        difficulty=difficulty,
+    ).variant,
+)
+result = trainer.run(
+    population,
+    generation_count=100,
+    seed=123,
+    parallel=True,
+)
+```
+
+O provedor é responsável por escolher a fase-fonte, aplicar as variações desejadas e manter a dimensão/semântica dos sensores compatível. O limiar de sucesso por geração e a política de dificuldade são configuráveis.
 
 ## Limites atuais
 
