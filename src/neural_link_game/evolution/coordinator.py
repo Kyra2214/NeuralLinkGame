@@ -409,6 +409,27 @@ class EvolutionCoordinator:
             "stagnation_minimum_improvement": self.stagnation.minimum_improvement,
             "memory_replay_enabled": self.memory_replay_enabled,
             "memory_replay_maximum_state_distance": self.memory_replay_maximum_state_distance,
+            "memory_retention_policy": (
+                {
+                    "max_age_generations": self.memory_retention_policy.max_age_generations,
+                    "max_records_per_context": self.memory_retention_policy.max_records_per_context,
+                    "minimum_confidence": self.memory_retention_policy.minimum_confidence,
+                    "validated_only": self.memory_retention_policy.validated_only,
+                    "successful_episodes_only": self.memory_retention_policy.successful_episodes_only,
+                }
+                if self.memory_retention_policy is not None else None
+            ),
+            "execution_budget": (
+                {
+                    "max_population_steps": self.execution_budget.max_population_steps,
+                    "max_wall_seconds": self.execution_budget.max_wall_seconds,
+                    "max_workers": self.execution_budget.max_workers,
+                    "max_population_size": self.execution_budget.max_population_size,
+                    "max_entities_per_world": self.execution_budget.max_entities_per_world,
+                    "max_memory_bytes": self.execution_budget.max_memory_bytes,
+                }
+                if self.execution_budget is not None else None
+            ),
         }
 
         if self.experiment_repository is not None and self.experiment_id is not None:
@@ -577,6 +598,18 @@ class EvolutionCoordinator:
         if "memory_replay_maximum_state_distance" in settings:
             self.memory_replay_maximum_state_distance = float(
                 settings["memory_replay_maximum_state_distance"]
+            )
+        if "memory_retention_policy" in settings:
+            retention_data = settings["memory_retention_policy"]
+            self.memory_retention_policy = (
+                MemoryRetentionPolicy(**retention_data)
+                if isinstance(retention_data, dict) else None
+            )
+        if "execution_budget" in settings:
+            budget_data = settings["execution_budget"]
+            self.execution_budget = (
+                ExecutionBudget(**budget_data)
+                if isinstance(budget_data, dict) else None
             )
         if "topology_mutation" in settings:
             topology_settings = settings["topology_mutation"]
