@@ -90,7 +90,8 @@ Cada alteração de validação acrescenta uma linha no histórico. Refutar ou d
 
 ## Consulta e intercâmbio
 
-- `search()` filtra por fase, revisão, contexto e status, retornando evidências e histórico de validação.
+- `query_for_agent()` devolve somente descobertas validadas na mesma fase, revisão e contexto. `EpisodeRunner.query_collective_memory()` disponibiliza essa consulta aos consumidores do episódio quando o coordenador conecta a memória.
+- `search()` permite inspeção e filtros por fase, revisão, contexto e status, retornando evidências e histórico de validação.
 - `export_json()` gera um documento versionado.
 - `import_json()` importa de forma idempotente, sem duplicar IDs de registros ou evidências.
 - A memória episódica oferece busca por indivíduo, geração ou fase e exportação/importação JSON.
