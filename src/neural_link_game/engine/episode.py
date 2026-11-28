@@ -229,7 +229,12 @@ class EpisodeRunner:
         self.brain_id = brain_id
         self.generation = generation
         if self.world.tick == 0 and not self.experience.steps:
-            self.initial_state = IndividualStateCodec.capture(self.agent)
+            self.initial_state = IndividualSnapshot.capture(
+                self.agent,
+                brain_id=self.brain_id,
+                generation=self.generation,
+                score=self.score_tracker.score,
+            ).to_dict()
             self.recorder.record_individual_states(initial=self.initial_state)
 
     def run_brain(self) -> EpisodeResult:
@@ -274,13 +279,23 @@ class EpisodeRunner:
             metrics=self.score_tracker.metrics.to_dict(),
             experience=self.experience.to_dict(),
             initial_state=self.initial_state,
-            final_state=IndividualStateCodec.capture(self.agent),
+            final_state=IndividualSnapshot.capture(
+                self.agent,
+                brain_id=self.brain_id,
+                generation=self.generation,
+                score=self.score_tracker.score,
+            ).to_dict(),
         )
 
     def _finish(self) -> None:
         if self._finished:
             return
-        final_state = IndividualStateCodec.capture(self.agent)
+        final_state = IndividualSnapshot.capture(
+            self.agent,
+            brain_id=self.brain_id,
+            generation=self.generation,
+            score=self.score_tracker.score,
+        ).to_dict()
         self.recorder.record_individual_states(final=final_state)
         self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
         self._finished = True
