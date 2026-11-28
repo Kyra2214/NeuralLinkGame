@@ -11,7 +11,7 @@
 - Fase 0: especificação documental concluída.
 - Fases 1 a 13: implementação-base escrita em diferentes graus; integração e validação final ainda pendentes conforme o roadmap.
 - Fase 14: implementação-base do ciclo evolutivo escrita e conectada; integração/validação final e evidências experimentais continuam pendentes.
-- Fase 15: memória episódica e coletiva implementadas em base funcional; replay coletivo exato integrado à decisão; faltam produtores semânticos adicionais, generalização de memória e consolidação da validação.
+- Fase 15: memória episódica e coletiva implementadas em base funcional; replay coletivo exato integrado à decisão; coletas bem-sucedidas de itens (`item.collected`) agora também alimentam descobertas com estado/ação/consequência; faltam produtores semânticos adicionais, generalização de memória e consolidação da validação.
 - Fases 16 a 23: ainda não iniciadas.
 - Percentual global: não calculado. Não há base honesta para declarar percentual sem inventariar e validar todos os critérios.
 - Nenhum teste, build ou bateria de validação foi executado nesta sequência. Tudo permanece reservado para depois de 100% da implementação.
