@@ -2,7 +2,13 @@
 
 ## Runtime
 
-Nenhuma dependência externa de runtime foi adicionada nesta etapa. O código utiliza apenas a biblioteca padrão do Python.
+Nenhuma dependência externa de runtime Python foi adicionada. O código utiliza a biblioteca padrão do Python 3.11+. A licença do runtime Python é PSF-2.0; componentes da biblioteca padrão podem carregar avisos próprios que acompanham a distribuição Python.
+
+| Componente | Uso | Origem/licença |
+|---|---|---|
+| Python 3.11+ e biblioteca padrão | Runtime, JSON, ZIP, SQLite, concorrência, arquivos e utilitários | Python Software Foundation License 2.0; verificar avisos da distribuição utilizada |
+| Tkinter | Editor visual e painéis | Wrapper incluído em distribuições Python; requer Tcl/Tk, cuja licença e avisos acompanham a distribuição do sistema |
+| SQLite | Persistência local | Biblioteca SQLite em domínio público; a distribuição Python pode incluir avisos de terceiros adicionais |
 
 ## Build e empacotamento
 
@@ -28,3 +34,14 @@ Pygame, NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A e
 ## Interface gráfica
 
 Tkinter é utilizado como módulo opcional da biblioteca padrão para a janela inicial do editor. Não é uma dependência pip/runtime declarada; algumas distribuições Linux exigem instalar o pacote Tcl/Tk do sistema. A interface é carregada sob demanda.
+
+
+## Inventário para a distribuição atual
+
+- Runtime Python: sem dependências pip externas declaradas.
+- Interface: Tkinter/Tcl-Tk opcional, conforme disponibilidade do sistema.
+- Build: setuptools, licença MIT.
+- NumPy, Pygame, Matplotlib e frameworks neurais: não declarados nem necessários ao runtime atual.
+- Dependências de sistema, intérprete Python e Tcl/Tk são fornecidas pelo ambiente de instalação, não copiadas para o pacote NeuralLinkGame.
+
+Antes de gerar instaladores por plataforma, registrar versões exatas do Python, Tcl/Tk e setuptools usados na construção, preservar seus avisos de licença e gerar uma lista de componentes de software (SBOM). O inventário desta etapa cobre o que o repositório declara diretamente; não substitui a verificação dos pacotes da distribuição operacional.
