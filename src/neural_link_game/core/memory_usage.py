@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import sys
 
 
@@ -10,7 +11,7 @@ def process_resident_memory_bytes() -> int | None:
     """Retorna RSS atual (ou pico documentado em macOS); None se indisponível."""
     if sys.platform.startswith("linux"):
         try:
-            resident_pages = int(open("/proc/self/statm", encoding="ascii").read().split()[1])
+            resident_pages = int(Path("/proc/self/statm").read_text(encoding="ascii").split()[1])
             return resident_pages * int(os.sysconf("SC_PAGE_SIZE"))
         except (OSError, ValueError, IndexError):
             return None
@@ -36,6 +37,13 @@ def process_resident_memory_bytes() -> int | None:
 
             kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
             psapi = ctypes.WinDLL("Psapi.dll", use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            psapi.GetProcessMemoryInfo.argtypes = (
+                wintypes.HANDLE,
+                ctypes.POINTER(ProcessMemoryCounters),
+                wintypes.DWORD,
+            )
+            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
             process = kernel32.GetCurrentProcess()
             counters = ProcessMemoryCounters()
             counters.cb = ctypes.sizeof(counters)
