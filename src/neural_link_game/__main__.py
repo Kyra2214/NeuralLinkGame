@@ -62,6 +62,19 @@ def _build_parser() -> argparse.ArgumentParser:
     gallery.add_argument("--project-dir", type=Path, default=Path.cwd())
     gallery.add_argument("--include-invalid", action="store_true")
 
+    binary_manifest = commands.add_parser(
+        "binary-manifest", help="Criar manifesto SHA-256 para arquivos binários selecionados."
+    )
+    binary_manifest.add_argument("--project-dir", type=Path, default=Path.cwd())
+    binary_manifest.add_argument("--output", type=Path, default=Path(".neural_link_game/binary-manifest.json"))
+    binary_manifest.add_argument("--file", action="append", dest="files", required=True)
+
+    verify_binaries = commands.add_parser(
+        "verify-binaries", help="Verificar arquivos binários por manifesto, sem alterá-los."
+    )
+    verify_binaries.add_argument("--project-dir", type=Path, default=Path.cwd())
+    verify_binaries.add_argument("--manifest", type=Path, default=Path(".neural_link_game/binary-manifest.json"))
+
     bundle = commands.add_parser("bundle", help="Importar/exportar/verificar pacotes portáteis.")
     bundle_commands = bundle.add_subparsers(dest="bundle_command", required=True)
     export = bundle_commands.add_parser("export", help="Exportar fases e experimentos.")
@@ -189,6 +202,27 @@ def main(argv: list[str] | None = None) -> int:
             if entry.error:
                 print(f"  erro: {entry.error}")
         return 0 if all(entry.valid for entry in entries) else 2
+
+    if args.command == "binary-manifest":
+        from neural_link_game.persistence.binary_integrity import BinaryArtifactVerifier
+        path = BinaryArtifactVerifier(args.project_dir).write_manifest(
+            tuple(args.files), args.output
+        )
+        print(f"Manifesto binário criado: {path}")
+        return 0
+
+    if args.command == "verify-binaries":
+        from neural_link_game.persistence.binary_integrity import BinaryArtifactVerifier
+        report = BinaryArtifactVerifier(args.project_dir).verify(args.manifest)
+        print(json.dumps({
+            "checked_files": report.checked_files,
+            "valid": report.is_valid,
+            "issues": [
+                {"path": issue.path, "code": issue.code, "message": issue.message}
+                for issue in report.issues
+            ],
+        }, ensure_ascii=False, indent=2))
+        return 0 if report.is_valid else 2
 
     if args.command == "bundle":
         from neural_link_game.distribution import PortableBundleManager
