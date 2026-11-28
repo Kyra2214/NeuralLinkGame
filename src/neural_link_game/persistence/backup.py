@@ -139,9 +139,14 @@ class ProjectBackup:
             with tempfile.NamedTemporaryFile(suffix=source.suffix, delete=False) as handle:
                 temporary_path = Path(handle.name)
             source_uri = source.as_uri() + "?mode=ro"
-            with sqlite3.connect(source_uri, uri=True) as origin:
-                with sqlite3.connect(temporary_path) as snapshot:
-                    origin.backup(snapshot)
+            origin = sqlite3.connect(source_uri, uri=True)
+            snapshot = sqlite3.connect(temporary_path)
+            try:
+                origin.backup(snapshot)
+                snapshot.commit()
+            finally:
+                snapshot.close()
+                origin.close()
             return temporary_path.read_bytes()
         finally:
             if temporary_path is not None:
