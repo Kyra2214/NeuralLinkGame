@@ -47,7 +47,7 @@ O diário registra falhas e exceções da execução do lote. Falhas posteriores
 
 ## Orçamento e recuperação de execução
 
-ExecutionBudget permite limitar passos de população, tempo de parede e quantidade de workers. Ao atingir o limite antes de todos os episódios terminarem, o coordenador interrompe a geração com TimeoutError e não avalia nem reproduz uma população parcial. Com RunRecoveryJournal configurado, a falha fica registrada e a geração pode ser reiniciada a partir do checkpoint de fronteira.
+ExecutionBudget permite limitar passos de população, tempo de parede, quantidade de workers e memória residente amostrada. O limite de memória é verificado antes/depois de cada tick; ao exceder, a geração parcial não é avaliada nem reproduzida. Ao atingir o limite antes de todos os episódios terminarem, o coordenador interrompe a geração com TimeoutError e não avalia nem reproduz uma população parcial. Com RunRecoveryJournal configurado, a falha fica registrada e a geração pode ser reiniciada a partir do checkpoint de fronteira. O teto de memória é operacional e amostrado, não uma quota rígida do kernel; alocações transitórias dentro de um tick podem ultrapassar o limite antes da verificação seguinte.
 
 ## Broad phase de colisões
 
