@@ -149,12 +149,12 @@ Pendências Fase 15:
 
 - Fase 15 recebeu produtores semânticos adicionais: `item.collected`, `door.opened` e `entity.activated`, todos vinculados ao agente e com evidências pré-ação. Eventos de porta/ativação são emitidos apenas quando o estado realmente muda. Fase 15 permanece com integração/validação final pendente.
 - Fase 16 iniciada: `src/neural_link_game/curriculum/variants.py`, `curriculum/routes.py` e `curriculum/__init__.py` implementam variações determinísticas de posição da chegada e geometria de elementos por dificuldade, preservando IDs lógicos e metadados de origem.
-- `docs/CURRICULUM.md` documenta a API e limitações. Caminhos alternativos, geração de mapas inéditos, split treino/avaliação, progressão, retenção e transferência ainda não foram implementados.
+- `docs/CURRICULUM.md` documenta a API e limitações. `AlternativeRouteGenerator` gera corredores alternativos por deslocamento de obstáculos; `PhaseDatasetSplitter` separa treino/avaliação agrupando variantes por fase-fonte. Geração de mapas inéditos, progressão, retenção e transferência ainda não foram implementadas.
 - Últimos commits desta sequência: `6cea462`, `484e2e9`, `b095a1d`, `8ca5617`, `abbd575`, `a5a73ae`, `c5dae04`, `62c402a`, `43b1fdd`, `b69b14b`, `f139e9c`, `d77e614`, `e0077bc`, `5171d58`, `8f9dd83`, `bc9bc4b` e os commits de documentação subsequentes.
 
 ## Próximo submódulo obrigatório
 
-Continuar na Fase 16: implementar conjuntos separados de treino/avaliação e progressão de dificuldade; em seguida retenção e transferência de habilidades. A navegabilidade das variantes de corredor será verificada na etapa final. Não executar testes/builds até concluir todo o roadmap.
+Continuar na Fase 16: implementar geração de mapas inéditos e progressão de dificuldade; em seguida retenção e transferência de habilidades. A navegabilidade das variantes de corredor será verificada na etapa final. Não executar testes/builds até concluir todo o roadmap.
 
 ## Restrições permanentes
 
