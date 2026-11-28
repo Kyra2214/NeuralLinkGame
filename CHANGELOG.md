@@ -17,6 +17,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: `MemoryReplayPolicy` reutiliza ações coletivas validadas em estados sensoriais correspondentes; qualquer ação conflitante dentro do limite configurado aciona fallback neural.
 - Fase 15: `EpisodicReplayPolicy` pode reutilizar transições do próprio indivíduo somente de episódios bem-sucedidos, com recompensa não negativa e contexto pré-ação idêntico; tentativas malsucedidas não são reproduzidas.
 - Fase 15: cada transição episódica persiste o contexto pré-ação, permitindo replay pessoal sem confundir estados de objetivos diferentes.
+- Fase 15: o histórico episódico consultado para replay pessoal é carregado uma vez por episódio, evitando consultas repetidas ao SQLite durante cada passo.
 - Fase 15: consultas limitadas priorizam episódios e descobertas vistos mais recentemente; exportações completas mantêm o acervo integral.
 - Fase 15: reiniciar um episódio preserva os conectores de memória e o callback de persistência, sem perder a integração após o reset.
 - Fase 15: o ID único do episódio agora também faz parte dos metadados do registro serializado, conectando evidências coletivas ao episódio de origem.
