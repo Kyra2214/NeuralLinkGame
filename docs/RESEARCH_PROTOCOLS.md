@@ -11,7 +11,7 @@
 - mesma configuração inicial de camadas ocultas;
 - execução sequencial determinística (a matriz rejeita `parallel=True`).
 
-Cada variante pode ativar mutação topológica, comunicação neural cooperativa, papéis fixos one-hot, ObservationMask e replay de memória episódica/coletiva. Factories de memória devem criar bancos isolados por variante/seed. A matriz inclui métricas descritivas por papel e máscara aplicada. O resultado contém métricas por geração, taxa de sucesso final, score médio/melhor, diversidade, assinaturas topológicas, diferenças contra baseline e indicação explícita de resultado negativo. Limitações declaradas acompanham cada registro.
+Cada variante pode ativar mutação topológica, comunicação neural cooperativa, papéis fixos one-hot, ObservationMask e replay de memória episódica/coletiva. Factories de memória devem criar bancos isolados por variante/seed. A matriz inclui métricas descritivas por papel e máscara aplicada. O resultado contém métricas por geração, taxa de sucesso final, score médio/melhor, diversidade, assinaturas topológicas, diferenças contra baseline e indicação explícita de resultado negativo. Para cada variante, os seeds pareados com o baseline recebem intervalo bootstrap percentil de 95% e teste bilateral de permutação por inversão de sinais (exato até 16 pares; Monte Carlo acima disso). Amostras insuficientes são marcadas explicitamente. Limitações declaradas acompanham cada registro.
 
 ## Exemplo
 
@@ -49,6 +49,6 @@ A execução acima é apenas um exemplo de uso. Nenhum protocolo foi executado d
 ## Limitações
 
 - As variantes ainda não cobrem especialização, observação parcial ou aprendizado contínuo.
-- Resultados estatísticos exigem mais seeds, intervalos de confiança e análise de variância, ainda não implementados.
+- A análise estatística é exploratória: não aplica correção para comparações múltiplas, não substitui análise de variância/modelos hierárquicos e não prova causalidade. Significância só pode ser interpretada após executar protocolos com quantidade adequada de seeds.
 - A matriz não afirma causalidade apenas por usar seeds iguais; diferenças estruturais e estocásticas devem ser registradas.
 - Benchmarks e testes permanecem reservados à validação final.
