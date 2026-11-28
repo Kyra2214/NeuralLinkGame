@@ -38,7 +38,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install isolated build tools
-        run: python -m pip install --upgrade pip build "setuptools>=68"
+        run: python -m pip install --upgrade pip build wheel "setuptools>=68"
 
       - name: Build wheel and source distribution
         run: python -m build --no-isolation
