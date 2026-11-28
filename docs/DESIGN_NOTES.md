@@ -146,3 +146,8 @@ O catálogo declarativo e a validação foram movidos para o domínio para imped
 ## Entidades e comportamentos do cenário
 
 Entidades de cenário usam `ScenarioEntity`, estado/objetivos próprios e `ScenarioSystem`; indivíduos neurais continuam em `ModularIndividual`. Comportamentos iniciais incluem patrulha, perseguição e guarda. Regras declarativas usam condições de proximidade/evento e ações de estado, evento, porta e ativação. Limites estão em docs/SCENARIO_ENTITIES.md.
+
+
+## Grafo de objetivos
+
+Objetivos são definidos em `ObjectiveGraph`, persistidos na fase e avaliados por `ObjectiveSystem`. Grupos all/any, dependências, condições e eventos de fase são documentados em ADR-006 e `docs/OBJECTIVES.md`. A sessão manual permite avaliar a lógica sem população neural.
