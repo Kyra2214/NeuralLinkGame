@@ -179,7 +179,7 @@ class BinaryArtifactVerifier:
             except ValueError as exc:
                 raise ValueError("Caminho precisa ficar dentro do projeto.") from exc
             return self._safe_relative(relative.as_posix())
-        return self._safe_relative(raw.as_posix())
+        return self._safe_relative(raw.as_posix().replace("\\", "/"))
 
     @staticmethod
     def _input_relative(value: str | Path) -> str:
