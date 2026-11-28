@@ -7,7 +7,7 @@ from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.individual import ModularIndividual
-from neural_link_game.domain.interactions import Health
+from neural_link_game.domain.interactions import Health, Inventory
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.sensors import (
@@ -45,6 +45,7 @@ class IndividualSnapshot:
     sensors: tuple[dict[str, Any], ...]
     health_current: float = 3.0
     health_maximum: float = 3.0
+    inventory_items: tuple[str, ...] = ()
     brain_id: str | None = None
     generation: int = 0
     score: int = 0
@@ -65,6 +66,7 @@ class IndividualSnapshot:
         body = individual.get_component(PhysicsBody)
         suite = individual.get_component(SensorSuite)
         health = individual.get_component(Health)
+        inventory = individual.get_component(Inventory)
         return cls(
             entity_id=individual.entity_id,
             position_x=individual.transform.position.x,
@@ -88,6 +90,7 @@ class IndividualSnapshot:
             sensors=tuple(_sensor_to_dict(sensor) for sensor in suite.sensors),
             health_current=health.current,
             health_maximum=health.maximum,
+            inventory_items=tuple(sorted(inventory.item_ids)),
             brain_id=brain_id,
             generation=generation,
             score=score,
@@ -106,6 +109,7 @@ class IndividualSnapshot:
             "body": {
                 "health_current": self.health_current,
                 "health_maximum": self.health_maximum,
+                "inventory_items": list(self.inventory_items),
                 "visual_radius": self.visual_radius,
                 "visual_color": self.visual_color,
                 "collider_radius": self.collider_radius,
@@ -152,6 +156,7 @@ class IndividualSnapshot:
             sensors=tuple(dict(item) for item in data["sensors"]),
             health_current=float(body.get("health_current", 3.0)),
             health_maximum=float(body.get("health_maximum", 3.0)),
+            inventory_items=tuple(str(item) for item in body.get("inventory_items", [])),
             brain_id=data.get("brain_id"),
             generation=int(data.get("generation", 0)),
             score=int(data.get("score", 0)),
@@ -178,6 +183,8 @@ class IndividualSnapshot:
         health = individual.get_component(Health)
         health.current = self.health_current
         health.maximum = self.health_maximum
+        inventory = individual.get_component(Inventory)
+        inventory.item_ids = set(self.inventory_items)
         body.velocity = Vector2(self.velocity_x, self.velocity_y)
         body.acceleration = Vector2(self.acceleration_x, self.acceleration_y)
         body.mass = self.mass
