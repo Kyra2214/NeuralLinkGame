@@ -123,3 +123,8 @@ O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py
 ## 17. Percepção
 
 Sensores vivem no domínio e implementam um contrato de saída fixa. `SensorSuite` expõe descriptors e tamanho total de entrada; o cérebro consome apenas o vetor, sem depender dos sensores concretos. A suite padrão do círculo gera 26 valores. Documentação: `docs/SENSORS.md`.
+
+
+## 18. Cérebro neural
+
+`NeuralNetwork` implementa MLP feedforward sem dependência numérica externa. O cérebro recebe apenas vetores e retorna ações; SensorSuite e corpo permanecem desacoplados. A primeira estratégia de aprendizado é evolução dos pesos, separada da inferência e prevista para a Fase 14. Persistência e inspeção são subsistemas próprios.
