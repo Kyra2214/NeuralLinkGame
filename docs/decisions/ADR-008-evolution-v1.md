@@ -12,7 +12,7 @@ A Fase 14 precisa produzir gerações reproduzíveis sem misturar a pontuação 
 1. O score acumulado permanece o critério primário de ranking, conforme as regras iniciais do projeto.
 2. Conclusão, sobrevivência, mortes, erros, passos e novidade genética são critérios secundários de desempate. Eles não substituem nem reescrevem o score.
 3. A política inicial mantém 50% da população como progenitores, com mínimo configurável de dois quando possível.
-4. Elitismo é configurável, mas começa desativado (`elite_count=0`).
+4. Elitismo é configurável, mas começa desativado (`elite_count=0`). Quando habilitado, copia os indivíduos de maior ranking, independentemente da ordem do conjunto farthest-first usado para reprodução por mutação.
 5. A primeira reprodução usa mutação gaussiana determinística nos parâmetros da MLP.
 6. Cruzamento de parâmetros fica desativado na primeira versão. Não há ainda uma regra de recombinação demonstrada como segura para pesos e biases desta topologia.
 7. A diversidade é medida por distância euclidiana entre vetores de parâmetros. Após a seleção dos sobreviventes, a reprodução forma um conjunto de até quatro progenitores pelo método farthest-first: começa pelo melhor rankeado e escolhe sucessivamente o genoma mais distante do conjunto já selecionado. O tamanho do conjunto é configurável e persistido. Isso preserva diversidade disponível entre os sobreviventes sem ignorar a aptidão primária.
