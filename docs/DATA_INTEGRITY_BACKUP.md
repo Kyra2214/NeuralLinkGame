@@ -2,7 +2,8 @@
 
 ## Escopo da primeira entrega da Fase 21
 
-- JsonIntegrityScanner percorre JSONs de fases, gerações, conhecimento e experimentos, reportando arquivos ilegíveis, sintaxe inválida e valores não finitos. A varredura é somente leitura: nunca remove ou repara arquivos automaticamente.
+- JsonIntegrityScanner percorre JSONs de fases, gerações, conhecimento e experimentos, reportando arquivos ilegíveis, sintaxe inválida e valores não finitos; fases são também decodificadas e submetidas ao PhaseValidator.
+- Bancos SQLite encontrados nas áreas monitoradas são abertos em modo somente leitura e verificados com PRAGMA integrity_check e foreign_key_check. A varredura é somente leitura: nunca remove ou repara arquivos automaticamente.
 - ProjectBackup cria um ZIP portátil com manifesto e SHA-256 por arquivo, preservando diretórios de fases, gerações, conhecimento e experimentos.
 - ProjectBackup.inspect valida tipo/schema, lista completa, caminhos, tamanhos e checksums antes de qualquer restauração.
 - ProjectBackup.restore prepara os arquivos em staging e recusa sobrescrever arquivos existentes por padrão. A opção overwrite=True exige decisão explícita do chamador.
@@ -29,7 +30,7 @@ backup.restore("./backups/antes-do-experimento.nlgbak")
 
 ## Limites conhecidos
 
-- A primeira versão cobre arquivos JSON das áreas de dados declaradas; banco SQLite e arquivos binários do laboratório precisam de exportadores/verificadores próprios.
+- O scanner cobre JSONs e integridade estrutural SQLite; a validação semântica do banco de conhecimento (regras de descoberta, evidências e recompensas) ainda precisa de verificadores de domínio específicos. Arquivos binários do laboratório precisam de verificadores próprios.
 - Backup é acionado explicitamente pela API; agendamento automático e política de retenção ficam para submódulos posteriores.
 - Não foi executado teste, benchmark ou restauração real nesta etapa. Os testes foram escritos e ficam reservados para a validação final.
 - O scanner identifica integridade sintática e valores JSON não finitos, mas não substitui validação semântica específica de fase, checkpoint ou conhecimento.
