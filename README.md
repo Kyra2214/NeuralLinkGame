@@ -41,7 +41,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [ ] Primeira população e ciclo de gerações implementados.
 - [ ] Editor visual implementado.
 
-**Situação:** Fase 0 documental concluída. A fundação Python da Fase 1 está escrita, com validação reservada para o final. A engine 2D, o editor visual e o cérebro neural ainda não foram implementados.
+**Situação:** Fase 0 documental concluída. A fundação Python da Fase 1 está escrita. A base da engine 2D está em implementação; editor visual e cérebro neural ainda não foram implementados.
 
 ## Documentação
 
