@@ -41,6 +41,8 @@ class MemoryReplayPolicy:
     ) -> MemoryAction | None:
         best: MemoryAction | None = None
         for record in memories:
+            if record.get("status") != "validated":
+                continue
             payload = record.get("payload")
             if not isinstance(payload, dict):
                 continue
@@ -56,6 +58,8 @@ class MemoryReplayPolicy:
             except (TypeError, ValueError):
                 continue
             if any(not isfinite(value) for value in (*state_values, *action_values)):
+                continue
+            if any(value < -1.0 or value > 1.0 for value in action_values):
                 continue
             distance = dist(observation, state_values)
             if distance > self.maximum_state_distance:
