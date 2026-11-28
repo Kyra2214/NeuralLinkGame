@@ -300,16 +300,30 @@ class CollectiveMemory:
         context_id: str,
         limit: int = 100,
     ) -> tuple[dict[str, Any], ...]:
-        """Retorna somente conhecimento validado no mesmo contexto da fase."""
+        """Retorna fatos validados no contexto exato, sem carregar evidências históricas."""
         if not isinstance(context_id, str) or not context_id.strip():
             raise ValueError("context_id é obrigatório para consulta contextual.")
-        return self.search(
-            phase_id=phase_id,
-            phase_revision=phase_revision,
-            context_id=context_id,
-            status="validated",
-            limit=limit,
-        )
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
+            raise ValueError("limit deve ser inteiro entre 1 e 10000.")
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT record_id, discovery_id, phase_id, phase_revision, context_id,
+                       status, confidence, payload_json, observation_count, last_seen_at
+                FROM discoveries
+                WHERE phase_id = ? AND phase_revision = ? AND context_id = ?
+                  AND status = 'validated'
+                ORDER BY last_seen_at DESC, record_id
+                LIMIT ?
+                """,
+                (phase_id, str(phase_revision), context_id, limit),
+            ).fetchall()
+        results: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            item["payload"] = json.loads(item.pop("payload_json"))
+            results.append(item)
+        return tuple(results)
 
     def set_validation(
         self,
