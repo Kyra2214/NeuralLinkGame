@@ -29,7 +29,7 @@ Esses valores são orientação inicial. O projeto ainda não possui benchmarks 
 
 ## Limites e controle
 
-ExecutionBudget permite configurar max_population_steps, max_wall_seconds, max_workers, max_population_size e max_entities_per_world por execução. O limite de memória ainda não é aplicado automaticamente. Os dados brutos não são removidos por política automática; o usuário mantém controle sobre retenção e backup.
+ExecutionBudget permite configurar max_population_steps, max_wall_seconds, max_workers, max_population_size, max_entities_per_world e max_memory_bytes por execução. O limite de memória é amostrado antes e depois de cada tick da população: Linux consulta RSS em /proc, Windows consulta Working Set e macOS usa o pico de RSS reportado pelo sistema. Ao exceder, a geração parcial não é avaliada nem reproduzida. Esse mecanismo é um teto operacional amostrado, não um limite rígido do sistema operacional: alocações transitórias dentro de um tick podem ultrapassar o valor antes da próxima amostragem. Plataformas sem medidor suportado recusam executar com max_memory_bytes configurado. Os dados brutos não são removidos por política automática; o usuário mantém controle sobre retenção e backup.
 
 ## Plano de medição
 
