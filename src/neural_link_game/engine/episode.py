@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from neural_link_game.core.config import SimulationConfig
+from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.experience import ExperienceBuffer, ExperienceStep
 from neural_link_game.domain.scoring import ScoreTracker
 from neural_link_game.domain.objectives import (
@@ -18,7 +19,7 @@ from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.physics import PhysicsSystem, WorldBounds
 from neural_link_game.engine.recording import EpisodeRecorder
 from neural_link_game.engine.scenario import ScenarioSystem
-from neural_link_game.engine.world import World, WorldEvent
+
 from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.domain.phase import PhaseDocument
 
@@ -172,9 +173,12 @@ class EpisodeRunner:
         return self.result()
 
     def reset(self) -> None:
+        brain = self.agent.brain
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(self.phase, self.config)
+        if brain is not None:
+            fresh.attach_brain(brain)
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
