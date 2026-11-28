@@ -430,14 +430,14 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 - [~] Gerar layouts inéditos de avaliação por reorganização determinística de obstáculos, preservando corredor direto livre.
 - [~] Implementar scheduler de progressão gradual por taxa de sucesso em janela, com avanço/regressão configuráveis e estado serializável.
 - [~] Integrar scheduler ao orquestrador evolutivo, trocando fases entre gerações e preservando os cérebros.
-- [ ] Reintroduzir fases antigas após novos aprendizados.
-- [ ] Medir retenção de habilidades.
-- [ ] Medir transferência de conhecimento entre fases.
-- [ ] Detectar dependência excessiva de mapas decorados.
+- [~] Reintroduzir fases antigas após novos aprendizados por agenda de retenção determinística.
+- [~] Medir retenção de habilidades por objetivos explícitos após intervalo configurável.
+- [~] Medir transferência entre fases usando evidência-fonte e objetivos-alvo explícitos.
+- [~] Detectar dependência excessiva de mapas decorados comparando coortes de treino, avaliação e mapas inéditos.
 - [~] Criar conjuntos separados de treino e avaliação, agrupando variantes pela fase-fonte para evitar vazamento.
 - [~] Registrar quais habilidades foram demonstradas e em quais condições, usando objetivos explicitamente associados a cada habilidade.
 
-**Estado:** `PhaseVariationGenerator`, `AlternativeRouteGenerator`, `NovelPhaseGenerator`, `PhaseDatasetSplitter` e `DifficultyScheduler` possuem implementação. `CurriculumTrainingOrchestrator` conecta o scheduler ao ciclo evolutivo: agrega sucesso por geração, solicita a próxima fase ao provedor, recria episódios e preserva os parâmetros neurais entre fases; o estado do scheduler acompanha os metadados e os checkpoints de fronteira. Retenção, transferência, reintrodução explícita de fases antigas e detecção de memorização ainda estão pendentes. O registro formal de habilidades foi iniciado com definições explícitas vinculadas a IDs de objetivos e evidências por indivíduo/fase/revisão/geração; a curadoria das habilidades e sua cobertura experimental permanecem pendentes. A integração foi escrita, mas não foi executada nem validada; validação final permanece reservada.
+**Estado:** `PhaseVariationGenerator`, `AlternativeRouteGenerator`, `NovelPhaseGenerator`, `PhaseDatasetSplitter` e `DifficultyScheduler` possuem implementação. `CurriculumTrainingOrchestrator` conecta o scheduler ao ciclo evolutivo: agrega sucesso por geração, solicita a próxima fase ao provedor, recria episódios e preserva os parâmetros neurais entre fases; o estado do scheduler acompanha os metadados e os checkpoints de fronteira. O registro explícito de habilidades, agenda de reintrodução de fases, avaliação de retenção, avaliação de transferência e relatório de diferença entre coortes foram implementados em código e conectados ao orquestrador. A configuração/curadoria dos metadados de habilidades e coortes ainda depende das fases fornecidas; a eficácia empírica e a integração permanecem sem validação. A integração foi escrita, mas não foi executada nem validada; validação final permanece reservada.
 
 **Entrega:** agentes que demonstram aprendizado transferível em mapas variados.
 
