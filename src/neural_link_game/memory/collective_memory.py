@@ -550,6 +550,11 @@ class CollectiveMemory:
                         (row["record_id"],),
                     ).fetchall()
                 ]
+                reward = connection.execute(
+                    "SELECT * FROM discovery_reward_claims WHERE record_id = ?",
+                    (row["record_id"],),
+                ).fetchone()
+                record["reward_claim"] = None if reward is None else dict(reward)
                 discoveries.append(record)
         return _json({"kind": "collective_memory", "schema_version": _SCHEMA_VERSION, "discoveries": discoveries})
 
@@ -641,6 +646,22 @@ class CollectiveMemory:
                             validation["validation_id"], item["record_id"], validation["status"],
                             float(validation["confidence"]), validation["reviewer"],
                             validation["reason"], float(validation["recorded_at"]),
+                        ),
+                    )
+                reward = item.get("reward_claim")
+                if reward is not None:
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO discovery_reward_claims(
+                            record_id, individual_id, episode_id, tick, amount,
+                            created_at, applied, applied_at
+                        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            item["record_id"], reward["individual_id"], reward["episode_id"],
+                            int(reward["tick"]), int(reward["amount"]),
+                            float(reward["created_at"]), int(reward["applied"]),
+                            reward.get("applied_at"),
                         ),
                     )
         return imported
