@@ -576,8 +576,8 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 - [~] Criar infraestrutura experimental de mensagens entre indivíduos com destinatário/canal, TTL, ordenação determinística, capacidade limitada, métricas e snapshot/restauração; codec de observação/ação integrado à MLP, PopulationFactory, PopulationBreeder, EvolutionCoordinator e PopulationRunner com execução síncrona em duas fases.
 - [~] Criar quadro de objetivos compartilhados com claims temporários, leases, conclusão comum e prevenção de reivindicações concorrentes.
 - [~] Definir equipes com exatamente um papel/capacidades por membro; atribuições existem como metadados de cooperação, sem especialização neural treinada ainda.
-- [ ] Avaliar redes com topologia evolutiva.
-- [ ] Avaliar criação e remoção de neurônios e conexões.
+- [~] Criar mutação topológica experimental integrada ao breeder: adicionar/remover neurônios e podar/reativar conexões, com preservação de caminhos até todas as saídas.
+- [~] Suportar indivíduos com topologias heterogêneas em avaliação, diversidade genética e checkpoints; a qualidade da métrica heurística e a estabilidade evolutiva ainda precisam de experimentos.
 - [ ] Avaliar especialização de indivíduos.
 - [ ] Avaliar tarefas com observação parcial.
 - [ ] Avaliar memória de longo prazo.
@@ -586,7 +586,7 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 - [ ] Comparar variantes por experimentos controlados.
 - [ ] Registrar resultados negativos e limitações.
 
-**Estado:** submódulo inicial de cooperação implementado em cooperation/team.py e cooperation/codec.py. Bus limitado/thread-safe, quadro de objetivos com leases, papéis declarativos e codec neural estão integrados opcionalmente ao ciclo evolutivo. PopulationFactory amplia a interface neural, PopulationBreeder preserva dimensões e PopulationRunner faz lockstep de duas fases para evitar vazamento de mensagens no mesmo tick. O modo não cooperativo permanece inalterado. O quadro de objetivos e papéis ainda não estão ligados ao ObjectiveSystem nem produzem especialização treinada. Nenhum teste/experimento foi executado.
+**Estado:** submódulo inicial de cooperação implementado em cooperation/team.py e cooperation/codec.py. A pesquisa de topologia agora inclui EvolvableTopologyMutator opcional no PopulationBreeder, com mutações determinísticas de neurônios/conexões e métricas/checkpoints capazes de carregar topologias heterogêneas. Bus limitado/thread-safe, quadro de objetivos com leases, papéis declarativos e codec neural estão integrados opcionalmente ao ciclo evolutivo. PopulationFactory amplia a interface neural, PopulationBreeder preserva dimensões e PopulationRunner faz lockstep de duas fases para evitar vazamento de mensagens no mesmo tick. O modo não cooperativo permanece inalterado. O quadro de objetivos e papéis ainda não estão ligados ao ObjectiveSystem nem produzem especialização treinada. Nenhum teste/experimento foi executado.
 
 **Entrega:** linha de pesquisa avançada baseada em experimentos reproduzíveis.
 

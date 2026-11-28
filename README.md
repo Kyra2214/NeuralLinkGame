@@ -61,6 +61,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Benchmark e robustez operacional](docs/DATA_INTEGRITY_BACKUP.md)
 - [Migrações de dados](docs/DATA_INTEGRITY_BACKUP.md#migração-de-documentos-versionados)
 - [Cooperação multi-indivíduo](docs/COOPERATION.md)
+- [Evolução de topologias neurais](docs/TOPOLOGY_EVOLUTION.md)
 - [Curriculum e generalização](docs/CURRICULUM.md)
 - [Desafios avançados e interações](docs/ADVANCED_CHALLENGES.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)

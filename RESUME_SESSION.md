@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último checkpoint publicado:** e4b242f49db230ead8cde690caa12dcd6ff2c26e
+**Último checkpoint publicado:** 3786a4ce4d56feee13fe924e6e6c4acbcb6d5916
 
 ## Estado real
 
@@ -27,7 +27,7 @@
 
 ## Próxima ação
 
-Continuar Fase 21 na ordem do roadmap. Fase 21: continuar registrando pendências de RAM real, benchmarks e formatos não migrados para a validação final. Fase 22: ligar SharedObjectiveBoard ao sistema de objetivos, evoluir papéis/capacidades e iniciar topologia neural variável, mantendo os experimentos isolados do modo padrão. Não executar testes, builds ou benchmarks antes da validação final.
+Continuar Fase 21 na ordem do roadmap. Fase 21: continuar registrando pendências de RAM real, benchmarks e formatos não migrados para a validação final. Fase 22: integrar quadro compartilhado/roles ao objetivo e à seleção de ações, depois investigar especialização e observação parcial. A mutação topológica já está conectada opcionalmente. Não executar testes, builds ou benchmarks antes da validação final.
 
 ## Regras permanentes
 

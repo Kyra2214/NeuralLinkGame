@@ -4,6 +4,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 22: mutação topológica opcional integrada ao breeder: adicionar/remover neurônios e podar/reativar conexões, mantendo caminhos para todas as saídas.
+- Fase 22: avaliação, diversidade e persistência de checkpoints agora aceitam topologias heterogêneas; distância genética heurística ainda requer comparação experimental.
+
 - Fase 22: integração opcional da comunicação à MLP e ao PopulationRunner; população evolutiva preserva dimensões cooperativas e executa mensagens em duas fases síncronas para evitar dependência da ordem/thread.
 
 - Fase 22: criada infraestrutura inicial de cooperação com mensagens TTL/bounded, quadro de objetivos compartilhados com leases e papéis declarativos por membro; integração neural e avaliação empírica pendentes.
