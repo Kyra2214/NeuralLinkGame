@@ -393,6 +393,54 @@ class PhaseEditorModel:
         x, y = entity.transform.position.x, entity.transform.position.y
         return x - extent_x, y - extent_y, x + extent_x, y + extent_y
 
+    def instantiate_entities(
+        self,
+        source_entities: list[PhaseEntity] | tuple[PhaseEntity, ...],
+        *,
+        offset: Vector2 = Vector2(1.0, 1.0),
+    ) -> tuple[str, ...]:
+        if not source_entities:
+            return ()
+        id_map = {item.entity_id: self._id_factory() for item in source_entities}
+        group_map: dict[str, str] = {}
+        duplicates: list[PhaseEntity] = []
+
+        def remap_references(value):
+            if isinstance(value, dict):
+                result = {}
+                for key, item in value.items():
+                    if isinstance(item, str) and key in {
+                        "target_entity_id", "door_entity_id", "source_entity_id",
+                        "guard_target_id", "protected_entity_id",
+                    }:
+                        result[key] = id_map.get(item, item)
+                    else:
+                        result[key] = remap_references(item)
+                return result
+            if isinstance(value, list):
+                return [remap_references(item) for item in value]
+            return deepcopy(value)
+
+        for original in source_entities:
+            duplicate = deepcopy(original)
+            duplicate.entity_id = id_map[original.entity_id]
+            duplicate.transform = self._set_transform(
+                duplicate,
+                position=duplicate.transform.position + offset,
+            )
+            if duplicate.group_id is not None:
+                group_map.setdefault(duplicate.group_id, self._id_factory())
+                duplicate.group_id = group_map[duplicate.group_id]
+            duplicate.properties = remap_references(duplicate.properties)
+            duplicates.append(duplicate)
+
+        self._edit(
+            "Instantiate prefab",
+            lambda phase: phase.entities.extend(duplicates),
+        )
+        self.select_many([item.entity_id for item in duplicates])
+        return tuple(item.entity_id for item in duplicates)
+
     def set_transform(self, entity_id: str, transform: Transform2D) -> None:
         def mutate(phase: PhaseDocument) -> None:
             entity = self._find_entity(phase, entity_id)
