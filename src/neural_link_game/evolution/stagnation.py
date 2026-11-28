@@ -13,6 +13,15 @@ class StagnationState:
     generations_without_improvement: int
     is_stagnant: bool
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "StagnationState":
+        return cls(
+            best_score=int(data["best_score"]),
+            best_generation=int(data["best_generation"]),
+            generations_without_improvement=int(data["generations_without_improvement"]),
+            is_stagnant=bool(data["is_stagnant"]),
+        )
+
     def to_dict(self) -> dict:
         return {
             "best_score": self.best_score,
@@ -34,6 +43,12 @@ class StagnationTracker:
         self.best_generation: int | None = None
         self.generations_without_improvement = 0
         self._last_generation = -1
+
+    def restore(self, state: StagnationState) -> None:
+        self.best_score = float(state.best_score)
+        self.best_generation = state.best_generation
+        self.generations_without_improvement = state.generations_without_improvement
+        self._last_generation = state.best_generation + state.generations_without_improvement
 
     def observe(self, evaluation: PopulationEvaluation) -> StagnationState:
         if evaluation.generation <= self._last_generation:
