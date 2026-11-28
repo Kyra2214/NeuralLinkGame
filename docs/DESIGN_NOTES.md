@@ -126,3 +126,8 @@ Decisões técnicas relevantes serão registradas como ADRs em `docs/decisions/A
 ## Implementação modular do indivíduo
 
 A composição inicial foi registrada em ADR-002. `WorldEntity` possui `ComponentHost`; `ModularIndividual` combina corpo visual, colisor, sensores, movimento e cérebro por interfaces independentes. O cérebro recebe somente observações e não acessa a geometria do corpo.
+
+
+## Física inicial
+
+A primeira física usa passo fixo e integração semi-implícita, corpos físicos separados dos colisores e colisões círculo-círculo, círculo-retângulo orientado e limites do mundo. Zonas circulares emitem eventos de perigo e chegada. ADR-003 registra o modelo e suas limitações.
