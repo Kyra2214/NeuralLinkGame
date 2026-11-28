@@ -26,7 +26,7 @@ def main() -> int:
         seed=args.seed,
         max_steps_per_episode=args.max_steps,
     )
-    NeuralEpisodeViewer(phase, brain, config).run()
+    NeuralEpisodeViewer(phase, brain, config, brain_id=args.brain_id).run()
     return 0
 
 
