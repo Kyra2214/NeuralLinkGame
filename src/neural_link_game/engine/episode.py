@@ -180,7 +180,7 @@ class EpisodeRunner:
             if self.discovery_classifier is not None:
                 self.report_discovery(
                     f"phase-solution:{self.phase.phase_id}:{self.phase.revision}",
-                    context_id=f"phase-goal:{self.phase.phase_id}:{self.phase.revision}",
+                    context_id=decision_context_id,
                     metadata={
                         "state": list(observation),
                         "action": list(action),
