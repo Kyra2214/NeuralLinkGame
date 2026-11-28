@@ -13,6 +13,7 @@ from typing import Iterable
 _MANIFEST_KIND = "neural-link-game-binary-manifest"
 _MANIFEST_SCHEMA = 1
 _MAX_MANIFEST_BYTES = 2 * 1024 * 1024
+_MAX_ENTRIES = 20_000
 _DEFAULT_MAX_FILE_BYTES = 512 * 1024 * 1024
 _DEFAULT_MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -85,7 +86,7 @@ class BinaryArtifactVerifier:
     def write_manifest(self, files: Iterable[str], destination: str | Path) -> Path:
         """Grava manifesto novo; nunca sobrescreve um manifesto existente."""
         manifest = self.build_manifest(files)
-        target_name = self._safe_relative(destination.as_posix() if isinstance(destination, PurePosixPath) else str(destination))
+        target_name = self._relative_argument(destination)
         if target_name in manifest["files"]:
             raise ValueError("O manifesto não pode incluir a si próprio.")
         target = self._resolve_project_path(target_name, allow_missing=True)
@@ -116,9 +117,7 @@ class BinaryArtifactVerifier:
         issues: list[BinaryIntegrityIssue] = []
         checked = 0
         try:
-            manifest_name = self._safe_relative(
-                manifest_path.as_posix() if isinstance(manifest_path, PurePosixPath) else str(manifest_path)
-            )
+            manifest_name = self._relative_argument(manifest_path)
             source = self._resolve_project_path(manifest_name)
             if not source.is_file():
                 raise FileNotFoundError(source)
@@ -130,7 +129,7 @@ class BinaryArtifactVerifier:
             if manifest.get("kind") != _MANIFEST_KIND or manifest.get("schema_version") != _MANIFEST_SCHEMA:
                 raise ValueError("Tipo ou versão do manifesto não suportados.")
             files = manifest.get("files")
-            if not isinstance(files, dict) or not files:
+            if not isinstance(files, dict) or not files or len(files) > _MAX_ENTRIES:
                 raise ValueError("Lista de arquivos do manifesto inválida.")
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
             return BinaryIntegrityReport(
@@ -167,6 +166,16 @@ class BinaryArtifactVerifier:
             except (OSError, ValueError, TypeError) as exc:
                 issues.append(BinaryIntegrityIssue(str(relative), "binary.integrity", str(exc)))
         return BinaryIntegrityReport(checked, tuple(issues))
+
+    def _relative_argument(self, value: str | Path) -> str:
+        raw = Path(value).expanduser()
+        if raw.is_absolute():
+            try:
+                relative = raw.relative_to(self.root)
+            except ValueError as exc:
+                raise ValueError("Caminho precisa ficar dentro do projeto.") from exc
+            return self._safe_relative(relative.as_posix())
+        return self._safe_relative(str(value))
 
     @staticmethod
     def _safe_relative(value: str) -> str:
