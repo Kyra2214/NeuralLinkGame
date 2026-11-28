@@ -1,6 +1,7 @@
 """Configurações explícitas para simulações reproduzíveis."""
 
 from dataclasses import dataclass
+from math import isfinite
 
 from neural_link_game.core.errors import ConfigurationError
 
@@ -20,7 +21,7 @@ class SimulationConfig:
     def __post_init__(self) -> None:
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
             raise ConfigurationError("seed deve ser um número inteiro.")
-        if self.fixed_delta_seconds <= 0:
+        if not isfinite(self.fixed_delta_seconds) or self.fixed_delta_seconds <= 0:
             raise ConfigurationError("fixed_delta_seconds deve ser maior que zero.")
         if self.max_steps_per_episode <= 0:
             raise ConfigurationError("max_steps_per_episode deve ser maior que zero.")
