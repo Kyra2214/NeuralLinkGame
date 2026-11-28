@@ -1,0 +1,104 @@
+# Memória individual e coletiva
+
+## Separação de responsabilidades
+
+O projeto mantém dois acervos distintos:
+
+- **Memória episódica individual:** guarda o que um indivíduo observou, fez e recebeu como consequência em cada execução. Ela preserva a trajetória e as transições, mesmo depois que o indivíduo morre ou deixa a população.
+- **Memória coletiva:** guarda descobertas contextualizadas que podem ser consultadas por outros indivíduos. Ela não é uma cópia de pesos neurais nem substitui a experiência episódica.
+
+Uma descoberta coletiva não transfere automaticamente o cérebro, os parâmetros ou a política de ação de seu autor.
+
+## Memória episódica
+
+`EpisodeMemoryRepository` usa SQLite da biblioteca padrão e armazena:
+- identidade única do episódio, indivíduo e geração;
+- fase e revisão exatas;
+- resultado, pontuação e tick final;
+- métricas e transições de experiência;
+- registro serializado do episódio;
+- snapshots inicial e final.
+
+Os registros são append-only. Um ID de episódio já existente não é sobrescrito.
+
+Exemplo de configuração:
+
+```python
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
+
+episodes = EpisodeMemoryRepository(".neural_link_game/memory/episodes.sqlite3")
+```
+
+O `EvolutionCoordinator` pode receber esse repositório por `episode_memory_repository`. Ao concluir uma geração, persiste o episódio de cada membro, independentemente de sua pontuação ou seleção.
+
+## Memória coletiva
+
+`CollectiveMemory` usa SQLite e separa descoberta, evidências e histórico de validação.
+
+Cada registro inclui:
+- ID semântico informado pelo produtor;
+- fase, revisão e contexto explícitos;
+- estado observado, ação, consequência e metadados;
+- status `candidate`, `validated`, `refuted` ou `disputed`;
+- confiança, primeira/última ocorrência e contagem de observações;
+- evidências com indivíduo, geração, episódio e tick de origem.
+
+A chave de deduplicação combina fase, revisão, contexto e ID da descoberta. O contexto é obrigatório na classificação coletiva para impedir que um fato local seja tratado como universal. A mesma descoberta em outra fase/revisão/contexto forma outro registro.
+
+A classificação e a inserção da evidência são transacionais. A primeira ocorrência contextual retorna `True`; ocorrências posteriores retornam `False` e acrescentam evidência, sem apagar a origem. A memória não consulta score, status de vida ou flag de eliminação do autor.
+
+Exemplo:
+
+```python
+from neural_link_game.memory.collective_memory import CollectiveMemory
+
+memory = CollectiveMemory(".neural_link_game/memory/collective.sqlite3")
+
+is_new = memory.classify_and_record(
+    "corredor-seguro-norte",
+    phase_id="fase-labirinto",
+    phase_revision=3,
+    context_id="setor-norte-com-porta-aberta",
+    individual_id="agent-001",
+    generation=4,
+    episode_id="episode-uuid",
+    tick=128,
+    metadata={
+        "state": {"x": 12, "y": 8},
+        "action": {"move": "north"},
+        "consequence": {"event": "safe_passage"},
+    },
+    validated=True,
+)
+```
+
+O `EpisodeRunner.report_discovery()` aceita o classificador conectado pelo `EvolutionCoordinator`. Quando a memória coletiva está configurada no coordenador, a novidade é decidida pelo repositório, não pelo booleano fornecido pelo chamador. O método de episódio representa uma descoberta já validada pelo produtor; o método direto da memória permite registrar candidatos com `validated=False`.
+
+Validação posterior:
+
+```python
+memory.set_validation(
+    record_id="record-id-retornado-na-busca",
+    status="disputed",
+    confidence=0.5,
+    reviewer="manual-review",
+    reason="Há evidência conflitante em outra tentativa.",
+)
+```
+
+Cada alteração de validação acrescenta uma linha no histórico. Refutar ou disputar uma descoberta não apaga evidências anteriores.
+
+## Consulta e intercâmbio
+
+- `search()` filtra por fase, revisão, contexto e status, retornando evidências e histórico de validação.
+- `export_json()` gera um documento versionado.
+- `import_json()` importa de forma idempotente, sem duplicar IDs de registros ou evidências.
+- A memória episódica oferece busca por indivíduo, geração ou fase e exportação/importação JSON.
+
+## Limites desta versão
+
+- O motor ainda não produz automaticamente descobertas semânticas. O comportamento ou regra que identifica uma descoberta deve chamar explicitamente `report_discovery()` com contexto e evidências.
+- A validação semântica é responsabilidade do produtor/revisor; o repositório preserva estados e proveniência, mas não inventa que uma rota é segura.
+- O cérebro ainda não consulta automaticamente a memória coletiva para escolher ações. A consulta contextual está disponível como API e será integrada no fluxo de decisão em uma etapa posterior.
+- Os dados SQLite são locais ao caminho configurado. Backup, migração, recuperação e validação de integridade fazem parte das fases posteriores.
+- Nenhum teste ou build foi executado durante a implementação; validação permanece reservada para a etapa final.
