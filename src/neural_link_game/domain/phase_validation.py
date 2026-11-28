@@ -65,6 +65,7 @@ class PhaseValidator:
                 continue
             issues.extend(self._validate_properties(entity, definition))
             issues.extend(self._validate_references(entity, by_id))
+            issues.extend(self._validate_rules(entity, by_id))
 
         if counts.get("start", 0) == 0:
             issues.append(PhaseValidationIssue("phase.no_start", IssueSeverity.WARNING, "A fase não possui ponto inicial."))
@@ -214,6 +215,141 @@ class PhaseValidator:
                             entity.entity_id,
                         )
                     )
+        return issues
+
+
+    def _validate_rules(
+        self,
+        entity: PhaseEntity,
+        by_id: dict[str, PhaseEntity],
+    ) -> list[PhaseValidationIssue]:
+        issues: list[PhaseValidationIssue] = []
+        rules = entity.properties.get("rules", [])
+        if not isinstance(rules, list):
+            return [PhaseValidationIssue(
+                "rules.invalid",
+                IssueSeverity.ERROR,
+                "rules deve ser uma lista.",
+                entity.entity_id,
+            )]
+
+        for index, rule in enumerate(rules):
+            if not isinstance(rule, dict):
+                issues.append(PhaseValidationIssue(
+                    "rule.invalid",
+                    IssueSeverity.ERROR,
+                    f"Regra {index} precisa ser um objeto.",
+                    entity.entity_id,
+                ))
+                continue
+            condition = rule.get("condition")
+            actions = rule.get("actions")
+            if not isinstance(condition, dict) or not isinstance(actions, list) or not actions:
+                issues.append(PhaseValidationIssue(
+                    "rule.structure",
+                    IssueSeverity.ERROR,
+                    f"Regra {index} precisa de condition e uma lista actions não vazia.",
+                    entity.entity_id,
+                ))
+                continue
+
+            condition_type = condition.get("type")
+            if condition_type == "proximity":
+                target_id = condition.get("target_entity_id")
+                radius = condition.get("radius")
+                if not isinstance(target_id, str) or target_id not in by_id:
+                    issues.append(PhaseValidationIssue(
+                        "rule.target",
+                        IssueSeverity.ERROR,
+                        f"Regra {index}: alvo de proximidade inexistente.",
+                        entity.entity_id,
+                    ))
+                if (
+                    not isinstance(radius, (int, float))
+                    or isinstance(radius, bool)
+                    or not isfinite(radius)
+                    or radius <= 0
+                ):
+                    issues.append(PhaseValidationIssue(
+                        "rule.radius",
+                        IssueSeverity.ERROR,
+                        f"Regra {index}: raio de proximidade inválido.",
+                        entity.entity_id,
+                    ))
+            elif condition_type == "event":
+                if not isinstance(condition.get("event_name"), str) or not condition.get("event_name"):
+                    issues.append(PhaseValidationIssue(
+                        "rule.event",
+                        IssueSeverity.ERROR,
+                        f"Regra {index}: event_name obrigatório.",
+                        entity.entity_id,
+                    ))
+            else:
+                issues.append(PhaseValidationIssue(
+                    "rule.condition_type",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: condição desconhecida.",
+                    entity.entity_id,
+                ))
+
+            for action_index, action in enumerate(actions):
+                if not isinstance(action, dict):
+                    issues.append(PhaseValidationIssue(
+                        "rule.action_invalid",
+                        IssueSeverity.ERROR,
+                        f"Ação {action_index} da regra {index} precisa ser um objeto.",
+                        entity.entity_id,
+                    ))
+                    continue
+                action_type = action.get("type")
+                if action_type == "set_state":
+                    if action.get("state") not in {"inactive", "active", "alert", "defeated", "completed"}:
+                        issues.append(PhaseValidationIssue(
+                            "rule.state",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: estado inválido.",
+                            entity.entity_id,
+                        ))
+                elif action_type == "emit_event":
+                    if not isinstance(action.get("event_name"), str) or not action.get("event_name"):
+                        issues.append(PhaseValidationIssue(
+                            "rule.event_action",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: event_name obrigatório.",
+                            entity.entity_id,
+                        ))
+                    if not isinstance(action.get("payload", {}), dict):
+                        issues.append(PhaseValidationIssue(
+                            "rule.payload",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: payload precisa ser um objeto.",
+                            entity.entity_id,
+                        ))
+                elif action_type == "open_door":
+                    door_id = action.get("door_entity_id")
+                    if not isinstance(door_id, str) or door_id not in by_id or by_id[door_id].entity_type != "door":
+                        issues.append(PhaseValidationIssue(
+                            "rule.door_reference",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: porta referenciada inexistente.",
+                            entity.entity_id,
+                        ))
+                elif action_type == "activate_entity":
+                    target_id = action.get("target_entity_id")
+                    if not isinstance(target_id, str) or target_id not in by_id:
+                        issues.append(PhaseValidationIssue(
+                            "rule.entity_reference",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: entidade referenciada inexistente.",
+                            entity.entity_id,
+                        ))
+                else:
+                    issues.append(PhaseValidationIssue(
+                        "rule.action_type",
+                        IssueSeverity.ERROR,
+                        f"Ação {action_index}: tipo de ação desconhecido.",
+                        entity.entity_id,
+                    ))
         return issues
 
     @staticmethod
