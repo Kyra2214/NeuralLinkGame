@@ -1,7 +1,5 @@
 """Indivíduo modular com corpo, colisor, sensores, ações e cérebro desacoplados."""
-
 from dataclasses import dataclass
-
 from neural_link_game.contracts import BrainPort, WorldPort
 from neural_link_game.core.coordinates import Transform2D
 from neural_link_game.domain.body import CircleVisual
@@ -10,7 +8,10 @@ from neural_link_game.domain.components import ComponentHost
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.interactions import CarrySlot, Health, Inventory
 from neural_link_game.domain.physics_body import PhysicsBody
-from neural_link_game.domain.sensors import Sensor, SensorSuite, default_agent_sensors
+from neural_link_game.domain.sensors import Sensor, SensorSuite, default_agent_sensors, default_rectangle_sensors
+from neural_link_game.domain.rectangle_body import RectangleVisual
+from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.engine.entity import WorldEntity
 
 
@@ -24,17 +25,10 @@ class ModularIndividual(WorldEntity):
         self.components.bind(self.entity_id)
 
     @classmethod
-    def create_circle(
-        cls,
-        entity_id: str,
-        *,
-        transform: Transform2D = Transform2D(),
-        visual_radius: float = 0.5,
-        collider_radius: float = 0.5,
-        max_speed: float = 1.0,
-        color: str = "#3978c5",
-        sensors: tuple[Sensor, ...] | None = None,
-    ) -> "ModularIndividual":
+    def create_circle(cls, entity_id: str, *, transform: Transform2D = Transform2D(),
+                      visual_radius: float = 0.5, collider_radius: float = 0.5,
+                      max_speed: float = 1.0, color: str = "#3978c5",
+                      sensors: tuple[Sensor, ...] | None = None) -> "ModularIndividual":
         individual = cls(entity_id=entity_id, transform=transform)
         individual.add_component(CircleVisual(visual_radius, color))
         individual.add_component(CircleCollider(collider_radius))
@@ -46,6 +40,49 @@ class ModularIndividual(WorldEntity):
         individual.add_component(CarrySlot())
         return individual
 
+    @classmethod
+    def create_rectangle(cls, entity_id: str, *, transform: Transform2D = Transform2D(),
+                         width: float = 0.9, height: float = 0.55,
+                         collider_width: float | None = None, collider_height: float | None = None,
+                         max_wheel_speed: float = 1.0, wheel_base: float | None = None,
+                         color: str = "#278b78", sensors: tuple[Sensor, ...] | None = None) -> "ModularIndividual":
+        """Cria o segundo corpo experimental, com controle diferencial."""
+        individual = cls(entity_id=entity_id, transform=transform)
+        individual.add_component(RectangleVisual(width, height, color))
+        individual.add_component(RectangleCollider(
+            collider_width if collider_width is not None else width,
+            collider_height if collider_height is not None else height,
+        ))
+        individual.add_component(SensorSuite(
+            sensors if sensors is not None else default_rectangle_sensors(width, height)
+        ))
+        individual.add_component(DifferentialDriveMovement(
+            max_wheel_speed, wheel_base if wheel_base is not None else width * 0.8
+        ))
+        individual.add_component(PhysicsBody())
+        individual.add_component(Health())
+        individual.add_component(Inventory())
+        individual.add_component(CarrySlot())
+        return individual
+
+    @property
+    def body_id(self) -> str:
+        if self.components.try_get(CircleCollider) is not None:
+            return "circle_v1"
+        if self.components.try_get(RectangleCollider) is not None:
+            return "rectangle_differential_v1"
+        return "custom"
+
+    @property
+    def action_size(self) -> int:
+        differential = self.components.try_get(DifferentialDriveMovement)
+        return differential.action_size if differential is not None else 2
+
+    @property
+    def action_schema(self) -> str:
+        differential = self.components.try_get(DifferentialDriveMovement)
+        return differential.action_schema if differential is not None else "direction_xy_v1"
+
     def add_component(self, component):
         return self.components.add(component)
 
@@ -53,17 +90,14 @@ class ModularIndividual(WorldEntity):
         return self.components.get(component_type)
 
     def observe(self, world: WorldPort) -> tuple[float, ...]:
-        sensors = self.get_component(SensorSuite)
-        return sensors.observe(world, self.entity_id)
+        return self.get_component(SensorSuite).observe(world, self.entity_id)
 
     def attach_brain(self, brain: BrainPort) -> None:
         sensors = self.get_component(SensorSuite)
         if brain.input_size != sensors.input_size:
-            raise ValueError(
-                f"Cérebro espera {brain.input_size} entradas, mas os sensores fornecem {sensors.input_size}."
-            )
-        if brain.output_size != 2:
-            raise ValueError("O indivíduo circular inicial exige duas saídas direcionais.")
+            raise ValueError(f"Cérebro espera {brain.input_size} entradas, mas os sensores fornecem {sensors.input_size}.")
+        if brain.output_size != self.action_size:
+            raise ValueError(f"A interface {self.action_schema} exige {self.action_size} saídas; o cérebro fornece {brain.output_size}.")
         self.brain = brain
 
     def detach_brain(self) -> None:
@@ -75,6 +109,14 @@ class ModularIndividual(WorldEntity):
         return self.brain.decide(self.observe(world))
 
     def act(self, action: tuple[float, ...], delta_seconds: float) -> None:
+        differential = self.components.try_get(DifferentialDriveMovement)
+        if differential is not None:
+            differential.apply_action(action)
+            body = self.components.try_get(PhysicsBody)
+            if body is None:
+                raise RuntimeError("Direção diferencial exige PhysicsBody.")
+            self.transform = differential.prepare_physics(self.transform, body, delta_seconds)
+            return
         movement = self.get_component(DirectionalMovement)
         movement.apply_action(action)
         physics_body = self.components.try_get(PhysicsBody)
