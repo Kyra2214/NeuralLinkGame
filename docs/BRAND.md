@@ -31,7 +31,7 @@ A paleta é uma referência para a evolução da UI. Cores de estado devem mante
 
 A proposta de símbolo é uma malha de nós conectados formando um percurso que converge para um ponto de objetivo. O símbolo deve funcionar em monocromia e em tamanhos pequenos. O wordmark usa o texto **NeuralLinkGame**, sem abreviações no cabeçalho principal.
 
-O símbolo vetorial final, ícones de aplicativo e aplicação consistente da paleta permanecem pendentes.
+O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e é incluído como package data. Ícones específicos de aplicativo e aplicação consistente da paleta em todas as telas permanecem pendentes.
 
 ## Tipografia e interface
 
