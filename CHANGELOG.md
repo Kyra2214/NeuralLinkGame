@@ -2,6 +2,9 @@
 
 ## [Unreleased] - 2026-11-28
 
+### Fase 22: validação de configuração de pesquisa
+- `ResearchVariantSettings` agora valida `memory_replay_maximum_state_distance` construindo a política correspondente, impedindo que uma configuração inválida passe silenciosamente para o runner.
+
 ### Fase 23: distribuição e ecossistema
 - Adicionado CLI unificado `nlg` / `neural-link-game` com inicialização de projetos, editor, laboratório, exemplos, galeria somente leitura, validação de fases e operações de pacote portátil.
 - Registrados entry points instaláveis no `pyproject.toml`.
