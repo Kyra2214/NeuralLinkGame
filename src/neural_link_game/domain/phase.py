@@ -19,6 +19,10 @@ class PhaseLayer:
     def __post_init__(self) -> None:
         if not self.layer_id or not self.layer_id.strip():
             raise ValueError("layer_id não pode ser vazio.")
+        if self.group_id is not None and (
+            not isinstance(self.group_id, str) or not self.group_id.strip()
+        ):
+            raise ValueError("group_id deve ser nulo ou um texto não vazio.")
         if not self.name or not self.name.strip():
             raise ValueError("O nome da camada não pode ser vazio.")
 
@@ -30,6 +34,7 @@ class PhaseEntity:
     transform: Transform2D = Transform2D()
     layer_id: str = "default"
     properties: dict[str, Any] = field(default_factory=dict)
+    group_id: str | None = None
 
     def __post_init__(self) -> None:
         self.validate()
@@ -161,6 +166,7 @@ class PhaseDocument:
                         },
                     },
                     "properties": entity.properties,
+                    "group_id": entity.group_id,
                 }
                 for entity in self.entities
             ],
@@ -199,6 +205,7 @@ class PhaseDocument:
                     transform=transform,
                     layer_id=item.get("layer_id", "default"),
                     properties=dict(item.get("properties", {})),
+                    group_id=item.get("group_id"),
                 )
             )
         return cls(
