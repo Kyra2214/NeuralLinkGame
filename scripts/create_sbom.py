@@ -108,7 +108,7 @@ def create_sbom(root: Path, output: Path) -> dict:
         },
         {
             "spdxElementId": "SPDXRef-TclTk",
-            "relationshipType": "OPTIONAL_DEPENDENCY_OF",
+            "relationshipType": "OPTIONAL_COMPONENT_OF",
             "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
         },
         {
