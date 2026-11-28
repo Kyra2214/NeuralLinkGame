@@ -33,3 +33,12 @@ backup.restore("./backups/antes-do-experimento.nlgbak")
 - Backup é acionado explicitamente pela API; agendamento automático e política de retenção ficam para submódulos posteriores.
 - Não foi executado teste, benchmark ou restauração real nesta etapa. Os testes foram escritos e ficam reservados para a validação final.
 - O scanner identifica integridade sintática e valores JSON não finitos, mas não substitui validação semântica específica de fase, checkpoint ou conhecimento.
+
+
+## Recuperação de gerações interrompidas
+
+EvolutionCoordinator aceita RunRecoveryJournal opcional. Com um repositório de checkpoints configurado, grava a fronteira de geração antes de iniciar o lote, registra falhas capturadas durante a execução e avança o ponteiro somente depois de salvar o checkpoint da geração seguinte. Se o processo for encerrado abruptamente, o diário permanece com status running e aponta para o checkpoint anterior à execução.
+
+Na retomada, configure o mesmo diário no coordenador e chame restore_interrupted_run(phase). A restauração utiliza a verificação SHA-256 do FileGenerationCheckpointRepository e exige a mesma fase e revisão. A retomada recomeça da fronteira da geração, não do tick exato de cada indivíduo. Isso evita fingir que existe checkpoint intraepisódio quando ele ainda não foi implementado.
+
+O diário registra falhas e exceções da execução do lote. Falhas posteriores ao lote deixam a execução marcada como running, permitindo a mesma retomada conservadora a partir da fronteira íntegra.

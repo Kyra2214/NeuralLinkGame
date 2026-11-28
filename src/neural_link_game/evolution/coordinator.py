@@ -334,6 +334,16 @@ class EvolutionCoordinator:
             execution_summary=execution_summary,
         )
 
+    def restore_interrupted_run(self, phase: PhaseDocument) -> Population:
+        """Retoma a última fronteira íntegra após encerramento inesperado."""
+        if self.recovery_journal is None:
+            raise RuntimeError("Nenhum diário de recuperação foi configurado.")
+        checkpoint_id = self.recovery_journal.interrupted_checkpoint()
+        if checkpoint_id is None:
+            raise RuntimeError("O diário não contém uma geração interrompida.")
+        population = self.restore_checkpoint(checkpoint_id, phase)
+        return population
+
     def restore_checkpoint(self, checkpoint_id: str, phase: PhaseDocument) -> Population:
         if self.checkpoints is None:
             raise RuntimeError("Nenhum repositório de checkpoints foi configurado.")
