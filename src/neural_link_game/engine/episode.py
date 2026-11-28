@@ -115,6 +115,7 @@ class EpisodeRunner:
         self.memory_decision_policy: Any | None = None
         self.memory_context_resolver: Callable[..., str | None] | None = None
         self.last_memory_decision: dict[str, Any] | None = None
+        self._last_decision_context_id: str | None = None
 
     def observe(self) -> tuple[float, ...]:
         return self.agent.observe(self.world)
@@ -123,7 +124,12 @@ class EpisodeRunner:
         if self.status != "running":
             return False
         observation = self.observe()
-        decision_context_id = self.resolve_memory_context(observation)
+        decision_context_id = (
+            self._last_decision_context_id
+            if self._last_decision_context_id is not None
+            else self.resolve_memory_context(observation)
+        )
+        self._last_decision_context_id = None
         previous_position = self.agent.transform.position
         previous_score = self.score_tracker.score
         self.world.begin_step()
@@ -227,6 +233,7 @@ class EpisodeRunner:
             return neural_action
 
         context_id = self.resolve_memory_context(observation)
+        self._last_decision_context_id = context_id
         if not context_id:
             return neural_action
         memories = self.query_collective_memory(context_id)
