@@ -116,6 +116,7 @@ class EpisodeRunner:
         self.episodic_replay_policy: Any | None = None
         self.memory_context_resolver: Callable[..., str | None] | None = None
         self.last_memory_decision: dict[str, Any] | None = None
+        self._episodic_replay_cache: tuple[dict[str, Any], ...] | None = None
         self._last_decision_context_id: str | None = None
 
     def observe(self) -> tuple[float, ...]:
@@ -268,7 +269,9 @@ class EpisodeRunner:
             self.episode_memory_repository is not None
             and self.episodic_replay_policy is not None
         ):
-            episodes = self.query_episodic_memory()
+            if self._episodic_replay_cache is None:
+                self._episodic_replay_cache = self.query_episodic_memory()
+            episodes = self._episodic_replay_cache
             decision = self.episodic_replay_policy.select_action(
                 observation,
                 neural_action,
