@@ -60,13 +60,15 @@ A importação nunca sobrescreve dados. Em caso de conflito, o operador deve esc
 O projeto já inclui `scripts/create_release_manifest.py`, que não compila o código. Depois de concluir a validação final, o fluxo de release será:
 
 ```bash
-python -m pip install build
-python -m build
-python scripts/create_sbom.py
+python -m venv .venv-release
+# Ative .venv-release no sistema operacional utilizado para o release.
+python -m pip install --upgrade pip build "setuptools>=68"
+python -m build --no-isolation
+python scripts/create_sbom.py --include-installed
 python scripts/create_release_manifest.py
 ```
 
-O SBOM SPDX 2.3 é gerado a partir das dependências declaradas. O script de release lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para wheels, sdists e o SBOM existente. Não execute esse fluxo antes das duas auditorias e da validação final.
+O ambiente deve ser novo e isolado, contendo somente as ferramentas necessárias ao build. O uso de `--no-isolation` faz o build utilizar exatamente esse ambiente, que é então inventariado pelo SBOM. O gerador SPDX 2.3 inclui dependências declaradas, componentes opcionais conhecidos e as distribuições Python instaladas no venv, com versões e referências PURL quando disponíveis. Componentes Tcl/Tk e bibliotecas nativas do sistema operacional continuam exigindo inventário específico por plataforma. O script de release lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para wheels, sdists e o SBOM existente. Não execute esse fluxo antes das duas auditorias e da validação final.
 
 - Não publicar como estável até concluir as duas auditorias e a validação final do roadmap.
 - Cada release deve registrar versão, commit, requisitos, dependências e limitações conhecidas.
