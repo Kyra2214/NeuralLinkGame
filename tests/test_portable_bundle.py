@@ -13,6 +13,7 @@ from neural_link_game.distribution import (
 from neural_link_game.examples.reference_maps import create_simple_route_phase
 from neural_link_game.lab.repository import ExperimentRepository
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.persistence.phase_gallery import PhaseGallery
 
 
 def test_portable_bundle_round_trip_preserves_phase(tmp_path):
@@ -161,3 +162,29 @@ def test_portable_bundle_verify_reports_tampering(tmp_path):
 
     assert report["valid"] is False
     assert report["issues"]
+
+
+
+def test_phase_gallery_lists_valid_phase_without_mutating_files(tmp_path):
+    repository = FilePhaseRepository(tmp_path)
+    phase_path = repository.save(create_simple_route_phase())
+    before = phase_path.read_bytes()
+
+    entries = PhaseGallery(tmp_path).list_entries()
+
+    assert len(entries) == 1
+    assert entries[0].valid
+    assert entries[0].phase_id == "reference-simple-route"
+    assert phase_path.read_bytes() == before
+
+
+def test_phase_gallery_can_include_invalid_documents(tmp_path):
+    phases = tmp_path / "phases"
+    phases.mkdir()
+    (phases / "broken.json").write_text("{not-json", encoding="utf-8")
+
+    entries = PhaseGallery(tmp_path).list_entries(include_invalid=True)
+
+    assert len(entries) == 1
+    assert not entries[0].valid
+    assert entries[0].error
