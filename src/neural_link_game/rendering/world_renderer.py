@@ -5,6 +5,7 @@ from typing import Any
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.engine.world import World
 from neural_link_game.rendering.camera import Camera2D
 from neural_link_game.rendering.grid import Grid2D
@@ -35,18 +36,46 @@ class TkWorldRenderer:
             if not entity.enabled:
                 continue
             point = self.camera.world_to_screen(entity.transform.position)
+            rectangle_visual = entity.components.try_get(RectangleVisual)
             visual = entity.components.try_get(CircleVisual)
-            radius = visual.world_radius(entity.transform) * self.camera.zoom if visual else 5
-            fill = visual.color if visual else "#3978c5"
-            self.canvas.create_oval(
-                point.x - radius,
-                point.y - radius,
-                point.x + radius,
-                point.y + radius,
-                outline="#f2f2f2",
-                fill=fill,
-                width=1,
-            )
+            if rectangle_visual is not None:
+                corners = rectangle_visual.world_corners(entity.transform)
+                points = []
+                for corner in corners:
+                    screen_corner = self.camera.world_to_screen(corner)
+                    points.extend((screen_corner.x, screen_corner.y))
+                self.canvas.create_polygon(
+                    *points,
+                    outline="#f2f2f2",
+                    fill=rectangle_visual.color,
+                    width=1,
+                )
+            else:
+                radius = visual.world_radius(entity.transform) * self.camera.zoom if visual else 5
+                fill = visual.color if visual else "#3978c5"
+                self.canvas.create_oval(
+                    point.x - radius,
+                    point.y - radius,
+                    point.x + radius,
+                    point.y + radius,
+                    outline="#f2f2f2",
+                    fill=fill,
+                    width=1,
+                )
+            rectangle_collider = entity.components.try_get(__import__("neural_link_game.domain.rectangle_collider", fromlist=["RectangleCollider"]).RectangleCollider)
+            if rectangle_collider is not None:
+                corners = rectangle_collider.world_corners(entity.transform)
+                points = []
+                for corner in corners:
+                    screen_corner = self.camera.world_to_screen(corner)
+                    points.extend((screen_corner.x, screen_corner.y))
+                self.canvas.create_polygon(
+                    *points,
+                    outline="#f0b44c",
+                    fill="",
+                    dash=(3, 3),
+                    width=1,
+                )
             collider = entity.components.try_get(CircleCollider)
             if collider is not None:
                 collider_center = self.camera.world_to_screen(
