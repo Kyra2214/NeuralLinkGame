@@ -62,6 +62,7 @@ class EpisodeRunner:
         self.agent_id = self.loaded.agent_entity_id
         self.agent = self.world.get_entity(self.agent_id)
         self.brain_id: str | None = None
+        self.generation = 0
         if not isinstance(self.agent, ModularIndividual):
             raise TypeError("O indivíduo carregado não implementa ModularIndividual.")
 
@@ -96,6 +97,7 @@ class EpisodeRunner:
         self.initial_state = IndividualSnapshot.capture(
             self.agent,
             brain_id=self.brain_id,
+            generation=self.generation,
             score=self.score_tracker.score,
         ).to_dict()
         self.recorder.record_individual_states(initial=self.initial_state)
@@ -214,9 +216,18 @@ class EpisodeRunner:
             },
         )
 
-    def attach_brain(self, brain: BrainPort, *, brain_id: str | None = None) -> None:
+    def attach_brain(
+        self,
+        brain: BrainPort,
+        *,
+        brain_id: str | None = None,
+        generation: int = 0,
+    ) -> None:
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser um inteiro não negativo.")
         self.agent.attach_brain(brain)
         self.brain_id = brain_id
+        self.generation = generation
         if self.world.tick == 0 and not self.experience.steps:
             self.initial_state = IndividualStateCodec.capture(self.agent)
             self.recorder.record_individual_states(initial=self.initial_state)
@@ -239,11 +250,12 @@ class EpisodeRunner:
     def reset(self) -> None:
         brain = self.agent.brain
         brain_id = self.brain_id
+        generation = self.generation
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(self.phase, self.config, individual_id=self.agent_id)
         if brain is not None:
-            fresh.attach_brain(brain, brain_id=brain_id)
+            fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
