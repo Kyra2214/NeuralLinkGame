@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import tomllib
 from uuid import NAMESPACE_URL, uuid5
@@ -79,22 +80,6 @@ def create_sbom(root: Path, output: Path) -> dict:
         ),
     ]
 
-    requirements = build_system.get("requires", [])
-    for index, requirement in enumerate(requirements):
-        name = requirement.split(";")[0].strip().split("[")[0]
-        if name.lower().startswith("setuptools"):
-            packages.append(_package(
-                "SPDXRef-Setuptools", "setuptools", requirement, "MIT",
-                "https://pypi.org/project/setuptools/",
-                "Backend de build declarado em pyproject.toml.",
-            ))
-        else:
-            packages.append(_package(
-                f"SPDXRef-BuildDependency{index}", name, requirement, "NOASSERTION",
-                "NOASSERTION",
-                "Dependência de build declarada; licença requer verificação manual.",
-            ))
-
     relationships = [
         {
             "spdxElementId": "SPDXRef-DOCUMENT",
@@ -107,16 +92,50 @@ def create_sbom(root: Path, output: Path) -> dict:
             "relatedSpdxElement": "SPDXRef-Python",
         },
         {
+            "spdxElementId": "SPDXRef-NeuralLinkGame",
+            "relationshipType": "DEPENDS_ON",
+            "relatedSpdxElement": "SPDXRef-SQLite",
+        },
+        {
             "spdxElementId": "SPDXRef-TclTk",
             "relationshipType": "OPTIONAL_COMPONENT_OF",
             "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
         },
-        {
-            "spdxElementId": "SPDXRef-NeuralLinkGame",
-            "relationshipType": "BUILD_TOOL_OF",
-            "relatedSpdxElement": "SPDXRef-Setuptools",
-        },
     ]
+
+    for index, requirement in enumerate(project.get("dependencies", [])):
+        name = re.split(r"[\\s<>=!~;\\[]", requirement, maxsplit=1)[0].strip()
+        if not name:
+            continue
+        spdx_id = f"SPDXRef-RuntimeDependency{index}"
+        packages.append(_package(
+            spdx_id, name, requirement, "NOASSERTION",
+            f"https://pypi.org/project/{name}/",
+            "Dependência runtime declarada; licença deve ser confirmada no release.",
+        ))
+        relationships.append({
+            "spdxElementId": "SPDXRef-NeuralLinkGame",
+            "relationshipType": "DEPENDS_ON",
+            "relatedSpdxElement": spdx_id,
+        })
+
+    for index, requirement in enumerate(build_system.get("requires", [])):
+        name = re.split(r"[\\s<>=!~;\\[]", requirement, maxsplit=1)[0].strip()
+        if not name:
+            continue
+        spdx_id = f"SPDXRef-BuildDependency{index}"
+        license_id = "MIT" if name.lower() == "setuptools" else "NOASSERTION"
+        packages.append(_package(
+            spdx_id, name, requirement, license_id,
+            f"https://pypi.org/project/{name}/",
+            "Dependência de build declarada; licenças transitivas do ambiente são inventariadas separadamente.",
+        ))
+        relationships.append({
+            "spdxElementId": spdx_id,
+            "relationshipType": "BUILD_TOOL_OF",
+            "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
+        })
+
     sbom = {
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
