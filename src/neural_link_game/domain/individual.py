@@ -8,6 +8,7 @@ from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.components import ComponentHost
 from neural_link_game.domain.movement import DirectionalMovement
+from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.engine.entity import WorldEntity
 
@@ -37,6 +38,7 @@ class ModularIndividual(WorldEntity):
         individual.add_component(CircleCollider(collider_radius))
         individual.add_component(SensorSuite())
         individual.add_component(DirectionalMovement(max_speed))
+        individual.add_component(PhysicsBody())
         return individual
 
     def add_component(self, component):
@@ -57,7 +59,11 @@ class ModularIndividual(WorldEntity):
     def act(self, action: tuple[float, ...], delta_seconds: float) -> None:
         movement = self.get_component(DirectionalMovement)
         movement.apply_action(action)
-        self.transform = movement.advance(self.transform, delta_seconds)
+        physics_body = self.components.try_get(PhysicsBody)
+        if physics_body is not None:
+            physics_body.velocity = movement.direction.scaled(movement.max_speed)
+        else:
+            self.transform = movement.advance(self.transform, delta_seconds)
 
     def think_and_act(self, world: WorldPort, delta_seconds: float) -> tuple[tuple[float, ...], tuple[float, ...]]:
         observation = self.observe(world)
