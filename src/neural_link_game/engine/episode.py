@@ -151,6 +151,31 @@ class EpisodeRunner:
         )
         self.world.finish_step()
         self.score_tracker.consume(self.world.recent_events, self.world)
+        # Interações bem-sucedidas com itens são descobertas semânticas próprias:
+        # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
+        if self.discovery_classifier is not None and decision_context_id:
+            for event in self.world.recent_events:
+                if (
+                    event.name != "item.collected"
+                    or event.payload.get("agent_id") != self.agent_id
+                ):
+                    continue
+                item_id = str(event.payload.get("item_id") or "unknown-item")
+                item_key = str(event.payload.get("key_id") or item_id)
+                self.report_discovery(
+                    f"item-collected:{self.phase.phase_id}:{self.phase.revision}:{item_key}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "item.collected",
+                            "item_id": item_id,
+                            "item_key": item_key,
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
         if self.discovery_classifier is not None and decision_context_id and self.objectives.phase_state != "won":
             for event in self.world.recent_events:
                 if (
