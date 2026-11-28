@@ -49,10 +49,12 @@ Antes de gerar instaladores por plataforma, registrar versões exatas do Python,
 
 ## SBOM declarado
 
-O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos:
+O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos. Com `--include-installed`, também registra as distribuições Python instaladas no ambiente atual, com versão, referência PURL e licença declarada quando disponível:
 
 ```bash
 python scripts/create_sbom.py
+# somente dentro do venv isolado de release:
+python scripts/create_sbom.py --include-installed
 ```
 
-A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto (MIT), Python (PSF-2.0), Tcl/Tk opcional (TCL), SQLite (blessing) e o backend setuptools (MIT). O gerador é intencionalmente conservador: não afirma conhecer versões do sistema operacional nem dependências transitivas instaladas no ambiente de build. O inventário final de cada release deve complementar esse SBOM com os componentes efetivamente usados na construção e distribuição.
+A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto (MIT), Python (PSF-2.0), Tcl/Tk opcional (TCL), SQLite (blessing) e o backend setuptools (MIT). O modo `--include-installed` deve ser usado somente dentro de um ambiente virtual limpo e dedicado à release. Ele inventaria todas as distribuições Python presentes nesse ambiente, sem afirmar que cada uma é dependência direta do aplicativo. O gerador continua sem descobrir componentes do sistema operacional, Tcl/Tk ou bibliotecas nativas instaladas fora do Python; esses itens precisam ser registrados por plataforma.
