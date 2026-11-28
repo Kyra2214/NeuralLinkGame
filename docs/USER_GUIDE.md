@@ -93,6 +93,37 @@ neural-link-game bundle import --project-dir ./outro-projeto --source ./meu-proj
 
 A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de gravar os arquivos. O pacote inclui `generations/`, `knowledge/` e `checkpoints/` quando presentes, salvo quando `--no-project-data` é usado. Ela não sobrescreve dados existentes. Se houver conflito de IDs ou arquivos, importe em uma pasta de projeto vazia ou resolva o conflito manualmente.
 
+## Atualização, migração e backup
+
+Planeje a atualização sem modificar o projeto:
+
+```bash
+neural-link-game update-check --project-dir ./meu-projeto
+```
+
+A saída lista os documentos elegíveis para migração e eventuais bloqueios. Migre somente os arquivos selecionados:
+
+```bash
+neural-link-game migrate --project-dir ./meu-projeto --file checkpoints/checkpoint.json
+```
+
+Os arquivos originais permanecem intactos. As versões migradas são gravadas em `.neural_link_game/migrations/`; um backup é criado antes da gravação.
+
+Crie e verifique um backup completo:
+
+```bash
+neural-link-game backup create --project-dir ./meu-projeto --output ./meu-projeto.nlgbak
+neural-link-game backup verify --source ./meu-projeto.nlgbak
+```
+
+Restaure o backup em uma nova pasta, sem mesclar nem sobrescrever um projeto existente:
+
+```bash
+neural-link-game restore-backup --source ./meu-projeto.nlgbak --destination ./meu-projeto-restaurado
+```
+
+O backup inclui fases, experimentos, checkpoints, gerações, conhecimento, prefabs, templates e metadados do projeto. Bancos SQLite são copiados por snapshot consistente. Guarde o backup fora da pasta original.
+
 ## Comandos disponíveis
 
 | Comando | Finalidade |
@@ -108,6 +139,10 @@ A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de grav
 | `neural-link-game examples` | Instala fases demonstrativas |
 | `neural-link-game bundle export` | Cria pacote portátil |
 | `neural-link-game bundle import` | Importa pacote portátil |
+| `neural-link-game update-check` | Planeja migrações sem alterar dados |
+| `neural-link-game migrate` | Migra cópias de documentos selecionados |
+| `neural-link-game backup create/verify` | Cria/verifica backup completo |
+| `neural-link-game restore-backup` | Restaura em uma nova pasta |
 
 Todos os comandos que operam sobre um projeto aceitam `--project-dir`. O padrão é o diretório atual. O atalho `nlg` oferece a mesma interface do comando `neural-link-game`.
 
