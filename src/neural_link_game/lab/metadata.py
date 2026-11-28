@@ -73,6 +73,17 @@ class ExperimentMetadataBuilder:
                 "stagnation_patience": coordinator.stagnation.patience,
                 "stagnation_minimum_improvement": coordinator.stagnation.minimum_improvement,
             },
+            "execution_budget": (
+                {
+                    "max_population_steps": coordinator.execution_budget.max_population_steps,
+                    "max_wall_seconds": coordinator.execution_budget.max_wall_seconds,
+                    "max_workers": coordinator.execution_budget.max_workers,
+                    "max_population_size": coordinator.execution_budget.max_population_size,
+                    "max_entities_per_world": coordinator.execution_budget.max_entities_per_world,
+                    "max_memory_bytes": coordinator.execution_budget.max_memory_bytes,
+                }
+                if coordinator.execution_budget is not None else None
+            ),
             "memory": {
                 "replay_enabled": coordinator.memory_replay_enabled,
                 "maximum_state_distance": coordinator.memory_replay_maximum_state_distance,
