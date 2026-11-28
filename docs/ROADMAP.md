@@ -49,21 +49,23 @@ Transformar a ideia em especificações que orientem a implementação sem fecha
 ### Objetivo
 Criar uma base modular em que editor, motor, cérebro e persistência possam evoluir sem dependência circular.
 
-- [ ] Definir a estrutura de pacotes Python.
-- [ ] Separar domínio, lógica do motor, renderização, editor, rede neural, evolução e persistência.
-- [ ] Definir interfaces entre editor e motor.
-- [ ] Definir interfaces entre motor e indivíduo.
-- [ ] Definir interfaces entre indivíduo e cérebro.
-- [ ] Definir interfaces entre motor e entidades do cenário.
-- [ ] Definir configuração central do projeto.
-- [ ] Definir sistema de logs e níveis de diagnóstico.
-- [ ] Definir tratamento de erros e validação de dados.
-- [ ] Definir convenções de coordenadas, unidades, escala e tempo.
-- [ ] Definir execução determinística por semente aleatória.
-- [ ] Definir formato inicial de configuração e salvamento.
-- [ ] Documentar dependências e suas licenças.
+- [x] Definir a estrutura de pacotes Python.
+- [x] Separar domínio, lógica do motor, renderização, editor, rede neural, evolução e persistência.
+- [x] Definir interfaces entre editor e motor.
+- [x] Definir interfaces entre motor e indivíduo.
+- [x] Definir interfaces entre indivíduo e cérebro.
+- [x] Definir interfaces entre motor e entidades do cenário.
+- [x] Definir configuração central do projeto.
+- [x] Definir sistema de logs e níveis de diagnóstico.
+- [x] Definir tratamento de erros e validação de dados.
+- [x] Definir convenções de coordenadas, unidades, escala e tempo.
+- [x] Definir execução determinística por semente aleatória.
+- [x] Definir formato inicial de configuração e salvamento.
+- [x] Documentar dependências e suas licenças.
 
 **Entrega:** esqueleto executável e contratos entre os módulos documentados.
+
+**Estado:** estrutura de pacotes, contratos, configuração, logging, erros, coordenadas, aleatoriedade e envelope de persistência escritos. A execução/integração ainda não foi validada; essa validação permanece reservada para a etapa final. O desenvolvimento pode avançar sobre a fundação, sem declarar a validação concluída.
 
 ## Fase 2: Game Engine 2D mínimo
 
