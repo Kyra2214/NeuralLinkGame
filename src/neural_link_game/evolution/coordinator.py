@@ -1,0 +1,124 @@
+"""Orquestra execução, avaliação, seleção, reprodução e checkpoints."""
+
+from dataclasses import dataclass
+from typing import Any
+
+from neural_link_game.evolution.breeding import PopulationBreeder
+from neural_link_game.evolution.evaluation import (
+    PopulationEvaluation,
+    PopulationEvaluator,
+    PopulationDiversity,
+    measure_population_diversity,
+)
+from neural_link_game.evolution.genealogy import GenealogyGraph
+from neural_link_game.evolution.population import Population
+from neural_link_game.evolution.reporting import EvolutionHistory, GenerationReport
+from neural_link_game.evolution.selection import SelectionPolicy, SelectionResult, SelectionOperator
+from neural_link_game.evolution.stagnation import StagnationState, StagnationTracker
+from neural_link_game.engine.population_runner import PopulationRunner
+from neural_link_game.persistence.generation_checkpoint_repository import (
+    FileGenerationCheckpointRepository,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class EvolutionCycleResult:
+    completed_population_id: str
+    evaluation: PopulationEvaluation
+    diversity: PopulationDiversity
+    selection: SelectionResult
+    report: GenerationReport
+    stagnation: StagnationState
+    next_population: Population
+    execution_summary: dict[str, Any]
+
+
+class EvolutionCoordinator:
+    def __init__(
+        self,
+        *,
+        selection_policy: SelectionPolicy | None = None,
+        checkpoint_repository: FileGenerationCheckpointRepository | None = None,
+        stagnation_patience: int = 10,
+    ) -> None:
+        self.evaluator = PopulationEvaluator()
+        self.selection = SelectionOperator(selection_policy)
+        self.breeder = PopulationBreeder(selection_policy=selection_policy)
+        self.checkpoints = checkpoint_repository
+        self.stagnation = StagnationTracker(patience=stagnation_patience)
+        self.history = EvolutionHistory()
+        self.genealogy = GenealogyGraph()
+
+    def run_generation(
+        self,
+        population: Population,
+        *,
+        seed: int,
+        parallel: bool = False,
+        checkpoint_id: str | None = None,
+    ) -> EvolutionCycleResult:
+        execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
+        evaluation = self.evaluator.evaluate(population)
+        diversity = measure_population_diversity(population)
+        stagnation_state = self.stagnation.observe(evaluation)
+        selection_result = self.selection.select(population, evaluation)
+        report = GenerationReport.create(
+            population,
+            evaluation,
+            diversity,
+            selection_result,
+        )
+
+        self.genealogy.add_population(population)
+        self.history.add(report, stagnation_state)
+        next_population = self.breeder.breed(
+            population,
+            evaluation,
+            seed=seed,
+        )
+        self.genealogy.add_population(next_population)
+
+        if self.checkpoints is not None:
+            identifier = checkpoint_id or f"generation-{next_population.generation:04d}"
+            self.checkpoints.save(
+                identifier,
+                next_population,
+                genealogy=self.genealogy,
+                stagnation=stagnation_state,
+            )
+
+        return EvolutionCycleResult(
+            completed_population_id=population.population_id,
+            evaluation=evaluation,
+            diversity=diversity,
+            selection=selection_result,
+            report=report,
+            stagnation=stagnation_state,
+            next_population=next_population,
+            execution_summary=execution_summary,
+        )
+
+    def run_generations(
+        self,
+        initial_population: Population,
+        *,
+        generation_count: int,
+        seed: int,
+        parallel: bool = False,
+        stop_on_stagnation: bool = False,
+    ) -> tuple[Population, tuple[EvolutionCycleResult, ...]]:
+        if isinstance(generation_count, bool) or not isinstance(generation_count, int) or generation_count < 1:
+            raise ValueError("generation_count deve ser inteiro positivo.")
+        population = initial_population
+        results: list[EvolutionCycleResult] = []
+        for index in range(generation_count):
+            cycle = self.run_generation(
+                population,
+                seed=seed + index,
+                parallel=parallel,
+            )
+            results.append(cycle)
+            population = cycle.next_population
+            if stop_on_stagnation and cycle.stagnation.is_stagnant:
+                break
+        return population, tuple(results)
