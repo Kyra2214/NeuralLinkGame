@@ -82,31 +82,15 @@ class PhaseLoader:
             while any(item.entity_id == agent_entity_id for item in world.entities):
                 agent_entity_id = f"{individual_id}-{suffix}"
                 suffix += 1
-            body_config = phase.metadata.get("agent_body", {})
-            if not isinstance(body_config, dict):
-                raise ValueError("agent_body deve ser um objeto de configuração.")
-            body_type = str(body_config.get("type", "circle"))
-            sensors = build_sensors_from_config(phase.metadata.get("agent_sensors"))
-            if body_type == "circle":
-                individual = ModularIndividual.create_circle(
-                    agent_entity_id, transform=start.transform, sensors=sensors
-                )
-            elif body_type == "rectangle":
-                individual = ModularIndividual.create_rectangle(
+            world.add_entity(
+                ModularIndividual.create_circle(
                     agent_entity_id,
                     transform=start.transform,
-                    width=float(body_config.get("width", 0.9)),
-                    height=float(body_config.get("height", 0.55)),
-                    collider_width=float(body_config.get("collider_width", body_config.get("width", 0.9))),
-                    collider_height=float(body_config.get("collider_height", body_config.get("height", 0.55))),
-                    max_wheel_speed=float(body_config.get("max_wheel_speed", 1.0)),
-                    wheel_base=float(body_config.get("wheel_base", 0.72)),
-                    color=str(body_config.get("color", "#278b78")),
-                    sensors=sensors if "agent_sensors" in phase.metadata else None,
+                    sensors=build_sensors_from_config(
+                        phase.metadata.get("agent_sensors")
+                    ),
                 )
-            else:
-                raise ValueError(f"Tipo de corpo neural desconhecido: {body_type!r}.")
-            world.add_entity(individual)
+            )
 
         return LoadedPhase(
             phase_id=phase.phase_id,
