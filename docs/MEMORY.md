@@ -94,7 +94,7 @@ Quando a memória coletiva está conectada ao `EvolutionCoordinator`, a polític
 
 O evento `memory.action_replayed` registra a decisão, o ID da descoberta e a distância. O limite pode ser configurado por `memory_replay_maximum_state_distance`; o resolvedor de contexto pode ser substituído por `memory_context_resolver`, um callback que recebe o episódio e a observação. O contexto resolvido antes da ação é reutilizado ao registrar a consequência. O checkpoint persiste se o replay está habilitado e seu limite. Um resolvedor customizado é código de configuração e precisa ser fornecido novamente ao reconstruir o coordenador.
 
-Essa camada não altera pesos, topologia ou dimensão da entrada neural. É replay conservador de estado/ação, não treinamento nem generalização. Memórias episódicas individuais continuam disponíveis para consulta, mas não são automaticamente reproduzidas como ações porque podem conter tentativas malsucedidas.
+Essa camada não altera pesos, topologia ou dimensão da entrada neural. É replay conservador de estado/ação, não treinamento nem generalização. A `EpisodicReplayPolicy` também pode reutilizar transições do próprio indivíduo, mas somente de episódios concluídos com sucesso, recompensa da transição não negativa e contexto pré-ação idêntico. Tentativas malsucedidas permanecem armazenadas para inspeção, mas não são reproduzidas como ações. A memória coletiva validada tem prioridade; a memória episódica é consultada quando não há fatos coletivos naquele contexto.
 
 ## Consulta e intercâmbio
 
