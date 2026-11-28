@@ -561,6 +561,11 @@ class CollectiveMemory:
                 results.append(item)
         return tuple(results)
 
+    @property
+    def knowledge_version(self) -> str:
+        """Fingerprint estável do conteúdo atual da memória coletiva."""
+        return hashlib.sha256(self.export_json().encode("utf-8")).hexdigest()[:20]
+
     def export_json(self) -> str:
         with self._connection() as connection:
             rows = connection.execute(
