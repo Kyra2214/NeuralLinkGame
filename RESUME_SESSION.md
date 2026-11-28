@@ -2,49 +2,40 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** `main`  
-**Último checkpoint publicado:** `f115ea45d367b1ef54f1c53044a92f31ca657e87`
+**Último checkpoint publicado:** `9ffc461f5a796fc0ffbec793ac1938e9f87b035a`
 
-## Estado real e próxima ação
+## Estado real
 
 - Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 23.
-- Fases 0 a 15: implementação-base escrita em diferentes graus; integrações e evidências experimentais pendentes conforme os itens do roadmap.
-- Fase 16: geradores de variações, corredores alternativos, mapas inéditos, separação treino/avaliação e scheduler escritos. `CurriculumTrainingOrchestrator` conecta o scheduler ao `EvolutionCoordinator`, seleciona fases entre gerações por um provedor, preserva pesos/biases dos cérebros e salva estado de curriculum em metadados/checkpoints de fronteira.
-- Fase 16: `SkillLedger` registra evidências explícitas de habilidades por indivíduo/fase/revisão/geração, vinculadas a IDs de objetivos declarados em `phase.metadata["curriculum"]["skills"]`; o estado é serializado nos metadados/checkpoints.
-- Fase 16: `RetentionTracker` agenda retestes por intervalo; `PhaseReintroductionScheduler` reapresenta fases arquivadas deterministically; `TransferTracker` mede habilidades demonstradas na fase-fonte e concluídas na fase-alvo; `OverfittingDetector` compara coortes training/evaluation/novel. O orquestrador coleta e persiste essas evidências.
-- Fases 17 a 23 ainda não iniciadas.
-- Nenhum teste, build ou validação foi executado. Essa etapa continua reservada até a implementação integral do roadmap.
+- Fases 0 a 15: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes conforme o roadmap.
+- Fase 16: curriculum com variações, rotas alternativas, mapas inéditos, divisão de conjuntos, scheduler integrado, preservação dos cérebros entre fases, registro explícito de habilidades, reintrodução programada, retenção, transferência e detector de dependência de mapas memorizados implementados em código. A curadoria dos metadados e a validação empírica ainda faltam.
+- Fase 17: implementados saúde/inventário, armadilhas contact/proximity/timed, teletransportadores perigosos com cooldown/rearmamento, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra pickup/drop/push/neutralize, portas condicionais por chave e transporte com soltura automática.
+- Fase 17 pendente: cenários de referência de exploração e retorno, além da validação combinada das habilidades antigas em fases compostas.
+- Fases 18 a 23 ainda não iniciadas.
+- Nenhum teste, build ou validação foi executado durante a implementação. Todos permanecem reservados para a etapa final.
 - Percentual global não calculado.
 
 ## Último submódulo publicado
 
-Arquivo novo: `src/neural_link_game/curriculum/orchestrator.py`.
+Documentação nova: `docs/ADVANCED_CHALLENGES.md`.
 
-Responsabilidades:
-- Executa gerações através de `EvolutionCoordinator`.
-- Converte taxa de conclusão da população em uma observação por geração para o `DifficultyScheduler`.
-- Solicita a próxima fase ao callback `phase_provider(difficulty, generation, seed)`.
-- Recria episódios para a fase seguinte e preserva IDs, linhagem e clones dos cérebros.
-- Mantém o estado do scheduler nos metadados da população e restaura-o ao iniciar com checkpoint carregado.
-- Grava checkpoint de fronteira após a troca de fase, quando há repositório configurado.
-- A compatibilidade dos sensores é exigida ao anexar cada cérebro à nova fase.
+Arquivos principais alterados na Fase 17:
+- `domain/interactions.py`: saúde, inventário, CarrySlot/Carryable/Pushable, armadilhas e teletransportadores.
+- `domain/individual.py` e `domain/individual_snapshot.py`: componentes de saúde/inventário e persistência compatível.
+- `engine/carry.py`: pegar, carregar, soltar e empurrar com limites de proximidade/impulso.
+- `engine/scenario.py`: teletransporte, dano de armadilhas, regras de neutralização e ações de interação.
+- `engine/phase_loader.py`, `engine/scenario_rules.py`, `engine/objectives.py`: criação e integração dos novos elementos/regras/objetivos.
+- `domain/elements.py` e `domain/phase_validation.py`: catálogo e validação das novas propriedades/ações.
+- `docs/ADVANCED_CHALLENGES.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, `README.md`.
 
-Exports e documentação atualizados em `curriculum/__init__.py`, `docs/CURRICULUM.md`, `docs/ROADMAP.md` e `CHANGELOG.md`.
+## Próxima ação
 
-## Próximos submódulos obrigatórios da Fase 16
-
-1. Implementar registro explícito de habilidades demonstradas e condições de demonstração, sem inferir habilidade apenas por score.
-2. Implementar protocolo de retenção: reapresentar fases/objetivos já aprendidos após intervalos de novas fases e comparar resultados.
-3. Implementar protocolo de transferência entre fase-fonte e fase-alvo, registrando desempenho inicial e evolução sem misturar os conjuntos.
-4. Detectar dependência excessiva de mapas decorados comparando treino, variantes e mapas inéditos, com relatórios e limiares configuráveis.
-5. Refinar a integração/curadoria de metadados de habilidades, fases arquivadas e coortes; depois seguir para Fase 17.
-
-Depois de fechar os itens implementáveis da Fase 16, seguir Fases 17 a 23 sem interromper o fluxo. Não rodar testes/builds/validações antes disso.
+Continuar a Fase 17 criando cenários de referência que exijam exploração, retorno ao início e combinação de habilidades antigas; depois avançar para a Fase 18. Não executar testes/builds/validações antes de implementar 100% do roadmap.
 
 ## Regras permanentes
 
-- Trabalhar somente na branch `main`; não fazer force push nem sobrescrever alterações.
+- Trabalhar somente na branch `main`; não fazer force push nem sobrescrever trabalho.
 - Atualizar roadmap, changelog e retomada a cada submódulo.
 - Criar commits separados por submódulo e continuar imediatamente.
 - Não gerar ZIP.
 - Não declarar funcionamento validado sem execução comprovada.
-- Se houver bloqueio técnico, documentar e avançar requisitos independentes.
