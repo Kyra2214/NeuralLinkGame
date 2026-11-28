@@ -50,6 +50,9 @@ class TkGameWindow:
         self._closed = False
         self._root.protocol("WM_DELETE_WINDOW", self.close)
 
+    def bind_key(self, sequence: str, callback) -> None:
+        self._root.bind(sequence, callback)
+
     def run(self) -> None:
         self._last_frame = time.perf_counter()
         self._schedule_next_frame()
