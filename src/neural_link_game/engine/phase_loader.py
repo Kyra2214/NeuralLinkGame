@@ -1,0 +1,137 @@
+"""Converte documentos de fase em entidades executáveis do mundo."""
+
+from dataclasses import dataclass
+
+from neural_link_game.core.coordinates import Vector2
+from neural_link_game.domain.body import CircleVisual
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.interactions import Collectible, DoorState, PatrolPath, TeleporterLink
+from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
+from neural_link_game.domain.rectangle_body import RectangleVisual
+from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.domain.zones import CircularZone, ZoneKind
+from neural_link_game.editor.validation import PhaseValidator
+from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.world import World
+
+
+@dataclass(frozen=True, slots=True)
+class LoadedPhase:
+    phase_id: str
+    revision: int
+    world: World
+    start_entity_ids: tuple[str, ...]
+    goal_entity_ids: tuple[str, ...]
+
+
+class PhaseLoader:
+    def __init__(self, validator: PhaseValidator | None = None) -> None:
+        self.validator = validator or PhaseValidator()
+
+    def load(self, phase: PhaseDocument) -> LoadedPhase:
+        result = self.validator.validate(phase)
+        if not result.is_valid:
+            details = "; ".join(issue.message for issue in result.errors)
+            raise ValueError(f"Fase inválida: {details}")
+
+        world = World()
+        starts: list[str] = []
+        goals: list[str] = []
+        for definition in phase.entities:
+            entity = self._create_entity(definition)
+            world.add_entity(entity)
+            if definition.entity_type == "start":
+                starts.append(definition.entity_id)
+            elif definition.entity_type == "goal":
+                goals.append(definition.entity_id)
+
+        return LoadedPhase(
+            phase_id=phase.phase_id,
+            revision=phase.revision,
+            world=world,
+            start_entity_ids=tuple(starts),
+            goal_entity_ids=tuple(goals),
+        )
+
+    def _create_entity(self, definition: PhaseEntity) -> WorldEntity:
+        properties = definition.properties
+        entity = WorldEntity(
+            entity_id=definition.entity_id,
+            entity_type=definition.entity_type,
+            transform=definition.transform,
+        )
+        entity_type = definition.entity_type
+        color = str(properties.get("color", "#697586"))
+
+        if entity_type in {"floor", "path", "wall", "obstacle", "moving_obstacle", "door", "platform"}:
+            width = float(properties.get("width", 1.0))
+            height = float(properties.get("height", 1.0))
+            entity.add_component(RectangleVisual(width, height, color))
+
+        if entity_type in {"wall", "obstacle", "platform"}:
+            entity.add_component(RectangleCollider(
+                float(properties.get("width", 1.0)),
+                float(properties.get("height", 1.0)),
+            ))
+            entity.add_component(PhysicsBody(is_static=True))
+
+        elif entity_type == "moving_obstacle":
+            entity.add_component(RectangleCollider(
+                float(properties.get("width", 1.0)),
+                float(properties.get("height", 1.0)),
+            ))
+            entity.add_component(PhysicsBody())
+            route = tuple(
+                Vector2(float(point["x"]), float(point["y"]))
+                for point in properties.get("route", [])
+            )
+            entity.add_component(PatrolPath(route, float(properties.get("speed", 1.0))))
+
+        elif entity_type == "door":
+            door = DoorState(
+                is_open=bool(properties.get("is_open", False)),
+                required_key_id=str(properties.get("key_id", "")),
+            )
+            entity.add_component(door)
+            if not door.is_open:
+                entity.add_component(RectangleCollider(
+                    float(properties.get("width", 1.0)),
+                    float(properties.get("height", 1.0)),
+                ))
+                entity.add_component(PhysicsBody(is_static=True))
+
+        elif entity_type in {"trap", "damage_zone"}:
+            radius = float(properties.get("radius", 0.5))
+            entity.add_component(CircleVisual(radius, color))
+            entity.add_component(CircularZone(radius, ZoneKind.DANGER))
+
+        elif entity_type == "safe_zone":
+            radius = float(properties.get("radius", 0.75))
+            entity.add_component(CircleVisual(radius, color))
+            entity.add_component(CircularZone(radius, ZoneKind.SAFE))
+
+        elif entity_type == "goal":
+            radius = float(properties.get("radius", 0.6))
+            entity.add_component(CircleVisual(radius, color))
+            entity.add_component(CircularZone(radius, ZoneKind.GOAL))
+
+        elif entity_type == "start":
+            entity.add_component(CircleVisual(float(properties.get("radius", 0.25)), color))
+
+        elif entity_type == "key":
+            radius = float(properties.get("radius", 0.2))
+            entity.add_component(CircleVisual(radius, color))
+            entity.add_component(CircleCollider(radius))
+            entity.add_component(Collectible(str(properties.get("key_id", "main-key"))))
+
+        elif entity_type == "teleporter":
+            radius = float(properties.get("radius", 0.4))
+            entity.add_component(CircleVisual(radius, color))
+            entity.add_component(CircularZone(radius, ZoneKind.SAFE))
+            entity.add_component(TeleporterLink(str(properties["target_entity_id"])))
+
+        else:
+            raise ValueError(f"Tipo de elemento sem factory: {entity_type}")
+
+        return entity
