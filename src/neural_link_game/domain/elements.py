@@ -105,6 +105,7 @@ def builtin_elements() -> tuple[ElementDefinition, ...]:
             number("width", 1.0, 0.01), number("height", 1.0, 0.01),
             number("speed", 1.0, 0.0),
             PropertySpec("route", "array", required=True, default=[]),
+            PropertySpec("loop", "boolean", default=False),
         ), True),
         ElementDefinition("trap", "Armadilha", "hazards", "circle", "#bd594e", (
             number("radius", 0.5, 0.01), number("damage", 1.0, 0.0),
@@ -161,5 +162,6 @@ def builtin_elements() -> tuple[ElementDefinition, ...]:
             number("fov_degrees", 360.0, 0.0),
             number("guard_radius", 2.0, 0.0),
             PropertySpec("objective", "string", default="protect"),
+            PropertySpec("loop", "boolean", default=False),
         ), True),
     )
