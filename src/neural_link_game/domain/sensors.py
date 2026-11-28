@@ -323,6 +323,56 @@ class RaySensor:
         return t_min if t_min <= self.max_distance else None
 
 
+def build_sensors_from_config(config: list[dict] | None) -> tuple[Sensor, ...]:
+    """Constrói sensores configuráveis a partir de metadata versionada da fase."""
+    if config is None:
+        return default_agent_sensors()
+    if not isinstance(config, list) or not config:
+        raise ValueError("agent_sensors deve ser uma lista não vazia.")
+    sensors: list[Sensor] = []
+    for item in config:
+        if not isinstance(item, dict):
+            raise TypeError("Cada sensor deve ser configurado por um objeto.")
+        sensor_type = item.get("type")
+        if sensor_type == "self_state":
+            sensors.append(SelfStateSensor(max_speed=item.get("max_speed")))
+        elif sensor_type == "rays":
+            sensors.append(RaySensor(
+                ray_count=int(item.get("ray_count", 8)),
+                max_distance=float(item.get("max_distance", 6.0)),
+                field_of_view_degrees=float(item.get("field_of_view_degrees", 360.0)),
+            ))
+        elif sensor_type == "contact":
+            sensors.append(ContactSensor())
+        elif sensor_type == "goal_vector":
+            sensors.append(GoalVectorSensor(
+                max_distance=float(item.get("max_distance", 8.0))
+            ))
+        elif sensor_type == "proximity":
+            target_types = item.get("target_types", [])
+            if not isinstance(target_types, list) or not target_types or any(
+                not isinstance(value, str) or not value for value in target_types
+            ):
+                raise ValueError("O sensor proximity exige target_types não vazio.")
+            sensors.append(ProximitySensor(
+                tuple(target_types),
+                max_distance=float(item.get("max_distance", 8.0)),
+            ))
+        else:
+            raise ValueError(f"Tipo de sensor desconhecido: {sensor_type!r}.")
+    return tuple(sensors)
+
+
+def default_agent_sensor_config() -> list[dict]:
+    return [
+        {"type": "self_state"},
+        {"type": "rays", "ray_count": 8, "max_distance": 6.0, "field_of_view_degrees": 360.0},
+        {"type": "contact"},
+        {"type": "goal_vector", "max_distance": 8.0},
+        {"type": "proximity", "target_types": ["enemy", "key", "door", "trap"], "max_distance": 8.0},
+    ]
+
+
 def default_agent_sensors() -> tuple[Sensor, ...]:
     return (
         SelfStateSensor(),
