@@ -46,10 +46,16 @@ class EpisodeRunner:
         self,
         phase: PhaseDocument,
         config: SimulationConfig | None = None,
+        *,
+        individual_id: str = "manual-agent",
     ) -> None:
         self.phase = phase
         self.config = config or SimulationConfig()
-        self.loaded = PhaseLoader().load(phase, spawn_individual=True)
+        self.loaded = PhaseLoader().load(
+            phase,
+            spawn_individual=True,
+            individual_id=individual_id,
+        )
         if self.loaded.agent_entity_id is None:
             raise ValueError("A fase precisa de um ponto inicial para criar o indivíduo.")
         self.world = self.loaded.world
