@@ -251,6 +251,7 @@ class CollectiveMemory:
                     """,
                     (now, record_id),
                 )
+            was_candidate = False
             if validated:
                 current = connection.execute(
                     "SELECT status FROM discoveries WHERE record_id = ?",
@@ -258,6 +259,7 @@ class CollectiveMemory:
                 ).fetchone()
                 validation_status = current["status"]
                 if validation_status == "candidate":
+                    was_candidate = not is_new
                     validation_status = "validated"
                     connection.execute(
                         "UPDATE discoveries SET status = 'validated', confidence = 1.0 WHERE record_id = ?",
@@ -307,6 +309,20 @@ class CollectiveMemory:
                     now,
                 ),
             )
+            if was_candidate:
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO discovery_reward_claims(
+                        record_id, individual_id, episode_id, tick, amount, created_at
+                    )
+                    SELECT record_id, individual_id, episode_id, tick, 2, ?
+                    FROM discovery_evidence
+                    WHERE record_id = ?
+                    ORDER BY recorded_at, evidence_id
+                    LIMIT 1
+                    """,
+                    (now, record_id),
+                )
             return is_new
 
     def query_for_agent(
