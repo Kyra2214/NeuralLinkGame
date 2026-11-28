@@ -1,7 +1,7 @@
 """Execução headless de episódios de referência."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
@@ -105,6 +105,7 @@ class EpisodeRunner:
         self.status = "running"
         self.reason: str | None = None
         self._finished = False
+        self.discovery_classifier: Callable[..., bool] | None = None
 
     def observe(self) -> tuple[float, ...]:
         return self.agent.observe(self.world)
@@ -176,25 +177,41 @@ class EpisodeRunner:
         self,
         discovery_id: str,
         *,
-        is_new: bool,
+        is_new: bool | None = None,
         context_id: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> None:
-        """Publica o resultado de uma descoberta já validada por quem a detectou."""
-        if not discovery_id.strip():
+        """Registra descoberta e pontua após classificação contextual, quando conectada."""
+        if not isinstance(discovery_id, str) or not discovery_id.strip():
             raise ValueError("discovery_id não pode ser vazio.")
+        details = dict(metadata or {})
+        if self.discovery_classifier is not None:
+            is_new = self.discovery_classifier(
+                discovery_id,
+                phase_id=self.phase.phase_id,
+                phase_revision=self.phase.revision,
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=f"{self.agent_id}:g{self.generation}:seed{self.config.seed}",
+                tick=self.world.tick,
+                context_id=context_id,
+                metadata=details,
+            )
         if not isinstance(is_new, bool):
-            raise TypeError("is_new deve ser booleano.")
+            raise ValueError(
+                "is_new deve ser booleano ou uma memória coletiva deve classificar a descoberta."
+            )
         payload: dict[str, Any] = {
             "individual_id": self.agent_id,
             "discovery_id": discovery_id,
             "context_id": context_id,
-            "metadata": dict(metadata or {}),
+            "metadata": details,
         }
         self.world.emit_event(
             "discovery.new" if is_new else "discovery.known",
             payload,
         )
+        self._dispatch_reported_events()
 
     def report_wrong_path(
         self,
@@ -204,7 +221,7 @@ class EpisodeRunner:
         details: dict[str, Any] | None = None,
     ) -> None:
         """Marca erro semântico explícito; colisões físicas não chamam este método."""
-        if not reason.strip():
+        if not isinstance(reason, str) or not reason.strip():
             raise ValueError("reason não pode ser vazio.")
         self.world.emit_event(
             "path.wrong",
@@ -215,6 +232,12 @@ class EpisodeRunner:
                 "details": dict(details or {}),
             },
         )
+        self._dispatch_reported_events()
+
+    def _dispatch_reported_events(self) -> None:
+        """Não perde eventos explícitos reportados no último passo do episódio."""
+        events = self.world.events.dispatch_pending()
+        self.score_tracker.consume(events, self.world)
 
     def attach_brain(
         self,
