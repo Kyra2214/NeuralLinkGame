@@ -61,3 +61,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Implementada sessão manual sem população neural; PhaseLoader pode criar agente circular sem cérebro no ponto inicial.
 - Criado painel JSON de objetivos no editor e comando ManualPhaseTester com controle por teclado.
 - Reinício agora restaura mundo, física e objetivos. Documentado em docs/OBJECTIVES.md e ADR-006; validação final pendente.
+
+- Criados dois mapas de referência com início, chegada, obstáculos e objetivo de alcançar a saída.
+- Implementado EpisodeRunner headless com limite de passos, objetivo padrão de chegada, sucesso/falha/timeout, reinício e registro de trajetória, observações, ações e eventos.
+- Criado RandomController reproduzível e comando para executar episódios de referência.
+- ManualPhaseTester permite controle por teclado de indivíduo sem cérebro. Observações básicas não incluem posição da chegada.
+- Documentado em docs/REFERENCE_ENVIRONMENT.md. Nenhum episódio/teste executado durante a implementação.
