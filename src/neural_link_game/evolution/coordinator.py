@@ -70,23 +70,22 @@ class EvolutionCoordinator:
         parallel: bool = False,
         checkpoint_id: str | None = None,
     ) -> EvolutionCycleResult:
-        if self.collective_memory is not None:
-            for member in population.members:
+        for member in population.members:
+            if self.collective_memory is not None:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
                 member.episode.collective_memory = self.collective_memory
-        execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
-        if self.episode_memory is not None:
-            for member in population.members:
-                episode = member.episode
-                result = episode.result()
-                self.episode_memory.save_episode(
-                    episode_id=episode.episode_id,
-                    individual_id=member.member_id,
-                    generation=member.generation,
-                    phase_id=episode.phase.phase_id,
-                    phase_revision=episode.phase.revision,
-                    result=result,
+            if self.episode_memory is not None:
+                member.episode.completion_handler = (
+                    lambda member=member: self.episode_memory.save_episode(
+                        episode_id=member.episode.episode_id,
+                        individual_id=member.member_id,
+                        generation=member.generation,
+                        phase_id=member.episode.phase.phase_id,
+                        phase_revision=member.episode.phase.revision,
+                        result=member.episode.result(),
+                    )
                 )
+        execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
         evaluation = self.evaluator.evaluate(population)
         diversity = measure_population_diversity(population)
         stagnation_state = self.stagnation.observe(evaluation)
