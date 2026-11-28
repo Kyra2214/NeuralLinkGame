@@ -164,6 +164,50 @@ class EpisodeRunner:
             self._finish()
         return not done
 
+    def report_discovery(
+        self,
+        discovery_id: str,
+        *,
+        is_new: bool,
+        context_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        """Publica o resultado de uma descoberta já validada por quem a detectou."""
+        if not discovery_id.strip():
+            raise ValueError("discovery_id não pode ser vazio.")
+        if not isinstance(is_new, bool):
+            raise TypeError("is_new deve ser booleano.")
+        payload: dict[str, Any] = {
+            "individual_id": self.agent_id,
+            "discovery_id": discovery_id,
+            "context_id": context_id,
+            "metadata": dict(metadata or {}),
+        }
+        self.world.emit_event(
+            "discovery.new" if is_new else "discovery.known",
+            payload,
+        )
+
+    def report_wrong_path(
+        self,
+        reason: str,
+        *,
+        context_id: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        """Marca erro semântico explícito; colisões físicas não chamam este método."""
+        if not reason.strip():
+            raise ValueError("reason não pode ser vazio.")
+        self.world.emit_event(
+            "path.wrong",
+            {
+                "individual_id": self.agent_id,
+                "reason": reason,
+                "context_id": context_id,
+                "details": dict(details or {}),
+            },
+        )
+
     def attach_brain(self, brain: BrainPort, *, brain_id: str | None = None) -> None:
         self.agent.attach_brain(brain)
         self.brain_id = brain_id
