@@ -19,6 +19,7 @@ class PopulationMember:
     parent_ids: tuple[str, ...] = ()
     history: list[dict[str, Any]] = field(default_factory=list)
     episode_recorded: bool = False
+    eliminated: bool = False
 
     @property
     def brain(self) -> NeuralNetwork:
@@ -29,7 +30,7 @@ class PopulationMember:
 
     @property
     def status(self) -> str:
-        return self.episode.status
+        return "eliminated" if self.eliminated else self.episode.status
 
 
 @dataclass(slots=True)
@@ -77,6 +78,7 @@ class Population:
             "active": len(self.active_members),
             "completed": len(self.completed_members),
             "failed": len(self.failed_members),
+            "eliminated": sum(member.eliminated for member in self.members),
             "timeout": sum(member.status == "timeout" for member in self.members),
             "dead": sum(member.episode.score_tracker.metrics.deaths > 0 for member in self.members),
             "members": [
