@@ -1,0 +1,156 @@
+"""Execução headless de episódios de referência."""
+
+from dataclasses import dataclass
+from math import isfinite
+from typing import Any
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.core.coordinates import Vector2
+from neural_link_game.domain.objectives import (
+    ObjectiveDefinition,
+    ObjectiveGraph,
+    ObjectiveKind,
+)
+from neural_link_game.engine.controllers import Controller
+from neural_link_game.engine.objectives import ObjectiveSystem
+from neural_link_game.engine.phase_loader import PhaseLoader
+from neural_link_game.engine.physics import PhysicsSystem, WorldBounds
+from neural_link_game.engine.recording import EpisodeRecorder
+from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.engine.world import World, WorldEvent
+from neural_link_game.domain.individual import ModularIndividual
+from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.phase import PhaseDocument
+
+
+@dataclass(frozen=True, slots=True)
+class EpisodeResult:
+    phase_id: str
+    status: str
+    final_tick: int
+    reason: str | None
+    trajectory: tuple[Vector2, ...]
+    events: tuple[dict[str, Any], ...]
+    record_json: str
+
+
+class EpisodeRunner:
+    def __init__(
+        self,
+        phase: PhaseDocument,
+        config: SimulationConfig | None = None,
+    ) -> None:
+        self.phase = phase
+        self.config = config or SimulationConfig()
+        self.loaded = PhaseLoader().load(phase, spawn_individual=True)
+        if self.loaded.agent_entity_id is None:
+            raise ValueError("A fase precisa de um ponto inicial para criar o indivíduo.")
+        self.world = self.loaded.world
+        self.agent_id = self.loaded.agent_entity_id
+        self.agent = self.world.get_entity(self.agent_id)
+        if not isinstance(self.agent, ModularIndividual):
+            raise TypeError("O indivíduo carregado não implementa ModularIndividual.")
+
+        objective_graph = phase.objectives
+        if not objective_graph.objectives:
+            if not self.loaded.goal_entity_ids:
+                raise ValueError("A fase precisa de uma chegada ou objetivo explícito.")
+            objective_graph = ObjectiveGraph(
+                objectives=[
+                    ObjectiveDefinition(
+                        objective_id="reach-goal",
+                        kind=ObjectiveKind.REACH,
+                        target_entity_id=self.loaded.goal_entity_ids[0],
+                        description="Alcançar a chegada.",
+                    )
+                ]
+            )
+        self.objectives = ObjectiveSystem(objective_graph, self.agent_id)
+        self.physics = PhysicsSystem(
+            WorldBounds(0, 0, phase.world_width, phase.world_height)
+        )
+        self.scenario = ScenarioSystem()
+        self.recorder = EpisodeRecorder(
+            phase_id=phase.phase_id,
+            phase_version=str(phase.revision),
+            seed=self.config.seed,
+            code_version="0.1.0",
+        )
+        self.recorder.attach(self.world.events)
+        self.trajectory: list[Vector2] = [self.agent.transform.position]
+        self.status = "running"
+        self.reason: str | None = None
+        self._finished = False
+
+    def observe(self) -> tuple[float, ...]:
+        body = self.agent.components.try_get(PhysicsBody)
+        velocity = body.velocity if body is not None else Vector2()
+        return (
+            self.agent.transform.position.x / self.phase.world_width,
+            self.agent.transform.position.y / self.phase.world_height,
+            velocity.x,
+            velocity.y,
+        )
+
+    def step(self, action: tuple[float, float]) -> bool:
+        if self.status != "running":
+            return False
+        self.world.begin_step()
+        self.agent.act(action, self.config.fixed_delta_seconds)
+        self.scenario.update(self.world, self.config.fixed_delta_seconds)
+        self.physics.update(self.world, self.config.fixed_delta_seconds)
+        observation = self.observe()
+        self.recorder.record_observation(
+            tick=self.world.tick,
+            individual_id=self.agent_id,
+            values=observation,
+        )
+        self.recorder.record_action(
+            tick=self.world.tick,
+            individual_id=self.agent_id,
+            values=action,
+        )
+        self.world.finish_step()
+        self.trajectory.append(self.agent.transform.position)
+
+        if self.objectives.phase_state == "won":
+            self.status = "success"
+            self.reason = "objectives_completed"
+        elif self.objectives.phase_state == "failed":
+            self.status = "failure"
+            self.reason = "objective_or_agent_failure"
+        elif self.world.tick >= self.config.max_steps_per_episode:
+            self.status = "timeout"
+            self.reason = "step_limit"
+            self.world.emit_event("episode.timeout", {"agent_id": self.agent_id})
+            self.world.events.dispatch_pending()
+
+        if self.status != "running":
+            self._finish()
+        return self.status == "running"
+
+    def run(self, controller: Controller) -> EpisodeResult:
+        while self.status == "running":
+            observation = self.observe()
+            self.step(controller.decide(observation))
+        return self.result()
+
+    def result(self) -> EpisodeResult:
+        if not self._finished:
+            raise RuntimeError("O episódio ainda não foi finalizado.")
+        data = self.recorder.to_dict()
+        return EpisodeResult(
+            phase_id=self.phase.phase_id,
+            status=self.status,
+            final_tick=self.world.tick,
+            reason=self.reason,
+            trajectory=tuple(self.trajectory),
+            events=tuple(data["events"]),
+            record_json=self.recorder.to_json(),
+        )
+
+    def _finish(self) -> None:
+        if self._finished:
+            return
+        self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
+        self._finished = True
