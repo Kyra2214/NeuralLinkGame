@@ -335,28 +335,53 @@ def build_sensors_from_config(config: list[dict] | None) -> tuple[Sensor, ...]:
             raise TypeError("Cada sensor deve ser configurado por um objeto.")
         sensor_type = item.get("type")
         if sensor_type == "self_state":
-            sensors.append(SelfStateSensor(max_speed=item.get("max_speed")))
+            max_speed = item.get("max_speed")
+            if max_speed is not None and (
+                isinstance(max_speed, bool) or not isinstance(max_speed, (int, float))
+                or not isfinite(max_speed) or max_speed <= 0
+            ):
+                raise ValueError("max_speed do sensor self_state deve ser positivo e finito.")
+            sensors.append(SelfStateSensor(max_speed=max_speed))
         elif sensor_type == "rays":
+            ray_count = item.get("ray_count", 8)
+            max_distance = item.get("max_distance", 6.0)
+            field_of_view = item.get("field_of_view_degrees", 360.0)
+            if isinstance(ray_count, bool) or not isinstance(ray_count, int) or ray_count < 1:
+                raise ValueError("ray_count deve ser inteiro positivo.")
+            if (
+                isinstance(max_distance, bool) or not isinstance(max_distance, (int, float))
+                or not isfinite(max_distance) or max_distance <= 0
+            ):
+                raise ValueError("max_distance dos raios deve ser positivo e finito.")
+            if (
+                isinstance(field_of_view, bool) or not isinstance(field_of_view, (int, float))
+                or not isfinite(field_of_view) or not 0 < field_of_view <= 360
+            ):
+                raise ValueError("field_of_view_degrees deve estar entre 0 e 360.")
             sensors.append(RaySensor(
-                ray_count=int(item.get("ray_count", 8)),
-                max_distance=float(item.get("max_distance", 6.0)),
-                field_of_view_degrees=float(item.get("field_of_view_degrees", 360.0)),
+                ray_count=ray_count,
+                max_distance=float(max_distance),
+                field_of_view_degrees=float(field_of_view),
             ))
         elif sensor_type == "contact":
             sensors.append(ContactSensor())
         elif sensor_type == "goal_vector":
-            sensors.append(GoalVectorSensor(
-                max_distance=float(item.get("max_distance", 8.0))
-            ))
+            max_distance = item.get("max_distance", 8.0)
+            if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
+                raise ValueError("max_distance do goal_vector deve ser positivo e finito.")
+            sensors.append(GoalVectorSensor(max_distance=float(max_distance)))
         elif sensor_type == "proximity":
             target_types = item.get("target_types", [])
             if not isinstance(target_types, list) or not target_types or any(
                 not isinstance(value, str) or not value for value in target_types
             ):
                 raise ValueError("O sensor proximity exige target_types não vazio.")
+            max_distance = item.get("max_distance", 8.0)
+            if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
+                raise ValueError("max_distance do proximity deve ser positivo e finito.")
             sensors.append(ProximitySensor(
                 tuple(target_types),
-                max_distance=float(item.get("max_distance", 8.0)),
+                max_distance=float(max_distance),
             ))
         else:
             raise ValueError(f"Tipo de sensor desconhecido: {sensor_type!r}.")
