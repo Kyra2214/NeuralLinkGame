@@ -118,7 +118,7 @@ class PopulationViewer:
         self.root.bind("<Right>", self._step_once)
         self.root.bind("<r>", self._reset)
         self.root.bind("<R>", self._reset)
-        self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
+        self.root.protocol("WM_DELETE_WINDOW", self._close)
 
     def run(self) -> None:
         self._render_all()
@@ -150,6 +150,10 @@ class PopulationViewer:
         self.selected_member_id = member_id
         self._render_all()
 
+    def _close(self) -> None:
+        self.runner.close()
+        self.root.destroy()
+
     def _toggle_pause(self, _event=None) -> None:
         self.paused = not self.paused
         self._accumulator = 0.0
@@ -180,6 +184,7 @@ class PopulationViewer:
                     f"distance {metrics.distance_traveled:.1f} | "
                     f"collisions {metrics.collisions}"
                 ),
+                f"history {len(member.history)} | generation {member.generation}",
             ]
             canvas.create_text(
                 7,
@@ -193,7 +198,7 @@ class PopulationViewer:
         self.root.title(
             f"NeuralLinkGame | {self.population.population_id} | "
             f"ativos {summary['active']} | concluídos {summary['completed']} | "
-            f"falharam {summary['failed']}"
+            f"falharam {summary['failed']} | selecionado {self.selected_member_id}"
         )
 
 
