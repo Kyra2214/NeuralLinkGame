@@ -238,3 +238,56 @@ def test_portable_bundle_can_omit_global_project_data(tmp_path):
     report = PortableBundleManager().verify(bundle)
     assert report["valid"] is True
     assert report["data_directories"] == []
+
+
+def test_portable_bundle_can_explicitly_include_external_file(tmp_path):
+    source = tmp_path / "source"
+    target = tmp_path / "target"
+    external = tmp_path / "external" / "custom_memory.json"
+    external.parent.mkdir()
+    external.write_text('{"schema_version": 1, "records": []}', encoding="utf-8")
+    FilePhaseRepository(source).save(create_simple_route_phase())
+
+    bundle = tmp_path / "with-external.nlgbundle"
+    manager = PortableBundleManager()
+    manager.export_project(
+        source,
+        bundle,
+        extra_files=(("knowledge/external/custom_memory.json", external),),
+    )
+
+    report = manager.verify(bundle)
+    assert report["valid"] is True
+    written = manager.import_bundle(bundle, target)
+    restored = target / "knowledge" / "external" / "custom_memory.json"
+    assert restored in written
+    assert restored.read_text(encoding="utf-8") == external.read_text(encoding="utf-8")
+
+
+def test_portable_bundle_rejects_external_file_outside_explicit_area(tmp_path):
+    external = tmp_path / "custom_memory.json"
+    external.write_text('{"schema_version": 1}', encoding="utf-8")
+
+    with pytest.raises(PortableBundleError, match="knowledge/external"):
+        PortableBundleManager().export_project(
+            tmp_path / "source",
+            tmp_path / "bundle.nlgbundle",
+            extra_files=(("phases/custom_memory.json", external),),
+        )
+
+
+def test_portable_bundle_rejects_duplicate_external_archive_names(tmp_path):
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    first.write_text('{"value": 1}', encoding="utf-8")
+    second.write_text('{"value": 2}', encoding="utf-8")
+
+    with pytest.raises(PortableBundleError, match="mesmo caminho"):
+        PortableBundleManager().export_project(
+            tmp_path / "source",
+            tmp_path / "bundle.nlgbundle",
+            extra_files=(
+                ("knowledge/external/shared.json", first),
+                ("knowledge/external/shared.json", second),
+            ),
+        )
