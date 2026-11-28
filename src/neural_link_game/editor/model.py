@@ -1,7 +1,7 @@
 """Modelo de edição independente da interface gráfica."""
 
 from copy import deepcopy
-from math import cos, isfinite, sin
+from math import ceil, cos, hypot, isfinite, sin, atan2
 from typing import Any, Callable
 from uuid import uuid4
 
@@ -217,6 +217,79 @@ class PhaseEditorModel:
         self._edit("Paste entities", lambda phase: phase.entities.extend(pasted))
         self.select_many([entity.entity_id for entity in pasted])
         return tuple(entity.entity_id for entity in pasted)
+
+    def draw_path(
+        self,
+        entity_type: str,
+        start: Vector2,
+        end: Vector2,
+        *,
+        spacing: float = 1.0,
+        properties: dict[str, Any] | None = None,
+    ) -> tuple[str, ...]:
+        if entity_type not in {"path", "wall"}:
+            raise ValueError("A ferramenta de desenho aceita somente path ou wall.")
+        if (
+            isinstance(spacing, bool) or not isinstance(spacing, (int, float))
+            or not isfinite(spacing) or spacing <= 0
+        ):
+            raise ValueError("spacing deve ser positivo e finito.")
+        delta = end - start
+        distance = hypot(delta.x, delta.y)
+        count = max(1, ceil(distance / float(spacing)))
+        segment_length = distance / count if distance > 1e-9 else float(spacing)
+        angle = atan2(delta.y, delta.x) if distance > 1e-9 else 0.0
+        layer = self._find_layer(self.phase, self.active_layer_id)
+        if layer.locked:
+            raise ValueError("A camada ativa está bloqueada.")
+        base_properties = deepcopy(properties or {})
+        base_properties.setdefault("width", segment_length)
+        base_properties.setdefault("height", 0.25)
+        created: list[PhaseEntity] = []
+        for index in range(count):
+            ratio = (index + 0.5) / count
+            position = Vector2(
+                start.x + delta.x * ratio,
+                start.y + delta.y * ratio,
+            )
+            if self.snap_to_grid:
+                position = self._snap(position)
+            created.append(PhaseEntity(
+                entity_id=self._id_factory(),
+                entity_type=entity_type,
+                transform=Transform2D(position=position, rotation_radians=angle),
+                layer_id=self.active_layer_id,
+                properties=deepcopy(base_properties),
+            ))
+        self._edit(
+            f"Draw {entity_type} path",
+            lambda phase: phase.entities.extend(created),
+        )
+        self.select_many([item.entity_id for item in created])
+        return tuple(item.entity_id for item in created)
+
+    def set_patrol_route(
+        self,
+        entity_id: str,
+        points: list[dict[str, float]],
+    ) -> None:
+        entity = self._find_entity(self.phase, entity_id)
+        if entity.entity_type not in {"moving_obstacle", "enemy"}:
+            raise ValueError("Somente obstáculos móveis e inimigos possuem rota de patrulha.")
+        if len(points) < 2:
+            raise ValueError("Uma rota precisa de pelo menos dois pontos.")
+        normalized: list[dict[str, float]] = []
+        for point in points:
+            if not isinstance(point, dict):
+                raise ValueError("Cada ponto da rota deve ser um objeto x/y.")
+            x, y = point.get("x"), point.get("y")
+            if (
+                isinstance(x, bool) or not isinstance(x, (int, float)) or not isfinite(x)
+                or isinstance(y, bool) or not isinstance(y, (int, float)) or not isfinite(y)
+            ):
+                raise ValueError("As coordenadas da rota devem ser finitas.")
+            normalized.append({"x": float(x), "y": float(y)})
+        self.set_property(entity_id, "route", normalized)
 
     def align_selected(self, alignment: str) -> None:
         selected_ids = self._editable_selected_ids()
