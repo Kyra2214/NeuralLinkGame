@@ -69,6 +69,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Identidade visual](docs/BRAND.md)
 - [Guia do usuário](docs/USER_GUIDE.md)
 - [Guia técnico de extensões](docs/EXTENDING.md)
 - [Distribuição e pacotes portáteis](docs/DISTRIBUTION.md)
