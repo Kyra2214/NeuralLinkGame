@@ -48,7 +48,7 @@ A execução acima é apenas um exemplo de uso. Nenhum protocolo foi executado d
 
 ## Limitações
 
-- As variantes ainda não cobrem especialização, observação parcial ou aprendizado contínuo.
+- A matriz cobre especialização por papéis, observação parcial e replay controlado, mas não implementa aprendizado contínuo autônomo; efeitos causais ainda dependem da execução e análise dos protocolos.
 - A análise estatística é exploratória: não aplica correção para comparações múltiplas, não substitui análise de variância/modelos hierárquicos e não prova causalidade. Significância só pode ser interpretada após executar protocolos com quantidade adequada de seeds.
 - A matriz não afirma causalidade apenas por usar seeds iguais; diferenças estruturais e estocásticas devem ser registradas.
 - Benchmarks e testes permanecem reservados à validação final.
