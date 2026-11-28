@@ -26,6 +26,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: o banco coletivo migra do schema 1 para 2 preservando reivindicações pendentes e aplicadas; exportação/importação mantém o estado dessas recompensas.
 - Fase 15: conclusão bem-sucedida de uma fase passa a gerar automaticamente a primeira descoberta contextual validada, preservada mesmo se o score global do indivíduo for negativo.
 - Fase 15: objetivos concluídos antes do fim da fase também geram descobertas validadas; contexto de replay inclui a assinatura pré-ação dos estados dos objetivos.
+- Fase 15: coletas bem-sucedidas de itens (`item.collected`) geram descobertas contextuais com estado, ação e consequência, independentemente da conclusão posterior da fase; classificação e recompensa continuam sob controle da memória coletiva.
 - ADR-008 documenta as escolhas da primeira política evolutiva.
 - ADR-009 documenta a separação entre memória episódica e coletiva, o contexto obrigatório, a validação explícita e os limites de recompensa tardia.
 - Fase 14: adicionada preservação ativa de diversidade por seleção farthest-first de até quatro progenitores entre os sobreviventes; política persistida e restaurada nos checkpoints.
