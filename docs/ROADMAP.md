@@ -96,26 +96,28 @@ Criar o mundo independente da inteligência que irá controlá-lo.
 ### Objetivo
 Garantir que o corpo possa mudar sem reconstruir o cérebro ou os sistemas de população.
 
-- [ ] Implementar composição de entidades por componentes.
-- [ ] Implementar Transform com posição, rotação e escala.
-- [ ] Definir origem local (0, 0) de cada indivíduo.
-- [ ] Implementar componente visual separado da geometria física.
-- [ ] Implementar componente Body.
-- [ ] Implementar componente Collider independente da aparência.
-- [ ] Implementar componente Sensors.
-- [ ] Implementar componente Movement/Actions.
-- [ ] Definir interface comum de observação e ação.
-- [ ] Implementar o círculo como primeiro corpo.
-- [ ] Implementar colisor circular centrado na origem local.
-- [ ] Permitir configurar raio e propriedades físicas.
-- [ ] Garantir que o colisor acompanhe o Transform.
-- [ ] Garantir que o cérebro não acesse diretamente detalhes internos do corpo.
-- [ ] Criar uma entidade de teste sem cérebro para validar o motor físico.
-- [ ] Documentar como novos corpos e capacidades poderão ser adicionados.
+- [~] Implementar composição de entidades por componentes.
+- [~] Implementar Transform com posição, rotação e escala.
+- [~] Definir origem local (0, 0) de cada indivíduo.
+- [~] Implementar componente visual separado da geometria física.
+- [~] Implementar componente Body.
+- [~] Implementar componente Collider independente da aparência.
+- [~] Implementar componente Sensors.
+- [~] Implementar componente Movement/Actions.
+- [~] Definir interface comum de observação e ação.
+- [~] Implementar o círculo como primeiro corpo.
+- [~] Implementar colisor circular centrado na origem local.
+- [~] Permitir configurar raio e propriedades físicas.
+- [~] Garantir que o colisor acompanhe o Transform.
+- [~] Garantir que o cérebro não acesse diretamente detalhes internos do corpo.
+- [~] Criar uma entidade de teste sem cérebro para validar o motor físico.
+- [~] Documentar como novos corpos e capacidades poderão ser adicionados.
 
 **Regra:** o primeiro corpo é um círculo. Outros formatos são expansão futura; não devem ser necessários para validar a primeira versão.
 
 **Entrega:** indivíduo circular modular, com origem central e colisor separado do visual.
+
+**Estado:** componentes, indivíduo modular e visualização independente de corpo/colisor escritos. Integração com física, sensores concretos e validação final permanecem pendentes.
 
 ## Fase 4: física, colisões e navegação básica
 
