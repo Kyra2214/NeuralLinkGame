@@ -100,11 +100,13 @@ class PhaseVariationGenerator:
             if entity.entity_type == "goal" and self.config.vary_goal_position:
                 radius = float(entity.properties.get("radius", 0.6))
                 span = self.config.goal_position_radius * difficulty
-                x = rng.uniform(radius, max(radius, variant.world_width - radius))
-                y = rng.uniform(radius, max(radius, variant.world_height - radius))
-                if span > 0:
-                    x = min(max(x + rng.uniform(-span, span), radius), variant.world_width - radius)
-                    y = min(max(y + rng.uniform(-span, span), radius), variant.world_height - radius)
+                original = entity.transform.position
+                max_x = max(radius, variant.world_width - radius)
+                max_y = max(radius, variant.world_height - radius)
+                min_x = min(radius, max_x)
+                min_y = min(radius, max_y)
+                x = min(max(original.x + rng.uniform(-span, span), min_x), max_x)
+                y = min(max(original.y + rng.uniform(-span, span), min_y), max_y)
                 entity.transform = Transform2D(
                     position=Vector2(x, y),
                     rotation_radians=entity.transform.rotation_radians,
