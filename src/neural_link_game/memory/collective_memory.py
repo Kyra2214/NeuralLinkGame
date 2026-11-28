@@ -231,6 +231,25 @@ class CollectiveMemory:
             )
             return is_new
 
+    def query_for_agent(
+        self,
+        *,
+        phase_id: str,
+        phase_revision: str | int,
+        context_id: str,
+        limit: int = 100,
+    ) -> tuple[dict[str, Any], ...]:
+        """Retorna somente conhecimento validado no mesmo contexto da fase."""
+        if not context_id.strip():
+            raise ValueError("context_id é obrigatório para consulta contextual.")
+        return self.search(
+            phase_id=phase_id,
+            phase_revision=phase_revision,
+            context_id=context_id,
+            status="validated",
+            limit=limit,
+        )
+
     def set_validation(
         self,
         record_id: str,
