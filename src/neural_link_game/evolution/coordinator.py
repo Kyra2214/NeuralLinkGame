@@ -258,6 +258,7 @@ class EvolutionCoordinator:
                 selection=selection_result,
                 diversity=diversity,
                 next_population=next_population,
+                collective_memory=self.collective_memory,
             )
 
         if self.checkpoints is not None:
