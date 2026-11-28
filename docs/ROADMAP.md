@@ -256,20 +256,22 @@ Permitir desafios compostos, definidos no editor.
 ### Objetivo
 Construir o primeiro desafio simples e verificável.
 
-- [ ] Criar fase de percurso e chegada.
-- [ ] Configurar o círculo no ponto inicial.
-- [ ] Configurar chegada em local conhecido pelo editor, mas não entregue como rota ao indivíduo.
-- [ ] Implementar observações básicas do ambiente.
-- [ ] Definir ações iniciais possíveis: movimentar, frear ou outras ações mínimas justificadas.
-- [ ] Definir limites de tempo e passos por episódio.
-- [ ] Implementar sucesso, falha e morte.
-- [ ] Implementar reinício de episódio.
-- [ ] Criar mapas simples alternativos.
-- [ ] Permitir executar a fase manualmente com controle de teste.
-- [ ] Permitir executar a fase com um controlador aleatório de referência.
-- [ ] Registrar trajetórias e eventos.
+- [~] Criar fase de percurso e chegada.
+- [~] Configurar o círculo no ponto inicial.
+- [~] Configurar chegada em local conhecido pelo editor, mas não entregue como rota ao indivíduo.
+- [~] Implementar observações básicas do ambiente.
+- [~] Definir ações iniciais possíveis: movimentar, frear ou outras ações mínimas justificadas.
+- [~] Definir limites de tempo e passos por episódio.
+- [~] Implementar sucesso, falha e morte.
+- [~] Implementar reinício de episódio.
+- [~] Criar mapas simples alternativos.
+- [~] Permitir executar a fase manualmente com controle de teste.
+- [~] Permitir executar a fase com um controlador aleatório de referência.
+- [~] Registrar trajetórias e eventos.
 
 **Entrega:** primeiro ambiente que pode ser testado antes de conectar o cérebro neural.
+
+**Estado:** mapas de referência, carregamento com indivíduo sem cérebro, controle manual, controlador aleatório, execução headless, limite de passos, reinício e gravação de trajetória/eventos implementados. Execução e validação final permanecem pendentes.
 
 ## Fase 10: sensores e interface de percepção
 
