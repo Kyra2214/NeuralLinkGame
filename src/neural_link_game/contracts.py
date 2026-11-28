@@ -95,7 +95,22 @@ class LevelEditorPort(Protocol):
 class BrainPort(Protocol):
     """Contrato cérebro-indivíduo: observações entram, ações saem."""
 
+    @property
+    def input_size(self) -> int: ...
+
+    @property
+    def output_size(self) -> int: ...
+
     def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]: ...
+
+
+@runtime_checkable
+class BrainRepository(Protocol):
+    """Persistência de redes neurais autorais."""
+
+    def load(self, brain_id: str) -> Any: ...
+
+    def save(self, brain_id: str, brain: BrainPort) -> Path: ...
 
 
 @runtime_checkable
