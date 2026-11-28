@@ -19,6 +19,7 @@
 - Planejamento de migrações evita reapresentar cópias v2 já geradas e sinaliza saídas existentes sem sobrescrevê-las.
 - Corrigida a localização dos metadados `classifiers` no `pyproject.toml`, movendo-os de `project.urls` para `project.classifiers`.
 - Corrigida documentação do README que ainda dizia não haver licença, embora `LICENSE` MIT já estivesse presente.
+- Pacotes portáteis aceitam arquivos externos selecionados explicitamente via API/CLI, mapeados para `knowledge/external/`; caminhos inseguros e colisões são rejeitados. Cobertura adicionada, ainda não executada.
 - Corrigido o resumo final do roadmap, que estava desatualizado e contradizia o estado detalhado das Fases 20 a 23.
 - Atualizados README, changelog e roadmap para refletir o estado da Fase 23.
 
