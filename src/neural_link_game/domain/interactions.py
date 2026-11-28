@@ -65,6 +65,7 @@ class PatrolPath:
     speed: float = 1.0
     current_target: int = 0
     direction: int = 1
+    loop: bool = False
     entity_id: EntityId | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
