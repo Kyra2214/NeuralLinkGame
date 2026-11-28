@@ -97,7 +97,7 @@ class PopulationEvaluator:
     def evaluate(self, population: Population) -> PopulationEvaluation:
         if not population.members:
             raise ValueError("Não é possível avaliar uma população vazia.")
-        if population.active_members:
+        if any(member.episode.status == "running" for member in population.members):
             raise RuntimeError("Todos os episódios precisam terminar antes do ranking.")
 
         evaluations: list[IndividualEvaluation] = []
