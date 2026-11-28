@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.domain.objectives import ObjectiveGraph
 from neural_link_game.editor.elements import ElementCatalog
 from neural_link_game.editor.model import PhaseEditorModel
 from neural_link_game.editor.validation import PhaseValidator
@@ -87,6 +88,7 @@ class TkPhaseEditor:
         ttk.Button(toolbar, text="Novo", command=self._new_phase).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Abrir", command=self._open_phase).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Salvar", command=self._save_phase).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Objetivos", command=self._open_objectives_editor).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Validar", command=self._validate_phase).pack(side="left", padx=2)
 
         left = ttk.Frame(self.root, padding=6)
@@ -316,6 +318,37 @@ class TkPhaseEditor:
         self.model.ungroup_selected()
         self.status_var.set("Elementos desagrupados.")
         self._render()
+
+    def _open_objectives_editor(self) -> None:
+        dialog = self.tk.Toplevel(self.root)
+        dialog.title("Objetivos e lógica da fase")
+        dialog.geometry("720x560")
+        self.ttk.Label(
+            dialog,
+            text="Edite o grafo JSON. Dependências, grupos all/any e condições são validados ao aplicar.",
+        ).pack(anchor="w", padx=8, pady=8)
+        editor = self.tk.Text(dialog, wrap="none")
+        editor.pack(fill="both", expand=True, padx=8, pady=4)
+        editor.insert(
+            "1.0",
+            json.dumps(self.model.phase.objectives.to_dict(), ensure_ascii=False, indent=2),
+        )
+
+        def apply_objectives() -> None:
+            try:
+                data = json.loads(editor.get("1.0", "end"))
+                graph = ObjectiveGraph.from_dict(data)
+                self.model.set_objective_graph(graph)
+                result = self.validator.validate(self.model.phase)
+                if not result.is_valid:
+                    details = "\\n".join(issue.message for issue in result.errors)
+                    raise ValueError(details)
+                self.status_var.set(f"Grafo de objetivos aplicado: {len(graph.objectives)} objetivo(s).")
+                dialog.destroy()
+            except (ValueError, KeyError, TypeError) as exc:
+                self.messagebox.showerror("Objetivos inválidos", str(exc), parent=dialog)
+
+        self.ttk.Button(dialog, text="Aplicar", command=apply_objectives).pack(anchor="e", padx=8, pady=8)
 
     def _validate_phase(self) -> None:
         result = self.validator.validate(self.model.phase)
