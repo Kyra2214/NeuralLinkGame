@@ -200,11 +200,13 @@ class TransferTracker:
         target_phase_id: str,
         generation: int,
         objective_statuses: dict[str, Any],
+        source_member_ids: tuple[str, ...] = (),
     ) -> TransferObservation:
         if not source_phase_id or source_phase_id == target_phase_id:
             raise ValueError("A fase-fonte deve ser diferente da fase-alvo.")
+        eligible_members = {member_id, *source_member_ids}
         source_demonstrated = any(
-            item.member_id == member_id
+            item.member_id in eligible_members
             and item.skill_id == definition.skill_id
             and item.phase_id == source_phase_id
             and item.demonstrated
