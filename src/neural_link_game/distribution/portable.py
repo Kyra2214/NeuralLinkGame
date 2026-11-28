@@ -28,6 +28,9 @@ _MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 _MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 _MAX_FILE_BYTES = 512 * 1024 * 1024
 _ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+_BUNDLE_ROOTS = {"phases", "experiments", "generations", "knowledge", "checkpoints"}
+_SQLITE_SUFFIXES = {".db", ".sqlite", ".sqlite3"}
+_SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
 
 
 class PortableBundleError(ValueError):
@@ -44,7 +47,10 @@ class PortableBundleManager:
         *,
         phase_ids: tuple[str, ...] | None = None,
         experiment_ids: tuple[str, ...] | None = None,
+        include_project_data: bool = True,
     ) -> Path:
+        if not isinstance(include_project_data, bool):
+            raise TypeError("include_project_data deve ser booleano.")
         root = Path(project_root).expanduser().resolve()
         selected: list[tuple[str, Path]] = []
 
@@ -91,6 +97,21 @@ class PortableBundleManager:
         elif experiment_ids:
             raise FileNotFoundError("A pasta experiments/ não existe.")
 
+        if include_project_data:
+            for directory_name in ("generations", "knowledge", "checkpoints"):
+                base = root / directory_name
+                if not base.exists():
+                    continue
+                if base.is_symlink():
+                    raise PortableBundleError(f"Diretório de dados não pode ser link simbólico: {base}")
+                for source in sorted(base.rglob("*")):
+                    if source.is_dir():
+                        continue
+                    if source.name.endswith(_SQLITE_SIDECARS):
+                        continue
+                    relative = source.relative_to(root).as_posix()
+                    self._add_source(selected, relative, source)
+
         if not selected:
             raise PortableBundleError("Nenhuma fase ou experimento foi selecionado para exportação.")
 
@@ -102,7 +123,11 @@ class PortableBundleManager:
         for archive_name, source in selected:
             if source.stat().st_size > _MAX_FILE_BYTES:
                 raise PortableBundleError(f"Arquivo excede o limite: {archive_name}")
-            data = source.read_bytes()
+            if source.suffix.lower() in _SQLITE_SUFFIXES:
+                from neural_link_game.persistence.backup import ProjectBackup
+                data = ProjectBackup._read_consistent_bytes(source)
+            else:
+                data = source.read_bytes()
             if len(data) > _MAX_FILE_BYTES:
                 raise PortableBundleError(f"Arquivo excede o limite: {archive_name}")
             total_size += len(data)
@@ -150,19 +175,6 @@ class PortableBundleManager:
                 temporary.unlink(missing_ok=True)
             raise
         return target
-
-    def verify(self, source: str | Path) -> dict[str, Any]:
-        try:
-            with tempfile.TemporaryDirectory(prefix="nlg-bundle-verify-") as temporary:
-                written = self.import_bundle(source, temporary)
-                return {
-                    "valid": True,
-                    "file_count": len(written),
-                    "files": [str(path.relative_to(Path(temporary))) for path in written],
-                    "issues": [],
-                }
-        except (OSError, ValueError, zipfile.BadZipFile) as exc:
-            return {"valid": False, "file_count": 0, "files": [], "issues": [str(exc)]}
 
     def verify(self, source: str | Path) -> dict[str, Any]:
         """Verifica um pacote sem extrair ou alterar arquivos do projeto."""
@@ -222,6 +234,11 @@ class PortableBundleManager:
                 "experiment_ids": sorted({
                     PurePosixPath(name).parts[1]
                     for name, _ in staged if name.startswith("experiments/")
+                }),
+                "data_directories": sorted({
+                    PurePosixPath(name).parts[0]
+                    for name, _ in staged
+                    if PurePosixPath(name).parts[0] in {"generations", "knowledge", "checkpoints"}
                 }),
             }
         except (OSError, zipfile.BadZipFile, PortableBundleError, KeyError, TypeError) as exc:
@@ -330,9 +347,8 @@ class PortableBundleManager:
             raise PortableBundleError(f"Caminho inseguro no pacote: {value}")
         if path.as_posix() != value:
             raise PortableBundleError(f"Caminho não canônico no pacote: {value}")
-        if not (path.parts[0] == "phases" or path.parts[0] == "experiments"):
-            if value != BUNDLE_MANIFEST:
-                raise PortableBundleError(f"Área não permitida no pacote: {value}")
+        if path.parts[0] not in _BUNDLE_ROOTS and value != BUNDLE_MANIFEST:
+            raise PortableBundleError(f"Área não permitida no pacote: {value}")
         return value
 
     @staticmethod
@@ -368,6 +384,8 @@ class PortableBundleManager:
                 if len(parts) < 3:
                     raise PortableBundleError(f"Arquivo de experimento fora do padrão: {name}")
                 PortableBundleManager._validate_id(parts[1])
+            elif parts[0] in {"generations", "knowledge", "checkpoints"} and len(parts) < 2:
+                raise PortableBundleError(f"Arquivo de dados fora do padrão: {name}")
             expected.add(name)
         return expected
 
@@ -380,9 +398,9 @@ class PortableBundleManager:
             if parts[0] == "phases":
                 try:
                     from neural_link_game.editor.phase_codec import decode_phase
+                    from neural_link_game.domain.phase_validation import PhaseValidator
                     phase = decode_phase(data.decode("utf-8"))
                     phase.validate()
-                    from neural_link_game.domain.phase_validation import PhaseValidator
                     validation = PhaseValidator().validate(phase)
                     if not validation.is_valid:
                         raise ValueError("; ".join(item.message for item in validation.errors))
@@ -392,28 +410,41 @@ class PortableBundleManager:
                     raise PortableBundleError(f"ID interno da fase diverge do arquivo: {name}")
                 continue
 
-            experiment_id = parts[1]
-            relative_name = "/".join(parts[2:])
-            experiment_files.setdefault(experiment_id, set()).add(relative_name)
-            if relative_name == "manifest.json":
-                try:
-                    manifest = json.loads(data.decode("utf-8"))
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise PortableBundleError(f"Manifesto de experimento inválido: {name}") from exc
-                if (
-                    not isinstance(manifest, dict)
-                    or manifest.get("schema_version") != 1
-                    or manifest.get("experiment_id") != experiment_id
-                ):
-                    raise PortableBundleError(f"Identidade/versão de experimento inválida: {name}")
-                experiments[experiment_id] = manifest
-            elif name.endswith(".json"):
+            if parts[0] == "experiments":
+                experiment_id = parts[1]
+                relative_name = "/".join(parts[2:])
+                experiment_files.setdefault(experiment_id, set()).add(relative_name)
+                if relative_name == "manifest.json":
+                    try:
+                        manifest = json.loads(data.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        raise PortableBundleError(f"Manifesto de experimento inválido: {name}") from exc
+                    if (
+                        not isinstance(manifest, dict)
+                        or manifest.get("schema_version") != 1
+                        or manifest.get("experiment_id") != experiment_id
+                    ):
+                        raise PortableBundleError(f"Identidade/versão de experimento inválida: {name}")
+                    experiments[experiment_id] = manifest
+                elif name.endswith(".json"):
+                    try:
+                        document = json.loads(data.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        raise PortableBundleError(f"JSON inválido em experimento: {name}") from exc
+                    if not isinstance(document, dict):
+                        raise PortableBundleError(f"Documento de experimento não é objeto: {name}")
+                continue
+
+            if name.endswith(".json"):
                 try:
                     document = json.loads(data.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise PortableBundleError(f"JSON inválido em experimento: {name}") from exc
+                    raise PortableBundleError(f"JSON inválido em dados do projeto: {name}") from exc
                 if not isinstance(document, dict):
-                    raise PortableBundleError(f"Documento de experimento não é objeto: {name}")
+                    raise PortableBundleError(f"Documento de dados não é objeto: {name}")
+            elif Path(name).suffix.lower() in _SQLITE_SUFFIXES:
+                if not data.startswith(b"SQLite format 3\\x00"):
+                    raise PortableBundleError(f"Arquivo SQLite inválido: {name}")
 
         expected_experiments = set(experiment_files)
         if expected_experiments != set(experiments):
