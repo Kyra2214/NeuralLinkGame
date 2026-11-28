@@ -17,6 +17,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command")
 
+    init = commands.add_parser("init", help="Inicializar a estrutura de um projeto local.")
+    init.add_argument("--project-dir", type=Path, default=Path.cwd())
+    init.add_argument("--examples", action="store_true", help="Adicionar as fases demonstrativas.")
+
     for name, description in (
         ("editor", "Abrir o editor visual e a galeria local de fases."),
         ("lab", "Abrir o painel de experimentos."),
@@ -44,6 +48,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         print(f"NeuralLinkGame {__version__}")
         parser.print_help()
+        return 0
+
+    if args.command == "init":
+        from neural_link_game.distribution import ProjectInitializer
+        result = ProjectInitializer().initialize(
+            args.project_dir, include_examples=args.examples
+        )
+        print(f"Projeto inicializado: {result['project_root']}")
+        print(f"Pastas criadas: {len(result['created_directories'])}")
+        print("Metadados criados." if result["created_metadata"] else "Metadados existentes preservados.")
+        print(f"Fases demonstrativas adicionadas: {len(result['example_files'])}")
         return 0
 
     if args.command == "editor":
