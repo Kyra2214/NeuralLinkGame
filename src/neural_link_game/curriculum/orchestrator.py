@@ -14,6 +14,7 @@ from neural_link_game.curriculum.assessment import (
     PhaseReintroductionScheduler,
     RetentionDue,
     RetentionTracker,
+    TransferTracker,
 )
 
 
@@ -56,6 +57,7 @@ class CurriculumTrainingOrchestrator:
         skill_ledger: SkillLedger | None = None,
         retention_tracker: RetentionTracker | None = None,
         reintroduction_scheduler: PhaseReintroductionScheduler | None = None,
+        transfer_tracker: TransferTracker | None = None,
     ) -> None:
         if not callable(phase_provider):
             raise TypeError("phase_provider deve ser chamável.")
@@ -72,6 +74,7 @@ class CurriculumTrainingOrchestrator:
         self.skill_ledger = skill_ledger or SkillLedger()
         self.retention_tracker = retention_tracker or RetentionTracker()
         self.reintroduction_scheduler = reintroduction_scheduler
+        self.transfer_tracker = transfer_tracker or TransferTracker()
 
     @staticmethod
     def _rebind_population_phase(population: Population, phase: PhaseDocument) -> None:
@@ -164,6 +167,29 @@ class CurriculumTrainingOrchestrator:
                     retained=retained,
                 )
 
+    def _record_transfer_evidence(self, population: Population) -> None:
+        if not population.members:
+            return
+        phase = population.members[0].episode.phase
+        curriculum = phase.metadata.get("curriculum", {})
+        source_phase_id = curriculum.get("transfer_from_phase_id") if isinstance(curriculum, dict) else None
+        if not source_phase_id:
+            return
+        raw_definitions = curriculum.get("skills", [])
+        definitions = tuple(SkillDefinition.from_dict(item) for item in raw_definitions)
+        by_id = {item.skill_id: item for item in definitions}
+        for member in population.members:
+            for definition in by_id.values():
+                self.transfer_tracker.record_from_ledger(
+                    self.skill_ledger,
+                    member_id=member.member_id,
+                    definition=definition,
+                    source_phase_id=str(source_phase_id),
+                    target_phase_id=phase.phase_id,
+                    generation=member.generation,
+                    objective_statuses=member.episode.objectives.statuses,
+                )
+
     def run(
         self,
         initial_population: Population,
@@ -188,6 +214,9 @@ class CurriculumTrainingOrchestrator:
         saved_retention = population.metadata.get("curriculum_retention_tracker")
         if isinstance(saved_retention, dict):
             self.retention_tracker = RetentionTracker.from_dict(saved_retention)
+        saved_transfer = population.metadata.get("curriculum_transfer_tracker")
+        if isinstance(saved_transfer, dict):
+            self.transfer_tracker = TransferTracker.from_dict(saved_transfer)
         saved_reintroduction = population.metadata.get("curriculum_reintroduction")
         if self.reintroduction_scheduler is not None and isinstance(saved_reintroduction, dict):
             self.reintroduction_scheduler.restore_state(saved_reintroduction)
@@ -210,10 +239,12 @@ class CurriculumTrainingOrchestrator:
             )
             generations.append(cycle)
             self._record_retention_evidence(evaluated_population)
+            self._record_transfer_evidence(evaluated_population)
             self._record_skill_evidence(evaluated_population)
             population = cycle.next_population
             population.metadata["curriculum_skill_ledger"] = self.skill_ledger.to_dict()
             population.metadata["curriculum_retention_tracker"] = self.retention_tracker.to_dict()
+            population.metadata["curriculum_transfer_tracker"] = self.transfer_tracker.to_dict()
             if self.reintroduction_scheduler is not None:
                 population.metadata["curriculum_reintroduction"] = self.reintroduction_scheduler.to_dict()
 
@@ -286,6 +317,7 @@ class CurriculumTrainingOrchestrator:
                 "curriculum_difficulty": self.scheduler.current,
                 "curriculum_skill_ledger": self.skill_ledger.to_dict(),
                 "curriculum_retention_tracker": self.retention_tracker.to_dict(),
+                "curriculum_transfer_tracker": self.transfer_tracker.to_dict(),
                 "curriculum_reintroduction": (
                     self.reintroduction_scheduler.to_dict()
                     if self.reintroduction_scheduler is not None else None
