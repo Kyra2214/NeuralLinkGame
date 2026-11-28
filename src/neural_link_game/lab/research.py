@@ -20,7 +20,7 @@ from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.population import PopulationFactory
 from neural_link_game.evolution.topology import TopologyMutationConfig
 from neural_link_game.memory.collective_memory import CollectiveMemory
-from neural_link_game.memory.decision import MemoryRetentionPolicy
+from neural_link_game.memory.decision import MemoryReplayPolicy, MemoryRetentionPolicy
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 
 
