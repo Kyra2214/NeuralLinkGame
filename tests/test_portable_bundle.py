@@ -128,3 +128,36 @@ def test_portable_bundle_verify_reports_checksum_failure(tmp_path):
     report = PortableBundleManager().verify(tampered)
     assert report["valid"] is False
     assert "Checksum" in report["error"]
+
+
+
+def test_portable_bundle_verify_is_read_only_and_reports_integrity(tmp_path):
+    source = tmp_path / "source"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    bundle = tmp_path / "project.nlgbundle"
+    manager = PortableBundleManager()
+    manager.export_project(source, bundle)
+
+    report = manager.verify(bundle)
+
+    assert report["valid"] is True
+    assert report["file_count"] == 1
+    assert not (tmp_path / "phases").exists()
+
+
+def test_portable_bundle_verify_reports_tampering(tmp_path):
+    source = tmp_path / "source"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    bundle = tmp_path / "project.nlgbundle"
+    manager = PortableBundleManager()
+    manager.export_project(source, bundle)
+    tampered = tmp_path / "tampered.nlgbundle"
+    with zipfile.ZipFile(bundle, "r") as original:
+        with zipfile.ZipFile(tampered, "w") as changed:
+            changed.writestr(BUNDLE_MANIFEST, original.read(BUNDLE_MANIFEST))
+            changed.writestr("phases/reference-simple-route.json", b"{}")
+
+    report = manager.verify(tampered)
+
+    assert report["valid"] is False
+    assert report["issues"]
