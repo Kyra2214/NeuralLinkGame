@@ -95,6 +95,33 @@ class ScoreTracker:
                     self.metrics.collisions += 1
         return self.score - before
 
+    def apply_late_discovery_reward(
+        self,
+        *,
+        record_id: str,
+        tick: int,
+        delta: int,
+    ) -> bool:
+        if not record_id or isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("record_id e tick válidos são obrigatórios.")
+        if isinstance(delta, bool) or not isinstance(delta, int) or delta <= 0:
+            raise ValueError("delta deve ser inteiro positivo.")
+        if any(event.details.get("record_id") == record_id for event in self.events):
+            return True
+        self.score += delta
+        self.events.append(
+            ScoreEvent(
+                kind=ScoreEventKind.NEW_DISCOVERY.value,
+                tick=tick,
+                delta=delta,
+                details={
+                    "record_id": record_id,
+                    "late_validation": True,
+                },
+            )
+        )
+        return True
+
     def update_motion(self, distance: float, delta_seconds: float, tick: int) -> None:
         self.metrics.steps = tick
         self.metrics.elapsed_seconds += delta_seconds
