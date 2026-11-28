@@ -44,3 +44,62 @@ def test_project_initializer_rejects_unsupported_metadata(tmp_path):
         assert "não suportados" in str(exc)
     else:
         raise AssertionError("Versão futura deveria ser recusada.")
+
+
+
+def test_update_planner_is_read_only_and_lists_checkpoint_migrations(tmp_path):
+    from neural_link_game.distribution.update import ProjectUpdatePlanner
+
+    root = tmp_path / "project"
+    ProjectInitializer().initialize(root)
+    checkpoint = root / "checkpoints" / "checkpoint.json"
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint.write_text(json.dumps({
+        "kind": "generation_checkpoint",
+        "schema_version": 1,
+        "checkpoint_id": "checkpoint-1",
+        "population_id": "population-1",
+        "generation": 1,
+        "phase_id": "phase-1",
+        "phase_revision": 1,
+        "simulation_config": {},
+        "metadata": {},
+        "members": [],
+    }), encoding="utf-8")
+    original = checkpoint.read_bytes()
+
+    plan = ProjectUpdatePlanner().plan(root)
+
+    assert plan.can_migrate
+    assert len(plan.migration_candidates) == 1
+    assert plan.migration_candidates[0].relative_path == "checkpoints/checkpoint.json"
+    assert checkpoint.read_bytes() == original
+
+
+def test_update_manager_keeps_original_and_creates_backup(tmp_path):
+    from neural_link_game.distribution.update import ProjectUpdateManager
+
+    root = tmp_path / "project"
+    ProjectInitializer().initialize(root)
+    checkpoint = root / "checkpoints" / "checkpoint.json"
+    checkpoint.write_text(json.dumps({
+        "kind": "generation_checkpoint",
+        "schema_version": 1,
+        "checkpoint_id": "checkpoint-1",
+        "population_id": "population-1",
+        "generation": 1,
+        "phase_id": "phase-1",
+        "phase_revision": 1,
+        "simulation_config": {},
+        "metadata": {},
+        "members": [],
+    }), encoding="utf-8")
+
+    migrated = ProjectUpdateManager().apply_migrations(
+        root, ("checkpoints/checkpoint.json",)
+    )
+
+    assert json.loads(checkpoint.read_text())["schema_version"] == 1
+    assert len(migrated) == 1
+    assert json.loads(migrated[0].read_text())["schema_version"] == 2
+    assert list(tmp_path.glob("project-pre-update-*.nlgbak"))
