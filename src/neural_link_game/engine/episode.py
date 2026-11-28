@@ -1,6 +1,8 @@
 """Execução headless de episódios de referência."""
 
 from dataclasses import dataclass
+import hashlib
+import json
 from typing import Any, Callable
 from uuid import uuid4
 
@@ -96,6 +98,13 @@ class EpisodeRunner:
             episode_id=self.episode_id,
         )
         self.recorder.set_metadata("individual_id", individual_id)
+        self.recorder.set_metadata(
+            "phase_sha256",
+            hashlib.sha256(json.dumps(
+                phase.to_dict(), ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest(),
+        )
         self.recorder.set_metadata("fixed_delta_seconds", self.config.fixed_delta_seconds)
         self.recorder.set_metadata("max_steps_per_episode", self.config.max_steps_per_episode)
         self.recorder.attach(self.world.events)
