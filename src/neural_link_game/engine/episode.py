@@ -150,6 +150,20 @@ class EpisodeRunner:
             self.status = "success"
             self.reason = "objectives_completed"
             self.score_tracker.mark_completed()
+            if self.discovery_classifier is not None:
+                self.report_discovery(
+                    f"phase-solution:{self.phase.phase_id}:{self.phase.revision}",
+                    context_id=f"phase-goal:{self.phase.phase_id}:{self.phase.revision}",
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "phase_state": "won",
+                            "next_observation": list(next_observation),
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
         elif self.objectives.phase_state == "failed":
             self.status = "failure"
             self.reason = "objective_or_agent_failure"
