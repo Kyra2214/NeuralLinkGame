@@ -81,6 +81,6 @@ def test_binary_manifest_normalizes_windows_relative_separators(tmp_path):
     (root / "assets").mkdir(parents=True)
     (root / "assets" / "sample.bin").write_bytes(b"windows-path")
 
-    manifest = BinaryArtifactVerifier(root).build_manifest((r"assets\\sample.bin",))
+    manifest = BinaryArtifactVerifier(root).build_manifest((r"assets\sample.bin",))
 
     assert "assets/sample.bin" in manifest["files"]
