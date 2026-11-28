@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.memory.collective_memory import CollectiveMemory
-from neural_link_game.memory.decision import MemoryReplayPolicy
+from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
 from neural_link_game.evolution.breeding import PopulationBreeder
 from neural_link_game.evolution.evaluation import (
     PopulationEvaluation,
@@ -130,6 +130,11 @@ class EvolutionCoordinator:
             member.episode.memory_context_resolver = self.memory_context_resolver
             if self.episode_memory is not None:
                 member.episode.episode_memory_repository = self.episode_memory
+                member.episode.episodic_replay_policy = (
+                    EpisodicReplayPolicy(self.memory_replay_maximum_state_distance)
+                    if self.memory_replay_enabled
+                    else None
+                )
                 member.episode.completion_handler = (
                     lambda member=member: self.episode_memory.save_episode(
                         episode_id=member.episode.episode_id,
