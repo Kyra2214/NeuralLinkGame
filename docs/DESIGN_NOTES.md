@@ -151,3 +151,8 @@ Entidades de cenário usam `ScenarioEntity`, estado/objetivos próprios e `Scena
 ## Grafo de objetivos
 
 Objetivos são definidos em `ObjectiveGraph`, persistidos na fase e avaliados por `ObjectiveSystem`. Grupos all/any, dependências, condições e eventos de fase são documentados em ADR-006 e `docs/OBJECTIVES.md`. A sessão manual permite avaliar a lógica sem população neural.
+
+
+## Primeiro ambiente de treinamento
+
+Os mapas de referência e o `EpisodeRunner` permitem executar episódios headless antes de conectar o cérebro. A observação inicial contém apenas estado próprio, sem revelar a posição da chegada. Controlador aleatório e controle manual são referências; o registro captura trajetória, observações, ações e eventos.
