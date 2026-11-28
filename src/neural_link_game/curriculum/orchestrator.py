@@ -8,6 +8,7 @@ from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.population import Population
 from neural_link_game.curriculum.progression import DifficultyChange, DifficultyScheduler
+from neural_link_game.curriculum.skills import SkillDefinition, SkillLedger
 
 
 PhaseProvider = Callable[[float, int, int], PhaseDocument]
@@ -46,6 +47,7 @@ class CurriculumTrainingOrchestrator:
         *,
         scheduler: DifficultyScheduler | None = None,
         generation_success_threshold: float = 0.5,
+        skill_ledger: SkillLedger | None = None,
     ) -> None:
         if not callable(phase_provider):
             raise TypeError("phase_provider deve ser chamável.")
@@ -59,6 +61,7 @@ class CurriculumTrainingOrchestrator:
         self.phase_provider = phase_provider
         self.scheduler = scheduler or DifficultyScheduler()
         self.generation_success_threshold = float(generation_success_threshold)
+        self.skill_ledger = skill_ledger or SkillLedger()
 
     @staticmethod
     def _rebind_population_phase(population: Population, phase: PhaseDocument) -> None:
@@ -83,6 +86,28 @@ class CurriculumTrainingOrchestrator:
             member.episode = episode
             member.episode_recorded = False
 
+    def _record_skill_evidence(self, population: Population) -> None:
+        if not population.members:
+            return
+        phase = population.members[0].episode.phase
+        curriculum = phase.metadata.get("curriculum", {})
+        raw_definitions = curriculum.get("skills", []) if isinstance(curriculum, dict) else []
+        if not isinstance(raw_definitions, list):
+            raise ValueError("phase.metadata['curriculum']['skills'] deve ser uma lista.")
+        definitions = tuple(SkillDefinition.from_dict(item) for item in raw_definitions)
+        if not definitions:
+            return
+        for member in population.members:
+            self.skill_ledger.record_episode(
+                member_id=member.member_id,
+                phase_id=phase.phase_id,
+                phase_revision=phase.revision,
+                generation=member.generation,
+                episode_id=member.episode.episode_id,
+                definitions=definitions,
+                objective_statuses=member.episode.objectives.statuses,
+            )
+
     def run(
         self,
         initial_population: Population,
@@ -101,6 +126,9 @@ class CurriculumTrainingOrchestrator:
         saved_scheduler = population.metadata.get("curriculum_scheduler")
         if isinstance(saved_scheduler, dict):
             self.scheduler = DifficultyScheduler.from_dict(saved_scheduler)
+        saved_skills = population.metadata.get("curriculum_skill_ledger")
+        if isinstance(saved_skills, dict):
+            self.skill_ledger = SkillLedger.from_dict(saved_skills)
         generations: list[EvolutionCycleResult] = []
         changes: list[DifficultyChange] = []
         phase_history: list[dict[str, object]] = [{
@@ -112,13 +140,16 @@ class CurriculumTrainingOrchestrator:
         }]
 
         for index in range(generation_count):
+            evaluated_population = population
             cycle = self.coordinator.run_generation(
                 population,
                 seed=seed + index,
                 parallel=parallel,
             )
             generations.append(cycle)
+            self._record_skill_evidence(evaluated_population)
             population = cycle.next_population
+            population.metadata["curriculum_skill_ledger"] = self.skill_ledger.to_dict()
 
             # A avaliação pertence à população executada, não à próxima geração.
             completed = sum(
@@ -133,6 +164,7 @@ class CurriculumTrainingOrchestrator:
 
             population.metadata["curriculum_scheduler"] = self.scheduler.to_dict()
             population.metadata["curriculum_success_rate"] = success_rate
+            population.metadata["curriculum_skill_ledger"] = self.skill_ledger.to_dict()
             if stop_on_stagnation and cycle.stagnation.is_stagnant:
                 break
             if index + 1 >= generation_count:
