@@ -25,6 +25,7 @@ from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
 from neural_link_game.domain.objectives import ObjectiveGraph
 from neural_link_game.domain.individual import ModularIndividual
+from neural_link_game.domain.sensors import build_sensors_from_config
 from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
@@ -85,6 +86,9 @@ class PhaseLoader:
                 ModularIndividual.create_circle(
                     agent_entity_id,
                     transform=start.transform,
+                    sensors=build_sensors_from_config(
+                        phase.metadata.get("agent_sensors")
+                    ),
                 )
             )
 
