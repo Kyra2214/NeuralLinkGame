@@ -18,6 +18,8 @@ Cada indivíduo terá seu próprio estado interno e mecanismo de decisão. Ele o
 
 A implementação de neurônios, conexões, pesos e mecanismo de aprendizado será autoral. A arquitetura exata ainda será definida.
 
+O cérebro será independente da representação física do indivíduo. Ele receberá observações por uma interface e enviará decisões por uma interface de ações, sem precisar conhecer os detalhes internos do corpo ou do colisor.
+
 ### 2.2 População e gerações
 
 Vários indivíduos enfrentam o mesmo desafio. A população é avaliada e, ao final de um ciclo, indivíduos podem ser selecionados para reprodução, mutação e formação da próxima geração.
@@ -34,7 +36,73 @@ Exemplo: um agente comete centenas de erros, encontra uma passagem segura e term
 
 A memória coletiva será independente da sobrevivência, da pontuação e da linhagem genética dos agentes.
 
-## 3. Primeiro experimento: encontrar a chegada
+## 3. Indivíduo modular: corpo, colisor e cérebro
+
+O indivíduo será composto por partes independentes, inspirado conceitualmente na composição de nós e componentes de motores de jogos. O NeuralLinkGame implementará seu próprio sistema, sem depender do Godot.
+
+Estrutura conceitual:
+
+- **Transform:** posição e orientação no mundo. A origem local do indivíduo será o ponto (0, 0).
+- **Body/Visual:** aparência e geometria visual.
+- **Collider:** forma física usada para detectar colisões, independente da aparência.
+- **Sensors:** percepção do ambiente.
+- **Movement/Actions:** capacidades de movimento e execução de ações.
+- **NeuralNetwork:** rede neural exclusiva do indivíduo.
+- **Memory:** memória individual, separada da memória coletiva.
+
+### Primeiro corpo
+
+A primeira versão utilizará somente um círculo. O centro do círculo será a origem local (0, 0), e o colisor circular ficará ao redor desse centro, com raio configurável.
+
+A posição do indivíduo no mundo será controlada pelo Transform. O colisor acompanha a transformação, mas sua geometria permanece definida em coordenadas locais.
+
+### Expansão futura
+
+No futuro, o corpo poderá ser substituído ou ampliado para representar robôs, personagens humanoides, animais ou outras formas. Essa troca não deverá exigir reconstruir a rede neural, a população, o sistema de gerações ou a memória coletiva.
+
+O primeiro protótipo não precisa implementar esses corpos adicionais. A arquitetura apenas deve evitar acoplamentos que impeçam essa evolução.
+
+**Princípio:** o cérebro não depende do corpo; o corpo não contém o cérebro. Ambos se comunicam por interfaces estáveis.
+
+## 4. Editor visual de fases
+
+O NeuralLinkGame terá um editor visual próprio para construir fases em uma área de trabalho baseada em grade.
+
+O usuário poderá posicionar, configurar, girar e organizar elementos, como em um editor de mapas de jogos 2D.
+
+### Elementos planejados
+
+- caminhos, pisos e plataformas;
+- paredes e obstáculos;
+- armadilhas;
+- portas e passagens;
+- teletransportadores;
+- itens e objetos manipuláveis;
+- inimigos e outras entidades;
+- pontos de início e chegada.
+
+Cada elemento poderá possuir propriedades e regras próprias. As entidades poderão receber objetivos e comportamentos configuráveis, conforme o tipo.
+
+### Entidades do ambiente e indivíduos neurais
+
+É importante separar as entidades que compõem o cenário dos indivíduos controlados pela população neural.
+
+Por exemplo, em uma fase:
+
+- a bola é o indivíduo e possui sua própria rede neural;
+- um inimigo pode patrulhar uma região ou perseguir a bola seguindo regras configuradas;
+- uma chave pode ser um objeto que precisa ser encontrado e transportado;
+- uma porta pode abrir somente quando determinada condição for satisfeita.
+
+Assim, a rede neural do indivíduo não será confundida com a lógica de todas as entidades do jogo.
+
+### Objetivos e condições
+
+O editor deverá evoluir para permitir configurar objetivos simples e compostos. Uma fase poderá exigir uma sequência de condições, como encontrar uma chave, evitar um inimigo, transportar um objeto e alcançar a saída.
+
+O formato de dados das fases, o sistema de eventos e a linguagem de regras ainda serão detalhados antes da implementação.
+
+## 5. Primeiro experimento: encontrar a chegada
 
 Criar um percurso simples, visto de cima, no qual uma bola controlada por um agente precisa alcançar uma linha de chegada.
 
@@ -46,7 +114,7 @@ Criar um percurso simples, visto de cima, no qual uma bola controlada por um age
 
 O primeiro ambiente deve ser pequeno o bastante para facilitar a depuração, mas completo o suficiente para demonstrar observação, decisão, ação, consequência e aprendizado.
 
-## 4. Progressão de desafios
+## 6. Progressão de desafios
 
 A progressão abaixo é uma proposta inicial. A ordem e a granularidade poderão mudar.
 
@@ -67,7 +135,7 @@ A progressão abaixo é uma proposta inicial. A ordem e a granularidade poderão
 
 A progressão deve testar transferência de conhecimento, e não apenas memorização de um mapa específico.
 
-## 5. Pontuação inicial proposta pelo usuário
+## 7. Pontuação inicial proposta pelo usuário
 
 | Evento | Pontos |
 |---|---:|
@@ -82,7 +150,7 @@ Uma descoberta deve ser preservada mesmo quando o indivíduo que a encontrou ter
 
 A definição operacional de descoberta, sua validação e a identificação de duplicatas ainda serão detalhadas. A pontuação de exploração também deverá ser analisada separadamente das métricas de conclusão e eficiência, sem alterar as regras acima sem decisão explícita.
 
-## 6. O que significa aprender
+## 8. O que significa aprender
 
 O sistema deverá distinguir:
 
@@ -94,7 +162,7 @@ O sistema deverá distinguir:
 
 Compartilhar uma descoberta não significa automaticamente copiar os pesos de um indivíduo para todos os demais. A política de compartilhamento e herança será definida na arquitetura.
 
-## 7. Visualização e observabilidade
+## 9. Visualização e observabilidade
 
 O laboratório deverá permitir acompanhar:
 
@@ -109,7 +177,7 @@ O laboratório deverá permitir acompanhar:
 
 A visualização é uma ferramenta de observação científica, não apenas um enfeite.
 
-## 8. Critérios de sucesso
+## 10. Critérios de sucesso
 
 1. Um agente aprende a resolver o ambiente inicial.
 2. A população melhora ao longo das gerações.
@@ -117,8 +185,10 @@ A visualização é uma ferramenta de observação científica, não apenas um e
 4. Outros indivíduos conseguem aproveitar conhecimento compartilhado.
 5. Habilidades anteriores não desaparecem quando novos desafios são introduzidos.
 6. O sistema lida com variações de mapas, evitando depender de uma única rota decorada.
+7. O editor permite criar e salvar fases sem alterar o código do motor ou do cérebro.
+8. É possível trocar a composição física do indivíduo sem reescrever os sistemas de população e memória.
 
-## 9. Limites e decisões em aberto
+## 11. Limites e decisões em aberto
 
 Ainda não foram fechados:
 
@@ -130,6 +200,10 @@ Ainda não foram fechados:
 - formato de observação e espaço de ações;
 - critérios formais de validação de uma descoberta;
 - armazenamento e versionamento da memória;
-- política de diversidade e prevenção de convergência prematura.
+- política de diversidade e prevenção de convergência prematura;
+- formato de arquivo das fases;
+- sistema de componentes e ciclo de vida das entidades;
+- modelo de eventos e regras configuráveis no editor;
+- interface e fluxo de trabalho do editor visual.
 
 Essas decisões devem ser discutidas e registradas antes de serem tratadas como requisitos definitivos.
