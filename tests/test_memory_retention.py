@@ -16,7 +16,7 @@ class MemoryRetentionPolicyTests(unittest.TestCase):
                 "status": "validated",
                 "confidence": 1.0,
                 "last_seen_at": 10.0,
-                "evidence": [{"generation": 7}],
+                "latest_generation": 7,
             },
             {
                 "record_id": "newer",
@@ -26,7 +26,7 @@ class MemoryRetentionPolicyTests(unittest.TestCase):
                 "status": "validated",
                 "confidence": 0.95,
                 "last_seen_at": 12.0,
-                "evidence": [{"generation": 9}],
+                "latest_generation": 9,
             },
             {
                 "record_id": "low-confidence",
@@ -36,7 +36,7 @@ class MemoryRetentionPolicyTests(unittest.TestCase):
                 "status": "validated",
                 "confidence": 0.4,
                 "last_seen_at": 13.0,
-                "evidence": [{"generation": 10}],
+                "latest_generation": 10,
             },
             {
                 "record_id": "candidate",
