@@ -13,6 +13,7 @@ from neural_link_game.cooperation.roles import RoleSpecializationEvaluator
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.observation import ObservationMask
+from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.population import PopulationFactory
 from neural_link_game.evolution.topology import TopologyMutationConfig
@@ -28,6 +29,7 @@ class ResearchVariant:
     limitations: tuple[str, ...] = ()
     role_vocabulary: tuple[str, ...] = ()
     role_assignments: tuple[str, ...] = ()
+    observation_mask: ObservationMask | None = None
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.variant_id):
@@ -201,6 +203,7 @@ class ResearchMatrixRunner:
                     cooperative_role_vocabulary=variant.role_vocabulary,
                     cooperative_role_ids=variant.role_assignments,
                 )
+                self._apply_observation_mask(population, variant.observation_mask)
                 if protocol.hidden_layers != (16, 12):
                     for index, member in enumerate(population.members):
                         previous = member.brain.config
@@ -249,8 +252,13 @@ class ResearchMatrixRunner:
                         "role_performance": RoleSpecializationEvaluator().evaluate(
                             population
                         ).to_dict(),
+                        "observation_mask": (
+                            variant.observation_mask.to_dict()
+                            if variant.observation_mask is not None else None
+                        ),
                     })
                     population = cycle.next_population
+                    self._apply_observation_mask(population, variant.observation_mask)
                 ranked = coordinator.evaluator.evaluate(evaluated_population)
                 success_rate = sum(item.completed for item in ranked.ranked) / len(ranked.ranked)
                 signatures = tuple(sorted({
@@ -273,6 +281,18 @@ class ResearchMatrixRunner:
             protocol.protocol_id, phase.phase_id, phase.revision,
             protocol.baseline_variant_id, tuple(records), comparisons,
         )
+
+    @staticmethod
+    def _apply_observation_mask(population, mask: ObservationMask | None) -> None:
+        if mask is None:
+            return
+        for member in population.members:
+            local_size = member.episode.agent.get_component(SensorSuite).input_size
+            if local_size != mask.input_size:
+                raise ValueError(
+                    f"Máscara espera {mask.input_size} sensores, mas {member.member_id} fornece {local_size}."
+                )
+            member.episode.observation_mask = mask
 
     @staticmethod
     def _compare(
