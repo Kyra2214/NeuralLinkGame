@@ -72,7 +72,7 @@ is_new = memory.classify_and_record(
 )
 ```
 
-O `EpisodeRunner.report_discovery()` aceita o classificador conectado pelo `EvolutionCoordinator`. Quando a memória coletiva está configurada no coordenador, a novidade é decidida pelo repositório, não pelo booleano fornecido pelo chamador. O método de episódio representa uma descoberta já validada pelo produtor; o método direto da memória permite registrar candidatos com `validated=False`.
+O `EpisodeRunner.report_discovery()` aceita o classificador conectado pelo `EvolutionCoordinator`. Quando a memória coletiva está configurada no coordenador, a novidade é decidida pelo repositório, não pelo booleano fornecido pelo chamador. O método de episódio representa uma descoberta já validada pelo produtor; o método direto da memória permite registrar candidatos com `validated=False`. Com memória conectada, a conclusão bem-sucedida de uma fase é o primeiro produtor automático: registra a solução da fase/revisão como descoberta contextual. Outros tipos de descoberta continuam exigindo chamadas explícitas do sistema de regras.
 
 Validação posterior:
 
