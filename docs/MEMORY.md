@@ -88,6 +88,14 @@ memory.set_validation(
 
 Cada alteração de validação acrescenta uma linha no histórico. Refutar ou disputar uma descoberta não apaga evidências anteriores.
 
+## Uso na decisão
+
+Quando a memória coletiva está conectada ao `EvolutionCoordinator`, a política `MemoryReplayPolicy` fica habilitada por padrão com distância máxima zero. O `EpisodeRunner` consulta descobertas validadas no contexto `phase-goal:{phase_id}:{revision}` antes da ação neural. Se encontrar um estado sensorial exatamente igual, com vetor de ação compatível e sem conflito de ações igualmente próximas, reutiliza a ação registrada. Caso contrário, mantém a ação do cérebro neural.
+
+O evento `memory.action_replayed` registra a decisão, o ID da descoberta e a distância. O limite pode ser configurado por `memory_replay_maximum_state_distance`; o resolvedor de contexto pode ser substituído por `memory_context_resolver`. O checkpoint persiste se o replay está habilitado e seu limite. Um resolvedor customizado é código de configuração e precisa ser fornecido novamente ao reconstruir o coordenador.
+
+Essa camada não altera pesos, topologia ou dimensão da entrada neural. É replay conservador de estado/ação, não treinamento nem generalização. Memórias episódicas individuais continuam disponíveis para consulta, mas não são automaticamente reproduzidas como ações porque podem conter tentativas malsucedidas.
+
 ## Consulta e intercâmbio
 
 - `query_for_agent()` devolve somente descobertas validadas na mesma fase, revisão e contexto. `EpisodeRunner.query_collective_memory()` disponibiliza essa consulta aos consumidores do episódio quando o coordenador conecta a memória.
