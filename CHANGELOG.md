@@ -86,3 +86,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Adicionada comparação de resultados antes/depois; validação dos eventos de descoberta permanece pendente da memória coletiva.
 - Corrigida contagem de mortes; colisões são métricas independentes e não geram automaticamente penalidade de caminho errado.
 - Nenhum teste ou build executado; validação reservada à etapa final.
+
+- Adicionado NeuralEpisodeViewer com execução neural em tempo real, pausa/continuação, passo único, reinício e métricas na tela.
+- Adicionada CLI para abrir fase e cérebro salvos: `python -m neural_link_game.rendering.neural_episode_cli --phase-id ID --brain-id ID`.
+- Snapshots do episódio agora guardam referência opcional ao brain_id. Persistência individual reutiliza IndividualSnapshot/FileIndividualRepository já existentes; parâmetros neurais ficam no FileBrainRepository.
+- Removidos dois arquivos de persistência redundantes após inspeção da implementação existente.
+- Visualização ainda não foi executada; validação fica reservada à etapa final.
