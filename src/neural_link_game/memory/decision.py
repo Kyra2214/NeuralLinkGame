@@ -326,7 +326,7 @@ class MemoryRetentionPolicy:
                 continue
             key = self._canonical_json((
                 record.get("phase_id"), record.get("phase_revision"),
-                record.get("context_id"), canonical,
+                record.get("context_id"), record.get("status"), canonical,
             ))
             if key is None:
                 ungrouped.append(record)
