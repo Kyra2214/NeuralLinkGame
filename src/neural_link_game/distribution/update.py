@@ -168,7 +168,7 @@ class ProjectUpdateManager:
             migrated = migrate_document(document)
             destination = (
                 root / ".neural_link_game" / "migrations"
-                / f"{Path(relative).name}.v{candidates[relative].target_schema}.json"
+                / f"{relative}.v{candidates[relative].target_schema}.json"
             )
             if destination.exists():
                 raise FileExistsError(destination)
