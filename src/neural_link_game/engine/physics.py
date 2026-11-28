@@ -5,7 +5,7 @@ from math import hypot, isfinite
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
-from neural_link_game.domain.interactions import DoorState
+from neural_link_game.domain.interactions import DoorState, TrapState
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
@@ -297,7 +297,7 @@ class PhysicsSystem:
                         "zone_kind": zone.kind.value,
                     },
                 )
-                if zone.kind == ZoneKind.DANGER:
+                if zone.kind == ZoneKind.DANGER and zone_entity.components.try_get(TrapState) is None:
                     world.emit_event(
                         "entity.died",
                         {"entity_id": individual.entity_id, "cause": "danger_zone", "zone_id": zone_entity.entity_id},
