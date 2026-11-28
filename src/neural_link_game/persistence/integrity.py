@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
+import sqlite3
 from typing import Iterable
 
 
@@ -38,25 +39,32 @@ class JsonIntegrityScanner:
             base = self._safe_directory(relative)
             if not base.exists():
                 continue
-            for path in sorted(base.rglob("*.json")):
-                if not path.is_file():
-                    continue
+            candidates = sorted(
+                item for item in base.rglob("*")
+                if item.is_file() and item.suffix.lower() in {".json", ".db", ".sqlite", ".sqlite3"}
+            )
+            for path in candidates:
                 checked += 1
+                relative_path = str(path.relative_to(self.root))
                 try:
                     path.resolve().relative_to(self.root)
+                    if path.suffix.lower() in {".db", ".sqlite", ".sqlite3"}:
+                        self._check_sqlite(path)
+                        continue
                     raw = path.read_bytes()
-                    text = raw.decode("utf-8")
-                    document = json.loads(text)
+                    document = json.loads(raw.decode("utf-8"))
                     self._validate_finite(document)
+                    if relative.startswith("phases") or path.is_relative_to(self.root / "phases"):
+                        self._validate_phase(raw.decode("utf-8"))
                 except (OSError, UnicodeDecodeError) as exc:
-                    issues.append(IntegrityIssue(str(path.relative_to(self.root)), "file.read", str(exc)))
+                    issues.append(IntegrityIssue(relative_path, "file.read", str(exc)))
                 except json.JSONDecodeError as exc:
                     issues.append(IntegrityIssue(
-                        str(path.relative_to(self.root)), "json.syntax",
+                        relative_path, "json.syntax",
                         f"Linha {exc.lineno}, coluna {exc.colno}: {exc.msg}",
                     ))
                 except ValueError as exc:
-                    issues.append(IntegrityIssue(str(path.relative_to(self.root)), "json.value", str(exc)))
+                    issues.append(IntegrityIssue(relative_path, "json.value", str(exc)))
         return IntegrityReport(checked, tuple(issues))
 
     def sha256(self, relative_path: str) -> str:
@@ -80,6 +88,30 @@ class JsonIntegrityScanner:
         if not path.is_file():
             raise FileNotFoundError(relative)
         return path
+
+    @staticmethod
+    def _check_sqlite(path: Path) -> None:
+        uri = path.as_uri() + "?mode=ro"
+        connection = sqlite3.connect(uri, uri=True)
+        try:
+            result = connection.execute("PRAGMA integrity_check").fetchone()
+            if result is None or result[0] != "ok":
+                raise ValueError(f"SQLite integrity_check: {result[0] if result else 'sem resultado'}")
+            violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+            if violations:
+                raise ValueError(f"SQLite contém {len(violations)} violação(ões) de chave estrangeira.")
+        finally:
+            connection.close()
+
+    @staticmethod
+    def _validate_phase(content: str) -> None:
+        from neural_link_game.domain.phase_validation import PhaseValidator
+        from neural_link_game.editor.phase_codec import decode_phase
+        phase = decode_phase(content)
+        result = PhaseValidator().validate(phase)
+        if not result.is_valid:
+            details = "; ".join(issue.message for issue in result.errors)
+            raise ValueError(f"Validação semântica da fase falhou: {details}")
 
     @classmethod
     def _validate_finite(cls, value) -> None:

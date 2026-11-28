@@ -20,6 +20,20 @@ class ProjectIntegrityTests(unittest.TestCase):
             self.assertEqual(report.issues[0].code, "json.syntax")
             self.assertTrue(target.exists())
 
+    def test_scanner_checks_sqlite_integrity_read_only(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "knowledge" / "memory.sqlite"
+            database.parent.mkdir()
+            connection = sqlite3.connect(database)
+            connection.execute("CREATE TABLE facts(id INTEGER PRIMARY KEY)")
+            connection.commit()
+            connection.close()
+            report = JsonIntegrityScanner(root).scan()
+            self.assertTrue(report.is_valid)
+            self.assertEqual(report.checked_files, 1)
+
     def test_backup_manifest_checksums_and_restore(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "project"
