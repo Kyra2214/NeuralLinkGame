@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import sqlite3
 from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
@@ -45,7 +46,7 @@ class ProjectBackup:
                 temporary = Path(handle.name)
             with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 for relative, source in files:
-                    data = source.read_bytes()
+                    data = self._read_consistent_bytes(source)
                     archive.writestr(relative, data)
                     entries[relative] = {
                         "size": len(data),
@@ -128,6 +129,23 @@ class ProjectBackup:
                 import shutil
                 shutil.rmtree(staging_root, ignore_errors=True)
         return tuple(restored)
+
+    @staticmethod
+    def _read_consistent_bytes(source: Path) -> bytes:
+        if source.suffix.lower() not in {".db", ".sqlite", ".sqlite3"}:
+            return source.read_bytes()
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix=source.suffix, delete=False) as handle:
+                temporary_path = Path(handle.name)
+            source_uri = source.as_uri() + "?mode=ro"
+            with sqlite3.connect(source_uri, uri=True) as origin:
+                with sqlite3.connect(temporary_path) as snapshot:
+                    origin.backup(snapshot)
+            return temporary_path.read_bytes()
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
 
     def _safe_source(self, relative: str) -> Path:
         path = (self.root / relative).resolve()

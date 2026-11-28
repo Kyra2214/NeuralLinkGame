@@ -34,6 +34,31 @@ class ProjectIntegrityTests(unittest.TestCase):
             self.assertTrue(report.is_valid)
             self.assertEqual(report.checked_files, 1)
 
+    def test_backup_uses_consistent_sqlite_snapshot(self):
+        import sqlite3
+        import zipfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            database = root / "knowledge" / "memory.sqlite"
+            database.parent.mkdir(parents=True)
+            connection = sqlite3.connect(database)
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("CREATE TABLE discoveries(value TEXT)")
+            connection.execute("INSERT INTO discoveries VALUES('preserve-me')")
+            connection.commit()
+            backup_file = Path(directory) / "sqlite-backup.nlgbak"
+            ProjectBackup(root).create(backup_file)
+            connection.close()
+            extracted = Path(directory) / "extracted.sqlite"
+            with zipfile.ZipFile(backup_file) as archive:
+                extracted.write_bytes(archive.read("knowledge/memory.sqlite"))
+            restored = sqlite3.connect(extracted)
+            self.assertEqual(
+                restored.execute("SELECT value FROM discoveries").fetchone()[0],
+                "preserve-me",
+            )
+            restored.close()
+
     def test_backup_manifest_checksums_and_restore(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "project"
