@@ -163,7 +163,7 @@ class EpisodeMemoryRepository:
             rows = connection.execute(
                 f"""
                 SELECT * FROM individual_episodes{where}
-                ORDER BY recorded_at, episode_id LIMIT ?
+                ORDER BY recorded_at DESC, episode_id DESC LIMIT ?
                 """,
                 (*parameters, limit),
             ).fetchall()
