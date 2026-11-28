@@ -131,3 +131,8 @@ A composição inicial foi registrada em ADR-002. `WorldEntity` possui `Componen
 ## Física inicial
 
 A primeira física usa passo fixo e integração semi-implícita, corpos físicos separados dos colisores e colisões círculo-círculo, círculo-retângulo orientado e limites do mundo. Zonas circulares emitem eventos de perigo e chegada. ADR-003 registra o modelo e suas limitações.
+
+
+## Formato de fase
+
+O schema JSON inicial e o repositório atômico foram definidos em ADR-004 e documentados em `docs/PHASE_FORMAT.md`. O modelo de edição é independente da UI e mantém histórico de undo/redo por snapshots.
