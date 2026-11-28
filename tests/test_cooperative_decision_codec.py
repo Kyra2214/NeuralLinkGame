@@ -29,6 +29,18 @@ class CooperativeDecisionCodecTests(unittest.TestCase):
         message = bus.read(recipient_id="carrier", tick=9)[0]
         self.assertEqual(message.payload, (0.7, 0.8))
 
+    def test_role_is_encoded_as_fixed_one_hot_input(self):
+        codec = CooperativeDecisionCodec(
+            None, ("scout", "carrier"), "carrier",
+            local_input_size=2, action_size=2, message_payload_size=0,
+            max_messages=0, role_id="carrier",
+            role_vocabulary=("scout", "carrier"),
+        )
+        values = codec.encode_observation((0.25, -0.5), tick=0)
+        self.assertEqual(values, (0.25, -0.5, 0.0, 1.0))
+        self.assertEqual(codec.input_size, 4)
+        self.assertEqual(codec.output_size, 2)
+
     def test_rejects_incompatible_network_dimensions(self):
         codec = CooperativeDecisionCodec(
             TeamCommunicationBus(), ("a",), "a", 2, 2, 1,

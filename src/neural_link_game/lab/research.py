@@ -45,6 +45,17 @@ class ResearchVariant:
             or self.cooperative_max_messages < 1
         ):
             raise ValueError("cooperative_max_messages inválido.")
+        if len(self.role_vocabulary) != len(set(self.role_vocabulary)):
+            raise ValueError("role_vocabulary contém duplicatas.")
+        if any(not role.strip() for role in self.role_vocabulary):
+            raise ValueError("role_vocabulary contém papel vazio.")
+        if self.role_vocabulary:
+            if not self.role_assignments or any(
+                role not in self.role_vocabulary for role in self.role_assignments
+            ):
+                raise ValueError("role_assignments incompatível com role_vocabulary.")
+        elif self.role_assignments:
+            raise ValueError("role_assignments exige role_vocabulary.")
 
 
 @dataclass(frozen=True, slots=True)
