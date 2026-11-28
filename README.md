@@ -54,6 +54,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Ambiente de treinamento de referência](docs/REFERENCE_ENVIRONMENT.md)
 - [Sensores e observações](docs/SENSORS.md)
 - [Cérebro neural](docs/NEURAL_NETWORK.md)
+- [Aprendizado individual](docs/INDIVIDUAL_LEARNING.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
