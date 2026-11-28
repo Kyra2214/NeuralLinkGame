@@ -4,6 +4,7 @@ from neural_link_game.lab.dashboard import ExperimentDashboard
 from neural_link_game.lab.metadata import ExperimentMetadataBuilder
 from neural_link_game.lab.repository import ExperimentRepository
 from neural_link_game.lab.replay import EpisodeReplay, ReplayResult
+from neural_link_game.lab.tk_dashboard import TkExperimentDashboard
 
 __all__ = [
     "ExperimentDashboard",
@@ -11,4 +12,5 @@ __all__ = [
     "ExperimentRepository",
     "EpisodeReplay",
     "ReplayResult",
+    "TkExperimentDashboard",
 ]
