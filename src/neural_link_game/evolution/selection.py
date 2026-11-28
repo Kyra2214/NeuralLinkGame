@@ -1,0 +1,90 @@
+"""Seleção dos menores scores sem apagar o conhecimento coletado."""
+
+from dataclasses import dataclass
+from math import ceil
+
+from neural_link_game.evolution.evaluation import PopulationEvaluation
+from neural_link_game.evolution.population import Population
+
+
+@dataclass(frozen=True, slots=True)
+class SelectionPolicy:
+    survival_ratio: float = 0.5
+    minimum_survivors: int = 2
+    elite_count: int = 0
+
+    def validate(self, population_size: int) -> None:
+        if not 0 < self.survival_ratio <= 1:
+            raise ValueError("survival_ratio deve estar no intervalo (0, 1].")
+        if isinstance(self.minimum_survivors, bool) or self.minimum_survivors < 1:
+            raise ValueError("minimum_survivors deve ser positivo.")
+        if isinstance(self.elite_count, bool) or self.elite_count < 0:
+            raise ValueError("elite_count não pode ser negativo.")
+        if self.elite_count > population_size:
+            raise ValueError("elite_count não pode superar o tamanho da população.")
+
+
+@dataclass(frozen=True, slots=True)
+class SelectionResult:
+    population_id: str
+    generation: int
+    survivor_ids: tuple[str, ...]
+    eliminated_ids: tuple[str, ...]
+    survivor_count: int
+    eliminated_count: int
+
+    def to_dict(self) -> dict:
+        return {
+            "population_id": self.population_id,
+            "generation": self.generation,
+            "survivor_ids": list(self.survivor_ids),
+            "eliminated_ids": list(self.eliminated_ids),
+            "survivor_count": self.survivor_count,
+            "eliminated_count": self.eliminated_count,
+        }
+
+
+class SelectionOperator:
+    """Mantém os melhores scores e marca os indivíduos inferiores como eliminados."""
+
+    def __init__(self, policy: SelectionPolicy | None = None) -> None:
+        self.policy = policy or SelectionPolicy()
+
+    def select(
+        self,
+        population: Population,
+        evaluation: PopulationEvaluation,
+    ) -> SelectionResult:
+        if population.active_members:
+            raise RuntimeError("Não é possível selecionar antes do fim dos episódios.")
+        if (
+            evaluation.population_id != population.population_id
+            or evaluation.generation != population.generation
+        ):
+            raise ValueError("A avaliação não pertence a esta população/geração.")
+        self.policy.validate(population.size)
+
+        keep_count = max(
+            self.policy.minimum_survivors,
+            ceil(population.size * self.policy.survival_ratio),
+        )
+        keep_count = min(population.size, keep_count)
+        ranked_ids = [item.member_id for item in evaluation.ranked]
+        survivor_ids = tuple(ranked_ids[:keep_count])
+        survivor_set = set(survivor_ids)
+        eliminated_ids = tuple(
+            member.member_id
+            for member in population.members
+            if member.member_id not in survivor_set
+        )
+        for member in population.members:
+            member.eliminated = member.member_id not in survivor_set
+
+        return SelectionResult(
+            population_id=population.population_id,
+            generation=population.generation,
+            survivor_ids=survivor_ids,
+            eliminated_ids=eliminated_ids,
+            survivor_count=len(survivor_ids),
+            eliminated_count=len(eliminated_ids),
+        )
