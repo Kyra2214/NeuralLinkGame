@@ -36,7 +36,20 @@ class DoorState:
 @dataclass(slots=True)
 class TeleporterLink:
     target_entity_id: str
+    dangerous: bool = False
+    cooldown_steps: int = 1
+    last_trigger_tick: int = field(default=-2, init=False)
     entity_id: EntityId | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        if not self.target_entity_id:
+            raise ValueError("target_entity_id não pode ser vazio.")
+        if not isinstance(self.dangerous, bool):
+            raise TypeError("dangerous deve ser booleano.")
+        if isinstance(self.cooldown_steps, bool) or not isinstance(
+            self.cooldown_steps, int
+        ) or self.cooldown_steps < 0:
+            raise ValueError("cooldown_steps deve ser inteiro não negativo.")
 
     def on_attach(self, entity_id: EntityId) -> None:
         self.entity_id = entity_id
