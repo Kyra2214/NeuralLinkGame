@@ -83,7 +83,7 @@ class PortableBundleManager:
                     continue
                 self._validate_id(experiment_id)
                 for source in sorted(directory.rglob("*")):
-                    if source.is_dir():
+                    if source.is_dir() or source.name.endswith(_SQLITE_SIDECARS):
                         continue
                     relative = source.relative_to(experiment_root).as_posix()
                     self._add_source(selected, f"experiments/{relative}", source)
