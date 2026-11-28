@@ -128,3 +128,8 @@ Sensores vivem no domínio e implementam um contrato de saída fixa. `SensorSuit
 ## 18. Cérebro neural
 
 `NeuralNetwork` implementa MLP feedforward sem dependência numérica externa. O cérebro recebe apenas vetores e retorna ações; SensorSuite e corpo permanecem desacoplados. A primeira estratégia de aprendizado é evolução dos pesos, separada da inferência e prevista para a Fase 14. Persistência e inspeção são subsistemas próprios.
+
+
+## 19. Estado e aprendizado individual
+
+O episódio integra percepção, inferência neural, ação, eventos e consequências. `ScoreTracker` separa score de métricas; colisões não implicam erro semântico. `ExperienceBuffer` registra transições. Snapshots inicial/final e repositório versionado permitem inspecionar e restaurar o estado individual. Ver `docs/INDIVIDUAL_LEARNING.md`.
