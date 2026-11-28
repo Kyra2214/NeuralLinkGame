@@ -71,6 +71,7 @@ Pendências Fase 15:
 - `docs/POPULATION.md`
 - `docs/DESIGN_NOTES.md`
 - `docs/decisions/ADR-008-evolution-v1.md` (novo)
+- `docs/decisions/ADR-009-contextual-memory.md` (novo)
 - `README.md`
 - `CHANGELOG.md`
 - `RESUME_SESSION.md`
@@ -99,6 +100,7 @@ Pendências Fase 15:
 - `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consultas individual e coletiva.
 - `db0025b`, `c5fc1fb`, `366d463`: documentação da limitação de validação tardia.
 - `16003bb`: atualização do estado de retomada.
+- `d3795c1`, `46ebf69`: ADR-009 e índice de decisões de memória.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
 - `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
 - `8d9b6b5`, `2ed41d2`, `d1d0782`: correção de elitismo e documentação da política.
