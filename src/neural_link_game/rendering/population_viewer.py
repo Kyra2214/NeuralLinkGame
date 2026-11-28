@@ -69,6 +69,7 @@ class PopulationViewer:
         self.grid = tk.Frame(self.root)
         self.grid.pack(fill=tk.BOTH, expand=True)
 
+        self.selected_member_id = population.members[0].member_id
         self._panels: list[tuple[Any, Any, TkWorldRenderer, Any]] = []
         for index, member in enumerate(population.members):
             row, column = divmod(index, columns)
@@ -101,6 +102,14 @@ class PopulationViewer:
             renderer = TkWorldRenderer(canvas, camera)
             visual = member.episode.agent.get_component(CircleVisual)
             visual.color = _AGENT_COLORS[index % len(_AGENT_COLORS)]
+            panel.bind(
+                "<Button-1>",
+                lambda _event, member_id=member.member_id: self.select_member(member_id),
+            )
+            canvas.bind(
+                "<Button-1>",
+                lambda _event, member_id=member.member_id: self.select_member(member_id),
+            )
             self._panels.append((member, canvas, renderer, panel))
 
         for column in range(columns):
@@ -135,6 +144,12 @@ class PopulationViewer:
         self._render_all()
         self.root.after(16, self._on_frame)
 
+    def select_member(self, member_id: str) -> None:
+        if not any(member.member_id == member_id for member in self.population.members):
+            raise KeyError(f"Indivíduo inexistente na população: {member_id}")
+        self.selected_member_id = member_id
+        self._render_all()
+
     def _toggle_pause(self, _event=None) -> None:
         self.paused = not self.paused
         self._accumulator = 0.0
@@ -152,6 +167,10 @@ class PopulationViewer:
 
     def _render_all(self) -> None:
         for member, canvas, renderer, panel in self._panels:
+            panel.configure(
+                relief="solid" if member.member_id == self.selected_member_id else "groove",
+                borderwidth=3 if member.member_id == self.selected_member_id else 1,
+            )
             renderer.render(member.episode.world)
             metrics = member.episode.score_tracker.metrics
             lines = [
