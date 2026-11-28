@@ -424,12 +424,14 @@ class PhaseEditorModel:
         for original in source_entities:
             duplicate = deepcopy(original)
             duplicate.entity_id = id_map[original.entity_id]
+            duplicate.layer_id = self.active_layer_id
             duplicate.transform = self._set_transform(
                 duplicate,
                 position=duplicate.transform.position + offset,
             )
             if duplicate.group_id is not None:
-                group_map.setdefault(duplicate.group_id, self._id_factory())
+                if duplicate.group_id not in group_map:
+                    group_map[duplicate.group_id] = self._id_factory()
                 duplicate.group_id = group_map[duplicate.group_id]
             duplicate.properties = remap_references(duplicate.properties)
             duplicates.append(duplicate)
