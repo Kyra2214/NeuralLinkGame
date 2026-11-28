@@ -21,6 +21,8 @@ from neural_link_game.engine.scenario import (
 )
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
+from neural_link_game.domain.objectives import ObjectiveGraph
+from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
@@ -36,13 +38,15 @@ class LoadedPhase:
     world: World
     start_entity_ids: tuple[str, ...]
     goal_entity_ids: tuple[str, ...]
+    objective_graph: ObjectiveGraph
+    agent_entity_id: str | None = None
 
 
 class PhaseLoader:
     def __init__(self, validator: PhaseValidator | None = None) -> None:
         self.validator = validator or PhaseValidator()
 
-    def load(self, phase: PhaseDocument) -> LoadedPhase:
+    def load(self, phase: PhaseDocument, *, spawn_individual: bool = False) -> LoadedPhase:
         result = self.validator.validate(phase)
         if not result.is_valid:
             details = "; ".join(issue.message for issue in result.errors)
@@ -59,12 +63,29 @@ class PhaseLoader:
             elif definition.entity_type == "goal":
                 goals.append(definition.entity_id)
 
+        agent_entity_id = None
+        if spawn_individual and starts:
+            start = world.get_entity(starts[0])
+            agent_entity_id = "manual-agent"
+            suffix = 1
+            while any(item.entity_id == agent_entity_id for item in world.entities):
+                agent_entity_id = f"manual-agent-{suffix}"
+                suffix += 1
+            world.add_entity(
+                ModularIndividual.create_circle(
+                    agent_entity_id,
+                    transform=start.transform,
+                )
+            )
+
         return LoadedPhase(
             phase_id=phase.phase_id,
             revision=phase.revision,
             world=world,
             start_entity_ids=tuple(starts),
             goal_entity_ids=tuple(goals),
+            objective_graph=phase.objectives,
+            agent_entity_id=agent_entity_id,
         )
 
     def _create_entity(self, definition: PhaseEntity) -> WorldEntity:
