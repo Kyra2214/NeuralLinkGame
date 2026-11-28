@@ -79,6 +79,10 @@ class WorldApplication:
 
     def reset(self) -> None:
         self.runner.reset()
+        if self._physics is not None:
+            self._physics.reset()
+        if self._objective_system is not None:
+            self._objective_system.reset(self.world)
         self._renderer.render(self.world)
         self._draw_overlay()
 
