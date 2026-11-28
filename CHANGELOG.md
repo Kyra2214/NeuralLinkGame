@@ -4,6 +4,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 18: editor ampliado com hierarquia, alinhamento/distribuição, desenho de caminhos/parede, rotas de patrulha visuais, edição/preview de sensores e regras, teste manual em janela filha, biblioteca com miniaturas/metadata, pastas/categorias, prefabs, templates e importação/exportação versionada com registry de migrações. Ainda não executado nem validado.
 - Fase 17: adicionados mapas de referência de exploração/retorno e enigma composto, combinando chave/porta condicional, neutralização de guarda, transporte de caixa e chegada. Mapas adicionados, ainda não executados.
 - Fase 17: armadilhas agora suportam contato, proximidade e temporização com dano/vida; teletransportadores suportam destinos perigosos e cooldown/rearmamento; rotas de patrulha podem ser cíclicas.
 - Fase 17: adicionados inventário de chaves, portas condicionais, caixas carregáveis/empurráveis, ações de regra para pegar/soltar/empurrar/neutralizar e conclusão de transporte com soltura automática. Documentação em `docs/ADVANCED_CHALLENGES.md`. Integração ainda sem testes/builds.
