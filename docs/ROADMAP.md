@@ -391,7 +391,7 @@ Criar o ciclo de gerações e permitir que a população evolua.
 
 **Entrega:** ciclo completo de gerações com seleção, reprodução, mutação e histórico.
 
-**Estado:** avaliação/ranking, métricas separadas, seleção, elitismo configurável, mutação determinística, reprodução, medição de diversidade, detecção de estagnação, genealogia, relatórios e checkpoints estão escritos e conectados pelo `EvolutionCoordinator`. O cruzamento foi deliberadamente desativado na primeira versão e essa configuração é registrada; diversidade é medida e usada como desempate genético, mas ainda falta uma política ativa de preservação/limite de diversidade. Checkpoints restauram população, linhagem, histórico, estagnação e parâmetros de evolução. Integração e validação final permanecem pendentes.
+**Estado:** avaliação/ranking, métricas separadas, seleção, elitismo configurável, mutação determinística, reprodução, diversidade, detecção de estagnação, genealogia, relatórios e checkpoints estão escritos e conectados pelo `EvolutionCoordinator`. A reprodução usa seleção farthest-first para formar um conjunto de até quatro progenitores geneticamente diversos entre os sobreviventes. O cruzamento foi deliberadamente desativado na primeira versão e essa configuração é registrada. Checkpoints restauram população, linhagem, histórico, estagnação e parâmetros de seleção, mutação e diversidade. Integração e validação final permanecem pendentes.
 
 ## Fase 15: memória individual e memória coletiva
 
