@@ -18,6 +18,7 @@ from neural_link_game.evolution.reporting import EvolutionHistory, GenerationRep
 from neural_link_game.evolution.selection import SelectionPolicy, SelectionResult, SelectionOperator
 from neural_link_game.evolution.stagnation import StagnationState, StagnationTracker
 from neural_link_game.engine.population_runner import PopulationRunner
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
@@ -43,12 +44,14 @@ class EvolutionCoordinator:
         checkpoint_repository: FileGenerationCheckpointRepository | None = None,
         stagnation_patience: int = 10,
         collective_memory: CollectiveMemory | None = None,
+        episode_memory_repository: EpisodeMemoryRepository | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
         self.breeder = PopulationBreeder(selection_policy=selection_policy)
         self.checkpoints = checkpoint_repository
         self.collective_memory = collective_memory
+        self.episode_memory = episode_memory_repository
         self.stagnation = StagnationTracker(patience=stagnation_patience)
         self.history = EvolutionHistory()
         self.genealogy = GenealogyGraph()
@@ -65,6 +68,18 @@ class EvolutionCoordinator:
             for member in population.members:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
         execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
+        if self.episode_memory is not None:
+            for member in population.members:
+                episode = member.episode
+                result = episode.result()
+                self.episode_memory.save_episode(
+                    episode_id=episode.episode_id,
+                    individual_id=member.member_id,
+                    generation=member.generation,
+                    phase_id=episode.phase.phase_id,
+                    phase_revision=episode.phase.revision,
+                    result=result,
+                )
         evaluation = self.evaluator.evaluate(population)
         diversity = measure_population_diversity(population)
         stagnation_state = self.stagnation.observe(evaluation)
