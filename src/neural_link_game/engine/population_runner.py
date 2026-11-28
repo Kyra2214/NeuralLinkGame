@@ -38,6 +38,7 @@ class PopulationRunner:
                 raise ValueError("Rede neural não foi configurada para input_size cooperativo.")
             if getattr(member.brain, "output_size", codec.output_size) != codec.output_size:
                 raise ValueError("Rede neural não foi configurada para output_size cooperativo.")
+            member.episode.attach_cooperative_codec(codec)
         self.max_workers = min(max_workers or min(population.size, 4), population.size)
         self._executor: ThreadPoolExecutor | None = None
 
@@ -137,14 +138,15 @@ class PopulationRunner:
         staged = []
         for member in sorted(active, key=lambda item: item.member_id):
             episode = member.episode
-            observation = episode.observe()
             codec = self.cooperative_codecs.get(member.member_id)
             if codec is None:
+                observation = episode.observe()
                 action = episode.decide(observation)
                 staged.append((member, action, None, None))
                 continue
-            encoded = codec.encode_observation(observation, tick=episode.world.tick)
-            outputs = episode.decide(encoded)
+            episode.attach_cooperative_codec(codec)
+            observation = episode.observe()
+            outputs = episode.decide(observation)
             if len(outputs) == codec.output_size:
                 action = tuple(outputs[:codec.action_size])
                 staged.append((member, action, codec, outputs))

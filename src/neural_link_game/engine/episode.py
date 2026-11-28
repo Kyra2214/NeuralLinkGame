@@ -1,6 +1,7 @@
 """Execução headless de episódios de referência."""
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 import hashlib
 import json
 from typing import Any, Callable
@@ -27,6 +28,8 @@ from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.cooperation.team import SharedObjectiveBoard
+if TYPE_CHECKING:
+    from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.domain.observation import ObservationMask
 
 
@@ -61,6 +64,7 @@ class EpisodeRunner:
         self.config = config or SimulationConfig()
         self.shared_objective_board = shared_objective_board
         self.observation_mask = observation_mask
+        self.cooperative_codec: CooperativeDecisionCodec | None = None
         self.loaded = PhaseLoader().load(
             phase,
             spawn_individual=True,
@@ -146,10 +150,23 @@ class EpisodeRunner:
     def observe(self) -> tuple[float, ...]:
         values = self.agent.observe(self.world)
         if self.observation_mask is not None:
-            return self.observation_mask.apply(
+            values = self.observation_mask.apply(
                 values, tick=self.world.tick, member_id=self.agent_id
             )
+        if self.cooperative_codec is not None:
+            return self.cooperative_codec.encode_observation(
+                values, tick=self.world.tick
+            )
         return values
+
+    def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
+        if codec.member_id != self.agent_id:
+            raise ValueError("Codec cooperativo pertence a outro indivíduo.")
+        if codec.local_input_size != len(self.agent.observe(self.world)):
+            raise ValueError("Codec cooperativo possui dimensão sensorial incompatível.")
+        if codec.action_size != self.agent.action_size:
+            raise ValueError("Codec cooperativo possui dimensão de ação incompatível.")
+        self.cooperative_codec = codec
 
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
