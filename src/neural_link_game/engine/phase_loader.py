@@ -6,6 +6,8 @@ from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.interactions import Collectible, DoorState, PatrolPath, TeleporterLink, TrapState
+from neural_link_game.domain.scenario_components import BehaviorComponent, ScenarioStateComponent
+from neural_link_game.engine.scenario import PatrolBehavior, ScenarioEntity
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
 from neural_link_game.domain.rectangle_body import RectangleVisual
@@ -56,11 +58,12 @@ class PhaseLoader:
 
     def _create_entity(self, definition: PhaseEntity) -> WorldEntity:
         properties = definition.properties
-        entity = WorldEntity(
+        entity = ScenarioEntity(
             entity_id=definition.entity_id,
             entity_type=definition.entity_type,
             transform=definition.transform,
         )
+        entity.add_component(ScenarioStateComponent())
         entity_type = definition.entity_type
         color = str(properties.get("color", "#697586"))
 
@@ -86,7 +89,13 @@ class PhaseLoader:
                 Vector2(float(point["x"]), float(point["y"]))
                 for point in properties.get("route", [])
             )
-            entity.add_component(PatrolPath(route, float(properties.get("speed", 1.0))))
+            patrol_path = PatrolPath(route, float(properties.get("speed", 1.0)))
+            entity.add_component(patrol_path)
+            entity.add_component(
+                BehaviorComponent(
+                    PatrolBehavior(route, float(properties.get("speed", 1.0)))
+                )
+            )
 
         elif entity_type == "door":
             door = DoorState(
