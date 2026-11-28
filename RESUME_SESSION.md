@@ -60,7 +60,6 @@ Pendências Fase 15:
 - Ligar regras concretas do mundo à produção de descobertas semânticas; não se deve inferir descoberta válida de qualquer movimento/colisão.
 - Definir e aplicar validação semântica reproduzível para cada família de descoberta.
 - Expandir o replay para estados próximos/generalização controlada e integrar memória episódica individual à decisão sem reutilizar tentativas malsucedidas.
-- Recompensa retroativa para candidatos validados depois do encerramento do episódio; atualmente a validação tardia não reescreve o score do autor.
 - Integração/validação final.
 
 ## Arquivos modificados nesta sequência
