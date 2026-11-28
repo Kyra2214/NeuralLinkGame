@@ -54,3 +54,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - PhaseLoader agora carrega inimigos e comportamentos a partir das propriedades da fase; ScenarioSystem integrado ao WorldApplication.
 - PhysicsSystem respeita portas abertas. Regras e referências são validadas antes do carregamento.
 - Documentado em docs/SCENARIO_ENTITIES.md; validação final não executada.
+
+- Adicionado ObjectiveGraph com tipos de objetivo, grupos all/any, dependências, pré-condições e pós-condições, persistido no arquivo de fase.
+- PhaseValidator agora verifica referências, dependências, ciclos, condições e durações de objetivos.
+- Implementado ObjectiveSystem para reach, collect, activate, survive, eliminate, avoid e transport, com estados e eventos de fase.
+- Implementada sessão manual sem população neural; PhaseLoader pode criar agente circular sem cérebro no ponto inicial.
+- Criado painel JSON de objetivos no editor e comando ManualPhaseTester com controle por teclado.
+- Reinício agora restaura mundo, física e objetivos. Documentado em docs/OBJECTIVES.md e ADR-006; validação final pendente.
