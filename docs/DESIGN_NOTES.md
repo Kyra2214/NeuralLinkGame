@@ -121,3 +121,8 @@ Separar a lógica do ambiente da renderização pode permitir executar muitos ep
 ## Processo de decisões arquiteturais
 
 Decisões técnicas relevantes serão registradas como ADRs em `docs/decisions/ADR-NNN-titulo.md`, com contexto, estado, alternativas, decisão, consequências, riscos e impactos em dados persistidos. Estados possíveis: proposta, aceita, substituída ou rejeitada. Uma proposta não é tratada como decisão aprovada. A especificação de perfis, vocabulário, critérios de aceite e persistência está em `docs/FOUNDATION_SPEC.md`.
+
+
+## Implementação modular do indivíduo
+
+A composição inicial foi registrada em ADR-002. `WorldEntity` possui `ComponentHost`; `ModularIndividual` combina corpo visual, colisor, sensores, movimento e cérebro por interfaces independentes. O cérebro recebe somente observações e não acessa a geometria do corpo.
