@@ -4,6 +4,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 15: coletas de itens, abertura de portas e ativação de entidades pelo agente agora produzem descobertas contextuais com evidências de estado/ação/consequência; eventos de porta e ativação são emitidos somente em transições reais.
+- Fase 16: iniciado `neural_link_game.curriculum` com gerador determinístico de variações de fases; posição da chegada e geometria de elementos variam pela dificuldade, com identidade e proveniência da variante preservadas.
+
 - Fase 14: implementados avaliação objetiva, ranking, seleção de progenitores, elitismo configurável, mutação determinística, reprodução, medição de diversidade, detecção de estagnação, genealogia e relatórios por geração.
 - Fase 14: implementado o coordenador do ciclo evolutivo e checkpoints atômicos com população, cérebros, linhagem, avaliação, seleção, diversidade, estagnação e histórico. Retomada restaura as configurações de seleção/mutação/diversidade/estagnação e a geração exata do rastreador.
 - Fase 14: checkpoints existentes não são sobrescritos pelo mesmo identificador; o carregamento valida IDs e topologias. Cruzamento permanece desativado na primeira versão.
