@@ -19,7 +19,7 @@ Uma descoberta útil precisa sobreviver ao fim do episódio e à eliminação de
 8. Estados candidate, validated, refuted e disputed são preservados com histórico. Refutações não apagam evidências anteriores.
 9. Somente descobertas validated são retornadas à consulta destinada ao agente.
 10. A memória coletiva é compartilhada imediatamente dentro da geração. Conclusões de objetivos e da fase são os primeiros produtores automáticos de descoberta; outros produtores precisam declarar semântica e contexto.
-11. Uma política de replay exato pode reutilizar uma ação coletiva validada quando o vetor sensorial coincide no contexto consultado. Em caso de conflito entre ações igualmente próximas, o cérebro neural permanece como fallback. O replay não modifica pesos nem topologia.
+11. Uma política de replay exato pode reutilizar uma ação coletiva validada quando o vetor sensorial coincide no contexto consultado. Se houver ações conflitantes dentro do limite de distância configurado, o cérebro neural permanece como fallback. O replay não modifica pesos nem topologia.
 12. O resolvedor padrão combina fase, revisão e assinatura dos estados dos objetivos antes da ação; o mesmo contexto pré-ação é usado ao registrar a consequência. Contextos mais específicos podem ser fornecidos por callback.
 13. A pontuação +2 é aplicada quando o episódio reporta uma descoberta já validada e ela é a primeira ocorrência contextual. Duplicatas recebem 0. A atribuição de recompensa retroativa para candidatos validados depois do encerramento do episódio permanece pendente.
 
