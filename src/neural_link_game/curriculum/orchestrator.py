@@ -188,6 +188,7 @@ class CurriculumTrainingOrchestrator:
                     target_phase_id=phase.phase_id,
                     generation=member.generation,
                     objective_statuses=member.episode.objectives.statuses,
+                    source_member_ids=member.parent_ids,
                 )
 
     def run(
