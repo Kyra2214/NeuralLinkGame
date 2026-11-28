@@ -407,7 +407,10 @@ class PhaseValidator:
             if condition_type == "proximity":
                 target_id = condition.get("target_entity_id")
                 radius = condition.get("radius")
-                if not isinstance(target_id, str) or target_id not in by_id:
+                if (
+                    not isinstance(target_id, str)
+                    or (target_id != "$agent" and target_id not in by_id)
+                ):
                     issues.append(PhaseValidationIssue(
                         "rule.target",
                         IssueSeverity.ERROR,
