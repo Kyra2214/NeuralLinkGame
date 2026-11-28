@@ -5,7 +5,7 @@ from math import atan2, cos, hypot, radians, sin
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
-from neural_link_game.domain.interactions import DoorState, PatrolPath, TeleporterLink
+from neural_link_game.domain.interactions import DoorState, Health, PatrolPath, TeleporterLink, TrapState
 from neural_link_game.domain.zones import CircularZone
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.scenario_components import (
@@ -280,7 +280,80 @@ class ScenarioSystem:
                         for action in rule.actions:
                             action.execute(world, entity)
                         rule.triggered = True
+        self._process_traps(world, delta_seconds)
         self._process_teleporters(world)
+
+    @staticmethod
+    def _process_traps(world: World, delta_seconds: float) -> None:
+        traps = [
+            entity for entity in world.entities
+            if entity.enabled and entity.components.try_get(TrapState) is not None
+        ]
+        agents = [
+            entity for entity in world.entities
+            if entity.enabled and entity.entity_type == "individual"
+        ]
+        for trap_entity in traps:
+            trap = trap_entity.components.get(TrapState)
+            zone = trap_entity.components.try_get(CircularZone)
+            if zone is None:
+                continue
+            zone_radius = zone.radius * max(
+                abs(trap_entity.transform.scale.x),
+                abs(trap_entity.transform.scale.y),
+            )
+            for agent in agents:
+                collider = agent.components.try_get(CircleCollider)
+                agent_radius = collider.world_radius(agent.transform) if collider is not None else 0.0
+                offset = agent.transform.position - trap_entity.transform.position
+                distance = hypot(offset.x, offset.y)
+                touching = distance <= zone_radius + agent_radius
+                in_proximity = distance <= max(zone_radius, trap.trigger_range) + agent_radius
+
+                if trap.trigger_mode == "contact":
+                    eligible = touching
+                elif trap.trigger_mode == "proximity":
+                    eligible = in_proximity
+                else:
+                    eligible = touching
+                    if eligible:
+                        trap.elapsed_seconds += delta_seconds
+
+                if not eligible:
+                    if trap.trigger_mode != "timed":
+                        trap.armed = True
+                    continue
+                if not trap.armed:
+                    continue
+                if trap.trigger_mode == "timed" and trap.elapsed_seconds < trap.delay_seconds:
+                    continue
+
+                health = agent.components.try_get(Health)
+                remaining = health.current if health is not None else None
+                defeated = health.apply_damage(trap.damage) if health is not None else trap.damage > 0
+                remaining = health.current if health is not None else remaining
+                trap.armed = False
+                world.emit_event(
+                    "trap.triggered",
+                    {
+                        "entity_id": trap_entity.entity_id,
+                        "agent_id": agent.entity_id,
+                        "trigger_mode": trap.trigger_mode,
+                        "damage": trap.damage,
+                        "health_remaining": remaining,
+                    },
+                )
+                if defeated:
+                    world.emit_event(
+                        "entity.died",
+                        {
+                            "entity_id": agent.entity_id,
+                            "cause": "trap",
+                            "trap_id": trap_entity.entity_id,
+                        },
+                    )
+                if trap.trigger_mode == "timed":
+                    trap.elapsed_seconds = 0.0
 
     @staticmethod
     def _process_teleporters(world: World) -> None:
