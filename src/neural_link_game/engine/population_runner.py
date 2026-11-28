@@ -29,6 +29,11 @@ class PopulationRunner:
             results = tuple(self._step_member(member) for member in active)
         return tuple(sorted(results, key=lambda item: item["member_id"]))
 
+    def reset(self) -> None:
+        for member in self.population.members:
+            member.episode.reset()
+            member.episode_recorded = False
+
     def run_batch(
         self,
         *,
@@ -73,6 +78,20 @@ class PopulationRunner:
             observation = episode.observe()
             action = member.brain.decide(observation)
             episode.step(action)
+            if episode.status != "running" and not member.episode_recorded:
+                result = episode.result()
+                member.history.append(
+                    {
+                        "status": result.status,
+                        "reason": result.reason,
+                        "final_tick": result.final_tick,
+                        "score": result.score,
+                        "metrics": result.metrics,
+                        "brain_id": member.brain_id,
+                        "generation": member.generation,
+                    }
+                )
+                member.episode_recorded = True
         return {
             "member_id": member.member_id,
             "status": episode.status,
