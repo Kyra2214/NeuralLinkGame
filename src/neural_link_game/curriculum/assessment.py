@@ -276,6 +276,21 @@ class PhaseReintroductionScheduler:
             ))
         return tuple(selected)
 
+    def restore_state(self, data: dict[str, Any]) -> None:
+        if not isinstance(data, dict):
+            raise TypeError("Estado do reintroduction scheduler deve ser um objeto.")
+        last_selected = data.get("last_selected", {})
+        if not isinstance(last_selected, dict):
+            raise ValueError("last_selected deve ser um objeto.")
+        restored: dict[str, int] = {}
+        for phase_id, generation in last_selected.items():
+            if phase_id not in self.phase_archive:
+                continue
+            if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+                raise ValueError("Geração de reintrodução inválida.")
+            restored[phase_id] = generation
+        self._last_selected = restored
+
     def phase_for(self, selection: ReintroductionSelection):
         try:
             return self.phase_archive[selection.phase_id]
