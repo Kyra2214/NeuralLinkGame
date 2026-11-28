@@ -126,7 +126,7 @@ def create_sbom(root: Path, output: Path) -> dict:
         })
 
     for index, requirement in enumerate(build_system.get("requires", [])):
-        name = re.split(r"[\\s<>=!~;\\[]", requirement, maxsplit=1)[0].strip()
+        name = _requirement_name(requirement)
         if not name:
             continue
         spdx_id = f"SPDXRef-BuildDependency{index}"
