@@ -191,7 +191,7 @@ class PhaseValidator:
                 ))
             for property_name, label in required_references:
                 target_id = entity.properties.get(property_name)
-                if not isinstance(target_id, str) or target_id not in by_id:
+                if not isinstance(target_id, str) or (target_id != "$agent" and target_id not in by_id):
                     issues.append(
                         PhaseValidationIssue(
                             "reference.enemy_target",
@@ -502,6 +502,31 @@ class PhaseValidator:
                             f"Ação {action_index}: entidade referenciada inexistente.",
                             entity.entity_id,
                         ))
+                elif action_type in {"pickup", "drop_carried"}:
+                    pass
+                elif action_type in {"push", "neutralize"}:
+                    target_id = action.get("target_entity_id")
+                    if not isinstance(target_id, str) or target_id not in by_id:
+                        issues.append(PhaseValidationIssue(
+                            "rule.interaction_reference",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: alvo de interação inexistente.",
+                            entity.entity_id,
+                        ))
+                    if action_type == "push":
+                        impulse = action.get("impulse", 1.0)
+                        if (
+                            isinstance(impulse, bool)
+                            or not isinstance(impulse, (int, float))
+                            or not isfinite(impulse)
+                            or impulse < 0
+                        ):
+                            issues.append(PhaseValidationIssue(
+                                "rule.push_impulse",
+                                IssueSeverity.ERROR,
+                                f"Ação {action_index}: impulse deve ser finito e não negativo.",
+                                entity.entity_id,
+                            ))
                 else:
                     issues.append(PhaseValidationIssue(
                         "rule.action_type",
