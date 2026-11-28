@@ -93,3 +93,8 @@ O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento
 ## 11. Física inicial
 
 A física é um sistema do motor, não parte do corpo visual. `PhysicsBody` contém propriedades dinâmicas; `CircleCollider` e `RectangleCollider` definem geometria independente. `PhysicsSystem` recebe o mundo e o delta fixo, integra corpos e emite eventos. Zonas circulares emitem eventos de perigo e objetivo. Limitações e cenários reservados estão em `docs/PHYSICS.md` e ADR-003.
+
+
+## 12. Fases e persistência do editor
+
+O modelo `PhaseDocument` define camadas e entidades com IDs estáveis, Transform e propriedades. O schema JSON versionado está em `docs/PHASE_FORMAT.md`; `FilePhaseRepository` salva atomicamente em `phases/<phase_id>.json`. `PhaseEditorModel` concentra operações de edição e undo/redo, mantendo a UI separada do domínio.
