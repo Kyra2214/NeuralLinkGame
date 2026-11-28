@@ -5,6 +5,8 @@
 `examples/reference_maps.py` fornece dois mapas:
 - `reference-simple-route`: percurso introdutório com início, chegada e obstáculos.
 - `reference-alternative-route`: percurso com barreira girada e zona de perigo.
+- `reference-exploration-return`: coleta um item distante e exige retornar ao ponto inicial.
+- `reference-compound-interaction`: combina chave/porta, neutralização de guarda, transporte de caixa e chegada.
 
 A fase conhece a posição da chegada para avaliar o objetivo. A observação entregue ao controlador contém somente estado próprio normalizado (posição e velocidade), sem coordenadas da chegada ou rota.
 
@@ -28,3 +30,8 @@ O controlador aleatório usa uma semente própria e reproduzível. Ele é uma re
 ## Testes
 
 Os mapas e comandos foram escritos, mas não executados nesta etapa. A validação de execução e comparação de resultados permanece reservada para a etapa final do roadmap.
+
+
+## Desafios compostos da Fase 17
+
+`examples/reference_maps.py` também fornece `create_exploration_return_phase()` e `create_compound_interaction_phase()`. Esses mapas são referências declarativas para explorar retorno e combinação de interações. Eles foram adicionados ao código, mas não executados; a validade operacional e o equilíbrio permanecem reservados para a etapa final de validação.
