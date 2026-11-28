@@ -51,6 +51,8 @@ class TkPhaseEditor:
         self._pan_last: tuple[int, int] | None = None
         self._path_start: Vector2 | None = None
         self._path_entity_type = "path"
+        self._route_entity_id: str | None = None
+        self._route_points: list[Vector2] = []
         self.selected_cell: tuple[int, int] | None = None
 
         self.root = tk.Tk()
@@ -159,7 +161,8 @@ class TkPhaseEditor:
         self.properties_text = tk.Text(right, width=30, height=18, wrap="word")
         self.properties_text.pack(fill="both", expand=True, pady=4)
         ttk.Button(right, text="Aplicar propriedades", command=self._apply_properties).pack(fill="x", pady=4)
-        ttk.Button(right, text="Editar rota de patrulha", command=self._edit_patrol_route).pack(fill="x", pady=2)
+        ttk.Button(right, text="Editar rota (JSON)", command=self._edit_patrol_route).pack(fill="x", pady=2)
+        ttk.Button(right, text="Desenhar rota", command=self._draw_patrol_route).pack(fill="x", pady=2)
 
         self.status_var = tk.StringVar(value="Pronto")
         status = ttk.Label(self.root, textvariable=self.status_var, anchor="w", padding=5)
@@ -173,6 +176,7 @@ class TkPhaseEditor:
         self.canvas.bind("<B1-Motion>", self._on_drag)
         self.canvas.bind("<ButtonRelease-1>", self._on_release)
         self.canvas.bind("<ButtonPress-2>", self._on_pan_start)
+        self.canvas.bind("<ButtonPress-3>", self._finish_route_drawing)
         self.canvas.bind("<B2-Motion>", self._on_pan_drag)
         self.canvas.bind("<MouseWheel>", self._on_mouse_wheel)
         self.canvas.bind("<Button-4>", lambda event: self._zoom_at(event.x, event.y, 1.15))
@@ -188,6 +192,11 @@ class TkPhaseEditor:
 
     def _on_press(self, event) -> None:
         world_point = self.camera.screen_to_world(Vector2(event.x, event.y))
+        if self.mode == "draw_route":
+            self._route_points.append(world_point)
+            self.status_var.set(f"Rota: {len(self._route_points)} ponto(s). Botão direito para finalizar.")
+            self._render()
+            return
         if self.mode in {"draw_path", "draw_wall"}:
             if self._path_start is None:
                 self._path_start = world_point
@@ -324,6 +333,41 @@ class TkPhaseEditor:
         self.status_var.set(
             f"Desenho de {entity_type}: clique no início e depois no fim."
         )
+
+    def _draw_patrol_route(self) -> None:
+        selected = [
+            item for item in self.model.phase.entities
+            if item.entity_id in self.model.selected_ids
+        ]
+        if len(selected) != 1 or selected[0].entity_type not in {"moving_obstacle", "enemy"}:
+            self.messagebox.showinfo(
+                "Desenhar rota", "Selecione um único obstáculo móvel ou inimigo.",
+                parent=self.root,
+            )
+            return
+        self._route_entity_id = selected[0].entity_id
+        self._route_points = []
+        self.mode = "draw_route"
+        self.status_var.set("Clique nos pontos da rota. Botão direito para finalizar.")
+
+    def _finish_route_drawing(self, _event=None) -> None:
+        if self.mode != "draw_route":
+            return
+        try:
+            if self._route_entity_id is None or len(self._route_points) < 2:
+                raise ValueError("A rota precisa de pelo menos dois pontos.")
+            self.model.set_patrol_route(
+                self._route_entity_id,
+                [{"x": point.x, "y": point.y} for point in self._route_points],
+            )
+            self.status_var.set(f"Rota atualizada com {len(self._route_points)} pontos.")
+        except Exception as exc:
+            self.messagebox.showerror("Rota inválida", str(exc), parent=self.root)
+        self._route_entity_id = None
+        self._route_points = []
+        self.mode = "select"
+        self._refresh_properties()
+        self._render()
 
     def _edit_patrol_route(self) -> None:
         selected = [
@@ -683,6 +727,36 @@ class TkPhaseEditor:
         except Exception as exc:
             self.messagebox.showerror("Erro ao salvar fase", str(exc), parent=self.root)
 
+    def _render_route_overlays(self) -> None:
+        canvas = self.canvas
+        for entity in self.model.phase.entities:
+            route = entity.properties.get("route", [])
+            if entity.entity_type not in {"moving_obstacle", "enemy"} or len(route) < 2:
+                continue
+            points = [
+                self.camera.world_to_screen(Vector2(float(item["x"]), float(item["y"])))
+                for item in route
+            ]
+            coordinates = [value for point in points for value in (point.x, point.y)]
+            color = "#f0c674" if entity.entity_id in self.model.selected_ids else "#718096"
+            canvas.create_line(*coordinates, fill=color, width=2, dash=(5, 3))
+            for index, point in enumerate(points):
+                radius = 4 if entity.entity_id in self.model.selected_ids else 3
+                canvas.create_oval(
+                    point.x-radius, point.y-radius, point.x+radius, point.y+radius,
+                    fill=color, outline="",
+                )
+        if self.mode == "draw_route" and self._route_points:
+            points = [
+                self.camera.world_to_screen(point) for point in self._route_points
+            ]
+            coordinates = [value for point in points for value in (point.x, point.y)]
+            if len(coordinates) >= 4:
+                canvas.create_line(*coordinates, fill="#7bdff2", width=2, dash=(4, 2))
+            for point in points:
+                canvas.create_oval(point.x-4, point.y-4, point.x+4, point.y+4,
+                                   fill="#7bdff2", outline="")
+
     def _refresh_hierarchy(self) -> None:
         self.hierarchy_list.delete(0, "end")
         self.hierarchy_list.selection_clear(0, "end")
@@ -738,3 +812,4 @@ class TkPhaseEditor:
                 preview_delta=self._preview_delta,
                 selected_cell=self.selected_cell,
             )
+            self._render_route_overlays()
