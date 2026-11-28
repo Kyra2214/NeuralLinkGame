@@ -94,7 +94,7 @@ Cada alteração de validação acrescenta uma linha no histórico. Refutar ou d
 - `search()` permite inspeção e filtros por fase, revisão, contexto e status, retornando evidências e histórico de validação.
 - `export_json()` gera um documento versionado.
 - `import_json()` importa de forma idempotente, sem duplicar IDs de registros ou evidências.
-- A memória episódica oferece busca por indivíduo, geração ou fase e exportação/importação JSON.
+- A memória episódica oferece busca por indivíduo, geração ou fase e exportação/importação JSON. `EpisodeRunner.query_episodic_memory()` disponibiliza o histórico persistido do próprio indivíduo quando o repositório está conectado.
 
 ## Limites desta versão
 
