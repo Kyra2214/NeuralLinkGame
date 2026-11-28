@@ -143,7 +143,7 @@ class EpisodeRunner:
         )
         self.world.finish_step()
         self.score_tracker.consume(self.world.recent_events, self.world)
-        if self.discovery_classifier is not None and self.objectives.phase_state != "won":
+        if self.discovery_classifier is not None and decision_context_id and self.objectives.phase_state != "won":
             for event in self.world.recent_events:
                 if (
                     event.name == "objective.completed"
@@ -177,7 +177,7 @@ class EpisodeRunner:
             self.status = "success"
             self.reason = "objectives_completed"
             self.score_tracker.mark_completed()
-            if self.discovery_classifier is not None:
+            if self.discovery_classifier is not None and decision_context_id:
                 self.report_discovery(
                     f"phase-solution:{self.phase.phase_id}:{self.phase.revision}",
                     context_id=decision_context_id,
