@@ -52,6 +52,19 @@ class ModularIndividual(WorldEntity):
         sensors = self.get_component(SensorSuite)
         return sensors.observe(world, self.entity_id)
 
+    def attach_brain(self, brain: BrainPort) -> None:
+        sensors = self.get_component(SensorSuite)
+        if brain.input_size != sensors.input_size:
+            raise ValueError(
+                f"Cérebro espera {brain.input_size} entradas, mas os sensores fornecem {sensors.input_size}."
+            )
+        if brain.output_size != 2:
+            raise ValueError("O indivíduo circular inicial exige duas saídas direcionais.")
+        self.brain = brain
+
+    def detach_brain(self) -> None:
+        self.brain = None
+
     def decide(self, world: WorldPort) -> tuple[float, ...]:
         if self.brain is None:
             raise RuntimeError("Este indivíduo ainda não possui um cérebro conectado.")
