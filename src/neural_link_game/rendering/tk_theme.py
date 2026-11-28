@@ -62,6 +62,61 @@ def apply_tk_theme(root, ttk):
         foreground=[("disabled", COLORS["muted"])],
     )
     style.configure(
+        "TRadiobutton",
+        background=COLORS["panel"],
+        foreground=COLORS["text"],
+    )
+    style.map(
+        "TRadiobutton",
+        background=[("active", COLORS["panel"])],
+        foreground=[("disabled", COLORS["muted"])],
+    )
+    style.configure(
+        "TNotebook",
+        background=COLORS["ink"],
+        borderwidth=0,
+    )
+    style.configure(
+        "TNotebook.Tab",
+        background=COLORS["grid"],
+        foreground=COLORS["text"],
+        padding=(10, 6),
+    )
+    style.map(
+        "TNotebook.Tab",
+        background=[("selected", COLORS["neural"]), ("active", COLORS["signal"])],
+        foreground=[("disabled", COLORS["muted"])],
+    )
+    style.configure(
+        "TLabelframe",
+        background=COLORS["panel"],
+        bordercolor=COLORS["grid"],
+    )
+    style.configure(
+        "TLabelframe.Label",
+        background=COLORS["panel"],
+        foreground=COLORS["neural"],
+    )
+    style.configure(
+        "TScale",
+        background=COLORS["panel"],
+        troughcolor=COLORS["ink"],
+    )
+    style.configure(
+        "TProgressbar",
+        background=COLORS["signal"],
+        troughcolor=COLORS["ink"],
+        bordercolor=COLORS["grid"],
+    )
+    style.configure(
+        "TScrollbar",
+        background=COLORS["grid"],
+        troughcolor=COLORS["ink"],
+        arrowcolor=COLORS["text"],
+        bordercolor=COLORS["panel"],
+    )
+    style.configure("TSeparator", background=COLORS["grid"])
+    style.configure(
         "TEntry",
         fieldbackground=COLORS["ink"],
         foreground=COLORS["text"],
