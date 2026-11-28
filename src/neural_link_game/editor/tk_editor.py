@@ -111,6 +111,7 @@ class TkPhaseEditor:
         ttk.Button(toolbar, text="Salvar prefab", command=self._save_prefab).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Inserir prefab", command=self._insert_prefab).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Sensores do agente", command=self._edit_agent_sensors).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Testar fase", command=self._test_phase).pack(side="left", padx=2)
 
         left = ttk.Frame(self.root, padding=6)
         left.grid(row=1, column=0, sticky="ns")
@@ -338,6 +339,85 @@ class TkPhaseEditor:
         self.status_var.set(
             f"Desenho de {entity_type}: clique no início e depois no fim."
         )
+
+    def _test_phase(self) -> None:
+        try:
+            from neural_link_game.domain.individual import ModularIndividual
+            from neural_link_game.engine.application import WorldApplication
+            from neural_link_game.engine.objectives import ObjectiveSystem
+            from neural_link_game.engine.phase_loader import PhaseLoader
+            from neural_link_game.engine.physics import PhysicsSystem, WorldBounds
+            from neural_link_game.engine.scenario import ScenarioSystem
+
+            phase = deepcopy(self.model.phase)
+            loaded = PhaseLoader().load(phase, spawn_individual=True)
+            if loaded.agent_entity_id is None:
+                raise ValueError("A fase precisa de um ponto inicial.")
+            agent = loaded.world.get_entity(loaded.agent_entity_id)
+            if not isinstance(agent, ModularIndividual):
+                raise TypeError("O agente de teste não foi criado corretamente.")
+            objectives = ObjectiveSystem(loaded.objective_graph, loaded.agent_entity_id)
+            pressed: set[str] = set()
+            paused = {"value": False}
+
+            def key_down(event) -> None:
+                if event.keysym in {"Left", "Right", "Up", "Down"}:
+                    pressed.add(event.keysym)
+
+            def key_up(event) -> None:
+                pressed.discard(event.keysym)
+
+            def update(_world, delta_seconds: float) -> None:
+                x = float("Right" in pressed) - float("Left" in pressed)
+                y = float("Down" in pressed) - float("Up" in pressed)
+                agent.act((x, y), delta_seconds)
+
+            def overlay(canvas) -> None:
+                state = objectives.inspect()
+                lines = [
+                    f"Fase: {state['phase_state']} | Tempo: {state['elapsed_seconds']:.1f}s",
+                    "Setas: mover | Espaço: pausar/continuar | R: reiniciar | .: passo único",
+                ]
+                for objective_id, item in state["objectives"].items():
+                    lines.append(f"{objective_id}: {item['status']}")
+                lines.append("Entidades:")
+                for entity in loaded.world.entities[:8]:
+                    position = entity.transform.position
+                    lines.append(
+                        f"{entity.entity_type} {entity.entity_id[:8]} "
+                        f"({position.x:.1f}, {position.y:.1f})"
+                    )
+                canvas.create_text(10, 10, anchor="nw", text="\n".join(lines), fill="#f2f2f2")
+
+            application = WorldApplication(
+                loaded.world,
+                title=f"Teste de fase | {phase.name}",
+                camera_position=Vector2(phase.world_width / 2, phase.world_height / 2),
+                update=update,
+                physics=PhysicsSystem(WorldBounds(0, 0, phase.world_width, phase.world_height)),
+                scenario_system=ScenarioSystem(),
+                objective_system=objectives,
+                overlay=overlay,
+                parent=self.root,
+            )
+
+            def toggle_pause(_event=None) -> None:
+                paused["value"] = not paused["value"]
+                application.pause() if paused["value"] else application.resume()
+
+            def reset_playtest(_event=None) -> None:
+                application.reset()
+                paused["value"] = False
+                application.resume()
+
+            application.bind_key("<KeyPress>", key_down)
+            application.bind_key("<KeyRelease>", key_up)
+            application.bind_key("<space>", toggle_pause)
+            application.bind_key("<r>", reset_playtest)
+            application.bind_key("<period>", lambda _event: application.step_once())
+            application.run()
+        except Exception as exc:
+            self.messagebox.showerror("Falha no teste da fase", str(exc), parent=self.root)
 
     def _edit_agent_sensors(self) -> None:
         current = self.model.phase.metadata.get(
