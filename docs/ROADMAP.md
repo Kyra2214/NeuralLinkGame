@@ -35,12 +35,12 @@ Transformar a ideia em especificações que orientem a implementação sem fecha
 - [x] Definir o editor visual de fases como parte central do produto.
 - [x] Definir a separação entre indivíduo neural e entidades do cenário.
 - [x] Definir o princípio de corpo modular e cérebro independente.
-- [ ] Especificar os tipos de usuário e os principais fluxos de uso.
-- [ ] Definir o que é uma fase, um episódio, uma tentativa, uma geração e um experimento.
-- [ ] Definir critérios de aceite para cada sistema principal.
-- [ ] Definir quais dados precisam ser persistidos.
-- [ ] Definir estratégia de versionamento de fases e formatos de dados.
-- [ ] Definir o processo de documentação de decisões técnicas.
+- [x] Especificar os tipos de usuário e os principais fluxos de uso.
+- [x] Definir o que é uma fase, um episódio, uma tentativa, uma geração e um experimento.
+- [x] Definir critérios de aceite para cada sistema principal.
+- [x] Definir quais dados precisam ser persistidos.
+- [x] Definir estratégia de versionamento de fases e formatos de dados.
+- [x] Definir o processo de documentação de decisões técnicas.
 
 **Entrega:** especificação funcional e técnica inicial aprovada.
 
@@ -613,4 +613,4 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 11. Curriculum, generalização e desafios avançados.
 12. Laboratório, robustez, novos corpos e distribuição.
 
-**Estado atual:** as decisões conceituais registradas como concluídas na Fase 0 são documentação da ideia. As fases de implementação permanecem pendentes até que o código e os resultados existam.
+**Estado atual:** Fase 0 concluída como especificação documental em 2026-11-28. Nenhuma funcionalidade executável foi implementada ainda; as fases de implementação permanecem pendentes até que o código integrado e as evidências correspondentes existam.
