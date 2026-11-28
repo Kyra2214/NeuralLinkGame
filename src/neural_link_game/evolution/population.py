@@ -1,6 +1,7 @@
 """Modelos e fábrica da população inicial de indivíduos neurais."""
 
 from dataclasses import dataclass, field
+import re
 from typing import Any
 
 from neural_link_game.core.config import SimulationConfig
@@ -122,8 +123,8 @@ class PopulationFactory:
         if isinstance(seed, bool) or not isinstance(seed, int):
             raise ValueError("seed deve ser inteiro.")
         identifier = population_id or f"population-{seed}"
-        if not identifier.strip():
-            raise ValueError("population_id não pode ser vazio.")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", identifier):
+            raise ValueError("population_id deve conter 1 a 40 caracteres alfanuméricos, '_' ou '-'.")
         config = simulation_config or SimulationConfig(seed=seed)
         members: list[PopulationMember] = []
         resolved_brain_config = brain_config
@@ -155,7 +156,11 @@ class PopulationFactory:
             if resolved_brain_config.output_size != 2:
                 raise ValueError("A população inicial de círculos exige duas saídas.")
             brain = NeuralNetwork(resolved_brain_config, seed=seed + index)
-            episode.attach_brain(brain, brain_id=brain_id)
+            episode.attach_brain(
+                brain,
+                brain_id=brain_id,
+                generation=generation,
+            )
             members.append(
                 PopulationMember(
                     member_id=member_id,
