@@ -11,6 +11,7 @@ from neural_link_game.domain.brain import NeuralNetwork
 class MutationConfig:
     parameter_probability: float = 0.05
     gaussian_sigma: float = 0.1
+    ensure_at_least_one: bool = True
 
     def validate(self) -> None:
         if (
@@ -20,6 +21,8 @@ class MutationConfig:
             raise ValueError("parameter_probability deve estar entre 0 e 1.")
         if not isfinite(self.gaussian_sigma) or self.gaussian_sigma <= 0:
             raise ValueError("gaussian_sigma deve ser positivo e finito.")
+        if not isinstance(self.ensure_at_least_one, bool):
+            raise ValueError("ensure_at_least_one deve ser booleano.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +57,15 @@ class ParameterMutation:
             if rng.random() < self.config.parameter_probability:
                 parameters[index] = value + rng.gauss(0.0, self.config.gaussian_sigma)
                 mutated += 1
+        if (
+            mutated == 0
+            and parameters
+            and self.config.ensure_at_least_one
+            and self.config.parameter_probability > 0
+        ):
+            index = rng.randrange(len(parameters))
+            parameters[index] += rng.gauss(0.0, self.config.gaussian_sigma)
+            mutated = 1
         child.load_flat_parameters(parameters)
         return MutationResult(
             network=child,
