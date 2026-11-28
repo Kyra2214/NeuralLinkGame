@@ -2,15 +2,13 @@
 
 from typing import Any
 
-from neural_link_game.domain.scenario_components import (
+from neural_link_game.domain.scenario_components import RuleSetComponent, ScenarioRule, ScenarioState
+from neural_link_game.engine.scenario import (
     ActivateEntityAction,
     EmitScenarioEventAction,
     EventCondition,
     OpenDoorAction,
     ProximityCondition,
-    RuleSetComponent,
-    ScenarioRule,
-    ScenarioState,
     SetScenarioStateAction,
 )
 
