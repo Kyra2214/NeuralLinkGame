@@ -42,17 +42,22 @@ class ProjectBackup:
         directories: tuple[str, ...] = _DEFAULT_DIRECTORIES,
     ) -> Path:
         output = Path(destination).expanduser().resolve()
+        if self.root == output or self.root in output.parents:
+            raise ValueError("Backup deve ficar fora da pasta do projeto.")
         if output.exists():
             raise FileExistsError(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         entries: dict[str, dict[str, object]] = {}
         files: list[tuple[str, Path]] = []
         for directory in directories:
+            candidate = self.root / directory
+            if candidate.is_symlink():
+                raise ValueError(f"Backup não aceita diretórios simbólicos: {candidate}")
             base = self._safe_source(directory)
             if not base.exists():
                 continue
             for source in sorted(base.rglob("*")):
-                if source.is_symlink():
+                if source.is_symlink() or any(parent.is_symlink() for parent in source.parents):
                     raise ValueError(f"Backup não aceita links simbólicos: {source}")
                 if source.is_file():
                     relative = source.relative_to(self.root).as_posix()
