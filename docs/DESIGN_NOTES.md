@@ -136,3 +136,8 @@ A primeira física usa passo fixo e integração semi-implícita, corpos físico
 ## Formato de fase
 
 O schema JSON inicial e o repositório atômico foram definidos em ADR-004 e documentados em `docs/PHASE_FORMAT.md`. O modelo de edição é independente da UI e mantém histórico de undo/redo por snapshots.
+
+
+## Catálogo de elementos e carregamento
+
+O catálogo declarativo e a validação foram movidos para o domínio para impedir dependência da engine em relação ao editor. ADR-005 define que a UI consulta o catálogo e `PhaseLoader` converte fases validadas em entidades/componentes do mundo. Comportamentos ativos de entidades continuam nas fases seguintes.
