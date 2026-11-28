@@ -12,13 +12,14 @@
 - Fase 17: implementados saúde/inventário, armadilhas contact/proximity/timed, teletransportadores perigosos com cooldown/rearmamento, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra pickup/drop/push/neutralize, portas condicionais por chave e transporte com soltura automática.
 - Fase 17: adicionados `create_exploration_return_phase()` e `create_compound_interaction_phase()` em `examples/reference_maps.py`. O segundo combina chave/porta, neutralização, transporte e chegada. Esses cenários ainda não foram executados. Pendente validação combinada das habilidades antigas em fases compostas.
 - Fase 18: editor ampliado com hierarquia, alinhamento/distribuição, desenho de caminhos/parede, rotas de patrulha visuais, edição e preview de sensores/regras, playtest em janela filha com pause/reset/step/inspeção, biblioteca de miniaturas/metadata, organização, import/export, prefabs e templates. A compatibilidade de schemas está preparada por registry, sem migrações concretas para versões ainda inexistentes. Nenhuma UI foi executada.
-- Fases 19 a 23 ainda não iniciadas.
+- Fase 19: laboratório conectado ao EvolutionCoordinator; registra metadata/configuração, parâmetros, código/conhecimento, métricas individuais, trajetórias, eventos de descoberta, observações, ativações neurais, snapshots de pesos, deltas entre gerações e snapshots de memória coletiva. Criados painel Tk, séries históricas, comparação, export JSON/CSV e replay por seed/revisão/fingerprint da fase. Ainda sem execução.
+- Fases 20 a 23 ainda não iniciadas.
 - Nenhum teste, build ou validação foi executado durante a implementação. Todos permanecem reservados para a etapa final.
 - Percentual global não calculado.
 
 ## Último submódulo publicado
 
-Documentação nova/atualizada: `docs/ADVANCED_CHALLENGES.md`, `docs/EDITOR.md`.
+Documentação nova/atualizada: `docs/ADVANCED_CHALLENGES.md`, `docs/EDITOR.md`, `docs/OBSERVABILITY.md`.
 
 Arquivos principais alterados na Fase 17:
 - `domain/interactions.py`: saúde, inventário, CarrySlot/Carryable/Pushable, armadilhas e teletransportadores.
@@ -28,11 +29,13 @@ Arquivos principais alterados na Fase 17:
 - `engine/phase_loader.py`, `engine/scenario_rules.py`, `engine/objectives.py`: criação e integração dos novos elementos/regras/objetivos.
 - `domain/elements.py` e `domain/phase_validation.py`: catálogo e validação das novas propriedades/ações.
 - `editor/model.py`, `editor/tk_editor.py`, `editor/library.py`, `editor/library_ui.py`, `rendering/window.py`, `engine/application.py`, `domain/sensors.py`, `engine/phase_loader.py`.
-- `docs/ADVANCED_CHALLENGES.md`, `docs/EDITOR.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, `README.md`.
+- `lab/repository.py`, `lab/replay.py`, `lab/dashboard.py`, `lab/metadata.py`, `lab/tk_dashboard.py`, `lab/__main__.py`.
+- `engine/recording.py`, `engine/episode.py`, `evolution/coordinator.py`, `memory/collective_memory.py`, `domain/brain.py`.
+- `docs/ADVANCED_CHALLENGES.md`, `docs/EDITOR.md`, `docs/OBSERVABILITY.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, `README.md`.
 
 ## Próxima ação
 
-Fases 17 e 18 possuem implementação-base escrita, com itens de integração/validação ainda parciais. Continuar pela Fase 19 (laboratório/observabilidade), sem executar testes/builds/validações antes de implementar 100% do roadmap.
+Fases 17 e 18 possuem implementação-base escrita, com itens de integração/validação ainda parciais. Continuar pela Fase 20 (novos corpos e sensores), sem executar testes/builds/validações antes de implementar 100% do roadmap.
 
 ## Regras permanentes
 
