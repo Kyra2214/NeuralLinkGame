@@ -1,0 +1,98 @@
+import hashlib
+import json
+import zipfile
+
+import pytest
+
+from neural_link_game.distribution import (
+    BUNDLE_KIND,
+    BUNDLE_MANIFEST,
+    PortableBundleError,
+    PortableBundleManager,
+)
+from neural_link_game.examples.reference_maps import create_simple_route_phase
+from neural_link_game.lab.repository import ExperimentRepository
+from neural_link_game.persistence.phase_repository import FilePhaseRepository
+
+
+def test_portable_bundle_round_trip_preserves_phase(tmp_path):
+    source = tmp_path / "source"
+    target = tmp_path / "target"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    bundle = tmp_path / "project.nlgbundle"
+
+    manager = PortableBundleManager()
+    manager.export_project(source, bundle)
+    written = manager.import_bundle(bundle, target)
+
+    assert len(written) == 1
+    restored = FilePhaseRepository(target).load("reference-simple-route")
+    assert restored.name == "Percurso de referência"
+
+
+def test_portable_bundle_can_include_experiment_manifest(tmp_path):
+    source = tmp_path / "source"
+    target = tmp_path / "target"
+    ExperimentRepository(source).create_experiment(
+        "experiment-01", name="Baseline", metadata={"seed": 7}
+    )
+    bundle = tmp_path / "experiment.nlgbundle"
+
+    manager = PortableBundleManager()
+    manager.export_project(source, bundle, experiment_ids=("experiment-01",))
+    written = manager.import_bundle(bundle, target)
+
+    assert any(path.name == "manifest.json" for path in written)
+    manifest = json.loads(
+        (target / "experiments" / "experiment-01" / "manifest.json").read_text()
+    )
+    assert manifest["experiment_id"] == "experiment-01"
+
+
+def test_portable_bundle_rejects_existing_files_without_overwrite(tmp_path):
+    source = tmp_path / "source"
+    target = tmp_path / "target"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    FilePhaseRepository(target).save(create_simple_route_phase())
+    bundle = tmp_path / "project.nlgbundle"
+
+    manager = PortableBundleManager()
+    manager.export_project(source, bundle)
+    with pytest.raises(FileExistsError):
+        manager.import_bundle(bundle, target)
+
+
+def test_portable_bundle_rejects_path_traversal(tmp_path):
+    manifest = {
+        "kind": BUNDLE_KIND,
+        "schema_version": 1,
+        "entries": [{
+            "path": "../escape.json",
+            "size": 1,
+            "sha256": hashlib.sha256(b"x").hexdigest(),
+        }],
+    }
+    bundle = tmp_path / "unsafe.nlgbundle"
+    with zipfile.ZipFile(bundle, "w") as archive:
+        archive.writestr(BUNDLE_MANIFEST, json.dumps(manifest))
+        archive.writestr("../escape.json", b"x")
+
+    with pytest.raises(PortableBundleError):
+        PortableBundleManager().import_bundle(bundle, tmp_path / "target")
+
+
+def test_portable_bundle_rejects_checksum_mismatch(tmp_path):
+    source = tmp_path / "source"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    bundle = tmp_path / "project.nlgbundle"
+    PortableBundleManager().export_project(source, bundle)
+
+    tampered = tmp_path / "tampered.nlgbundle"
+    with zipfile.ZipFile(bundle, "r") as original:
+        manifest = original.read(BUNDLE_MANIFEST)
+        with zipfile.ZipFile(tampered, "w") as changed:
+            changed.writestr(BUNDLE_MANIFEST, manifest)
+            changed.writestr("phases/reference-simple-route.json", b"{}")
+
+    with pytest.raises(PortableBundleError, match="Checksum"):
+        PortableBundleManager().import_bundle(tampered, tmp_path / "target")
