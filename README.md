@@ -34,16 +34,18 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [x] Diretriz de desenvolvimento autoral estabelecida.
 - [x] Princípio de indivíduo modular documentado.
 - [x] Editor visual de fases definido como parte central da visão.
-- [ ] Arquitetura técnica detalhada aprovada.
+- [x] Especificação funcional e técnica inicial registrada em `docs/FOUNDATION_SPEC.md`.
+- [ ] Arquitetura técnica executável implementada.
 - [ ] Primeiro ambiente de jogo implementado.
 - [ ] Primeiro agente neural implementado.
 - [ ] Primeira população e ciclo de gerações implementados.
 - [ ] Editor visual implementado.
 
-**Situação:** fase de concepção e documentação. Nenhum motor de jogo, editor ou cérebro neural foi implementado ainda.
+**Situação:** especificação inicial concluída; implementação ainda não iniciada. Nenhum motor de jogo, editor ou cérebro neural foi implementado ainda.
 
 ## Documentação
 
+- [Especificação funcional e técnica](docs/FOUNDATION_SPEC.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Notas de arquitetura e decisões](docs/DESIGN_NOTES.md)
