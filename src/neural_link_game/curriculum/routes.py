@@ -1,7 +1,7 @@
 """Variações determinísticas de corredores por reposicionamento de obstáculos."""
 
-from dataclasses import dataclass
-from math import hypot
+from dataclasses import dataclass, field
+from math import hypot, isfinite
 import random
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
@@ -13,7 +13,7 @@ from neural_link_game.curriculum.variants import PhaseVariation, PhaseVariationG
 class AlternativeRouteGenerator:
     """Abre um corredor alternativo deslocando obstáculos móveis de rota."""
 
-    variation_generator: PhaseVariationGenerator = PhaseVariationGenerator()
+    variation_generator: PhaseVariationGenerator = field(default_factory=PhaseVariationGenerator)
     default_clearance: float = 1.5
 
     def generate(
@@ -25,10 +25,15 @@ class AlternativeRouteGenerator:
         side: int = 1,
         clearance: float | None = None,
     ) -> PhaseVariation:
-        if side not in (-1, 1):
+        if isinstance(side, bool) or side not in (-1, 1):
             raise ValueError("side deve ser -1 ou 1.")
         distance = self.default_clearance if clearance is None else clearance
-        if isinstance(distance, bool) or not isinstance(distance, (int, float)) or distance <= 0:
+        if (
+            isinstance(distance, bool)
+            or not isinstance(distance, (int, float))
+            or not isfinite(distance)
+            or distance <= 0
+        ):
             raise ValueError("clearance deve ser positivo.")
         variation = self.variation_generator.generate(
             phase,
