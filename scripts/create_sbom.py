@@ -19,7 +19,6 @@ import platform
 from pathlib import Path
 import sqlite3
 import sys
-import sysconfig
 import tempfile
 import tomllib
 from uuid import NAMESPACE_URL, uuid5
@@ -131,11 +130,6 @@ def _platform_inventory_packages() -> tuple[list[dict], list[dict], dict]:
         "tcl_version": tcl_version,
         "tk_version": tk_version,
         "native_libraries": dict(sorted(native_libraries.items())),
-        "sysconfig": {
-            key: str(sysconfig.get_config_var(key))
-            for key in ("SOABI", "LIBDIR", "LDLIBRARY")
-            if sysconfig.get_config_var(key)
-        },
     }
 
     packages: list[dict] = [
@@ -337,6 +331,11 @@ def _platform_inventory_packages() -> tuple[list[dict], list[dict], dict]:
                 " Inclui informações detectáveis do SO, Python, SQLite, Tcl/Tk e bibliotecas "
                 "nativas encontradas pelo sistema; licenças desconhecidas permanecem NOASSERTION."
                 if include_platform else ""
+            )
+            + (
+                " Detalhes detectados: "
+                + json.dumps(platform_inventory, ensure_ascii=False, sort_keys=True)
+                if platform_inventory is not None else ""
             )
         ),
     }
