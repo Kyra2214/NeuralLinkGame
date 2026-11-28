@@ -143,3 +143,8 @@ O episódio integra percepção, inferência neural, ação, eventos e consequê
 ## População
 
 `PopulationFactory` cria indivíduos com mundos e cérebros isolados, IDs e seeds determinísticas. `PopulationRunner` avança episódios em lockstep, em lote headless ou com pool de threads opcional. `PopulationViewer` apresenta todos os indivíduos em painéis e permite selecionar um deles. Detalhes em `docs/POPULATION.md`.
+
+
+## 20. População e execução
+
+A população contém membros com mundos e cérebros independentes, seeds controladas, identidade/linhagem/histórico e estados de execução separados. O runner suporta lockstep, lote headless e pool de threads limitado. O visualizador usa painéis individuais e permite seleção por clique. Ver `docs/POPULATION.md`.
