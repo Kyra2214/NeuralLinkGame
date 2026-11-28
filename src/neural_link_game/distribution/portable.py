@@ -18,7 +18,6 @@ from typing import Any
 import zipfile
 
 from neural_link_game import __version__
-from neural_link_game.editor.library import PhasePackageManager
 
 
 BUNDLE_MANIFEST = "neural_link_game_bundle.json"
@@ -49,9 +48,10 @@ class PortableBundleManager:
         root = Path(project_root).expanduser().resolve()
         selected: list[tuple[str, Path]] = []
 
+        include_all = phase_ids is None and experiment_ids is None
         phase_root = root / "phases"
         if phase_root.exists():
-            wanted = set(phase_ids) if phase_ids is not None else None
+            wanted = None if include_all else set(phase_ids or ())
             for source in sorted(phase_root.glob("*.json")):
                 phase_id = source.stem
                 if wanted is not None and phase_id not in wanted:
@@ -68,7 +68,7 @@ class PortableBundleManager:
 
         experiment_root = root / "experiments"
         if experiment_root.exists():
-            wanted_experiments = set(experiment_ids) if experiment_ids is not None else None
+            wanted_experiments = None if include_all else set(experiment_ids or ())
             for directory in sorted(experiment_root.iterdir()):
                 if not directory.is_dir():
                     continue
@@ -314,7 +314,9 @@ class PortableBundleManager:
                 if not validation.is_valid:
                     details = "; ".join(item.message for item in validation.errors)
                     raise PortableBundleError(f"Fase inválida no pacote {name}: {details}")
-            elif parts[-1] == "manifest.json" and len(parts) == 3:
+            elif parts[0] == "experiments":
+                experiment_files.setdefault(parts[1], set()).add("/".join(parts[2:]))
+                if parts[-1] == "manifest.json" and len(parts) == 3:
                 try:
                     manifest = json.loads(data.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -348,6 +350,13 @@ class PortableBundleManager:
                 for value in generation_ids
             ):
                 raise PortableBundleError(f"Lista de gerações inválida: {experiment_id}")
+            available = experiment_files.get(experiment_id, set())
+            missing = [f"generations/{value:06d}.json" for value in generation_ids
+                       if f"generations/{value:06d}.json" not in available]
+            if missing:
+                raise PortableBundleError(
+                    f"Experimento {experiment_id} referencia gerações ausentes: {', '.join(missing)}"
+                )
 
     @staticmethod
     def _destination(root: Path, archive_name: str) -> Path:
