@@ -42,3 +42,12 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - `docs/FOUNDATION_SPEC.md`
 - `CHANGELOG.md`
 - `RESUME_SESSION.md` (este arquivo)
+
+## Progresso após fundação Python
+
+- Fase 0: especificação documental concluída.
+- Fase 1: estrutura e contratos escritos; validação final pendente. Pacotes criados: core, domain, engine, rendering, editor, neural, evolution e persistence.
+- Arquivos de código: pyproject.toml, .gitignore, src/neural_link_game/**.
+- Documentação: FOUNDATION_SPEC.md, ARCHITECTURE.md, DEPENDENCIES.md, ADR-001.
+- Último checkpoint de código/documentação: 77308a3275cc8b02e9f7f0bed6a8abf5592ff2f4.
+- Próximo módulo executável: Fase 2, Game Engine 2D mínimo. Não executar testes/compilações antes da fase final.
