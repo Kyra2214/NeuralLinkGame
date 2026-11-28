@@ -2,8 +2,8 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último commit documentado:** `1ed973595ab34a30df9d4be9b92ce0733d398909` (`docs: record embedded application icon`).
-**Sequência recente:** correções de metadados e testes; retenção configurável da memória de replay; análise estatística pareada; SBOM do ambiente de release; suporte à seleção explícita de arquivos externos; refinamento do tema ttk; aplicação do ícone PNG embutido às janelas Tk; atualização da documentação. A branch `main` permanece autorizada.
+**Último commit verificado:** `10ff74aa8f535024fde396915b7c6ec77e403716` (`fix: import replay policy for research variant validation`).
+**Sequência recente:** correções de metadados e testes; retenção configurável da memória de replay; análise estatística pareada; SBOM do ambiente de release; suporte à seleção explícita de arquivos externos; verificação de binários; teto operacional amostrado de memória; refinamento do tema ttk e ícone PNG embutido nas janelas Tk. A branch `main` permanece autorizada.
 
 ## Estado real do roadmap
 
@@ -20,7 +20,7 @@
 
 ## Últimos submódulos publicados
 
-- Último commit verificado nesta atualização: `1ed973595ab34a30df9d4be9b92ce0733d398909` (`docs: record embedded application icon`). Os commits imediatamente anteriores registram a aplicação do ícone nas janelas, atualização da documentação visual, correção de bloco de teste duplicado e persistência dos parâmetros de retenção.
+- Último commit verificado nesta atualização: `10ff74aa8f535024fde396915b7c6ec77e403716`. A sequência inclui a validação das configurações de replay nas variantes de pesquisa, o teto operacional de memória por tick, o verificador binário, a retenção não destrutiva e a análise estatística pareada.
 - Fase 23: distribuição, inicialização, CLI, exemplos, galeria/validação, pacote portátil, backup/migração, identidade visual ampliada, documentação, SBOM SPDX com inventário opcional do ambiente Python e manifesto de release que exige wheel/sdist/SBOM.
 - Arquivos centrais adicionados/modificados:
   - `src/neural_link_game/persistence/binary_integrity.py`
@@ -39,9 +39,9 @@
 ## Próxima ação
 
 Continuar a Fase 23 na ordem do roadmap:
-1. Revisar o inventário de dependências e a cobertura do SBOM para ambientes de release.
-2. Continuar as pendências de robustez da Fase 21, em especial avaliar a necessidade de migrações adicionais com fixtures reais e documentar a limitação da quota rígida de RAM.
-3. Concluir o inventário de bibliotecas nativas por plataforma e revisar a cobertura do SBOM.
+1. Continuar as pendências de robustez da Fase 21, especialmente estudar quota rígida de memória por plataforma e migrações adicionais justificadas por fixtures legadas.
+2. Completar inventário de bibliotecas nativas por plataforma e cobertura de licenças/SBOM.
+3. Avançar as pendências de consolidação/esquecimento auditável da Fase 22, especialização causal e transferência efetiva somente com protocolo/fixtures apropriados.
 4. Concluir as pendências de implementação das Fases 20 a 23, sem antecipar testes/builds/benchmarks.
 5. Atualizar roadmap, changelog e retomada após cada submódulo.
 6. Após a construção integral, executar a validação final e então as duas auditorias em partes separadas.
