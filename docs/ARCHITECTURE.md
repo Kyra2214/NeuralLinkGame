@@ -75,3 +75,6 @@ JSON é o formato portátil de fases e configurações. SQLite permanece a opç�
 ## 8. Limitações atuais
 
 Ainda não existem mundo executável, loop, entidades concretas, componentes, física, editor, cérebro, população ou armazenamento em disco. Os contratos e utilitários desta fundação não devem ser confundidos com essas funcionalidades.
+
+
+A configuração central inicial é `ProjectConfig`, composta por `SimulationConfig`. A política de dependências e o registro de licenças estão em `docs/DEPENDENCIES.md`.
