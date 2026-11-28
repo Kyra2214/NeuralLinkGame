@@ -1,0 +1,83 @@
+"""Contratos entre os subsistemas do NeuralLinkGame.
+
+Os protocolos evitam que editor, motor, indivíduo, cenário e cérebro
+dependam das implementações concretas uns dos outros.
+"""
+
+from typing import Any, Protocol, runtime_checkable
+
+from neural_link_game.core.coordinates import Transform2D, Vector2
+
+
+EntityId = str
+EventPayload = dict[str, Any]
+
+
+@runtime_checkable
+class Component(Protocol):
+    """Componente anexável a uma entidade."""
+
+    def on_attach(self, entity_id: EntityId) -> None: ...
+
+    def on_detach(self) -> None: ...
+
+
+@runtime_checkable
+class ObservationSource(Protocol):
+    """Origem de observações permitidas para um indivíduo."""
+
+    def observe(self, observer_id: EntityId) -> tuple[float, ...]: ...
+
+
+@runtime_checkable
+class ActionReceiver(Protocol):
+    """Interface de ações exposta pelo indivíduo ao cérebro."""
+
+    def apply_action(self, action: tuple[float, ...], delta_seconds: float) -> None: ...
+
+
+@runtime_checkable
+class ScenarioBehavior(Protocol):
+    """Comportamento de entidade do cenário, separado do cérebro neural."""
+
+    def update(self, delta_seconds: float, world: "WorldPort") -> None: ...
+
+
+@runtime_checkable
+class WorldPort(Protocol):
+    """Superfície mínima do mundo oferecida aos subsistemas."""
+
+    def get_transform(self, entity_id: EntityId) -> Transform2D: ...
+
+    def set_transform(self, entity_id: EntityId, transform: Transform2D) -> None: ...
+
+    def emit_event(self, event_name: str, payload: EventPayload) -> None: ...
+
+
+@runtime_checkable
+class LevelEditorPort(Protocol):
+    """Contrato pelo qual o editor solicita operações ao domínio da fase."""
+
+    def create_entity(self, entity_type: str, position: Vector2) -> EntityId: ...
+
+    def move_entity(self, entity_id: EntityId, position: Vector2) -> None: ...
+
+    def rotate_entity(self, entity_id: EntityId, radians: float) -> None: ...
+
+    def remove_entity(self, entity_id: EntityId) -> None: ...
+
+
+@runtime_checkable
+class BrainPort(Protocol):
+    """Contrato cérebro-indivíduo: observações entram, ações saem."""
+
+    def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]: ...
+
+
+@runtime_checkable
+class PhaseRepository(Protocol):
+    """Persistência de documentos de fase versionados."""
+
+    def load(self, phase_id: str) -> dict[str, Any]: ...
+
+    def save(self, phase_id: str, document: dict[str, Any]) -> None: ...
