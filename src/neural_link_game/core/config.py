@@ -25,3 +25,18 @@ class SimulationConfig:
             raise ConfigurationError("fixed_delta_seconds deve ser maior que zero.")
         if self.max_steps_per_episode <= 0:
             raise ConfigurationError("max_steps_per_episode deve ser maior que zero.")
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectConfig:
+    """Configuração central da aplicação, composta por configurações de domínio."""
+
+    schema_version: int = 1
+    simulation: SimulationConfig = SimulationConfig()
+    log_level: str = "INFO"
+
+    def __post_init__(self) -> None:
+        if self.schema_version != 1:
+            raise ConfigurationError("Versão de configuração não suportada.")
+        if self.log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+            raise ConfigurationError("log_level inválido.")
