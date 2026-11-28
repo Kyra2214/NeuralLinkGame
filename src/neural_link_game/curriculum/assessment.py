@@ -67,13 +67,13 @@ class RetentionTracker:
             if current is None or evidence.generation > current.generation:
                 latest[key] = evidence
         completed_keys = {
-            (item.member_id, item.skill_id, item.source_phase_id, item.demonstrated_generation)
+            (item.skill_id, item.source_phase_id, item.demonstrated_generation)
             for item in self.observations
         }
         due = []
         for evidence in latest.values():
             due_generation = evidence.generation + self.interval_generations
-            key = (evidence.member_id, evidence.skill_id, evidence.phase_id, evidence.generation)
+            key = (evidence.skill_id, evidence.phase_id, evidence.generation)
             if due_generation <= generation and key not in completed_keys:
                 due.append(RetentionDue(
                     member_id=evidence.member_id,
