@@ -327,22 +327,24 @@ Implementar o mecanismo neural do projeto sem delegar o cérebro a uma bibliotec
 ### Objetivo
 Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experiência.
 
-- [ ] Implementar ciclo observar, decidir, agir e receber consequência.
-- [ ] Conectar observações dos sensores às entradas neurais.
-- [ ] Conectar saídas neurais às ações do indivíduo.
-- [ ] Implementar episódio individual.
-- [ ] Registrar estado inicial e final.
-- [ ] Registrar ações, observações, colisões e resultados.
-- [ ] Implementar recompensa e pontuação inicial definidas.
-- [ ] Distinguir descoberta nova, reutilização, erro e morte.
-- [ ] Separar pontuação de descoberta das métricas de conclusão e eficiência.
-- [ ] Medir sucesso, tempo, passos, erros e mortes.
-- [ ] Permitir repetir episódios com a mesma fase e semente.
-- [ ] Comparar o indivíduo antes e depois do aprendizado.
-- [ ] Salvar e carregar o estado do indivíduo.
+- [~] Implementar ciclo observar, decidir, agir e receber consequência.
+- [~] Conectar observações dos sensores às entradas neurais.
+- [~] Conectar saídas neurais às ações do indivíduo.
+- [~] Implementar episódio individual.
+- [~] Registrar estado inicial e final.
+- [~] Registrar ações, observações, colisões e resultados.
+- [~] Implementar recompensa e pontuação inicial definidas.
+- [~] Distinguir descoberta nova, reutilização, erro e morte.
+- [~] Separar pontuação de descoberta das métricas de conclusão e eficiência.
+- [~] Medir sucesso, tempo, passos, erros e mortes.
+- [~] Permitir repetir episódios com a mesma fase e semente.
+- [~] Comparar o indivíduo antes e depois do aprendizado.
+- [~] Salvar e carregar o estado do indivíduo.
 - [ ] Criar visualização de uma execução individual.
 
 **Entrega:** um círculo com cérebro próprio aprende e seus resultados podem ser analisados.
+
+**Estado:** ciclo neural, episódios, observações/ações, score tracker, métricas, trace de experiência e captura/restauração do estado individual implementados em código. Eventos de descoberta e erro precisam de produtores/validação do sistema de conhecimento; comparação pré/pós está disponível como estrutura, mas falta integrá-la ao fluxo de laboratório. Visualização individual permanece pendente. Nenhum teste ou build executado.
 
 ## Fase 13: população e execução paralela
 
