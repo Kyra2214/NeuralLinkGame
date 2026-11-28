@@ -460,11 +460,11 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - [~] Implementar enigmas compostos com ObjectiveGraph, grupos e dependências.
 - [~] Implementar neutralização de inimigos por regras de cenário.
 - [~] Implementar transporte de objetos com soltura automática ao atingir destino.
-- [ ] Criar cenários de referência com objetivos distantes que exigem exploração e retorno.
+- [~] Criar cenários de referência com objetivos distantes que exigem exploração e retorno.
 - [~] Criar desafios com múltiplas etapas e dependências por grafo de objetivos.
 - [ ] Verificar que habilidades antigas continuam funcionando em fases combinadas na validação final.
 
-**Estado:** adicionados estados de saúde e inventário persistíveis, armadilhas com três modos de acionamento, teletransportadores seguros/perigosos, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra para pegar/soltar/empurrar/neutralizar e portas condicionais por chave. O grafo de objetivos já suporta sequências e transporte; a nova integração foi escrita, mas permanece sem testes/builds. Cenários de exploração/retorno e validação combinada de habilidades antigas continuam pendentes.
+**Estado:** adicionados estados de saúde e inventário persistíveis, armadilhas com três modos de acionamento, teletransportadores seguros/perigosos, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra para pegar/soltar/empurrar/neutralizar e portas condicionais por chave. O grafo de objetivos já suporta sequências e transporte; a nova integração foi escrita, mas permanece sem testes/builds. Foram adicionados mapas de referência para exploração/retorno e enigma composto (chave/porta, guarda, caixa e saída). A execução desses mapas e a validação combinada de habilidades antigas continuam pendentes.
 
 **Entrega:** biblioteca de desafios que exige navegação, exploração, interação e planejamento.
 
