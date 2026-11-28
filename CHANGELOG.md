@@ -16,6 +16,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: EpisodeRunner expõe consulta ao histórico episódico do próprio indivíduo e consulta à memória coletiva validada do contexto atual.
 - Fase 15: reiniciar um episódio preserva os conectores de memória e o callback de persistência, sem perder a integração após o reset.
 - Fase 15: o ID único do episódio agora também faz parte dos metadados do registro serializado, conectando evidências coletivas ao episódio de origem.
+- Fase 15: eventos explícitos de descoberta/erro não podem mais alterar pontuação ou memória após o episódio ser finalizado.
 - Fase 15: documentada a limitação de recompensas para validações tardias; o score de episódios encerrados ainda não é reescrito retroativamente.
 - Fase 15: conclusão bem-sucedida de uma fase passa a gerar automaticamente a primeira descoberta contextual validada, preservada mesmo se o score global do indivíduo for negativo.
 - ADR-008 documenta as escolhas da primeira política evolutiva.
