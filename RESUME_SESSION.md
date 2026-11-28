@@ -1,57 +1,99 @@
 # NeuralLinkGame: retomada de sessão
 
 **Atualizado em:** 2026-11-28  
-**Branch autorizada:** `main`
+**Branch autorizada:** `main`  
+**Último checkpoint publicado:** `28afef4cfd65be0d91801d11e37d9e584b96b62b`
 
 ## Estado real
 
 - Repositório: `Kyra2214/NeuralLinkGame`.
-- Último checkpoint publicado desta sequência: `46c2e519578a47e09625f184c40e2b27d36a9e1d`.
-- Roadmap oficial: 24 fases, `docs/ROADMAP.md`.
-- Fase atual: **13, população e execução paralela**; próxima fase: 14, avaliação, seleção e evolução.
-- Fases 10 a 13 têm implementação-base em andamento; fases anteriores ainda aguardam integração/validação final.
-- Percentual global confiável não calculado. [~] significa implementação escrita com integração/validação pendente.
-- Testes/builds/validações reservados ao final. Nenhum foi executado.
+- Roadmap oficial: `docs/ROADMAP.md`, fases 0 a 23.
+- Fase 0: especificação documental concluída.
+- Fases 1 a 13: implementação-base escrita em diferentes graus; integração e validação final ainda pendentes conforme o roadmap.
+- Fase 14: implementação-base do ciclo evolutivo escrita e conectada; faltam política ativa de preservação de diversidade, integração/validação final e evidências experimentais.
+- Fase 15: memória episódica e coletiva implementadas em base funcional; faltam produtores semânticos automáticos, integração do conhecimento recuperado à decisão neural e consolidação da validação.
+- Fases 16 a 23: ainda não iniciadas.
+- Percentual global: não calculado. Não há base honesta para declarar percentual sem inventariar e validar todos os critérios.
+- Nenhum teste, build ou bateria de validação foi executado nesta sequência. Tudo permanece reservado para depois de 100% da implementação.
 
-## Fase 10/11
-- SensorSuite padrão do círculo: 26 valores.
-- MLP feedforward autoral, camadas 16/12, duas saídas, inicialização Xavier, serialização, inspeção e repositório de cérebros.
-- Integração inicial cérebro-indivíduo-episódio.
+## Fase 14: evolução
 
-## Fase 12
-- ScoreTracker +2 descoberta nova, 0 conhecida, -1 erro semântico explícito, -1 morte.
-- Colisões não geram penalidade automaticamente.
-- ExperienceBuffer registra observação, ação, recompensa, próxima observação e terminal.
-- EpisodeRunner executa cérebro, registra eventos e snapshots inicial/final.
-- Hooks explícitos de descoberta/erro; validação/deduplicação contextual depende da Fase 15.
-- IndividualSnapshot/FileIndividualRepository e FileBrainRepository compõem persistência; EpisodeComparison compara resultados.
-- NeuralEpisodeViewer e CLI para execução individual.
-- Pendências: descoberta contextual, comparação integrada ao laboratório e validação final.
+Implementado:
+- `evolution/evaluation.py`: ranking por score e métricas secundárias separadas; conclusão, sobrevivência, mortes, erros, passos e novidade genética.
+- `evolution/selection.py`: seleção de progenitores e marcação de eliminados sem apagar indivíduos ou descobertas.
+- `evolution/mutation.py`: mutação gaussiana determinística dos parâmetros.
+- `evolution/breeding.py`: próxima geração, seleção ponderada e elitismo configurável.
+- `evolution/stagnation.py`: estagnação com restauração da geração exata.
+- `evolution/genealogy.py`: grafo de linhagem e restauração.
+- `evolution/reporting.py`: relatórios e tendências entre gerações.
+- `evolution/coordinator.py`: ciclo de execução, avaliação, seleção, reprodução, histórico, genealogia e checkpoints.
+- `persistence/generation_checkpoint_repository.py`: salvamento atômico, validação de IDs/topologias e preservação de checkpoints existentes.
+- Checkpoints carregam também política de seleção, mutação e estagnação.
+- ADR-008 registra score primário, métricas de desempate, elitismo desligado por padrão e cruzamento desativado.
 
-## Fase 13
-- PopulationFactory cria dez indivíduos por padrão, com mundos e cérebros independentes.
-- IDs estáveis, brain_id, geração, progenitores, histórico e flag de eliminação.
-- Mesma fase/revisão/configuração de simulação; seeds neurais distintas e determinísticas.
-- PopulationRunner oferece lockstep, batch headless e execução em threads.
-- Pool reutilizado, padrão máximo quatro workers e nunca acima do tamanho da população; limite por episódio e limite opcional de passos globais.
-- PopulationViewer apresenta todos os indivíduos em grade, permite selecionar um painel e exibe status/métricas.
-- Estados separados: ativo, concluído, falha, morto, timeout e eliminado.
-- CLI: `python -m neural_link_game.rendering.population_cli --project-dir . --phase-id ID_DA_FASE --population-size 10 --seed 0`.
-- Pendências: persistência/checkpoint da população; eliminação efetiva será controlada pelo sistema de seleção da Fase 14; validação final de UI/threads.
+Pendências Fase 14:
+- Criar política ativa de preservação de diversidade; atualmente a diversidade é medida e a novidade genética entra como desempate.
+- Integrar e validar o ciclo completo somente na etapa final.
+- Fazer experimentos comparativos para decidir parâmetros e eventual cruzamento.
 
-## Arquivos principais
-- `src/neural_link_game/evolution/population.py`
-- `src/neural_link_game/engine/population_runner.py`
-- `src/neural_link_game/rendering/population_viewer.py`
-- `src/neural_link_game/rendering/population_cli.py`
+## Fase 15: memória individual e coletiva
+
+Implementado:
+- `persistence/experience_repository.py`: memória episódica SQLite, com transições, métricas, eventos, snapshots e intercâmbio JSON.
+- `memory/collective_memory.py`: descobertas contextualizadas, evidências, deduplicação por fase/revisão/contexto, estados candidate/validated/refuted/disputed, confiança, histórico de validação, busca e intercâmbio JSON.
+- `EpisodeRunner.report_discovery()`: delega novidade à memória coletiva quando conectada e despacha imediatamente eventos explícitos para pontuação e gravação.
+- `EpisodeRunner.query_collective_memory()` e `CollectiveMemory.query_for_agent()`: consultam somente fatos validados no mesmo contexto.
+- `EvolutionCoordinator`: pode conectar a memória coletiva aos episódios e persistir episódios completos após cada lote de geração.
+- Documentação: `docs/MEMORY.md`.
+
+Pendências Fase 15:
+- Ligar regras concretas do mundo à produção de descobertas semânticas; não se deve inferir descoberta válida de qualquer movimento/colisão.
+- Definir e aplicar validação semântica reproduzível para cada família de descoberta.
+- Integrar o consumo das descobertas recuperadas ao ciclo de decisão do agente/cérebro, sem vazar contexto ou aplicar fatos de outros mapas.
+- Integração/validação final.
+
+## Arquivos modificados nesta sequência
+
+- `src/neural_link_game/evolution/stagnation.py`
+- `src/neural_link_game/evolution/coordinator.py`
+- `src/neural_link_game/persistence/generation_checkpoint_repository.py`
+- `src/neural_link_game/memory/collective_memory.py` (novo)
+- `src/neural_link_game/persistence/experience_repository.py` (novo)
 - `src/neural_link_game/engine/episode.py`
-- `src/neural_link_game/engine/phase_loader.py`
+- `docs/ROADMAP.md`
+- `docs/MEMORY.md` (novo)
+- `docs/ARCHITECTURE.md`
 - `docs/POPULATION.md`
+- `docs/DESIGN_NOTES.md`
+- `docs/decisions/ADR-008-evolution-v1.md` (novo)
+- `README.md`
+- `CHANGELOG.md`
+- `RESUME_SESSION.md`
 
-## Próximo submódulo
-Fase 14: construir avaliação objetiva com métricas separadas, ranking por pontuação e seleção sem apagar descobertas independentes do destino dos indivíduos.
+## Commits recentes
 
-## Restrições
-- Não executar testes, builds ou baterias de validação até 100% da implementação do roadmap.
-- Não declarar validação sem evidência.
-- Preservar branch `main`; sem force push ou sobrescrita de alterações existentes.
+- `0e3ea22`: restauração exata da geração de estagnação.
+- `ad1bf89`: metadados completos do ciclo no checkpoint.
+- `22fc9dc`: integridade e proteção de checkpoints.
+- `b8c07ea`: memória coletiva contextual.
+- `bd9e8ec`: memória episódica individual.
+- `49589e8`, `50d8ae0`: integração de descoberta e memória com episódios/coordenador.
+- `bab622f`: restauração de configurações evolutivas.
+- `41ff04b`: progresso das Fases 14 e 15 no roadmap.
+- `658ff94`, `3126069`, `58383a0`: documentação de memória, arquitetura e população.
+- `51ff558`, `e5eaaa1`: README e changelog.
+- `5bab1cf`, `654ab66`, `5effc5a`: consulta contextual validada pelos episódios.
+- `0aaddd3`: histórico de validação e evidência conflitante.
+- `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
+
+## Próximo submódulo obrigatório
+
+Continuar na Fase 15: integrar a consulta de memória validada ao fluxo de decisão do agente, mantendo a separação entre fatos coletivos e parâmetros neurais. Em seguida, ligar produtores semânticos de descoberta às entidades/regras do mundo. Não iniciar Fase 16 antes de concluir os requisitos executáveis da Fase 15.
+
+## Restrições permanentes
+
+- Não executar testes, builds ou validações até 100% da implementação do roadmap.
+- Não declarar integração ou comportamento validado sem evidência.
+- Não gerar ZIP; o GitHub é o checkpoint.
+- Trabalhar somente na branch `main`, sem force push e sem sobrescrever trabalho existente.
+- Após cada submódulo, atualizar roadmap, changelog e retomada, publicar commit e continuar.
