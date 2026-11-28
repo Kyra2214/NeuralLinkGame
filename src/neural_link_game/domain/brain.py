@@ -44,6 +44,14 @@ class NetworkTrace:
     activations: tuple[tuple[float, ...], ...]
     outputs: tuple[float, ...]
 
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "inputs": list(self.inputs),
+            "pre_activations": [list(layer) for layer in self.pre_activations],
+            "activations": [list(layer) for layer in self.activations],
+            "outputs": list(self.outputs),
+        }
+
 
 class NeuralNetwork(BrainPort):
     SCHEMA_VERSION = 1
