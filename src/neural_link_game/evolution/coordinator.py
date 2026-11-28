@@ -97,10 +97,15 @@ class EvolutionCoordinator:
             if member is not None:
                 for history_item in member.history:
                     if history_item.get("episode_id") == episode_id:
-                        history_item["score"] = int(history_item.get("score", 0)) + amount
-                        history_item.setdefault("late_rewards", []).append(
-                            {"record_id": record_id, "delta": amount, "tick": tick}
-                        )
+                        late_rewards = history_item.setdefault("late_rewards", [])
+                        if not any(
+                            isinstance(item, dict) and item.get("record_id") == record_id
+                            for item in late_rewards
+                        ):
+                            history_item["score"] = int(history_item.get("score", 0)) + amount
+                            late_rewards.append(
+                                {"record_id": record_id, "delta": amount, "tick": tick}
+                            )
                         applied = True
                         break
                 if member.episode.episode_id == episode_id:
