@@ -71,7 +71,7 @@ class TkPhaseEditor:
         toolbar = ttk.Frame(self.root, padding=6)
         toolbar.grid(row=0, column=0, columnspan=3, sticky="ew")
         ttk.Button(toolbar, text="Selecionar", command=self._select_mode).pack(side="left", padx=2)
-        self.entity_type_var = tk.StringVar(value="circle")
+        self.entity_type_var = tk.StringVar(value="start")
         ttk.Combobox(
             toolbar,
             textvariable=self.entity_type_var,
