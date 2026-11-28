@@ -84,6 +84,20 @@ phase.metadata.setdefault("curriculum", {})["skills"] = [
 
 `SkillLedger` registra, por indivíduo, fase, revisão, geração e episódio, quais objetivos exigidos foram efetivamente concluídos. Uma habilidade só é marcada como demonstrada quando todos os IDs declarados aparecem com estado `completed`; score, sobrevivência ou conclusão genérica da fase não são usados como substitutos. Evidências negativas/incompletas também ficam registradas, permitindo comparar tentativas posteriores. O ledger é serializado nos metadados da população e acompanha os checkpoints.
 
+## Retenção e reintrodução de fases
+
+`RetentionTracker` agenda uma nova avaliação após um intervalo configurável de gerações, usando somente habilidades que já possuem demonstração explícita. `PhaseReintroductionScheduler` recebe um arquivo de fases-fonte e seleciona deterministicamente, por seed, até o limite configurado de fases vencidas por geração. O `CurriculumTrainingOrchestrator` pode receber esse scheduler; quando há uma avaliação vencida, a fase arquivada é reapresentada antes de pedir uma nova variação ao provedor. A fase é copiada antes de receber os metadados de avaliação.
+
+Na reintrodução, os objetivos que compõem cada habilidade são verificados novamente. O resultado é registrado por indivíduo, habilidade, fase-fonte e geração original, com o intervalo transcorrido. A taxa de retenção considera apenas avaliações efetivamente realizadas. Para habilitar o fluxo, forneça `reintroduction_scheduler=PhaseReintroductionScheduler(phase_archive={...})` e mantenha as definições de habilidades na metadata da fase arquivada.
+
+## Transferência entre fases
+
+Uma fase-alvo pode declarar `phase.metadata["curriculum"]["transfer_from_phase_id"]` e repetir as definições explícitas de habilidades/objetivos relevantes. O orquestrador compara a conclusão dos objetivos na fase-alvo com evidência anterior da mesma habilidade na fase-fonte, aceitando também os IDs dos progenitores diretos do indivíduo. `TransferTracker` mantém tentativas elegíveis e taxa de transferência; uma execução sem evidência na origem não é contada como transferência positiva.
+
+## Detecção de dependência de mapas decorados
+
+`OverfittingDetector` compara taxas de sucesso de coortes explicitamente rotuladas como `training`, `evaluation` e `novel`. O orquestrador registra os resultados por episódio e classifica mapas com metadata `novel_evaluation_map` como `novel`; outras fases são `training` por padrão. Para fases do conjunto de avaliação, defina `phase.metadata["curriculum"]["cohort"] = "evaluation"`. O relatório calcula as diferenças treino-avaliação e treino-mapa-inédito e sinaliza dependência excessiva quando alguma diferença positiva ultrapassa o limite configurado. Amostras ausentes são reportadas como `None`, não como zero.
+
 ## Limites atuais
 
 Este primeiro submódulo não cria caminhos alternativos topológicos, não gera mapas completamente inéditos sem fase-fonte e não divide automaticamente conjuntos de treino/avaliação. Também não mede retenção ou transferência. Esses itens permanecem no roadmap e serão implementados nos próximos submódulos.
