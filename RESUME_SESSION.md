@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último commit verificado:** `fb9827ff00be4196182b558679d97e5b43d76df1` (`feat: persist memory and execution budgets in generation checkpoints`).
+**Último commit verificado:** `c631291e9add789d175cd5bba41b14bb1cce3bf5` (`docs: add platform inventory to release SBOM workflow`).
 **Sequência recente:** correções de metadados e testes; retenção configurável da memória de replay; análise estatística pareada; SBOM do ambiente de release; suporte à seleção explícita de arquivos externos; verificação de binários; teto operacional amostrado de memória; refinamento do tema ttk e ícone PNG embutido nas janelas Tk. A branch `main` permanece autorizada.
 
 ## Estado real do roadmap
