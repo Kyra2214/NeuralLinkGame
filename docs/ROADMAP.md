@@ -174,26 +174,28 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 ### Objetivo
 Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
-- [ ] Criar catálogo/paleta de elementos.
-- [ ] Implementar pisos e caminhos.
-- [ ] Implementar paredes.
-- [ ] Implementar obstáculos estáticos.
-- [ ] Implementar obstáculos móveis.
-- [ ] Implementar armadilhas.
-- [ ] Implementar zonas de dano e zonas seguras.
-- [ ] Implementar ponto inicial do indivíduo.
-- [ ] Implementar linha/área de chegada.
-- [ ] Implementar portas abertas e fechadas.
-- [ ] Implementar chaves e itens coletáveis.
-- [ ] Implementar teletransportadores com entrada e destino configuráveis.
-- [ ] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo.
-- [ ] Implementar propriedades específicas por tipo de elemento.
-- [ ] Implementar identificadores e referências entre elementos.
-- [ ] Implementar duplicação de grupos de elementos.
-- [ ] Implementar pré-visualização de cada elemento na paleta.
-- [ ] Validar configurações incompletas ou referências quebradas.
+- [~] Criar catálogo/paleta de elementos.
+- [~] Implementar pisos e caminhos.
+- [~] Implementar paredes.
+- [~] Implementar obstáculos estáticos.
+- [~] Implementar obstáculos móveis.
+- [~] Implementar armadilhas.
+- [~] Implementar zonas de dano e zonas seguras.
+- [~] Implementar ponto inicial do indivíduo.
+- [~] Implementar linha/área de chegada.
+- [~] Implementar portas abertas e fechadas.
+- [~] Implementar chaves e itens coletáveis.
+- [~] Implementar teletransportadores com entrada e destino configuráveis.
+- [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo.
+- [~] Implementar propriedades específicas por tipo de elemento.
+- [~] Implementar identificadores e referências entre elementos.
+- [~] Implementar duplicação de grupos de elementos.
+- [~] Implementar pré-visualização de cada elemento na paleta.
+- [~] Validar configurações incompletas ou referências quebradas.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
+
+**Estado:** catálogo declarativo, previews, validação semântica e conversão de fase para entidades/componentes do mundo implementados. Comportamentos ativos de patrulha, coleta, portas e teletransporte permanecem nas fases seguintes.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
