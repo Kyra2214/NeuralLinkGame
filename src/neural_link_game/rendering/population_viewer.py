@@ -41,6 +41,7 @@ class PopulationViewer:
             raise ValueError("Dimensões do painel e número de colunas inválidos.")
         try:
             import tkinter as tk
+            from tkinter import ttk
         except ImportError as exc:
             raise RuntimeError("Tkinter não está disponível nesta instalação do Python.") from exc
 
@@ -57,6 +58,8 @@ class PopulationViewer:
         self._fixed_delta = population.members[0].episode.config.fixed_delta_seconds
 
         self.root = tk.Tk()
+        from neural_link_game.rendering.tk_theme import COLORS, apply_tk_theme
+        apply_tk_theme(self.root, ttk)
         self.root.title(f"NeuralLinkGame | População {population.population_id}")
         rows = (population.size + columns - 1) // columns
         self.root.geometry(f"{columns * panel_width}x{rows * (panel_height + 30) + 70}")
@@ -64,9 +67,11 @@ class PopulationViewer:
             self.root,
             text="SPACE: pausar/continuar | →: passo único (pausado) | R: reiniciar",
             anchor="w",
+            background=COLORS["panel"],
+            foreground=COLORS["text"],
         )
         toolbar.pack(fill=tk.X, padx=8, pady=6)
-        self.grid = tk.Frame(self.root)
+        self.grid = tk.Frame(self.root, background=COLORS["panel"])
         self.grid.pack(fill=tk.BOTH, expand=True)
 
         self.selected_member_id = population.members[0].member_id
@@ -78,13 +83,15 @@ class PopulationViewer:
                 text=member.member_id,
                 padx=3,
                 pady=3,
+                background=COLORS["panel"],
+                foreground=COLORS["text"],
             )
             panel.grid(row=row, column=column, padx=4, pady=4, sticky="nsew")
             canvas = tk.Canvas(
                 panel,
                 width=panel_width,
                 height=panel_height,
-                background="#171a20",
+                background=COLORS["ink"],
                 highlightthickness=0,
             )
             canvas.pack(fill=tk.BOTH, expand=True)
