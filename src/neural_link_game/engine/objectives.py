@@ -4,6 +4,7 @@ from math import hypot, isfinite
 from typing import Any
 
 from neural_link_game.core.coordinates import Vector2
+from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.interactions import Collectible, DoorState
 from neural_link_game.domain.objectives import (
@@ -266,9 +267,16 @@ class ObjectiveSystem:
         zone = target.components.try_get(CircularZone)
         collider = target.components.try_get(CircleCollider)
         if zone is not None:
-            target_radius = zone.radius
+            target_radius = zone.radius * max(
+                abs(target.transform.scale.x),
+                abs(target.transform.scale.y),
+            )
         elif collider is not None:
             target_radius = collider.world_radius(target.transform)
+        else:
+            visual = target.components.try_get(CircleVisual)
+            if visual is not None:
+                target_radius = visual.world_radius(target.transform)
         offset = target.transform.position - entity.transform.position
         entity_collider = entity.components.try_get(CircleCollider)
         entity_radius = entity_collider.world_radius(entity.transform) if entity_collider else 0.0
