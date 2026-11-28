@@ -1,0 +1,111 @@
+"""Reprodução de uma nova geração por seleção e mutação."""
+
+import random
+from typing import Any
+
+from neural_link_game.evolution.evaluation import PopulationEvaluation
+from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
+from neural_link_game.evolution.population import Population, PopulationFactory
+from neural_link_game.evolution.selection import SelectionPolicy, SelectionOperator
+
+
+class PopulationBreeder:
+    """Cria descendentes por mutação; cruzamento fica desligado nesta versão."""
+
+    def __init__(
+        self,
+        *,
+        selection_policy: SelectionPolicy | None = None,
+        mutation_config: MutationConfig | None = None,
+    ) -> None:
+        self.selection = SelectionOperator(selection_policy)
+        self.mutation = ParameterMutation(mutation_config)
+
+    def breed(
+        self,
+        population: Population,
+        evaluation: PopulationEvaluation,
+        *,
+        seed: int,
+        target_size: int | None = None,
+    ) -> Population:
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed deve ser inteiro.")
+        size = population.size if target_size is None else target_size
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+            raise ValueError("target_size deve ser inteiro positivo.")
+
+        selection_result = self.selection.select(population, evaluation)
+        by_id = {member.member_id: member for member in population.members}
+        parents = [by_id[member_id] for member_id in selection_result.survivor_ids]
+        if not parents:
+            raise RuntimeError("A seleção não deixou progenitores disponíveis.")
+
+        next_generation = population.generation + 1
+        next_population_id = f"g{next_generation}-{population.population_id[:28]}"
+        simulation_config = population.members[0].episode.config
+        phase = population.members[0].episode.phase
+        brain_config = parents[0].brain.config
+        next_population = PopulationFactory().create(
+            phase,
+            population_size=size,
+            seed=seed,
+            population_id=next_population_id,
+            simulation_config=simulation_config,
+            brain_config=brain_config,
+            generation=next_generation,
+        )
+
+        rng = random.Random(seed)
+        elite_count = min(self.selection.policy.elite_count, len(parents), size)
+        for index, child_member in enumerate(next_population.members):
+            if index < elite_count:
+                parent = parents[index]
+                child_brain = parent.brain.clone()
+                mutation_count = 0
+                mutation_seed = None
+                is_elite = True
+            else:
+                weights = list(range(len(parents), 0, -1))
+                parent = rng.choices(parents, weights=weights, k=1)[0]
+                mutation_seed = seed + (next_generation * 100_000) + index
+                mutation_result = self.mutation.mutate(
+                    parent.brain,
+                    seed=mutation_seed,
+                )
+                child_brain = mutation_result.network
+                mutation_count = mutation_result.mutated_parameters
+                is_elite = False
+
+            child_member.parent_ids = (parent.member_id,)
+            child_member.episode.attach_brain(
+                child_brain,
+                brain_id=child_member.brain_id,
+                generation=next_generation,
+            )
+            child_member.history.append(
+                {
+                    "event": "born",
+                    "parent_ids": [parent.member_id],
+                    "generation": next_generation,
+                    "elite": is_elite,
+                    "mutated_parameters": mutation_count,
+                    "mutation_seed": mutation_seed,
+                }
+            )
+
+        next_population.metadata.update(
+            {
+                "parent_population_id": population.population_id,
+                "parent_generation": population.generation,
+                "selection": selection_result.to_dict(),
+                "reproduction_seed": seed,
+                "mutation": {
+                    "parameter_probability": self.mutation.config.parameter_probability,
+                    "gaussian_sigma": self.mutation.config.gaussian_sigma,
+                    "ensure_at_least_one": self.mutation.config.ensure_at_least_one,
+                },
+                "crossover": "disabled",
+            }
+        )
+        return next_population
