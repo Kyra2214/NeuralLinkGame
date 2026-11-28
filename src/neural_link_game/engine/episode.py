@@ -223,17 +223,17 @@ class EpisodeRunner:
         discovery_id: str,
         *,
         is_new: bool | None = None,
-        context_id: str | None = None,
-        metadata: dict[str, Any] | None = None,
+        context_id: str,
+        metadata: dict[str, Any],
     ) -> None:
         """Registra descoberta e pontua após classificação contextual, quando conectada."""
         if not isinstance(discovery_id, str) or not discovery_id.strip():
             raise ValueError("discovery_id não pode ser vazio.")
         if not isinstance(context_id, str) or not context_id.strip():
             raise ValueError("context_id é obrigatório para reportar uma descoberta.")
-        if metadata is not None and not isinstance(metadata, dict):
+        if not isinstance(metadata, dict):
             raise TypeError("metadata deve ser um objeto/dicionário.")
-        details = dict(metadata or {})
+        details = dict(metadata)
         if any(
             key not in details
             or details[key] is None
