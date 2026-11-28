@@ -52,3 +52,12 @@ ExecutionBudget permite limitar passos de população, tempo de parede e quantid
 ## Broad phase de colisões
 
 PhysicsSystem calcula AABBs dos círculos e retângulos e usa sweep-and-prune no eixo X, filtrando sobreposição no eixo Y. Somente pares candidatos seguem para os resolvedores geométricos já existentes. last_candidate_pairs e last_possible_pairs ficam disponíveis para instrumentação. A correção geométrica permanece na narrow phase; medições de desempenho e comparação com o algoritmo anterior ficam reservadas à validação final.
+
+
+## Auditoria lógica da memória coletiva
+
+CollectiveMemoryIntegrityAuditor verifica o schema versionado, integridade SQLite, referências, hashes de contexto/registro e hashes das evidências. JsonIntegrityScanner delega a auditoria lógica quando identifica as tabelas da memória coletiva. Toda a leitura ocorre em modo somente leitura; nenhuma descoberta, evidência, validação ou recompensa é reparada ou descartada automaticamente.
+
+## Hardware
+
+Consultar [Requisitos de hardware](HARDWARE_REQUIREMENTS.md). Os perfis são provisórios e explicitamente não medidos. A validação final deverá preencher os benchmarks antes de qualquer recomendação de produção.

@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último checkpoint publicado:** d84eb91f554d513582dff8ce3bdb9e2be90a27f1
+**Último checkpoint publicado:** 7c1e1d494e56bdfde7da158f2ee5a969783ebfba
 
 ## Estado real
 

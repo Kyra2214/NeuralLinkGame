@@ -4,6 +4,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 21: adicionada auditoria lógica somente leitura da memória coletiva: schema, referências, hashes de contexto, registros e evidências; integrada ao scanner geral.
+- Fase 21: documentados perfis provisórios de hardware e plano de benchmarks sem declarar medições inexistentes.
+- Fase 21: documentado o uso dos checkpoints automáticos de fronteira e retomada após interrupção pelo diário durável.
+
 - Fase 21: broad phase sweep-and-prune por AABB reduz pares enviados à resolução geométrica e expõe contadores de candidatos/pares possíveis.
 - Fase 21: ExecutionBudget limita passos de população, tempo de parede e workers; gerações incompletas não são avaliadas nem reproduzidas.
 

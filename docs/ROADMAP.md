@@ -553,16 +553,16 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 - [~] Otimizar colisões com sweep-and-prune por AABB antes da narrow phase.
 - [~] Adicionar orçamento configurável de passos de população, tempo de parede e workers; benchmark de execução em lote permanece pendente.
 - [~] Implementar limites operacionais de tempo, passos e paralelismo; limite rígido de memória permanece pendente.
-- [ ] Implementar salvamento automático de checkpoints.
-- [ ] Recuperar simulação após encerramento inesperado.
+- [~] Salvamento automático de checkpoints nas fronteiras de cada geração via EvolutionCoordinator + FileGenerationCheckpointRepository.
+- [~] Recuperar simulação após encerramento inesperado a partir do checkpoint íntegro anterior via RunRecoveryJournal.
 - [~] Implementar scanner somente leitura para integridade sintática de JSON de fases, gerações, conhecimento e experimentos.
 - [~] Validar integridade semântica dos arquivos de fase via PhaseValidator.
 - [~] Validar integridade estrutural dos bancos SQLite via PRAGMA integrity_check e foreign_key_check (a integridade lógica do grafo de conhecimento ainda requer verificações específicas).
 - [ ] Implementar migração de formatos de dados.
 - [~] Evitar perda de dados por backup portátil com manifesto, SHA-256 e restauração conservadora.
 - [~] Criar ferramentas de backup e restauração para JSONs das áreas de dados.
-- [ ] Criar logs para falhas e experimentos interrompidos.
-- [ ] Documentar requisitos mínimos de hardware.
+- [~] Registrar eventos de início, conclusão e falha de geração no diário durável de execução.
+- [~] Documentar requisitos provisórios de hardware e plano de benchmarks; medições reais continuam pendentes.
 
 **Estado:** scanner somente leitura para JSON, validação semântica de fases, verificação estrutural SQLite, backup ZIP com manifesto/checksums e restauração sem sobrescrita por padrão foram implementados. O diário de execução marca fronteiras de geração e permite retomar do checkpoint anterior após interrupção. A física usa sweep-and-prune por AABB e a execução aceita limites de passos/tempo/workers; benchmarks e limite de memória continuam pendentes. Testes escritos, ainda não executados. Recuperação automática, logs, migração, validação semântica e cobertura de SQLite/binários continuam pendentes.
 
