@@ -20,11 +20,19 @@ class FakeEpisode:
             get_component=lambda _kind: SimpleNamespace(input_size=2),
         )
         self.seen = None
+        self.codec = None
         self.score_tracker = SimpleNamespace(score=0)
         self.episode_id = member_id
 
+    def attach_cooperative_codec(self, codec):
+        self.codec = codec
+
     def observe(self):
-        return (0.0, 0.0)
+        local = (0.0, 0.0)
+        return (
+            self.codec.encode_observation(local, tick=self.world.tick)
+            if self.codec is not None else local
+        )
 
     def decide(self, observation):
         self.seen = self.bus.read(recipient_id=self.member_id, tick=self.world.tick)
