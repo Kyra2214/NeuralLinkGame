@@ -28,7 +28,7 @@ Implementado:
 - `evolution/genealogy.py`: grafo de linhagem e restauração.
 - `evolution/reporting.py`: relatórios e tendências entre gerações.
 - `evolution/coordinator.py`: ciclo de execução, avaliação, seleção, reprodução, histórico, genealogia e checkpoints.
-- `persistence/generation_checkpoint_repository.py`: salvamento atômico, validação de IDs/topologias e preservação de checkpoints existentes.
+- `persistence/generation_checkpoint_repository.py`: salvamento atômico, validação de IDs/topologias e preservação de checkpoints existentes; checkpoints são gravados antes da geração e na fronteira seguinte.
 - Checkpoints carregam também política de seleção, mutação e estagnação.
 - ADR-008 registra score primário, métricas de desempate, elitismo desligado por padrão e cruzamento desativado.
 
@@ -61,6 +61,7 @@ Pendências Fase 15:
 - `src/neural_link_game/evolution/diversity.py` (novo)
 - `src/neural_link_game/evolution/coordinator.py`
 - `src/neural_link_game/persistence/generation_checkpoint_repository.py`
+- `src/neural_link_game/memory/__init__.py` (novo)
 - `src/neural_link_game/memory/collective_memory.py` (novo)
 - `src/neural_link_game/persistence/experience_repository.py` (novo)
 - `src/neural_link_game/engine/episode.py`
