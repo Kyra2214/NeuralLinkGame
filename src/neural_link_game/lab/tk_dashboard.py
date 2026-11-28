@@ -250,6 +250,7 @@ class TkExperimentDashboard:
         window.title(title)
         window.geometry("820x620")
         text = self.tk.Text(window, wrap="none")
+        apply_text_theme(text)
         text.pack(fill="both", expand=True)
         text.insert("1.0", json.dumps(document, ensure_ascii=False, indent=2))
         text.configure(state="disabled")
