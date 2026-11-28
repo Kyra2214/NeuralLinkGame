@@ -23,7 +23,7 @@ Uma descoberta útil precisa sobreviver ao fim do episódio e à eliminação de
 12. O resolvedor padrão combina fase, revisão e assinatura dos estados dos objetivos antes da ação; o mesmo contexto pré-ação é usado ao registrar a consequência. Contextos mais específicos podem ser fornecidos por callback.
 13. A memória episódica pode reproduzir transições do próprio indivíduo somente quando vierem de episódio bem-sucedido, com recompensa não negativa e contexto pré-ação idêntico. Episódios malsucedidos são preservados, mas não alimentam replay.
 14. A memória coletiva validada tem prioridade; a memória episódica é consultada quando não há registros coletivos naquele contexto.
-15. A pontuação +2 é aplicada quando o episódio reporta uma descoberta já validada e ela é a primeira ocorrência contextual. Duplicatas recebem 0. A atribuição de recompensa retroativa para candidatos validados depois do encerramento do episódio permanece pendente.
+15. A pontuação +2 é aplicada quando o episódio reporta uma descoberta já validada e ela é a primeira ocorrência contextual. Duplicatas recebem 0. A promoção tardia de candidato cria uma reivindicação idempotente atribuída à primeira evidência; o coordenador a aplica antes da avaliação/seleção quando ainda está na geração. Após a seleção, o histórico pode ser ajustado, mas a seleção passada não é refeita.
 
 ## Consequências
 
