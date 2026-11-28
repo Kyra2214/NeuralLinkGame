@@ -1,5 +1,6 @@
 """Orquestra gerações evolutivas através de fases progressivas."""
 
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Callable
 
@@ -9,6 +10,11 @@ from neural_link_game.evolution.coordinator import EvolutionCoordinator, Evoluti
 from neural_link_game.evolution.population import Population
 from neural_link_game.curriculum.progression import DifficultyChange, DifficultyScheduler
 from neural_link_game.curriculum.skills import SkillDefinition, SkillLedger
+from neural_link_game.curriculum.assessment import (
+    PhaseReintroductionScheduler,
+    RetentionDue,
+    RetentionTracker,
+)
 
 
 PhaseProvider = Callable[[float, int, int], PhaseDocument]
@@ -48,6 +54,8 @@ class CurriculumTrainingOrchestrator:
         scheduler: DifficultyScheduler | None = None,
         generation_success_threshold: float = 0.5,
         skill_ledger: SkillLedger | None = None,
+        retention_tracker: RetentionTracker | None = None,
+        reintroduction_scheduler: PhaseReintroductionScheduler | None = None,
     ) -> None:
         if not callable(phase_provider):
             raise TypeError("phase_provider deve ser chamável.")
@@ -62,6 +70,8 @@ class CurriculumTrainingOrchestrator:
         self.scheduler = scheduler or DifficultyScheduler()
         self.generation_success_threshold = float(generation_success_threshold)
         self.skill_ledger = skill_ledger or SkillLedger()
+        self.retention_tracker = retention_tracker or RetentionTracker()
+        self.reintroduction_scheduler = reintroduction_scheduler
 
     @staticmethod
     def _rebind_population_phase(population: Population, phase: PhaseDocument) -> None:
@@ -108,6 +118,52 @@ class CurriculumTrainingOrchestrator:
                 objective_statuses=member.episode.objectives.statuses,
             )
 
+    def _record_retention_evidence(self, population: Population) -> None:
+        if not population.members:
+            return
+        phase = population.members[0].episode.phase
+        curriculum = phase.metadata.get("curriculum", {})
+        raw_due = curriculum.get("retention_due", []) if isinstance(curriculum, dict) else []
+        if not raw_due:
+            return
+        definitions_data = curriculum.get("skills", [])
+        definitions = {
+            item.skill_id: item
+            for item in (SkillDefinition.from_dict(value) for value in definitions_data)
+        }
+        for member in population.members:
+            statuses = member.episode.objectives.statuses
+            for item in raw_due:
+                if item.get("member_id") != member.member_id:
+                    continue
+                skill = definitions.get(item["skill_id"])
+                if skill is None:
+                    raise ValueError(
+                        f"Fase de retenção não declara a habilidade {item['skill_id']!r}."
+                    )
+                missing = set(skill.objective_ids) - set(statuses)
+                if missing:
+                    raise ValueError(
+                        f"Objetivos ausentes na avaliação de retenção: {sorted(missing)}."
+                    )
+                retained = all(
+                    getattr(statuses[objective_id], "value", statuses[objective_id]) == "completed"
+                    for objective_id in skill.objective_ids
+                )
+                due = RetentionDue(
+                    member_id=member.member_id,
+                    skill_id=skill.skill_id,
+                    source_phase_id=item["source_phase_id"],
+                    demonstrated_generation=int(item["demonstrated_generation"]),
+                    due_generation=int(item["due_generation"]),
+                )
+                self.retention_tracker.record(
+                    due,
+                    assessment_phase_id=phase.phase_id,
+                    assessment_generation=member.generation,
+                    retained=retained,
+                )
+
     def run(
         self,
         initial_population: Population,
@@ -129,6 +185,12 @@ class CurriculumTrainingOrchestrator:
         saved_skills = population.metadata.get("curriculum_skill_ledger")
         if isinstance(saved_skills, dict):
             self.skill_ledger = SkillLedger.from_dict(saved_skills)
+        saved_retention = population.metadata.get("curriculum_retention_tracker")
+        if isinstance(saved_retention, dict):
+            self.retention_tracker = RetentionTracker.from_dict(saved_retention)
+        saved_reintroduction = population.metadata.get("curriculum_reintroduction")
+        if self.reintroduction_scheduler is not None and isinstance(saved_reintroduction, dict):
+            self.reintroduction_scheduler.restore_state(saved_reintroduction)
         generations: list[EvolutionCycleResult] = []
         changes: list[DifficultyChange] = []
         phase_history: list[dict[str, object]] = [{
@@ -147,9 +209,13 @@ class CurriculumTrainingOrchestrator:
                 parallel=parallel,
             )
             generations.append(cycle)
+            self._record_retention_evidence(evaluated_population)
             self._record_skill_evidence(evaluated_population)
             population = cycle.next_population
             population.metadata["curriculum_skill_ledger"] = self.skill_ledger.to_dict()
+            population.metadata["curriculum_retention_tracker"] = self.retention_tracker.to_dict()
+            if self.reintroduction_scheduler is not None:
+                population.metadata["curriculum_reintroduction"] = self.reintroduction_scheduler.to_dict()
 
             # A avaliação pertence à população executada, não à próxima geração.
             completed = sum(
@@ -172,13 +238,46 @@ class CurriculumTrainingOrchestrator:
 
             next_generation = population.generation
             next_phase_seed = seed + index + 1
-            next_phase = self.phase_provider(
-                self.scheduler.current,
-                next_generation,
-                next_phase_seed,
-            )
+            next_phase = None
+            next_role = "training"
+            if self.reintroduction_scheduler is not None:
+                due = self.retention_tracker.due_from_ledger(
+                    self.skill_ledger,
+                    next_generation,
+                )
+                selections = self.reintroduction_scheduler.select_due(
+                    due,
+                    generation=next_generation,
+                    seed=next_phase_seed,
+                )
+                if selections:
+                    selection = selections[0]
+                    next_phase = deepcopy(self.reintroduction_scheduler.phase_for(selection))
+                    curriculum = next_phase.metadata.setdefault("curriculum", {})
+                    curriculum["retention_due"] = [
+                        {
+                            "member_id": member.member_id,
+                            "skill_id": skill_id,
+                            "source_phase_id": selection.phase_id,
+                            "demonstrated_generation": next(
+                                item.demonstrated_generation for item in due
+                                if item.skill_id == skill_id
+                                and item.source_phase_id == selection.phase_id
+                            ),
+                            "due_generation": next_generation,
+                        }
+                        for member in population.members
+                        for skill_id in selection.skill_ids
+                    ]
+                    next_role = "retention"
+            if next_phase is None:
+                next_phase = self.phase_provider(
+                    self.scheduler.current,
+                    next_generation,
+                    next_phase_seed,
+                )
             if not isinstance(next_phase, PhaseDocument):
-                raise TypeError("phase_provider deve retornar PhaseDocument.")
+                raise TypeError("O provedor de fases deve retornar PhaseDocument.")
             self._rebind_population_phase(population, next_phase)
             population.metadata.update({
                 "phase_id": next_phase.phase_id,
@@ -191,7 +290,7 @@ class CurriculumTrainingOrchestrator:
                 "phase_id": next_phase.phase_id,
                 "phase_revision": next_phase.revision,
                 "difficulty": self.scheduler.current,
-                "role": "training",
+                "role": next_role,
             })
 
             # O checkpoint de fronteira precisa conter os novos episódios/fase.
