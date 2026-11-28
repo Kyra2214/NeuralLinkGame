@@ -16,7 +16,7 @@ class FakeEpisode:
         self.world = SimpleNamespace(tick=0)
         self.agent = SimpleNamespace(
             action_size=2,
-            brain=SimpleNamespace(input_size=6, output_size=4),
+            brain=SimpleNamespace(input_size=14, output_size=4),
             get_component=lambda _kind: SimpleNamespace(input_size=2),
         )
         self.seen = None
