@@ -92,3 +92,6 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Snapshots do episódio agora guardam referência opcional ao brain_id. Persistência individual reutiliza IndividualSnapshot/FileIndividualRepository já existentes; parâmetros neurais ficam no FileBrainRepository.
 - Removidos dois arquivos de persistência redundantes após inspeção da implementação existente.
 - Visualização ainda não foi executada; validação fica reservada à etapa final.
+
+- EpisodeRunner agora expõe hooks explícitos para reportar descoberta nova/conhecida e caminho semanticamente errado; não infere erro a partir de colisão.
+- Documentada a dependência futura da validação/deduplicação contextual na memória coletiva.
