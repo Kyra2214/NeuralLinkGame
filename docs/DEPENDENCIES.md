@@ -45,3 +45,14 @@ Tkinter é utilizado como módulo opcional da biblioteca padrão para o editor e
 - Dependências de sistema, intérprete Python e Tcl/Tk são fornecidas pelo ambiente de instalação, não copiadas para o pacote NeuralLinkGame.
 
 Antes de gerar instaladores por plataforma, registrar versões exatas do Python, Tcl/Tk e setuptools usados na construção, preservar seus avisos de licença e gerar uma lista de componentes de software (SBOM). O inventário desta etapa cobre o que o repositório declara diretamente; não substitui a verificação dos pacotes da distribuição operacional. A ferramenta opcional `build`, usada apenas para gerar wheel/sdist no release final, e suas dependências transitivas devem ser registradas no SBOM do ambiente de release.
+
+
+## SBOM declarado
+
+O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos:
+
+```bash
+python scripts/create_sbom.py
+```
+
+A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto (MIT), Python (PSF-2.0), Tcl/Tk opcional (TCL), SQLite (blessing) e o backend setuptools (MIT). O gerador é intencionalmente conservador: não afirma conhecer versões do sistema operacional nem dependências transitivas instaladas no ambiente de build. O inventário final de cada release deve complementar esse SBOM com os componentes efetivamente usados na construção e distribuição.
