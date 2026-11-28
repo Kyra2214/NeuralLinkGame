@@ -27,6 +27,10 @@ class ExperienceBuffer:
             raise ValueError("Observação e próxima observação possuem dimensões diferentes.")
         if not step.action:
             raise ValueError("A experiência precisa conter ao menos uma ação.")
+        if step.context_id is not None and (
+            not isinstance(step.context_id, str) or not step.context_id.strip()
+        ):
+            raise ValueError("context_id da experiência deve ser texto não vazio ou None.")
         values = (*step.observation, *step.action, step.reward, *step.next_observation)
         if any(not isfinite(float(value)) for value in values):
             raise ValueError("A experiência contém valores não finitos.")
