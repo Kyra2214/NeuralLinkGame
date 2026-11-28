@@ -77,7 +77,11 @@ class PopulationBreeder:
             cooperative_max_messages=int(cooperative.get("max_messages", 4)),
             shared_objective_board=population.members[0].episode.shared_objective_board,
             cooperative_role_vocabulary=tuple(population.metadata.get("cooperative_interface", {}).get("role_vocabulary", ())),
-            cooperative_role_ids=tuple(member.role_id for member in population.members),
+            cooperative_role_ids=(
+                tuple(member.role_id for member in population.members)
+                if population.metadata.get("cooperative_interface", {}).get("role_vocabulary")
+                else ()
+            ),
         )
 
         rng = random.Random(seed)
