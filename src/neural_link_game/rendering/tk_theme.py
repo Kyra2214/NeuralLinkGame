@@ -28,7 +28,6 @@ def apply_tk_theme(root, ttk):
         ".",
         background=COLORS["panel"],
         foreground=COLORS["text"],
-        fieldbackground=COLORS["ink"],
     )
     style.configure("TFrame", background=COLORS["panel"])
     style.configure(
@@ -66,7 +65,6 @@ def apply_tk_theme(root, ttk):
         "TEntry",
         fieldbackground=COLORS["ink"],
         foreground=COLORS["text"],
-        insertcolor=COLORS["text"],
     )
     style.configure(
         "TCombobox",
