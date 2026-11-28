@@ -35,8 +35,11 @@ class FileGenerationCheckpointRepository:
         stagnation: Any | None = None,
     ) -> Path:
         self._validate_id(checkpoint_id)
-        if any(member.episode.status == "running" for member in population.members):
-            raise ValueError("Checkpoint de geração só pode ser salvo após todos os episódios terminarem.")
+        if any(
+            member.episode.world.tick != 0 or member.episode.experience.steps
+            for member in population.members
+        ):
+            raise ValueError("Checkpoint de geração deve ser salvo no início de cada geração.")
         first_episode = population.members[0].episode
         config = first_episode.config
         document = {
