@@ -9,6 +9,7 @@ from typing import Any
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.cooperation.team import TeamCommunicationBus
+from neural_link_game.cooperation.roles import RoleSpecializationEvaluator
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
@@ -24,6 +25,8 @@ class ResearchVariant:
     cooperative_message_payload_size: int = 0
     cooperative_max_messages: int = 4
     limitations: tuple[str, ...] = ()
+    role_vocabulary: tuple[str, ...] = ()
+    role_assignments: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.variant_id):
@@ -68,6 +71,11 @@ class ResearchProtocol:
             raise ValueError("Variantes devem ser não vazias e únicas.")
         if self.baseline_variant_id not in identifiers:
             raise ValueError("baseline_variant_id não existe no protocolo.")
+        for variant in self.variants:
+            if variant.role_vocabulary and len(variant.role_assignments) != self.population_size:
+                raise ValueError(
+                    f"A variante {variant.variant_id} precisa atribuir um papel a cada membro."
+                )
         if not self.hidden_layers or any(size < 1 for size in self.hidden_layers):
             raise ValueError("hidden_layers deve conter tamanhos positivos.")
 
@@ -178,6 +186,8 @@ class ResearchMatrixRunner:
                     simulation_config=SimulationConfig(seed=seed),
                     cooperative_message_payload_size=variant.cooperative_message_payload_size,
                     cooperative_max_messages=variant.cooperative_max_messages,
+                    cooperative_role_vocabulary=variant.role_vocabulary,
+                    cooperative_role_ids=variant.role_assignments,
                 )
                 if protocol.hidden_layers != (16, 12):
                     for index, member in enumerate(population.members):
@@ -200,6 +210,7 @@ class ResearchMatrixRunner:
                     cooperative_bus=bus,
                     cooperative_message_payload_size=variant.cooperative_message_payload_size,
                     cooperative_max_messages=variant.cooperative_max_messages,
+                    cooperative_role_vocabulary=variant.role_vocabulary,
                     memory_replay_enabled=False,
                 )
                 generation_records = []
@@ -223,6 +234,9 @@ class ResearchMatrixRunner:
                             tuple(member.brain.config.hidden_layers)
                             for member in population.members
                         }),
+                        "role_performance": RoleSpecializationEvaluator().evaluate(
+                            population
+                        ).to_dict(),
                     })
                     population = cycle.next_population
                 ranked = coordinator.evaluator.evaluate(evaluated_population)
