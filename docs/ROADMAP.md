@@ -229,25 +229,27 @@ Permitir que cada entidade do cenário tenha função própria sem confundir sua
 ### Objetivo
 Permitir desafios compostos, definidos no editor.
 
-- [ ] Criar painel de objetivos da fase.
-- [ ] Implementar objetivo de alcançar um local.
-- [ ] Implementar objetivo de coletar item.
-- [ ] Implementar objetivo de ativar mecanismo.
-- [ ] Implementar objetivo de sobreviver por determinado período.
-- [ ] Implementar objetivo de eliminar ou evitar entidade.
-- [ ] Implementar objetivo de transportar objeto.
-- [ ] Implementar pré-condições e pós-condições.
-- [ ] Implementar sequência de objetivos.
-- [ ] Implementar objetivos simultâneos.
-- [ ] Implementar condições alternativas (A ou B).
-- [ ] Implementar dependências entre objetivos.
-- [ ] Implementar gatilhos por colisão, proximidade, tempo e estado.
-- [ ] Implementar eventos de vitória, falha, morte e reinício.
-- [ ] Implementar validação de objetivos impossíveis ou incompletos.
-- [ ] Criar painel de inspeção da lógica da fase.
-- [ ] Permitir testar a lógica sem executar uma população neural.
+- [~] Criar painel de objetivos da fase.
+- [~] Implementar objetivo de alcançar um local.
+- [~] Implementar objetivo de coletar item.
+- [~] Implementar objetivo de ativar mecanismo.
+- [~] Implementar objetivo de sobreviver por determinado período.
+- [~] Implementar objetivo de eliminar ou evitar entidade.
+- [~] Implementar objetivo de transportar objeto.
+- [~] Implementar pré-condições e pós-condições.
+- [~] Implementar sequência de objetivos.
+- [~] Implementar objetivos simultâneos.
+- [~] Implementar condições alternativas (A ou B).
+- [~] Implementar dependências entre objetivos.
+- [~] Implementar gatilhos por colisão, proximidade, tempo e estado.
+- [~] Implementar eventos de vitória, falha, morte e reinício.
+- [~] Implementar validação de objetivos impossíveis ou incompletos.
+- [~] Criar painel de inspeção da lógica da fase.
+- [~] Permitir testar a lógica sem executar uma população neural.
 
 **Entrega:** editor capaz de descrever fases com múltiplas condições e etapas.
+
+**Estado:** grafo de objetivos, runtime, validação e teste manual sem população neural implementados. O painel atual edita JSON estruturado; editor visual de nós e validação final permanecem pendentes.
 
 ## Fase 9: primeiro jogo de referência e ambiente de treinamento
 
