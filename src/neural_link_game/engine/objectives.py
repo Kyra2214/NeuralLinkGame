@@ -103,6 +103,8 @@ class ObjectiveSystem:
                 "phase.won",
                 {"agent_id": self.agent_entity_id, "elapsed_seconds": self.total_elapsed},
             )
+        elif self._graph_impossible():
+            self._fail(world, "objectives_unreachable")
 
     def reset(self, world: World | None = None) -> None:
         self.statuses = {
@@ -309,6 +311,29 @@ class ObjectiveSystem:
         if not units:
             return False
         return all(units) if self.graph.completion_mode == "all" else any(units)
+
+
+    def _graph_impossible(self) -> bool:
+        grouped_ids = {
+            objective_id
+            for group in self.graph.groups
+            for objective_id in group.objective_ids
+        }
+        units: list[bool] = []
+        for group in self.graph.groups:
+            states = [self.statuses[item_id] for item_id in group.objective_ids]
+            impossible = (
+                any(status == ObjectiveStatus.FAILED for status in states)
+                if group.mode == "all"
+                else all(status == ObjectiveStatus.FAILED for status in states)
+            )
+            units.append(impossible)
+        for objective_id, status in self.statuses.items():
+            if objective_id not in grouped_ids:
+                units.append(status == ObjectiveStatus.FAILED)
+        if not units:
+            return False
+        return any(units) if self.graph.completion_mode == "all" else all(units)
 
     def _fail(self, world: World, cause: str) -> None:
         self.phase_state = "failed"
