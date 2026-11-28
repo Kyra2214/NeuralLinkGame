@@ -95,3 +95,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 - EpisodeRunner agora expõe hooks explícitos para reportar descoberta nova/conhecida e caminho semanticamente errado; não infere erro a partir de colisão.
 - Documentada a dependência futura da validação/deduplicação contextual na memória coletiva.
+
+- Criada PopulationFactory com dez indivíduos por padrão, IDs estáveis, cérebro independente e seeds de rede determinísticas.
+- Adicionados Population/PopulationMember com geração, progenitores, histórico e estado de eliminação.
+- Criado PopulationRunner para execução lockstep, lote headless e threads com pool reutilizado e encerramento seguro.
+- Criado PopulationViewer em grade com seleção individual, status e métricas; CLI disponível em `python -m neural_link_game.rendering.population_cli`.
+- EpisodeRunner e PhaseLoader agora aceitam identidade estável do indivíduo; reset preserva ID, brain_id e geração.
+- Testes/build não executados, conforme regra de execução; validação final pendente.
