@@ -217,3 +217,74 @@ class TransferTracker:
                 transferred=bool(item["transferred"]),
             ))
         return tracker
+
+
+
+@dataclass(frozen=True, slots=True)
+class ReintroductionSelection:
+    phase_id: str
+    skill_ids: tuple[str, ...]
+    generation: int
+
+
+@dataclass(slots=True)
+class PhaseReintroductionScheduler:
+    """Seleciona fases antigas quando habilidades vencem a janela de retenção."""
+
+    phase_archive: dict[str, Any]
+    maximum_per_generation: int = 1
+    _last_selected: dict[str, int] = field(default_factory=dict, repr=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.phase_archive, dict) or not self.phase_archive:
+            raise ValueError("phase_archive deve conter ao menos uma fase.")
+        if isinstance(self.maximum_per_generation, bool) or not isinstance(
+            self.maximum_per_generation, int
+        ) or self.maximum_per_generation < 1:
+            raise ValueError("maximum_per_generation deve ser inteiro positivo.")
+        for phase_id, phase in self.phase_archive.items():
+            if not phase_id or getattr(phase, "phase_id", None) != phase_id:
+                raise ValueError("As chaves do arquivo devem corresponder aos phase_id.")
+
+    def select_due(
+        self,
+        due: tuple[RetentionDue, ...],
+        *,
+        generation: int,
+        seed: int,
+    ) -> tuple[ReintroductionSelection, ...]:
+        import random
+
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed deve ser inteiro.")
+        grouped: dict[str, set[str]] = {}
+        for item in due:
+            if item.source_phase_id in self.phase_archive:
+                if self._last_selected.get(item.source_phase_id, -1) < generation:
+                    grouped.setdefault(item.source_phase_id, set()).add(item.skill_id)
+        candidates = sorted(grouped)
+        random.Random(seed).shuffle(candidates)
+        selected: list[ReintroductionSelection] = []
+        for phase_id in candidates[:self.maximum_per_generation]:
+            self._last_selected[phase_id] = generation
+            selected.append(ReintroductionSelection(
+                phase_id=phase_id,
+                skill_ids=tuple(sorted(grouped[phase_id])),
+                generation=generation,
+            ))
+        return tuple(selected)
+
+    def phase_for(self, selection: ReintroductionSelection):
+        try:
+            return self.phase_archive[selection.phase_id]
+        except KeyError as error:
+            raise KeyError(f"Fase {selection.phase_id!r} não está arquivada.") from error
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "phase_ids": sorted(self.phase_archive),
+            "maximum_per_generation": self.maximum_per_generation,
+            "last_selected": dict(self._last_selected),
+        }
