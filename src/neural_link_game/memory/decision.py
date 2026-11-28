@@ -40,6 +40,7 @@ class MemoryReplayPolicy:
         memories: tuple[dict[str, Any], ...],
     ) -> MemoryAction | None:
         best: MemoryAction | None = None
+        selected_action: tuple[float, ...] | None = None
         for record in memories:
             if record.get("status") != "validated":
                 continue
@@ -64,6 +65,10 @@ class MemoryReplayPolicy:
             distance = dist(observation, state_values)
             if distance > self.maximum_state_distance:
                 continue
+            if selected_action is None:
+                selected_action = action_values
+            elif action_values != selected_action:
+                return None
             candidate = MemoryAction(
                 action=action_values,
                 record_id=str(record["record_id"]),
@@ -71,6 +76,4 @@ class MemoryReplayPolicy:
             )
             if best is None or candidate.distance < best.distance:
                 best = candidate
-            elif candidate.distance == best.distance and candidate.action != best.action:
-                return None
         return best
