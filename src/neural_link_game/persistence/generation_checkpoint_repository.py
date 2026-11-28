@@ -33,6 +33,7 @@ class FileGenerationCheckpointRepository:
         diversity: Any | None = None,
         genealogy: Any | None = None,
         stagnation: Any | None = None,
+        history: Any | None = None,
     ) -> Path:
         self._validate_id(checkpoint_id)
         if any(
@@ -73,6 +74,7 @@ class FileGenerationCheckpointRepository:
             "diversity": _as_dict(diversity),
             "genealogy": _as_dict(genealogy),
             "stagnation": _as_dict(stagnation),
+            "history": _as_dict(history),
         }
         self.directory.mkdir(parents=True, exist_ok=True)
         destination = self.directory / f"{checkpoint_id}.json"
