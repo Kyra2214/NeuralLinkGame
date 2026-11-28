@@ -202,25 +202,27 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 ### Objetivo
 Permitir que cada entidade do cenário tenha função própria sem confundir sua lógica com a rede neural do indivíduo.
 
-- [ ] Definir modelo de entidade do cenário.
-- [ ] Separar entidade do cenário de indivíduo da população.
-- [ ] Definir propriedades, estados e eventos das entidades.
-- [ ] Criar sistema de condições e ações configuráveis.
-- [ ] Implementar objetivos individuais de entidades.
-- [ ] Implementar patrulha por pontos.
-- [ ] Implementar detecção por alcance ou campo de visão.
-- [ ] Implementar perseguição de alvo.
-- [ ] Implementar retorno à posição ou rota de patrulha.
-- [ ] Implementar guarda de região ou objeto.
-- [ ] Implementar ativação por proximidade, contato ou evento.
-- [ ] Implementar estados de entidades, como inativa, ativa, alerta, derrotada e concluída.
+- [~] Definir modelo de entidade do cenário.
+- [~] Separar entidade do cenário de indivíduo da população.
+- [~] Definir propriedades, estados e eventos das entidades.
+- [~] Criar sistema de condições e ações configuráveis.
+- [~] Implementar objetivos individuais de entidades.
+- [~] Implementar patrulha por pontos.
+- [~] Implementar detecção por alcance ou campo de visão.
+- [~] Implementar perseguição de alvo.
+- [~] Implementar retorno à posição ou rota de patrulha.
+- [~] Implementar guarda de região ou objeto.
+- [~] Implementar ativação por proximidade, contato ou evento.
+- [~] Implementar estados de entidades, como inativa, ativa, alerta, derrotada e concluída.
 - [ ] Permitir configurar parâmetros no editor.
 - [ ] Permitir visualizar rotas e áreas de percepção no editor.
-- [ ] Garantir que entidades não controladas pela população usem regras próprias e reproduzíveis.
+- [~] Garantir que entidades não controladas pela população usem regras próprias e reproduzíveis.
 
 **Exemplo de uso:** inimigo protege uma chave, outro patrulha um corredor, uma porta só abre após uma condição e a bola é o indivíduo neural que precisa resolver a fase.
 
 **Entrega:** entidades do cenário configuráveis com objetivos e comportamentos próprios.
+
+**Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados. Configuração visual avançada de rotas/áreas no editor e validação final permanecem pendentes.
 
 ## Fase 8: sistema de objetivos, eventos e lógica de fases
 
