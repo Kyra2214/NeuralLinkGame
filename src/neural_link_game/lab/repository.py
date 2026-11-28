@@ -105,6 +105,10 @@ class ExperimentRepository:
                 "metrics": metrics,
                 "actions": len(payload.get("actions", [])),
                 "observations": len(payload.get("observations", [])),
+                "episode_seed": payload.get("metadata", {}).get("seed"),
+                "experiment_seed": payload.get("metadata", {}).get("experiment_seed"),
+                "code_version": payload.get("metadata", {}).get("code_version"),
+                "knowledge_version": payload.get("metadata", {}).get("knowledge_version"),
                 "network_trace_count": len(payload.get("network_traces", [])),
                 "new_discoveries": len(new_discoveries),
                 "known_discoveries": len(known_discoveries),
@@ -158,6 +162,13 @@ class ExperimentRepository:
             "phase_ids": sorted({member.episode.phase.phase_id for member in population.members}),
             "phase_revisions": sorted({member.episode.phase.revision for member in population.members}),
             "seed": population.members[0].episode.config.seed if population.members else None,
+            "code_version": (
+                individuals[0]["code_version"] if individuals else None
+            ),
+            "knowledge_versions": sorted({
+                item["knowledge_version"] for item in individuals
+                if item["knowledge_version"] is not None
+            }),
             "report": report.to_dict(),
             "evaluation": evaluation.to_dict(),
             "selection": selection.to_dict(),
@@ -252,6 +263,25 @@ class ExperimentRepository:
             })
         return {"experiments": comparisons}
 
+    def finish_experiment(self, experiment_id: str, *, status: str = "completed") -> None:
+        if status not in {"completed", "failed", "cancelled"}:
+            raise ValueError("status deve ser completed, failed ou cancelled.")
+        manifest = self._read_manifest(experiment_id)
+        manifest["status"] = status
+        manifest["finished_at"] = datetime.now(timezone.utc).isoformat()
+        self._write_json(self.root / experiment_id / "manifest.json", manifest)
+
+    def export_episode_json(
+        self,
+        experiment_id: str,
+        episode_id: str,
+        destination: str | Path,
+    ) -> Path:
+        episode = self.read_episode(experiment_id, episode_id)
+        path = Path(destination).expanduser().resolve()
+        self._write_json(path, episode)
+        return path
+
     def export_raw_csv(self, experiment_id: str, destination: str | Path) -> Path:
         manifest = self._read_manifest(experiment_id)
         path = Path(destination).expanduser().resolve()
@@ -289,15 +319,32 @@ class ExperimentRepository:
         os.replace(temporary, path)
         return path
 
-    def export_json(self, experiment_id: str, destination: str | Path) -> Path:
+    def export_json(
+        self,
+        experiment_id: str,
+        destination: str | Path,
+        *,
+        include_raw_episodes: bool = True,
+    ) -> Path:
         manifest = self._read_manifest(experiment_id)
+        generations = [
+            self.read_generation(experiment_id, generation)
+            for generation in manifest.get("generations", [])
+        ]
         document = {
             "manifest": manifest,
-            "generations": [
-                self.read_generation(experiment_id, generation)
-                for generation in manifest.get("generations", [])
-            ],
+            "generations": generations,
         }
+        if include_raw_episodes:
+            episode_ids = {
+                Path(individual["episode_record"]).stem
+                for generation in generations
+                for individual in generation["individuals"]
+            }
+            document["episodes"] = {
+                episode_id: self.read_episode(experiment_id, episode_id)
+                for episode_id in sorted(episode_ids)
+            }
         path = Path(destination).expanduser().resolve()
         self._write_json(path, document)
         return path
