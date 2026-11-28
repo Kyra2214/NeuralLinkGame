@@ -6,15 +6,15 @@
 ## Estado real
 
 - Repositório: `Kyra2214/NeuralLinkGame`.
-- Último checkpoint publicado desta sequência: `affbd732e9dfc6e5dbd938e17e31cdcbe691f32d`.
+- Último checkpoint publicado desta sequência: `e2b51c65d45528f540dbb1aeb6d4596b008d30ff`.
 - Roadmap oficial: `docs/ROADMAP.md`, 24 fases numeradas de 0 a 23.
 - Fases 0 a 11 possuem documentação e/ou implementação-base; várias continuam com integração/validação pendentes.
 - Fase atual: **12, indivíduo neural e aprendizado individual**.
 - Próxima fase: 13, população e execução paralela.
-- Percentual global confiável: ainda não calculado. Os checkboxes [~] indicam implementação escrita com integração/validação pendente; não equivalem a fase concluída.
-- Testes, builds e validações automatizadas estão reservados para a etapa final. Nenhum foi executado nesta sequência.
+- Percentual global confiável: não calculado. [~] significa implementação escrita com integração/validação pendente.
+- Testes, builds e validações automatizadas reservados para a etapa final. Nenhum foi executado.
 
-## Implementado recentemente
+## Implementado
 
 ### Percepção e cérebro
 - SensorSuite padrão do círculo com 26 valores.
@@ -22,43 +22,43 @@
 - Integração inicial do cérebro ao indivíduo e ao EpisodeRunner.
 
 ### Aprendizado individual
-- ScoreTracker com pontuação padrão +2/0/-1/-1.
+- ScoreTracker com política +2 descoberta nova, 0 descoberta conhecida, -1 caminho explicitamente errado, -1 morte.
 - Métricas separadas: passos, tempo, distância, colisões, erros explícitos, mortes e conclusão.
-- Colisões não são automaticamente penalizadas como caminho errado; apenas evento explícito `path.wrong` gera -1.
+- Colisões não são automaticamente penalizadas como erro de caminho; somente `path.wrong` explícito aplica -1.
 - ExperienceBuffer registra observação, ação, recompensa incremental, próxima observação e terminal.
-- EpisodeRunner executa cérebro conectado, registra observações/ações/eventos e estados inicial/final.
-- IndividualStateCodec e FileIndividualStateRepository persistem/restauram transform, movimento, física e cérebro.
-- EpisodeComparison compara resultados de duas execuções.
+- EpisodeRunner executa cérebro conectado, registra observações/ações/eventos e snapshots inicial/final.
+- Snapshots utilizam o sistema canônico `IndividualSnapshot` / `FileIndividualRepository`; parâmetros neurais são armazenados separadamente por `FileBrainRepository`.
+- EpisodeComparison compara score, conclusão, passos e distância.
+- NeuralEpisodeViewer exibe execução em tempo real, pausa, passo único, reinício e métricas.
+- CLI: `python -m neural_link_game.rendering.neural_episode_cli --phase-id ID --brain-id ID`.
 
 ## Pendências da Fase 12
 
-- Produtores e validação semântica de `discovery.new`, `discovery.known` e `path.wrong`; os eventos de descoberta dependem da memória coletiva e validação contextual.
+- Produtores e validação semântica de `discovery.new`, `discovery.known` e `path.wrong`; dependem das regras de descoberta/contexto da memória coletiva.
 - Integrar comparação antes/depois ao laboratório.
-- Criar visualização de execução individual.
-- Validar reprodução determinística e persistência na bateria final.
-- Snapshot individual exige entidade-base existente com mesmo ID e componentes; não recria sensores, corpo visual ou colisor.
+- Validar reprodução determinística, persistência, UI e ciclo completo na bateria final.
+- Não executar testes/build durante implementação.
 
-## Arquivos principais alterados nesta sequência
+## Arquivos principais desta sequência
 
 - `src/neural_link_game/domain/scoring.py`
 - `src/neural_link_game/domain/experience.py`
-- `src/neural_link_game/domain/individual_state.py`
-- `src/neural_link_game/persistence/individual_state_repository.py`
 - `src/neural_link_game/engine/episode.py`
 - `src/neural_link_game/engine/recording.py`
+- `src/neural_link_game/rendering/neural_episode_viewer.py`
+- `src/neural_link_game/rendering/neural_episode_cli.py`
 - `docs/INDIVIDUAL_LEARNING.md`
 - `docs/ROADMAP.md`
 - `docs/DESIGN_NOTES.md`
 - `CHANGELOG.md`
 
-## Próximo submódulo executável
+## Próximo submódulo
 
-Continuar a Fase 12, ligando eventos explícitos de descoberta/erro a regras de fase e garantindo que a recompensa não confunda colisão com erro semântico. Depois concluir comparação e visualização individual, então avançar imediatamente para a Fase 13.
+Continuar Fase 12 com eventos explícitos de descoberta/erro e integração de comparação no laboratório. Depois avançar para a Fase 13: população configurável, dez indivíduos de referência, cérebros independentes, condições comparáveis, execução em lote e isolamento de estado.
 
-## Restrições de execução
+## Restrições
 
 - Não executar testes, builds ou baterias de validação até 100% da implementação do roadmap.
-- Não marcar fases concluídas sem evidência.
+- Não marcar módulos como validados sem evidência.
 - Não usar placeholders como conclusão.
-- Preservar a branch `main`, commits e alterações existentes; sem force push.
-- Registrar bloqueios e seguir requisitos independentes.
+- Preservar `main`, commits e alterações existentes; sem force push.
