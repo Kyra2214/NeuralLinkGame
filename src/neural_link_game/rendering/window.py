@@ -28,6 +28,7 @@ class TkGameWindow:
             raise ValueError("Dimensões e target_fps devem ser positivos.")
         try:
             import tkinter as tk
+            from tkinter import ttk
         except ImportError as exc:
             raise RuntimeError(
                 "Tkinter não está disponível nesta instalação do Python."
@@ -36,12 +37,15 @@ class TkGameWindow:
         self._tk = tk
         self._owns_mainloop = parent is None
         self._root = tk.Tk() if parent is None else tk.Toplevel(parent)
+        from neural_link_game.rendering.tk_theme import COLORS, apply_tk_theme
+        apply_tk_theme(self._root, ttk)
         self._root.title(title)
         self._root.geometry(f"{width}x{height}")
         self.canvas = tk.Canvas(
             self._root,
             width=width,
             height=height,
+            background=COLORS["ink"],
             highlightthickness=0,
         )
         self.canvas.pack(fill=tk.BOTH, expand=True)
