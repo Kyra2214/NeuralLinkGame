@@ -433,7 +433,7 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 - [ ] Medir retenção de habilidades.
 - [ ] Medir transferência de conhecimento entre fases.
 - [ ] Detectar dependência excessiva de mapas decorados.
-- [ ] Criar conjuntos de treinamento e avaliação separados.
+- [~] Criar conjuntos separados de treino e avaliação, agrupando variantes pela fase-fonte para evitar vazamento.
 - [ ] Registrar quais habilidades foram demonstradas e em quais condições.
 
 **Estado:** iniciado o módulo `neural_link_game.curriculum`: `PhaseVariationGenerator` cria cópias determinísticas de fases, varia a posição da chegada e a geometria de elementos conforme a dificuldade, preserva IDs lógicos e registra proveniência. Caminhos alternativos, mapas inéditos, divisão treino/avaliação, progressão, retenção e transferência continuam pendentes. Integração e validação final reservadas.
