@@ -31,7 +31,7 @@ A paleta é uma referência para a evolução da UI. Cores de estado devem mante
 
 A proposta de símbolo é uma malha de nós conectados formando um percurso que converge para um ponto de objetivo. O símbolo deve funcionar em monocromia e em tamanhos pequenos. O wordmark usa o texto **NeuralLinkGame**, sem abreviações no cabeçalho principal.
 
-O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e é incluído como package data. Os tokens da paleta estão centralizados em `rendering/tk_theme.py` e aplicados ao editor, laboratório, galeria, janelas de simulação, visualizador populacional e principais diálogos. O tema compartilhado também cobre abas, grupos, seletores, barras de progresso, escalas, rolagem e separadores ttk. Ícones específicos de aplicativo e refinamento visual final permanecem pendentes.
+O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e é incluído como package data. Um ícone PNG 32×32 embutido no tema compartilhado é aplicado às janelas Tk sem adicionar dependências externas. Os tokens da paleta estão centralizados em `rendering/tk_theme.py` e aplicados ao editor, laboratório, galeria, janelas de simulação, visualizador populacional e principais diálogos. O tema compartilhado também cobre abas, grupos, seletores, barras de progresso, escalas, rolagem e separadores ttk. Refinamento visual final permanece pendente.
 
 ## Tipografia e interface
 
