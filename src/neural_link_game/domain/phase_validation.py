@@ -167,6 +167,21 @@ class PhaseValidator:
         by_id: dict[str, PhaseEntity],
     ) -> list[PhaseValidationIssue]:
         issues: list[PhaseValidationIssue] = []
+        if entity.entity_type == "door":
+            required_key = entity.properties.get("key_id", "")
+            if required_key and not any(
+                item.entity_type == "key"
+                and item.properties.get("key_id", "main-key") == required_key
+                for item in by_id.values()
+            ):
+                issues.append(
+                    PhaseValidationIssue(
+                        "reference.door_key",
+                        IssueSeverity.ERROR,
+                        f"A porta exige a chave {required_key!r}, mas nenhuma chave correspondente existe.",
+                        entity.entity_id,
+                    )
+                )
         if entity.entity_type == "teleporter":
             target_id = entity.properties.get("target_entity_id")
             target = by_id.get(target_id) if isinstance(target_id, str) else None
@@ -409,6 +424,14 @@ class PhaseValidator:
                         "rule.radius",
                         IssueSeverity.ERROR,
                         f"Regra {index}: raio de proximidade inválido.",
+                        entity.entity_id,
+                    ))
+            elif condition_type == "has_item":
+                if not isinstance(condition.get("item_id"), str) or not condition.get("item_id"):
+                    issues.append(PhaseValidationIssue(
+                        "rule.inventory_item",
+                        IssueSeverity.ERROR,
+                        f"Regra {index}: item_id obrigatório para has_item.",
                         entity.entity_id,
                     ))
             elif condition_type == "event":
