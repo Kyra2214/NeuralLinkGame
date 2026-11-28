@@ -7,8 +7,13 @@ name = "neural-link-game"
 version = "0.1.0"
 description = "Laboratório autoral de aprendizado neural e evolução artificial por meio de jogos."
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Kyra2214/NeuralLinkGame"
+Issues = "https://github.com/Kyra2214/NeuralLinkGame/issues"
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",
@@ -16,6 +21,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Operating System :: OS Independent",
+  "License :: OSI Approved :: MIT License",
   "Topic :: Games/Entertainment :: Simulation",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
