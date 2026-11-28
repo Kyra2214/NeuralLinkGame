@@ -22,6 +22,9 @@ from neural_link_game.editor.validation import PhaseValidator
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.rendering.camera import Camera2D
 from neural_link_game.editor.renderer import TkPhaseRenderer
+from neural_link_game.rendering.tk_theme import (
+    COLORS, apply_listbox_theme, apply_text_theme, apply_tk_theme,
+)
 
 
 class TkPhaseEditor:
@@ -60,9 +63,9 @@ class TkPhaseEditor:
         self.selected_cell: tuple[int, int] | None = None
 
         self.root = tk.Tk()
+        self.style = apply_tk_theme(self.root, ttk)
         self.root.title(title)
         self.root.geometry("1280x800")
-        self.root.configure(background="#20242b")
         self._build_layout()
 
         self.camera = Camera2D(
@@ -130,6 +133,7 @@ class TkPhaseEditor:
         ttk.Separator(left).pack(fill="x", pady=8)
         ttk.Label(left, text="Camadas").pack(anchor="w")
         self.layers_list = tk.Listbox(left, height=9, exportselection=False)
+        apply_listbox_theme(self.layers_list)
         self.layers_list.pack(fill="x", pady=4)
         self.layers_list.bind("<<ListboxSelect>>", self._on_layer_selected)
         ttk.Button(left, text="Adicionar camada", command=self._add_layer).pack(fill="x", pady=2)
@@ -142,6 +146,7 @@ class TkPhaseEditor:
         self.hierarchy_list = tk.Listbox(
             left, height=14, selectmode="extended", exportselection=False
         )
+        apply_listbox_theme(self.hierarchy_list)
         self.hierarchy_list.pack(fill="both", expand=True, pady=4)
         self.hierarchy_list.bind("<<ListboxSelect>>", self._on_hierarchy_selected)
         ttk.Button(left, text="Alinhar centros X", command=lambda: self._align_selected("center_x")).pack(fill="x", pady=2)
@@ -151,7 +156,7 @@ class TkPhaseEditor:
 
         center = ttk.Frame(self.root)
         center.grid(row=1, column=1, sticky="nsew")
-        self.canvas = tk.Canvas(center, background="#181c22", highlightthickness=0)
+        self.canvas = tk.Canvas(center, background=COLORS["ink"], highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
 
         right = ttk.Frame(self.root, padding=8)
@@ -167,6 +172,7 @@ class TkPhaseEditor:
             ttk.Entry(right, textvariable=variable, width=24).pack(fill="x", pady=(0, 5))
         ttk.Label(right, text="Propriedades JSON").pack(anchor="w")
         self.properties_text = tk.Text(right, width=30, height=18, wrap="word")
+        apply_text_theme(self.properties_text)
         self.properties_text.pack(fill="both", expand=True, pady=4)
         ttk.Button(right, text="Aplicar propriedades", command=self._apply_properties).pack(fill="x", pady=4)
         ttk.Button(right, text="Editar rota (JSON)", command=self._edit_patrol_route).pack(fill="x", pady=2)
