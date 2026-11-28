@@ -1,5 +1,6 @@
 import hashlib
 import json
+import sqlite3
 import zipfile
 
 import pytest
@@ -188,3 +189,52 @@ def test_phase_gallery_can_include_invalid_documents(tmp_path):
     assert len(entries) == 1
     assert not entries[0].valid
     assert entries[0].error
+
+
+def test_portable_bundle_snapshots_knowledge_sqlite_database(tmp_path):
+    source = tmp_path / "source"
+    database = source / "knowledge" / "collective_memory.sqlite"
+    database.parent.mkdir(parents=True)
+    connection = sqlite3.connect(database)
+    connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("CREATE TABLE discoveries (id TEXT PRIMARY KEY)")
+    connection.execute("INSERT INTO discoveries(id) VALUES ('discovery-1')")
+    connection.commit()
+    connection.close()
+
+    bundle = tmp_path / "project.nlgbundle"
+    target = tmp_path / "target"
+    manager = PortableBundleManager()
+    manager.export_project(source, bundle)
+
+    report = manager.verify(bundle)
+    assert report["valid"] is True
+    assert report["data_directories"] == ["knowledge"]
+
+    manager.import_bundle(bundle, target)
+    restored = sqlite3.connect(target / "knowledge" / "collective_memory.sqlite")
+    try:
+        row = restored.execute("SELECT id FROM discoveries").fetchone()
+    finally:
+        restored.close()
+    assert row == ("discovery-1",)
+
+
+def test_portable_bundle_can_omit_global_project_data(tmp_path):
+    source = tmp_path / "source"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    database = source / "knowledge" / "private.sqlite"
+    database.parent.mkdir()
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE private_data (value TEXT)")
+    connection.commit()
+    connection.close()
+
+    bundle = tmp_path / "phase-only.nlgbundle"
+    PortableBundleManager().export_project(
+        source, bundle, phase_ids=("reference-simple-route",),
+        include_project_data=False,
+    )
+    report = PortableBundleManager().verify(bundle)
+    assert report["valid"] is True
+    assert report["data_directories"] == []
