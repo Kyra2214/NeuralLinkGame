@@ -573,7 +573,7 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 ### Objetivo
 Investigar extensões avançadas sem comprometer o núcleo já validado.
 
-- [~] Criar infraestrutura experimental de mensagens entre indivíduos com destinatário/canal, TTL, ordenação determinística, capacidade limitada, métricas e snapshot/restauração; integração à política neural evolutiva ainda pendente.
+- [~] Criar infraestrutura experimental de mensagens entre indivíduos com destinatário/canal, TTL, ordenação determinística, capacidade limitada, métricas e snapshot/restauração; codec de observação/ação integrado à MLP, PopulationFactory, PopulationBreeder, EvolutionCoordinator e PopulationRunner com execução síncrona em duas fases.
 - [~] Criar quadro de objetivos compartilhados com claims temporários, leases, conclusão comum e prevenção de reivindicações concorrentes.
 - [~] Definir equipes com exatamente um papel/capacidades por membro; atribuições existem como metadados de cooperação, sem especialização neural treinada ainda.
 - [ ] Avaliar redes com topologia evolutiva.
@@ -586,7 +586,7 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 - [ ] Comparar variantes por experimentos controlados.
 - [ ] Registrar resultados negativos e limitações.
 
-**Estado:** primeiro submódulo de cooperação escrito em cooperation/team.py: bus de mensagens limitado e thread-safe, objetivos compartilhados com leases e papéis declarativos por membro. Não está ligado ao vetor de entrada/saída da MLP nem foi avaliado em treinamento; a etapa seguinte deverá conectar o canal ao ciclo de população sem contaminar o modo não cooperativo.
+**Estado:** submódulo inicial de cooperação implementado em cooperation/team.py e cooperation/codec.py. Bus limitado/thread-safe, quadro de objetivos com leases, papéis declarativos e codec neural estão integrados opcionalmente ao ciclo evolutivo. PopulationFactory amplia a interface neural, PopulationBreeder preserva dimensões e PopulationRunner faz lockstep de duas fases para evitar vazamento de mensagens no mesmo tick. O modo não cooperativo permanece inalterado. O quadro de objetivos e papéis ainda não estão ligados ao ObjectiveSystem nem produzem especialização treinada. Nenhum teste/experimento foi executado.
 
 **Entrega:** linha de pesquisa avançada baseada em experimentos reproduzíveis.
 

@@ -2,38 +2,48 @@
 
 ## Estado do protótipo
 
-O pacote `neural_link_game.cooperation` contém primitivas de pesquisa independentes do modo padrão:
+O pacote `neural_link_game.cooperation` contém primitivas opcionais, mantendo o modo independente como padrão:
 
-- `TeamCommunicationBus`: mensagens numéricas com sender, recipient opcional (broadcast), canal, tick de publicação, TTL, sequência determinística e capacidade limitada. Thread-safe. Mensagens expiradas são removidas durante leitura/prune; excesso de capacidade descarta as mais antigas e incrementa métrica.
-- `SharedObjectiveBoard`: objetivos comuns com reivindicação temporária (lease), conclusão partilhada e liberação explícita. Uma reivindicação ativa impede outro membro de tomar o mesmo objetivo.
-- `CooperativeTeam` / `TeamRole`: composição imutável da equipe e capacidades declarativas por membro. Cada membro deve possuir exatamente um papel.
+- `TeamCommunicationBus`: mensagens numéricas com remetente, destinatário opcional (broadcast), canal, tick, TTL, sequência determinística, capacidade limitada, métricas e snapshot/restauração.
+- `SharedObjectiveBoard`: objetivos comuns com reivindicação temporária (lease), conclusão partilhada e liberação explícita.
+- `CooperativeTeam` / `TeamRole`: composição de equipe e capacidades declarativas por membro.
+- `CooperativeDecisionCodec`: converte observações locais + mensagens recebidas em vetor de dimensão fixa e separa saídas neurais entre ação física e payload de mensagem.
 
-## Uso conceitual
+## Integração ao treinamento evolutivo
+
+A população pode ser criada com dimensões cooperativas:
 
 ```python
-from neural_link_game.cooperation import (
-    CooperativeTeam, SharedObjectiveBoard, TeamCommunicationBus, TeamRole,
-)
+from neural_link_game.cooperation import TeamCommunicationBus
+from neural_link_game.evolution.population import PopulationFactory
+from neural_link_game.evolution.coordinator import EvolutionCoordinator
 
-bus = TeamCommunicationBus(capacity=256, default_ttl_ticks=2)
-board = SharedObjectiveBoard(["find-key", "open-exit"])
-team = CooperativeTeam(
-    "team-alpha",
-    ("scout-1", "carrier-1"),
-    {
-        "scout-1": TeamRole("scout", ("explore", "report")),
-        "carrier-1": TeamRole("carrier", ("collect", "deliver")),
-    },
-    board,
-    bus,
+payload_size = 2
+message_slots = 4
+bus = TeamCommunicationBus(capacity=4096, default_ttl_ticks=1)
+population = PopulationFactory().create(
+    phase,
+    population_size=10,
+    seed=7,
+    cooperative_message_payload_size=payload_size,
+    cooperative_max_messages=message_slots,
 )
-bus.publish(
-    sender_id="scout-1", recipient_id="carrier-1", channel="discovery",
-    tick=10, ttl_ticks=2, payload=(0.25, -0.5),
+coordinator = EvolutionCoordinator(
+    cooperative_bus=bus,
+    cooperative_message_payload_size=payload_size,
+    cooperative_max_messages=message_slots,
 )
-messages = bus.read(recipient_id="carrier-1", tick=10)
+cycle = coordinator.run_generation(population, seed=7)
 ```
+
+PopulationFactory aumenta as entradas da MLP por `message_slots * (1 + payload_size)` e as saídas por `payload_size`. PopulationBreeder preserva essas dimensões nas gerações seguintes. EvolutionCoordinator cria codecs para cada membro e PopulationRunner executa o tick cooperativo em duas fases: captura/decisão de todas as observações, publicação dos mensagens e, por fim, avanço dos episódios. Assim nenhum indivíduo recebe mensagem recém-publicada no mesmo tick; o resultado não depende da ordem de iteração nem da opção de paralelismo.
+
+O bus é limpo no início de cada geração para impedir que TTLs de ticks anteriores atravessem o reset dos episódios. Um reinício recupera o checkpoint da fronteira e recomeça com mailbox vazia, preservando reprodutibilidade. Mensagens ainda não são persistidas dentro do checkpoint.
 
 ## Limites atuais
 
-Essas primitivas ainda não alteram as entradas ou saídas da MLP. A publicação é explícita e não existe protocolo evolutivo de mensagens, encoder sensorial, sincronização de equipes dentro do PopulationRunner ou política treinada para escolher quando/para quem falar. Os papéis são metadados declarativos, não especializações aprendidas. Nenhum resultado experimental foi produzido; testes escritos permanecem reservados à validação final.
+- SharedObjectiveBoard e TeamRole são estruturas disponíveis, mas não alteram ainda o ObjectiveSystem nem criam especialização comportamental automática.
+- A MLP pode emitir mensagens numéricas, mas não há vocabulário simbólico, seleção aprendida de destinatário/canal ou protocolo semântico.
+- A configuração cooperativa precisa ser fornecida ao PopulationFactory e ao EvolutionCoordinator de forma correspondente.
+- A execução cooperativa é síncrona mesmo quando `parallel=True`, por desenho, para preservar causalidade determinística.
+- Não foram executados testes nem produzidos resultados experimentais. Os testes escritos permanecem reservados à validação final.

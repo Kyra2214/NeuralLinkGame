@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último checkpoint publicado:** 58212d465e6b759dfe193993bdce948c5968ae43
+**Último checkpoint publicado:** e4b242f49db230ead8cde690caa12dcd6ff2c26e
 
 ## Estado real
 
@@ -13,7 +13,7 @@
 - Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução, recuperação por checkpoint de fronteira e reconciliação de crash entre checkpoint e diário foram implementados.
 - Fase 21: PhysicsSystem usa sweep-and-prune AABB com contadores. ExecutionBudget limita passos, tempo de parede, workers, tamanho da população e entidades por mundo. Harness de benchmark de física e emissão de comandos do renderer foi criado, mas não executado.
 - Fase 21: migradores explícitos não destrutivos para checkpoint v1→v2 e snapshot individual v1→v2 foram adicionados. A memória coletiva já migra SQLite schema 1→2. Restam limite rígido de RAM, benchmark real, migrações para outros formatos e auditoria de artefatos binários.
-- Fase 22: iniciada. `cooperation/team.py` fornece bus de mensagens determinístico e limitado, quadro de objetivos compartilhados com leases e atribuição de papéis por membro. Ainda não há integração com observações/saídas da MLP nem evidência experimental.
+- Fase 22: iniciada. `cooperation/team.py` fornece bus de mensagens determinístico e limitado, quadro de objetivos compartilhados com leases, papéis declarativos e codec neural cooperativo. A integração opcional está ligada a PopulationFactory, PopulationBreeder, EvolutionCoordinator e PopulationRunner; o runner captura todas as observações antes de publicar mensagens no tick, mantendo causalidade determinística. O quadro de objetivos e os papéis ainda não controlam ObjectiveSystem/comportamento especializado. Sem evidência experimental.
 - Fase 23: não iniciada.
 - Percentual global: não calculado. Há módulos parciais e nenhuma validação final.
 - Nenhum teste, build ou benchmark foi executado. Todos permanecem reservados à etapa final.
@@ -27,7 +27,7 @@
 
 ## Próxima ação
 
-Continuar Fase 21 na ordem do roadmap. Fase 21: continuar registrando pendências de RAM real, benchmarks e formatos não migrados para a validação final. Fase 22: integrar a infraestrutura cooperativa ao ciclo de população e criar interface sensório-motora de comunicação, preservando o modo independente. Não executar testes, builds ou benchmarks antes da validação final.
+Continuar Fase 21 na ordem do roadmap. Fase 21: continuar registrando pendências de RAM real, benchmarks e formatos não migrados para a validação final. Fase 22: ligar SharedObjectiveBoard ao sistema de objetivos, evoluir papéis/capacidades e iniciar topologia neural variável, mantendo os experimentos isolados do modo padrão. Não executar testes, builds ou benchmarks antes da validação final.
 
 ## Regras permanentes
 
