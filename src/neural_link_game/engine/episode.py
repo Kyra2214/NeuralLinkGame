@@ -142,6 +142,7 @@ class EpisodeRunner:
         self.episode_memory_repository: Any | None = None
         self.memory_decision_policy: Any | None = None
         self.episodic_replay_policy: Any | None = None
+        self.memory_retention_policy: Any | None = None
         self.memory_context_resolver: Callable[..., str | None] | None = None
         self.last_memory_decision: dict[str, Any] | None = None
         self._episodic_replay_cache: tuple[dict[str, Any], ...] | None = None
@@ -439,11 +440,16 @@ class EpisodeRunner:
         """Consulta o histórico persistido deste indivíduo na fase atual."""
         if self.episode_memory_repository is None:
             return ()
-        return self.episode_memory_repository.search(
+        episodes = self.episode_memory_repository.search(
             individual_id=self.agent_id,
             phase_id=self.phase.phase_id,
-            limit=limit,
+            limit=10000 if self.memory_retention_policy is not None else limit,
         )
+        if self.memory_retention_policy is not None:
+            episodes = self.memory_retention_policy.filter_episodes(
+                episodes, current_generation=self.generation
+            )
+        return episodes
 
     def query_collective_memory(
         self,
