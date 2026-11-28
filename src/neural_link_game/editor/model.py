@@ -461,6 +461,15 @@ class PhaseEditorModel:
 
         self._edit("Set entity properties", mutate)
 
+    def set_metadata(self, key: str, value: Any) -> None:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("A chave de metadata não pode ser vazia.")
+        copied = deepcopy(value)
+        self._edit(
+            f"Set phase metadata: {key}",
+            lambda phase: phase.metadata.__setitem__(key, copied),
+        )
+
     def set_property(self, entity_id: str, key: str, value: Any) -> None:
         if not key:
             raise ValueError("A chave da propriedade não pode ser vazia.")
