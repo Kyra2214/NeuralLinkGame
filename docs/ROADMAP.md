@@ -1,189 +1,616 @@
-# NeuralLinkGame: roadmap
+# NeuralLinkGame: roadmap completo
 
-Este roadmap organiza o desenvolvimento em etapas verificáveis. Fases documentais não significam que funcionalidades já estejam implementadas.
+Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do projeto desde a especificação até um laboratório completo de criação de fases, aprendizado neural, evolução populacional e memória coletiva.
 
-## Fase 0: concepção e especificação
+**Importante:** roadmap é planejamento, não prova de implementação. Uma tarefa só será marcada como concluída quando existir implementação verificável e evidência de funcionamento. Fases podem ser reordenadas quando uma dependência técnica justificar a mudança, mas decisões confirmadas não devem ser descartadas silenciosamente.
 
-- [x] Registrar a visão e o objetivo do projeto.
-- [x] Registrar agente individual, evolução populacional e memória coletiva.
-- [x] Registrar o primeiro experimento da bola e da linha de chegada.
-- [x] Registrar a progressão inicial de desafios.
-- [x] Registrar a pontuação proposta.
-- [x] Registrar a diretriz de implementação autoral.
-- [x] Definir o princípio de indivíduo modular, com corpo, colisor, sensores, ações e cérebro independentes.
-- [x] Definir o círculo como primeiro corpo e a origem local (0, 0), com colisor circular ao redor.
-- [x] Definir o editor visual de fases como parte central do projeto.
-- [ ] Definir formalmente uma descoberta válida.
-- [ ] Definir o ciclo de vida de uma experiência e de uma descoberta.
-- [ ] Definir como e quando o conhecimento coletivo será compartilhado.
-- [ ] Aprovar a arquitetura neural inicial.
-- [ ] Aprovar o método inicial de aprendizado e evolução.
-- [ ] Especificar o formato dos arquivos de fase e os componentes configuráveis.
-- [ ] Especificar o modelo de objetivos, condições e eventos das entidades.
+## Visão do produto
 
-**Saída:** especificação técnica suficientemente clara para iniciar o primeiro protótipo.
+O NeuralLinkGame será composto por quatro grandes sistemas integrados:
 
-## Fase 1: ambiente de jogo mínimo e base do editor
+1. **Editor de fases:** ferramenta visual para criar mundos, posicionar e girar elementos, configurar entidades, regras e objetivos.
+2. **Game Engine:** executa o mundo, a física, as colisões, os eventos e as regras da fase.
+3. **Sistema neural e evolutivo:** cada indivíduo possui seu próprio cérebro; indivíduos aprendem, são avaliados e participam de gerações.
+4. **Memória coletiva e laboratório:** descobertas válidas são preservadas independentemente do destino de quem as encontrou; experimentos, populações e resultados podem ser inspecionados.
 
-- [ ] Criar estrutura inicial do projeto Python.
-- [ ] Implementar mundo bidimensional e sistema de coordenadas.
-- [ ] Implementar composição de entidades por componentes.
-- [ ] Implementar Transform com origem local e posição no mundo.
-- [ ] Implementar o círculo como primeiro corpo.
-- [ ] Implementar colisor circular separado da representação visual.
-- [ ] Implementar percurso e linha de chegada.
-- [ ] Implementar colisões e condições de término.
-- [ ] Implementar observações do ambiente e ações disponíveis.
-- [ ] Implementar execução determinística com semente configurável.
-- [ ] Criar visualização simples.
-- [ ] Registrar eventos de cada episódio.
-- [ ] Criar a base visual do editor em grade.
-- [ ] Permitir posicionar, selecionar, mover e girar elementos do cenário.
-- [ ] Permitir configurar propriedades básicas dos elementos.
-- [ ] Salvar e carregar fases em formato próprio documentado.
-
-**Saída:** ambiente mínimo executável e primeira versão funcional do fluxo de criação e edição de fases.
-
-## Fase 2: cérebro neural autoral
-
-- [ ] Definir representação de entradas e saídas.
-- [ ] Implementar neurônios e funções de ativação.
-- [ ] Implementar conexões e pesos.
-- [ ] Implementar propagação de sinais.
-- [ ] Definir e implementar o mecanismo de ajuste/aprendizado escolhido.
-- [ ] Criar serialização e restauração do estado neural.
-- [ ] Criar experimentos para verificar o funcionamento matemático.
-
-**Saída:** um agente neural recebe observações e produz ações.
-
-## Fase 3: agente e aprendizado individual
-
-- [ ] Conectar o agente ao ambiente por interfaces de observação e ação.
-- [ ] Implementar ciclo observar, decidir, agir e receber consequência.
-- [ ] Registrar experiências.
-- [ ] Implementar a pontuação inicial.
-- [ ] Distinguir descoberta nova, conhecimento reutilizado, erro e morte.
-- [ ] Medir conclusão, tempo e quantidade de ações.
-- [ ] Executar episódios repetidos e comparar resultados.
-
-**Saída:** um indivíduo pode aprender e seu progresso pode ser medido.
-
-## Fase 4: população e gerações
-
-- [ ] Implementar população configurável, começando com 10 indivíduos.
-- [ ] Executar indivíduos no mesmo desafio sob condições comparáveis.
-- [ ] Implementar avaliação de desempenho.
-- [ ] Definir e implementar seleção.
-- [ ] Implementar reprodução e mutação.
-- [ ] Avaliar se e quando haverá cruzamento de parâmetros.
-- [ ] Preservar diversidade populacional.
-- [ ] Registrar linhagem, geração e métricas.
-- [ ] Comparar gerações para medir evolução.
-
-**Saída:** uma população evolui de geração em geração sem depender de um único agente.
-
-## Fase 5: memória coletiva persistente
-
-- [ ] Definir estrutura de uma descoberta: contexto, observação, ação, consequência e validade.
-- [ ] Implementar identificação de duplicatas.
-- [ ] Implementar validação e confiança de descobertas.
-- [ ] Armazenar descobertas independentemente da pontuação e da vida do autor.
-- [ ] Permitir consulta por outros agentes conforme política definida.
-- [ ] Registrar origem e histórico de validação.
-- [ ] Preservar descobertas úteis mesmo após eliminação do indivíduo.
-- [ ] Implementar persistência em banco local.
-
-**Saída:** conhecimento coletivo sobrevive a gerações e pode ser reutilizado.
-
-## Fase 6: editor de fases e entidades configuráveis
-
-- [ ] Expandir a paleta de elementos: caminhos, paredes, obstáculos e armadilhas.
-- [ ] Implementar portas, chaves, teletransportadores e pontos de início/chegada.
-- [ ] Implementar entidades com propriedades e objetivos próprios.
-- [ ] Permitir configurar comportamentos simples de inimigos.
-- [ ] Implementar condições de abertura, ativação e conclusão.
-- [ ] Permitir combinar condições em objetivos compostos.
-- [ ] Validar referências e dependências entre elementos da fase.
-- [ ] Criar pré-visualização e teste de fase diretamente no editor.
-
-**Saída:** o usuário consegue construir desafios variados sem modificar o código do motor ou do cérebro.
-
-## Fase 7: variação de mapas e generalização
-
-- [ ] Variar a posição da chegada.
-- [ ] Gerar percursos diferentes com regras conhecidas.
-- [ ] Avaliar mapas inéditos.
-- [ ] Medir generalização, não apenas memorização.
-- [ ] Reintroduzir desafios anteriores para detectar esquecimento.
-- [ ] Ajustar dificuldade gradualmente.
-
-**Saída:** agentes demonstram habilidades que não dependem de uma única configuração.
-
-## Fase 8: obstáculos e perigos
-
-- [ ] Introduzir armadilhas.
-- [ ] Introduzir obstáculos estáticos e móveis.
-- [ ] Introduzir caminhos que retornam ao início.
-- [ ] Introduzir teletransportes com destinos variados.
-- [ ] Registrar descobertas positivas e negativas.
-- [ ] Considerar o contexto ao reutilizar conhecimento.
-
-**Saída:** agentes navegam em ambientes com riscos e rotas alternativas.
-
-## Fase 9: entidades e interação com o mundo
-
-- [ ] Introduzir inimigos e comportamento observável.
-- [ ] Implementar ações de combate adequadas ao ambiente.
-- [ ] Introduzir objetos manipuláveis.
-- [ ] Implementar pegar, soltar e arrastar.
-- [ ] Criar tarefas que dependam de transportar objetos.
-- [ ] Criar tarefas com múltiplas condições de conclusão.
-
-**Saída:** agentes interagem com entidades e objetos, não apenas navegam.
-
-## Fase 10: enigmas e planejamento de longo prazo
-
-- [ ] Introduzir enigmas simples.
-- [ ] Introduzir combinações de pistas e mecanismos.
-- [ ] Criar objetivos com dependências entre etapas.
-- [ ] Introduzir objetos necessários em locais distantes.
-- [ ] Avaliar exploração, memória e planejamento.
-- [ ] Criar tarefas que combinem navegação, combate e manipulação.
-
-**Saída:** agentes resolvem tarefas compostas que exigem planejamento e memória.
-
-## Fase 11: laboratório e observabilidade avançada
-
-- [ ] Criar painel de população e gerações.
-- [ ] Visualizar trajetórias e decisões.
-- [ ] Exibir métricas históricas.
-- [ ] Inspecionar descobertas e seus contextos.
-- [ ] Comparar experimentos e parâmetros.
-- [ ] Permitir reproduzir episódios por semente.
-- [ ] Criar exportação de relatórios.
-
-**Saída:** experimentos podem ser acompanhados, comparados e reproduzidos.
-
-## Fase 12: expansão
-
-- [ ] Avaliar novos formatos de corpo e conjuntos de capacidades.
-- [ ] Avaliar novas famílias de ambientes.
-- [ ] Avaliar evolução de topologia neural.
-- [ ] Avaliar cooperação entre agentes.
-- [ ] Avaliar tarefas com observações parciais.
-- [ ] Avaliar aprendizado contínuo e transferência entre famílias de jogos.
-- [ ] Documentar resultados e limites observados.
-
-**Saída:** expansão guiada por evidências, sem comprometer a autoria do núcleo.
+O editor é um diferencial central: o usuário deve conseguir criar novos desafios combinando elementos existentes, sem precisar alterar o código do motor ou da rede neural.
 
 ---
 
-## Regras de execução
+## Fase 0: visão, requisitos e decisões fundamentais
 
-- Não marcar uma tarefa como concluída sem implementação e evidência verificável.
-- Não tratar propostas como decisões aprovadas.
-- Registrar mudanças de arquitetura e seus motivos em DESIGN_NOTES.md.
-- Priorizar uma fase de cada vez.
-- Não copiar código de outros projetos.
-- Não introduzir uma biblioteca que substitua o cérebro ou o mecanismo de evolução que o projeto pretende desenvolver.
-- Experimentos devem validar comportamento real, não apenas a existência dos arquivos.
+### Objetivo
+Transformar a ideia em especificações que orientem a implementação sem fechar prematuramente decisões ainda em discussão.
+
+- [x] Registrar a visão geral do projeto.
+- [x] Definir desenvolvimento autoral do núcleo.
+- [x] Definir Python como linguagem inicial.
+- [x] Definir a bola/círculo como primeiro indivíduo.
+- [x] Definir a memória coletiva independente da sobrevivência e pontuação do indivíduo.
+- [x] Definir a pontuação inicial proposta:
+  - descoberta nova e válida: +2;
+  - utilização de descoberta conhecida: 0;
+  - erro de caminho: -1;
+  - morte: -1.
+- [x] Definir o editor visual de fases como parte central do produto.
+- [x] Definir a separação entre indivíduo neural e entidades do cenário.
+- [x] Definir o princípio de corpo modular e cérebro independente.
+- [ ] Especificar os tipos de usuário e os principais fluxos de uso.
+- [ ] Definir o que é uma fase, um episódio, uma tentativa, uma geração e um experimento.
+- [ ] Definir critérios de aceite para cada sistema principal.
+- [ ] Definir quais dados precisam ser persistidos.
+- [ ] Definir estratégia de versionamento de fases e formatos de dados.
+- [ ] Definir o processo de documentação de decisões técnicas.
+
+**Entrega:** especificação funcional e técnica inicial aprovada.
+
+## Fase 1: arquitetura do projeto e fundações
+
+### Objetivo
+Criar uma base modular em que editor, motor, cérebro e persistência possam evoluir sem dependência circular.
+
+- [ ] Definir a estrutura de pacotes Python.
+- [ ] Separar domínio, lógica do motor, renderização, editor, rede neural, evolução e persistência.
+- [ ] Definir interfaces entre editor e motor.
+- [ ] Definir interfaces entre motor e indivíduo.
+- [ ] Definir interfaces entre indivíduo e cérebro.
+- [ ] Definir interfaces entre motor e entidades do cenário.
+- [ ] Definir configuração central do projeto.
+- [ ] Definir sistema de logs e níveis de diagnóstico.
+- [ ] Definir tratamento de erros e validação de dados.
+- [ ] Definir convenções de coordenadas, unidades, escala e tempo.
+- [ ] Definir execução determinística por semente aleatória.
+- [ ] Definir formato inicial de configuração e salvamento.
+- [ ] Documentar dependências e suas licenças.
+
+**Entrega:** esqueleto executável e contratos entre os módulos documentados.
+
+## Fase 2: Game Engine 2D mínimo
+
+### Objetivo
+Criar o mundo independente da inteligência que irá controlá-lo.
+
+- [ ] Implementar janela e loop principal.
+- [ ] Implementar mundo 2D e sistema de coordenadas X/Y.
+- [ ] Implementar tempo de simulação e atualização por passos.
+- [ ] Separar simulação lógica da renderização.
+- [ ] Implementar câmera e conversão entre coordenadas do mundo e da tela.
+- [ ] Implementar grade e unidades de medida.
+- [ ] Implementar entidades com identificadores estáveis.
+- [ ] Implementar ciclo de vida: criação, atualização, remoção e reinicialização.
+- [ ] Implementar sistema de eventos do mundo.
+- [ ] Implementar pausa, avanço de um passo e reinício.
+- [ ] Implementar modo de simulação sem renderização.
+- [ ] Implementar registro reproduzível de episódios.
+
+**Entrega:** mundo 2D funcional que pode ser executado visualmente ou em simulação acelerada.
+
+## Fase 3: sistema de componentes e indivíduo modular
+
+### Objetivo
+Garantir que o corpo possa mudar sem reconstruir o cérebro ou os sistemas de população.
+
+- [ ] Implementar composição de entidades por componentes.
+- [ ] Implementar Transform com posição, rotação e escala.
+- [ ] Definir origem local (0, 0) de cada indivíduo.
+- [ ] Implementar componente visual separado da geometria física.
+- [ ] Implementar componente Body.
+- [ ] Implementar componente Collider independente da aparência.
+- [ ] Implementar componente Sensors.
+- [ ] Implementar componente Movement/Actions.
+- [ ] Definir interface comum de observação e ação.
+- [ ] Implementar o círculo como primeiro corpo.
+- [ ] Implementar colisor circular centrado na origem local.
+- [ ] Permitir configurar raio e propriedades físicas.
+- [ ] Garantir que o colisor acompanhe o Transform.
+- [ ] Garantir que o cérebro não acesse diretamente detalhes internos do corpo.
+- [ ] Criar uma entidade de teste sem cérebro para validar o motor físico.
+- [ ] Documentar como novos corpos e capacidades poderão ser adicionados.
+
+**Regra:** o primeiro corpo é um círculo. Outros formatos são expansão futura; não devem ser necessários para validar a primeira versão.
+
+**Entrega:** indivíduo circular modular, com origem central e colisor separado do visual.
+
+## Fase 4: física, colisões e navegação básica
+
+### Objetivo
+Dar consistência física ao ambiente e às interações.
+
+- [ ] Definir modelo de movimento e integração física inicial.
+- [ ] Implementar velocidade e aceleração.
+- [ ] Implementar limites do mundo.
+- [ ] Implementar colisão círculo-círculo.
+- [ ] Implementar colisão círculo-parede.
+- [ ] Implementar colisão com obstáculos retangulares.
+- [ ] Implementar detecção de contato e resolução de colisão.
+- [ ] Implementar materiais ou propriedades de superfície, se necessários.
+- [ ] Implementar zonas de perigo e zonas de objetivo.
+- [ ] Implementar reinício de posição e estado.
+- [ ] Registrar colisões e causas de morte.
+- [ ] Criar cenários de validação física.
+
+**Entrega:** o círculo se movimenta e colide de maneira previsível.
+
+## Fase 5: editor visual de fases, núcleo
+
+### Objetivo
+Permitir criar uma fase simples visualmente, sem escrever código.
+
+- [ ] Criar tela principal do editor.
+- [ ] Criar área de trabalho com grade.
+- [ ] Implementar zoom e movimentação da câmera.
+- [ ] Implementar seleção de células e objetos.
+- [ ] Implementar posicionamento de elementos.
+- [ ] Implementar mover, duplicar e excluir elementos.
+- [ ] Implementar rotação de elementos em ângulos definidos.
+- [ ] Implementar encaixe na grade e posicionamento livre quando aplicável.
+- [ ] Implementar seleção múltipla.
+- [ ] Implementar copiar e colar elementos.
+- [ ] Implementar desfazer e refazer.
+- [ ] Implementar painel de propriedades do elemento selecionado.
+- [ ] Implementar camadas visuais e bloqueio/ocultação de camadas.
+- [ ] Implementar salvar fase.
+- [ ] Implementar abrir fase.
+- [ ] Implementar validação de fase antes de executar.
+- [ ] Criar formato de arquivo de fase versionado e documentado.
+- [ ] Criar fase vazia, salvar, fechar e reabrir preservando os dados.
+
+**Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
+
+## Fase 6: biblioteca de elementos e entidades do cenário
+
+### Objetivo
+Transformar o editor em uma caixa de ferramentas de construção de jogos.
+
+- [ ] Criar catálogo/paleta de elementos.
+- [ ] Implementar pisos e caminhos.
+- [ ] Implementar paredes.
+- [ ] Implementar obstáculos estáticos.
+- [ ] Implementar obstáculos móveis.
+- [ ] Implementar armadilhas.
+- [ ] Implementar zonas de dano e zonas seguras.
+- [ ] Implementar ponto inicial do indivíduo.
+- [ ] Implementar linha/área de chegada.
+- [ ] Implementar portas abertas e fechadas.
+- [ ] Implementar chaves e itens coletáveis.
+- [ ] Implementar teletransportadores com entrada e destino configuráveis.
+- [ ] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo.
+- [ ] Implementar propriedades específicas por tipo de elemento.
+- [ ] Implementar identificadores e referências entre elementos.
+- [ ] Implementar duplicação de grupos de elementos.
+- [ ] Implementar pré-visualização de cada elemento na paleta.
+- [ ] Validar configurações incompletas ou referências quebradas.
+
+**Entrega:** biblioteca inicial de peças para construir mapas variados.
+
+## Fase 7: entidades com objetivos, regras e comportamentos
+
+### Objetivo
+Permitir que cada entidade do cenário tenha função própria sem confundir sua lógica com a rede neural do indivíduo.
+
+- [ ] Definir modelo de entidade do cenário.
+- [ ] Separar entidade do cenário de indivíduo da população.
+- [ ] Definir propriedades, estados e eventos das entidades.
+- [ ] Criar sistema de condições e ações configuráveis.
+- [ ] Implementar objetivos individuais de entidades.
+- [ ] Implementar patrulha por pontos.
+- [ ] Implementar detecção por alcance ou campo de visão.
+- [ ] Implementar perseguição de alvo.
+- [ ] Implementar retorno à posição ou rota de patrulha.
+- [ ] Implementar guarda de região ou objeto.
+- [ ] Implementar ativação por proximidade, contato ou evento.
+- [ ] Implementar estados de entidades, como inativa, ativa, alerta, derrotada e concluída.
+- [ ] Permitir configurar parâmetros no editor.
+- [ ] Permitir visualizar rotas e áreas de percepção no editor.
+- [ ] Garantir que entidades não controladas pela população usem regras próprias e reproduzíveis.
+
+**Exemplo de uso:** inimigo protege uma chave, outro patrulha um corredor, uma porta só abre após uma condição e a bola é o indivíduo neural que precisa resolver a fase.
+
+**Entrega:** entidades do cenário configuráveis com objetivos e comportamentos próprios.
+
+## Fase 8: sistema de objetivos, eventos e lógica de fases
+
+### Objetivo
+Permitir desafios compostos, definidos no editor.
+
+- [ ] Criar painel de objetivos da fase.
+- [ ] Implementar objetivo de alcançar um local.
+- [ ] Implementar objetivo de coletar item.
+- [ ] Implementar objetivo de ativar mecanismo.
+- [ ] Implementar objetivo de sobreviver por determinado período.
+- [ ] Implementar objetivo de eliminar ou evitar entidade.
+- [ ] Implementar objetivo de transportar objeto.
+- [ ] Implementar pré-condições e pós-condições.
+- [ ] Implementar sequência de objetivos.
+- [ ] Implementar objetivos simultâneos.
+- [ ] Implementar condições alternativas (A ou B).
+- [ ] Implementar dependências entre objetivos.
+- [ ] Implementar gatilhos por colisão, proximidade, tempo e estado.
+- [ ] Implementar eventos de vitória, falha, morte e reinício.
+- [ ] Implementar validação de objetivos impossíveis ou incompletos.
+- [ ] Criar painel de inspeção da lógica da fase.
+- [ ] Permitir testar a lógica sem executar uma população neural.
+
+**Entrega:** editor capaz de descrever fases com múltiplas condições e etapas.
+
+## Fase 9: primeiro jogo de referência e ambiente de treinamento
+
+### Objetivo
+Construir o primeiro desafio simples e verificável.
+
+- [ ] Criar fase de percurso e chegada.
+- [ ] Configurar o círculo no ponto inicial.
+- [ ] Configurar chegada em local conhecido pelo editor, mas não entregue como rota ao indivíduo.
+- [ ] Implementar observações básicas do ambiente.
+- [ ] Definir ações iniciais possíveis: movimentar, frear ou outras ações mínimas justificadas.
+- [ ] Definir limites de tempo e passos por episódio.
+- [ ] Implementar sucesso, falha e morte.
+- [ ] Implementar reinício de episódio.
+- [ ] Criar mapas simples alternativos.
+- [ ] Permitir executar a fase manualmente com controle de teste.
+- [ ] Permitir executar a fase com um controlador aleatório de referência.
+- [ ] Registrar trajetórias e eventos.
+
+**Entrega:** primeiro ambiente que pode ser testado antes de conectar o cérebro neural.
+
+## Fase 10: sensores e interface de percepção
+
+### Objetivo
+Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
+
+- [ ] Definir contrato de observação independente do corpo.
+- [ ] Implementar percepção de limites e colisões próximas.
+- [ ] Implementar sensores direcionais ou raios de percepção.
+- [ ] Implementar percepção de obstáculos.
+- [ ] Implementar percepção de objetivo conforme regras do experimento.
+- [ ] Implementar percepção de entidades e objetos.
+- [ ] Definir alcance, ângulo, resolução e ruído dos sensores.
+- [ ] Normalizar valores de entrada.
+- [ ] Distinguir informação observável de informação interna do motor.
+- [ ] Permitir ativar/desativar sensores por configuração do indivíduo.
+- [ ] Criar visualização dos sensores no modo de depuração.
+- [ ] Registrar exatamente quais observações foram entregues ao cérebro.
+
+**Entrega:** conjunto de sensores configurável e documentado para o círculo inicial.
+
+## Fase 11: cérebro neural autoral
+
+### Objetivo
+Implementar o mecanismo neural do projeto sem delegar o cérebro a uma biblioteca pronta.
+
+- [ ] Definir estrutura inicial da rede.
+- [ ] Definir entradas e saídas.
+- [ ] Implementar neurônios.
+- [ ] Implementar conexões e pesos.
+- [ ] Implementar funções de ativação.
+- [ ] Implementar propagação de sinais.
+- [ ] Implementar estado interno, se necessário.
+- [ ] Definir como o cérebro converte saídas em ações.
+- [ ] Escolher e documentar o primeiro mecanismo de aprendizado.
+- [ ] Implementar o mecanismo matemático escolhido.
+- [ ] Implementar atualização dos parâmetros.
+- [ ] Implementar inicialização aleatória controlada.
+- [ ] Implementar cópia, serialização e restauração da rede.
+- [ ] Criar inspeção de neurônios, conexões, pesos e ativações.
+- [ ] Criar experimentos pequenos para validar cálculos.
+- [ ] Comparar resultados com cálculos de referência independentes.
+- [ ] Documentar limitações da primeira arquitetura.
+
+**Entrega:** cérebro próprio que recebe observações e produz ações, com parâmetros persistíveis.
+
+## Fase 12: indivíduo neural e aprendizado individual
+
+### Objetivo
+Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experiência.
+
+- [ ] Implementar ciclo observar, decidir, agir e receber consequência.
+- [ ] Conectar observações dos sensores às entradas neurais.
+- [ ] Conectar saídas neurais às ações do indivíduo.
+- [ ] Implementar episódio individual.
+- [ ] Registrar estado inicial e final.
+- [ ] Registrar ações, observações, colisões e resultados.
+- [ ] Implementar recompensa e pontuação inicial definidas.
+- [ ] Distinguir descoberta nova, reutilização, erro e morte.
+- [ ] Separar pontuação de descoberta das métricas de conclusão e eficiência.
+- [ ] Medir sucesso, tempo, passos, erros e mortes.
+- [ ] Permitir repetir episódios com a mesma fase e semente.
+- [ ] Comparar o indivíduo antes e depois do aprendizado.
+- [ ] Salvar e carregar o estado do indivíduo.
+- [ ] Criar visualização de uma execução individual.
+
+**Entrega:** um círculo com cérebro próprio aprende e seus resultados podem ser analisados.
+
+## Fase 13: população e execução paralela
+
+### Objetivo
+Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáveis.
+
+- [ ] Implementar população configurável.
+- [ ] Começar com população de referência de 10 indivíduos.
+- [ ] Criar cérebro independente para cada indivíduo.
+- [ ] Definir sementes e condições comparáveis entre indivíduos.
+- [ ] Executar indivíduos simultaneamente na visualização.
+- [ ] Permitir executar simulações em lote sem renderização.
+- [ ] Implementar isolamento de estado entre indivíduos.
+- [ ] Registrar identidade, linhagem e histórico individual.
+- [ ] Exibir indivíduos ativos, concluídos, mortos e eliminados.
+- [ ] Permitir acompanhar um indivíduo selecionado.
+- [ ] Implementar limites de recursos e encerramento seguro de episódios.
+
+**Entrega:** população observável, configurável e executável em lote.
+
+## Fase 14: avaliação, seleção e evolução
+
+### Objetivo
+Criar o ciclo de gerações e permitir que a população evolua.
+
+- [ ] Definir métricas de avaliação.
+- [ ] Preservar pontuação de descobertas conforme regra definida.
+- [ ] Medir conclusão, eficiência, sobrevivência e generalização separadamente.
+- [ ] Definir critério de aptidão sem apagar descobertas de indivíduos mal pontuados.
+- [ ] Implementar seleção de progenitores.
+- [ ] Implementar preservação de elites, se aprovada.
+- [ ] Implementar mutação de parâmetros.
+- [ ] Definir se haverá cruzamento de parâmetros e em que condições.
+- [ ] Implementar geração seguinte.
+- [ ] Preservar diversidade populacional.
+- [ ] Detectar estagnação.
+- [ ] Registrar árvore genealógica.
+- [ ] Salvar checkpoints de gerações.
+- [ ] Permitir retomar uma simulação.
+- [ ] Comparar desempenho entre gerações.
+- [ ] Criar relatórios de evolução.
+
+**Entrega:** ciclo completo de gerações com seleção, reprodução, mutação e histórico.
+
+## Fase 15: memória individual e memória coletiva
+
+### Objetivo
+Garantir que conhecimento útil não desapareça com o indivíduo que o descobriu.
+
+- [ ] Definir diferença entre memória episódica individual e conhecimento coletivo.
+- [ ] Definir estrutura de uma descoberta: contexto, estado, ação, consequência e validade.
+- [ ] Definir como identificar novidade e duplicatas.
+- [ ] Definir critérios de utilidade e validação.
+- [ ] Registrar descoberta mesmo se o autor tiver pontuação negativa.
+- [ ] Registrar descoberta mesmo se o autor morrer ou for eliminado.
+- [ ] Preservar origem, geração e episódio da descoberta.
+- [ ] Implementar banco persistente.
+- [ ] Implementar busca por contexto.
+- [ ] Implementar mecanismo de consulta da memória coletiva.
+- [ ] Definir quando o conhecimento fica disponível: durante a geração ou entre gerações.
+- [ ] Definir se o compartilhamento será de fatos, experiências, rotas ou parâmetros neurais.
+- [ ] Registrar confiança, validações e refutações sem apagar o histórico.
+- [ ] Evitar que uma descoberta válida em um mapa seja aplicada cegamente em outro.
+- [ ] Permitir inspeção manual do acervo coletivo.
+- [ ] Criar exportação e importação do conhecimento.
+
+**Entrega:** biblioteca de descobertas persistente, contextual e independente da vida dos indivíduos.
+
+## Fase 16: curriculum e generalização
+
+### Objetivo
+Ensinar habilidades progressivamente sem transformar o sistema em memorizador de um único mapa.
+
+- [ ] Criar variações de posição da chegada.
+- [ ] Criar variações de geometria e tamanho dos mapas.
+- [ ] Introduzir caminhos alternativos.
+- [ ] Introduzir mapas inéditos para avaliação.
+- [ ] Definir progressão gradual de dificuldade.
+- [ ] Reintroduzir fases antigas após novos aprendizados.
+- [ ] Medir retenção de habilidades.
+- [ ] Medir transferência de conhecimento entre fases.
+- [ ] Detectar dependência excessiva de mapas decorados.
+- [ ] Criar conjuntos de treinamento e avaliação separados.
+- [ ] Registrar quais habilidades foram demonstradas e em quais condições.
+
+**Entrega:** agentes que demonstram aprendizado transferível em mapas variados.
+
+## Fase 17: desafios avançados e interações
+
+### Objetivo
+Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíduo.
+
+- [ ] Adicionar armadilhas com diferentes regras.
+- [ ] Adicionar obstáculos móveis.
+- [ ] Adicionar caminhos que retornam ao início.
+- [ ] Adicionar teletransportes seguros e perigosos.
+- [ ] Adicionar inimigos com patrulha e perseguição.
+- [ ] Adicionar inimigos com estados e objetivos diferentes.
+- [ ] Implementar interação com itens.
+- [ ] Implementar pegar, carregar, soltar e arrastar objetos.
+- [ ] Implementar empurrar objetos quando aplicável.
+- [ ] Implementar portas condicionais.
+- [ ] Implementar enigmas simples.
+- [ ] Implementar enigmas compostos.
+- [ ] Implementar combate ou neutralização de inimigos quando a fase exigir.
+- [ ] Implementar transporte de objetos e corpos, se previsto nas regras da fase.
+- [ ] Criar objetivos distantes que exigem exploração e retorno.
+- [ ] Criar desafios com múltiplas etapas e dependências.
+- [ ] Verificar que habilidades antigas continuam funcionando em fases combinadas.
+
+**Entrega:** biblioteca de desafios que exige navegação, exploração, interação e planejamento.
+
+## Fase 18: editor avançado e experiência de criação
+
+### Objetivo
+Transformar o editor em uma ferramenta completa para construir, testar e organizar cenários.
+
+- [ ] Criar hierarquia/lista de entidades da fase.
+- [ ] Criar painel de camadas.
+- [ ] Criar painel de propriedades contextual.
+- [ ] Criar ferramenta de seleção, alinhamento e distribuição.
+- [ ] Criar grupos e prefabs/modelos reutilizáveis.
+- [ ] Criar duplicação e rotação de grupos.
+- [ ] Criar ferramentas de desenho de caminhos e paredes.
+- [ ] Criar edição de rotas de patrulha visualmente.
+- [ ] Criar edição de sensores e áreas de percepção de entidades.
+- [ ] Criar edição visual de gatilhos e conexões entre eventos.
+- [ ] Criar ferramenta de teste da fase dentro do editor.
+- [ ] Permitir pausar, reiniciar e inspecionar entidades durante o teste.
+- [ ] Exibir erros de configuração e referências quebradas.
+- [ ] Criar templates de fases.
+- [ ] Criar miniaturas e metadados das fases.
+- [ ] Criar organização por projetos, pastas e categorias.
+- [ ] Criar importação/exportação de fases.
+- [ ] Criar compatibilidade entre versões do formato de fase.
+- [ ] Criar documentação e ajuda contextual do editor.
+
+**Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
+
+## Fase 19: laboratório de experimentos e observabilidade
+
+### Objetivo
+Permitir entender por que a população melhora, falha ou estagna.
+
+- [ ] Criar painel geral de experimentos.
+- [ ] Exibir geração atual e população.
+- [ ] Exibir pontuação e métricas individuais.
+- [ ] Exibir taxa de conclusão por geração.
+- [ ] Exibir tempo e número de ações.
+- [ ] Exibir erros, colisões e mortes.
+- [ ] Exibir descobertas novas e reutilizadas.
+- [ ] Visualizar trajetórias dos indivíduos.
+- [ ] Visualizar sensores e observações.
+- [ ] Inspecionar entradas, saídas e ativações neurais.
+- [ ] Inspecionar pesos e mudanças entre gerações.
+- [ ] Inspecionar memória coletiva e origem das descobertas.
+- [ ] Comparar experimentos com configurações diferentes.
+- [ ] Criar gráficos históricos.
+- [ ] Exportar relatórios e dados brutos.
+- [ ] Reproduzir episódio por semente e versão de fase.
+- [ ] Registrar parâmetros, versão do código e versão do conhecimento de cada experimento.
+
+**Entrega:** laboratório rastreável e reproduzível.
+
+## Fase 20: novos corpos, sensores e capacidades
+
+### Objetivo
+Comprovar que a arquitetura modular permite trocar o corpo sem reconstruir os sistemas centrais.
+
+- [ ] Definir contrato para novos formatos de corpo.
+- [ ] Criar segundo corpo experimental.
+- [ ] Criar colisor correspondente ao novo corpo.
+- [ ] Definir capacidades e ações específicas por corpo.
+- [ ] Definir sensores disponíveis por corpo.
+- [ ] Avaliar como a rede recebe observações de corpos diferentes.
+- [ ] Avaliar adaptação ou configuração de entradas e saídas.
+- [ ] Criar testes de compatibilidade entre corpo, colisor e cérebro.
+- [ ] Avaliar robôs, humanoides, animais ou outras formas somente quando os fundamentos estiverem estáveis.
+- [ ] Registrar quais habilidades são transferíveis entre corpos.
+
+**Entrega:** prova de que o sistema modular aceita novas formas físicas sem reescrever população, gerações e memória.
+
+## Fase 21: robustez, desempenho e segurança dos dados
+
+### Objetivo
+Preparar o laboratório para experimentos longos e projetos de fases maiores.
+
+- [ ] Medir gargalos de simulação e renderização.
+- [ ] Otimizar atualização de entidades e colisões.
+- [ ] Otimizar execução em lote.
+- [ ] Implementar limites de memória e processamento.
+- [ ] Implementar salvamento automático de checkpoints.
+- [ ] Recuperar simulação após encerramento inesperado.
+- [ ] Validar integridade dos arquivos de fase.
+- [ ] Validar integridade do banco de conhecimento.
+- [ ] Implementar migração de formatos de dados.
+- [ ] Evitar perda de descobertas e histórico.
+- [ ] Criar ferramentas de backup e restauração.
+- [ ] Criar logs para falhas e experimentos interrompidos.
+- [ ] Documentar requisitos mínimos de hardware.
+
+**Entrega:** sistema estável para execuções longas, com recuperação e preservação dos dados.
+
+## Fase 22: cooperação, topologias e pesquisa experimental
+
+### Objetivo
+Investigar extensões avançadas sem comprometer o núcleo já validado.
+
+- [ ] Avaliar comunicação entre indivíduos.
+- [ ] Avaliar cooperação em objetivos compartilhados.
+- [ ] Avaliar indivíduos com papéis diferentes.
+- [ ] Avaliar redes com topologia evolutiva.
+- [ ] Avaliar criação e remoção de neurônios e conexões.
+- [ ] Avaliar especialização de indivíduos.
+- [ ] Avaliar tarefas com observação parcial.
+- [ ] Avaliar memória de longo prazo.
+- [ ] Avaliar aprendizado contínuo.
+- [ ] Avaliar transferência entre famílias de desafios.
+- [ ] Comparar variantes por experimentos controlados.
+- [ ] Registrar resultados negativos e limitações.
+
+**Entrega:** linha de pesquisa avançada baseada em experimentos reproduzíveis.
+
+## Fase 23: distribuição e ecossistema de fases
+
+### Objetivo
+Organizar o projeto para uso contínuo e compartilhamento de experimentos.
+
+- [ ] Definir identidade visual e nome das ferramentas.
+- [ ] Criar fluxo de instalação e inicialização.
+- [ ] Criar pacote de exemplo com fases demonstrativas.
+- [ ] Criar documentação de usuário.
+- [ ] Criar documentação técnica para extensões.
+- [ ] Criar exemplos de entidades e componentes.
+- [ ] Criar galeria local de fases.
+- [ ] Criar exportação de fase e experimento em pacote portátil.
+- [ ] Definir política de compatibilidade entre versões.
+- [ ] Definir licença do próprio projeto após análise.
+- [ ] Verificar licenças de todas as dependências.
+- [ ] Preparar versão experimental distribuível.
+- [ ] Criar processo de atualização e migração.
+
+**Entrega:** versão utilizável por outras pessoas, com documentação e exemplos.
+
+---
+
+## Critérios gerais de conclusão
+
+O NeuralLinkGame não será considerado completo apenas porque o círculo consegue chegar ao destino. O projeto deverá demonstrar:
+
+1. O usuário consegue criar uma fase no editor, posicionar e girar elementos, configurar propriedades e salvar o resultado.
+2. O motor executa a fase sem depender do editor estar aberto.
+3. Entidades do cenário possuem regras e objetivos próprios, separados do indivíduo neural.
+4. O indivíduo tem corpo, colisor, sensores, movimento e cérebro modulares.
+5. O cérebro pertence ao indivíduo e não é confundido com a lógica do cenário.
+6. A população consegue executar tentativas e evoluir entre gerações.
+7. Uma descoberta válida é preservada mesmo quando seu autor tem saldo negativo, morre ou é eliminado.
+8. Outros indivíduos conseguem consultar e aproveitar conhecimento coletivo dentro das regras definidas.
+9. O sistema mede conclusão, eficiência, exploração e sobrevivência sem confundir essas métricas.
+10. Os resultados podem ser reproduzidos e comparados.
+11. O projeto consegue adicionar novos elementos, entidades e corpos sem reescrever o núcleo.
+12. Fases, experimentos, parâmetros e descobertas podem ser salvos, carregados e versionados.
+
+## Regras permanentes de desenvolvimento
+
+- Desenvolver o núcleo do projeto de forma autoral.
+- Não copiar nem adaptar código de outros repositórios.
+- Estudar ideias, conceitos e fundamentos sem incorporar implementações de terceiros.
+- Avaliar e documentar licenças das dependências utilizadas.
+- Não usar bibliotecas prontas para substituir a rede neural, o aprendizado ou a evolução que o projeto pretende implementar.
+- Manter editor, motor, cérebro, evolução e memória desacoplados.
+- Não misturar entidades do cenário com indivíduos da população.
+- Não apagar uma descoberta válida porque o indivíduo que a encontrou foi eliminado.
+- Não marcar planejamento como implementação concluída.
+- Registrar decisões arquiteturais e motivos de mudanças.
+- Preservar dados, fases, experimentos e descobertas durante migrações.
+- Implementar primeiro uma versão pequena e verificável de cada sistema, expandindo após validar seus fundamentos.
+- Toda funcionalidade nova deve ser demonstrável no editor, no motor ou no laboratório, conforme seu papel.
+
+## Ordem macro recomendada
+
+1. Especificação e arquitetura.
+2. Motor 2D e sistema de componentes.
+3. Editor de fases básico.
+4. Física, colisores e entidades simples.
+5. Sensores e interface de ações.
+6. Cérebro neural autoral.
+7. Aprendizado individual.
+8. População e evolução.
+9. Memória coletiva.
+10. Editor avançado, objetivos compostos e entidades complexas.
+11. Curriculum, generalização e desafios avançados.
+12. Laboratório, robustez, novos corpos e distribuição.
+
+**Estado atual:** as decisões conceituais registradas como concluídas na Fase 0 são documentação da ideia. As fases de implementação permanecem pendentes até que o código e os resultados existam.
