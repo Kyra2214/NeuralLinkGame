@@ -78,3 +78,8 @@ Ainda não existem mundo executável, loop, entidades concretas, componentes, f�
 
 
 A configuração central inicial é `ProjectConfig`, composta por `SimulationConfig`. A política de dependências e o registro de licenças estão em `docs/DEPENDENCIES.md`.
+
+
+## 9. Engine 2D: primeira implementação
+
+O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento FIFO de eventos, snapshots, relógio de passo fixo, runner e execução headless. `EpisodeRecorder` registra metadados de fase/semente/versão, eventos, observações e ações em envelope JSON versionado. O pacote `rendering` contém câmera, grade e janela Tkinter carregada sob demanda. A ligação que desenha entidades do mundo na janela ainda será implementada; a existência do adaptador de janela não representa o renderer final.
