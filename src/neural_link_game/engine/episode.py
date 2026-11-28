@@ -6,7 +6,7 @@ from typing import Any
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.experience import ExperienceBuffer, ExperienceStep
-from neural_link_game.domain.individual_state import IndividualStateCodec
+from neural_link_game.domain.individual_snapshot import IndividualSnapshot
 from neural_link_game.domain.scoring import ScoreTracker
 from neural_link_game.domain.objectives import (
     ObjectiveDefinition,
@@ -86,7 +86,7 @@ class EpisodeRunner:
         self.recorder.attach(self.world.events)
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
-        self.initial_state = IndividualStateCodec.capture(self.agent)
+        self.initial_state = IndividualSnapshot.capture(self.agent).to_dict()
         self.recorder.record_individual_states(initial=self.initial_state)
         self.trajectory: list[Vector2] = [self.agent.transform.position]
         self.status = "running"
