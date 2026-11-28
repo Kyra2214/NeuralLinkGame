@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import runpy
 
@@ -65,6 +66,13 @@ def test_release_manifest_contains_sbom_and_both_python_artifacts(tmp_path):
         "SBOM.spdx.json",
     ):
         (dist / name).write_bytes(name.encode("utf-8"))
+    (dist / "SBOM.spdx.json").write_text(json.dumps({
+        "spdxVersion": "SPDX-2.3",
+        "packages": [
+            {"SPDXID": "SPDXRef-OperatingSystem"},
+            {"SPDXID": "SPDXRef-InstalledEnvironment0"},
+        ],
+    }), encoding="utf-8")
 
     manifest = namespace["create_release_manifest"](root, dist)
 
@@ -75,6 +83,26 @@ def test_release_manifest_contains_sbom_and_both_python_artifacts(tmp_path):
     }
     assert (dist / "release-manifest.json").is_file()
     assert (dist / "SHA256SUMS.txt").is_file()
+
+
+def test_release_manifest_rejects_declared_only_sbom(tmp_path):
+    repository = Path(__file__).resolve().parents[1]
+    namespace = runpy.run_path(str(repository / "scripts" / "create_release_manifest.py"))
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "pyproject.toml").write_text('[project]\\nname = "neural-link-game"\\nversion = "0.1.0"\\n', encoding="utf-8")
+    dist = root / "dist"
+    dist.mkdir()
+    (dist / "neural_link_game-0.1.0-py3-none-any.whl").write_bytes(b"wheel")
+    (dist / "neural_link_game-0.1.0.tar.gz").write_bytes(b"sdist")
+    (dist / "SBOM.spdx.json").write_text(json.dumps({
+        "spdxVersion": "SPDX-2.3",
+        "packages": [{"SPDXID": "SPDXRef-Package"}],
+    }), encoding="utf-8")
+
+    import pytest
+    with pytest.raises(ValueError, match="inventário de plataforma"):
+        namespace["create_release_manifest"](root, dist)
 
 
 def test_sbom_can_include_detected_platform_components(tmp_path):
