@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último checkpoint publicado:** 8a463c01f83e9a59b5d77afc5bec45ee84d1d296
+**Último checkpoint publicado:** 9efd17ba5cea1b7e8188127488740f79ba5a91fe
 
 ## Estado real
 
@@ -10,7 +10,7 @@
 - Fase 0: especificação documental concluída.
 - Fases 1 a 19: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes. Fases 16 a 19 possuem subsistemas escritos/conectados, mas não foram validados por execução.
 - Fase 20: permanece parcial. BodyProfile, corpo retangular experimental, RectangleCollider, ação diferencial, sensor de dimensões, adaptação da interface neural, snapshots schema 2 e colisões mistas estão escritos. SkillTransferRegistry avalia elegibilidade entre perfis, sem transferência automática de pesos/políticas. Novos corpos permanecem fora do escopo até validação dos fundamentos.
-- Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256 e snapshot SQLite consistente, restauração conservadora, diário de execução, recuperação por checkpoint de fronteira e reconciliação de crash entre checkpoint e diário foram implementados.
+- Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução, recuperação por checkpoint de fronteira e reconciliação de crash entre checkpoint e diário foram implementados.
 - Fase 21: PhysicsSystem usa sweep-and-prune AABB com contadores. ExecutionBudget limita passos, tempo de parede, workers, tamanho da população e entidades por mundo. Harness de benchmark de física e emissão de comandos do renderer foi criado, mas não executado.
 - Fase 21: migradores explícitos não destrutivos para checkpoint v1→v2 e snapshot individual v1→v2 foram adicionados. A memória coletiva já migra SQLite schema 1→2. Restam limite rígido de RAM, benchmark real, migrações para outros formatos e auditoria de artefatos binários.
 - Fases 22 e 23: não iniciadas.

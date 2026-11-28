@@ -87,3 +87,8 @@ python -m neural_link_game.persistence.migrations generations/legacy.json genera
 ```
 
 A origem nunca é alterada. O destino existente é recusado. Schemas desconhecidos não são inferidos. A migração SQLite da memória coletiva schema 1→2 ocorre na inicialização do repositório, dentro de transação, adicionando claims de recompensa sem apagar descobertas/evidências. A migração SQLite ainda deve ser precedida por backup do banco. Outros formatos só devem ganhar migradores quando existir regra semântica e fixture legada representativa.
+
+
+## Limites de armazenamento de backup
+
+ProjectBackup aceita `max_file_bytes` e `max_total_bytes` (padrões de 512 MiB por arquivo e 2 GiB por backup). Os limites são conferidos antes da leitura e novamente sobre os snapshots produzidos, além de serem aplicados durante a inspeção do ZIP antes de extrair conteúdo. Entradas simbólicas no ZIP e staging simbólico são recusados. Esses limites protegem o armazenamento/extração, não representam um limite de RAM do processo.
