@@ -1,0 +1,252 @@
+"""Rede neural feedforward autoral, implementada apenas com Python padrão."""
+
+from dataclasses import dataclass
+from math import exp, isfinite, sqrt, tanh
+import random
+from typing import Any
+
+from neural_link_game.contracts import BrainPort
+
+
+_ACTIVATIONS = {"tanh", "relu", "sigmoid", "linear"}
+
+
+@dataclass(frozen=True, slots=True)
+class NeuralNetworkConfig:
+    input_size: int
+    hidden_layers: tuple[int, ...] = (16, 12)
+    output_size: int = 2
+    hidden_activation: str = "tanh"
+    output_activation: str = "tanh"
+
+    def validate(self) -> None:
+        if self.input_size < 1 or self.output_size < 1:
+            raise ValueError("A rede precisa de entradas e saídas positivas.")
+        if any(size < 1 for size in self.hidden_layers):
+            raise ValueError("Camadas ocultas precisam ter ao menos um neurônio.")
+        if self.hidden_activation not in _ACTIVATIONS or self.output_activation not in _ACTIVATIONS:
+            raise ValueError("Função de ativação não suportada.")
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkTrace:
+    inputs: tuple[float, ...]
+    pre_activations: tuple[tuple[float, ...], ...]
+    activations: tuple[tuple[float, ...], ...]
+    outputs: tuple[float, ...]
+
+
+class NeuralNetwork(BrainPort):
+    SCHEMA_VERSION = 1
+
+    def __init__(
+        self,
+        config: NeuralNetworkConfig,
+        *,
+        seed: int = 0,
+        weights: list[list[list[float]]] | None = None,
+        biases: list[list[float]] | None = None,
+    ) -> None:
+        config.validate()
+        self.config = config
+        self.seed = seed
+        self._random = random.Random(seed)
+        layer_sizes = (config.input_size, *config.hidden_layers, config.output_size)
+        if weights is None or biases is None:
+            self.weights, self.biases = self._initialize(layer_sizes)
+        else:
+            self.weights = self._copy_weights(weights)
+            self.biases = self._copy_biases(biases)
+            self._validate_parameters(layer_sizes)
+
+    @property
+    def input_size(self) -> int:
+        return self.config.input_size
+
+    @property
+    def output_size(self) -> int:
+        return self.config.output_size
+
+    @property
+    def layer_sizes(self) -> tuple[int, ...]:
+        return (self.config.input_size, *self.config.hidden_layers, self.config.output_size)
+
+    @property
+    def parameter_count(self) -> int:
+        return sum(len(row) for layer in self.weights for row in layer) + sum(
+            len(layer) for layer in self.biases
+        )
+
+    def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]:
+        return self.forward(observation)
+
+    def forward(self, observation: tuple[float, ...] | list[float]) -> tuple[float, ...]:
+        return self.forward_with_trace(observation).outputs
+
+    def forward_with_trace(
+        self,
+        observation: tuple[float, ...] | list[float],
+    ) -> NetworkTrace:
+        if len(observation) != self.input_size:
+            raise ValueError(
+                f"A rede espera {self.input_size} entradas, recebeu {len(observation)}."
+            )
+        values = tuple(float(value) for value in observation)
+        if any(not isfinite(value) for value in values):
+            raise ValueError("Observação contém valores não finitos.")
+
+        current = list(values)
+        pre_activations: list[tuple[float, ...]] = []
+        activations: list[tuple[float, ...]] = []
+        for layer_index, (layer_weights, layer_biases) in enumerate(
+            zip(self.weights, self.biases)
+        ):
+            next_pre: list[float] = []
+            next_values: list[float] = []
+            is_output = layer_index == len(self.weights) - 1
+            activation_name = (
+                self.config.output_activation
+                if is_output
+                else self.config.hidden_activation
+            )
+            for neuron_weights, bias in zip(layer_weights, layer_biases):
+                total = bias
+                for weight, value in zip(neuron_weights, current):
+                    total += weight * value
+                next_pre.append(total)
+                next_values.append(_activate(total, activation_name))
+            current = next_values
+            pre_activations.append(tuple(next_pre))
+            activations.append(tuple(next_values))
+        return NetworkTrace(
+            inputs=values,
+            pre_activations=tuple(pre_activations),
+            activations=tuple(activations),
+            outputs=tuple(current),
+        )
+
+    def clone(self) -> "NeuralNetwork":
+        return NeuralNetwork(
+            self.config,
+            seed=self.seed,
+            weights=self.weights,
+            biases=self.biases,
+        )
+
+    def flatten_parameters(self) -> tuple[float, ...]:
+        values = [
+            weight
+            for layer in self.weights
+            for neuron in layer
+            for weight in neuron
+        ]
+        values.extend(bias for layer in self.biases for bias in layer)
+        return tuple(values)
+
+    def load_flat_parameters(self, parameters: tuple[float, ...] | list[float]) -> None:
+        if len(parameters) != self.parameter_count:
+            raise ValueError("Quantidade de parâmetros incompatível com a rede.")
+        if any(not isfinite(float(value)) for value in parameters):
+            raise ValueError("Parâmetros precisam ser finitos.")
+        iterator = iter(float(value) for value in parameters)
+        new_weights = [
+            [[next(iterator) for _ in neuron] for neuron in layer]
+            for layer in self.weights
+        ]
+        new_biases = [
+            [next(iterator) for _ in layer]
+            for layer in self.biases
+        ]
+        self.weights = new_weights
+        self.biases = new_biases
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "kind": "neural_network",
+            "schema_version": self.SCHEMA_VERSION,
+            "config": {
+                "input_size": self.config.input_size,
+                "hidden_layers": list(self.config.hidden_layers),
+                "output_size": self.config.output_size,
+                "hidden_activation": self.config.hidden_activation,
+                "output_activation": self.config.output_activation,
+            },
+            "seed": self.seed,
+            "weights": self.weights,
+            "biases": self.biases,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "NeuralNetwork":
+        if data.get("kind") != "neural_network":
+            raise ValueError("Documento não contém uma rede neural.")
+        if data.get("schema_version") != cls.SCHEMA_VERSION:
+            raise ValueError("Versão de rede neural não suportada.")
+        config_data = data["config"]
+        config = NeuralNetworkConfig(
+            input_size=int(config_data["input_size"]),
+            hidden_layers=tuple(int(value) for value in config_data.get("hidden_layers", ())),
+            output_size=int(config_data["output_size"]),
+            hidden_activation=config_data.get("hidden_activation", "tanh"),
+            output_activation=config_data.get("output_activation", "tanh"),
+        )
+        return cls(
+            config,
+            seed=int(data.get("seed", 0)),
+            weights=data["weights"],
+            biases=data["biases"],
+        )
+
+    def _initialize(self, layer_sizes: tuple[int, ...]):
+        weights: list[list[list[float]]] = []
+        biases: list[list[float]] = []
+        for fan_in, fan_out in zip(layer_sizes, layer_sizes[1:]):
+            limit = sqrt(6.0 / (fan_in + fan_out))
+            weights.append([
+                [self._random.uniform(-limit, limit) for _ in range(fan_in)]
+                for _ in range(fan_out)
+            ])
+            biases.append([0.0 for _ in range(fan_out)])
+        return weights, biases
+
+    def _validate_parameters(self, layer_sizes: tuple[int, ...]) -> None:
+        if len(self.weights) != len(layer_sizes) - 1 or len(self.biases) != len(self.weights):
+            raise ValueError("Quantidade de camadas de parâmetros inválida.")
+        for index, (fan_in, fan_out) in enumerate(zip(layer_sizes, layer_sizes[1:])):
+            if len(self.weights[index]) != fan_out or len(self.biases[index]) != fan_out:
+                raise ValueError("Dimensão de neurônios incompatível com a configuração.")
+            if any(len(neuron) != fan_in for neuron in self.weights[index]):
+                raise ValueError("Dimensão de pesos incompatível com a configuração.")
+            if any(
+                not isfinite(value)
+                for neuron in self.weights[index]
+                for value in neuron
+            ) or any(not isfinite(value) for value in self.biases[index]):
+                raise ValueError("Pesos e biases precisam ser finitos.")
+
+    @staticmethod
+    def _copy_weights(weights):
+        return [
+            [[float(value) for value in neuron] for neuron in layer]
+            for layer in weights
+        ]
+
+    @staticmethod
+    def _copy_biases(biases):
+        return [[float(value) for value in layer] for layer in biases]
+
+
+def _activate(value: float, name: str) -> float:
+    if name == "tanh":
+        return tanh(value)
+    if name == "relu":
+        return max(0.0, value)
+    if name == "sigmoid":
+        if value >= 0:
+            z = exp(-value)
+            return 1.0 / (1.0 + z)
+        z = exp(value)
+        return z / (1.0 + z)
+    if name == "linear":
+        return value
+    raise ValueError(f"Ativação desconhecida: {name}")
