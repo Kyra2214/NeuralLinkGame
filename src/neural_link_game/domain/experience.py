@@ -1,6 +1,7 @@
 """Registro de experiência individual por transição."""
 
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any
 
 
@@ -19,8 +20,23 @@ class ExperienceBuffer:
     steps: list[ExperienceStep] = field(default_factory=list)
 
     def append(self, step: ExperienceStep) -> None:
+        if step.tick < 1:
+            raise ValueError("O tick da experiência deve ser positivo.")
         if len(step.observation) != len(step.next_observation):
             raise ValueError("Observação e próxima observação possuem dimensões diferentes.")
+        if not step.action:
+            raise ValueError("A experiência precisa conter ao menos uma ação.")
+        values = (*step.observation, *step.action, step.reward, *step.next_observation)
+        if any(not isfinite(float(value)) for value in values):
+            raise ValueError("A experiência contém valores não finitos.")
+        if self.steps and step.tick <= self.steps[-1].tick:
+            raise ValueError("Os ticks das experiências devem ser estritamente crescentes.")
+        if self.steps:
+            previous = self.steps[0]
+            if len(step.observation) != len(previous.observation):
+                raise ValueError("A dimensão das observações mudou durante o episódio.")
+            if len(step.action) != len(previous.action):
+                raise ValueError("A dimensão das ações mudou durante o episódio.")
         self.steps.append(step)
 
     @property
@@ -41,4 +57,47 @@ class ExperienceBuffer:
                 }
                 for step in self.steps
             ],
+        }
+
+
+
+@dataclass(frozen=True, slots=True)
+class EpisodeComparison:
+    score_before: int
+    score_after: int
+    score_delta: int
+    completed_before: bool
+    completed_after: bool
+    steps_before: int
+    steps_after: int
+    distance_before: float
+    distance_after: float
+
+    @classmethod
+    def from_results(cls, before: Any, after: Any) -> "EpisodeComparison":
+        before_metrics = before.metrics
+        after_metrics = after.metrics
+        return cls(
+            score_before=int(before.score),
+            score_after=int(after.score),
+            score_delta=int(after.score) - int(before.score),
+            completed_before=bool(before_metrics.get("completed", False)),
+            completed_after=bool(after_metrics.get("completed", False)),
+            steps_before=int(before_metrics.get("steps", 0)),
+            steps_after=int(after_metrics.get("steps", 0)),
+            distance_before=float(before_metrics.get("distance_traveled", 0.0)),
+            distance_after=float(after_metrics.get("distance_traveled", 0.0)),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "score_before": self.score_before,
+            "score_after": self.score_after,
+            "score_delta": self.score_delta,
+            "completed_before": self.completed_before,
+            "completed_after": self.completed_after,
+            "steps_before": self.steps_before,
+            "steps_after": self.steps_after,
+            "distance_before": self.distance_before,
+            "distance_after": self.distance_after,
         }
