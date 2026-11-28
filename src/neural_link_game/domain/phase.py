@@ -6,6 +6,7 @@ from math import isfinite
 from typing import Any
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
+from neural_link_game.domain.objectives import ObjectiveGraph
 
 
 @dataclass(slots=True)
@@ -78,6 +79,7 @@ class PhaseDocument:
     layers: list[PhaseLayer] = field(default_factory=lambda: [PhaseLayer("default", "Default")])
     entities: list[PhaseEntity] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    objectives: ObjectiveGraph = field(default_factory=ObjectiveGraph)
 
     def __post_init__(self) -> None:
         self.validate()
@@ -119,6 +121,7 @@ class PhaseDocument:
         if len(entity_ids) != len(set(entity_ids)):
             raise ValueError("Existem IDs de entidade duplicados.")
         known_layers = set(layer_ids)
+        self.objectives.validate_structure()
         for entity in self.entities:
             entity.validate()
             if entity.layer_id not in known_layers:
@@ -171,6 +174,7 @@ class PhaseDocument:
                 for entity in self.entities
             ],
             "metadata": self.metadata,
+            "objectives": self.objectives.to_dict(),
         }
 
     @classmethod
@@ -220,4 +224,5 @@ class PhaseDocument:
             layers=layers,
             entities=entities,
             metadata=dict(data.get("metadata", {})),
+            objectives=ObjectiveGraph.from_dict(data.get("objectives")),
         )
