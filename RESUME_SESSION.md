@@ -116,3 +116,15 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - Validação final não executada; nenhuma compilação ou teste executado.
 - Último checkpoint de integração: 99711f40e98bae23c51bd5d9dac7aa86630580e0.
 - Próximo submódulo: implementar comportamentos de entidades do cenário e objetivos próprios (Fase 7).
+
+## Fase 7 em andamento
+
+- ScenarioEntity separado de ModularIndividual; estados e objetivos próprios implementados.
+- Comportamentos: PatrolBehavior, ProximityPursuitBehavior e GuardBehavior.
+- ScenarioSystem executa comportamentos e regras em cada passo fixo.
+- Regras configuráveis via propriedades JSON: condições proximity/event e ações set_state, emit_event, open_door, activate_entity.
+- PhaseLoader carrega inimigos e comportamentos; PhaseValidator verifica referências e estruturas.
+- WorldApplication aceita ScenarioSystem; PhysicsSystem ignora collider de porta aberta.
+- Limites: sem raycast/oclusão na perseguição; objetivos compostos ficam na Fase 8.
+- Guia: docs/SCENARIO_ENTITIES.md. Nenhum teste/compilação executado.
+- Próximo submódulo: sistema de objetivos, condições compostas e eventos de fase (Fase 8).
