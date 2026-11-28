@@ -96,3 +96,35 @@ def test_portable_bundle_rejects_checksum_mismatch(tmp_path):
 
     with pytest.raises(PortableBundleError, match="Checksum"):
         PortableBundleManager().import_bundle(tampered, tmp_path / "target")
+
+
+def test_portable_bundle_verify_is_read_only_and_reports_contents(tmp_path):
+    source = tmp_path / "source"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    bundle = tmp_path / "project.nlgbundle"
+    manager = PortableBundleManager()
+    manager.export_project(source, bundle)
+
+    report = manager.verify(bundle)
+
+    assert report["valid"] is True
+    assert report["phase_ids"] == ["reference-simple-route"]
+    assert not (tmp_path / "source" / "phases" / "neural_link_game_bundle.json").exists()
+
+
+def test_portable_bundle_verify_reports_checksum_failure(tmp_path):
+    source = tmp_path / "source"
+    FilePhaseRepository(source).save(create_simple_route_phase())
+    original = tmp_path / "original.nlgbundle"
+    PortableBundleManager().export_project(source, original)
+
+    tampered = tmp_path / "tampered.nlgbundle"
+    with zipfile.ZipFile(original, "r") as source_zip:
+        manifest = source_zip.read(BUNDLE_MANIFEST)
+        with zipfile.ZipFile(tampered, "w") as target_zip:
+            target_zip.writestr(BUNDLE_MANIFEST, manifest)
+            target_zip.writestr("phases/reference-simple-route.json", b"corrupted")
+
+    report = PortableBundleManager().verify(tampered)
+    assert report["valid"] is False
+    assert "Checksum" in report["error"]
