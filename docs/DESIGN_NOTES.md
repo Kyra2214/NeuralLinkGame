@@ -156,3 +156,8 @@ Objetivos são definidos em `ObjectiveGraph`, persistidos na fase e avaliados po
 ## Primeiro ambiente de treinamento
 
 Os mapas de referência e o `EpisodeRunner` permitem executar episódios headless antes de conectar o cérebro. A observação inicial contém apenas estado próprio, sem revelar a posição da chegada. Controlador aleatório e controle manual são referências; o registro captura trajetória, observações, ações e eventos.
+
+
+## Sensores e observação
+
+O indivíduo recebe uma suite de sensores com dimensões fixas e descriptors. A suite padrão do círculo produz 26 valores e não entrega rota; fornece apenas estado próprio, raios, contato, proximidade e vetor relativo da chegada dentro do alcance. Detalhes em `docs/SENSORS.md`.
