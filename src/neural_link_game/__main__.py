@@ -29,7 +29,14 @@ def _build_parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name, help=description, description=description)
         command.add_argument("--project-dir", type=Path, default=Path.cwd())
 
-    bundle = commands.add_parser("bundle", help="Importar/exportar pacotes portáteis.")
+    validate = commands.add_parser("validate-phase", help="Validar um documento de fase.")
+    validate.add_argument("file", type=Path)
+
+    gallery = commands.add_parser("gallery", help="Listar fases locais sem modificá-las.")
+    gallery.add_argument("--project-dir", type=Path, default=Path.cwd())
+    gallery.add_argument("--include-invalid", action="store_true")
+
+    bundle = commands.add_parser("bundle", help="Importar/exportar/verificar pacotes portáteis.")
     bundle_commands = bundle.add_subparsers(dest="bundle_command", required=True)
     export = bundle_commands.add_parser("export", help="Exportar fases e experimentos.")
     export.add_argument("--project-dir", type=Path, default=Path.cwd())
@@ -39,6 +46,8 @@ def _build_parser() -> argparse.ArgumentParser:
     imported = bundle_commands.add_parser("import", help="Importar um pacote sem sobrescrever dados.")
     imported.add_argument("--project-dir", type=Path, default=Path.cwd())
     imported.add_argument("--source", type=Path, required=True)
+    verify = bundle_commands.add_parser("verify", help="Verificar pacote sem importar arquivos.")
+    verify.add_argument("--source", type=Path, required=True)
     return parser
 
 
@@ -82,6 +91,34 @@ def main(argv: list[str] | None = None) -> int:
             print("As fases de exemplo já existem; nenhum arquivo foi sobrescrito.")
         return 0
 
+    if args.command == "validate-phase":
+        from neural_link_game.domain.phase_validation import PhaseValidator
+        from neural_link_game.editor.phase_codec import decode_phase
+        phase = decode_phase(args.file.read_text(encoding="utf-8"))
+        result = PhaseValidator().validate(phase)
+        print(json.dumps({
+            "phase_id": phase.phase_id, "name": phase.name,
+            "valid": result.is_valid,
+            "issues": [
+                {"severity": issue.severity.value, "code": issue.code,
+                 "message": issue.message, "entity_id": issue.entity_id}
+                for issue in result.issues
+            ],
+        }, ensure_ascii=False, indent=2))
+        return 0 if result.is_valid else 2
+
+    if args.command == "gallery":
+        from neural_link_game.persistence.phase_gallery import PhaseGallery
+        entries = PhaseGallery(args.project_dir).list_entries(
+            include_invalid=args.include_invalid
+        )
+        for entry in entries:
+            status = "OK" if entry.valid else "INVALID"
+            print(f"[{status}] {entry.phase_id or entry.path.name} | {entry.name} | {entry.path}")
+            if entry.error:
+                print(f"  erro: {entry.error}")
+        return 0 if all(entry.valid for entry in entries) else 2
+
     if args.command == "bundle":
         from neural_link_game.distribution import PortableBundleManager
         manager = PortableBundleManager()
@@ -94,6 +131,10 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(f"Pacote exportado: {destination}")
             return 0
+        if args.bundle_command == "verify":
+            report = manager.verify(args.source)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0 if report["valid"] else 2
         written = manager.import_bundle(args.source, args.project_dir)
         print(f"{len(written)} arquivo(s) importado(s) em {args.project_dir}.")
         for path in written:
