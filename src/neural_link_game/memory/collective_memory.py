@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 _VALID_STATUSES = {"candidate", "validated", "refuted", "disputed"}
 
 
@@ -116,6 +116,18 @@ class CollectiveMemory:
                     reason TEXT NOT NULL,
                     recorded_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS discovery_reward_claims (
+                    record_id TEXT PRIMARY KEY REFERENCES discoveries(record_id),
+                    individual_id TEXT NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL,
+                    amount INTEGER NOT NULL,
+                    created_at REAL NOT NULL,
+                    applied INTEGER NOT NULL DEFAULT 0,
+                    applied_at REAL
+                );
+                CREATE INDEX IF NOT EXISTS idx_discovery_rewards_pending
+                    ON discovery_reward_claims(applied, created_at);
                 """
             )
             row = connection.execute(
@@ -124,6 +136,11 @@ class CollectiveMemory:
             if row is None:
                 connection.execute(
                     "INSERT INTO memory_metadata(key, value) VALUES('schema_version', ?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+            elif int(row["value"]) == 1 and _SCHEMA_VERSION == 2:
+                connection.execute(
+                    "UPDATE memory_metadata SET value = ? WHERE key = 'schema_version'",
                     (str(_SCHEMA_VERSION),),
                 )
             elif int(row["value"]) != _SCHEMA_VERSION:
