@@ -188,10 +188,10 @@ class ProjectUpdateManager:
             document = json.loads(source.read_text(encoding="utf-8"))
             migrated = migrate_document(document)
             destination_root = root / ".neural_link_game" / "migrations"
-            if any(parent.is_symlink() for parent in (destination_root, *destination_root.parents)):
-                raise ValueError("Diretório de migrações contém link simbólico.")
-            destination = destination_root / f"{relative}.v{candidates[relative].target_schema}.json"
-            destination = destination.resolve()
+            destination_candidate = destination_root / f"{relative}.v{candidates[relative].target_schema}.json"
+            if any(parent.is_symlink() for parent in (destination_candidate, *destination_candidate.parents)):
+                raise ValueError("Caminho de destino da migração contém link simbólico.")
+            destination = destination_candidate.resolve()
             if root != destination and root not in destination.parents:
                 raise ValueError("Destino de migração fora do projeto.")
             if destination.exists():
