@@ -11,6 +11,7 @@ from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.rectangle_body import RectangleVisual
+from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.zones import CircularZone, ZoneKind
 
 
@@ -77,9 +78,15 @@ class SelfStateSensor:
         body = entity.components.try_get(PhysicsBody)
         velocity = body.velocity if body is not None else Vector2()
         movement = entity.components.try_get(DirectionalMovement)
-        configured_speed = self.max_speed if self.max_speed is not None else (
-            movement.max_speed if movement is not None else 1.0
-        )
+        differential = entity.components.try_get(DifferentialDriveMovement)
+        if self.max_speed is not None:
+            configured_speed = self.max_speed
+        elif movement is not None:
+            configured_speed = movement.max_speed
+        elif differential is not None:
+            configured_speed = differential.max_wheel_speed
+        else:
+            configured_speed = 1.0
         speed = max(configured_speed, 1e-9)
         return (
             max(-1.0, min(1.0, velocity.x / speed)),
