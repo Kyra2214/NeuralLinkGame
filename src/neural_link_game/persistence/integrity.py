@@ -100,8 +100,21 @@ class JsonIntegrityScanner:
             violations = connection.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
                 raise ValueError(f"SQLite contém {len(violations)} violação(ões) de chave estrangeira.")
+            tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
         finally:
             connection.close()
+        if {"memory_metadata", "discoveries", "discovery_evidence"}.issubset(tables):
+            from neural_link_game.memory.integrity import CollectiveMemoryIntegrityAuditor
+            report = CollectiveMemoryIntegrityAuditor(path).audit()
+            if not report.is_valid:
+                details = "; ".join(
+                    f"{issue.code}: {issue.message}" for issue in report.issues[:5]
+                )
+                raise ValueError(f"Auditoria lógica da memória coletiva falhou: {details}")
 
     @staticmethod
     def _validate_phase(content: str) -> None:
