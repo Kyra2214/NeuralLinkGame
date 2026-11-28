@@ -283,3 +283,84 @@ class SkillTransferRegistry:
             ],
         }
         return self.evaluate(evidence.skill_id, source_profile, target_profile)
+
+
+
+@dataclass(frozen=True, slots=True)
+class SkillTransferMatrixEntry:
+    member_id: str
+    skill_id: str
+    source_family: str
+    target_family: str
+    transferable: bool
+    reason: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "member_id": self.member_id,
+            "skill_id": self.skill_id,
+            "source_family": self.source_family,
+            "target_family": self.target_family,
+            "transferable": self.transferable,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class SkillTransferMatrixReport:
+    entries: tuple[SkillTransferMatrixEntry, ...]
+    transferable_count: int
+    blocked_count: int
+    rates_by_family_pair: dict[str, float]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entries": [item.to_dict() for item in self.entries],
+            "transferable_count": self.transferable_count,
+            "blocked_count": self.blocked_count,
+            "rates_by_family_pair": dict(self.rates_by_family_pair),
+            "warning": "Compatibilidade de interfaces não demonstra transferência efetiva de pesos ou desempenho.",
+        }
+
+
+class SkillTransferMatrixEvaluator:
+    """Avalia compatibilidade de evidências entre famílias de desafios."""
+
+    def __init__(self, registry: SkillTransferRegistry | None = None) -> None:
+        self.registry = registry or SkillTransferRegistry.defaults()
+
+    def evaluate(
+        self,
+        ledger: SkillLedger,
+        *,
+        phase_family_by_id: dict[str, str],
+        target_profiles_by_family: dict[str, dict[str, Any]],
+    ) -> SkillTransferMatrixReport:
+        if not isinstance(ledger, SkillLedger):
+            raise TypeError("ledger deve ser SkillLedger.")
+        if any(not family.strip() for family in phase_family_by_id.values()):
+            raise ValueError("Família de fase vazia.")
+        entries: list[SkillTransferMatrixEntry] = []
+        for evidence in ledger.demonstrations:
+            source_family = phase_family_by_id.get(evidence.phase_id, "unknown")
+            for target_family, profile in sorted(target_profiles_by_family.items()):
+                if target_family == source_family:
+                    continue
+                assessment = self.registry.assess_demonstration(evidence, profile)
+                entries.append(SkillTransferMatrixEntry(
+                    evidence.member_id, evidence.skill_id,
+                    source_family, target_family,
+                    assessment.transferable, assessment.reason,
+                ))
+        counts: dict[str, list[bool]] = {}
+        for item in entries:
+            key = f"{item.source_family}->{item.target_family}"
+            counts.setdefault(key, []).append(item.transferable)
+        rates = {
+            key: sum(values) / len(values)
+            for key, values in sorted(counts.items())
+        }
+        transferable = sum(item.transferable for item in entries)
+        return SkillTransferMatrixReport(
+            tuple(entries), transferable, len(entries) - transferable, rates,
+        )
