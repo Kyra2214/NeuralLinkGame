@@ -379,19 +379,6 @@ class CollectiveMemory:
             raise ValueError("reviewer não pode ser vazio.")
         if not isinstance(reason, str):
             raise TypeError("reason deve ser texto.")
-        if status == "validated":
-            with self._connection() as connection:
-                row = connection.execute(
-                    "SELECT payload_json FROM discoveries WHERE record_id = ?",
-                    (record_id,),
-                ).fetchone()
-            if row is None:
-                raise KeyError(f"Descoberta não encontrada: {record_id}")
-            payload = json.loads(row["payload_json"])
-            if any(not _has_evidence(payload.get(key)) for key in ("state", "action", "consequence")):
-                raise ValueError(
-                    "Não é possível validar descoberta sem state, action e consequence."
-                )
         now = time.time()
         validation_id = _digest(
             _json(
@@ -407,12 +394,29 @@ class CollectiveMemory:
         )
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            cursor = connection.execute(
-                "UPDATE discoveries SET status = ?, confidence = ?, last_seen_at = ? WHERE record_id = ?",
+            current = connection.execute(
+                "SELECT status, payload_json FROM discoveries WHERE record_id = ?",
+                (record_id,),
+            ).fetchone()
+            if current is None:
+                raise KeyError(f"Descoberta não encontrada: {record_id}")
+            if status == "validated":
+                payload = json.loads(current["payload_json"])
+                if any(
+                    not _has_evidence(payload.get(key))
+                    for key in ("state", "action", "consequence")
+                ):
+                    raise ValueError(
+                        "Não é possível validar descoberta sem state, action e consequence."
+                    )
+            connection.execute(
+                """
+                UPDATE discoveries
+                SET status = ?, confidence = ?, last_seen_at = ?
+                WHERE record_id = ?
+                """,
                 (status, float(confidence), now, record_id),
             )
-            if cursor.rowcount != 1:
-                raise KeyError(f"Descoberta não encontrada: {record_id}")
             connection.execute(
                 """
                 INSERT INTO validation_history(
@@ -421,6 +425,45 @@ class CollectiveMemory:
                 """,
                 (validation_id, record_id, status, float(confidence), reviewer, reason, now),
             )
+            if status == "validated" and current["status"] != "validated":
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO discovery_reward_claims(
+                        record_id, individual_id, episode_id, tick, amount, created_at
+                    )
+                    SELECT record_id, individual_id, episode_id, tick, 2, ?
+                    FROM discovery_evidence
+                    WHERE record_id = ?
+                    ORDER BY recorded_at, evidence_id
+                    LIMIT 1
+                    """,
+                    (now, record_id),
+                )
+
+    def pending_rewards(self) -> tuple[dict[str, Any], ...]:
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT record_id, individual_id, episode_id, tick, amount, created_at
+                FROM discovery_reward_claims
+                WHERE applied = 0
+                ORDER BY created_at, record_id
+                """
+            ).fetchall()
+        return tuple(dict(row) for row in rows)
+
+    def mark_reward_applied(self, record_id: str) -> bool:
+        now = time.time()
+        with self._connection() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE discovery_reward_claims
+                SET applied = 1, applied_at = ?
+                WHERE record_id = ? AND applied = 0
+                """,
+                (now, record_id),
+            )
+            return cursor.rowcount == 1
 
     def search(
         self,
