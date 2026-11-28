@@ -61,5 +61,14 @@ class EventBus:
         self._queue.clear()
 
     @property
+    def sequence(self) -> int:
+        return self._sequence
+
+    def restore_sequence(self, sequence: int) -> None:
+        if sequence < 0 or self._queue:
+            raise ValueError("Não é possível restaurar a sequência com fila pendente.")
+        self._sequence = sequence
+
+    @property
     def pending_count(self) -> int:
         return len(self._queue)
