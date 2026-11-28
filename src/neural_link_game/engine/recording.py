@@ -16,10 +16,12 @@ class EpisodeRecorder:
         phase_version: str,
         seed: int,
         code_version: str,
+        episode_id: str | None = None,
     ) -> None:
         if not phase_id or not phase_version or not code_version:
             raise ValueError("Fase, versão da fase e versão do código são obrigatórias.")
         self._metadata = {
+            "episode_id": episode_id,
             "phase_id": phase_id,
             "phase_version": phase_version,
             "seed": seed,
