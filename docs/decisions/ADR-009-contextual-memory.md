@@ -21,14 +21,16 @@ Uma descoberta útil precisa sobreviver ao fim do episódio e à eliminação de
 10. A memória coletiva é compartilhada imediatamente dentro da geração. Conclusões de objetivos e da fase são os primeiros produtores automáticos de descoberta; outros produtores precisam declarar semântica e contexto.
 11. Uma política de replay exato pode reutilizar uma ação coletiva validada quando o vetor sensorial coincide no contexto consultado. Se houver ações conflitantes dentro do limite de distância configurado, o cérebro neural permanece como fallback. O replay não modifica pesos nem topologia.
 12. O resolvedor padrão combina fase, revisão e assinatura dos estados dos objetivos antes da ação; o mesmo contexto pré-ação é usado ao registrar a consequência. Contextos mais específicos podem ser fornecidos por callback.
-13. A pontuação +2 é aplicada quando o episódio reporta uma descoberta já validada e ela é a primeira ocorrência contextual. Duplicatas recebem 0. A atribuição de recompensa retroativa para candidatos validados depois do encerramento do episódio permanece pendente.
+13. A memória episódica pode reproduzir transições do próprio indivíduo somente quando vierem de episódio bem-sucedido, com recompensa não negativa e contexto pré-ação idêntico. Episódios malsucedidos são preservados, mas não alimentam replay.
+14. A memória coletiva validada tem prioridade; a memória episódica é consultada quando não há registros coletivos naquele contexto.
+15. A pontuação +2 é aplicada quando o episódio reporta uma descoberta já validada e ela é a primeira ocorrência contextual. Duplicatas recebem 0. A atribuição de recompensa retroativa para candidatos validados depois do encerramento do episódio permanece pendente.
 
 ## Consequências
 
 - Descobertas persistem independentemente do score, morte ou seleção do autor.
 - Evidências permitem rastrear origem e contexto, além de comparar confirmações e refutações.
 - A separação evita confundir memória de trajetória com conhecimento generalizável.
-- O replay coletivo exato está integrado na fronteira de decisão do episódio. A generalização para estados próximos e o uso automático da memória episódica permanecem pendentes.
+- O replay coletivo exato e o replay episódico de transições bem-sucedidas estão integrados na fronteira de decisão do episódio. Generalização para estados próximos permanece pendente.
 - SQLite facilita execução local e exportação portátil, mas backup, migração e recuperação robusta pertencem às fases posteriores.
 
 ## Revisão
