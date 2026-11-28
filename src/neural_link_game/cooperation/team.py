@@ -191,6 +191,8 @@ class SharedObjectiveBoard:
         if isinstance(lease_ticks, bool) or not isinstance(lease_ticks, int) or lease_ticks < 1:
             raise ValueError("lease_ticks deve ser inteiro positivo.")
         with self._lock:
+            if self._active_tick is not None and self._active_tick != tick:
+                raise RuntimeError("Claim pertence a um tick diferente da transação ativa.")
             if objective_id in self._completed:
                 return False
             current = self._claims.get(objective_id)
@@ -230,6 +232,8 @@ class SharedObjectiveBoard:
     def complete(self, objective_id: str, owner_id: str, *, tick: int) -> bool:
         self._validate(objective_id, owner_id, tick)
         with self._lock:
+            if self._active_tick is not None and self._active_tick != tick:
+                raise RuntimeError("Conclusão pertence a um tick diferente da transação ativa.")
             if objective_id in self._completed or objective_id in self._pending_completed:
                 return False
             current = self._claims.get(objective_id)
@@ -322,6 +326,8 @@ class SharedObjectiveBoard:
             isinstance(active_tick, bool) or not isinstance(active_tick, int) or active_tick < 0
         ):
             raise ValueError("active_tick inválido no snapshot.")
+        if pending and active_tick is None:
+            raise ValueError("Snapshot possui conclusões pendentes sem tick ativo.")
         board._active_tick = active_tick
         return board
 
@@ -373,6 +379,13 @@ class CooperativeTeam:
             raise ValueError("Cada membro deve ter exatamente um papel.")
         if any(not isinstance(role, TeamRole) for role in self.roles.values()):
             raise TypeError("Papel de equipe inválido.")
+
+    @property
+    def role_vocabulary(self) -> tuple[str, ...]:
+        return tuple(sorted({role.role_id for role in self.roles.values()}))
+
+    def role_ids_for(self, member_ids: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(self.role_for(member_id).role_id for member_id in member_ids)
 
     def role_for(self, member_id: str) -> TeamRole:
         try:
