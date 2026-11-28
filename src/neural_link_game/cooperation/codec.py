@@ -14,7 +14,7 @@ class CooperativeDecisionCodec:
     O primeiro valor de cada slot identifica o emissor por índice normalizado.
     """
 
-    bus: TeamCommunicationBus
+    bus: TeamCommunicationBus | None
     member_ids: tuple[str, ...]
     member_id: str
     local_input_size: int
@@ -22,22 +22,52 @@ class CooperativeDecisionCodec:
     message_payload_size: int
     max_messages: int = 4
     channel: str = "default"
+    role_id: str | None = None
+    role_vocabulary: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.member_ids or len(self.member_ids) != len(set(self.member_ids)):
             raise ValueError("member_ids precisa ser uma lista única e não vazia.")
         if self.member_id not in self.member_ids:
             raise ValueError("member_id não pertence à equipe.")
-        for name in ("local_input_size", "action_size", "message_payload_size", "max_messages"):
+        for name in ("local_input_size", "action_size"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ValueError(f"{name} deve ser inteiro positivo.")
+        if (
+            isinstance(self.message_payload_size, bool)
+            or not isinstance(self.message_payload_size, int)
+            or self.message_payload_size < 0
+        ):
+            raise ValueError("message_payload_size deve ser não negativo.")
+        if (
+            isinstance(self.max_messages, bool)
+            or not isinstance(self.max_messages, int)
+            or self.max_messages < 0
+        ):
+            raise ValueError("max_messages deve ser não negativo.")
+        if self.message_payload_size and (self.bus is None or self.max_messages < 1):
+            raise ValueError("Payload de comunicação exige bus e slots.")
+        if not self.message_payload_size and self.max_messages:
+            raise ValueError("max_messages deve ser zero sem payload de comunicação.")
+        if len(self.role_vocabulary) != len(set(self.role_vocabulary)):
+            raise ValueError("role_vocabulary contém papéis duplicados.")
+        if self.role_id is None and self.role_vocabulary:
+            raise ValueError("role_id é obrigatório quando há vocabulário de papéis.")
+        if self.role_id is not None and self.role_id not in self.role_vocabulary:
+            raise ValueError("role_id não pertence ao vocabulário.")
+        if any(not item.strip() for item in self.role_vocabulary):
+            raise ValueError("role_vocabulary contém papel vazio.")
         if not self.channel.strip():
             raise ValueError("channel obrigatório.")
 
     @property
     def input_size(self) -> int:
-        return self.local_input_size + self.max_messages * (1 + self.message_payload_size)
+        return (
+            self.local_input_size
+            + len(self.role_vocabulary)
+            + self.max_messages * (1 + self.message_payload_size)
+        )
 
     @property
     def output_size(self) -> int:
@@ -50,9 +80,16 @@ class CooperativeDecisionCodec:
         if any(not isfinite(value) for value in local):
             raise ValueError("Observação local contém valor não finito.")
         roster = {member_id: index for index, member_id in enumerate(self.member_ids)}
-        messages = self.bus.read(
-            recipient_id=self.member_id, tick=tick, channel=self.channel,
-        )[-self.max_messages:]
+        role_values = tuple(
+            1.0 if role == self.role_id else 0.0
+            for role in self.role_vocabulary
+        )
+        messages = (
+            self.bus.read(
+                recipient_id=self.member_id, tick=tick, channel=self.channel,
+            )[-self.max_messages:]
+            if self.bus is not None and self.message_payload_size else ()
+        )
         slots: list[float] = []
         for message in messages:
             if message.sender_id not in roster:
@@ -66,7 +103,7 @@ class CooperativeDecisionCodec:
             slots.extend([sender_code, *payload])
         required = self.max_messages * (1 + self.message_payload_size)
         slots.extend([0.0] * (required - len(slots)))
-        return (*local, *slots)
+        return (*local, *role_values, *slots)
 
     def publish_outputs(self, outputs: tuple[float, ...], *, tick: int) -> tuple[float, ...]:
         if len(outputs) != self.output_size:
@@ -78,8 +115,11 @@ class CooperativeDecisionCodec:
             raise ValueError("Saída cooperativa contém valor não finito.")
         action = values[:self.action_size]
         payload = values[self.action_size:]
-        self.bus.publish(
-            sender_id=self.member_id, tick=tick, channel=self.channel,
-            payload=payload,
-        )
+        if self.message_payload_size:
+            if self.bus is None:
+                raise RuntimeError("Bus ausente para saída de comunicação.")
+            self.bus.publish(
+                sender_id=self.member_id, tick=tick, channel=self.channel,
+                payload=payload,
+            )
         return action
