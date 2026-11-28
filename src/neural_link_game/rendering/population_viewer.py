@@ -198,7 +198,8 @@ class PopulationViewer:
         self.root.title(
             f"NeuralLinkGame | {self.population.population_id} | "
             f"ativos {summary['active']} | concluídos {summary['completed']} | "
-            f"falharam {summary['failed']} | selecionado {self.selected_member_id}"
+            f"falharam {summary['failed']} | eliminados {summary['eliminated']} | "
+            f"selecionado {self.selected_member_id}"
         )
 
 
