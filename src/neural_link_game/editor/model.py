@@ -64,11 +64,14 @@ class PhaseEditorModel:
     ) -> str:
         target = self._snap(position) if self.snap_to_grid else position
         entity_id = self._id_factory()
+        target_layer_id = layer_id or self.active_layer_id
+        if self._find_layer(self.phase, target_layer_id).locked:
+            raise ValueError("A camada ativa está bloqueada.")
         entity = PhaseEntity(
             entity_id=entity_id,
             entity_type=entity_type,
             transform=Transform2D(position=target),
-            layer_id=layer_id or self.active_layer_id,
+            layer_id=target_layer_id,
             properties=deepcopy(properties or {}),
         )
         self._edit(
@@ -111,7 +114,9 @@ class PhaseEditorModel:
     def delete_selected(self) -> None:
         if not self.selected_ids:
             return
-        deleted = set(self.selected_ids)
+        deleted = self._editable_selected_ids()
+        if not deleted:
+            return
         self._edit(
             "Delete entities",
             lambda phase: setattr(
@@ -120,13 +125,13 @@ class PhaseEditorModel:
                 [entity for entity in phase.entities if entity.entity_id not in deleted],
             ),
         )
-        self.clear_selection()
+        self.selected_ids.difference_update(deleted)
 
     def duplicate_selected(self, offset: Vector2 = Vector2(1.0, 1.0)) -> tuple[str, ...]:
         originals = [
             deepcopy(entity)
             for entity in self.phase.entities
-            if entity.entity_id in self.selected_ids
+            if entity.entity_id in self._editable_selected_ids()
         ]
         if not originals:
             return ()
@@ -167,12 +172,23 @@ class PhaseEditorModel:
         self.select_many([entity.entity_id for entity in pasted])
         return tuple(entity.entity_id for entity in pasted)
 
+    def set_transform(self, entity_id: str, transform: Transform2D) -> None:
+        def mutate(phase: PhaseDocument) -> None:
+            entity = self._find_entity(phase, entity_id)
+            if self._find_layer(phase, entity.layer_id).locked:
+                raise ValueError("A camada da entidade está bloqueada.")
+            entity.transform = transform
+
+        self._edit("Set entity transform", mutate)
+
     def set_property(self, entity_id: str, key: str, value: Any) -> None:
         if not key:
             raise ValueError("A chave da propriedade não pode ser vazia.")
 
         def mutate(phase: PhaseDocument) -> None:
             entity = self._find_entity(phase, entity_id)
+            if self._find_layer(phase, entity.layer_id).locked:
+                raise ValueError("A camada da entidade está bloqueada.")
             entity.properties[key] = deepcopy(value)
 
         self._edit("Set entity property", mutate)
@@ -276,8 +292,19 @@ class PhaseEditorModel:
 
     def _mutate_selected(self, phase: PhaseDocument, operation) -> None:
         for entity in phase.entities:
-            if entity.entity_id in self.selected_ids:
+            if (
+                entity.entity_id in self.selected_ids
+                and not self._find_layer(phase, entity.layer_id).locked
+            ):
                 operation(entity)
+
+    def _editable_selected_ids(self) -> set[str]:
+        return {
+            entity.entity_id
+            for entity in self.phase.entities
+            if entity.entity_id in self.selected_ids
+            and not self._find_layer(self.phase, entity.layer_id).locked
+        }
 
     @staticmethod
     def _find_entity(phase: PhaseDocument, entity_id: str) -> PhaseEntity:
