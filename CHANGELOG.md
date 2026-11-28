@@ -25,3 +25,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - WorldEntity agora aceita composição por componentes; snapshots preservam subclasses e componentes por cópia profunda.
 - Renderer de depuração exibe corpo visual e colisor em camadas separadas.
 - Registrada a decisão em ADR-002. Integração física e sensores concretos permanecem nas fases seguintes.
+
+- Implementado PhysicsBody com massa, velocidade, aceleração, restituição, atrito e estado estático.
+- Implementados RectangleCollider orientado, WorldBounds e PhysicsSystem com colisões círculo-círculo, círculo-retângulo e limites.
+- Implementadas zonas circulares de perigo/segurança/objetivo e eventos de contato, morte e chegada.
+- Integrada a opção de PhysicsSystem ao WorldApplication e adicionadas fábricas de cenários para validação final.
+- Registrados modelo e limitações em docs/PHYSICS.md e ADR-003. Nenhuma validação foi executada.
