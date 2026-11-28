@@ -113,6 +113,7 @@ class EpisodeRunner:
         self.completion_handler: Callable[[], None] | None = None
         self.episode_memory_repository: Any | None = None
         self.memory_decision_policy: Any | None = None
+        self.episodic_replay_policy: Any | None = None
         self.memory_context_resolver: Callable[..., str | None] | None = None
         self.last_memory_decision: dict[str, Any] | None = None
         self._last_decision_context_id: str | None = None
@@ -217,6 +218,7 @@ class EpisodeRunner:
                 reward=float(reward),
                 next_observation=next_observation,
                 done=done,
+                context_id=decision_context_id,
             )
         )
         if done:
@@ -224,39 +226,73 @@ class EpisodeRunner:
         return not done
 
     def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]:
-        """Usa memória validada como replay exato opcional; o cérebro continua como fallback."""
+        """Consulta memória validada e episódica antes de recorrer ao cérebro."""
         if self.agent.brain is None:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
         neural_action = self.agent.brain.decide(observation)
         self.last_memory_decision = None
         self._last_decision_context_id = None
-        if self.collective_memory is None or self.memory_decision_policy is None:
-            return neural_action
-
         context_id = self.resolve_memory_context(observation)
         self._last_decision_context_id = context_id
         if not context_id:
             return neural_action
-        memories = self.query_collective_memory(context_id)
-        decision = self.memory_decision_policy.select_action(
-            observation,
-            neural_action,
-            memories,
-        )
-        if decision is None:
-            return neural_action
-        self.last_memory_decision = decision.to_dict()
-        self.world.emit_event(
-            "memory.action_replayed",
-            {
-                "individual_id": self.agent_id,
-                "record_id": decision.record_id,
-                "distance": decision.distance,
-                "context_id": context_id,
-            },
-        )
-        self._dispatch_reported_events()
-        return decision.action
+
+        if self.collective_memory is not None and self.memory_decision_policy is not None:
+            memories = self.query_collective_memory(context_id)
+            if memories:
+                decision = self.memory_decision_policy.select_action(
+                    observation,
+                    neural_action,
+                    memories,
+                )
+                if decision is None:
+                    return neural_action
+                self.last_memory_decision = {
+                    **decision.to_dict(),
+                    "source": "collective",
+                }
+                self.world.emit_event(
+                    "memory.action_replayed",
+                    {
+                        "individual_id": self.agent_id,
+                        "record_id": decision.record_id,
+                        "distance": decision.distance,
+                        "context_id": context_id,
+                        "source": "collective",
+                    },
+                )
+                self._dispatch_reported_events()
+                return decision.action
+
+        if (
+            self.episode_memory_repository is not None
+            and self.episodic_replay_policy is not None
+        ):
+            episodes = self.query_episodic_memory()
+            decision = self.episodic_replay_policy.select_action(
+                observation,
+                neural_action,
+                episodes,
+                context_id=context_id,
+            )
+            if decision is not None:
+                self.last_memory_decision = {
+                    **decision.to_dict(),
+                    "source": "episodic",
+                }
+                self.world.emit_event(
+                    "memory.action_replayed",
+                    {
+                        "individual_id": self.agent_id,
+                        "record_id": decision.record_id,
+                        "distance": decision.distance,
+                        "context_id": context_id,
+                        "source": "episodic",
+                    },
+                )
+                self._dispatch_reported_events()
+                return decision.action
+        return neural_action
 
     def resolve_memory_context(self, observation: tuple[float, ...]) -> str | None:
         if self.memory_context_resolver is not None:
@@ -430,6 +466,7 @@ class EpisodeRunner:
         completion_handler = self.completion_handler
         episode_memory_repository = self.episode_memory_repository
         memory_decision_policy = self.memory_decision_policy
+        episodic_replay_policy = self.episodic_replay_policy
         memory_context_resolver = self.memory_context_resolver
         if not self._finished:
             self.recorder.detach()
@@ -441,6 +478,7 @@ class EpisodeRunner:
         fresh.completion_handler = completion_handler
         fresh.episode_memory_repository = episode_memory_repository
         fresh.memory_decision_policy = memory_decision_policy
+        fresh.episodic_replay_policy = episodic_replay_policy
         fresh.memory_context_resolver = memory_context_resolver
         self.__dict__.update(fresh.__dict__)
 
