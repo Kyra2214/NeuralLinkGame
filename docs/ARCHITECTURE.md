@@ -88,3 +88,8 @@ O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento
 ## 10. Componentes e indivíduo modular
 
 `WorldEntity` possui um `ComponentHost`. O primeiro indivíduo é `ModularIndividual`, com `CircleVisual`, `CircleCollider`, `SensorSuite` e `DirectionalMovement`. O Transform é intrínseco à entidade e sua origem local é o centro. O raio visual e o raio do colisor são independentes. O cérebro permanece opcional e separado; a interface neural recebe apenas observações. A decisão está registrada em `docs/decisions/ADR-002-component-entity-model.md`.
+
+
+## 11. Física inicial
+
+A física é um sistema do motor, não parte do corpo visual. `PhysicsBody` contém propriedades dinâmicas; `CircleCollider` e `RectangleCollider` definem geometria independente. `PhysicsSystem` recebe o mundo e o delta fixo, integra corpos e emite eventos. Zonas circulares emitem eventos de perigo e objetivo. Limitações e cenários reservados estão em `docs/PHYSICS.md` e ADR-003.
