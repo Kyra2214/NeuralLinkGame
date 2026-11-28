@@ -182,16 +182,21 @@ class PopulationRunner:
             board.begin_tick(next_tick)
 
         results = []
-        for member, action, _codec, _outputs in staged:
-            episode = member.episode
-            episode.step(action)
-            self._record_finished(member)
-            results.append({
-                "member_id": member.member_id,
-                "status": episode.status,
-                "tick": episode.world.tick,
-                "score": episode.score_tracker.score,
-            })
+        try:
+            for member, action, _codec, _outputs in staged:
+                episode = member.episode
+                episode.step(action)
+                self._record_finished(member)
+                results.append({
+                    "member_id": member.member_id,
+                    "status": episode.status,
+                    "tick": episode.world.tick,
+                    "score": episode.score_tracker.score,
+                })
+        except Exception:
+            if board is not None:
+                board.abort_tick(next_tick)
+            raise
         if board is not None:
             board.end_tick(next_tick)
         return tuple(results)
