@@ -63,6 +63,7 @@ class ExperimentRepository:
         selection,
         diversity,
         next_population,
+        collective_memory=None,
     ) -> Path:
         manifest = self._read_manifest(experiment_id)
         generation = population.generation
@@ -153,6 +154,18 @@ class ExperimentRepository:
                     "maximum_absolute_delta": max(differences, default=0.0),
                 })
 
+        knowledge_snapshot_path = None
+        if collective_memory is not None:
+            knowledge_snapshot = collective_memory.export_json()
+            knowledge_path = (
+                self.root / experiment_id / "knowledge"
+                / f"generation-{generation:06d}.json"
+            )
+            self._write_text(knowledge_path, knowledge_snapshot)
+            knowledge_snapshot_path = str(
+                knowledge_path.relative_to(self.root / experiment_id)
+            )
+
         document = {
             "schema_version": self.SCHEMA_VERSION,
             "experiment_id": experiment_id,
@@ -169,6 +182,7 @@ class ExperimentRepository:
                 item["knowledge_version"] for item in individuals
                 if item["knowledge_version"] is not None
             }),
+            "knowledge_snapshot": knowledge_snapshot_path,
             "report": report.to_dict(),
             "evaluation": evaluation.to_dict(),
             "selection": selection.to_dict(),
