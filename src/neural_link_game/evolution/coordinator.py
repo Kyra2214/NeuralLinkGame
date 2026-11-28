@@ -109,6 +109,7 @@ class EvolutionCoordinator:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
                 member.episode.collective_memory = self.collective_memory
             if self.episode_memory is not None:
+                member.episode.episode_memory_repository = self.episode_memory
                 member.episode.completion_handler = (
                     lambda member=member: self.episode_memory.save_episode(
                         episode_id=member.episode.episode_id,
