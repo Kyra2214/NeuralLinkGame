@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último checkpoint publicado:** 0037e780176459b5c6fbd51034cc67fb8ef677e1
+**Último checkpoint publicado:** 4719ef0e632129f7b49ed9caa2e689590d9a49db
 
 ## Estado real do roadmap
 
@@ -10,37 +10,39 @@
 - Fase 0: especificação documental concluída.
 - Fases 1 a 19: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes. Fases 16 a 19 possuem subsistemas escritos/conectados, sem validação de execução.
 - Fase 20: parcial. BodyProfile, corpo retangular experimental, RectangleCollider, ação diferencial, sensor de dimensões, adaptação da interface neural, snapshots schema 2 e colisões mistas estão escritos. SkillTransferRegistry avalia elegibilidade entre perfis, sem transferência automática de pesos/políticas. Novos corpos permanecem fora do escopo até validação dos fundamentos.
-- Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução e recuperação por checkpoint de fronteira foram implementados. Sweep-and-prune AABB e ExecutionBudget estão escritos. Benchmarks reais, limite rígido de RAM, migrações adicionais e auditoria de artefatos binários permanecem pendentes.
-- Fase 22: implementação integrada em código. Comunicação limitada/TTL, quadro de objetivos compartilhados com leases e commit na fronteira do tick, papéis one-hot, codec neural, lockstep de duas fases, mutação topológica, topologias heterogêneas, ObservationMask, replay/memória controlada, SkillTransferMatrixEvaluator e ResearchMatrixRunner estão escritos. Especialização causal, retenção, significância estatística e transferência efetiva dependem de experimentos. Nenhum experimento foi executado.
-- Fase 23: em implementação. CLI unificado `nlg`/`neural-link-game`, inicializador não destrutivo, entry points instaláveis, instalador idempotente de quatro mapas demonstrativos, galeria visual e galeria CLI somente leitura, validação de fases, pacote portátil NLGBundle com manifesto/SHA-256/limites/verificação/importação sem sobrescrita, licença MIT, identidade visual inicial e documentação de usuário/extensões/distribuição foram adicionados. Permanecem pendentes símbolo/ícones finais, SBOM por plataforma, wheel/sdist e artefatos de release, exportação de bancos SQLite/artefatos externos, atualizador e rollback.
+- Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução e recuperação por checkpoint de fronteira foram implementados. Sweep-and-prune AABB e ExecutionBudget estão escritos. Benchmarks reais, limite rígido de RAM, migrações adicionais e verificação de binários continuam pendentes.
+- Fase 22: implementação integrada em código. Comunicação limitada/TTL, quadro de objetivos compartilhados com leases e commit na fronteira do tick, papéis one-hot, codec neural, lockstep de duas fases, mutação topológica, topologias heterogêneas, ObservationMask, replay/memória controlada, SkillTransferMatrixEvaluator, RoleSpecializationEvaluator e ResearchMatrixRunner estão escritos. Especialização causal, retenção, significância estatística e transferência efetiva dependem de experimentos. Nenhum experimento foi executado.
+- Fase 23: implementação principal avançada. CLI `nlg`/`neural-link-game`, inicializador não destrutivo, entry points, quatro mapas demonstrativos, galeria visual/CLI somente leitura, validação semântica de fases, NLGBundle com manifesto/SHA-256, snapshots SQLite de `knowledge/`, `generations/` e `checkpoints/`, importação sem sobrescrita, backup completo, migrações copy-on-write, restauração em nova pasta, licença MIT, brand SVG, guias e scripts SPDX/release foram adicionados.
+- Pendências Fase 23: aplicar identidade visual consistentemente em todas as telas; inventário transitivo de dependências por ambiente/plataforma; build wheel/sdist, gerar SBOM/checksums e preparar publicação após validação final. Bases configuradas fora das áreas de dados suportadas precisam de seleção/exportação explícita.
 - Percentual global: não calculado. Há módulos parciais e nenhuma validação final.
 - Testes foram adicionados para novos módulos, mas nenhum teste, build ou benchmark foi executado. Permanecem reservados à validação final.
 
 ## Últimos submódulos publicados
 
-- Último commit: `0037e780176459b5c6fbd51034cc67fb8ef677e1`.
-- Fase 23: inicialização do projeto, CLI, exemplos, galeria/validação, distribuição portátil, documentação, licença e registro no roadmap/changelog.
+- Último commit: `4719ef0e632129f7b49ed9caa2e689590d9a49db`.
+- Fase 23: distribuição, inicialização, CLI, exemplos, galeria/validação, pacote portátil, backup/migração, identidade visual, documentação e inventário SPDX.
 - Arquivos centrais adicionados/modificados:
-  - `src/neural_link_game/distribution/project.py`
   - `src/neural_link_game/distribution/portable.py`
-  - `src/neural_link_game/__main__.py`
-  - `src/neural_link_game/examples/__main__.py`
+  - `src/neural_link_game/distribution/project.py`
+  - `src/neural_link_game/distribution/update.py`
+  - `src/neural_link_game/persistence/backup.py`
   - `src/neural_link_game/persistence/phase_gallery.py`
-  - `pyproject.toml`, `README.md`, `CHANGELOG.md`
-  - `docs/BRAND.md`, `docs/USER_GUIDE.md`, `docs/EXTENDING.md`, `docs/DISTRIBUTION.md`
-  - `LICENSE`
-- Testes escritos para inicialização, galeria e pacotes portáteis. Não executar nesta etapa.
+  - `src/neural_link_game/__main__.py`, `src/neural_link_game/examples/__main__.py`
+  - `src/neural_link_game/assets/brand.svg`, `pyproject.toml`
+  - `scripts/create_sbom.py`, `scripts/create_release_manifest.py`
+  - `docs/BRAND.md`, `docs/EXAMPLE_PHASES.md`, `docs/USER_GUIDE.md`, `docs/EXTENDING.md`, `docs/DISTRIBUTION.md`, `docs/DEPENDENCIES.md`
+  - `LICENSE`, `README.md`, `CHANGELOG.md`, `docs/ROADMAP.md`
+- Testes escritos para inicialização, galeria, validação dos exemplos, pacotes portáteis, snapshots SQLite, backup/restauração, migrações e SBOM. Não executar nesta etapa.
 
 ## Próxima ação
 
 Continuar a Fase 23 na ordem do roadmap:
-1. Consolidar identidade gráfica aplicável ao editor e ferramentas.
-2. Completar inventário de licenças/SBOM e política de avisos por plataforma.
-3. Definir artefatos de release e checksums, sem gerar build antes da validação final.
-4. Completar exportação/importação de bancos SQLite e demais dados externos com snapshots consistentes e preservação de dados.
-5. Implementar fluxo de atualização/migração e rollback não destrutivo.
-6. Atualizar roadmap, changelog e retomada após cada submódulo.
-7. Só depois concluir a Fase 23, iniciar as duas auditorias e o refinamento.
+1. Aplicar a identidade visual nas janelas/painéis existentes sem substituir a funcionalidade atual.
+2. Revisar o inventário de dependências e a cobertura do SBOM para ambientes de release.
+3. Fechar documentação e política de compatibilidade do bundle, incluindo limites de áreas externas configuradas.
+4. Concluir a implementação restante da Fase 23 e registrar o estado final no roadmap/changelog/retomada.
+5. Após a construção integral, executar a validação final e então as duas auditorias em partes separadas.
+6. Aplicar refinamentos e correções encontrados nas auditorias; só então preparar/publicar os artefatos de release.
 
 ## Regras permanentes de desenvolvimento
 
