@@ -216,3 +216,24 @@ class ProjectUpdateManager:
                 destination.unlink(missing_ok=True)
             raise
         return tuple(written)
+
+    def restore_backup_to_new_project(
+        self, backup_path: str | Path, destination: str | Path
+    ) -> Path:
+        """Restaura para uma nova pasta; nunca mescla nem sobrescreve um projeto existente."""
+        import tempfile
+
+        target = Path(destination).expanduser().resolve()
+        if target.exists():
+            raise FileExistsError(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(
+            prefix=".nlg-rollback-", dir=target.parent
+        ) as temporary:
+            staging = Path(temporary) / "restored-project"
+            staging.mkdir()
+            ProjectBackup(staging).restore(backup_path, overwrite=False)
+            if target.exists():
+                raise FileExistsError(target)
+            os.rename(staging, target)
+        return target
