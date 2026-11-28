@@ -61,6 +61,7 @@ class EvolutionCoordinator:
         self.stagnation = StagnationTracker(patience=stagnation_patience)
         self.history = EvolutionHistory()
         self.genealogy = GenealogyGraph()
+        self._checkpointed_generation: int | None = None
 
     def run_generation(
         self,
@@ -70,6 +71,22 @@ class EvolutionCoordinator:
         parallel: bool = False,
         checkpoint_id: str | None = None,
     ) -> EvolutionCycleResult:
+        if self.checkpoints is not None:
+            self.genealogy.add_population(population)
+            if self._checkpointed_generation != population.generation:
+                previous_stagnation = (
+                    self.history.stagnation_states[-1]
+                    if self.history.stagnation_states
+                    else None
+                )
+                self.checkpoints.save(
+                    f"generation-{population.generation:04d}",
+                    population,
+                    genealogy=self.genealogy,
+                    stagnation=previous_stagnation,
+                    history=self.history,
+                )
+                self._checkpointed_generation = population.generation
         for member in population.members:
             if self.collective_memory is not None:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
@@ -118,6 +135,7 @@ class EvolutionCoordinator:
                 stagnation=stagnation_state,
                 history=self.history,
             )
+            self._checkpointed_generation = next_population.generation
 
         return EvolutionCycleResult(
             completed_population_id=population.population_id,
@@ -134,6 +152,7 @@ class EvolutionCoordinator:
         if self.checkpoints is None:
             raise RuntimeError("Nenhum repositório de checkpoints foi configurado.")
         population, document = self.checkpoints.load(checkpoint_id, phase)
+        self._checkpointed_generation = population.generation
         settings = population.metadata.get("evolution_settings", {})
         selection_data = settings.get("selection_policy")
         if selection_data is not None:
