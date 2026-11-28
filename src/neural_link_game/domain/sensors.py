@@ -8,6 +8,7 @@ from neural_link_game.contracts import EntityId, WorldPort
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
 
@@ -64,7 +65,7 @@ class SensorSuite:
 
 @dataclass(frozen=True, slots=True)
 class SelfStateSensor:
-    max_speed: float = 2.0
+    max_speed: float | None = None
 
     @property
     def descriptor(self) -> SensorDescriptor:
@@ -74,7 +75,11 @@ class SelfStateSensor:
         entity = world.get_entity(observer_id)
         body = entity.components.try_get(PhysicsBody)
         velocity = body.velocity if body is not None else Vector2()
-        speed = max(self.max_speed, 1e-9)
+        movement = entity.components.try_get(DirectionalMovement)
+        configured_speed = self.max_speed if self.max_speed is not None else (
+            movement.max_speed if movement is not None else 1.0
+        )
+        speed = max(configured_speed, 1e-9)
         return (
             max(-1.0, min(1.0, velocity.x / speed)),
             max(-1.0, min(1.0, velocity.y / speed)),
