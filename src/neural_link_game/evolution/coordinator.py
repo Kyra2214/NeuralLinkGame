@@ -13,6 +13,7 @@ from neural_link_game.evolution.evaluation import (
     measure_population_diversity,
 )
 from neural_link_game.evolution.genealogy import GenealogyGraph
+from neural_link_game.evolution.diversity import DiversityPolicy, DiversityPreserver
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.population import Population
 from neural_link_game.evolution.reporting import EvolutionHistory, GenerationReport
@@ -46,10 +47,14 @@ class EvolutionCoordinator:
         stagnation_patience: int = 10,
         collective_memory: CollectiveMemory | None = None,
         episode_memory_repository: EpisodeMemoryRepository | None = None,
+        diversity_policy: DiversityPolicy | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
-        self.breeder = PopulationBreeder(selection_policy=selection_policy)
+        self.breeder = PopulationBreeder(
+            selection_policy=selection_policy,
+            diversity_policy=diversity_policy,
+        )
         self.checkpoints = checkpoint_repository
         self.collective_memory = collective_memory
         self.episode_memory = episode_memory_repository
@@ -139,6 +144,9 @@ class EvolutionCoordinator:
         mutation_data = settings.get("mutation_config")
         if mutation_data is not None:
             self.breeder.mutation = ParameterMutation(MutationConfig(**mutation_data))
+        diversity_data = settings.get("diversity_policy")
+        if diversity_data is not None:
+            self.breeder.diversity = DiversityPreserver(DiversityPolicy(**diversity_data))
         if "stagnation_patience" in settings:
             self.stagnation.patience = int(settings["stagnation_patience"])
         if "stagnation_minimum_improvement" in settings:
