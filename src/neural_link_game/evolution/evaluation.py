@@ -107,6 +107,9 @@ class PopulationEvaluator:
             member.member_id: tuple(member.brain.flatten_parameters())
             for member in population.members
         }
+        dimensions = {len(genome) for genome in genomes.values()}
+        if len(dimensions) != 1:
+            raise ValueError("Os indivíduos possuem topologias neurais incompatíveis.")
         for member in population.members:
             episode = member.episode
             metrics = episode.score_tracker.metrics
