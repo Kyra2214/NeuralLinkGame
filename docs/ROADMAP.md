@@ -4,6 +4,8 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 **Importante:** roadmap é planejamento, não prova de implementação. Uma tarefa só será marcada como concluída quando existir implementação verificável e evidência de funcionamento. Fases podem ser reordenadas quando uma dependência técnica justificar a mudança, mas decisões confirmadas não devem ser descartadas silenciosamente.
 
+**Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
+
 ## Visão do produto
 
 O NeuralLinkGame será composto por quatro grandes sistemas integrados:
@@ -72,20 +74,22 @@ Criar uma base modular em que editor, motor, cérebro e persistência possam evo
 ### Objetivo
 Criar o mundo independente da inteligência que irá controlá-lo.
 
-- [ ] Implementar janela e loop principal.
-- [ ] Implementar mundo 2D e sistema de coordenadas X/Y.
-- [ ] Implementar tempo de simulação e atualização por passos.
-- [ ] Separar simulação lógica da renderização.
-- [ ] Implementar câmera e conversão entre coordenadas do mundo e da tela.
-- [ ] Implementar grade e unidades de medida.
-- [ ] Implementar entidades com identificadores estáveis.
-- [ ] Implementar ciclo de vida: criação, atualização, remoção e reinicialização.
-- [ ] Implementar sistema de eventos do mundo.
-- [ ] Implementar pausa, avanço de um passo e reinício.
-- [ ] Implementar modo de simulação sem renderização.
-- [ ] Implementar registro reproduzível de episódios.
+- [~] Implementar janela e loop principal.
+- [~] Implementar mundo 2D e sistema de coordenadas X/Y.
+- [~] Implementar tempo de simulação e atualização por passos.
+- [~] Separar simulação lógica da renderização.
+- [~] Implementar câmera e conversão entre coordenadas do mundo e da tela.
+- [~] Implementar grade e unidades de medida.
+- [~] Implementar entidades com identificadores estáveis.
+- [~] Implementar ciclo de vida: criação, atualização, remoção e reinicialização.
+- [~] Implementar sistema de eventos do mundo.
+- [~] Implementar pausa, avanço de um passo e reinício.
+- [~] Implementar modo de simulação sem renderização.
+- [~] Implementar registro reproduzível de episódios.
 
 **Entrega:** mundo 2D funcional que pode ser executado visualmente ou em simulação acelerada.
+
+**Estado:** implementação-base escrita em `engine/` e `rendering/`: entidades, mundo, eventos, relógio de passo fixo, runner, modo headless, gravação de episódios, câmera, grade e adaptador de janela Tkinter. A integração completa e a validação permanecem pendentes para a etapa final.
 
 ## Fase 3: sistema de componentes e indivíduo modular
 
