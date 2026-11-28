@@ -4,6 +4,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 16: adicionado `SkillLedger`, que registra evidências por indivíduo/fase/revisão/geração e só considera uma habilidade demonstrada quando os objetivos explicitamente associados foram concluídos; o histórico acompanha os metadados/checkpoints do curriculum.
 - Fase 16: criado `CurriculumTrainingOrchestrator`, que conecta o scheduler ao ciclo evolutivo, seleciona fases por dificuldade entre gerações, preserva os cérebros ao recriar episódios e persiste o estado do curriculum nos metadados/checkpoints de fronteira. A integração permanece sem testes/builds até a validação final.
 - Fase 15: coletas de itens, abertura de portas e ativação de entidades pelo agente agora produzem descobertas contextuais com evidências de estado/ação/consequência; eventos de porta e ativação são emitidos somente em transições reais.
 - Fase 16: `DifficultyScheduler` ajusta dificuldade gradualmente por janelas de sucesso, com histerese entre avanço/regressão e estado serializável para retomada.
