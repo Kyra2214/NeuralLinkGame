@@ -154,15 +154,18 @@ class PopulationFactory:
                 resolved_brain_config = NeuralNetworkConfig(
                     input_size=sensor_suite.input_size,
                     hidden_layers=(16, 12),
-                    output_size=2,
+                    output_size=episode.agent.action_size,
                 )
             if resolved_brain_config.input_size != sensor_suite.input_size:
                 raise ValueError(
                     f"Configuração neural espera {resolved_brain_config.input_size} entradas, "
                     f"mas a fase fornece {sensor_suite.input_size}."
                 )
-            if resolved_brain_config.output_size != 2:
-                raise ValueError("A população inicial de círculos exige duas saídas.")
+            if resolved_brain_config.output_size != episode.agent.action_size:
+                raise ValueError(
+                    f"A interface {episode.agent.action_schema} exige "
+                    f"{episode.agent.action_size} saídas."
+                )
             brain = NeuralNetwork(resolved_brain_config, seed=seed + index)
             episode.attach_brain(
                 brain,
@@ -189,5 +192,11 @@ class PopulationFactory:
                 "simulation_seed": config.seed,
                 "brain_seeds": [seed + index for index in range(population_size)],
                 "reference_size": self.REFERENCE_SIZE,
+                "body_profile": episode.agent.body_profile.to_dict(),
+                "neural_interface": {
+                    "input_size": sensor_suite.input_size,
+                    "output_size": episode.agent.action_size,
+                    "action_schema": episode.agent.action_schema,
+                },
             },
         )

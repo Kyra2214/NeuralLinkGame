@@ -8,6 +8,7 @@ from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.interactions import DoorState, TrapState
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.movement import DirectionalMovement
+from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
 from neural_link_game.engine.world import World
@@ -90,11 +91,16 @@ class PhysicsSystem:
             if boundary_contact is not None:
                 contacts.append(boundary_contact)
 
-        for index, first in enumerate(rectangles):
+        for first in rectangles:
             first_body = first.components.try_get(PhysicsBody)
             if first_body is None or first_body.is_static:
                 continue
-            for second in rectangles[index + 1:]:
+            for second in rectangles:
+                if first.entity_id == second.entity_id:
+                    continue
+                second_body = second.components.try_get(PhysicsBody)
+                if second_body is not None and not second_body.is_static and first.entity_id > second.entity_id:
+                    continue
                 contact = self._resolve_rectangle_rectangle(first, second)
                 if contact is not None:
                     contacts.append(contact)
@@ -133,6 +139,10 @@ class PhysicsSystem:
         movement = entity.components.try_get(DirectionalMovement)
         if movement is not None:
             movement.direction = Vector2()
+        differential = entity.components.try_get(DifferentialDriveMovement)
+        if differential is not None:
+            differential.left_command = 0.0
+            differential.right_command = 0.0
         self._active_zone_contacts = {
             pair for pair in self._active_zone_contacts if entity.entity_id not in pair
         }
