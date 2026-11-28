@@ -67,6 +67,7 @@ Pendências Fase 15:
 - `src/neural_link_game/persistence/generation_checkpoint_repository.py`
 - `src/neural_link_game/memory/__init__.py` (novo)
 - `src/neural_link_game/memory/collective_memory.py` (novo)
+- `src/neural_link_game/memory/decision.py` (novo)
 - `src/neural_link_game/persistence/experience_repository.py` (novo)
 - `src/neural_link_game/engine/episode.py`
 - `docs/ROADMAP.md`
