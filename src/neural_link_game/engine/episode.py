@@ -224,7 +224,11 @@ class EpisodeRunner:
             raise TypeError("metadata deve ser um objeto/dicionário.")
         details = dict(metadata or {})
         if any(
-            key not in details or details[key] is None
+            key not in details
+            or details[key] is None
+            or details[key] == ""
+            or details[key] == []
+            or details[key] == {}
             for key in ("state", "action", "consequence")
         ):
             raise ValueError(
