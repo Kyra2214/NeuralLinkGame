@@ -19,14 +19,16 @@ Uma descoberta útil precisa sobreviver ao fim do episódio e à eliminação de
 8. Estados candidate, validated, refuted e disputed são preservados com histórico. Refutações não apagam evidências anteriores.
 9. Somente descobertas validated são retornadas à consulta destinada ao agente.
 10. A memória coletiva é compartilhada imediatamente dentro da geração. Uma conclusão bem-sucedida da fase é o primeiro produtor automático de descoberta; outros produtores precisam declarar semântica e contexto.
-11. A pontuação +2 é aplicada quando o episódio reporta uma descoberta já validada e ela é a primeira ocorrência contextual. Duplicatas recebem 0. A atribuição de recompensa retroativa para candidatos validados depois do encerramento do episódio permanece pendente.
+11. Uma política de replay exato pode reutilizar uma ação coletiva validada quando o vetor sensorial coincide no contexto consultado. Em caso de conflito entre ações igualmente próximas, o cérebro neural permanece como fallback. O replay não modifica pesos nem topologia.
+12. O resolvedor padrão usa o contexto de solução da fase; contextos mais específicos podem ser fornecidos por callback.
+13. A pontuação +2 é aplicada quando o episódio reporta uma descoberta já validada e ela é a primeira ocorrência contextual. Duplicatas recebem 0. A atribuição de recompensa retroativa para candidatos validados depois do encerramento do episódio permanece pendente.
 
 ## Consequências
 
 - Descobertas persistem independentemente do score, morte ou seleção do autor.
 - Evidências permitem rastrear origem e contexto, além de comparar confirmações e refutações.
 - A separação evita confundir memória de trajetória com conhecimento generalizável.
-- O acesso está disponível por APIs de episódio, mas a integração da recuperação no fluxo de decisão neural ainda não foi aprovada/implementada.
+- O replay coletivo exato está integrado na fronteira de decisão do episódio. A generalização para estados próximos e o uso automático da memória episódica permanecem pendentes.
 - SQLite facilita execução local e exportação portátil, mas backup, migração e recuperação robusta pertencem às fases posteriores.
 
 ## Revisão
