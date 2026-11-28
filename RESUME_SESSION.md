@@ -74,3 +74,14 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - ADR-002 registra a decisão. Validação permanece reservada para a etapa final.
 - Último checkpoint documental desta etapa: 8a0413ce5592bb493850ec076cda278485dbe87b.
 - Próximo submódulo: finalizar a integração do ciclo individual com World e preparar a etapa de física (Fase 4).
+
+## Fase 4 em andamento
+
+- PhysicsBody, RectangleCollider, CircularZone e PhysicsSystem implementados.
+- Colisões suportadas: círculo-círculo, círculo-retângulo orientado e limites do mundo.
+- Resolução inclui correção posicional, impulso normal e atrito círculo-círculo; zonas emitem eventos de perigo e chegada.
+- WorldApplication aceita PhysicsSystem opcional. Fábricas de cenários físicos criadas em engine/physics_scenarios.py.
+- Limitações documentadas: sem CCD, polígonos ou colisão retângulo-retângulo.
+- Testes e validações não executados e continuam reservados para o final.
+- Último checkpoint de implementação: 79ec33e6df6abc0cde5afe4a02e8a18795e82df8.
+- Próximo submódulo: integrar física com os contratos de movimento/colisão e preparar zonas/objetivos para o editor, sem iniciar testes.
