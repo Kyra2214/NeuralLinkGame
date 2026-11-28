@@ -100,10 +100,6 @@ class PhysicsSystem:
             if first_body is None or first_body.is_static:
                 continue
             for circle_entity in circles:
-                circle_body = circle_entity.components.try_get(PhysicsBody)
-                if circle_body is not None and not circle_body.is_static:
-                    if first.entity_id > circle_entity.entity_id:
-                        continue
                 contact = self._resolve_rectangle_circle(first, circle_entity)
                 if contact is not None:
                     contacts.append(contact)
