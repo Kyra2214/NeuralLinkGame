@@ -230,7 +230,12 @@ class PhaseValidator:
         objectives = {item.objective_id: item for item in graph.objectives}
 
         for objective in graph.objectives:
-            if objective.duration_seconds < 0 or not isfinite(objective.duration_seconds):
+            if (
+                isinstance(objective.duration_seconds, bool)
+                or not isinstance(objective.duration_seconds, (int, float))
+                or objective.duration_seconds < 0
+                or not isfinite(objective.duration_seconds)
+            ):
                 issues.append(PhaseValidationIssue(
                     "objective.duration",
                     IssueSeverity.ERROR,
@@ -285,6 +290,18 @@ class PhaseValidator:
                         IssueSeverity.ERROR,
                         f"Objetivo {objective.objective_id}: referência de condição inexistente.",
                     ))
+                if condition.condition_type == "elapsed_time" and (
+                    condition.duration_seconds is None
+                    or isinstance(condition.duration_seconds, bool)
+                    or not isinstance(condition.duration_seconds, (int, float))
+                    or not isfinite(condition.duration_seconds)
+                    or condition.duration_seconds < 0
+                ):
+                    issues.append(PhaseValidationIssue(
+                        "objective.condition_duration",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: duração da condição inválida.",
+                    ))
                 if condition.condition_type == "event" and not condition.event_name:
                     issues.append(PhaseValidationIssue(
                         "objective.condition_event",
@@ -292,7 +309,11 @@ class PhaseValidator:
                         f"Objetivo {objective.objective_id}: event_name obrigatório.",
                     ))
                 if condition.condition_type == "proximity" and (
-                    condition.radius is None or not isfinite(condition.radius) or condition.radius <= 0
+                    condition.radius is None
+                    or isinstance(condition.radius, bool)
+                    or not isinstance(condition.radius, (int, float))
+                    or not isfinite(condition.radius)
+                    or condition.radius <= 0
                 ):
                     issues.append(PhaseValidationIssue(
                         "objective.condition_radius",
