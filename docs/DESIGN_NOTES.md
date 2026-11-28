@@ -171,3 +171,12 @@ A primeira rede é MLP feedforward autoral em Python padrão, com entradas dimen
 ## Aprendizado individual
 
 O `EpisodeRunner` conecta SensorSuite, BrainPort, ações, eventos, pontuação e experiência. A pontuação de erro de caminho depende de evento explícito; colisões permanecem métricas separadas. Estados inicial/final são registrados e o estado do indivíduo pode ser persistido em JSON versionado. Detalhes em `docs/INDIVIDUAL_LEARNING.md`.
+
+
+## Evolução inicial
+
+A política inicial de seleção, elitismo, mutação, cruzamento desativado, diversidade e retomada está registrada em [ADR-008](decisions/ADR-008-evolution-v1.md). O score é primário; métricas complementares e novidade genética são desempates. A diversidade é medida, mas sua preservação ativa ainda está em aberto.
+
+## Memória individual e coletiva
+
+A memória episódica preserva transições e registros completos por indivíduo/episódio. A memória coletiva compartilha descobertas factuais validadas por fase, revisão e contexto, com proveniência e histórico de refutação. A consulta é disponível dentro da geração para consumidores do episódio. Parâmetros neurais não são compartilhados pela memória coletiva. A validação semântica permanece responsabilidade explícita do produtor/revisor; o sistema não infere que uma passagem é segura apenas por uma colisão ou movimento.
