@@ -140,11 +140,12 @@ class PhaseLoader:
                 Vector2(float(point["x"]), float(point["y"]))
                 for point in properties.get("route", [])
             )
-            patrol_path = PatrolPath(route, float(properties.get("speed", 1.0)))
+            loop = bool(properties.get("loop", False))
+            patrol_path = PatrolPath(route, float(properties.get("speed", 1.0)), loop=loop)
             entity.add_component(patrol_path)
             entity.add_component(
                 BehaviorComponent(
-                    PatrolBehavior(route, float(properties.get("speed", 1.0)))
+                    PatrolBehavior(route, float(properties.get("speed", 1.0)), loop=loop)
                 )
             )
 
@@ -205,9 +206,10 @@ class PhaseLoader:
             )
             speed = float(properties.get("speed", 1.0))
             if behavior_type == "patrol":
-                patrol = PatrolPath(route, speed)
+                loop = bool(properties.get("loop", False))
+                patrol = PatrolPath(route, speed, loop=loop)
                 entity.add_component(patrol)
-                behavior = PatrolBehavior(route, speed)
+                behavior = PatrolBehavior(route, speed, loop=loop)
             elif behavior_type == "pursue":
                 fallback = PatrolBehavior(route, speed) if len(route) >= 2 else None
                 behavior = ProximityPursuitBehavior(
