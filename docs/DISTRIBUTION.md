@@ -49,6 +49,11 @@ A importação nunca sobrescreve dados. Em caso de conflito, o operador deve esc
 - Dados de experimento não são convertidos automaticamente entre schemas.
 - Migrações devem preservar o original, produzir saída verificável e ser documentadas.
 - Atualizações da aplicação não removem dados do usuário. Faça backup antes de atualizar.
+- `update-check` é somente leitura e lista migrações elegíveis.
+- `migrate` exige seleção explícita e grava documentos migrados em `.neural_link_game/migrations/`, preservando os originais.
+- `backup create` gera backup completo com manifesto/SHA-256 e snapshot consistente de SQLite.
+- `backup verify` verifica o backup sem restaurar.
+- `restore-backup` restaura em uma nova pasta e recusa destino existente; não mescla dados.
 
 ## Política de release experimental
 
