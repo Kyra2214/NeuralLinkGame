@@ -48,7 +48,7 @@ Implementado:
 - `EpisodeRunner.reset()` preserva os conectores de memória e o callback de persistência.
 - `EpisodeRecorder` registra o UUID do episódio no JSON, mantendo a ligação entre memória coletiva e episódio original.
 - Eventos explícitos de descoberta/erro são rejeitados após o encerramento para impedir mutação retroativa do resultado.
-- A conclusão bem-sucedida de uma fase gera automaticamente uma descoberta validada `phase-solution` contextual; outros produtores ainda dependem das regras concretas do mundo.
+- Conclusões de objetivos e da fase geram automaticamente descobertas validadas com contexto pré-ação; outros produtores ainda dependem das regras concretas do mundo.
 - `EvolutionCoordinator`: conecta a memória coletiva aos episódios e persiste cada episódio imediatamente quando o indivíduo termina.
 - Documentação: `docs/MEMORY.md`.
 
@@ -97,6 +97,8 @@ Pendências Fase 15:
 - `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consulta à memória episódica e documentação das duas consultas.
 - `db0025b`, `c5fc1fb`, `366d463`: registro explícito da limitação de recompensa em validações tardias.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`: política de replay coletivo na decisão e sua configuração.
+- `213b615`, `b70832a`, `5ff8396`, `9c00595`: produtores por objetivo e contexto pré-ação consistente.
+- `c68302f`, `4a4a651`, `ac85eee`, `374b1ae`, `7ba6931`: documentação de contexto dinâmico e descobertas de objetivos.
 - `2e4c7da`, `c17c2da`, `89b5645`, `07823bf`, `c7d603c`: documentação da recuperação contextual e replay exato.
 - `829e899`: atualização das decisões de arquitetura após integrar replay.
 - `87ff08f`, `e9ee18a`, `3161a14`, `41e1ea4`: persistência das configurações, validação de ações e otimização da consulta.
