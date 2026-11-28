@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
-from neural_link_game.domain.interactions import Collectible, DoorState, PatrolPath, TeleporterLink
+from neural_link_game.domain.interactions import Collectible, DoorState, PatrolPath, TeleporterLink, TrapState
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
 from neural_link_game.domain.rectangle_body import RectangleVisual
@@ -105,6 +105,13 @@ class PhaseLoader:
             radius = float(properties.get("radius", 0.5))
             entity.add_component(CircleVisual(radius, color))
             entity.add_component(CircularZone(radius, ZoneKind.DANGER))
+            if entity_type == "trap":
+                entity.add_component(
+                    TrapState(
+                        damage=float(properties.get("damage", 1.0)),
+                        trigger_mode=str(properties.get("trigger", "contact")),
+                    )
+                )
 
         elif entity_type == "safe_zone":
             radius = float(properties.get("radius", 0.75))
