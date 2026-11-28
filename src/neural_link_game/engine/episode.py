@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from neural_link_game.core.config import SimulationConfig
-from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.objectives import (
     ObjectiveDefinition,
     ObjectiveGraph,
@@ -18,7 +17,6 @@ from neural_link_game.engine.recording import EpisodeRecorder
 from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.engine.world import World, WorldEvent
 from neural_link_game.domain.individual import ModularIndividual
-from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.phase import PhaseDocument
 
 
@@ -82,14 +80,7 @@ class EpisodeRunner:
         self._finished = False
 
     def observe(self) -> tuple[float, ...]:
-        body = self.agent.components.try_get(PhysicsBody)
-        velocity = body.velocity if body is not None else Vector2()
-        return (
-            self.agent.transform.position.x / self.phase.world_width,
-            self.agent.transform.position.y / self.phase.world_height,
-            velocity.x,
-            velocity.y,
-        )
+        return self.agent.observe(self.world)
 
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
