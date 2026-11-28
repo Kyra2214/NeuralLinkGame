@@ -142,6 +142,26 @@ class EpisodeRunner:
         )
         self.world.finish_step()
         self.score_tracker.consume(self.world.recent_events, self.world)
+        if self.discovery_classifier is not None and self.objectives.phase_state != "won":
+            for event in self.world.recent_events:
+                if (
+                    event.name == "objective.completed"
+                    and event.payload.get("agent_id") == self.agent_id
+                ):
+                    objective_id = str(event.payload["objective_id"])
+                    self.report_discovery(
+                        f"objective-completion:{self.phase.phase_id}:{self.phase.revision}:{objective_id}",
+                        context_id=f"phase-goal:{self.phase.phase_id}:{self.phase.revision}",
+                        metadata={
+                            "state": list(observation),
+                            "action": list(action),
+                            "consequence": {
+                                "event": "objective.completed",
+                                "objective_id": objective_id,
+                                "tick": self.world.tick,
+                            },
+                        },
+                    )
         next_observation = self.observe()
         displacement = self.agent.transform.position - previous_position
         distance = (displacement.x * displacement.x + displacement.y * displacement.y) ** 0.5
