@@ -36,3 +36,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Criados codec JSON versionado e FilePhaseRepository com gravação atômica e proteção de phase_id.
 - Criado PhaseEditorModel com seleção múltipla, mover, girar, duplicar, excluir, copiar/colar, propriedades, camadas e undo/redo.
 - Documentado o schema em docs/PHASE_FORMAT.md e registrada a decisão ADR-004. Interface gráfica do editor ainda pendente.
+
+- Criado editor visual Tkinter com grade, seleção de células/objetos, zoom, pan, posicionamento, seleção múltipla, mover, girar, duplicar, copiar/colar, excluir, propriedades e camadas.
+- Adicionados atalhos de teclado, undo/redo e fluxo de criar/abrir/salvar fases pelo repositório local.
+- Criado renderer específico do editor e documentação de uso em docs/EDITOR.md. Interface ainda não executada; validação reservada ao final.
