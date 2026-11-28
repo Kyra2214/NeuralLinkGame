@@ -143,3 +143,75 @@ class Health:
 
     def on_detach(self) -> None:
         self.entity_id = None
+
+
+
+@dataclass(slots=True)
+class Inventory:
+    item_ids: set[str] = field(default_factory=set)
+    entity_id: EntityId | None = field(default=None, init=False)
+
+    def add(self, item_id: str) -> None:
+        if not isinstance(item_id, str) or not item_id.strip():
+            raise ValueError("item_id não pode ser vazio.")
+        self.item_ids.add(item_id)
+
+    def contains(self, item_id: str) -> bool:
+        return item_id in self.item_ids
+
+    def on_attach(self, entity_id: EntityId) -> None:
+        self.entity_id = entity_id
+
+    def on_detach(self) -> None:
+        self.entity_id = None
+
+
+@dataclass(slots=True)
+class CarrySlot:
+    carried_entity_id: str | None = None
+    entity_id: EntityId | None = field(default=None, init=False)
+
+    def on_attach(self, entity_id: EntityId) -> None:
+        self.entity_id = entity_id
+
+    def on_detach(self) -> None:
+        self.entity_id = None
+
+
+@dataclass(slots=True)
+class Carryable:
+    auto_pickup: bool = True
+    holder_entity_id: str | None = None
+    offset: Vector2 = Vector2(0.0, 0.8)
+    entity_id: EntityId | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.auto_pickup, bool):
+            raise TypeError("auto_pickup deve ser booleano.")
+
+    def on_attach(self, entity_id: EntityId) -> None:
+        self.entity_id = entity_id
+
+    def on_detach(self) -> None:
+        self.entity_id = None
+
+
+@dataclass(slots=True)
+class Pushable:
+    maximum_impulse: float = 5.0
+    entity_id: EntityId | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.maximum_impulse, bool)
+            or not isinstance(self.maximum_impulse, (int, float))
+            or not isfinite(self.maximum_impulse)
+            or self.maximum_impulse < 0
+        ):
+            raise ValueError("maximum_impulse deve ser finito e não negativo.")
+
+    def on_attach(self, entity_id: EntityId) -> None:
+        self.entity_id = entity_id
+
+    def on_detach(self) -> None:
+        self.entity_id = None
