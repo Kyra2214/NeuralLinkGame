@@ -1,5 +1,6 @@
 """Ferramentas de curriculum e generalização."""
 
+from neural_link_game.curriculum.routes import AlternativeRouteGenerator
 from neural_link_game.curriculum.variants import (
     PhaseVariation,
     PhaseVariationConfig,
@@ -7,6 +8,7 @@ from neural_link_game.curriculum.variants import (
 )
 
 __all__ = [
+    "AlternativeRouteGenerator",
     "PhaseVariation",
     "PhaseVariationConfig",
     "PhaseVariationGenerator",
