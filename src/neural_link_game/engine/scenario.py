@@ -6,7 +6,7 @@ from math import atan2, cos, hypot, radians, sin
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.interactions import (
-    CarrySlot, Carryable, DoorState, Health, PatrolPath, Pushable,
+    CarrySlot, Carryable, DoorState, Health, Inventory, PatrolPath, Pushable,
     TeleporterLink, TrapState,
 )
 from neural_link_game.domain.zones import CircularZone
@@ -236,6 +236,14 @@ class OpenDoorAction:
             return
         state = door.components.try_get(DoorState)
         if state is not None:
+            if state.required_key_id:
+                agent = entity if entity.entity_type == "individual" else next(
+                    (item for item in world.entities if item.enabled and item.entity_type == "individual"),
+                    None,
+                )
+                inventory = agent.components.try_get(Inventory) if agent is not None else None
+                if inventory is None or not inventory.contains(state.required_key_id):
+                    return
             was_open = state.is_open
             state.is_open = self.is_open
             if self.is_open and not was_open:
