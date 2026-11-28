@@ -73,7 +73,6 @@ class ScoreTracker:
 
     def consume(self, events: tuple[WorldEvent, ...], world: World) -> int:
         before = self.score
-        current_wrong_pairs: set[tuple[str, str]] = set()
         for event in events:
             if event.sequence <= self._last_event_sequence:
                 continue
