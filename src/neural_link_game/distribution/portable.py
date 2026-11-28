@@ -299,29 +299,28 @@ class PortableBundleManager:
     @staticmethod
     def _validate_payloads(staged: list[tuple[str, bytes]]) -> None:
         experiments: dict[str, dict[str, Any]] = {}
+        experiment_files: dict[str, set[str]] = {}
         for name, data in staged:
             parts = PurePosixPath(name).parts
             if parts[0] == "phases":
                 try:
                     from neural_link_game.editor.phase_codec import decode_phase
                     phase = decode_phase(data.decode("utf-8"))
+                    phase.validate()
                 except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
                     raise PortableBundleError(f"Fase inválida no pacote: {name}: {exc}") from exc
                 if phase.phase_id != Path(name).stem:
                     raise PortableBundleError(f"ID interno da fase diverge do arquivo: {name}")
-                from neural_link_game.domain.phase_validation import PhaseValidator
-                validation = PhaseValidator().validate(phase)
-                if not validation.is_valid:
-                    details = "; ".join(item.message for item in validation.errors)
-                    raise PortableBundleError(f"Fase inválida no pacote {name}: {details}")
-            elif parts[0] == "experiments":
-                experiment_files.setdefault(parts[1], set()).add("/".join(parts[2:]))
-                if parts[-1] == "manifest.json" and len(parts) == 3:
+                continue
+
+            experiment_id = parts[1]
+            relative_name = "/".join(parts[2:])
+            experiment_files.setdefault(experiment_id, set()).add(relative_name)
+            if relative_name == "manifest.json":
                 try:
                     manifest = json.loads(data.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise PortableBundleError(f"Manifesto de experimento inválido: {name}") from exc
-                experiment_id = parts[1]
                 if (
                     not isinstance(manifest, dict)
                     or manifest.get("schema_version") != 1
@@ -329,18 +328,15 @@ class PortableBundleManager:
                 ):
                     raise PortableBundleError(f"Identidade/versão de experimento inválida: {name}")
                 experiments[experiment_id] = manifest
-            elif parts[0] == "experiments" and name.endswith(".json"):
+            elif name.endswith(".json"):
                 try:
                     document = json.loads(data.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise PortableBundleError(f"JSON inválido em experimento: {name}") from exc
                 if not isinstance(document, dict):
                     raise PortableBundleError(f"Documento de experimento não é objeto: {name}")
-        expected_experiments = {
-            PurePosixPath(name).parts[1]
-            for name, _ in staged
-            if PurePosixPath(name).parts[0] == "experiments"
-        }
+
+        expected_experiments = set(experiment_files)
         if expected_experiments != set(experiments):
             raise PortableBundleError("Cada experimento precisa de um manifest.json interno.")
         for experiment_id, manifest in experiments.items():
@@ -351,8 +347,11 @@ class PortableBundleManager:
             ):
                 raise PortableBundleError(f"Lista de gerações inválida: {experiment_id}")
             available = experiment_files.get(experiment_id, set())
-            missing = [f"generations/{value:06d}.json" for value in generation_ids
-                       if f"generations/{value:06d}.json" not in available]
+            missing = [
+                f"generations/{value:06d}.json"
+                for value in generation_ids
+                if f"generations/{value:06d}.json" not in available
+            ]
             if missing:
                 raise PortableBundleError(
                     f"Experimento {experiment_id} referencia gerações ausentes: {', '.join(missing)}"
