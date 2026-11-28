@@ -1,7 +1,7 @@
 """Geração determinística de mapas inéditos para avaliação fora do mapa-fonte."""
 
-from dataclasses import dataclass
-from math import hypot
+from dataclasses import dataclass, field
+from math import hypot, isfinite
 import random
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
@@ -11,7 +11,7 @@ from neural_link_game.curriculum.variants import PhaseVariationGenerator
 
 @dataclass(frozen=True, slots=True)
 class NovelPhaseGenerator:
-    variation_generator: PhaseVariationGenerator = PhaseVariationGenerator()
+    variation_generator: PhaseVariationGenerator = field(default_factory=PhaseVariationGenerator)
     corridor_clearance: float = 1.0
     maximum_attempts_per_obstacle: int = 100
 
@@ -34,6 +34,7 @@ class NovelPhaseGenerator:
         if (
             isinstance(self.corridor_clearance, bool)
             or not isinstance(self.corridor_clearance, (int, float))
+            or not isfinite(self.corridor_clearance)
             or self.corridor_clearance < 0
         ):
             raise ValueError("corridor_clearance deve ser não negativo.")
@@ -68,6 +69,8 @@ class NovelPhaseGenerator:
             clearance_radius = hypot(width, height) / 2 + float(self.corridor_clearance)
             half_width = width / 2
             half_height = height / 2
+            if width > result.world_width or height > result.world_height:
+                raise ValueError(f"Obstáculo {obstacle.entity_id!r} maior que o mapa.")
             position: Vector2 | None = None
             for _ in range(self.maximum_attempts_per_obstacle):
                 candidate = Vector2(
