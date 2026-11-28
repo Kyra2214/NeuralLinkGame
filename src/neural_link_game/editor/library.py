@@ -8,6 +8,7 @@ from pathlib import Path
 import tempfile
 from typing import Any, Callable
 
+from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity, PhaseLayer
 from neural_link_game.editor.model import PhaseEditorModel
 from neural_link_game.editor.phase_codec import decode_phase, encode_phase
@@ -213,9 +214,7 @@ class PrefabLibrary:
         prefab = self.load(prefab_id)
         return model.instantiate_entities(
             prefab.entities,
-            offset=__import__("neural_link_game.core.coordinates", fromlist=["Vector2"]).Vector2(
-                offset_x, offset_y
-            ),
+            offset=Vector2(offset_x, offset_y),
         )
 
     def list_prefabs(self) -> tuple[str, ...]:
