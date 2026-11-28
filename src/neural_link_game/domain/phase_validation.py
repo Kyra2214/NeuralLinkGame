@@ -253,6 +253,13 @@ class PhaseValidator:
                 ))
                 continue
 
+            if "once" in rule and not isinstance(rule["once"], bool):
+                issues.append(PhaseValidationIssue(
+                    "rule.once",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: once precisa ser booleano.",
+                    entity.entity_id,
+                ))
             condition_type = condition.get("type")
             if condition_type == "proximity":
                 target_id = condition.get("target_entity_id")
@@ -277,6 +284,16 @@ class PhaseValidator:
                         entity.entity_id,
                     ))
             elif condition_type == "event":
+                source_id = condition.get("source_entity_id")
+                if source_id is not None and (
+                    not isinstance(source_id, str) or source_id not in by_id
+                ):
+                    issues.append(PhaseValidationIssue(
+                        "rule.event_source",
+                        IssueSeverity.ERROR,
+                        f"Regra {index}: origem do evento inexistente.",
+                        entity.entity_id,
+                    ))
                 if not isinstance(condition.get("event_name"), str) or not condition.get("event_name"):
                     issues.append(PhaseValidationIssue(
                         "rule.event",
@@ -326,6 +343,13 @@ class PhaseValidator:
                             entity.entity_id,
                         ))
                 elif action_type == "open_door":
+                    if "is_open" in action and not isinstance(action["is_open"], bool):
+                        issues.append(PhaseValidationIssue(
+                            "rule.door_state",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: is_open precisa ser booleano.",
+                            entity.entity_id,
+                        ))
                     door_id = action.get("door_entity_id")
                     if not isinstance(door_id, str) or door_id not in by_id or by_id[door_id].entity_type != "door":
                         issues.append(PhaseValidationIssue(
@@ -335,6 +359,13 @@ class PhaseValidator:
                             entity.entity_id,
                         ))
                 elif action_type == "activate_entity":
+                    if "enabled" in action and not isinstance(action["enabled"], bool):
+                        issues.append(PhaseValidationIssue(
+                            "rule.enabled",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: enabled precisa ser booleano.",
+                            entity.entity_id,
+                        ))
                     target_id = action.get("target_entity_id")
                     if not isinstance(target_id, str) or target_id not in by_id:
                         issues.append(PhaseValidationIssue(
