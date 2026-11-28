@@ -668,6 +668,12 @@ class CollectiveMemory:
                     )
                 reward = item.get("reward_claim")
                 if reward is not None:
+                    if (
+                        reward.get("record_id") != item["record_id"]
+                        or int(reward.get("amount", 0)) <= 0
+                        or int(reward.get("tick", -1)) < 0
+                    ):
+                        raise ValueError("Reivindicação de recompensa inválida na exportação.")
                     connection.execute(
                         """
                         INSERT OR IGNORE INTO discovery_reward_claims(
