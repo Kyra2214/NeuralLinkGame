@@ -152,7 +152,10 @@ class PortableBundleManager:
             manifest, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False
         ).encode("utf-8")
 
-        target = Path(destination).expanduser().resolve()
+        raw_target = Path(destination).expanduser()
+        if raw_target.is_symlink():
+            raise PortableBundleError("Destino do pacote não pode ser link simbólico.")
+        target = raw_target.resolve()
         if target.exists():
             raise FileExistsError(target)
         target.parent.mkdir(parents=True, exist_ok=True)
