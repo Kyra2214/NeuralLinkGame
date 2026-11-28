@@ -64,3 +64,13 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - Integração visual adicionada: `WorldApplication` conecta `SimulationRunner`, `TkGameWindow` e `TkWorldRenderer`. Marcadores genéricos são somente visualização de depuração, não substituem Body/Visual da Fase 3.
 - Último checkpoint de engine/renderização: 3e9c61218f872f6893427e2a2a42e1b51fc12592.
 - Próximo submódulo: Fase 3, composição de entidades por componentes e corpo circular modular.
+
+## Fase 3 em andamento
+
+- Implementado ComponentHost, Transform2D intrínseco, CircleVisual, CircleCollider, SensorSuite, DirectionalMovement e ModularIndividual.
+- Corpo visual e colisor têm raios independentes; o colisor calcula seu centro pelo Transform e acompanha escala.
+- O cérebro é opcional e recebe somente observações pela interface BrainPort. O indivíduo pode ser criado sem cérebro.
+- Snapshots do mundo agora preservam subclasses/componentes por cópia profunda. Componentes com recursos externos precisarão de política específica no futuro.
+- ADR-002 registra a decisão. Validação permanece reservada para a etapa final.
+- Último checkpoint documental desta etapa: 8a0413ce5592bb493850ec076cda278485dbe87b.
+- Próximo submódulo: finalizar a integração do ciclo individual com World e preparar a etapa de física (Fase 4).
