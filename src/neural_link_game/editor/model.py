@@ -144,7 +144,7 @@ class PhaseEditorModel:
                 position=duplicate.transform.position + offset,
             )
             duplicates.append(duplicate)
-        if len(duplicates) > 1 or originals[0].group_id is not None:
+        if len(duplicates) > 1 or any(original.group_id is not None for original in originals):
             duplicate_group_id = self._id_factory()
             for duplicate in duplicates:
                 duplicate.group_id = duplicate_group_id
