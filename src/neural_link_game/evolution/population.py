@@ -31,7 +31,11 @@ class PopulationMember:
 
     @property
     def status(self) -> str:
-        return "eliminated" if self.eliminated else self.episode.status
+        if self.eliminated:
+            return "eliminated"
+        if self.episode.score_tracker.metrics.deaths > 0:
+            return "dead"
+        return self.episode.status
 
 
 @dataclass(slots=True)
@@ -70,6 +74,10 @@ class Population:
     @property
     def failed_members(self) -> tuple[PopulationMember, ...]:
         return tuple(member for member in self.members if member.status == "failure")
+
+    @property
+    def dead_members(self) -> tuple[PopulationMember, ...]:
+        return tuple(member for member in self.members if member.status == "dead")
 
     def summary(self) -> dict[str, Any]:
         return {
