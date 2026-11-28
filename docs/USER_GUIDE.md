@@ -37,13 +37,25 @@ neural-link-game init --project-dir ./meu-projeto --examples
 
 O comando cria as pastas de fases, experimentos, checkpoints, conhecimento, templates e prefabs, além dos metadados locais do projeto. Ele preserva metadados existentes e não sobrescreve fases de exemplo. Para criar somente a estrutura, remova `--examples`. O comando `neural-link-game examples --project-dir ./meu-projeto` também pode ser usado depois para adicionar as fases.
 
+Confira as fases pela galeria em modo somente leitura:
+
+```bash
+neural-link-game gallery --project-dir ./meu-projeto
+```
+
+Valide um documento específico:
+
+```bash
+neural-link-game validate-phase ./meu-projeto/phases/reference-simple-route.json
+```
+
 Abra o editor:
 
 ```bash
 neural-link-game editor --project-dir ./meu-projeto
 ```
 
-A galeria local de fases está disponível pelo botão **Biblioteca** no editor. Ela permite visualizar miniaturas, consultar metadados, organizar fases e importar/exportar documentos individuais.
+A galeria visual também está disponível pelo botão **Biblioteca** no editor. Ela permite visualizar miniaturas, consultar metadados, organizar fases e importar/exportar documentos individuais. O comando `gallery` apenas lista e valida os documentos, sem modificá-los.
 
 Abra o laboratório de experimentos:
 
@@ -65,6 +77,12 @@ Selecione somente alguns itens usando opções repetíveis:
 neural-link-game bundle export --project-dir ./meu-projeto --output ./amostra.nlgbundle --phase reference-simple-route --experiment experimento-01
 ```
 
+Verifique o pacote antes de importar:
+
+```bash
+neural-link-game bundle verify --source ./meu-projeto.nlgbundle
+```
+
 Importe o pacote em outro projeto:
 
 ```bash
@@ -80,13 +98,16 @@ A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de grav
 | `neural-link-game --version` | Exibe a versão instalada |
 | `neural-link-game init` | Inicializa a estrutura de um projeto |
 | `neural-link-game init --examples` | Inicializa o projeto e instala exemplos |
+| `neural-link-game gallery` | Lista fases locais sem modificá-las |
+| `neural-link-game validate-phase` | Valida um documento de fase |
+| `neural-link-game bundle verify` | Verifica um pacote sem importá-lo |
 | `neural-link-game editor` | Abre o editor visual |
 | `neural-link-game lab` | Abre o painel de experimentos |
 | `neural-link-game examples` | Instala fases demonstrativas |
 | `neural-link-game bundle export` | Cria pacote portátil |
 | `neural-link-game bundle import` | Importa pacote portátil |
 
-Todos os comandos que operam sobre um projeto aceitam `--project-dir`. O padrão é o diretório atual.
+Todos os comandos que operam sobre um projeto aceitam `--project-dir`. O padrão é o diretório atual. O atalho `nlg` oferece a mesma interface do comando `neural-link-game`.
 
 ## Preservação de dados
 
