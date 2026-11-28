@@ -3,6 +3,9 @@
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.engine.objectives import ObjectiveSystem
+from collections.abc import Callable
+from typing import Any
+
 from neural_link_game.engine.runner import SimulationRunner, WorldUpdate
 from neural_link_game.engine.world import World
 from neural_link_game.rendering.camera import Camera2D
@@ -25,6 +28,7 @@ class WorldApplication:
         scenario_system: ScenarioSystem | None = None,
         objective_system: ObjectiveSystem | None = None,
         grid: Grid2D | None = None,
+        overlay: Callable[[Any], None] | None = None,
     ) -> None:
         self.world = world
         self._user_update = update
@@ -40,6 +44,7 @@ class WorldApplication:
         self._height = height
         self._camera = Camera2D(width, height)
         self._grid = grid or Grid2D()
+        self._overlay = overlay
         self._window = TkGameWindow(
             title,
             width,
@@ -56,6 +61,7 @@ class WorldApplication:
     def run(self) -> None:
         self.runner.start()
         self._renderer.render(self.world)
+        self._draw_overlay()
         self._window.run()
 
     def pause(self) -> None:
@@ -67,13 +73,18 @@ class WorldApplication:
     def step_once(self) -> None:
         self.runner.step_once()
         self._renderer.render(self.world)
+        self._draw_overlay()
 
     def reset(self) -> None:
         self.runner.reset()
         self._renderer.render(self.world)
+        self._draw_overlay()
 
     def close(self) -> None:
         self._window.close()
+
+    def bind_key(self, sequence: str, callback) -> None:
+        self._window.bind_key(sequence, callback)
 
     def _update_world(self, world: World, delta_seconds: float) -> None:
         if self._user_update is not None:
@@ -88,3 +99,8 @@ class WorldApplication:
     def _on_frame(self, elapsed_seconds: float) -> None:
         self.runner.advance_frame(elapsed_seconds)
         self._renderer.render(self.world)
+        self._draw_overlay()
+
+    def _draw_overlay(self) -> None:
+        if self._overlay is not None:
+            self._overlay(self._window.canvas)
