@@ -595,7 +595,7 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 ### Objetivo
 Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 
-- [~] Definir identidade visual e nome das ferramentas. Nome NeuralLinkGame, nomes das ferramentas e direção visual/paleta estão documentados em `docs/BRAND.md`; símbolo vetorial final, ícones e aplicação consistente da identidade gráfica permanecem pendentes.
+- [x] Definir identidade visual e nome das ferramentas. Nome NeuralLinkGame, nomes das ferramentas, direção visual/paleta e símbolo vetorial SVG `src/neural_link_game/assets/brand.svg` estão definidos em `docs/BRAND.md`; aplicação consistente da identidade em todas as telas permanece como polimento.
 - [~] Criar fluxo de instalação e inicialização. `pyproject.toml` declara entry points, incluindo `nlg`; `ProjectInitializer` cria estrutura/metadados sem sobrescrever e a instalação via pip está documentada. Wheels, sdist e instaladores por sistema operacional permanecem pendentes.
 - [x] Criar pacote de exemplo com fases demonstrativas. `python -m neural_link_game.examples` ou `neural-link-game examples` instala quatro mapas de referência sem sobrescrever arquivos existentes.
 - [x] Criar documentação de usuário em `docs/USER_GUIDE.md`.
