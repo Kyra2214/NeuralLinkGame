@@ -18,6 +18,12 @@ A geração é determinística para a mesma fase, semente, índice e configuraç
 
 Essa operação altera a geometria do cenário, mas não prova por si só que existe uma rota fisicamente alcançável em todas as combinações. A validação de navegabilidade permanece reservada à etapa final.
 
+## Separação entre treino e avaliação
+
+`PhaseDatasetSplitter` divide fases em conjuntos de treino e avaliação agrupando cada variante pela sua fase-fonte. Assim, uma fase original não fica no treino enquanto uma variante dela aparece na avaliação. A separação é determinística por semente, exige pelo menos duas fases-fonte distintas e garante ao menos uma fonte em cada conjunto. A proporção de avaliação é configurável entre 0 e 1, sem incluir os extremos.
+
+A separação não cria sozinha fases inéditas: ela impede vazamento entre as fases fornecidas. A geração e curadoria de um conjunto suficientemente diverso continua sendo responsabilidade do pipeline de curriculum.
+
 ## Limites atuais
 
 Este primeiro submódulo não cria caminhos alternativos topológicos, não gera mapas completamente inéditos sem fase-fonte e não divide automaticamente conjuntos de treino/avaliação. Também não mede retenção ou transferência. Esses itens permanecem no roadmap e serão implementados nos próximos submódulos.
@@ -25,7 +31,11 @@ Este primeiro submódulo não cria caminhos alternativos topológicos, não gera
 ## Uso
 
 ```python
-from neural_link_game.curriculum import AlternativeRouteGenerator, PhaseVariationGenerator
+from neural_link_game.curriculum import (
+    AlternativeRouteGenerator,
+    PhaseDatasetSplitter,
+    PhaseVariationGenerator,
+)
 
 generator = PhaseVariationGenerator()
 variation = generator.generate(
