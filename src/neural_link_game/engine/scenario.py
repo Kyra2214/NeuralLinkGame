@@ -33,6 +33,7 @@ class PatrolBehavior:
     speed: float = 1.0
     target_index: int = 0
     direction: int = 1
+    loop: bool = False
 
     def update(self, world: World, entity: WorldEntity, delta_seconds: float) -> None:
         if len(self.route) < 2:
@@ -55,6 +56,9 @@ class PatrolBehavior:
             body.velocity = offset.scaled(self.speed / distance)
 
     def _advance_target(self) -> None:
+        if self.loop:
+            self.target_index = (self.target_index + 1) % len(self.route)
+            return
         next_index = self.target_index + self.direction
         if next_index >= len(self.route) or next_index < 0:
             self.direction *= -1
