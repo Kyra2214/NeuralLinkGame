@@ -6,6 +6,7 @@ from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.rectangle_body import RectangleVisual
+from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.engine.world import World
 from neural_link_game.rendering.camera import Camera2D
 from neural_link_game.rendering.grid import Grid2D
@@ -62,7 +63,7 @@ class TkWorldRenderer:
                     fill=fill,
                     width=1,
                 )
-            rectangle_collider = entity.components.try_get(__import__("neural_link_game.domain.rectangle_collider", fromlist=["RectangleCollider"]).RectangleCollider)
+            rectangle_collider = entity.components.try_get(RectangleCollider)
             if rectangle_collider is not None:
                 corners = rectangle_collider.world_corners(entity.transform)
                 points = []
