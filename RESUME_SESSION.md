@@ -128,3 +128,15 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - Limites: sem raycast/oclusão na perseguição; objetivos compostos ficam na Fase 8.
 - Guia: docs/SCENARIO_ENTITIES.md. Nenhum teste/compilação executado.
 - Próximo submódulo: sistema de objetivos, condições compostas e eventos de fase (Fase 8).
+
+## Fase 8 em andamento
+
+- ObjectiveGraph persistido em PhaseDocument: tipos reach, collect, activate, survive, eliminate, avoid e transport.
+- Grupos all/any, dependências, pré-condições, pós-condições e condições por proximidade/evento/estado/item/porta/tempo/colisão/morte.
+- PhaseValidator verifica referências, ciclos e campos de condição.
+- ObjectiveSystem emite eventos de início, conclusão, falha, vitória, falha de fase e reinício.
+- PhaseLoader pode criar agente circular sem cérebro no ponto inicial; ManualPhaseSession e ManualPhaseTester permitem testar lógica sem população.
+- Editor possui painel JSON para o grafo de objetivos; construtor visual de nós ainda pendente.
+- WorldApplication reinicia física e objetivos junto com o mundo.
+- Guia: docs/OBJECTIVES.md. Nenhum teste/compilação executado.
+- Próximo submódulo: primeiro ambiente de referência, percurso até chegada, controles manuais e controlador aleatório (Fase 9).
