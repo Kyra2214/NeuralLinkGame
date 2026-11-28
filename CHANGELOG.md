@@ -4,6 +4,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 16: criado `CurriculumTrainingOrchestrator`, que conecta o scheduler ao ciclo evolutivo, seleciona fases por dificuldade entre gerações, preserva os cérebros ao recriar episódios e persiste o estado do curriculum nos metadados/checkpoints de fronteira. A integração permanece sem testes/builds até a validação final.
 - Fase 15: coletas de itens, abertura de portas e ativação de entidades pelo agente agora produzem descobertas contextuais com evidências de estado/ação/consequência; eventos de porta e ativação são emitidos somente em transições reais.
 - Fase 16: `DifficultyScheduler` ajusta dificuldade gradualmente por janelas de sucesso, com histerese entre avanço/regressão e estado serializável para retomada.
 - Fase 16: `NovelPhaseGenerator` cria layouts inéditos de avaliação com obstáculos reposicionados deterministicamente e corredor livre em torno do segmento início-chegada; falha explicitamente se não houver espaço suficiente.
