@@ -51,3 +51,10 @@ def test_backup_restore_refuses_existing_destination(tmp_path):
 
     with pytest.raises(FileExistsError):
         ProjectUpdateManager().restore_backup_to_new_project(backup, destination)
+
+
+def test_backup_rejects_destination_inside_project_tree(tmp_path):
+    root = tmp_path / "project"
+    ProjectInitializer().initialize(root)
+    with pytest.raises(ValueError, match="fora da pasta"):
+        ProjectBackup(root).create(root / "backups" / "project.nlgbak")
