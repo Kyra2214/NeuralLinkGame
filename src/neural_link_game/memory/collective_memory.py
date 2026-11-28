@@ -7,6 +7,7 @@ append-only; validações alteram o estado atual sem apagar o histórico.
 import hashlib
 import json
 import sqlite3
+from contextlib import contextmanager
 import time
 from pathlib import Path
 from typing import Any
@@ -49,8 +50,20 @@ class CollectiveMemory:
         connection.execute("PRAGMA busy_timeout = 30000")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(
                 """
@@ -174,7 +187,7 @@ class CollectiveMemory:
             "metadata": details,
         }
 
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 """
@@ -315,7 +328,7 @@ class CollectiveMemory:
                 }
             )
         )
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 "UPDATE discoveries SET status = ?, confidence = ?, last_seen_at = ? WHERE record_id = ?",
@@ -357,7 +370,7 @@ class CollectiveMemory:
                 clauses.append(f"{column} = ?")
                 parameters.append(value)
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 f"SELECT * FROM discoveries{where} ORDER BY first_seen_at, record_id LIMIT ?",
                 (*parameters, limit),
@@ -395,7 +408,7 @@ class CollectiveMemory:
         return tuple(results)
 
     def export_json(self) -> str:
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM discoveries ORDER BY first_seen_at, record_id"
             ).fetchall()
@@ -433,7 +446,7 @@ class CollectiveMemory:
         ):
             raise ValueError("Formato de exportação de memória incompatível.")
         imported = 0
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             for item in document["discoveries"]:
                 required = {
