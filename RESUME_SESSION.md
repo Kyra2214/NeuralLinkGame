@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último commit de implementação verificado:** `f6de89861e452f2b015af1acb2e595305a9c4fcb` (`test: rebuild SBOM and release manifest test fixtures`). Commits posteriores atualizam documentação e retomada.
+**Último commit de implementação verificado:** `4796788a51ee804f0405a2e9ae528bc4c65046c7` (`fix: correct GitHub Actions expressions and shell tag handling`).
 **Sequência recente:** correções de metadados e testes; retenção configurável da memória de replay; análise estatística pareada; SBOM do ambiente de release; suporte à seleção explícita de arquivos externos; verificação de binários; teto operacional amostrado de memória; refinamento do tema ttk e ícone PNG embutido nas janelas Tk. A branch `main` permanece autorizada.
 
 ## Estado real do roadmap
@@ -41,7 +41,7 @@
 
 Continuar as pendências das Fases 20 a 23 na ordem oficial do roadmap:
 1. Continuar as pendências de robustez da Fase 21, especialmente estudar quota rígida de memória por plataforma e migrações adicionais justificadas por fixtures legadas.
-2. Confirmar manualmente identidade/licenças das bibliotecas nativas detectadas e cobrir avisos por distribuição.
+2. Confirmar manualmente identidade/licenças das bibliotecas nativas detectadas e cobrir avisos por distribuição; revisar o workflow manual de release sem executá-lo antes da validação final.
 3. Avançar as pendências de consolidação/esquecimento auditável da Fase 22, especialização causal e transferência efetiva somente com protocolo/fixtures apropriados.
 4. Concluir as pendências de implementação das Fases 20 a 23, sem antecipar testes/builds/benchmarks.
 5. Atualizar roadmap, changelog e retomada após cada submódulo.
