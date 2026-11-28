@@ -366,7 +366,9 @@ class CollectiveMemory:
             rows = connection.execute(
                 """
                 SELECT record_id, discovery_id, phase_id, phase_revision, context_id,
-                       status, confidence, payload_json, observation_count, last_seen_at
+                       status, confidence, payload_json, observation_count, last_seen_at,
+                       (SELECT MAX(generation) FROM discovery_evidence
+                        WHERE discovery_evidence.record_id = discoveries.record_id) AS latest_generation
                 FROM discoveries
                 WHERE phase_id = ? AND phase_revision = ? AND context_id = ?
                   AND status = 'validated'
