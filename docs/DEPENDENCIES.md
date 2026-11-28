@@ -23,3 +23,8 @@ Pygame, NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A e
 - Registrar versão, finalidade, escopo e licença de cada dependência adicionada.
 - Reavaliar licenças antes de empacotar ou distribuir o aplicativo.
 - O NeuralLinkGame ainda não declara licença própria.
+
+
+## Interface gráfica
+
+Tkinter é utilizado como módulo opcional da biblioteca padrão para a janela inicial do editor. Não é uma dependência pip/runtime declarada; algumas distribuições Linux exigem instalar o pacote Tcl/Tk do sistema. A interface é carregada sob demanda.
