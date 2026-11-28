@@ -135,6 +135,12 @@ class EpisodeRunner:
             self.step(controller.decide(observation))
         return self.result()
 
+    def reset(self) -> None:
+        if not self._finished:
+            self.recorder.detach()
+        fresh = EpisodeRunner(self.phase, self.config)
+        self.__dict__.update(fresh.__dict__)
+
     def result(self) -> EpisodeResult:
         if not self._finished:
             raise RuntimeError("O episódio ainda não foi finalizado.")
