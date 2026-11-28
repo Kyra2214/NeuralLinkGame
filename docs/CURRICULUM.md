@@ -10,7 +10,7 @@ O módulo `neural_link_game.curriculum` fornece `PhaseVariationGenerator`, que c
 - metadados de proveniência com fase/revisão de origem, semente, índice da variação e dificuldade;
 - IDs de entidades e objetivos preservados para manter as referências lógicas da fase.
 
-A geração é determinística para a mesma fase, semente, índice e configuração. A dificuldade aceita valores de 0 a 1 e controla a amplitude das alterações. A fase original não é modificada.
+A geração é determinística para a mesma fase, semente, índice e configuração. A dificuldade aceita valores de 0 a 1 e controla a amplitude das alterações. Em dificuldade zero, a posição da chegada permanece exatamente igual à fase-fonte; dificuldades maiores deslocam a chegada em torno da posição original, limitada aos contornos do mapa. A fase original não é modificada.
 
 ## Limites atuais
 
