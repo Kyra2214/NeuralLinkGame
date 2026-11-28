@@ -22,6 +22,7 @@ class WorldApplication:
         title: str = "NeuralLinkGame",
         width: int = 960,
         height: int = 640,
+        camera_position: Vector2 = Vector2(),
         fixed_delta_seconds: float = 1.0 / 60.0,
         update: WorldUpdate | None = None,
         physics: PhysicsSystem | None = None,
@@ -42,7 +43,7 @@ class WorldApplication:
         )
         self._width = width
         self._height = height
-        self._camera = Camera2D(width, height)
+        self._camera = Camera2D(width, height, position=camera_position)
         self._grid = grid or Grid2D()
         self._overlay = overlay
         self._window = TkGameWindow(
