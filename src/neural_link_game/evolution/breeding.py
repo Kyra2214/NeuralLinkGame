@@ -55,6 +55,7 @@ class PopulationBreeder:
         simulation_config = population.members[0].episode.config
         phase = population.members[0].episode.phase
         brain_config = parents[0].brain.config
+        cooperative = population.metadata.get("cooperative_interface") or {}
         next_population = PopulationFactory().create(
             phase,
             population_size=size,
@@ -63,6 +64,8 @@ class PopulationBreeder:
             simulation_config=simulation_config,
             brain_config=brain_config,
             generation=next_generation,
+            cooperative_message_payload_size=int(cooperative.get("message_payload_size", 0)),
+            cooperative_max_messages=int(cooperative.get("max_messages", 4)),
         )
 
         rng = random.Random(seed)

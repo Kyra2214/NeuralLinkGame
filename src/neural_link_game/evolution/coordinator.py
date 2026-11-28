@@ -6,6 +6,8 @@ from typing import Any, Callable
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.cooperation.codec import CooperativeDecisionCodec
+from neural_link_game.cooperation.team import TeamCommunicationBus
+from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
 from neural_link_game.evolution.breeding import PopulationBreeder
@@ -60,7 +62,9 @@ class EvolutionCoordinator:
         experiment_id: str | None = None,
         recovery_journal: RunRecoveryJournal | None = None,
         execution_budget: ExecutionBudget | None = None,
-        cooperative_codecs: dict[str, CooperativeDecisionCodec] | None = None,
+        cooperative_bus: TeamCommunicationBus | None = None,
+        cooperative_message_payload_size: int = 0,
+        cooperative_max_messages: int = 4,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -75,7 +79,19 @@ class EvolutionCoordinator:
         self.experiment_id = experiment_id
         self.recovery_journal = recovery_journal
         self.execution_budget = execution_budget
-        self.cooperative_codecs = dict(cooperative_codecs or {})
+        if (
+            isinstance(cooperative_message_payload_size, bool)
+            or not isinstance(cooperative_message_payload_size, int)
+            or cooperative_message_payload_size < 0
+        ):
+            raise ValueError("cooperative_message_payload_size deve ser não negativo.")
+        if cooperative_message_payload_size and cooperative_bus is None:
+            raise ValueError("Cooperação neural exige cooperative_bus.")
+        if isinstance(cooperative_max_messages, bool) or not isinstance(cooperative_max_messages, int) or cooperative_max_messages < 1:
+            raise ValueError("cooperative_max_messages deve ser positivo.")
+        self.cooperative_bus = cooperative_bus
+        self.cooperative_message_payload_size = cooperative_message_payload_size
+        self.cooperative_max_messages = cooperative_max_messages
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -200,6 +216,8 @@ class EvolutionCoordinator:
                     raise ValueError(
                         "Episódios excedem max_entities_per_world: " + ", ".join(oversized)
                     )
+        if self.cooperative_bus is not None:
+            self.cooperative_bus.clear()
         if self.checkpoints is not None:
             population.metadata["evolution_settings"] = {
                 "selection_policy": {
@@ -280,7 +298,7 @@ class EvolutionCoordinator:
                     self.execution_budget.max_workers
                     if self.execution_budget is not None else None
                 ),
-                cooperative_codecs=self.cooperative_codecs,
+                cooperative_codecs=self._build_cooperative_codecs(population),
             )
             execution_summary = runner.run_batch(
                 parallel=parallel,
@@ -409,11 +427,49 @@ class EvolutionCoordinator:
         population = self.restore_checkpoint(checkpoint_id, phase)
         return population
 
+    def _build_cooperative_codecs(
+        self, population: Population
+    ) -> dict[str, CooperativeDecisionCodec]:
+        if self.cooperative_bus is None or self.cooperative_message_payload_size == 0:
+            return {}
+        member_ids = tuple(member.member_id for member in population.members)
+        interface = population.metadata.get("cooperative_interface")
+        if not isinstance(interface, dict):
+            raise ValueError("População não foi criada com interface neural cooperativa.")
+        if (
+            int(interface.get("message_payload_size", -1)) != self.cooperative_message_payload_size
+            or int(interface.get("max_messages", -1)) != self.cooperative_max_messages
+        ):
+            raise ValueError("Dimensões cooperativas da população não correspondem ao coordenador.")
+        codecs = {}
+        for member in population.members:
+            codecs[member.member_id] = CooperativeDecisionCodec(
+                self.cooperative_bus,
+                member_ids,
+                member.member_id,
+                member.episode.agent.get_component(SensorSuite).input_size,
+                member.episode.agent.action_size,
+                self.cooperative_message_payload_size,
+                self.cooperative_max_messages,
+            )
+        return codecs
+
     def restore_checkpoint(self, checkpoint_id: str, phase: PhaseDocument) -> Population:
         if self.checkpoints is None:
             raise RuntimeError("Nenhum repositório de checkpoints foi configurado.")
         population, document = self.checkpoints.load(checkpoint_id, phase)
         self._checkpointed_generation = population.generation
+        cooperative = population.metadata.get("cooperative_interface")
+        if cooperative:
+            if self.cooperative_bus is None:
+                raise RuntimeError("Checkpoint cooperativo exige cooperative_bus para retomar.")
+            if (
+                int(cooperative.get("message_payload_size", -1)) != self.cooperative_message_payload_size
+                or int(cooperative.get("max_messages", -1)) != self.cooperative_max_messages
+            ):
+                raise ValueError("Configuração cooperativa difere do checkpoint.")
+        elif self.cooperative_message_payload_size:
+            raise ValueError("Checkpoint não possui interface cooperativa configurada.")
         settings = population.metadata.get("evolution_settings", {})
         selection_data = settings.get("selection_policy")
         if selection_data is not None:

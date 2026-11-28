@@ -119,6 +119,8 @@ class PopulationFactory:
         simulation_config: SimulationConfig | None = None,
         brain_config: NeuralNetworkConfig | None = None,
         generation: int = 0,
+        cooperative_message_payload_size: int = 0,
+        cooperative_max_messages: int = 4,
     ) -> Population:
         if (
             isinstance(population_size, bool)
@@ -133,6 +135,18 @@ class PopulationFactory:
         identifier = population_id or f"population-{seed}"
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", identifier):
             raise ValueError("population_id deve conter 1 a 40 caracteres alfanuméricos, '_' ou '-'.")
+        if (
+            isinstance(cooperative_message_payload_size, bool)
+            or not isinstance(cooperative_message_payload_size, int)
+            or cooperative_message_payload_size < 0
+        ):
+            raise ValueError("cooperative_message_payload_size deve ser inteiro não negativo.")
+        if (
+            isinstance(cooperative_max_messages, bool)
+            or not isinstance(cooperative_max_messages, int)
+            or cooperative_max_messages < 1
+        ):
+            raise ValueError("cooperative_max_messages deve ser inteiro positivo.")
         config = simulation_config or SimulationConfig(seed=seed)
         members: list[PopulationMember] = []
         resolved_brain_config = brain_config
@@ -152,19 +166,27 @@ class PopulationFactory:
             sensor_suite = episode.agent.get_component(SensorSuite)
             if resolved_brain_config is None:
                 resolved_brain_config = NeuralNetworkConfig(
-                    input_size=sensor_suite.input_size,
+                    input_size=sensor_suite.input_size + (
+                        cooperative_max_messages * (1 + cooperative_message_payload_size)
+                        if cooperative_message_payload_size else 0
+                    ),
                     hidden_layers=(16, 12),
-                    output_size=episode.agent.action_size,
+                    output_size=episode.agent.action_size + cooperative_message_payload_size,
                 )
-            if resolved_brain_config.input_size != sensor_suite.input_size:
+            expected_input_size = sensor_suite.input_size + (
+                cooperative_max_messages * (1 + cooperative_message_payload_size)
+                if cooperative_message_payload_size else 0
+            )
+            expected_output_size = episode.agent.action_size + cooperative_message_payload_size
+            if resolved_brain_config.input_size != expected_input_size:
                 raise ValueError(
                     f"Configuração neural espera {resolved_brain_config.input_size} entradas, "
-                    f"mas a fase fornece {sensor_suite.input_size}."
+                    f"mas a interface cooperativa exige {expected_input_size}."
                 )
-            if resolved_brain_config.output_size != episode.agent.action_size:
+            if resolved_brain_config.output_size != expected_output_size:
                 raise ValueError(
                     f"A interface {episode.agent.action_schema} exige "
-                    f"{episode.agent.action_size} saídas."
+                    f"{expected_output_size} saídas (ação + comunicação)."
                 )
             brain = NeuralNetwork(resolved_brain_config, seed=seed + index)
             episode.attach_brain(
@@ -198,5 +220,14 @@ class PopulationFactory:
                     "output_size": episode.agent.action_size,
                     "action_schema": episode.agent.action_schema,
                 },
+                "cooperative_interface": (
+                    {
+                        "message_payload_size": cooperative_message_payload_size,
+                        "max_messages": cooperative_max_messages,
+                        "input_size": resolved_brain_config.input_size,
+                        "output_size": resolved_brain_config.output_size,
+                    }
+                    if cooperative_message_payload_size else None
+                ),
             },
         )

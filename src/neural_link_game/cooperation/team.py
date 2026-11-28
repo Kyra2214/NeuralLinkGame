@@ -99,6 +99,15 @@ class TeamCommunicationBus:
                 return (visible[-1],)
             return tuple(visible)
 
+    def clear(self) -> int:
+        """Descarta mensagens efêmeras ao iniciar uma nova geração."""
+        with self._lock:
+            removed = len(self._messages)
+            self._messages.clear()
+            self._sequence = 0
+            self._dropped_capacity = 0
+            return removed
+
     def prune(self, tick: int) -> int:
         if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
             raise ValueError("tick deve ser inteiro não negativo.")
