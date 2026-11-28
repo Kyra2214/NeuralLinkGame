@@ -3,16 +3,15 @@
 ## [Unreleased] - 2026-11-28
 
 ### Fase 23: distribuição e ecossistema
-- Adicionado CLI unificado para editor, laboratório, instalação de exemplos e pacotes portáteis.
+- Adicionado CLI unificado `nlg` / `neural-link-game` com inicialização de projetos, editor, laboratório, exemplos, galeria somente leitura, validação de fases e operações de pacote portátil.
 - Registrados entry points instaláveis no `pyproject.toml`.
-- Adicionado instalador idempotente de quatro mapas de referência.
-- Adicionado `PortableBundleManager` com manifesto versionado, hashes SHA-256, limites de tamanho, validação de caminhos e importação sem sobrescrita.
+- Adicionado inicializador não destrutivo de projetos e instalador idempotente de quatro mapas de referência.
+- Adicionado `PortableBundleManager` com manifesto versionado, hashes SHA-256, limites de tamanho, validação semântica de fases, verificação sem extração e importação sem sobrescrita.
 - Adicionada cobertura automatizada para round-trip, conflitos, traversal e integridade de checksum; testes ainda não executados.
-- Adicionados guia do usuário, guia técnico de extensões e política de distribuição/compatibilidade.
+- Adicionados guia do usuário, guia técnico de extensões, direção visual inicial e política de distribuição/compatibilidade.
 - Definida licença MIT para o código original do projeto.
-- Atualizados README e roadmap para refletir o estado da Fase 23.
-
-# Changelog
+- Adicionados testes de inicialização, galeria e verificação de pacotes; não executados conforme o plano de validação final.
+- Atualizados README, changelog e roadmap para refletir o estado da Fase 23.
 
 Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronológica inversa.
 
