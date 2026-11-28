@@ -31,6 +31,7 @@ class WorldApplication:
         objective_system: ObjectiveSystem | None = None,
         grid: Grid2D | None = None,
         overlay: Callable[[Any], None] | None = None,
+        parent=None,
     ) -> None:
         self.world = world
         self._user_update = update
@@ -53,6 +54,7 @@ class WorldApplication:
             height,
             self._on_frame,
             self.runner.stop,
+            parent=parent,
         )
         self._renderer = TkWorldRenderer(
             self._window.canvas,
