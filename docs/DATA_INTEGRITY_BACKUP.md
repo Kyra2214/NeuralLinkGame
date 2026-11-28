@@ -72,3 +72,18 @@ python -m neural_link_game.lab.benchmarks --entities 100 --steps 300 --frames 30
 ```
 
 Não há resultados publicados ainda.
+
+
+## Migração de documentos versionados
+
+O módulo `neural_link_game.persistence.migrations` oferece migração explícita para:
+- checkpoint de geração schema 1 para schema 2, incluindo digest SHA-256 do payload;
+- snapshot individual schema 1 para schema 2, preservando o corpo circular legado e adicionando defaults do envelope atual.
+
+Exemplo, sempre gravando em um novo destino:
+
+```bash
+python -m neural_link_game.persistence.migrations generations/legacy.json generations/migrated.json
+```
+
+A origem nunca é alterada. O destino existente é recusado. Schemas desconhecidos não são inferidos. A migração SQLite da memória coletiva schema 1→2 ocorre na inicialização do repositório, dentro de transação, adicionando claims de recompensa sem apagar descobertas/evidências. A migração SQLite ainda deve ser precedida por backup do banco. Outros formatos só devem ganhar migradores quando existir regra semântica e fixture legada representativa.

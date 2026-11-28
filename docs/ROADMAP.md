@@ -558,13 +558,13 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 - [~] Implementar scanner somente leitura para integridade sintática de JSON de fases, gerações, conhecimento e experimentos.
 - [~] Validar integridade semântica dos arquivos de fase via PhaseValidator.
 - [~] Validar integridade estrutural dos bancos SQLite via PRAGMA integrity_check e foreign_key_check (a integridade lógica do grafo de conhecimento ainda requer verificações específicas).
-- [ ] Implementar migração de formatos de dados.
+- [~] Implementar migrações explícitas e não destrutivas para checkpoints v1→v2 e snapshots de indivíduos v1→v2; memória coletiva SQLite já migra schema 1→2. Outros formatos legados só devem ser adicionados com fixtures e transformação definida.
 - [~] Evitar perda de dados por backup portátil com manifesto, SHA-256 e restauração conservadora.
 - [~] Criar ferramentas de backup e restauração para JSONs das áreas de dados.
 - [~] Registrar eventos de início, conclusão e falha de geração no diário durável de execução.
 - [~] Documentar requisitos provisórios de hardware e plano de benchmarks; medições reais continuam pendentes.
 
-**Estado:** scanner somente leitura para JSON, validação semântica de fases, verificação estrutural SQLite, backup ZIP com manifesto/checksums e restauração sem sobrescrita por padrão foram implementados. O diário de execução marca fronteiras de geração e permite retomar do checkpoint anterior após interrupção. A física usa sweep-and-prune por AABB e a execução aceita limites de passos/tempo/workers; benchmarks e limite de memória continuam pendentes. Testes escritos, ainda não executados. Recuperação automática, logs, migração, validação semântica e cobertura de SQLite/binários continuam pendentes.
+**Estado:** scanner somente leitura para JSON, validação semântica de fases e auditoria estrutural/lógica de SQLite foram implementados. ProjectBackup usa manifesto/checksums, snapshot consistente de SQLite e restauração conservadora. RunRecoveryJournal registra início/falha/conclusão, e EvolutionCoordinator retoma da fronteira íntegra, inclusive reconciliando crash entre salvar checkpoint e atualizar o diário. A física usa sweep-and-prune por AABB; ExecutionBudget limita passos, tempo, workers, tamanho da população e entidades por mundo. Migrações explícitas não destrutivas cobrem checkpoint v1→v2 e snapshot individual v1→v2; a memória coletiva possui migração SQLite v1→v2. Harness de benchmark foi criado, mas não executado. Limite rígido de RAM, benchmark real, migrações para outros formatos e verificação de binários continuam pendentes. Testes escritos, não executados.
 
 **Entrega:** sistema estável para execuções longas, com recuperação e preservação dos dados.
 

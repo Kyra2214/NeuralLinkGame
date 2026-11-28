@@ -4,6 +4,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 21: adicionadas migrações explícitas não destrutivas para checkpoints v1→v2 e snapshots individuais v1→v2; origem preservada e destino existente recusado.
+- Fase 21: corrigida validação de group_id deslocada indevidamente para PhaseLayer, que não possui esse campo; a regra agora valida PhaseEntity.
+
 - Fase 21: ExecutionBudget também limita tamanho da população e quantidade de entidades por mundo; coordenador rejeita workloads acima dos limites declarados.
 - Fase 21: criado harness reproduzível para benchmark de física e emissão de comandos do renderer; não executado durante a implementação.
 
