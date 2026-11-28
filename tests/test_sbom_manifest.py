@@ -15,3 +15,21 @@ def test_declared_dependency_sbom_is_spdx_23(tmp_path):
     assert packages["neural-link-game"]["licenseDeclared"] == "MIT"
     assert packages["setuptools"]["licenseDeclared"] == "MIT"
     assert packages["Python"]["licenseDeclared"] == "PSF-2.0"
+
+
+def test_sbom_can_inventory_installed_release_distributions(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    namespace = runpy.run_path(str(root / "scripts" / "create_sbom.py"))
+    output = tmp_path / "SBOM-release.spdx.json"
+
+    sbom = namespace["create_sbom"](root, output, include_installed=True)
+
+    assert "release-build-environment" in sbom["name"]
+    assert "ambiente Python atual" in sbom["comment"]
+    assert output.is_file()
+    installed = [
+        package for package in sbom["packages"]
+        if package["SPDXID"].startswith("SPDXRef-InstalledEnvironment")
+    ]
+    assert all(package.get("versionInfo") for package in installed)
+    assert all(package.get("externalRefs") for package in installed)
