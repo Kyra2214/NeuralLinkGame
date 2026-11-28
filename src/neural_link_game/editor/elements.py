@@ -1,7 +1,10 @@
 """Catálogo autoral de tipos de elementos disponíveis no editor."""
 
-from dataclasses import dataclass, field
+from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any
+
+from neural_link_game.core.coordinates import Vector2
 
 from neural_link_game.domain.phase import PhaseEntity
 
@@ -28,7 +31,7 @@ class ElementDefinition:
 
     def default_properties(self) -> dict[str, Any]:
         return {
-            spec.key: spec.default
+            spec.key: deepcopy(spec.default)
             for spec in self.properties
             if spec.default is not None
         }
@@ -61,7 +64,7 @@ class ElementCatalog:
         self,
         entity_id: str,
         entity_type: str,
-        position,
+        position: Vector2,
         *,
         layer_id: str = "default",
         overrides: dict[str, Any] | None = None,
