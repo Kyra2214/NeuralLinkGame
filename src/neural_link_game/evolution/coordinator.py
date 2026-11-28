@@ -214,7 +214,7 @@ class EvolutionCoordinator:
                 )
                 self._checkpointed_generation = population.generation
         if self.recovery_journal is not None and self.checkpoints is not None:
-            active_checkpoint = checkpoint_id or f"generation-{population.generation:04d}"
+            active_checkpoint = f"generation-{population.generation:04d}"
             self.recovery_journal.begin_generation(population.generation, active_checkpoint)
         knowledge_version = (
             self.collective_memory.knowledge_version
