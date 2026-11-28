@@ -48,6 +48,8 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Especificação funcional e técnica](docs/FOUNDATION_SPEC.md)
 - [Arquitetura inicial](docs/ARCHITECTURE.md)
 - [Editor visual](docs/EDITOR.md)
+- [Catálogo de elementos](docs/ELEMENT_CATALOG.md)
+- [Entidades do cenário](docs/SCENARIO_ENTITIES.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
