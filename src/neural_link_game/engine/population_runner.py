@@ -19,15 +19,22 @@ class PopulationRunner:
             raise ValueError("max_workers deve ser positivo.")
         self.population = population
         self.max_workers = max_workers
+        self._executor: ThreadPoolExecutor | None = None
 
     def step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
         active = self.population.active_members
         if parallel and len(active) > 1:
-            with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-                results = tuple(executor.map(self._step_member, active))
+            if self._executor is None:
+                self._executor = ThreadPoolExecutor(max_workers=self.max_workers)
+            results = tuple(self._executor.map(self._step_member, active))
         else:
             results = tuple(self._step_member(member) for member in active)
         return tuple(sorted(results, key=lambda item: item["member_id"]))
+
+    def close(self) -> None:
+        if self._executor is not None:
+            self._executor.shutdown(wait=True, cancel_futures=False)
+            self._executor = None
 
     def reset(self) -> None:
         for member in self.population.members:
@@ -43,11 +50,6 @@ class PopulationRunner:
         if max_population_steps is not None and max_population_steps < 1:
             raise ValueError("max_population_steps deve ser positivo.")
         population_steps = 0
-        executor = (
-            ThreadPoolExecutor(max_workers=self.max_workers)
-            if parallel and self.population.size > 1
-            else None
-        )
         try:
             while self.population.active_members:
                 if (
@@ -55,16 +57,10 @@ class PopulationRunner:
                     and population_steps >= max_population_steps
                 ):
                     break
-                active = self.population.active_members
-                if executor is None:
-                    for member in active:
-                        self._step_member(member)
-                else:
-                    tuple(executor.map(self._step_member, active))
+                self.step_all(parallel=parallel)
                 population_steps += 1
         finally:
-            if executor is not None:
-                executor.shutdown(wait=True, cancel_futures=False)
+            self.close()
 
         summary = self.population.summary()
         summary["population_steps"] = population_steps
