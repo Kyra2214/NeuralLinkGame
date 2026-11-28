@@ -41,6 +41,7 @@ class ResearchVariant:
     memory_max_records_per_context: int = 100
     memory_minimum_confidence: float = 0.0
     memory_consolidate_exact_duplicates: bool = False
+    role_assignment_randomized: bool = False
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.variant_id):
@@ -267,6 +268,13 @@ class ResearchMatrixRunner:
             raise ValueError(
                 "A matriz controlada exige execução sequencial para manter equivalência e reprodutibilidade."
             )
+        causal_role_contrasts = tuple(
+            protocol.validate_role_intervention(
+                protocol.baseline_variant_id, variant.variant_id
+            )
+            for variant in protocol.variants
+            if variant.role_assignment_randomized
+        )
         records: list[ResearchRunRecord] = []
         for variant in protocol.variants:
             for seed in protocol.seeds:
@@ -279,9 +287,7 @@ class ResearchMatrixRunner:
                 )
                 role_assignments = variant.role_assignments
                 if variant.role_assignment_randomized:
-                    randomized_assignments = list(role_assignments)
-                    random.Random(seed).shuffle(randomized_assignments)
-                    role_assignments = tuple(randomized_assignments)
+                    role_assignments = self._randomize_role_assignments(role_assignments, seed)
                 population = PopulationFactory().create(
                     phase,
                     population_size=protocol.population_size,
@@ -406,18 +412,19 @@ class ResearchMatrixRunner:
                     variant.role_assignment_randomized,
                 ))
         comparisons = self._compare(protocol, records)
-        causal_role_contrasts = tuple(
-            protocol.validate_role_intervention(
-                protocol.baseline_variant_id, variant.variant_id
-            )
-            for variant in protocol.variants
-            if variant.role_assignment_randomized
-        )
         return ResearchMatrixResult(
             protocol.protocol_id, phase.phase_id, phase.revision,
             protocol.baseline_variant_id, tuple(records), comparisons,
             causal_role_contrasts,
         )
+
+    @staticmethod
+    def _randomize_role_assignments(
+        assignments: tuple[str, ...], seed: int
+    ) -> tuple[str, ...]:
+        shuffled = list(assignments)
+        random.Random(seed ^ 0x9E3779B9).shuffle(shuffled)
+        return tuple(shuffled)
 
     @staticmethod
     def _apply_observation_mask(population, mask: ObservationMask | None) -> None:
