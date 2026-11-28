@@ -65,6 +65,8 @@ class BinaryArtifactVerifier:
             name = self._safe_relative(relative)
             if name in entries:
                 raise ValueError(f"Arquivo duplicado no manifesto: {name}")
+            if len(entries) >= _MAX_ENTRIES:
+                raise ValueError("Quantidade de arquivos excede o limite do manifesto.")
             path = self._resolve_project_path(name)
             if not path.is_file():
                 raise FileNotFoundError(path)
@@ -96,6 +98,8 @@ class BinaryArtifactVerifier:
         if target.exists():
             raise FileExistsError(target)
         payload = (json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
+        if len(payload) > _MAX_MANIFEST_BYTES:
+            raise ValueError("Manifesto excede 2 MiB.")
         temporary: Path | None = None
         try:
             with tempfile.NamedTemporaryFile(
