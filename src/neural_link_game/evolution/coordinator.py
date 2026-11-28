@@ -25,6 +25,7 @@ from neural_link_game.persistence.experience_repository import EpisodeMemoryRepo
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
+from neural_link_game.lab.repository import ExperimentRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +53,8 @@ class EvolutionCoordinator:
         memory_replay_enabled: bool = True,
         memory_replay_maximum_state_distance: float = 0.0,
         memory_context_resolver: Callable[..., str | None] | None = None,
+        experiment_repository: ExperimentRepository | None = None,
+        experiment_id: str | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -60,6 +63,10 @@ class EvolutionCoordinator:
             diversity_policy=diversity_policy,
         )
         self.checkpoints = checkpoint_repository
+        if (experiment_repository is None) != (experiment_id is None):
+            raise ValueError("experiment_repository e experiment_id devem ser fornecidos juntos.")
+        self.experiment_repository = experiment_repository
+        self.experiment_id = experiment_id
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -169,7 +176,14 @@ class EvolutionCoordinator:
                     history=self.history,
                 )
                 self._checkpointed_generation = population.generation
+        knowledge_version = (
+            self.collective_memory.knowledge_version
+            if self.collective_memory is not None else "no-collective-memory"
+        )
         for member in population.members:
+            member.episode.recorder.set_metadata("knowledge_version", knowledge_version)
+            member.episode.recorder.set_metadata("experiment_seed", seed)
+            member.episode.recorder.set_metadata("population_id", population.population_id)
             if self.collective_memory is not None:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
                 member.episode.collective_memory = self.collective_memory
@@ -234,6 +248,17 @@ class EvolutionCoordinator:
             "memory_replay_enabled": self.memory_replay_enabled,
             "memory_replay_maximum_state_distance": self.memory_replay_maximum_state_distance,
         }
+
+        if self.experiment_repository is not None and self.experiment_id is not None:
+            self.experiment_repository.record_generation(
+                self.experiment_id,
+                population=population,
+                evaluation=evaluation,
+                report=report,
+                selection=selection_result,
+                diversity=diversity,
+                next_population=next_population,
+            )
 
         if self.checkpoints is not None:
             identifier = checkpoint_id or f"generation-{next_population.generation:04d}"
