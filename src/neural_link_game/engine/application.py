@@ -1,11 +1,12 @@
 """Composição da janela, runner e renderer para a execução visual mínima."""
 
-from neural_link_game.engine.physics import PhysicsSystem
-from neural_link_game.engine.scenario import ScenarioSystem
-from neural_link_game.engine.objectives import ObjectiveSystem
 from collections.abc import Callable
 from typing import Any
 
+from neural_link_game.core.coordinates import Vector2
+from neural_link_game.engine.physics import PhysicsSystem
+from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.runner import SimulationRunner, WorldUpdate
 from neural_link_game.engine.world import World
 from neural_link_game.rendering.camera import Camera2D
