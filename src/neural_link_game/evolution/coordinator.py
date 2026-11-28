@@ -1,10 +1,11 @@
 """Orquestra execução, avaliação, seleção, reprodução e checkpoints."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.memory.decision import MemoryReplayPolicy
 from neural_link_game.evolution.breeding import PopulationBreeder
 from neural_link_game.evolution.evaluation import (
     PopulationEvaluation,
@@ -48,6 +49,9 @@ class EvolutionCoordinator:
         collective_memory: CollectiveMemory | None = None,
         episode_memory_repository: EpisodeMemoryRepository | None = None,
         diversity_policy: DiversityPolicy | None = None,
+        memory_replay_enabled: bool = True,
+        memory_replay_maximum_state_distance: float = 0.0,
+        memory_context_resolver: Callable[..., str | None] | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -57,6 +61,16 @@ class EvolutionCoordinator:
         )
         self.checkpoints = checkpoint_repository
         self.collective_memory = collective_memory
+        if not isinstance(memory_replay_enabled, bool):
+            raise TypeError("memory_replay_enabled deve ser booleano.")
+        self.memory_replay_enabled = memory_replay_enabled
+        self.memory_replay_maximum_state_distance = memory_replay_maximum_state_distance
+        self.memory_decision_policy = (
+            MemoryReplayPolicy(memory_replay_maximum_state_distance)
+            if memory_replay_enabled
+            else None
+        )
+        self.memory_context_resolver = memory_context_resolver
         self.episode_memory = episode_memory_repository
         self.stagnation = StagnationTracker(patience=stagnation_patience)
         self.history = EvolutionHistory()
@@ -88,6 +102,8 @@ class EvolutionCoordinator:
                 },
                 "stagnation_patience": self.stagnation.patience,
                 "stagnation_minimum_improvement": self.stagnation.minimum_improvement,
+                "memory_replay_enabled": self.memory_replay_enabled,
+                "memory_replay_maximum_state_distance": self.memory_replay_maximum_state_distance,
             }
             self.genealogy.add_population(population)
             if self._checkpointed_generation != population.generation:
@@ -108,6 +124,10 @@ class EvolutionCoordinator:
             if self.collective_memory is not None:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
                 member.episode.collective_memory = self.collective_memory
+            member.episode.memory_decision_policy = (
+                self.memory_decision_policy if self.collective_memory is not None else None
+            )
+            member.episode.memory_context_resolver = self.memory_context_resolver
             if self.episode_memory is not None:
                 member.episode.episode_memory_repository = self.episode_memory
                 member.episode.completion_handler = (
@@ -189,6 +209,17 @@ class EvolutionCoordinator:
             self.stagnation.minimum_improvement = float(
                 settings["stagnation_minimum_improvement"]
             )
+        if "memory_replay_enabled" in settings:
+            self.memory_replay_enabled = bool(settings["memory_replay_enabled"])
+        if "memory_replay_maximum_state_distance" in settings:
+            self.memory_replay_maximum_state_distance = float(
+                settings["memory_replay_maximum_state_distance"]
+            )
+        self.memory_decision_policy = (
+            MemoryReplayPolicy(self.memory_replay_maximum_state_distance)
+            if self.memory_replay_enabled
+            else None
+        )
         genealogy_data = document.get("genealogy")
         if genealogy_data is not None:
             self.genealogy = GenealogyGraph.from_dict(genealogy_data)
