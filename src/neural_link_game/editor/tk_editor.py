@@ -112,6 +112,7 @@ class TkPhaseEditor:
         ttk.Button(toolbar, text="Inserir prefab", command=self._insert_prefab).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Sensores do agente", command=self._edit_agent_sensors).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Testar fase", command=self._test_phase).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Ajuda", command=self._show_help).pack(side="left", padx=2)
 
         left = ttk.Frame(self.root, padding=6)
         left.grid(row=1, column=0, sticky="ns")
@@ -340,6 +341,27 @@ class TkPhaseEditor:
         self.status_var.set(
             f"Desenho de {entity_type}: clique no início e depois no fim."
         )
+
+    def _show_help(self) -> None:
+        from pathlib import Path
+
+        help_window = self.tk.Toplevel(self.root)
+        help_window.title("Ajuda | Editor de fases")
+        help_window.geometry("760x620")
+        content = []
+        for filename in ("EDITOR.md", "ADVANCED_CHALLENGES.md", "CURRICULUM.md"):
+            path = self.repository.root / "docs" / filename
+            if path.exists():
+                content.append(f"\n\n# {filename}\n\n{path.read_text(encoding='utf-8')}")
+        if not content:
+            content = ["Documentação não encontrada na pasta docs do projeto."]
+        text_widget = self.tk.Text(help_window, wrap="word")
+        scrollbar = self.ttk.Scrollbar(help_window, orient="vertical", command=text_widget.yview)
+        text_widget.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        text_widget.pack(side="left", fill="both", expand=True)
+        text_widget.insert("1.0", "\n".join(content))
+        text_widget.configure(state="disabled")
 
     def _test_phase(self) -> None:
         try:
