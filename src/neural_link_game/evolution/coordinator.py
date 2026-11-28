@@ -362,7 +362,7 @@ class EvolutionCoordinator:
                 parallel=parallel,
                 budget=self.execution_budget,
             )
-            if not execution_summary["all_finished"]:
+            if not execution_summary["all_finished"] or execution_summary.get("budget_exceeded", False):
                 raise TimeoutError(
                     "Limite de execução atingido antes do fim da geração; "
                     "a geração parcial não será avaliada nem reproduzida."
