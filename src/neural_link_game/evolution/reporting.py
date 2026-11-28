@@ -51,6 +51,22 @@ class GenerationReport:
             top_member_ids=tuple(item.member_id for item in evaluation.ranked[:3]),
         )
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "GenerationReport":
+        return cls(
+            population_id=str(data["population_id"]),
+            generation=int(data["generation"]),
+            population_size=int(data["population_size"]),
+            best_score=int(data["best_score"]),
+            worst_score=int(data["worst_score"]),
+            mean_score=float(data["mean_score"]),
+            completion_rate=float(data["completion_rate"]),
+            survival_rate=float(data["survival_rate"]),
+            diversity=PopulationDiversity.from_dict(data["diversity"]),
+            eliminated_count=int(data.get("eliminated_count", 0)),
+            top_member_ids=tuple(data.get("top_member_ids", ())),
+        )
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "population_id": self.population_id,
@@ -114,6 +130,24 @@ class EvolutionHistory:
                 )
             )
         return tuple(results)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "EvolutionHistory":
+        history = cls()
+        history.reports = [
+            GenerationReport.from_dict(item)
+            for item in data.get("reports", ())
+        ]
+        history.stagnation_states = [
+            StagnationState.from_dict(item)
+            for item in data.get("stagnation", ())
+        ]
+        if any(
+            later.generation <= earlier.generation
+            for earlier, later in zip(history.reports, history.reports[1:])
+        ):
+            raise ValueError("Histórico de gerações fora de ordem.")
+        return history
 
     def to_dict(self) -> dict[str, Any]:
         return {
