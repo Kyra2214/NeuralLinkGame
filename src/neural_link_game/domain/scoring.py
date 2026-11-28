@@ -1,11 +1,16 @@
 """Pontuação inicial e métricas separadas de desempenho."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from neural_link_game.engine.events import WorldEvent
-from neural_link_game.engine.world import World
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from neural_link_game.engine.events import WorldEvent
+    from neural_link_game.engine.world import World
 
 
 class ScoreEventKind(str, Enum):
