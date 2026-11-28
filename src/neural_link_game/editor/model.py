@@ -181,6 +181,15 @@ class PhaseEditorModel:
 
         self._edit("Set entity transform", mutate)
 
+    def set_properties(self, entity_id: str, properties: dict[str, Any]) -> None:
+        def mutate(phase: PhaseDocument) -> None:
+            entity = self._find_entity(phase, entity_id)
+            if self._find_layer(phase, entity.layer_id).locked:
+                raise ValueError("A camada da entidade está bloqueada.")
+            entity.properties = deepcopy(properties)
+
+        self._edit("Set entity properties", mutate)
+
     def set_property(self, entity_id: str, key: str, value: Any) -> None:
         if not key:
             raise ValueError("A chave da propriedade não pode ser vazia.")
