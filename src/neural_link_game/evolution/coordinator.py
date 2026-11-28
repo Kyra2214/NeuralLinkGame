@@ -234,7 +234,10 @@ class EvolutionCoordinator:
                 self._checkpointed_generation = population.generation
         if self.recovery_journal is not None and self.checkpoints is not None:
             active_checkpoint = f"generation-{population.generation:04d}"
-            self.recovery_journal.begin_generation(population.generation, active_checkpoint)
+            next_checkpoint = checkpoint_id or f"generation-{population.generation + 1:04d}"
+            self.recovery_journal.begin_generation(
+                population.generation, active_checkpoint, next_checkpoint
+            )
         knowledge_version = (
             self.collective_memory.knowledge_version
             if self.collective_memory is not None else "no-collective-memory"
@@ -372,9 +375,33 @@ class EvolutionCoordinator:
         """Retoma a última fronteira íntegra após encerramento inesperado."""
         if self.recovery_journal is None:
             raise RuntimeError("Nenhum diário de recuperação foi configurado.")
+        state = self.recovery_journal.read()
         checkpoint_id = self.recovery_journal.interrupted_checkpoint()
         if checkpoint_id is None:
             raise RuntimeError("O diário não contém uma geração interrompida.")
+        active_generation = state.get("active_generation")
+        pending_next = state.get("pending_next_checkpoint_id")
+        if (
+            isinstance(active_generation, int)
+            and isinstance(pending_next, str)
+            and self.checkpoints is not None
+        ):
+            candidates = {
+                item["checkpoint_id"]: item
+                for item in self.checkpoints.list_checkpoints(
+                    phase_id=phase.phase_id, phase_revision=phase.revision
+                )
+            }
+            saved_next = candidates.get(pending_next)
+            if (
+                saved_next is not None
+                and saved_next.get("valid")
+                and saved_next.get("generation") == active_generation + 1
+            ):
+                checkpoint_id = pending_next
+                self.recovery_journal.reconcile_completed_checkpoint(
+                    active_generation + 1, checkpoint_id
+                )
         population = self.restore_checkpoint(checkpoint_id, phase)
         return population
 

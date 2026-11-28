@@ -16,7 +16,9 @@ class RunRecoveryJournal:
         self.directory = Path(project_root).expanduser().resolve() / "run_logs"
         self.path = self.directory / f"{run_id}.json"
 
-    def begin_generation(self, generation: int, checkpoint_id: str) -> None:
+    def begin_generation(
+        self, generation: int, checkpoint_id: str, next_checkpoint_id: str | None = None
+    ) -> None:
         if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
             raise ValueError("generation deve ser inteiro não negativo.")
         if not checkpoint_id:
@@ -28,6 +30,7 @@ class RunRecoveryJournal:
             "status": "running",
             "active_generation": generation,
             "resume_checkpoint_id": checkpoint_id,
+            "pending_next_checkpoint_id": next_checkpoint_id,
             "started_at": state.get("started_at") or self._now(),
             "updated_at": self._now(),
             "events": state.get("events", []) + [{
@@ -54,6 +57,25 @@ class RunRecoveryJournal:
             "event": "generation_completed",
             "generation": generation,
             "next_checkpoint_id": next_checkpoint_id,
+            "at": self._now(),
+        })
+        self._write(state)
+
+    def reconcile_completed_checkpoint(self, generation: int, checkpoint_id: str) -> None:
+        """Reconcilia crash ocorrido após salvar o próximo checkpoint e antes do journal."""
+        state = self.read()
+        state.update({
+            "status": "ready",
+            "last_completed_generation": generation - 1,
+            "active_generation": None,
+            "resume_checkpoint_id": checkpoint_id,
+            "pending_next_checkpoint_id": None,
+            "updated_at": self._now(),
+        })
+        state.setdefault("events", []).append({
+            "event": "checkpoint_reconciled_after_interruption",
+            "generation": generation,
+            "checkpoint_id": checkpoint_id,
             "at": self._now(),
         })
         self._write(state)

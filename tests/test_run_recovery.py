@@ -24,6 +24,16 @@ class RunRecoveryJournalTests(unittest.TestCase):
             self.assertEqual(state["status"], "ready")
             self.assertEqual(state["resume_checkpoint_id"], "generation-0004")
 
+    def test_reconciles_checkpoint_saved_before_unexpected_shutdown(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = RunRecoveryJournal(directory)
+            journal.begin_generation(5, "generation-0005", "generation-0006")
+            journal.reconcile_completed_checkpoint(6, "generation-0006")
+            state = journal.read()
+            self.assertEqual(state["status"], "ready")
+            self.assertEqual(state["resume_checkpoint_id"], "generation-0006")
+            self.assertIsNone(journal.interrupted_checkpoint())
+
     def test_failure_is_recorded_without_losing_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = RunRecoveryJournal(directory)
