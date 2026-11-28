@@ -227,26 +227,20 @@ class PopulationDiversity:
 
 
 def measure_population_diversity(population: Population) -> PopulationDiversity:
-    genomes = [
-        tuple(member.brain.flatten_parameters())
-        for member in population.members
-    ]
-    if not genomes:
+    members = list(population.members)
+    if not members:
         raise ValueError("Não é possível medir diversidade de população vazia.")
-    dimensions = len(genomes[0])
-    if any(len(genome) != dimensions for genome in genomes):
-        raise ValueError("Os indivíduos possuem topologias neurais incompatíveis.")
+    dimensions = max(len(member.brain.flatten_parameters()) for member in members)
 
     distances: list[float] = []
-    for first_index, first in enumerate(genomes):
-        for second in genomes[first_index + 1:]:
-            squared_distance = sum(
-                (left - right) ** 2
-                for left, right in zip(first, second)
-            )
-            distances.append(squared_distance ** 0.5)
+    for first_index, first in enumerate(members):
+        for second in members[first_index + 1:]:
+            distances.append(genetic_distance(first.brain, second.brain))
 
-    unique = len(set(genomes))
+    unique = len({
+        (topology_signature(member.brain), tuple(member.brain.flatten_parameters()))
+        for member in members
+    })
     return PopulationDiversity(
         member_count=len(genomes),
         genome_dimensions=dimensions,

@@ -8,6 +8,9 @@ from neural_link_game.evolution.diversity import DiversityPolicy, DiversityPrese
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.population import Population, PopulationFactory
 from neural_link_game.evolution.selection import SelectionPolicy, SelectionOperator
+from neural_link_game.evolution.topology import (
+    EvolvableTopologyMutator, TopologyMutationConfig,
+)
 
 
 class PopulationBreeder:
@@ -19,10 +22,16 @@ class PopulationBreeder:
         selection_policy: SelectionPolicy | None = None,
         mutation_config: MutationConfig | None = None,
         diversity_policy: DiversityPolicy | None = None,
+        topology_mutation_config: TopologyMutationConfig | None = None,
     ) -> None:
         self.selection = SelectionOperator(selection_policy)
         self.mutation = ParameterMutation(mutation_config)
         self.diversity = DiversityPreserver(diversity_policy)
+        self.topology_mutation_config = topology_mutation_config
+        self.topology_mutator = (
+            EvolvableTopologyMutator(topology_mutation_config)
+            if topology_mutation_config is not None else None
+        )
 
     def breed(
         self,
@@ -87,6 +96,14 @@ class PopulationBreeder:
                 )
                 child_brain = mutation_result.network
                 mutation_count = mutation_result.mutated_parameters
+                topology_result = (
+                    self.topology_mutator.mutate(
+                        child_brain, seed=mutation_seed + 700_001
+                    )
+                    if self.topology_mutator is not None else None
+                )
+                if topology_result is not None:
+                    child_brain = topology_result.network
                 is_elite = False
 
             child_member.parent_ids = (parent.member_id,)
@@ -103,6 +120,11 @@ class PopulationBreeder:
                     "elite": is_elite,
                     "mutated_parameters": mutation_count,
                     "mutation_seed": mutation_seed,
+                    "topology_operation": (
+                        topology_result.operation if not is_elite and topology_result is not None
+                        else None
+                    ),
+                    "topology_hidden_layers": list(child_brain.config.hidden_layers),
                 }
             )
 
@@ -118,6 +140,16 @@ class PopulationBreeder:
                     "ensure_at_least_one": self.mutation.config.ensure_at_least_one,
                 },
                 "crossover": "disabled",
+                "topology_mutation": (
+                    {
+                        "add_neuron_probability": self.topology_mutation_config.add_neuron_probability,
+                        "remove_neuron_probability": self.topology_mutation_config.remove_neuron_probability,
+                        "prune_connection_probability": self.topology_mutation_config.prune_connection_probability,
+                        "regrow_connection_probability": self.topology_mutation_config.regrow_connection_probability,
+                        "maximum_neurons_per_layer": self.topology_mutation_config.maximum_neurons_per_layer,
+                    }
+                    if self.topology_mutation_config is not None else None
+                ),
                 "diversity_preservation": diversity_selection.to_dict(),
                 "diversity_policy": {
                     "parent_pool_size": self.diversity.policy.parent_pool_size,

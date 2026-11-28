@@ -6,6 +6,7 @@ from typing import Any
 
 from neural_link_game.evolution.evaluation import PopulationEvaluation
 from neural_link_game.evolution.population import Population
+from neural_link_game.evolution.genome_distance import genetic_distance
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,14 +67,12 @@ class DiversityPreserver:
             for item in evaluation.ranked
             if item.member_id in set(survivor_ids)
         ]
-        genomes = {
-            member_id: tuple(float(value) for value in by_id[member_id].brain.flatten_parameters())
-            for member_id in ranked_survivors
-        }
-        dimensions = {len(genome) for genome in genomes.values()}
-        if len(dimensions) != 1:
-            raise ValueError("Topologias neurais incompatíveis no conjunto de progenitores.")
-        if any(not isfinite(value) for genome in genomes.values() for value in genome):
+        brains = {member_id: by_id[member_id].brain for member_id in ranked_survivors}
+        if any(
+            not isfinite(value)
+            for brain in brains.values()
+            for value in brain.flatten_parameters()
+        ):
             raise ValueError("Genoma contém parâmetros não finitos.")
 
         target_count = min(self.policy.parent_pool_size, len(ranked_survivors))
@@ -86,7 +85,7 @@ class DiversityPreserver:
             best_distance = -1.0
             for candidate_id in remaining:
                 distances = [
-                    _distance(genomes[candidate_id], genomes[selected_id])
+                    genetic_distance(brains[candidate_id], brains[selected_id])
                     for selected_id in selected
                 ]
                 nearest = min(distances)
@@ -110,6 +109,3 @@ class DiversityPreserver:
             ),
         )
 
-
-def _distance(left: tuple[float, ...], right: tuple[float, ...]) -> float:
-    return sum((a - b) ** 2 for a, b in zip(left, right)) ** 0.5
