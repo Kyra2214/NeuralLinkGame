@@ -1,6 +1,8 @@
 """Política conservadora de recuperação de ações validadas."""
 
 from dataclasses import dataclass
+import hashlib
+import json
 from math import dist, isfinite
 from typing import Any
 
@@ -10,13 +12,17 @@ class MemoryAction:
     action: tuple[float, ...]
     record_id: str
     distance: float
+    source_record_ids: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        result = {
             "action": list(self.action),
             "record_id": self.record_id,
             "distance": self.distance,
         }
+        if self.source_record_ids:
+            result["source_record_ids"] = list(self.source_record_ids)
+        return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +79,7 @@ class MemoryReplayPolicy:
                 action=action_values,
                 record_id=str(record["record_id"]),
                 distance=distance,
+                source_record_ids=tuple(str(value) for value in record.get("source_record_ids", ())),
             )
             if best is None or candidate.distance < best.distance:
                 best = candidate
@@ -156,6 +163,7 @@ class MemoryRetentionPolicy:
     minimum_confidence: float = 0.0
     validated_only: bool = True
     successful_episodes_only: bool = True
+    consolidate_exact_duplicates: bool = False
 
     def __post_init__(self) -> None:
         if self.max_age_generations is not None and (
@@ -181,6 +189,8 @@ class MemoryRetentionPolicy:
             raise TypeError("validated_only deve ser booleano.")
         if not isinstance(self.successful_episodes_only, bool):
             raise TypeError("successful_episodes_only deve ser booleano.")
+        if not isinstance(self.consolidate_exact_duplicates, bool):
+            raise TypeError("consolidate_exact_duplicates deve ser booleano.")
 
     def filter_collective(
         self,
@@ -238,7 +248,7 @@ class MemoryRetentionPolicy:
                 ),
                 reverse=True,
             )[:self.max_records_per_context])
-        return tuple(sorted(
+        ordered = tuple(sorted(
             retained,
             key=lambda item: (
                 float(item.get("last_seen_at", 0.0)),
@@ -246,6 +256,7 @@ class MemoryRetentionPolicy:
             ),
             reverse=True,
         ))
+        return self._consolidate_collective(ordered) if self.consolidate_exact_duplicates else ordered
 
     def filter_episodes(
         self,
@@ -280,12 +291,100 @@ class MemoryRetentionPolicy:
                 ),
                 reverse=True,
             )[:self.max_records_per_context])
-        return tuple(sorted(
+        ordered = tuple(sorted(
             retained,
             key=lambda item: (
                 float(item.get("recorded_at", 0.0)),
                 str(item.get("episode_id", "")),
             ),
+            reverse=True,
+        ))
+        return self._consolidate_episodes(ordered) if self.consolidate_exact_duplicates else ordered
+
+    @staticmethod
+    def _canonical_json(value: Any) -> str | None:
+        try:
+            return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _stable_group_id(prefix: str, source_ids: list[str]) -> str:
+        payload = json.dumps(sorted(source_ids), ensure_ascii=False, separators=(",", ":"))
+        return f"{prefix}-{hashlib.sha256(payload.encode('utf-8')).hexdigest()[:24]}"
+
+    def _consolidate_collective(
+        self, records: tuple[dict[str, Any], ...]
+    ) -> tuple[dict[str, Any], ...]:
+        groups: dict[str, list[dict[str, Any]]] = {}
+        ungrouped: list[dict[str, Any]] = []
+        for record in records:
+            payload = record.get("payload")
+            canonical = self._canonical_json(payload)
+            if not isinstance(payload, dict) or canonical is None:
+                ungrouped.append(record)
+                continue
+            key = self._canonical_json((
+                record.get("phase_id"), record.get("phase_revision"),
+                record.get("context_id"), canonical,
+            ))
+            if key is None:
+                ungrouped.append(record)
+            else:
+                groups.setdefault(key, []).append(record)
+        consolidated = list(ungrouped)
+        for items in groups.values():
+            if len(items) == 1:
+                consolidated.append(items[0])
+                continue
+            source_ids = sorted(str(item.get("record_id", "")) for item in items)
+            aggregate = dict(items[0])
+            aggregate["record_id"] = self._stable_group_id("collective", source_ids)
+            aggregate["source_record_ids"] = source_ids
+            aggregate["support_count"] = len(items)
+            aggregate["observation_count"] = sum(
+                max(1, int(item.get("observation_count", 1))) for item in items
+            )
+            aggregate["confidence"] = min(float(item.get("confidence", 0.0)) for item in items)
+            consolidated.append(aggregate)
+        return tuple(sorted(
+            consolidated,
+            key=lambda item: (float(item.get("last_seen_at", 0.0)), str(item.get("record_id", ""))),
+            reverse=True,
+        ))
+
+    def _consolidate_episodes(
+        self, episodes: tuple[dict[str, Any], ...]
+    ) -> tuple[dict[str, Any], ...]:
+        groups: dict[str, list[dict[str, Any]]] = {}
+        ungrouped: list[dict[str, Any]] = []
+        for episode in episodes:
+            experience = episode.get("experience")
+            canonical = self._canonical_json(experience)
+            if not isinstance(experience, dict) or canonical is None:
+                ungrouped.append(episode)
+                continue
+            key = self._canonical_json((episode.get("phase_id"), episode.get("outcome"), canonical))
+            if key is None:
+                ungrouped.append(episode)
+            else:
+                groups.setdefault(key, []).append(episode)
+        consolidated = list(ungrouped)
+        for items in groups.values():
+            if len(items) == 1:
+                consolidated.append(items[0])
+                continue
+            source_ids = sorted(str(item.get("episode_id", "")) for item in items)
+            aggregate = dict(items[0])
+            aggregate["episode_id"] = self._stable_group_id("episodic", source_ids)
+            aggregate["source_episode_ids"] = source_ids
+            aggregate["support_count"] = len(items)
+            aggregate["generation"] = max(int(item.get("generation", 0)) for item in items)
+            aggregate["recorded_at"] = max(float(item.get("recorded_at", 0.0)) for item in items)
+            consolidated.append(aggregate)
+        return tuple(sorted(
+            consolidated,
+            key=lambda item: (float(item.get("recorded_at", 0.0)), str(item.get("episode_id", ""))),
             reverse=True,
         ))
 
