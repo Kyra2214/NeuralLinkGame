@@ -124,6 +124,7 @@ class CollectiveMemory:
         tick: int,
         context_id: str | None = None,
         metadata: dict[str, Any] | None = None,
+        validated: bool = True,
     ) -> bool:
         """Registra evidência e retorna True somente na primeira ocorrência contextual."""
         required = {
@@ -138,10 +139,10 @@ class CollectiveMemory:
             raise ValueError("generation deve ser inteiro não negativo.")
         if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
             raise ValueError("tick deve ser inteiro não negativo.")
-        if context_id is not None and (
-            not isinstance(context_id, str) or not context_id.strip()
-        ):
-            raise ValueError("context_id deve ser texto não vazio ou None.")
+        if not isinstance(context_id, str) or not context_id.strip():
+            raise ValueError("context_id é obrigatório para impedir deduplicação fora de contexto.")
+        if not isinstance(validated, bool):
+            raise TypeError("validated deve ser booleano.")
 
         details = dict(metadata or {})
         metadata_json = _json(details)
@@ -181,7 +182,7 @@ class CollectiveMemory:
                     record_id, discovery_id, context_key, phase_id, phase_revision,
                     context_id, status, confidence, payload_json,
                     first_seen_at, last_seen_at, observation_count
-                ) VALUES(?, ?, ?, ?, ?, ?, 'candidate', 0.0, ?, ?, ?, 1)
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
                 """,
                 (
                     record_id,
@@ -190,6 +191,8 @@ class CollectiveMemory:
                     phase_id,
                     phase_version,
                     context_id,
+                    'validated' if validated else 'candidate',
+                    1.0 if validated else 0.0,
                     _json(payload),
                     now,
                     now,
