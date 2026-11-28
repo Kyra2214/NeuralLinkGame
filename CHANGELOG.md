@@ -9,7 +9,7 @@
 - Adicionado `PortableBundleManager` com manifesto versionado, hashes SHA-256, snapshots consistentes de SQLite, validação semântica de fases, verificação sem extração e importação sem sobrescrita.
 - NLGBundle agora inclui opcionalmente `generations/`, `knowledge/` e `checkpoints/`, com opção CLI para excluir os dados globais.
 - Adicionada cobertura automatizada para round-trip, conflitos, traversal e integridade de checksum; testes ainda não executados.
-- Adicionados guia do usuário, guia técnico de extensões, direção visual inicial com asset SVG `brand.svg` e política de distribuição/compatibilidade.
+- Adicionados guia do usuário, catálogo de fases demonstrativas, guia técnico de extensões, direção visual inicial com asset SVG `brand.svg` e política de distribuição/compatibilidade.
 - Adicionados `update-check`, migração explícita para cópias versionadas, backup completo com snapshot SQLite, verificação e restauração em nova pasta sem sobrescrita.
 - Adicionado `scripts/create_release_manifest.py` para gerar manifesto e checksums SHA-256 de wheel/sdist depois do build final.
 - Definida licença MIT para o código original do projeto.
