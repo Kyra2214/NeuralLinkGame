@@ -1,6 +1,7 @@
 """Modelo de dados versionado para fases editáveis."""
 
 from dataclasses import dataclass, field
+from json import dumps
 from math import isfinite
 from typing import Any
 
@@ -31,12 +32,32 @@ class PhaseEntity:
     properties: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        self.validate()
+
+    def validate(self) -> None:
         if not self.entity_id or not self.entity_id.strip():
             raise ValueError("entity_id não pode ser vazio.")
         if not self.entity_type or not self.entity_type.strip():
             raise ValueError("entity_type não pode ser vazio.")
         if not self.layer_id or not self.layer_id.strip():
             raise ValueError("layer_id não pode ser vazio.")
+        if not isinstance(self.properties, dict):
+            raise ValueError("properties deve ser um objeto.")
+        for key in ("radius", "width", "height"):
+            if key in self.properties:
+                value = self.properties[key]
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ValueError(f"{key} deve ser numérico.")
+                if not isfinite(value) or value <= 0:
+                    raise ValueError(f"{key} deve ser positivo e finito.")
+        if "color" in self.properties and (
+            not isinstance(self.properties["color"], str) or not self.properties["color"]
+        ):
+            raise ValueError("color deve ser um texto não vazio.")
+        try:
+            dumps(self.properties, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Propriedades não serializáveis em JSON: {exc}") from exc
 
 
 @dataclass(slots=True)
@@ -69,10 +90,14 @@ class PhaseDocument:
             raise ValueError("phase_id não pode ser vazio.")
         if not self.name or not self.name.strip():
             raise ValueError("O nome da fase não pode ser vazio.")
-        if self.schema_version != 1:
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version != 1:
             raise ValueError("Versão de schema da fase não suportada.")
-        if self.revision < 1:
-            raise ValueError("revision deve ser maior ou igual a 1.")
+        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 1:
+            raise ValueError("revision deve ser um inteiro maior ou igual a 1.")
+        if isinstance(self.width_cells, bool) or not isinstance(self.width_cells, int):
+            raise ValueError("width_cells deve ser inteiro.")
+        if isinstance(self.height_cells, bool) or not isinstance(self.height_cells, int):
+            raise ValueError("height_cells deve ser inteiro.")
         if self.width_cells < 1 or self.height_cells < 1:
             raise ValueError("As dimensões da fase devem ser positivas.")
         if not isfinite(self.cell_width) or not isfinite(self.cell_height):
@@ -90,6 +115,7 @@ class PhaseDocument:
             raise ValueError("Existem IDs de entidade duplicados.")
         known_layers = set(layer_ids)
         for entity in self.entities:
+            entity.validate()
             if entity.layer_id not in known_layers:
                 raise ValueError(
                     f"A entidade {entity.entity_id!r} referencia camada inexistente."
