@@ -29,11 +29,10 @@ Implementado:
 - `evolution/reporting.py`: relatórios e tendências entre gerações.
 - `evolution/coordinator.py`: ciclo de execução, avaliação, seleção, reprodução, histórico, genealogia e checkpoints.
 - `persistence/generation_checkpoint_repository.py`: salvamento atômico, validação de IDs/topologias e preservação de checkpoints existentes; checkpoints são gravados antes da geração e na fronteira seguinte.
-- Checkpoints carregam também política de seleção, mutação e estagnação.
+- Checkpoints carregam também políticas de seleção, mutação, diversidade e estagnação.
 - ADR-008 registra score primário, métricas de desempate, elitismo desligado por padrão e cruzamento desativado.
 
 Pendências Fase 14:
-- Criar política ativa de preservação de diversidade; atualmente a diversidade é medida e a novidade genética entra como desempate.
 - Integrar e validar o ciclo completo somente na etapa final.
 - Fazer experimentos comparativos para avaliar parâmetros e eventual cruzamento, atualmente desativado por ADR-008.
 
@@ -53,12 +52,12 @@ Pendências Fase 15:
 - Ligar regras concretas do mundo à produção de descobertas semânticas; não se deve inferir descoberta válida de qualquer movimento/colisão.
 - Definir e aplicar validação semântica reproduzível para cada família de descoberta.
 - Integrar o consumo das descobertas recuperadas ao ciclo de decisão do agente/cérebro, sem vazar contexto ou aplicar fatos de outros mapas.
+- Recompensa retroativa para candidatos validados depois do encerramento do episódio; atualmente a validação tardia não reescreve o score do autor.
 - Integração/validação final.
 
 ## Arquivos modificados nesta sequência
 
 - `src/neural_link_game/evolution/stagnation.py`
-- `src/neural_link_game/evolution/diversity.py` (novo)
 - `src/neural_link_game/evolution/diversity.py` (novo)
 - `src/neural_link_game/evolution/coordinator.py`
 - `src/neural_link_game/persistence/generation_checkpoint_repository.py`
@@ -92,6 +91,14 @@ Pendências Fase 15:
 - `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consulta à memória episódica e documentação das duas consultas.
 - `db0025b`, `c5fc1fb`, `366d463`: registro explícito da limitação de recompensa em validações tardias.
 - `0aaddd3`: histórico de validação e evidência conflitante.
+- `de8f8cd`, `0c89e3e`, `4f57d10`: checkpoints de início de geração e restauração de parâmetros.
+- `a4369da`, `a90e01e`, `c8fde2a`: documentação de recuperação em fronteiras de geração.
+- `8d9b6b5`, `2ed41d2`, `d1d0782`: correção de elitismo e documentação da política farthest-first.
+- `b5fce7e`, `e469f9c`, `6a78e11`, `14714a6`: descoberta automática ao concluir fase.
+- `e309cdb`, `4e2e922`: persistência episódica imediata no encerramento de cada indivíduo.
+- `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consultas individual e coletiva.
+- `db0025b`, `c5fc1fb`, `366d463`: documentação da limitação de validação tardia.
+- `16003bb`: atualização do estado de retomada.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
 - `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
 - `8d9b6b5`, `2ed41d2`, `d1d0782`: correção de elitismo e documentação da política.
