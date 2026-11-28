@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from neural_link_game.core.config import SimulationConfig
+from neural_link_game.domain.experience import ExperienceBuffer, ExperienceStep
+from neural_link_game.domain.scoring import ScoreTracker
 from neural_link_game.domain.objectives import (
     ObjectiveDefinition,
     ObjectiveGraph,
@@ -30,6 +32,9 @@ class EpisodeResult:
     trajectory: tuple[Vector2, ...]
     events: tuple[dict[str, Any], ...]
     record_json: str
+    score: int
+    metrics: dict[str, Any]
+    experience: dict[str, Any]
 
 
 class EpisodeRunner:
@@ -75,6 +80,8 @@ class EpisodeRunner:
             code_version="0.1.0",
         )
         self.recorder.attach(self.world.events)
+        self.score_tracker = ScoreTracker(self.agent_id)
+        self.experience = ExperienceBuffer()
         self.trajectory: list[Vector2] = [self.agent.transform.position]
         self.status = "running"
         self.reason: str | None = None
@@ -86,12 +93,14 @@ class EpisodeRunner:
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
             return False
+        observation = self.observe()
+        previous_position = self.agent.transform.position
+        previous_score = self.score_tracker.score
         self.world.begin_step()
         self.agent.act(action, self.config.fixed_delta_seconds)
         self.scenario.update(self.world, self.config.fixed_delta_seconds)
         self.physics.update(self.world, self.config.fixed_delta_seconds)
         self.objectives.update(self.world, self.config.fixed_delta_seconds)
-        observation = self.observe()
         self.recorder.record_observation(
             tick=self.world.tick,
             individual_id=self.agent_id,
@@ -103,11 +112,21 @@ class EpisodeRunner:
             values=action,
         )
         self.world.finish_step()
+        self.score_tracker.consume(self.world.recent_events, self.world)
+        next_observation = self.observe()
+        displacement = self.agent.transform.position - previous_position
+        distance = (displacement.x * displacement.x + displacement.y * displacement.y) ** 0.5
+        self.score_tracker.update_motion(
+            distance,
+            self.config.fixed_delta_seconds,
+            self.world.tick,
+        )
         self.trajectory.append(self.agent.transform.position)
 
         if self.objectives.phase_state == "won":
             self.status = "success"
             self.reason = "objectives_completed"
+            self.score_tracker.mark_completed()
         elif self.objectives.phase_state == "failed":
             self.status = "failure"
             self.reason = "objective_or_agent_failure"
@@ -115,11 +134,24 @@ class EpisodeRunner:
             self.status = "timeout"
             self.reason = "step_limit"
             self.world.emit_event("episode.timeout", {"agent_id": self.agent_id})
-            self.world.events.dispatch_pending()
+            timeout_events = self.world.events.dispatch_pending()
+            self.score_tracker.consume(timeout_events, self.world)
 
-        if self.status != "running":
+        reward = self.score_tracker.score - previous_score
+        done = self.status != "running"
+        self.experience.append(
+            ExperienceStep(
+                tick=self.world.tick,
+                observation=observation,
+                action=tuple(float(value) for value in action),
+                reward=float(reward),
+                next_observation=next_observation,
+                done=done,
+            )
+        )
+        if done:
             self._finish()
-        return self.status == "running"
+        return not done
 
     def attach_brain(self, brain: BrainPort) -> None:
         self.agent.attach_brain(brain)
@@ -157,6 +189,9 @@ class EpisodeRunner:
             trajectory=tuple(self.trajectory),
             events=tuple(data["events"]),
             record_json=self.recorder.to_json(),
+            score=self.score_tracker.score,
+            metrics=self.score_tracker.metrics.to_dict(),
+            experience=self.experience.to_dict(),
         )
 
     def _finish(self) -> None:
