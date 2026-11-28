@@ -108,6 +108,7 @@ class EpisodeRunner:
         self._finished = False
         self.episode_id = uuid4().hex
         self.discovery_classifier: Callable[..., bool] | None = None
+        self.collective_memory: Any | None = None
 
     def observe(self) -> tuple[float, ...]:
         return self.agent.observe(self.world)
@@ -174,6 +175,22 @@ class EpisodeRunner:
         if done:
             self._finish()
         return not done
+
+    def query_collective_memory(
+        self,
+        context_id: str,
+        *,
+        limit: int = 100,
+    ) -> tuple[dict[str, Any], ...]:
+        """Consulta fatos validados apenas na fase/revisão/contexto atuais."""
+        if self.collective_memory is None:
+            return ()
+        return self.collective_memory.query_for_agent(
+            phase_id=self.phase.phase_id,
+            phase_revision=self.phase.revision,
+            context_id=context_id,
+            limit=limit,
+        )
 
     def report_discovery(
         self,
