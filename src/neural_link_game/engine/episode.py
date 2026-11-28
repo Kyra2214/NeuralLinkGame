@@ -1,7 +1,6 @@
 """Execução headless de episódios de referência."""
 
 from dataclasses import dataclass
-from math import isfinite
 from typing import Any
 
 from neural_link_game.core.config import SimulationConfig
@@ -99,6 +98,7 @@ class EpisodeRunner:
         self.agent.act(action, self.config.fixed_delta_seconds)
         self.scenario.update(self.world, self.config.fixed_delta_seconds)
         self.physics.update(self.world, self.config.fixed_delta_seconds)
+        self.objectives.update(self.world, self.config.fixed_delta_seconds)
         observation = self.observe()
         self.recorder.record_observation(
             tick=self.world.tick,
