@@ -5,6 +5,7 @@ from time import monotonic
 from typing import Any
 
 from neural_link_game.core.execution_budget import ExecutionBudget
+from neural_link_game.core.memory_usage import process_resident_memory_bytes
 from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.domain.sensors import SensorSuite
 
@@ -115,6 +116,7 @@ class PopulationRunner:
         started = monotonic()
         population_steps = 0
         stop_reason = "all_finished"
+        peak_memory_bytes: int | None = None
         try:
             while self.population.active_members:
                 if step_limit is not None and population_steps >= step_limit:
@@ -127,8 +129,24 @@ class PopulationRunner:
                 ):
                     stop_reason = "max_wall_seconds"
                     break
+                if budget is not None and budget.max_memory_bytes is not None:
+                    memory_bytes = process_resident_memory_bytes()
+                    if memory_bytes is None:
+                        raise RuntimeError("Medição de memória do processo indisponível nesta plataforma.")
+                    peak_memory_bytes = max(peak_memory_bytes or 0, memory_bytes)
+                    if memory_bytes > budget.max_memory_bytes:
+                        stop_reason = "max_memory_bytes"
+                        break
                 self.step_all(parallel=parallel)
                 population_steps += 1
+                if budget is not None and budget.max_memory_bytes is not None:
+                    memory_bytes = process_resident_memory_bytes()
+                    if memory_bytes is None:
+                        raise RuntimeError("Medição de memória do processo indisponível nesta plataforma.")
+                    peak_memory_bytes = max(peak_memory_bytes or 0, memory_bytes)
+                    if memory_bytes > budget.max_memory_bytes:
+                        stop_reason = "max_memory_bytes"
+                        break
         finally:
             self.close()
 
@@ -136,7 +154,9 @@ class PopulationRunner:
         summary["population_steps"] = population_steps
         summary["all_finished"] = not bool(self.population.active_members)
         summary["elapsed_seconds"] = monotonic() - started
-        summary["stop_reason"] = "all_finished" if summary["all_finished"] else stop_reason
+        summary["peak_observed_memory_bytes"] = peak_memory_bytes
+        summary["budget_exceeded"] = stop_reason != "all_finished"
+        summary["stop_reason"] = stop_reason
         return summary
 
     def _step_cooperative(
