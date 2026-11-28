@@ -21,13 +21,14 @@ class NeuralEpisodeViewer:
         brain: NeuralNetwork,
         config: SimulationConfig | None = None,
         *,
+        brain_id: str | None = None,
         width: int = 1100,
         height: int = 760,
     ) -> None:
         self.phase = phase
         self.config = config or SimulationConfig()
         self.episode = EpisodeRunner(phase, self.config)
-        self.episode.attach_brain(brain)
+        self.episode.attach_brain(brain, brain_id=brain_id)
         self.paused = False
         self._accumulator = 0.0
         self._fixed_delta = self.config.fixed_delta_seconds
