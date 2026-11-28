@@ -42,7 +42,7 @@ O projeto já possui um **editor visual de fases**, no qual é possível montar 
 - [~] Cooperação, topologias e pesquisa experimental (Fase 22).
 - [~] Distribuição e ecossistema de fases (Fase 23).
 
-**Situação:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está em construção: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, documentação e licença MIT foram adicionados. A identidade visual já está aplicada ao editor, laboratório, galeria e principais diálogos. Permanecem pendentes revisão de widgets secundários/ícones, inventário transitivo por plataforma e geração/publicação dos artefatos de release. Geradores SPDX 2.3 e de manifesto/checksums estão preparados para a etapa de release. Testes, builds e benchmarks continuam reservados à etapa final; nenhum resultado de execução é declarado nesta etapa.
+**Situação:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está em construção: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, documentação e licença MIT foram adicionados. A paleta compartilhada é aplicada pelo adaptador central de janelas Tk e pelos painéis/editor, incluindo execuções manuais e episódios neurais. Permanecem pendentes inventário transitivo por plataforma, fechamento dos limites de exportação de bases externas e geração/publicação dos artefatos de release. Geradores SPDX 2.3 e de manifesto/checksums estão preparados para a etapa de release. Testes, builds e benchmarks continuam reservados à etapa final; nenhum resultado de execução é declarado nesta etapa.
 
 ## Documentação
 
@@ -93,7 +93,7 @@ As dependências serão avaliadas antes da adoção. Nenhuma biblioteca de alto 
 
 O objetivo é produzir código original, escrito para este repositório. Materiais externos servem para estudo de conceitos e fundamentos. Não serão incorporados trechos de código de terceiros sem decisão explícita e análise de licença.
 
-As licenças das dependências e eventuais obrigações aplicáveis serão verificadas e documentadas. Este repositório ainda não declara uma licença de código aberto.
+As licenças das dependências e eventuais obrigações aplicáveis serão verificadas e documentadas. O código original deste repositório é distribuído sob a licença MIT; consulte `LICENSE`.
 
 ## Escopo inicial
 
