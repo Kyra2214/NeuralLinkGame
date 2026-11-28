@@ -7,7 +7,7 @@ O pacote `neural_link_game.cooperation` contém primitivas opcionais, mantendo o
 - `TeamCommunicationBus`: mensagens numéricas com remetente, destinatário opcional (broadcast), canal, tick, TTL, sequência determinística, capacidade limitada, métricas e snapshot/restauração.
 - `SharedObjectiveBoard`: objetivos comuns com reivindicação temporária (lease), conclusão partilhada e liberação explícita. ObjectiveSystem pode receber o mesmo quadro em vários episódios: só um membro mantém o claim ativo, e a conclusão de um episódio sincroniza o estado nos demais.
 - `CooperativeTeam` / `TeamRole`: composição de equipe e capacidades declarativas por membro. PopulationFactory também aceita um vocabulário de papéis e uma atribuição fixa por membro; o codec adiciona o vetor one-hot do papel à observação.
-- `CooperativeDecisionCodec`: converte observações locais + mensagens recebidas em vetor de dimensão fixa e separa saídas neurais entre ação física e payload de mensagem.
+- `CooperativeDecisionCodec`: converte observações locais + mensagens recebidas em vetor de dimensão fixa, acrescenta one-hot de papel e separa saídas neurais entre ação física e payload de mensagem.
 
 ## Integração ao treinamento evolutivo
 

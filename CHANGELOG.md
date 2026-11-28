@@ -4,6 +4,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 22: adicionada ObservationMask determinística para visibilidade fixa/dropout por membro e tick, aplicada ao caminho real de observação do episódio.
+- Fase 22: ResearchMatrixRunner aceita factories isoladas para memória episódica/coletiva e registra configurações de replay por variante.
+- Fase 22: SkillTransferMatrixEvaluator compara compatibilidade de demonstrações entre famílias de desafios e registra bloqueios/razões sem afirmar transferência de pesos.
+
 - Fase 22: quadro de objetivos compartilhados integrado ao ObjectiveSystem; claims temporários evitam trabalho duplicado, conclusão é sincronizada e falhas liberam claims.
 - Fase 22: papéis por membro agora podem ser codificados em one-hot na entrada neural, persistidos/reproduzidos por geração e medidos com RoleSpecializationEvaluator.
 

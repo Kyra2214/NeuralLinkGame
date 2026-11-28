@@ -579,10 +579,10 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 - [~] Criar mutação topológica experimental integrada ao breeder: adicionar/remover neurônios e podar/reativar conexões, com preservação de caminhos até todas as saídas.
 - [~] Suportar indivíduos com topologias heterogêneas em avaliação, diversidade genética e checkpoints; a qualidade da métrica heurística e a estabilidade evolutiva ainda precisam de experimentos.
 - [ ] Avaliar especialização de indivíduos.
-- [ ] Avaliar tarefas com observação parcial.
-- [ ] Avaliar memória de longo prazo.
-- [ ] Avaliar aprendizado contínuo.
-- [ ] Avaliar transferência entre famílias de desafios.
+- [~] Criar ObservationMask determinística por membro/tick, com sensores fixos visíveis ou dropout probabilístico, aplicada dentro do EpisodeRunner e configurável por variante experimental.
+- [~] Permitir variantes com replay episódico e/ou memória coletiva persistente via factories isoladas por variante/seed; executar comparações ainda pendente.
+- [~] Manter memória episódica/coletiva entre gerações em protocolos controlados; políticas de consolidação/esquecimento e avaliação de retenção permanecem pendentes.
+- [~] Criar SkillTransferMatrixEvaluator para medir compatibilidade de evidências e interfaces entre famílias de desafios; transferência efetiva de pesos/políticas não é automática.
 - [~] Criar ResearchMatrixRunner para comparar variantes com mesmos seeds, fase, população, gerações e execução sequencial; resultados só existem quando o usuário executar explicitamente o protocolo.
 - [~] Registrar resultados negativos, taxas de sucesso, scores, diversidade, assinaturas topológicas e limitações em JSON versionado; nenhum experimento foi executado.
 

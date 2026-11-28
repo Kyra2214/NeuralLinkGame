@@ -27,7 +27,7 @@
 
 ## Próxima ação
 
-Continuar Fase 21 na ordem do roadmap. Fase 21: continuar registrando pendências de RAM real, benchmarks e formatos não migrados para a validação final. Fase 22: integrar quadro compartilhado/roles ao ObjectiveSystem e investigar especialização/observação parcial. Em seguida, estudar memória de longo prazo e aprendizado contínuo. Harness controlado já está escrito, sem execução. Não executar testes, builds ou benchmarks antes da validação final.
+Continuar Fase 21 na ordem do roadmap. Fase 21: continuar registrando pendências de RAM real, benchmarks e formatos não migrados para a validação final. Fase 22: pesquisar especialização auto-organizada, retenção/esquecimento, aprendizado contínuo, métricas estatísticas e transferência efetiva entre famílias. As ferramentas de base e harnesses estão escritos, sem execução. Não executar testes, builds ou benchmarks antes da validação final.
 
 ## Regras permanentes
 
