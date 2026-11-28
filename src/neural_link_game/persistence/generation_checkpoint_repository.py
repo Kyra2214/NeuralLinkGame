@@ -1,5 +1,6 @@
 """Checkpoints atômicos de populações em fronteiras de geração."""
 
+import hashlib
 import json
 import os
 import re
@@ -18,7 +19,7 @@ _CHECKPOINT_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
 class FileGenerationCheckpointRepository:
-    SCHEMA_VERSION = 1
+    SCHEMA_VERSION = 2
 
     def __init__(self, project_root: str | Path) -> None:
         self.directory = Path(project_root).expanduser().resolve() / "generations"
@@ -82,6 +83,7 @@ class FileGenerationCheckpointRepository:
             "stagnation": _as_dict(stagnation),
             "history": _as_dict(history),
         }
+        document["payload_sha256"] = self._document_digest(document)
         self.directory.mkdir(parents=True, exist_ok=True)
         destination = self.directory / f"{checkpoint_id}.json"
         if destination.exists():
@@ -110,6 +112,7 @@ class FileGenerationCheckpointRepository:
                 os.fsync(temporary.fileno())
                 temporary_path = Path(temporary.name)
             os.replace(temporary_path, destination)
+            self._fsync_directory(self.directory)
         except OSError as exc:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
@@ -133,10 +136,16 @@ class FileGenerationCheckpointRepository:
         if (
             not isinstance(document, dict)
             or document.get("kind") != "generation_checkpoint"
-            or document.get("schema_version") != self.SCHEMA_VERSION
+            or document.get("schema_version") not in {1, self.SCHEMA_VERSION}
             or document.get("checkpoint_id") != checkpoint_id
         ):
             raise PersistenceError("Formato ou identidade de checkpoint incompatível.")
+        if document.get("schema_version") == 2:
+            expected_digest = document.get("payload_sha256")
+            payload = dict(document)
+            payload.pop("payload_sha256", None)
+            if not isinstance(expected_digest, str) or expected_digest != self._document_digest(payload):
+                raise PersistenceError("Integridade do checkpoint comprometida: SHA-256 divergente.")
         if (
             document.get("phase_id") != phase.phase_id
             or document.get("phase_revision") != phase.revision
@@ -193,6 +202,96 @@ class FileGenerationCheckpointRepository:
             raise PersistenceError(f"Checkpoint inconsistente: {exc}") from exc
 
         return population, document
+
+    def list_checkpoints(
+        self,
+        *,
+        phase_id: str | None = None,
+        phase_revision: int | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """Lista checkpoints sem ocultar arquivos corrompidos."""
+        if not self.directory.exists():
+            return ()
+        results = []
+        for path in sorted(self.directory.glob("*.json")):
+            item: dict[str, Any] = {"checkpoint_id": path.stem, "path": str(path), "valid": False}
+            try:
+                self._validate_id(path.stem)
+                document = json.loads(path.read_text(encoding="utf-8"))
+                if (
+                    not isinstance(document, dict)
+                    or document.get("kind") != "generation_checkpoint"
+                    or document.get("checkpoint_id") != path.stem
+                    or document.get("schema_version") not in {1, self.SCHEMA_VERSION}
+                ):
+                    raise ValueError("Envelope ou identidade incompatível.")
+                if document.get("schema_version") == 2:
+                    expected = document.get("payload_sha256")
+                    payload = dict(document)
+                    payload.pop("payload_sha256", None)
+                    if not isinstance(expected, str) or expected != self._document_digest(payload):
+                        raise ValueError("SHA-256 divergente.")
+                if phase_id is not None and document.get("phase_id") != phase_id:
+                    continue
+                if phase_revision is not None and document.get("phase_revision") != phase_revision:
+                    continue
+                item.update({
+                    "valid": True,
+                    "generation": int(document.get("generation", -1)),
+                    "phase_id": document.get("phase_id"),
+                    "phase_revision": document.get("phase_revision"),
+                    "schema_version": document.get("schema_version"),
+                })
+            except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                item["error"] = str(exc)
+            results.append(item)
+        return tuple(sorted(
+            results,
+            key=lambda item: (item.get("generation", -1), item["checkpoint_id"]),
+            reverse=True,
+        ))
+
+    def latest_checkpoint_id(
+        self,
+        *,
+        phase_id: str | None = None,
+        phase_revision: int | None = None,
+    ) -> str:
+        valid = [item for item in self.list_checkpoints(
+            phase_id=phase_id, phase_revision=phase_revision
+        ) if item["valid"]]
+        if not valid:
+            raise PersistenceError("Nenhum checkpoint íntegro corresponde aos filtros informados.")
+        return str(valid[0]["checkpoint_id"])
+
+    def load_latest(
+        self,
+        phase: PhaseDocument,
+    ) -> tuple[Population, dict[str, Any]]:
+        """Recupera o checkpoint íntegro mais recente da mesma fase/revisão."""
+        checkpoint_id = self.latest_checkpoint_id(
+            phase_id=phase.phase_id,
+            phase_revision=phase.revision,
+        )
+        return self.load(checkpoint_id, phase)
+
+    @staticmethod
+    def _document_digest(document: dict[str, Any]) -> str:
+        canonical = json.dumps(
+            document, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _fsync_directory(directory: Path) -> None:
+        if not hasattr(os, "O_DIRECTORY"):
+            return
+        descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
 
     @staticmethod
     def _validate_id(checkpoint_id: str) -> None:
