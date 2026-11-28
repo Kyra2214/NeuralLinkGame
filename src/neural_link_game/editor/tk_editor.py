@@ -368,7 +368,7 @@ class TkPhaseEditor:
         )
         config = self.model.phase.metadata.get(
             "agent_sensors", default_agent_sensor_config()
-        )
+        ) or default_agent_sensor_config()
         if start is not None:
             ray_config = next(
                 (item for item in config if item.get("type") == "rays"),
