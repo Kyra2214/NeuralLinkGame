@@ -12,7 +12,10 @@ import zipfile
 
 _BACKUP_KIND = "neural_link_game_backup"
 _BACKUP_SCHEMA = 1
-_DEFAULT_DIRECTORIES = ("phases", "generations", "knowledge", "experiments")
+_DEFAULT_DIRECTORIES = (
+    "phases", "generations", "knowledge", "experiments",
+    "checkpoints", "prefabs", "templates", ".neural_link_game",
+)
 
 
 class ProjectBackup:
@@ -39,6 +42,8 @@ class ProjectBackup:
         directories: tuple[str, ...] = _DEFAULT_DIRECTORIES,
     ) -> Path:
         output = Path(destination).expanduser().resolve()
+        if output.exists():
+            raise FileExistsError(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         entries: dict[str, dict[str, object]] = {}
         files: list[tuple[str, Path]] = []
@@ -91,7 +96,10 @@ class ProjectBackup:
                 )
             with temporary.open("rb") as handle:
                 os.fsync(handle.fileno())
-            os.replace(temporary, output)
+            if output.exists():
+                raise FileExistsError(output)
+            os.link(temporary, output)
+            temporary.unlink(missing_ok=True)
         except Exception:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
@@ -168,8 +176,17 @@ class ProjectBackup:
                     staged.append((staged_path, target))
                 for staged_path, target in staged:
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    os.replace(staged_path, target)
+                    if overwrite:
+                        os.replace(staged_path, target)
+                    else:
+                        os.link(staged_path, target)
+                        staged_path.unlink(missing_ok=True)
                     restored.append(target)
+            except Exception:
+                if not overwrite:
+                    for target in reversed(restored):
+                        target.unlink(missing_ok=True)
+                raise
             finally:
                 import shutil
                 shutil.rmtree(staging_root, ignore_errors=True)
