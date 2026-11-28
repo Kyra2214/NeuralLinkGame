@@ -102,3 +102,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Criado PopulationViewer em grade com seleção individual, status e métricas; CLI disponível em `python -m neural_link_game.rendering.population_cli`.
 - EpisodeRunner e PhaseLoader agora aceitam identidade estável do indivíduo; reset preserva ID, brain_id e geração.
 - Testes/build não executados, conforme regra de execução; validação final pendente.
+
+- População distingue status morto de falha genérica e conta membros eliminados separadamente.
+- Visualizador destaca o membro selecionado e mostra histórico/generation; encerramento da janela fecha workers.
+- Pool de threads reutilizado e limitado a no máximo quatro workers por padrão e nunca acima do tamanho da população.
