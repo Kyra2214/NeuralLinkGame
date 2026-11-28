@@ -1,12 +1,28 @@
-"""Sensores e composição de observações do indivíduo."""
+"""Sensores e composição de observações com dimensões estáveis."""
 
 from dataclasses import dataclass, field
+from math import cos, hypot, isfinite, radians, sin, sqrt
 from typing import Protocol
 
 from neural_link_game.contracts import EntityId, WorldPort
+from neural_link_game.core.coordinates import Vector2
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.domain.zones import CircularZone, ZoneKind
+
+
+@dataclass(frozen=True, slots=True)
+class SensorDescriptor:
+    name: str
+    output_size: int
+    description: str
 
 
 class Sensor(Protocol):
+    @property
+    def descriptor(self) -> SensorDescriptor: ...
+
     def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]: ...
 
 
@@ -21,8 +37,296 @@ class SensorSuite:
     def on_detach(self) -> None:
         self.entity_id = None
 
+    @property
+    def input_size(self) -> int:
+        return sum(sensor.descriptor.output_size for sensor in self.sensors)
+
+    @property
+    def descriptors(self) -> tuple[SensorDescriptor, ...]:
+        return tuple(sensor.descriptor for sensor in self.sensors)
+
     def observe(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
         values: list[float] = []
         for sensor in self.sensors:
-            values.extend(sensor.read(world, observer_id))
+            output = sensor.read(world, observer_id)
+            if len(output) != sensor.descriptor.output_size:
+                raise ValueError(
+                    f"Sensor {sensor.descriptor.name} retornou dimensão inesperada."
+                )
+            for value in output:
+                if not isfinite(value):
+                    raise ValueError(
+                        f"Sensor {sensor.descriptor.name} retornou valor não finito."
+                    )
+                values.append(float(value))
         return tuple(values)
+
+
+@dataclass(frozen=True, slots=True)
+class SelfStateSensor:
+    max_speed: float = 2.0
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor("self_state", 4, "Velocidade normalizada e orientação.")
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        entity = world.get_entity(observer_id)
+        body = entity.components.try_get(PhysicsBody)
+        velocity = body.velocity if body is not None else Vector2()
+        speed = max(self.max_speed, 1e-9)
+        return (
+            max(-1.0, min(1.0, velocity.x / speed)),
+            max(-1.0, min(1.0, velocity.y / speed)),
+            sin(entity.transform.rotation_radians),
+            cos(entity.transform.rotation_radians),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ContactSensor:
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor("contact", 1, "Indica contato ou morte no passo anterior.")
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        for event in world.recent_events:
+            if event.name == "entity.died" and event.payload.get("entity_id") == observer_id:
+                return (1.0,)
+            if event.name == "collision.resolved" and observer_id in {
+                event.payload.get("entity_a"),
+                event.payload.get("entity_b"),
+            }:
+                return (1.0,)
+        return (0.0,)
+
+
+@dataclass(frozen=True, slots=True)
+class GoalVectorSensor:
+    max_distance: float = 8.0
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor("goal_vector", 3, "Direção relativa da chegada somente dentro do alcance.")
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        observer = world.get_entity(observer_id)
+        goals = [
+            entity for entity in world.entities
+            if entity.enabled
+            and (
+                entity.entity_type == "goal"
+                or (
+                    (zone := entity.components.try_get(CircularZone)) is not None
+                    and zone.kind == ZoneKind.GOAL
+                )
+            )
+        ]
+        if not goals:
+            return (0.0, 0.0, 1.0)
+        nearest = min(
+            goals,
+            key=lambda entity: hypot(
+                entity.transform.position.x - observer.transform.position.x,
+                entity.transform.position.y - observer.transform.position.y,
+            ),
+        )
+        delta = nearest.transform.position - observer.transform.position
+        distance = hypot(delta.x, delta.y)
+        if distance > self.max_distance:
+            return (0.0, 0.0, 1.0)
+        scale = max(self.max_distance, 1e-9)
+        return (
+            max(-1.0, min(1.0, delta.x / scale)),
+            max(-1.0, min(1.0, delta.y / scale)),
+            max(0.0, min(1.0, distance / scale)),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ProximitySensor:
+    target_types: tuple[str, ...]
+    max_distance: float = 8.0
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "proximity_" + "_".join(self.target_types),
+            2,
+            "Distância normalizada e categoria do alvo mais próximo.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        observer = world.get_entity(observer_id)
+        candidates = [
+            entity for entity in world.entities
+            if entity.enabled
+            and entity.entity_id != observer_id
+            and entity.entity_type in self.target_types
+        ]
+        if not candidates:
+            return (1.0, 0.0)
+        target = min(
+            candidates,
+            key=lambda entity: hypot(
+                entity.transform.position.x - observer.transform.position.x,
+                entity.transform.position.y - observer.transform.position.y,
+            ),
+        )
+        delta = target.transform.position - observer.transform.position
+        distance = hypot(delta.x, delta.y)
+        if distance > self.max_distance:
+            return (1.0, 0.0)
+        code = _entity_category_code(target.entity_type)
+        return (distance / max(self.max_distance, 1e-9), code / 6.0)
+
+
+@dataclass(frozen=True, slots=True)
+class RaySensor:
+    ray_count: int = 8
+    max_distance: float = 6.0
+    field_of_view_degrees: float = 360.0
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "rays",
+            self.ray_count * 2,
+            "Cada raio retorna distância normalizada e categoria do primeiro colisor.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        if self.ray_count < 1 or self.max_distance <= 0:
+            raise ValueError("RaySensor requer ray_count e max_distance positivos.")
+        observer = world.get_entity(observer_id)
+        origin = observer.transform.position
+        outputs: list[float] = []
+        for index in range(self.ray_count):
+            if self.ray_count == 1:
+                relative_angle = 0.0
+            else:
+                fraction = index / (self.ray_count - 1)
+                relative_angle = radians(
+                    (fraction - 0.5) * self.field_of_view_degrees
+                )
+            angle = observer.transform.rotation_radians + relative_angle
+            direction = Vector2(cos(angle), sin(angle))
+            hit_distance, category = self._cast(world, observer_id, origin, direction)
+            outputs.extend((
+                max(0.0, min(1.0, hit_distance / self.max_distance)),
+                category / 6.0,
+            ))
+        return tuple(outputs)
+
+    def _cast(
+        self,
+        world: WorldPort,
+        observer_id: EntityId,
+        origin: Vector2,
+        direction: Vector2,
+    ) -> tuple[float, int]:
+        nearest = self.max_distance
+        category = 0
+        for entity in world.entities:
+            if not entity.enabled or entity.entity_id == observer_id:
+                continue
+            circle = entity.components.try_get(CircleCollider)
+            rectangle = entity.components.try_get(RectangleCollider)
+            distance = None
+            if circle is not None:
+                distance = self._ray_circle(
+                    origin,
+                    direction,
+                    circle.world_center(entity.transform),
+                    circle.world_radius(entity.transform),
+                )
+            elif rectangle is not None:
+                distance = self._ray_rectangle(
+                    origin,
+                    direction,
+                    entity.transform,
+                    rectangle.local_bounds(),
+                )
+            if distance is not None and 0 <= distance < nearest:
+                nearest = distance
+                category = _entity_category_code(entity.entity_type)
+        return nearest, category
+
+    def _ray_circle(
+        self,
+        origin: Vector2,
+        direction: Vector2,
+        center: Vector2,
+        radius: float,
+    ) -> float | None:
+        offset = origin - center
+        b = offset.x * direction.x + offset.y * direction.y
+        c = offset.x * offset.x + offset.y * offset.y - radius * radius
+        discriminant = b * b - c
+        if discriminant < 0:
+            return None
+        root = sqrt(discriminant)
+        first = -b - root
+        second = -b + root
+        if first >= 0:
+            return first
+        return second if second >= 0 else None
+
+    def _ray_rectangle(
+        self,
+        origin: Vector2,
+        direction: Vector2,
+        transform,
+        bounds: tuple[float, float, float, float],
+    ) -> float | None:
+        local_origin = transform.world_to_local(origin)
+        local_direction = direction.rotated(-transform.rotation_radians)
+        local_direction = Vector2(
+            local_direction.x / transform.scale.x,
+            local_direction.y / transform.scale.y,
+        )
+        left, top, right, bottom = bounds
+        t_min, t_max = 0.0, self.max_distance
+        for origin_value, direction_value, minimum, maximum in (
+            (local_origin.x, local_direction.x, left, right),
+            (local_origin.y, local_direction.y, top, bottom),
+        ):
+            if abs(direction_value) < 1e-12:
+                if origin_value < minimum or origin_value > maximum:
+                    return None
+                continue
+            first = (minimum - origin_value) / direction_value
+            second = (maximum - origin_value) / direction_value
+            if first > second:
+                first, second = second, first
+            t_min = max(t_min, first)
+            t_max = min(t_max, second)
+            if t_min > t_max:
+                return None
+        return t_min if t_min <= self.max_distance else None
+
+
+def default_agent_sensors() -> tuple[Sensor, ...]:
+    return (
+        SelfStateSensor(),
+        RaySensor(ray_count=8, max_distance=6.0, field_of_view_degrees=360.0),
+        ContactSensor(),
+        GoalVectorSensor(max_distance=8.0),
+        ProximitySensor(("enemy", "key", "door", "trap"), max_distance=8.0),
+    )
+
+
+def _entity_category_code(entity_type: str) -> int:
+    categories = {
+        "wall": 1,
+        "obstacle": 1,
+        "moving_obstacle": 1,
+        "platform": 1,
+        "door": 1,
+        "enemy": 2,
+        "goal": 3,
+        "key": 4,
+        "trap": 5,
+        "damage_zone": 5,
+    }
+    return categories.get(entity_type, 6)
