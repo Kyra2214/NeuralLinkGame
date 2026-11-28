@@ -5,6 +5,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 ## 2026-11-28
 
 - Fase 15: coletas de itens, abertura de portas e ativação de entidades pelo agente agora produzem descobertas contextuais com evidências de estado/ação/consequência; eventos de porta e ativação são emitidos somente em transições reais.
+- Fase 16: `NovelPhaseGenerator` cria layouts inéditos de avaliação com obstáculos reposicionados deterministicamente e corredor livre em torno do segmento início-chegada; falha explicitamente se não houver espaço suficiente.
 - Fase 16: `PhaseDatasetSplitter` separa treino e avaliação agrupando variantes pela fase-fonte, evitando vazamento de variantes correlacionadas entre conjuntos.
 - Fase 16: iniciado `neural_link_game.curriculum` com gerador determinístico de variações de fases e `AlternativeRouteGenerator` para criar corredores alternativos deslocando obstáculos; posição da chegada e geometria de elementos variam pela dificuldade, com identidade e proveniência da variante preservadas. Dificuldade zero mantém a posição original da chegada.
 
