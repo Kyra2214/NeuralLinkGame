@@ -221,6 +221,16 @@ class EpisodeRunner:
         if decision is None:
             return neural_action
         self.last_memory_decision = decision.to_dict()
+        self.world.emit_event(
+            "memory.action_replayed",
+            {
+                "individual_id": self.agent_id,
+                "record_id": decision.record_id,
+                "distance": decision.distance,
+                "context_id": context_id,
+            },
+        )
+        self._dispatch_reported_events()
         return decision.action
 
     def query_episodic_memory(self, *, limit: int = 100) -> tuple[dict[str, Any], ...]:
