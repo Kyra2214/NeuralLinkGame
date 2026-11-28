@@ -20,3 +20,8 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Implementados câmera 2D, grade lógica e adaptador de janela Tkinter. Integração visual completa e validação final ainda pendentes.
 
 - Integrada a execução visual mínima: `WorldApplication` conecta janela Tkinter, runner, renderer e câmera; entidades são desenhadas como marcadores de depuração e a grade é renderizada no viewport.
+
+- Implementado ComponentHost e ModularIndividual com CircleVisual, CircleCollider, SensorSuite e DirectionalMovement.
+- WorldEntity agora aceita composição por componentes; snapshots preservam subclasses e componentes por cópia profunda.
+- Renderer de depuração exibe corpo visual e colisor em camadas separadas.
+- Registrada a decisão em ADR-002. Integração física e sensores concretos permanecem nas fases seguintes.
