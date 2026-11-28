@@ -55,6 +55,7 @@ class EpisodeRunner:
         self.world = self.loaded.world
         self.agent_id = self.loaded.agent_entity_id
         self.agent = self.world.get_entity(self.agent_id)
+        self.brain_id: str | None = None
         if not isinstance(self.agent, ModularIndividual):
             raise TypeError("O indivíduo carregado não implementa ModularIndividual.")
 
@@ -86,7 +87,11 @@ class EpisodeRunner:
         self.recorder.attach(self.world.events)
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
-        self.initial_state = IndividualSnapshot.capture(self.agent).to_dict()
+        self.initial_state = IndividualSnapshot.capture(
+            self.agent,
+            brain_id=self.brain_id,
+            score=self.score_tracker.score if hasattr(self, "score_tracker") else 0,
+        ).to_dict()
         self.recorder.record_individual_states(initial=self.initial_state)
         self.trajectory: list[Vector2] = [self.agent.transform.position]
         self.status = "running"
@@ -159,8 +164,9 @@ class EpisodeRunner:
             self._finish()
         return not done
 
-    def attach_brain(self, brain: BrainPort) -> None:
+    def attach_brain(self, brain: BrainPort, *, brain_id: str | None = None) -> None:
         self.agent.attach_brain(brain)
+        self.brain_id = brain_id
         if self.world.tick == 0 and not self.experience.steps:
             self.initial_state = IndividualStateCodec.capture(self.agent)
             self.recorder.record_individual_states(initial=self.initial_state)
@@ -182,11 +188,12 @@ class EpisodeRunner:
 
     def reset(self) -> None:
         brain = self.agent.brain
+        brain_id = self.brain_id
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(self.phase, self.config)
         if brain is not None:
-            fresh.attach_brain(brain)
+            fresh.attach_brain(brain, brain_id=brain_id)
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
