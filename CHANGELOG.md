@@ -22,6 +22,7 @@
 - Pacotes portáteis aceitam arquivos externos selecionados explicitamente via API/CLI, mapeados para `knowledge/external/`; caminhos inseguros e colisões são rejeitados. Cobertura adicionada, ainda não executada.
 - SBOM SPDX agora pode inventariar as distribuições Python presentes no ambiente virtual isolado de release, incluindo versões, PURLs e expressões/licenças disponíveis.
 - Adicionado `BinaryArtifactVerifier` e comandos `binary-manifest` / `verify-binaries` para inventário e verificação SHA-256 somente leitura de arquivos binários selecionados; sem reparo ou exclusão automática.
+- ResearchMatrixRunner agora calcula diferenças pareadas por seed, intervalo bootstrap percentil de 95% e teste bilateral de permutação por inversão de sinais (exato até 16 pares e Monte Carlo acima disso); amostras insuficientes são explicitadas e não há correção para múltiplas comparações. Nenhum experimento foi executado.
 - Manifesto de release exige pelo menos um wheel, um sdist e `SBOM.spdx.json`; diretórios de distribuição e destinos de SBOM com links simbólicos são recusados.
 - Ampliado o tema ttk para abas, grupos, seletores, barras de progresso, escalas, rolagem e separadores.
 - Corrigido o resumo final do roadmap, que estava desatualizado e contradizia o estado detalhado das Fases 20 a 23.
