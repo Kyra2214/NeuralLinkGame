@@ -10,7 +10,9 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import importlib.metadata
 import json
+import re
 import os
 from pathlib import Path
 import tempfile
@@ -46,7 +48,51 @@ def _package(
     }
 
 
-def create_sbom(root: Path, output: Path) -> dict:
+def _installed_distribution_packages() -> tuple[list[dict], list[dict]]:
+    """Inventaria distribuições presentes no ambiente isolado de release."""
+    distributions = []
+    for distribution in importlib.metadata.distributions():
+        name = distribution.metadata.get("Name")
+        version = distribution.version
+        if not name or not version:
+            continue
+        normalized = re.sub(r"[-_.]+", "-", name).lower()
+        distributions.append((normalized, name, version, distribution))
+
+    packages: list[dict] = []
+    relationships: list[dict] = []
+    for index, (normalized, name, version, distribution) in enumerate(
+        sorted(distributions, key=lambda item: (item[0], item[2]))
+    ):
+        spdx_id = f"SPDXRef-InstalledEnvironment{index}"
+        license_expression = distribution.metadata.get("License-Expression")
+        raw_license = distribution.metadata.get("License")
+        declared = license_expression.strip() if license_expression else "NOASSERTION"
+        package = _package(
+            spdx_id,
+            name,
+            version,
+            declared,
+            f"https://pypi.org/project/{name}/",
+            "Distribuição instalada no ambiente isolado de release; presença não implica dependência direta do aplicativo.",
+        )
+        if raw_license:
+            package["licenseComments"] = raw_license[:4000]
+        package["externalRefs"] = [{
+            "referenceCategory": "PACKAGE-MANAGER",
+            "referenceType": "purl",
+            "referenceLocator": f"pkg:pypi/{normalized}@{version}",
+        }]
+        packages.append(package)
+        relationships.append({
+            "spdxElementId": "SPDXRef-DOCUMENT",
+            "relationshipType": "DESCRIBES",
+            "relatedSpdxElement": spdx_id,
+        })
+    return packages, relationships
+
+
+def create_sbom(root: Path, output: Path, *, include_installed: bool = False) -> dict:
     root = root.expanduser().resolve()
     pyproject_path = root / "pyproject.toml"
     pyproject_bytes = pyproject_path.read_bytes()
@@ -55,7 +101,19 @@ def create_sbom(root: Path, output: Path) -> dict:
     version = str(project["version"])
     project_name = str(project["name"])
     pyproject_digest = hashlib.sha256(pyproject_bytes).hexdigest()
-    namespace_id = uuid5(NAMESPACE_URL, f"{project_name}:{version}:{pyproject_digest}")
+    namespace_seed = f"{project_name}:{version}:{pyproject_digest}"
+    installed_packages: list[dict] = []
+    installed_relationships: list[dict] = []
+    if include_installed:
+        installed_packages, installed_relationships = _installed_distribution_packages()
+        environment_digest = hashlib.sha256(
+            json.dumps(
+                [(item["name"], item["versionInfo"]) for item in installed_packages],
+                sort_keys=True,
+            ).encode("utf-8")
+        ).hexdigest()
+        namespace_seed += f":installed:{environment_digest}"
+    namespace_id = uuid5(NAMESPACE_URL, namespace_seed)
 
     packages = [
         {
@@ -142,11 +200,16 @@ def create_sbom(root: Path, output: Path) -> dict:
             "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
         })
 
+    packages.extend(installed_packages)
+    relationships.extend(installed_relationships)
+
     sbom = {
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": f"{project_name}-{version}-declared-dependencies",
+        "name": f"{project_name}-{version}-" + (
+            "release-build-environment" if include_installed else "declared-dependencies"
+        ),
         "documentNamespace": f"https://spdx.org/spdxdocs/{project_name}-{version}-{namespace_id}",
         "creationInfo": {
             "creators": ["Tool: neural-link-game-sbom-generator"],
@@ -156,8 +219,14 @@ def create_sbom(root: Path, output: Path) -> dict:
         "relationships": relationships,
         "comment": (
             "Inventário de dependências declaradas e componentes opcionais conhecidos. "
-            "Não inclui dependências transitivas do sistema operacional nem o ambiente "
-            "isolado efetivamente usado para construir um artefato."
+            + (
+                "Inclui as distribuições instaladas no ambiente Python atual; use somente "
+                "em um ambiente virtual isolado e dedicado à release. Componentes do SO "
+                "continuam exigindo inventário específico da plataforma."
+                if include_installed else
+                "Não inclui dependências transitivas do sistema operacional nem todas as "
+                "distribuições do ambiente efetivamente usado para construir um artefato."
+            )
         ),
     }
 
@@ -187,8 +256,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = args.root.expanduser().resolve()
     output = args.output if args.output.is_absolute() else root / args.output
-    sbom = create_sbom(root, output)
-    print(f"SBOM SPDX 2.3 criado com {len(sbom['packages'])} componentes declarados: {output}")
+    sbom = create_sbom(root, output, include_installed=args.include_installed)
+    scope = "incluindo ambiente instalado" if args.include_installed else "declarado"
+    print(f"SBOM SPDX 2.3 ({scope}) criado com {len(sbom['packages'])} componentes: {output}")
     return 0
 
 
