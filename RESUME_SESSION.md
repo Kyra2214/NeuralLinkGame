@@ -42,6 +42,7 @@ Implementado:
 - `persistence/experience_repository.py`: memória episódica SQLite, com transições, métricas, eventos, snapshots e intercâmbio JSON.
 - `memory/collective_memory.py`: descobertas contextualizadas, evidências, deduplicação por fase/revisão/contexto, estados candidate/validated/refuted/disputed, confiança, histórico de validação, busca e intercâmbio JSON.
 - `memory/decision.py`: replay exato de ações validadas, com fallback neural quando não há correspondência ou há conflito.
+- `EpisodeRunner.decide()` e `PopulationRunner`: consultam memória coletiva antes da ação; o contexto pré-ação é reutilizado no registro da consequência.
 - `EpisodeRunner.report_discovery()`: delega novidade à memória coletiva quando conectada e despacha imediatamente eventos explícitos para pontuação e gravação.
 - `EpisodeRunner.query_collective_memory()` e `CollectiveMemory.query_for_agent()`: consultam somente fatos validados no mesmo contexto.
 - `EpisodeRunner.query_episodic_memory()`: consulta o histórico persistido do próprio indivíduo.
@@ -98,6 +99,8 @@ Pendências Fase 15:
 - `db0025b`, `c5fc1fb`, `366d463`: registro explícito da limitação de recompensa em validações tardias.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`: política de replay coletivo na decisão e sua configuração.
 - `213b615`, `b70832a`, `5ff8396`, `9c00595`: produtores por objetivo e contexto pré-ação consistente.
+- `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`, `87ff08f`, `e9ee18a`, `3161a14`, `41e1ea4`: replay exato de ações validadas e persistência de configuração.
+- `2e4c7da`, `c17c2da`, `89b5645`, `07823bf`, `c7d603c`, `829e899`: decisões e documentação do replay contextual.
 - `c68302f`, `4a4a651`, `ac85eee`, `374b1ae`, `7ba6931`: documentação de contexto dinâmico e descobertas de objetivos.
 - `2e4c7da`, `c17c2da`, `89b5645`, `07823bf`, `c7d603c`: documentação da recuperação contextual e replay exato.
 - `829e899`: atualização das decisões de arquitetura após integrar replay.
