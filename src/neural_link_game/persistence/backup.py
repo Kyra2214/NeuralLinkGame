@@ -220,7 +220,10 @@ class ProjectBackup:
                 temporary_path.unlink(missing_ok=True)
 
     def _safe_source(self, relative: str) -> Path:
-        path = (self.root / relative).resolve()
+        candidate = self.root / relative
+        if any(parent.is_symlink() for parent in (candidate, *candidate.parents)):
+            raise ValueError("Origem do backup contém link simbólico.")
+        path = candidate.resolve()
         try:
             path.relative_to(self.root)
         except ValueError as exc:
@@ -229,7 +232,10 @@ class ProjectBackup:
 
     def _safe_target(self, relative: str) -> Path:
         self._validate_archive_path(relative)
-        path = (self.root / relative).resolve()
+        candidate = self.root / relative
+        if any(parent.is_symlink() for parent in (candidate, *candidate.parents)):
+            raise ValueError("Destino de restauração contém link simbólico.")
+        path = candidate.resolve()
         try:
             path.relative_to(self.root)
         except ValueError as exc:
