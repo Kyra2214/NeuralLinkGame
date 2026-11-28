@@ -197,6 +197,27 @@ class EpisodeRunner:
                         },
                     },
                 )
+        if self.discovery_classifier is not None and decision_context_id:
+            for event in self.world.recent_events:
+                if (
+                    event.name != "entity.activated"
+                    or event.payload.get("actor_entity_id") != self.agent_id
+                ):
+                    continue
+                target_id = str(event.payload.get("entity_id") or "unknown-entity")
+                self.report_discovery(
+                    f"entity-activated:{self.phase.phase_id}:{self.phase.revision}:{target_id}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "entity.activated",
+                            "entity_id": target_id,
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
         if self.discovery_classifier is not None and decision_context_id and self.objectives.phase_state != "won":
             for event in self.world.recent_events:
                 if (
