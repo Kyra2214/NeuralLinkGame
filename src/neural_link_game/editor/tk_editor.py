@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
-from math import hypot, pi
+from math import cos, hypot, pi, radians, sin
 from uuid import uuid4
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.domain.objectives import ObjectiveGraph
+from neural_link_game.domain.sensors import (
+    build_sensors_from_config,
+    default_agent_sensor_config,
+)
 from neural_link_game.editor.elements import ElementCatalog
 from neural_link_game.editor.model import PhaseEditorModel
 from neural_link_game.editor.library import PhaseTemplateRepository, PrefabLibrary
@@ -106,6 +110,7 @@ class TkPhaseEditor:
         ttk.Button(toolbar, text="Abrir template", command=self._open_template).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Salvar prefab", command=self._save_prefab).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Inserir prefab", command=self._insert_prefab).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Sensores do agente", command=self._edit_agent_sensors).pack(side="left", padx=2)
 
         left = ttk.Frame(self.root, padding=6)
         left.grid(row=1, column=0, sticky="ns")
@@ -333,6 +338,82 @@ class TkPhaseEditor:
         self.status_var.set(
             f"Desenho de {entity_type}: clique no início e depois no fim."
         )
+
+    def _edit_agent_sensors(self) -> None:
+        current = self.model.phase.metadata.get(
+            "agent_sensors", default_agent_sensor_config()
+        )
+        raw = self.simpledialog.askstring(
+            "Sensores do agente",
+            "Configuração JSON dos sensores:",
+            initialvalue=json.dumps(current, ensure_ascii=False, indent=2),
+            parent=self.root,
+        )
+        if raw is None:
+            return
+        try:
+            config = json.loads(raw)
+            build_sensors_from_config(config)
+            self.model.set_metadata("agent_sensors", config)
+            self._render()
+            self.status_var.set("Configuração de sensores atualizada.")
+        except Exception as exc:
+            self.messagebox.showerror("Sensores inválidos", str(exc), parent=self.root)
+
+    def _render_sensor_overlays(self) -> None:
+        canvas = self.canvas
+        start = next(
+            (item for item in self.model.phase.entities if item.entity_type == "start"),
+            None,
+        )
+        config = self.model.phase.metadata.get(
+            "agent_sensors", default_agent_sensor_config()
+        )
+        if start is not None:
+            ray_config = next(
+                (item for item in config if item.get("type") == "rays"),
+                None,
+            )
+            if ray_config is not None:
+                ray_count = int(ray_config.get("ray_count", 8))
+                max_distance = float(ray_config.get("max_distance", 6.0))
+                field_of_view = float(ray_config.get("field_of_view_degrees", 360.0))
+                for index in range(ray_count):
+                    fraction = 0.0 if ray_count == 1 else index / (ray_count - 1)
+                    angle = start.transform.rotation_radians + radians(
+                        (fraction - 0.5) * field_of_view
+                    )
+                    end = start.transform.position + Vector2(
+                        cos(angle) * max_distance,
+                        sin(angle) * max_distance,
+                    )
+                    first = self.camera.world_to_screen(start.transform.position)
+                    last = self.camera.world_to_screen(end)
+                    canvas.create_line(
+                        first.x, first.y, last.x, last.y,
+                        fill="#66c2a5", dash=(3, 4), width=1,
+                    )
+        for entity in self.model.phase.entities:
+            if entity.entity_type != "enemy":
+                continue
+            if entity.entity_id not in self.model.selected_ids:
+                continue
+            radius = float(entity.properties.get("detection_range", 5.0)) * self.camera.zoom
+            center = self.camera.world_to_screen(entity.transform.position)
+            canvas.create_oval(
+                center.x-radius, center.y-radius, center.x+radius, center.y+radius,
+                outline="#e6b566", dash=(5, 3), width=1,
+            )
+            fov = float(entity.properties.get("fov_degrees", 360.0))
+            if fov < 360.0:
+                start_angle = -(
+                    entity.transform.rotation_radians * 180.0 / pi + fov / 2
+                )
+                canvas.create_arc(
+                    center.x-radius, center.y-radius, center.x+radius, center.y+radius,
+                    start=start_angle, extent=fov, style="arc",
+                    outline="#e6b566", width=2,
+                )
 
     def _draw_patrol_route(self) -> None:
         selected = [
@@ -813,3 +894,4 @@ class TkPhaseEditor:
                 selected_cell=self.selected_cell,
             )
             self._render_route_overlays()
+            self._render_sensor_overlays()
