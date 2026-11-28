@@ -114,6 +114,17 @@ class TkPhaseEditor:
         ttk.Button(left, text="Bloquear/desbloquear", command=self._toggle_layer_lock).pack(fill="x", pady=2)
         ttk.Button(left, text="Agrupar seleção", command=self._group).pack(fill="x", pady=2)
         ttk.Button(left, text="Desagrupar", command=self._ungroup).pack(fill="x", pady=2)
+        ttk.Separator(left).pack(fill="x", pady=8)
+        ttk.Label(left, text="Hierarquia de entidades").pack(anchor="w")
+        self.hierarchy_list = tk.Listbox(
+            left, height=14, selectmode="extended", exportselection=False
+        )
+        self.hierarchy_list.pack(fill="both", expand=True, pady=4)
+        self.hierarchy_list.bind("<<ListboxSelect>>", self._on_hierarchy_selected)
+        ttk.Button(left, text="Alinhar centros X", command=lambda: self._align_selected("center_x")).pack(fill="x", pady=2)
+        ttk.Button(left, text="Alinhar centros Y", command=lambda: self._align_selected("center_y")).pack(fill="x", pady=2)
+        ttk.Button(left, text="Distribuir X", command=lambda: self._distribute_selected("x")).pack(fill="x", pady=2)
+        ttk.Button(left, text="Distribuir Y", command=lambda: self._distribute_selected("y")).pack(fill="x", pady=2)
 
         center = ttk.Frame(self.root)
         center.grid(row=1, column=1, sticky="nsew")
@@ -503,7 +514,53 @@ class TkPhaseEditor:
         except Exception as exc:
             self.messagebox.showerror("Erro ao salvar fase", str(exc), parent=self.root)
 
+    def _refresh_hierarchy(self) -> None:
+        self.hierarchy_list.delete(0, "end")
+        self._hierarchy_ids = []
+        layers = {layer.layer_id: layer.name for layer in self.model.phase.layers}
+        for entity in self.model.phase.entities:
+            group = f"[{entity.group_id[:6]}] " if entity.group_id else ""
+            label = (
+                f"{layers.get(entity.layer_id, entity.layer_id)} / "
+                f"{group}{entity.entity_type} / {entity.entity_id[:10]}"
+            )
+            self.hierarchy_list.insert("end", label)
+            self._hierarchy_ids.append(entity.entity_id)
+        for index, entity_id in enumerate(self._hierarchy_ids):
+            if entity_id in self.model.selected_ids:
+                self.hierarchy_list.selection_set(index)
+
+    def _on_hierarchy_selected(self, _event=None) -> None:
+        indices = self.hierarchy_list.curselection()
+        self.model.select_many([
+            self._hierarchy_ids[index]
+            for index in indices
+            if 0 <= index < len(self._hierarchy_ids)
+        ])
+        self._refresh_properties()
+        self._render()
+
+    def _align_selected(self, alignment: str) -> None:
+        try:
+            self.model.align_selected(alignment)
+            self._refresh_properties()
+            self._render()
+            self.status_var.set(f"Seleção alinhada: {alignment}")
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao alinhar", str(exc), parent=self.root)
+
+    def _distribute_selected(self, axis: str) -> None:
+        try:
+            self.model.distribute_selected(axis)
+            self._refresh_properties()
+            self._render()
+            self.status_var.set(f"Elementos distribuídos no eixo {axis.upper()}")
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao distribuir", str(exc), parent=self.root)
+
     def _render(self) -> None:
+        if hasattr(self, "hierarchy_list"):
+            self._refresh_hierarchy()
         if hasattr(self, "renderer"):
             self.renderer.render(
                 self.model.phase,
