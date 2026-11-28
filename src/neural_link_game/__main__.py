@@ -29,6 +29,24 @@ def _build_parser() -> argparse.ArgumentParser:
     migrate.add_argument("--file", action="append", dest="files", required=True)
     migrate.add_argument("--backup", type=Path)
 
+    restore_backup = commands.add_parser(
+        "restore-backup", help="Restaurar um backup em uma nova pasta, sem mesclar dados."
+    )
+    restore_backup.add_argument("--source", type=Path, required=True)
+    restore_backup.add_argument("--destination", type=Path, required=True)
+
+    backup = commands.add_parser("backup", help="Criar, verificar ou restaurar backup completo.")
+    backup_commands = backup.add_subparsers(dest="backup_command", required=True)
+    backup_create = backup_commands.add_parser("create", help="Criar backup completo com snapshot SQLite.")
+    backup_create.add_argument("--project-dir", type=Path, default=Path.cwd())
+    backup_create.add_argument("--output", type=Path, required=True)
+    backup_verify = backup_commands.add_parser("verify", help="Verificar manifesto e hashes do backup.")
+    backup_verify.add_argument("--project-dir", type=Path, default=Path.cwd())
+    backup_verify.add_argument("--source", type=Path, required=True)
+    backup_restore = backup_commands.add_parser("restore", help="Restaurar sem sobrescrever arquivos existentes.")
+    backup_restore.add_argument("--project-dir", type=Path, required=True)
+    backup_restore.add_argument("--source", type=Path, required=True)
+
     for name, description in (
         ("editor", "Abrir o editor visual e a galeria local de fases."),
         ("lab", "Abrir o painel de experimentos."),
@@ -77,6 +95,31 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Pastas criadas: {len(result['created_directories'])}")
         print("Metadados criados." if result["created_metadata"] else "Metadados existentes preservados.")
         print(f"Fases demonstrativas adicionadas: {len(result['example_files'])}")
+        return 0
+
+    if args.command == "restore-backup":
+        from neural_link_game.distribution.update import ProjectUpdateManager
+        destination = ProjectUpdateManager().restore_backup_to_new_project(
+            args.source, args.destination
+        )
+        print(f"Backup restaurado em novo projeto: {destination}")
+        return 0
+
+    if args.command == "backup":
+        from neural_link_game.persistence.backup import ProjectBackup
+        manager = ProjectBackup(args.project_dir if hasattr(args, "project_dir") else Path.cwd())
+        if args.backup_command == "create":
+            output = manager.create(args.output)
+            print(f"Backup criado: {output}")
+            return 0
+        if args.backup_command == "verify":
+            manifest = manager.inspect(args.source)
+            print(json.dumps(manifest, ensure_ascii=False, indent=2))
+            return 0
+        restored = ProjectBackup(args.project_dir).restore(args.source, overwrite=False)
+        print(f"{len(restored)} arquivo(s) restaurado(s).")
+        for path in restored:
+            print(path)
         return 0
 
     if args.command == "update-check":
