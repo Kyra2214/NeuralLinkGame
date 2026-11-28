@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Gera manifesto e checksums para artefatos de release já construídos.
+
+Este script não compila o projeto. Ele deve ser executado somente depois da
+validação final e da geração de wheel/sdist.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import tomllib
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _git_commit(root: Path) -> str | None:
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    value = result.stdout.strip()
+    return value if result.returncode == 0 and value else None
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "wb", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except Exception:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+        raise
+
+
+def create_release_manifest(root: Path, dist_dir: Path) -> dict:
+    root = root.expanduser().resolve()
+    dist = dist_dir.expanduser().resolve()
+    try:
+        dist.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("dist_dir precisa ficar dentro do repositório.") from exc
+    if not dist.is_dir() or dist.is_symlink():
+        raise FileNotFoundError(f"Pasta de distribuição inválida: {dist}")
+
+    with (root / "pyproject.toml").open("rb") as handle:
+        project = tomllib.load(handle)["project"]
+    artifacts = []
+    for path in sorted(dist.iterdir()):
+        if path.name in {"release-manifest.json", "SHA256SUMS.txt"}:
+            continue
+        if path.is_symlink():
+            raise ValueError(f"Artefato não pode ser link simbólico: {path}")
+        if not path.is_file() or not (path.name.endswith(".whl") or path.name.endswith(".tar.gz")):
+            continue
+        artifacts.append({
+            "file": path.name,
+            "size": path.stat().st_size,
+            "sha256": _sha256(path),
+        })
+    if not artifacts:
+        raise ValueError("Nenhum wheel ou sdist foi encontrado; nenhum manifesto foi criado.")
+
+    manifest = {
+        "kind": "neural-link-game-release",
+        "schema_version": 1,
+        "application": project["name"],
+        "version": project["version"],
+        "commit": _git_commit(root),
+        "artifacts": artifacts,
+    }
+    manifest_bytes = (
+        json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    ).encode("utf-8")
+    sums = "".join(f"{item['sha256']}  {item['file']}\n" for item in artifacts).encode("utf-8")
+    _atomic_write(dist / "release-manifest.json", manifest_bytes)
+    _atomic_write(dist / "SHA256SUMS.txt", sums)
+    return manifest
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--dist-dir", type=Path, default=Path("dist"))
+    args = parser.parse_args(argv)
+    root = args.root.expanduser().resolve()
+    dist = args.dist_dir if args.dist_dir.is_absolute() else root / args.dist_dir
+    manifest = create_release_manifest(root, dist)
+    print(f"Manifesto criado para {len(manifest['artifacts'])} artefato(s).")
+    for artifact in manifest["artifacts"]:
+        print(f"{artifact['sha256']}  {artifact['file']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
