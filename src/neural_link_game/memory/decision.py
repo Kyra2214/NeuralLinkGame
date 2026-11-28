@@ -201,6 +201,8 @@ class MemoryRetentionPolicy:
                 continue
             if self.max_age_generations is not None:
                 evidence = record.get("evidence", ())
+                if not isinstance(evidence, (tuple, list)):
+                    evidence = ()
                 generations = [
                     item.get("generation") for item in evidence
                     if isinstance(item, dict)
@@ -208,6 +210,13 @@ class MemoryRetentionPolicy:
                     and not isinstance(item.get("generation"), bool)
                     and item["generation"] >= 0
                 ]
+                latest_generation = record.get("latest_generation")
+                if (
+                    isinstance(latest_generation, int)
+                    and not isinstance(latest_generation, bool)
+                    and latest_generation >= 0
+                ):
+                    generations.append(latest_generation)
                 if not generations:
                     continue
                 age = current_generation - max(generations)
