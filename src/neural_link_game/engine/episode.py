@@ -87,6 +87,7 @@ class EpisodeRunner:
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
         self.initial_state = IndividualStateCodec.capture(self.agent)
+        self.recorder.record_individual_states(initial=self.initial_state)
         self.trajectory: list[Vector2] = [self.agent.transform.position]
         self.status = "running"
         self.reason: str | None = None
@@ -162,6 +163,7 @@ class EpisodeRunner:
         self.agent.attach_brain(brain)
         if self.world.tick == 0 and not self.experience.steps:
             self.initial_state = IndividualStateCodec.capture(self.agent)
+            self.recorder.record_individual_states(initial=self.initial_state)
 
     def run_brain(self) -> EpisodeResult:
         if self.agent.brain is None:
@@ -209,5 +211,7 @@ class EpisodeRunner:
     def _finish(self) -> None:
         if self._finished:
             return
+        final_state = IndividualStateCodec.capture(self.agent)
+        self.recorder.record_individual_states(final=final_state)
         self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
         self._finished = True
