@@ -189,6 +189,21 @@ class ProximityCondition:
 
 
 @dataclass(frozen=True, slots=True)
+class InventoryCondition:
+    item_id: str
+
+    def evaluate(self, world: World, entity: WorldEntity) -> bool:
+        agent = entity if entity.entity_type == "individual" else next(
+            (item for item in world.entities if item.enabled and item.entity_type == "individual"),
+            None,
+        )
+        if agent is None:
+            return False
+        inventory = agent.components.try_get(Inventory)
+        return inventory is not None and inventory.contains(self.item_id)
+
+
+@dataclass(frozen=True, slots=True)
 class EventCondition:
     event_name: str
     source_entity_id: str | None = None
