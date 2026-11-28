@@ -5,6 +5,7 @@ from math import hypot, isfinite
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.interactions import DoorState
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
@@ -68,6 +69,10 @@ class PhysicsSystem:
         rectangles = [
             entity for entity in entities
             if entity.components.try_get(RectangleCollider) is not None
+            and not (
+                (door := entity.components.try_get(DoorState)) is not None
+                and door.is_open
+            )
         ]
 
         for index, first in enumerate(circles):
