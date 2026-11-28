@@ -62,10 +62,11 @@ O projeto já inclui `scripts/create_release_manifest.py`, que não compila o c�
 ```bash
 python -m pip install build
 python -m build
+python scripts/create_sbom.py
 python scripts/create_release_manifest.py
 ```
 
-O script lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para wheels e sdists existentes. Não execute esse fluxo antes das duas auditorias e da validação final.
+O SBOM SPDX 2.3 é gerado a partir das dependências declaradas. O script de release lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para wheels, sdists e o SBOM existente. Não execute esse fluxo antes das duas auditorias e da validação final.
 
 - Não publicar como estável até concluir as duas auditorias e a validação final do roadmap.
 - Cada release deve registrar versão, commit, requisitos, dependências e limitações conhecidas.
