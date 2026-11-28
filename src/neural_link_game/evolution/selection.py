@@ -14,7 +14,7 @@ class SelectionPolicy:
     elite_count: int = 0
 
     def validate(self, population_size: int) -> None:
-        if not 0 < self.survival_ratio <= 1:
+        if isinstance(self.survival_ratio, bool) or not 0 < self.survival_ratio <= 1:
             raise ValueError("survival_ratio deve estar no intervalo (0, 1].")
         if (
             isinstance(self.minimum_survivors, bool)
@@ -71,13 +71,21 @@ class SelectionOperator:
         ):
             raise ValueError("A avaliação não pertence a esta população/geração.")
         self.policy.validate(population.size)
+        member_ids = {member.member_id for member in population.members}
+        ranked_ids = [item.member_id for item in evaluation.ranked]
+        if len(ranked_ids) != len(set(ranked_ids)) or set(ranked_ids) != member_ids:
+            raise ValueError("O ranking precisa conter cada indivíduo exatamente uma vez.")
+        if any(
+            evaluation.ranked[index].fitness_key < evaluation.ranked[index + 1].fitness_key
+            for index in range(len(evaluation.ranked) - 1)
+        ):
+            raise ValueError("A avaliação recebida não está ordenada do melhor para o pior.")
 
         keep_count = max(
             self.policy.minimum_survivors,
             ceil(population.size * self.policy.survival_ratio),
         )
         keep_count = min(population.size, keep_count)
-        ranked_ids = [item.member_id for item in evaluation.ranked]
         survivor_ids = tuple(ranked_ids[:keep_count])
         survivor_set = set(survivor_ids)
         eliminated_ids = tuple(
