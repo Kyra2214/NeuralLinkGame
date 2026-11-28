@@ -1,7 +1,7 @@
 """Sistema físico inicial: movimento, colisões e zonas circulares."""
 
 from dataclasses import dataclass
-from math import hypot
+from math import hypot, isfinite
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
@@ -19,6 +19,8 @@ class WorldBounds:
     max_y: float
 
     def __post_init__(self) -> None:
+        if not all(isfinite(value) for value in (self.min_x, self.min_y, self.max_x, self.max_y)):
+            raise ValueError("Os limites do mundo devem ser finitos.")
         if self.max_x <= self.min_x or self.max_y <= self.min_y:
             raise ValueError("Os limites do mundo devem ter área positiva.")
 
@@ -41,8 +43,8 @@ class PhysicsSystem:
         self.last_contacts: tuple[Contact, ...] = ()
 
     def update(self, world: World, delta_seconds: float) -> None:
-        if delta_seconds < 0:
-            raise ValueError("delta_seconds não pode ser negativo.")
+        if not isfinite(delta_seconds) or delta_seconds < 0:
+            raise ValueError("delta_seconds deve ser finito e não negativo.")
         entities = tuple(entity for entity in world.entities if entity.enabled)
 
         for entity in entities:
@@ -102,6 +104,13 @@ class PhysicsSystem:
         if body is not None:
             body.velocity = Vector2()
             body.acceleration = Vector2()
+        from neural_link_game.domain.movement import DirectionalMovement
+        movement = entity.components.try_get(DirectionalMovement)
+        if movement is not None:
+            movement.direction = Vector2()
+        self._active_zone_contacts = {
+            pair for pair in self._active_zone_contacts if entity.entity_id not in pair
+        }
 
     def _resolve_circle_circle(self, first, second) -> Contact | None:
         collider_a = first.components.get(CircleCollider)
@@ -153,7 +162,7 @@ class PhysicsSystem:
         if body is not None:
             velocity_dot = body.velocity.x * normal.x + body.velocity.y * normal.y
             if velocity_dot < 0:
-                body.velocity = body.velocity - normal.scaled(velocity_dot)
+                body.velocity = body.velocity - normal.scaled((1 + body.restitution) * velocity_dot)
         return Contact(circle_entity.entity_id, rectangle_entity.entity_id, normal, penetration, "circle_rectangle")
 
     def _resolve_bounds(self, entity) -> Contact | None:
