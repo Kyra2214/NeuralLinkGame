@@ -14,7 +14,7 @@ A proposta combina três ideias centrais:
 
 O projeto começa com um ambiente mínimo: uma bola precisa encontrar a linha de chegada em um percurso desconhecido. Depois, os desafios evoluem para mapas variáveis, armadilhas, obstáculos, inimigos, teletransportes, enigmas, objetos manipuláveis e objetivos de longo prazo.
 
-Um diferencial planejado é o **editor visual de fases**, no qual será possível montar cenários em uma grade, posicionar e girar elementos e configurar entidades, regras e objetivos sem alterar o código do cérebro neural.
+O projeto já possui um **editor visual de fases**, no qual é possível montar cenários em uma grade, posicionar e girar elementos e configurar entidades, regras e objetivos sem alterar o código do cérebro neural.
 
 ## Princípios
 
@@ -42,7 +42,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [~] Cooperação, topologias e pesquisa experimental (Fase 22).
 - [~] Distribuição e ecossistema de fases (Fase 23).
 
-**Situação:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está em construção: CLI instalável, quatro mapas demonstrativos, galeria local, pacotes portáteis com manifesto/checksum, documentação de usuário/extensões e licença MIT foram adicionados. Identidade visual, inventário completo de licenças, artefatos de release e atualizador permanecem pendentes. Testes, builds e benchmarks continuam reservados à etapa final; nenhum resultado de execução é declarado nesta etapa.
+**Situação:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está em construção: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, documentação e licença MIT foram adicionados. Permanecem pendentes a aplicação visual consistente em todas as telas, SBOM por plataforma e geração/publicação dos artefatos de release. Testes, builds e benchmarks continuam reservados à etapa final; nenhum resultado de execução é declarado nesta etapa.
 
 ## Documentação
 
