@@ -98,6 +98,9 @@ class CurriculumTrainingOrchestrator:
             raise ValueError("seed deve ser inteiro.")
 
         population = initial_population
+        saved_scheduler = population.metadata.get("curriculum_scheduler")
+        if isinstance(saved_scheduler, dict):
+            self.scheduler = DifficultyScheduler.from_dict(saved_scheduler)
         generations: list[EvolutionCycleResult] = []
         changes: list[DifficultyChange] = []
         phase_history: list[dict[str, object]] = [{
@@ -117,7 +120,6 @@ class CurriculumTrainingOrchestrator:
             generations.append(cycle)
             population = cycle.next_population
 
-            completed = sum(member.episode.status == "success" for member in cycle.next_population.members)
             # A avaliação pertence à população executada, não à próxima geração.
             completed = sum(
                 item.completed for item in cycle.evaluation.ranked
