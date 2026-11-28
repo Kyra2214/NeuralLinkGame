@@ -55,12 +55,17 @@ def _atomic_write(path: Path, data: bytes) -> None:
 
 def create_release_manifest(root: Path, dist_dir: Path) -> dict:
     root = root.expanduser().resolve()
-    dist = dist_dir.expanduser().resolve()
+    raw_dist = dist_dir.expanduser()
+    if not raw_dist.is_absolute():
+        raw_dist = root / raw_dist
+    if raw_dist.is_symlink() or any(parent.is_symlink() for parent in raw_dist.parents):
+        raise ValueError("dist_dir não pode conter links simbólicos.")
+    dist = raw_dist.resolve()
     try:
         dist.relative_to(root)
     except ValueError as exc:
         raise ValueError("dist_dir precisa ficar dentro do repositório.") from exc
-    if not dist.is_dir() or dist.is_symlink():
+    if not dist.is_dir():
         raise FileNotFoundError(f"Pasta de distribuição inválida: {dist}")
 
     with (root / "pyproject.toml").open("rb") as handle:
