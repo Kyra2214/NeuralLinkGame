@@ -40,3 +40,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Criado editor visual Tkinter com grade, seleção de células/objetos, zoom, pan, posicionamento, seleção múltipla, mover, girar, duplicar, copiar/colar, excluir, propriedades e camadas.
 - Adicionados atalhos de teclado, undo/redo e fluxo de criar/abrir/salvar fases pelo repositório local.
 - Criado renderer específico do editor e documentação de uso em docs/EDITOR.md. Interface ainda não executada; validação reservada ao final.
+
+- Criado catálogo declarativo de elementos no domínio com propriedades tipadas, valores padrão, categorias e previews.
+- Criado PhaseValidator com validação de tipos, limites, rotas e referências de teletransportadores/portas/chaves.
+- Criado PhaseLoader para converter fases validadas em entidades e componentes de runtime.
+- Adicionados componentes de estado para coletáveis, portas, teletransportadores, patrulhas e armadilhas, além de corpo visual retangular.
+- Renderer do mundo passou a desenhar corpos e colisores retangulares separadamente. Engine não depende mais do pacote editor.
+- Registrado ADR-005 e guia docs/ELEMENT_CATALOG.md. Comportamentos ativos avançados continuam pendentes.
