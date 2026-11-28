@@ -416,6 +416,7 @@ class EvolutionCoordinator:
                     "minimum_confidence": self.memory_retention_policy.minimum_confidence,
                     "validated_only": self.memory_retention_policy.validated_only,
                     "successful_episodes_only": self.memory_retention_policy.successful_episodes_only,
+                    "consolidate_exact_duplicates": self.memory_retention_policy.consolidate_exact_duplicates,
                 }
                 if self.memory_retention_policy is not None else None
             ),
