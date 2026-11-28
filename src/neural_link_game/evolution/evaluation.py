@@ -180,6 +180,18 @@ class PopulationDiversity:
     minimum_distance: float
     maximum_distance: float
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "PopulationDiversity":
+        return cls(
+            member_count=int(data["member_count"]),
+            genome_dimensions=int(data["genome_dimensions"]),
+            unique_genomes=int(data["unique_genomes"]),
+            pair_count=int(data["pair_count"]),
+            mean_distance=float(data["mean_distance"]),
+            minimum_distance=float(data["minimum_distance"]),
+            maximum_distance=float(data["maximum_distance"]),
+        )
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "member_count": self.member_count,
