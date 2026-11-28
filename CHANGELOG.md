@@ -31,3 +31,8 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Implementadas zonas circulares de perigo/segurança/objetivo e eventos de contato, morte e chegada.
 - Integrada a opção de PhysicsSystem ao WorldApplication e adicionadas fábricas de cenários para validação final.
 - Registrados modelo e limitações em docs/PHYSICS.md e ADR-003. Nenhuma validação foi executada.
+
+- Criado PhaseDocument com camadas, entidades, Transform, propriedades, dimensões e validação de referências.
+- Criados codec JSON versionado e FilePhaseRepository com gravação atômica e proteção de phase_id.
+- Criado PhaseEditorModel com seleção múltipla, mover, girar, duplicar, excluir, copiar/colar, propriedades, camadas e undo/redo.
+- Documentado o schema em docs/PHASE_FORMAT.md e registrada a decisão ADR-004. Interface gráfica do editor ainda pendente.
