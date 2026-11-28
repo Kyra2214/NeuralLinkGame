@@ -104,6 +104,12 @@ Essa camada não altera pesos, topologia ou dimensão da entrada neural. É repl
 - `import_json()` importa de forma idempotente, sem duplicar IDs de registros ou evidências.
 - A memória episódica oferece busca por indivíduo, geração ou fase e exportação/importação JSON. `EpisodeRunner.query_episodic_memory()` disponibiliza o histórico persistido do próprio indivíduo quando o repositório está conectado.
 
+## Recompensas de validação tardia
+
+Candidatos podem ser promovidos a `validated` por `set_validation()` ou quando uma nova evidência validada promove um candidato existente. A memória coletiva cria uma reivindicação única de recompensa, atribuída ao indivíduo/episódio da primeira evidência. `EvolutionCoordinator.apply_pending_discovery_rewards()` aplica essas reivindicações depois do lote e antes da avaliação/seleção da geração: atualiza o `ScoreTracker`, o histórico do membro e o registro episódico persistido. A reivindicação é idempotente e acompanha a exportação da memória coletiva.
+
+Se a validação ocorrer depois da seleção da geração, o registro histórico do autor ainda pode receber o ajuste, mas a seleção já concluída não é refeita. Se o autor não estiver mais na população atual, é necessário ter o repositório episódico conectado para atualizar seu registro; sem ele, a reivindicação permanece pendente para processamento posterior.
+
 ## Limites desta versão
 
 - O motor ainda não produz automaticamente descobertas semânticas. O comportamento ou regra que identifica uma descoberta deve chamar explicitamente `report_discovery()` com contexto e evidências.
