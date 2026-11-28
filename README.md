@@ -28,20 +28,16 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 
 ## Estado atual
 
-- [x] Conceito inicial definido.
-- [x] Regras iniciais de pontuação registradas.
-- [x] Memória coletiva independente dos indivíduos definida.
-- [x] Diretriz de desenvolvimento autoral estabelecida.
-- [x] Princípio de indivíduo modular documentado.
-- [x] Editor visual de fases definido como parte central da visão.
-- [x] Especificação funcional e técnica inicial registrada em `docs/FOUNDATION_SPEC.md`.
-- [ ] Arquitetura técnica executável implementada.
-- [ ] Primeiro ambiente de jogo implementado.
-- [ ] Primeiro agente neural implementado.
-- [ ] Primeira população e ciclo de gerações implementados.
-- [ ] Editor visual implementado.
+- [x] Especificação funcional e técnica inicial.
+- [~] Fundamentos Python, motor 2D, componentes, física e editor visual.
+- [~] Ambiente de referência, sensores, cérebro neural e execução individual.
+- [~] População, avaliação, seleção, mutação, genealogia e checkpoints.
+- [~] Memória episódica individual e memória coletiva contextual.
+- [ ] Curriculum, generalização e desafios avançados.
+- [ ] Editor avançado e laboratório de experimentos.
+- [ ] Robustez, novos corpos, pesquisa experimental e distribuição.
 
-**Situação:** Fase 0 documental concluída. A fundação Python da Fase 1 está escrita. A engine 2D, a base de física e a interface inicial do editor visual estão em implementação; o cérebro neural ainda não foi implementado.
+**Situação:** o projeto está em implementação contínua. As fases 14 e 15 têm subsistemas escritos e conectados, mas ainda possuem integrações pendentes. Nenhuma validação final foi declarada; testes e builds serão executados somente após a implementação integral do roadmap.
 
 ## Documentação
 
@@ -56,6 +52,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Cérebro neural](docs/NEURAL_NETWORK.md)
 - [Aprendizado individual](docs/INDIVIDUAL_LEARNING.md)
 - [População e execução](docs/POPULATION.md)
+- [Memória individual e coletiva](docs/MEMORY.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
@@ -66,7 +63,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - Python como linguagem principal.
 - NumPy como possível apoio para operações numéricas.
 - Pygame como possível apoio para o ambiente visual.
-- SQLite como possível armazenamento local de experiências e descobertas.
+- SQLite (biblioteca padrão do Python) para experiências individuais e descobertas coletivas.
 - Matplotlib ou ferramenta equivalente para gráficos e métricas.
 
 As dependências serão avaliadas antes da adoção. Nenhuma biblioteca de alto nível deverá substituir a implementação autoral dos mecanismos centrais de aprendizado ou evolução.
@@ -85,4 +82,4 @@ O objetivo de longo prazo é investigar até onde uma população de agentes com
 
 ---
 
-Projeto em estágio inicial. As decisões técnicas serão refinadas antes da implementação.
+Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md) e o [arquivo de retomada](RESUME_SESSION.md) para o estado detalhado.
