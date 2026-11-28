@@ -59,3 +59,10 @@ Snapshots de indivíduo passam ao schema 2 e guardam tipo de corpo, dimensões v
 - A física retangular não inclui CCD, polígonos arbitrários nem solver de empilhamento.
 - Robôs articulados, humanoides e animais ficam adiados até os fundamentos serem validados.
 - Nenhum teste, build ou experimento foi executado durante esta etapa, conforme a regra do projeto.
+
+
+## Registro de transferência de habilidades
+
+O SkillLedger registra, junto à evidência, o body_id, action_schema e schema ordenado dos sensores do indivíduo que demonstrou a habilidade. SkillTransferRegistry compara o perfil de origem com o perfil de destino usando regras explícitas. As regras iniciais cobrem navegação até objetivo, prevenção de perigos e aproximação de itens, desde que os dois perfis exponham os sensores e schemas de ação exigidos.
+
+A avaliação registra elegibilidade semântica, não uma transferência automática de pesos. Como o círculo tem 26 entradas e o retângulo 28, os parâmetros da MLP não são copiados diretamente. Um mecanismo de adaptação de política/representação entre topologias permanece pesquisa futura.

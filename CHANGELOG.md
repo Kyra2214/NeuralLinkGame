@@ -4,6 +4,8 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 20: SkillLedger registra body_id, action_schema e schema sensorial na evidência; SkillTransferRegistry avalia compatibilidade de navegação, prevenção de perigos e aproximação de itens entre perfis corporais sem copiar pesos automaticamente.
+
 - Fase 20: criado o perfil sensório-motor BodyProfile e o segundo corpo experimental retangular, com visual/colisor independentes e controle diferencial de duas saídas neurais.
 - Fase 20: adicionados BodyDimensionsSensor e suite retangular própria; PhaseLoader seleciona o corpo por metadata da fase e a população dimensiona a MLP pela interface do indivíduo.
 - Fase 20: snapshots individuais schema 2 preservam corpo retangular, rodas e sensores, mantendo leitura de snapshots circulares schema 1.

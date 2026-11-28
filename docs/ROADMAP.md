@@ -538,9 +538,9 @@ Comprovar que a arquitetura modular permite trocar o corpo sem reconstruir os si
 - [~] Adaptar a topologia neural às dimensões de entrada/saída declaradas pelo indivíduo e registrar a interface no perfil da população.
 - [~] Criar testes de compatibilidade entre corpo, colisor, sensores, cérebro, snapshots e física (escritos, ainda não executados).
 - [ ] Avaliar robôs, humanoides, animais ou outras formas somente quando os fundamentos estiverem estáveis.
-- [ ] Registrar quais habilidades são transferíveis entre corpos.
+- [~] Registrar evidências com perfil corporal de origem e avaliar compatibilidade de habilidades entre corpos por SkillTransferRegistry (sem copiar pesos automaticamente).
 
-**Estado:** primeira integração retangular escrita: factory de corpo, perfil, ação diferencial, sensor de dimensões, seleção por metadata de fase, adaptação automática da entrada da MLP, persistência versionada compatível com snapshots circulares antigos, renderização já suportada e colisões mistas no motor. Testes de compatibilidade foram adicionados como código, mas não executados. Transferência de habilidades e novos tipos de corpo permanecem pendentes. A fase continua parcial.
+**Estado:** primeira integração retangular escrita: factory de corpo, perfil, ação diferencial, sensor de dimensões, seleção por metadata de fase, adaptação automática da entrada da MLP, persistência versionada compatível com snapshots circulares antigos, renderização já suportada e colisões mistas no motor. Testes de compatibilidade foram adicionados como código, mas não executados. SkillTransferRegistry agora avalia elegibilidade de navegação, prevenção de perigos e aproximação de itens a partir de evidências e perfis sensório-motores; transferência de pesos/políticas entre topologias permanece fora do escopo implementado. Novos tipos de corpo permanecem pendentes. A fase continua parcial.
 
 **Entrega:** prova de que o sistema modular aceita novas formas físicas sem reescrever população, gerações e memória.
 
@@ -656,4 +656,4 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 11. Curriculum, generalização e desafios avançados.
 12. Laboratório, robustez, novos corpos e distribuição.
 
-**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 20, com diferentes níveis de integração. Fases 16 a 19 possuem subsistemas escritos/conectados, ainda sem validação final. Fase 20 está em implementação: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência de habilidades e validação permanecem pendentes. Fases 21 a 23 ainda não foram iniciadas. Nenhuma fase de implementação está declarada validada; testes, builds e baterias de validação estão reservados para o encerramento de 100% do roadmap.
+**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 20, com diferentes níveis de integração. Fases 16 a 19 possuem subsistemas escritos/conectados, ainda sem validação final. Fase 20 está em implementação: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência automática de pesos e validação permanecem pendentes. Fases 21 a 23 ainda não foram iniciadas. Nenhuma fase de implementação está declarada validada; testes, builds e baterias de validação estão reservados para o encerramento de 100% do roadmap.

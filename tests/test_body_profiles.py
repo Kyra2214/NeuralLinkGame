@@ -75,6 +75,24 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
         self.assertEqual(restored.body_id, "circle_v1")
         self.assertEqual(restored.body_profile.observation_size, 26)
 
+
+    def test_skill_transfer_registry_checks_source_and_target_interfaces(self):
+        from neural_link_game.curriculum.skills import SkillDemonstration, SkillTransferRegistry
+
+        circle = ModularIndividual.create_circle("transfer-circle").body_profile.to_dict()
+        rectangle = ModularIndividual.create_rectangle("transfer-rectangle").body_profile.to_dict()
+        evidence = SkillDemonstration(
+            member_id="member-1", skill_id="goal_navigation", phase_id="phase-a",
+            phase_revision=1, generation=2, objective_ids=("goal",),
+            completed_objective_ids=("goal",), episode_id="episode-1",
+            body_id=circle["body_id"], action_schema=circle["action_schema"],
+            sensor_schema=tuple((item["name"], item["size"]) for item in circle["sensor_schema"]),
+        )
+        assessment = SkillTransferRegistry.defaults().assess_demonstration(evidence, rectangle)
+        self.assertTrue(assessment.transferable)
+        self.assertEqual(assessment.source_body_id, "circle_v1")
+        self.assertEqual(assessment.target_body_id, "rectangle_differential_v1")
+
     def test_rectangle_collides_with_static_rectangle(self):
         world = World()
         agent = ModularIndividual.create_rectangle(

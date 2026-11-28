@@ -10,7 +10,7 @@
 - Fase 0: especificação documental concluída.
 - Fases 1 a 19: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes. Fases 16 a 19 possuem subsistemas escritos/conectados, mas nenhum foi validado por execução.
 - Fase 20: em implementação. Foi criado o segundo corpo experimental retangular com RectangleVisual, RectangleCollider, ação diferencial, BodyProfile, sensor de dimensões, seleção do corpo por metadata da fase, adaptação da dimensão neural da população, persistência de snapshots schema 2 e colisões mistas no motor.
-- Fase 20 ainda pendente: transferência explícita de habilidades entre corpos; avaliação de novas formas (robô/humanoide/animal) após estabilização; testes de compatibilidade ainda não executados; revisar e ampliar a API de perfis conforme os próximos submódulos.
+- Fase 20: SkillTransferRegistry avalia elegibilidade de navegação, prevenção de perigos e aproximação de itens com base nos perfis de origem/destino. Transferência automática de pesos/políticas ainda não existe. Avaliação de novas formas (robô/humanoide/animal) permanece condicionada à estabilidade dos fundamentos; testes ainda não executados.
 - Fases 21 a 23: não iniciadas.
 - Nenhum teste, build ou validação foi executado. Todos permanecem reservados para a etapa final.
 - Percentual global: não calculado, pois o roadmap usa status parciais e ainda não houve validação.
@@ -24,7 +24,7 @@
 
 ## Próxima ação
 
-Continuar a Fase 20 com testes de compatibilidade escritos (sem executar), documentação do perfil corporal, registro de habilidades transferíveis e integração restante. Depois consultar novamente o roadmap e iniciar a Fase 21 imediatamente, sem esperar nova autorização.
+Continuar a Fase 20 com revisão dos contratos de transferência, exemplos de avaliação por skill e integração restante. Os testes de compatibilidade já estão escritos e permanecem sem execução. Depois consultar novamente o roadmap e iniciar a Fase 21 imediatamente, sem esperar nova autorização.
 
 ## Regras permanentes
 

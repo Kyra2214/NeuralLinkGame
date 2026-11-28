@@ -49,6 +49,9 @@ class SkillDemonstration:
     objective_ids: tuple[str, ...]
     completed_objective_ids: tuple[str, ...]
     episode_id: str
+    body_id: str = "unknown"
+    action_schema: str = "unknown"
+    sensor_schema: tuple[tuple[str, int], ...] = ()
 
     @property
     def demonstrated(self) -> bool:
@@ -65,6 +68,9 @@ class SkillDemonstration:
             "completed_objective_ids": list(self.completed_objective_ids),
             "episode_id": self.episode_id,
             "demonstrated": self.demonstrated,
+            "body_id": self.body_id,
+            "action_schema": self.action_schema,
+            "sensor_schema": [{"name": name, "size": size} for name, size in self.sensor_schema],
         }
 
 
@@ -100,6 +106,7 @@ class SkillLedger:
         episode_id: str,
         definitions: Iterable[SkillDefinition],
         objective_statuses: dict[str, Any],
+        body_profile: dict[str, Any] | None = None,
     ) -> tuple[SkillDemonstration, ...]:
         completed = tuple(sorted(
             objective_id
@@ -123,6 +130,12 @@ class SkillLedger:
                 objective_ids=definition.objective_ids,
                 completed_objective_ids=completed,
                 episode_id=episode_id,
+                body_id=str((body_profile or {}).get("body_id", "unknown")),
+                action_schema=str((body_profile or {}).get("action_schema", "unknown")),
+                sensor_schema=tuple(
+                    (str(item["name"]), int(item["size"]))
+                    for item in (body_profile or {}).get("sensor_schema", [])
+                ),
             )
             if self.record(evidence):
                 recorded.append(evidence)
@@ -152,6 +165,116 @@ class SkillLedger:
                 objective_ids=tuple(item["objective_ids"]),
                 completed_objective_ids=tuple(item["completed_objective_ids"]),
                 episode_id=item["episode_id"],
+                body_id=str(item.get("body_id", "unknown")),
+                action_schema=str(item.get("action_schema", "unknown")),
+                sensor_schema=tuple(
+                    (str(sensor["name"]), int(sensor["size"]))
+                    for sensor in item.get("sensor_schema", [])
+                ),
             )
             ledger.record(evidence)
         return ledger
+
+
+
+@dataclass(frozen=True, slots=True)
+class SkillTransferRule:
+    """Requisitos sensório-motores mínimos para uma habilidade transferível."""
+    skill_id: str
+    required_sensors: tuple[str, ...]
+    allowed_action_schemas: tuple[str, ...]
+    description: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.skill_id or not self.required_sensors or not self.allowed_action_schemas:
+            raise ValueError("Regra de transferência precisa de ID, sensores e ações.")
+        if len(set(self.required_sensors)) != len(self.required_sensors):
+            raise ValueError("Sensores requeridos não podem se repetir.")
+
+
+@dataclass(frozen=True, slots=True)
+class SkillTransferAssessment:
+    skill_id: str
+    source_body_id: str
+    target_body_id: str
+    transferable: bool
+    reason: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "skill_id": self.skill_id,
+            "source_body_id": self.source_body_id,
+            "target_body_id": self.target_body_id,
+            "transferable": self.transferable,
+            "reason": self.reason,
+        }
+
+
+@dataclass(slots=True)
+class SkillTransferRegistry:
+    """Avalia compatibilidade semântica; não copia pesos neurais automaticamente."""
+    rules: dict[str, SkillTransferRule] = field(default_factory=dict)
+
+    @classmethod
+    def defaults(cls) -> "SkillTransferRegistry":
+        schemas = ("direction_xy_v1", "differential_drive_v1")
+        rules = (
+            SkillTransferRule("goal_navigation", ("goal_vector", "rays"), schemas,
+                              "Navegação com vetor de chegada e percepção de obstáculos."),
+            SkillTransferRule("hazard_avoidance", ("rays", "contact"), schemas,
+                              "Evitar colisões e zonas perigosas."),
+            SkillTransferRule("item_approach", ("proximity", "rays"), schemas,
+                              "Aproximação de itens e entidades percebidas."),
+        )
+        return cls({rule.skill_id: rule for rule in rules})
+
+    def register(self, rule: SkillTransferRule) -> None:
+        if rule.skill_id in self.rules:
+            raise ValueError(f"Regra de transferência duplicada: {rule.skill_id}")
+        self.rules[rule.skill_id] = rule
+
+    @staticmethod
+    def _sensor_names(profile: dict[str, Any]) -> tuple[str, ...]:
+        return tuple(str(item.get("name", "")) for item in profile.get("sensor_schema", []))
+
+    @staticmethod
+    def _has_sensor(names: tuple[str, ...], required: str) -> bool:
+        return any(name == required or name.startswith(required + "_") for name in names)
+
+    def evaluate(
+        self,
+        skill_id: str,
+        source_profile: dict[str, Any],
+        target_profile: dict[str, Any],
+    ) -> SkillTransferAssessment:
+        source_body = str(source_profile.get("body_id", "unknown"))
+        target_body = str(target_profile.get("body_id", "unknown"))
+        rule = self.rules.get(skill_id)
+        if rule is None:
+            return SkillTransferAssessment(skill_id, source_body, target_body, False,
+                                           "Habilidade sem regra explícita de transferência.")
+        for label, profile in (("origem", source_profile), ("destino", target_profile)):
+            action = str(profile.get("action_schema", "unknown"))
+            if action not in rule.allowed_action_schemas:
+                return SkillTransferAssessment(skill_id, source_body, target_body, False,
+                                               f"Ação incompatível no perfil de {label}: {action}.")
+            names = self._sensor_names(profile)
+            missing = [required for required in rule.required_sensors
+                       if not self._has_sensor(names, required)]
+            if missing:
+                return SkillTransferAssessment(skill_id, source_body, target_body, False,
+                                               f"Sensores ausentes no perfil de {label}: {', '.join(missing)}.")
+        return SkillTransferAssessment(skill_id, source_body, target_body, True,
+                                       "Interfaces sensório-motoras atendem aos requisitos; transferência de pesos não é automática.")
+
+    def assess_demonstration(
+        self, evidence: SkillDemonstration, target_profile: dict[str, Any]
+    ) -> SkillTransferAssessment:
+        source_profile = {
+            "body_id": evidence.body_id,
+            "action_schema": evidence.action_schema,
+            "sensor_schema": [
+                {"name": name, "size": size} for name, size in evidence.sensor_schema
+            ],
+        }
+        return self.evaluate(evidence.skill_id, source_profile, target_profile)

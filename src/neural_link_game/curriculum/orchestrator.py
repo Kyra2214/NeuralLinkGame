@@ -128,6 +128,7 @@ class CurriculumTrainingOrchestrator:
                 episode_id=member.episode.episode_id,
                 definitions=definitions,
                 objective_statuses=member.episode.objectives.statuses,
+                body_profile=member.episode.agent.body_profile.to_dict(),
             )
 
     def _record_retention_evidence(self, population: Population) -> None:
