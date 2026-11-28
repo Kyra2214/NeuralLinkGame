@@ -253,6 +253,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--output", type=Path, default=Path("dist/SBOM.spdx.json"))
+    parser.add_argument(
+        "--include-installed", action="store_true",
+        help="Incluir distribuições instaladas no ambiente Python atual; use em venv isolado de release.",
+    )
     args = parser.parse_args(argv)
     root = args.root.expanduser().resolve()
     output = args.output if args.output.is_absolute() else root / args.output
