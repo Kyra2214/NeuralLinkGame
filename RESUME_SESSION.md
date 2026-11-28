@@ -97,7 +97,10 @@ Pendências Fase 15:
 - `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consulta à memória episódica e documentação das duas consultas.
 - `db0025b`, `c5fc1fb`, `366d463`: registro explícito da limitação de recompensa em validações tardias.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`: política de replay coletivo na decisão e sua configuração.
+- `2e4c7da`, `c17c2da`, `89b5645`, `07823bf`, `c7d603c`: documentação da recuperação contextual e replay exato.
+- `829e899`: atualização das decisões de arquitetura após integrar replay.
 - `87ff08f`, `e9ee18a`, `3161a14`, `41e1ea4`: persistência das configurações, validação de ações e otimização da consulta.
+- `ec5adeb`, `e08f1d5`: atualização do checkpoint de retomada.
 - `0aaddd3`: histórico de validação e evidência conflitante.
 - `de8f8cd`, `0c89e3e`, `4f57d10`: checkpoints de início de geração e restauração de parâmetros.
 - `a4369da`, `a90e01e`, `c8fde2a`: documentação de recuperação em fronteiras de geração.
