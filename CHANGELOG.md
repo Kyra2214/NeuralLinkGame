@@ -14,3 +14,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Criada a fundação Python em `src/neural_link_game`, com pacotes separados, contratos Protocol, configuração, coordenadas, aleatoriedade nomeada, logging, erros tipados e envelope JSON versionado.
 - Criado `docs/ARCHITECTURE.md`, ADR-001 e `docs/DEPENDENCIES.md`. Runtime segue sem dependências externas; setuptools é somente backend de build.
 - Registrada a pendência de validação da fundação para a etapa final, sem executar testes ou compilações.
+
+- Implementada a base do mundo 2D: entidades com IDs estáveis, ciclo de vida, snapshots, barramento de eventos e atualização por passos.
+- Implementados relógio de passo fixo, controle de execução/pausa/passo/reinício, execução headless e gravador versionado de episódios.
+- Implementados câmera 2D, grade lógica e adaptador de janela Tkinter. Integração visual completa e validação final ainda pendentes.
