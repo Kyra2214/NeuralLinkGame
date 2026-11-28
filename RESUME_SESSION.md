@@ -11,7 +11,7 @@
 - Fase 0: especificação documental concluída.
 - Fases 1 a 13: implementação-base escrita em diferentes graus; integração e validação final ainda pendentes conforme o roadmap.
 - Fase 14: implementação-base do ciclo evolutivo escrita e conectada; integração/validação final e evidências experimentais continuam pendentes.
-- Fase 15: memória episódica e coletiva implementadas em base funcional; faltam produtores semânticos automáticos, integração do conhecimento recuperado à decisão neural e consolidação da validação.
+- Fase 15: memória episódica e coletiva implementadas em base funcional; replay coletivo exato integrado à decisão; faltam produtores semânticos adicionais, generalização de memória e consolidação da validação.
 - Fases 16 a 23: ainda não iniciadas.
 - Percentual global: não calculado. Não há base honesta para declarar percentual sem inventariar e validar todos os critérios.
 - Nenhum teste, build ou bateria de validação foi executado nesta sequência. Tudo permanece reservado para depois de 100% da implementação.
@@ -41,6 +41,7 @@ Pendências Fase 14:
 Implementado:
 - `persistence/experience_repository.py`: memória episódica SQLite, com transições, métricas, eventos, snapshots e intercâmbio JSON.
 - `memory/collective_memory.py`: descobertas contextualizadas, evidências, deduplicação por fase/revisão/contexto, estados candidate/validated/refuted/disputed, confiança, histórico de validação, busca e intercâmbio JSON.
+- `memory/decision.py`: replay exato de ações validadas, com fallback neural quando não há correspondência ou há conflito.
 - `EpisodeRunner.report_discovery()`: delega novidade à memória coletiva quando conectada e despacha imediatamente eventos explícitos para pontuação e gravação.
 - `EpisodeRunner.query_collective_memory()` e `CollectiveMemory.query_for_agent()`: consultam somente fatos validados no mesmo contexto.
 - `EpisodeRunner.query_episodic_memory()`: consulta o histórico persistido do próprio indivíduo.
@@ -54,7 +55,7 @@ Implementado:
 Pendências Fase 15:
 - Ligar regras concretas do mundo à produção de descobertas semânticas; não se deve inferir descoberta válida de qualquer movimento/colisão.
 - Definir e aplicar validação semântica reproduzível para cada família de descoberta.
-- Integrar o consumo das descobertas recuperadas ao ciclo de decisão do agente/cérebro, sem vazar contexto ou aplicar fatos de outros mapas.
+- Expandir o replay para estados próximos/generalização controlada e integrar memória episódica individual à decisão sem reutilizar tentativas malsucedidas.
 - Recompensa retroativa para candidatos validados depois do encerramento do episódio; atualmente a validação tardia não reescreve o score do autor.
 - Integração/validação final.
 
@@ -94,6 +95,8 @@ Pendências Fase 15:
 - `5bab1cf`, `654ab66`, `5effc5a`: consulta contextual validada pelos episódios.
 - `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consulta à memória episódica e documentação das duas consultas.
 - `db0025b`, `c5fc1fb`, `366d463`: registro explícito da limitação de recompensa em validações tardias.
+- `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`: política de replay coletivo na decisão e sua configuração.
+- `87ff08f`, `e9ee18a`, `3161a14`, `41e1ea4`: persistência das configurações, validação de ações e otimização da consulta.
 - `0aaddd3`: histórico de validação e evidência conflitante.
 - `de8f8cd`, `0c89e3e`, `4f57d10`: checkpoints de início de geração e restauração de parâmetros.
 - `a4369da`, `a90e01e`, `c8fde2a`: documentação de recuperação em fronteiras de geração.
