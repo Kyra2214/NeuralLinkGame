@@ -446,23 +446,25 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 ### Objetivo
 Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíduo.
 
-- [ ] Adicionar armadilhas com diferentes regras.
-- [ ] Adicionar obstáculos móveis.
-- [ ] Adicionar caminhos que retornam ao início.
-- [ ] Adicionar teletransportes seguros e perigosos.
-- [ ] Adicionar inimigos com patrulha e perseguição.
-- [ ] Adicionar inimigos com estados e objetivos diferentes.
-- [ ] Implementar interação com itens.
-- [ ] Implementar pegar, carregar, soltar e arrastar objetos.
-- [ ] Implementar empurrar objetos quando aplicável.
-- [ ] Implementar portas condicionais.
-- [ ] Implementar enigmas simples.
-- [ ] Implementar enigmas compostos.
-- [ ] Implementar combate ou neutralização de inimigos quando a fase exigir.
-- [ ] Implementar transporte de objetos e corpos, se previsto nas regras da fase.
-- [ ] Criar objetivos distantes que exigem exploração e retorno.
-- [ ] Criar desafios com múltiplas etapas e dependências.
-- [ ] Verificar que habilidades antigas continuam funcionando em fases combinadas.
+- [~] Adicionar armadilhas com regras de contato, proximidade e temporização, dano e vida do indivíduo.
+- [~] Adicionar obstáculos móveis com patrulha por rota.
+- [~] Adicionar caminhos cíclicos que retornam ao primeiro ponto da rota.
+- [~] Adicionar teletransportes seguros e perigosos, com cooldown e rearmamento.
+- [~] Adicionar inimigos com patrulha e perseguição.
+- [~] Adicionar inimigos com estados de cenário, guarda e objetivos.
+- [~] Implementar interação com itens e inventário de chaves.
+- [~] Implementar pegar, carregar, soltar e arrastar objetos por CarrySystem e regras.
+- [~] Implementar empurrar objetos móveis com limite de impulso e proximidade.
+- [~] Implementar portas condicionais ligadas a chaves e inventário.
+- [~] Implementar enigmas simples com chave/porta e regras.
+- [~] Implementar enigmas compostos com ObjectiveGraph, grupos e dependências.
+- [~] Implementar neutralização de inimigos por regras de cenário.
+- [~] Implementar transporte de objetos com soltura automática ao atingir destino.
+- [ ] Criar cenários de referência com objetivos distantes que exigem exploração e retorno.
+- [~] Criar desafios com múltiplas etapas e dependências por grafo de objetivos.
+- [ ] Verificar que habilidades antigas continuam funcionando em fases combinadas na validação final.
+
+**Estado:** adicionados estados de saúde e inventário persistíveis, armadilhas com três modos de acionamento, teletransportadores seguros/perigosos, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra para pegar/soltar/empurrar/neutralizar e portas condicionais por chave. O grafo de objetivos já suporta sequências e transporte; a nova integração foi escrita, mas permanece sem testes/builds. Cenários de exploração/retorno e validação combinada de habilidades antigas continuam pendentes.
 
 **Entrega:** biblioteca de desafios que exige navegação, exploração, interação e planejamento.
 
