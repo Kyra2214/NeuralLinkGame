@@ -44,6 +44,8 @@ class PhysicsSystem:
         self.bounds = bounds
         self._active_zone_contacts: set[tuple[str, str]] = set()
         self.last_contacts: tuple[Contact, ...] = ()
+        self.last_candidate_pairs = 0
+        self.last_possible_pairs = 0
 
     def update(self, world: World, delta_seconds: float) -> None:
         if not isfinite(delta_seconds) or delta_seconds < 0:
@@ -76,13 +78,20 @@ class PhysicsSystem:
             )
         ]
 
+        candidate_pairs = self._build_candidate_pairs(circles, rectangles)
+        self.last_candidate_pairs = len(candidate_pairs)
+        collider_count = len(circles) + len(rectangles)
+        self.last_possible_pairs = collider_count * (collider_count - 1) // 2
+
         for index, first in enumerate(circles):
             for second in circles[index + 1:]:
+                if self._pair_key(first, second) not in candidate_pairs:
+                    continue
                 contact = self._resolve_circle_circle(first, second)
                 if contact is not None:
                     contacts.append(contact)
             for rectangle in rectangles:
-                if rectangle.entity_id == first.entity_id:
+                if rectangle.entity_id == first.entity_id or self._pair_key(first, rectangle) not in candidate_pairs:
                     continue
                 circle_body = first.components.try_get(PhysicsBody)
                 rectangle_body = rectangle.components.try_get(PhysicsBody)
@@ -100,11 +109,13 @@ class PhysicsSystem:
             if first_body is None or first_body.is_static:
                 continue
             for circle_entity in circles:
+                if self._pair_key(first, circle_entity) not in candidate_pairs:
+                    continue
                 contact = self._resolve_rectangle_circle(first, circle_entity)
                 if contact is not None:
                     contacts.append(contact)
             for second in rectangles:
-                if first.entity_id == second.entity_id:
+                if first.entity_id == second.entity_id or self._pair_key(first, second) not in candidate_pairs:
                     continue
                 second_body = second.components.try_get(PhysicsBody)
                 if second_body is not None and not second_body.is_static and first.entity_id > second.entity_id:
@@ -137,6 +148,8 @@ class PhysicsSystem:
     def reset(self) -> None:
         self._active_zone_contacts.clear()
         self.last_contacts = ()
+        self.last_candidate_pairs = 0
+        self.last_possible_pairs = 0
 
     def reset_entity(self, entity, transform: Transform2D) -> None:
         entity.transform = transform
@@ -154,6 +167,39 @@ class PhysicsSystem:
         self._active_zone_contacts = {
             pair for pair in self._active_zone_contacts if entity.entity_id not in pair
         }
+
+    @staticmethod
+    def _pair_key(first, second) -> tuple[str, str]:
+        return tuple(sorted((first.entity_id, second.entity_id)))
+
+    def _build_candidate_pairs(self, circles, rectangles) -> set[tuple[str, str]]:
+        """Sweep-and-prune por AABB; narrow phase permanece inalterada."""
+        bounds = []
+        for entity in (*circles, *rectangles):
+            circle = entity.components.try_get(CircleCollider)
+            rectangle = entity.components.try_get(RectangleCollider)
+            if circle is not None:
+                center = circle.world_center(entity.transform)
+                radius = circle.world_radius(entity.transform)
+                aabb = (center.x - radius, center.y - radius, center.x + radius, center.y + radius)
+            elif rectangle is not None:
+                corners = rectangle.world_corners(entity.transform)
+                xs = [point.x for point in corners]
+                ys = [point.y for point in corners]
+                aabb = (min(xs), min(ys), max(xs), max(ys))
+            else:
+                continue
+            bounds.append((aabb[0], aabb[1], aabb[2], aabb[3], entity))
+        bounds.sort(key=lambda item: (item[0], item[4].entity_id))
+        candidates: set[tuple[str, str]] = set()
+        for index, first in enumerate(bounds):
+            for second in bounds[index + 1:]:
+                if second[0] > first[2]:
+                    break
+                if second[1] > first[3] or second[3] < first[1]:
+                    continue
+                candidates.add(self._pair_key(first[4], second[4]))
+        return candidates
 
     def _resolve_circle_circle(self, first, second) -> Contact | None:
         collider_a = first.components.get(CircleCollider)
