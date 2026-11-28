@@ -89,6 +89,7 @@ class ScoreTracker:
                 self._apply(event, ScoreEventKind.WRONG_PATH.value, self.policy.wrong_path, payload)
             elif event.name == ScoreEventKind.DEATH.value and payload.get("entity_id") == self.individual_id:
                 self._apply(event, ScoreEventKind.DEATH.value, self.policy.death, payload)
+                self.metrics.deaths += 1
             elif event.name == "collision.resolved":
                 pair = {payload.get("entity_a"), payload.get("entity_b")}
                 if self.individual_id in pair:
@@ -114,9 +115,6 @@ class ScoreTracker:
                                 payload,
                             )
                             self.metrics.wrong_paths += 1
-            elif event.name == "entity.died" and payload.get("entity_id") == self.individual_id:
-                self._apply(event, ScoreEventKind.DEATH.value, self.policy.death, payload)
-                self.metrics.deaths += 1
         self._active_wrong_pairs = current_wrong_pairs
         return self.score - before
 
