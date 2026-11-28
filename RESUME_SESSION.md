@@ -50,7 +50,10 @@ Implementado:
 - `EpisodeRecorder` registra o UUID do episódio no JSON, mantendo a ligação entre memória coletiva e episódio original.
 - Eventos explícitos de descoberta/erro são rejeitados após o encerramento para impedir mutação retroativa do resultado.
 - Conclusões de objetivos e da fase geram automaticamente descobertas validadas com contexto pré-ação; outros produtores ainda dependem das regras concretas do mundo.
-- `EvolutionCoordinator`: conecta a memória coletiva aos episódios e persiste cada episódio imediatamente quando o indivíduo termina.
+- `EvolutionCoordinator`: conecta a memória coletiva aos episódios, persiste cada episódio imediatamente quando o indivíduo termina e aplica reivindicações de recompensa tardia antes da avaliação/seleção.
+- `CollectiveMemory`: mantém reivindicações idempotentes atribuídas à primeira evidência quando candidatos são promovidos a validados.
+- `EpisodeMemoryRepository`: ajusta score histórico persistido sem duplicar recompensas.
+- `ScoreTracker`: aplica recompensa tardia ao score e histórico de eventos do autor ainda presente.
 - Documentação: `docs/MEMORY.md`.
 
 Pendências Fase 15:
@@ -74,6 +77,7 @@ Pendências Fase 15:
 - `src/neural_link_game/engine/population_runner.py`
 - `src/neural_link_game/engine/recording.py`
 - `src/neural_link_game/domain/experience.py`
+- `src/neural_link_game/domain/scoring.py`
 - `docs/ROADMAP.md`
 - `docs/MEMORY.md` (novo)
 - `docs/ARCHITECTURE.md`
@@ -99,7 +103,10 @@ Pendências Fase 15:
 - `51ff558`, `e5eaaa1`: README e changelog.
 - `5bab1cf`, `654ab66`, `5effc5a`: consulta contextual validada pelos episódios.
 - `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consulta à memória episódica e documentação das duas consultas.
-- `db0025b`, `c5fc1fb`, `366d463`: registro explícito da limitação de recompensa em validações tardias.
+- `db0025b`, `c5fc1fb`, `366d463`: registro inicial da limitação de recompensa em validações tardias.
+- `9ff0154`, `b45ef4a`, `39aedd`, `90e5b2d`: reivindicações idempotentes e exportação/importação de recompensas tardias.
+- `815c872`, `a8caa30`, `e618b78`, `ac4dbc1`, `77f2ef5`: ajuste de score episódico, histórico e aplicação antes da seleção.
+- `c405544`, `d6031f7`, `cb1303a`, `edc11c6`: documentação e roadmap da recompensa tardia.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`: política de replay coletivo na decisão e sua configuração.
 - `213b615`, `b70832a`, `5ff8396`, `9c00595`: produtores por objetivo e contexto pré-ação consistente.
 - `622a6b7`, `813ab1c`, `8db7ec2`, `92f4b5c`, `dcdec94`, `ad20084`, `87ff08f`, `e9ee18a`, `3161a14`, `41e1ea4`: replay exato de ações validadas e persistência de configuração.
