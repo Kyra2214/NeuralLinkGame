@@ -10,6 +10,8 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: criada memória episódica individual em SQLite, com experiências, eventos, métricas, snapshots e exportação/importação.
 - Fase 15: criada memória coletiva contextual em SQLite, com deduplicação por fase/revisão/contexto, evidências, proveniência, status de validação/refutação/disputa, busca e exportação/importação JSON.
 - Fase 15: EpisodeRunner pode classificar descobertas pela memória coletiva e despachar imediatamente eventos explícitos para score/gravador; EvolutionCoordinator conecta a memória coletiva e pode persistir episódios concluídos.
+- Fase 15: adicionada consulta de descobertas validadas estritamente no mesmo contexto; os bancos SQLite agora fecham conexões em todos os caminhos de operação.
+- ADR-008 documenta as escolhas da primeira política evolutiva e seus limites, incluindo a preservação ativa de diversidade ainda pendente.
 - Atualizados README, arquitetura, documentação de população, MEMORY.md, roadmap e RESUME_SESSION.md. Integração/validação final continua pendente; nenhum teste ou build foi executado.
 
 
