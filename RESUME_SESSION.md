@@ -45,6 +45,7 @@ Implementado:
 - `EpisodeRunner.query_collective_memory()` e `CollectiveMemory.query_for_agent()`: consultam somente fatos validados no mesmo contexto.
 - `EpisodeRunner.query_episodic_memory()`: consulta o histórico persistido do próprio indivíduo.
 - `EpisodeRunner.reset()` preserva os conectores de memória e o callback de persistência.
+- `EpisodeRecorder` registra o UUID do episódio no JSON, mantendo a ligação entre memória coletiva e episódio original.
 - A conclusão bem-sucedida de uma fase gera automaticamente uma descoberta validada `phase-solution` contextual; outros produtores ainda dependem das regras concretas do mundo.
 - `EvolutionCoordinator`: conecta a memória coletiva aos episódios e persiste cada episódio imediatamente quando o indivíduo termina.
 - Documentação: `docs/MEMORY.md`.
@@ -102,7 +103,7 @@ Pendências Fase 15:
 - `db0025b`, `c5fc1fb`, `366d463`: documentação da limitação de validação tardia.
 - `16003bb`: atualização do estado de retomada.
 - `3253e52`: preservação de integrações de memória ao reiniciar episódios.
-- `65960d3`: registro da correção no changelog.
+- `72079d4`, `1a71c59`, `ab9f8b4`: identidade do episódio no registro e documentação.
 - `d3795c1`, `46ebf69`: ADR-009 e índice de decisões de memória.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
 - `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
