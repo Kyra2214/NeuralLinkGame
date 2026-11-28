@@ -6,7 +6,7 @@ from typing import Any
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
-from neural_link_game.domain.interactions import Carryable, CarrySlot, Collectible, DoorState, Inventory
+from neural_link_game.domain.interactions import Carryable, Collectible, DoorState, Inventory
 from neural_link_game.domain.objectives import (
     ObjectiveDefinition,
     ObjectiveGraph,
