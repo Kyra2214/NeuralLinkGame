@@ -56,7 +56,7 @@ summary = PopulationRunner(population).run_batch(parallel=True)
 
 ## Evolução e checkpoints
 
-A Fase 14 adiciona `EvolutionCoordinator`, que executa a população até o encerramento dos episódios, calcula avaliação e diversidade, atualiza estagnação, seleciona progenitores, registra genealogia e cria a geração seguinte por elitismo configurável e mutação determinística. A diversidade genética é medida e usada como desempate no ranking; uma política ativa de preservação de diversidade ainda está pendente.
+A Fase 14 adiciona `EvolutionCoordinator`, que executa a população até o encerramento dos episódios, calcula avaliação e diversidade, atualiza estagnação, seleciona progenitores, registra genealogia e cria a geração seguinte por elitismo configurável e mutação determinística. A diversidade genética é medida e também preservada na formação do conjunto de progenitores: após a seleção por aptidão, o método farthest-first escolhe até quatro genomas, iniciando pelo melhor rankeado e acrescentando o mais distante do conjunto escolhido. O tamanho do conjunto é configurável e restaurado pelo checkpoint.
 
 O padrão mantém metade da população como progenitora, com mínimo de dois quando o tamanho permite. Elitismo é configurável e vem desativado por padrão. Cruzamento está desativado na primeira versão; os parâmetros e a decisão são registrados nos metadados.
 
@@ -82,7 +82,7 @@ next_population, cycles = coordinator.run_generations(
 
 ## Limites e pendências
 
-- A diversidade é medida, mas ainda falta uma política ativa para evitar colapso genético.
+- A seleção farthest-first preserva diversidade entre progenitores sobreviventes, mas não consegue recuperar diversidade que já desapareceu da população.
 - A seleção usa score como critério primário; conclusão, sobrevivência, erros, passos e novidade genética entram como desempates.
 - O cruzamento está desativado até existir uma estratégia compatível com a arquitetura e evidência experimental.
 - A memória episódica e coletiva está descrita em [MEMORY.md](MEMORY.md); o coordenador pode persistir episódios e conectar a classificação de descobertas.
