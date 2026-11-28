@@ -144,12 +144,49 @@ class PhaseEditorModel:
                 position=duplicate.transform.position + offset,
             )
             duplicates.append(duplicate)
+        if len(duplicates) > 1 or originals[0].group_id is not None:
+            duplicate_group_id = self._id_factory()
+            for duplicate in duplicates:
+                duplicate.group_id = duplicate_group_id
         self._edit(
             "Duplicate entities",
             lambda phase: phase.entities.extend(duplicates),
         )
         self.select_many([entity.entity_id for entity in duplicates])
         return tuple(entity.entity_id for entity in duplicates)
+
+    def group_selected(self) -> str | None:
+        selected = self._editable_selected_ids()
+        if len(selected) < 2:
+            return None
+        group_id = self._id_factory()
+
+        def mutate(phase: PhaseDocument) -> None:
+            for entity in phase.entities:
+                if entity.entity_id in selected:
+                    entity.group_id = group_id
+
+        self._edit("Group entities", mutate)
+        return group_id
+
+    def ungroup_selected(self) -> None:
+        selected = self._editable_selected_ids()
+        if not selected:
+            return
+
+        def mutate(phase: PhaseDocument) -> None:
+            for entity in phase.entities:
+                if entity.entity_id in selected:
+                    entity.group_id = None
+
+        self._edit("Ungroup entities", mutate)
+
+    def select_group(self, group_id: str) -> None:
+        self.select_many([
+            entity.entity_id
+            for entity in self.phase.entities
+            if entity.group_id == group_id
+        ])
 
     def copy_selected(self) -> int:
         self._clipboard = [
@@ -172,6 +209,10 @@ class PhaseEditorModel:
             entity.layer_id = self.active_layer_id
             self._set_transform(entity, position=entity.transform.position + offset)
             pasted.append(entity)
+        if len(pasted) > 1 or any(entity.group_id is not None for entity in pasted):
+            pasted_group_id = self._id_factory()
+            for entity in pasted:
+                entity.group_id = pasted_group_id
         self._edit("Paste entities", lambda phase: phase.entities.extend(pasted))
         self.select_many([entity.entity_id for entity in pasted])
         return tuple(entity.entity_id for entity in pasted)
