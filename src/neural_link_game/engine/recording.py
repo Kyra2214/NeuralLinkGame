@@ -30,6 +30,7 @@ class EpisodeRecorder:
         self._events: list[dict[str, Any]] = []
         self._observations: list[dict[str, Any]] = []
         self._actions: list[dict[str, Any]] = []
+        self._network_traces: list[dict[str, Any]] = []
         self._outcome: str | None = None
         self._final_tick: int | None = None
         self._initial_individual_state: dict[str, Any] | None = None
@@ -70,6 +71,31 @@ class EpisodeRecorder:
             {"tick": tick, "individual_id": individual_id, "values": list(values)}
         )
 
+    def record_network_trace(
+        self,
+        *,
+        tick: int,
+        individual_id: str,
+        trace: Any,
+    ) -> None:
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
+            raise ValueError("tick do trace deve ser inteiro positivo.")
+        if not individual_id:
+            raise ValueError("individual_id do trace não pode ser vazio.")
+        payload = trace.to_dict() if hasattr(trace, "to_dict") else trace
+        if not isinstance(payload, dict):
+            raise TypeError("trace deve ser serializável como objeto.")
+        self._network_traces.append({
+            "tick": tick,
+            "individual_id": individual_id,
+            "trace": dict(payload),
+        })
+
+    def set_metadata(self, key: str, value: Any) -> None:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("Chave de metadata não pode ser vazia.")
+        self._metadata[key] = value
+
     def record_individual_states(
         self,
         *,
@@ -98,6 +124,7 @@ class EpisodeRecorder:
             "events": list(self._events),
             "observations": list(self._observations),
             "actions": list(self._actions),
+            "network_traces": list(self._network_traces),
             "outcome": self._outcome,
             "final_tick": self._final_tick,
             "individual_state": {
