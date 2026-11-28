@@ -20,10 +20,6 @@ class PhaseLayer:
     def __post_init__(self) -> None:
         if not self.layer_id or not self.layer_id.strip():
             raise ValueError("layer_id não pode ser vazio.")
-        if self.group_id is not None and (
-            not isinstance(self.group_id, str) or not self.group_id.strip()
-        ):
-            raise ValueError("group_id deve ser nulo ou um texto não vazio.")
         if not self.name or not self.name.strip():
             raise ValueError("O nome da camada não pode ser vazio.")
 
@@ -47,6 +43,10 @@ class PhaseEntity:
             raise ValueError("entity_type não pode ser vazio.")
         if not self.layer_id or not self.layer_id.strip():
             raise ValueError("layer_id não pode ser vazio.")
+        if self.group_id is not None and (
+            not isinstance(self.group_id, str) or not self.group_id.strip()
+        ):
+            raise ValueError("group_id deve ser nulo ou um texto não vazio.")
         if not isinstance(self.properties, dict):
             raise ValueError("properties deve ser um objeto.")
         for key in ("radius", "width", "height"):
