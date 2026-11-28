@@ -176,6 +176,27 @@ class EpisodeRunner:
                         },
                     },
                 )
+        if self.discovery_classifier is not None and decision_context_id:
+            for event in self.world.recent_events:
+                if (
+                    event.name != "door.opened"
+                    or event.payload.get("actor_entity_id") != self.agent_id
+                ):
+                    continue
+                door_id = str(event.payload.get("entity_id") or "unknown-door")
+                self.report_discovery(
+                    f"door-opened:{self.phase.phase_id}:{self.phase.revision}:{door_id}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "door.opened",
+                            "door_id": door_id,
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
         if self.discovery_classifier is not None and decision_context_id and self.objectives.phase_state != "won":
             for event in self.world.recent_events:
                 if (
