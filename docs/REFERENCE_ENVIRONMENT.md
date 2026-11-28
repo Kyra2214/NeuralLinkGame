@@ -1,0 +1,30 @@
+# Primeiro ambiente de treinamento
+
+## Mapas de referência
+
+`examples/reference_maps.py` fornece dois mapas:
+- `reference-simple-route`: percurso introdutório com início, chegada e obstáculos.
+- `reference-alternative-route`: percurso com barreira girada e zona de perigo.
+
+A fase conhece a posição da chegada para avaliar o objetivo. A observação entregue ao controlador contém somente estado próprio normalizado (posição e velocidade), sem coordenadas da chegada ou rota.
+
+## Ações e observações iniciais
+
+A ação contínua contém dois valores direcionais em [-1, 1]. (0, 0) funciona como freio. A observação inicial contém posição normalizada e velocidade do indivíduo. Sensores ambientais serão ampliados na Fase 10.
+
+## Limites do episódio
+
+`SimulationConfig` define passo fixo, semente e limite máximo de passos. O episódio termina por conclusão dos objetivos, falha do agente/objetivo ou timeout. O resultado inclui trajetória e registro JSON de eventos, observações e ações.
+
+## Execução
+
+```bash
+python -m pip install -e .
+python -m neural_link_game.examples.run_reference --map simple --seed 42 --max-steps 10000 --output data/episodes/reference.json
+```
+
+O controlador aleatório usa uma semente própria e reproduzível. Ele é uma referência de exploração, não uma solução esperada para os mapas.
+
+## Testes
+
+Os mapas e comandos foram escritos, mas não executados nesta etapa. A validação de execução e comparação de resultados permanece reservada para a etapa final do roadmap.
