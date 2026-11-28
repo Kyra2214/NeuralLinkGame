@@ -1,0 +1,437 @@
+"""Memória coletiva contextual e persistente de descobertas.
+
+A primeira versão usa SQLite da biblioteca padrão. Registros e evidências são
+append-only; validações alteram o estado atual sem apagar o histórico.
+"""
+
+import hashlib
+import json
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any
+
+
+_SCHEMA_VERSION = 1
+_VALID_STATUSES = {"candidate", "validated", "refuted", "disputed"}
+
+
+def _json(value: Any) -> str:
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+class CollectiveMemory:
+    """Registra descobertas independentemente do score ou vida do autor."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.database_path = Path(database_path).expanduser().resolve()
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(
+            self.database_path,
+            timeout=30.0,
+            isolation_level="IMMEDIATE",
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 30000")
+        return connection
+
+    def _initialize(self) -> None:
+        with self._connect() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS memory_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS discoveries (
+                    record_id TEXT PRIMARY KEY,
+                    discovery_id TEXT NOT NULL,
+                    context_key TEXT NOT NULL,
+                    phase_id TEXT NOT NULL,
+                    phase_revision TEXT NOT NULL,
+                    context_id TEXT,
+                    status TEXT NOT NULL,
+                    confidence REAL NOT NULL DEFAULT 0.0,
+                    payload_json TEXT NOT NULL,
+                    first_seen_at REAL NOT NULL,
+                    last_seen_at REAL NOT NULL,
+                    observation_count INTEGER NOT NULL DEFAULT 1,
+                    UNIQUE(context_key, discovery_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_discoveries_context
+                    ON discoveries(phase_id, phase_revision, context_id, status);
+                CREATE TABLE IF NOT EXISTS discovery_evidence (
+                    evidence_id TEXT PRIMARY KEY,
+                    record_id TEXT NOT NULL REFERENCES discoveries(record_id),
+                    individual_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL,
+                    state_json TEXT,
+                    action_json TEXT,
+                    consequence_json TEXT,
+                    metadata_json TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_evidence_record
+                    ON discovery_evidence(record_id, generation, individual_id);
+                CREATE TABLE IF NOT EXISTS validation_history (
+                    validation_id TEXT PRIMARY KEY,
+                    record_id TEXT NOT NULL REFERENCES discoveries(record_id),
+                    status TEXT NOT NULL,
+                    confidence REAL NOT NULL,
+                    reviewer TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
+                );
+                """
+            )
+            row = connection.execute(
+                "SELECT value FROM memory_metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            if row is None:
+                connection.execute(
+                    "INSERT INTO memory_metadata(key, value) VALUES('schema_version', ?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+            elif int(row["value"]) != _SCHEMA_VERSION:
+                raise ValueError("Versão do banco de memória não suportada.")
+
+    def classify_and_record(
+        self,
+        discovery_id: str,
+        *,
+        phase_id: str,
+        phase_revision: str | int,
+        individual_id: str,
+        generation: int,
+        episode_id: str,
+        tick: int,
+        context_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> bool:
+        """Registra evidência e retorna True somente na primeira ocorrência contextual."""
+        required = {
+            "discovery_id": discovery_id,
+            "phase_id": phase_id,
+            "individual_id": individual_id,
+            "episode_id": episode_id,
+        }
+        if any(not isinstance(value, str) or not value.strip() for value in required.values()):
+            raise ValueError("IDs de descoberta, fase, indivíduo e episódio são obrigatórios.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick deve ser inteiro não negativo.")
+        if context_id is not None and (
+            not isinstance(context_id, str) or not context_id.strip()
+        ):
+            raise ValueError("context_id deve ser texto não vazio ou None.")
+
+        details = dict(metadata or {})
+        metadata_json = _json(details)
+        phase_version = str(phase_revision)
+        context = {
+            "phase_id": phase_id,
+            "phase_revision": phase_version,
+            "context_id": context_id,
+        }
+        context_key = _digest(_json(context))
+        record_id = _digest(f"{context_key}:{discovery_id}")
+        now = time.time()
+        evidence = {
+            "record_id": record_id,
+            "individual_id": individual_id,
+            "generation": generation,
+            "episode_id": episode_id,
+            "tick": tick,
+            "state": details.get("state"),
+            "action": details.get("action"),
+            "consequence": details.get("consequence"),
+            "metadata": details,
+        }
+        evidence_id = _digest(_json(evidence))
+        payload = {
+            "state": details.get("state"),
+            "action": details.get("action"),
+            "consequence": details.get("consequence"),
+            "metadata": details,
+        }
+
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO discoveries(
+                    record_id, discovery_id, context_key, phase_id, phase_revision,
+                    context_id, status, confidence, payload_json,
+                    first_seen_at, last_seen_at, observation_count
+                ) VALUES(?, ?, ?, ?, ?, ?, 'candidate', 0.0, ?, ?, ?, 1)
+                """,
+                (
+                    record_id,
+                    discovery_id,
+                    context_key,
+                    phase_id,
+                    phase_version,
+                    context_id,
+                    _json(payload),
+                    now,
+                    now,
+                ),
+            )
+            is_new = cursor.rowcount == 1
+            if not is_new:
+                connection.execute(
+                    """
+                    UPDATE discoveries
+                    SET last_seen_at = ?, observation_count = observation_count + 1
+                    WHERE record_id = ?
+                    """,
+                    (now, record_id),
+                )
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO discovery_evidence(
+                    evidence_id, record_id, individual_id, generation, episode_id,
+                    tick, state_json, action_json, consequence_json, metadata_json, recorded_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    evidence_id,
+                    record_id,
+                    individual_id,
+                    generation,
+                    episode_id,
+                    tick,
+                    None if evidence["state"] is None else _json(evidence["state"]),
+                    None if evidence["action"] is None else _json(evidence["action"]),
+                    None if evidence["consequence"] is None else _json(evidence["consequence"]),
+                    metadata_json,
+                    now,
+                ),
+            )
+            return is_new
+
+    def set_validation(
+        self,
+        record_id: str,
+        *,
+        status: str,
+        confidence: float,
+        reviewer: str,
+        reason: str,
+    ) -> None:
+        if status not in {"validated", "refuted", "disputed"}:
+            raise ValueError("status deve ser validated, refuted ou disputed.")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+            raise ValueError("confidence deve ser numérico.")
+        if not 0.0 <= float(confidence) <= 1.0:
+            raise ValueError("confidence deve estar entre 0 e 1.")
+        if not reviewer.strip():
+            raise ValueError("reviewer não pode ser vazio.")
+        now = time.time()
+        validation_id = _digest(
+            _json(
+                {
+                    "record_id": record_id,
+                    "status": status,
+                    "confidence": float(confidence),
+                    "reviewer": reviewer,
+                    "reason": reason,
+                    "recorded_at": now,
+                }
+            )
+        )
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE discoveries SET status = ?, confidence = ?, last_seen_at = ? WHERE record_id = ?",
+                (status, float(confidence), now, record_id),
+            )
+            if cursor.rowcount != 1:
+                raise KeyError(f"Descoberta não encontrada: {record_id}")
+            connection.execute(
+                """
+                INSERT INTO validation_history(
+                    validation_id, record_id, status, confidence, reviewer, reason, recorded_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?)
+                """,
+                (validation_id, record_id, status, float(confidence), reviewer, reason, now),
+            )
+
+    def search(
+        self,
+        *,
+        phase_id: str | None = None,
+        phase_revision: str | int | None = None,
+        context_id: str | None = None,
+        status: str | None = None,
+        limit: int = 100,
+    ) -> tuple[dict[str, Any], ...]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
+            raise ValueError("limit deve ser inteiro entre 1 e 10000.")
+        if status is not None and status not in _VALID_STATUSES:
+            raise ValueError("status de descoberta inválido.")
+        clauses: list[str] = []
+        parameters: list[Any] = []
+        for column, value in (
+            ("phase_id", phase_id),
+            ("phase_revision", None if phase_revision is None else str(phase_revision)),
+            ("context_id", context_id),
+            ("status", status),
+        ):
+            if value is not None:
+                clauses.append(f"{column} = ?")
+                parameters.append(value)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"SELECT * FROM discoveries{where} ORDER BY first_seen_at, record_id LIMIT ?",
+                (*parameters, limit),
+            ).fetchall()
+            results: list[dict[str, Any]] = []
+            for row in rows:
+                item = dict(row)
+                item["payload"] = json.loads(item.pop("payload_json"))
+                evidence_rows = connection.execute(
+                    """
+                    SELECT individual_id, generation, episode_id, tick, state_json,
+                           action_json, consequence_json, metadata_json, recorded_at
+                    FROM discovery_evidence WHERE record_id = ? ORDER BY recorded_at, evidence_id
+                    """,
+                    (row["record_id"],),
+                ).fetchall()
+                item["evidence"] = []
+                for evidence_row in evidence_rows:
+                    evidence = dict(evidence_row)
+                    for key in ("state_json", "action_json", "consequence_json", "metadata_json"):
+                        raw = evidence.pop(key)
+                        evidence[key.removesuffix("_json")] = None if raw is None else json.loads(raw)
+                    item["evidence"].append(evidence)
+                item["validation_history"] = [
+                    dict(entry)
+                    for entry in connection.execute(
+                        """
+                        SELECT status, confidence, reviewer, reason, recorded_at
+                        FROM validation_history WHERE record_id = ? ORDER BY recorded_at, validation_id
+                        """,
+                        (row["record_id"],),
+                    ).fetchall()
+                ]
+                results.append(item)
+        return tuple(results)
+
+    def export_json(self) -> str:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM discoveries ORDER BY first_seen_at, record_id"
+            ).fetchall()
+            discoveries = []
+            for row in rows:
+                record = dict(row)
+                record["payload"] = json.loads(record.pop("payload_json"))
+                record["evidence"] = [
+                    dict(item)
+                    for item in connection.execute(
+                        "SELECT * FROM discovery_evidence WHERE record_id = ? ORDER BY recorded_at, evidence_id",
+                        (row["record_id"],),
+                    ).fetchall()
+                ]
+                record["validation_history"] = [
+                    dict(item)
+                    for item in connection.execute(
+                        "SELECT * FROM validation_history WHERE record_id = ? ORDER BY recorded_at, validation_id",
+                        (row["record_id"],),
+                    ).fetchall()
+                ]
+                discoveries.append(record)
+        return _json({"kind": "collective_memory", "schema_version": _SCHEMA_VERSION, "discoveries": discoveries})
+
+    def import_json(self, document_json: str) -> int:
+        try:
+            document = json.loads(document_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Exportação de memória inválida: {exc}") from exc
+        if (
+            not isinstance(document, dict)
+            or document.get("kind") != "collective_memory"
+            or document.get("schema_version") != _SCHEMA_VERSION
+            or not isinstance(document.get("discoveries"), list)
+        ):
+            raise ValueError("Formato de exportação de memória incompatível.")
+        imported = 0
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for item in document["discoveries"]:
+                required = {
+                    "record_id", "discovery_id", "context_key", "phase_id",
+                    "phase_revision", "status", "confidence", "payload",
+                    "first_seen_at", "last_seen_at", "observation_count",
+                }
+                if not required.issubset(item):
+                    raise ValueError("Registro exportado incompleto.")
+                if item["status"] not in _VALID_STATUSES:
+                    raise ValueError("Status inválido na exportação.")
+                cursor = connection.execute(
+                    """
+                    INSERT OR IGNORE INTO discoveries(
+                        record_id, discovery_id, context_key, phase_id, phase_revision,
+                        context_id, status, confidence, payload_json,
+                        first_seen_at, last_seen_at, observation_count
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        item["record_id"], item["discovery_id"], item["context_key"],
+                        item["phase_id"], str(item["phase_revision"]), item.get("context_id"),
+                        item["status"], float(item["confidence"]), _json(item["payload"]),
+                        float(item["first_seen_at"]), float(item["last_seen_at"]),
+                        int(item["observation_count"]),
+                    ),
+                )
+                imported += cursor.rowcount
+                for evidence in item.get("evidence", []):
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO discovery_evidence(
+                            evidence_id, record_id, individual_id, generation, episode_id,
+                            tick, state_json, action_json, consequence_json, metadata_json, recorded_at
+                        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            evidence["evidence_id"], item["record_id"], evidence["individual_id"],
+                            int(evidence["generation"]), evidence["episode_id"], int(evidence["tick"]),
+                            evidence.get("state_json"), evidence.get("action_json"),
+                            evidence.get("consequence_json"), evidence["metadata_json"],
+                            float(evidence["recorded_at"]),
+                        ),
+                    )
+                for validation in item.get("validation_history", []):
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO validation_history(
+                            validation_id, record_id, status, confidence, reviewer, reason, recorded_at
+                        ) VALUES(?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            validation["validation_id"], item["record_id"], validation["status"],
+                            float(validation["confidence"]), validation["reviewer"],
+                            validation["reason"], float(validation["recorded_at"]),
+                        ),
+                    )
+        return imported
