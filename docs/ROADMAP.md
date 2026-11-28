@@ -124,20 +124,22 @@ Garantir que o corpo possa mudar sem reconstruir o cérebro ou os sistemas de po
 ### Objetivo
 Dar consistência física ao ambiente e às interações.
 
-- [ ] Definir modelo de movimento e integração física inicial.
-- [ ] Implementar velocidade e aceleração.
-- [ ] Implementar limites do mundo.
-- [ ] Implementar colisão círculo-círculo.
-- [ ] Implementar colisão círculo-parede.
-- [ ] Implementar colisão com obstáculos retangulares.
-- [ ] Implementar detecção de contato e resolução de colisão.
-- [ ] Implementar materiais ou propriedades de superfície, se necessários.
-- [ ] Implementar zonas de perigo e zonas de objetivo.
-- [ ] Implementar reinício de posição e estado.
-- [ ] Registrar colisões e causas de morte.
-- [ ] Criar cenários de validação física.
+- [~] Definir modelo de movimento e integração física inicial.
+- [~] Implementar velocidade e aceleração.
+- [~] Implementar limites do mundo.
+- [~] Implementar colisão círculo-círculo.
+- [~] Implementar colisão círculo-parede.
+- [~] Implementar colisão com obstáculos retangulares.
+- [~] Implementar detecção de contato e resolução de colisão.
+- [~] Implementar materiais ou propriedades de superfície, se necessários.
+- [~] Implementar zonas de perigo e zonas de objetivo.
+- [~] Implementar reinício de posição e estado.
+- [~] Registrar colisões e causas de morte.
+- [~] Criar cenários de validação física.
 
 **Entrega:** o círculo se movimenta e colide de maneira previsível.
+
+**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. Validação final permanece pendente.
 
 ## Fase 5: editor visual de fases, núcleo
 
