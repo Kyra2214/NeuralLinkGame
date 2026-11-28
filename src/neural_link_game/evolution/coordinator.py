@@ -25,6 +25,7 @@ from neural_link_game.persistence.experience_repository import EpisodeMemoryRepo
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
+from neural_link_game.persistence.run_recovery import RunRecoveryJournal
 from neural_link_game.lab.repository import ExperimentRepository
 
 
@@ -55,6 +56,7 @@ class EvolutionCoordinator:
         memory_context_resolver: Callable[..., str | None] | None = None,
         experiment_repository: ExperimentRepository | None = None,
         experiment_id: str | None = None,
+        recovery_journal: RunRecoveryJournal | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -67,6 +69,7 @@ class EvolutionCoordinator:
             raise ValueError("experiment_repository e experiment_id devem ser fornecidos juntos.")
         self.experiment_repository = experiment_repository
         self.experiment_id = experiment_id
+        self.recovery_journal = recovery_journal
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -210,6 +213,9 @@ class EvolutionCoordinator:
                     history=self.history,
                 )
                 self._checkpointed_generation = population.generation
+        if self.recovery_journal is not None and self.checkpoints is not None:
+            active_checkpoint = checkpoint_id or f"generation-{population.generation:04d}"
+            self.recovery_journal.begin_generation(population.generation, active_checkpoint)
         knowledge_version = (
             self.collective_memory.knowledge_version
             if self.collective_memory is not None else "no-collective-memory"
@@ -242,7 +248,12 @@ class EvolutionCoordinator:
                         result=member.episode.result(),
                     )
                 )
-        execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
+        try:
+            execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
+        except Exception as exc:
+            if self.recovery_journal is not None:
+                self.recovery_journal.record_failure(population.generation, exc)
+            raise
         self.apply_pending_discovery_rewards(population)
         evaluation = self.evaluator.evaluate(population)
         diversity = measure_population_diversity(population)
@@ -308,6 +319,9 @@ class EvolutionCoordinator:
                 history=self.history,
             )
             self._checkpointed_generation = next_population.generation
+        if self.recovery_journal is not None and self.checkpoints is not None:
+            next_checkpoint = checkpoint_id or f"generation-{next_population.generation:04d}"
+            self.recovery_journal.complete_generation(population.generation, next_checkpoint)
 
         return EvolutionCycleResult(
             completed_population_id=population.population_id,
