@@ -52,6 +52,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Entidades do cenário](docs/SCENARIO_ENTITIES.md)
 - [Objetivos e lógica de fases](docs/OBJECTIVES.md)
 - [Ambiente de treinamento de referência](docs/REFERENCE_ENVIRONMENT.md)
+- [Sensores e observações](docs/SENSORS.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
