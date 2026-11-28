@@ -9,6 +9,7 @@ from neural_link_game.domain.objectives import (
     ObjectiveGraph,
     ObjectiveKind,
 )
+from neural_link_game.contracts import BrainPort
 from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
@@ -119,6 +120,18 @@ class EpisodeRunner:
         if self.status != "running":
             self._finish()
         return self.status == "running"
+
+    def attach_brain(self, brain: BrainPort) -> None:
+        self.agent.attach_brain(brain)
+
+    def run_brain(self) -> EpisodeResult:
+        if self.agent.brain is None:
+            raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
+        while self.status == "running":
+            observation = self.agent.observe(self.world)
+            action = self.agent.brain.decide(observation)
+            self.step(action)
+        return self.result()
 
     def run(self, controller: Controller) -> EpisodeResult:
         while self.status == "running":
