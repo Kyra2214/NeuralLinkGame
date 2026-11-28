@@ -64,3 +64,22 @@ class PatrolPath:
 
     def on_detach(self) -> None:
         self.entity_id = None
+
+
+@dataclass(slots=True)
+class TrapState:
+    damage: float = 1.0
+    trigger_mode: str = "contact"
+    entity_id: EntityId | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.damage) or self.damage < 0:
+            raise ValueError("O dano da armadilha deve ser finito e não negativo.")
+        if self.trigger_mode not in {"contact", "proximity", "timed"}:
+            raise ValueError("Modo de acionamento de armadilha inválido.")
+
+    def on_attach(self, entity_id: EntityId) -> None:
+        self.entity_id = entity_id
+
+    def on_detach(self) -> None:
+        self.entity_id = None
