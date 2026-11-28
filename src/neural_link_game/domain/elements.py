@@ -134,6 +134,8 @@ def builtin_elements() -> tuple[ElementDefinition, ...]:
         ElementDefinition("teleporter", "Teletransportador", "interactions", "circle", "#8b68bd", (
             number("radius", 0.4, 0.01),
             PropertySpec("target_entity_id", "string", required=True),
+            PropertySpec("dangerous", "boolean", default=False),
+            PropertySpec("cooldown_steps", "integer", default=1, minimum=0),
         ), False),
         ElementDefinition("platform", "Plataforma", "terrain", "rect", "#647d83", (
             number("width", 2.0, 0.01), number("height", 0.5, 0.01),
