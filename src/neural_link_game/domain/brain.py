@@ -20,8 +20,17 @@ class NeuralNetworkConfig:
     output_activation: str = "tanh"
 
     def validate(self) -> None:
-        if self.input_size < 1 or self.output_size < 1:
-            raise ValueError("A rede precisa de entradas e saídas positivas.")
+        if (
+            isinstance(self.input_size, bool)
+            or not isinstance(self.input_size, int)
+            or isinstance(self.output_size, bool)
+            or not isinstance(self.output_size, int)
+            or self.input_size < 1
+            or self.output_size < 1
+        ):
+            raise ValueError("A rede precisa de entradas e saídas inteiras positivas.")
+        if any(isinstance(size, bool) or not isinstance(size, int) for size in self.hidden_layers):
+            raise ValueError("Tamanhos de camadas ocultas devem ser inteiros.")
         if any(size < 1 for size in self.hidden_layers):
             raise ValueError("Camadas ocultas precisam ter ao menos um neurônio.")
         if self.hidden_activation not in _ACTIVATIONS or self.output_activation not in _ACTIVATIONS:
@@ -52,7 +61,9 @@ class NeuralNetwork(BrainPort):
         self.seed = seed
         self._random = random.Random(seed)
         layer_sizes = (config.input_size, *config.hidden_layers, config.output_size)
-        if weights is None or biases is None:
+        if (weights is None) != (biases is None):
+            raise ValueError("Pesos e biases devem ser fornecidos juntos.")
+        if weights is None:
             self.weights, self.biases = self._initialize(layer_sizes)
         else:
             self.weights = self._copy_weights(weights)
