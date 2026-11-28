@@ -1,0 +1,70 @@
+"""Composição da janela, runner e renderer para a execução visual mínima."""
+
+from neural_link_game.engine.runner import SimulationRunner, WorldUpdate
+from neural_link_game.engine.world import World
+from neural_link_game.rendering.camera import Camera2D
+from neural_link_game.rendering.grid import Grid2D
+from neural_link_game.rendering.window import TkGameWindow
+from neural_link_game.rendering.world_renderer import TkWorldRenderer
+
+
+class WorldApplication:
+    def __init__(
+        self,
+        world: World,
+        *,
+        title: str = "NeuralLinkGame",
+        width: int = 960,
+        height: int = 640,
+        fixed_delta_seconds: float = 1.0 / 60.0,
+        update: WorldUpdate | None = None,
+        grid: Grid2D | None = None,
+    ) -> None:
+        self.world = world
+        self.runner = SimulationRunner(
+            world,
+            fixed_delta_seconds,
+            update=update,
+        )
+        self._width = width
+        self._height = height
+        self._camera = Camera2D(width, height)
+        self._grid = grid or Grid2D()
+        self._window = TkGameWindow(
+            title,
+            width,
+            height,
+            self._on_frame,
+            self.runner.stop,
+        )
+        self._renderer = TkWorldRenderer(
+            self._window.canvas,
+            self._camera,
+            self._grid,
+        )
+
+    def run(self) -> None:
+        self.runner.start()
+        self._renderer.render(self.world)
+        self._window.run()
+
+    def pause(self) -> None:
+        self.runner.pause()
+
+    def resume(self) -> None:
+        self.runner.resume()
+
+    def step_once(self) -> None:
+        self.runner.step_once()
+        self._renderer.render(self.world)
+
+    def reset(self) -> None:
+        self.runner.reset()
+        self._renderer.render(self.world)
+
+    def close(self) -> None:
+        self._window.close()
+
+    def _on_frame(self, elapsed_seconds: float) -> None:
+        self.runner.advance_frame(elapsed_seconds)
+        self._renderer.render(self.world)
