@@ -237,6 +237,7 @@ class RaySensor:
                 continue
             circle = entity.components.try_get(CircleCollider)
             rectangle = entity.components.try_get(RectangleCollider)
+            zone = entity.components.try_get(CircularZone)
             distance = None
             if circle is not None:
                 distance = self._ray_circle(
@@ -244,6 +245,17 @@ class RaySensor:
                     direction,
                     circle.world_center(entity.transform),
                     circle.world_radius(entity.transform),
+                )
+            elif zone is not None:
+                zone_radius = zone.radius * max(
+                    abs(entity.transform.scale.x),
+                    abs(entity.transform.scale.y),
+                )
+                distance = self._ray_circle(
+                    origin,
+                    direction,
+                    entity.transform.position,
+                    zone_radius,
                 )
             elif rectangle is not None:
                 distance = self._ray_rectangle(
