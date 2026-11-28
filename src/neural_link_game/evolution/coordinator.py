@@ -13,6 +13,7 @@ from neural_link_game.evolution.evaluation import (
     measure_population_diversity,
 )
 from neural_link_game.evolution.genealogy import GenealogyGraph
+from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.population import Population
 from neural_link_game.evolution.reporting import EvolutionHistory, GenerationReport
 from neural_link_game.evolution.selection import SelectionPolicy, SelectionResult, SelectionOperator
@@ -128,6 +129,21 @@ class EvolutionCoordinator:
         if self.checkpoints is None:
             raise RuntimeError("Nenhum repositório de checkpoints foi configurado.")
         population, document = self.checkpoints.load(checkpoint_id, phase)
+        settings = population.metadata.get("evolution_settings", {})
+        selection_data = settings.get("selection_policy")
+        if selection_data is not None:
+            policy = SelectionPolicy(**selection_data)
+            self.selection = SelectionOperator(policy)
+            self.breeder.selection = SelectionOperator(policy)
+        mutation_data = settings.get("mutation_config")
+        if mutation_data is not None:
+            self.breeder.mutation = ParameterMutation(MutationConfig(**mutation_data))
+        if "stagnation_patience" in settings:
+            self.stagnation.patience = int(settings["stagnation_patience"])
+        if "stagnation_minimum_improvement" in settings:
+            self.stagnation.minimum_improvement = float(
+                settings["stagnation_minimum_improvement"]
+            )
         genealogy_data = document.get("genealogy")
         if genealogy_data is not None:
             self.genealogy = GenealogyGraph.from_dict(genealogy_data)
