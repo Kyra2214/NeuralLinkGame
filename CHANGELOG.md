@@ -18,3 +18,5 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Implementada a base do mundo 2D: entidades com IDs estáveis, ciclo de vida, snapshots, barramento de eventos e atualização por passos.
 - Implementados relógio de passo fixo, controle de execução/pausa/passo/reinício, execução headless e gravador versionado de episódios.
 - Implementados câmera 2D, grade lógica e adaptador de janela Tkinter. Integração visual completa e validação final ainda pendentes.
+
+- Integrada a execução visual mínima: `WorldApplication` conecta janela Tkinter, runner, renderer e câmera; entidades são desenhadas como marcadores de depuração e a grade é renderizada no viewport.
