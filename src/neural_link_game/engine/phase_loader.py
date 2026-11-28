@@ -11,7 +11,7 @@ from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
 from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
-from neural_link_game.editor.validation import PhaseValidator
+from neural_link_game.domain.phase_validation import PhaseValidator
 from neural_link_game.engine.entity import WorldEntity
 from neural_link_game.engine.world import World
 
