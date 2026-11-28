@@ -104,6 +104,10 @@ class PhysicsSystem:
                 },
             )
 
+    def reset(self) -> None:
+        self._active_zone_contacts.clear()
+        self.last_contacts = ()
+
     def reset_entity(self, entity, transform: Transform2D) -> None:
         entity.transform = transform
         body = entity.components.try_get(PhysicsBody)
