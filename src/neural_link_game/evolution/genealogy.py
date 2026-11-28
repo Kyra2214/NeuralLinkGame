@@ -61,6 +61,27 @@ class GenealogyGraph:
             pending.extend(parent.parent_ids)
         return tuple(sorted(found.values(), key=lambda node: (node.generation, node.member_id)))
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "GenealogyGraph":
+        graph = cls()
+        for item in data.get("nodes", ()):
+            node = GenealogyNode(
+                member_id=str(item["member_id"]),
+                brain_id=str(item["brain_id"]),
+                generation=int(item["generation"]),
+                parent_ids=tuple(item.get("parent_ids", ())),
+            )
+            if node.member_id in graph.nodes:
+                raise ValueError(f"ID duplicado na genealogia: {node.member_id}")
+            graph.nodes[node.member_id] = node
+        for node in graph.nodes.values():
+            for parent_id in node.parent_ids:
+                if parent_id not in graph.nodes:
+                    raise ValueError(f"Progenitor ausente na genealogia: {parent_id}")
+                if graph.nodes[parent_id].generation >= node.generation:
+                    raise ValueError("Progenitor deve pertencer a geração anterior.")
+        return graph
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "nodes": [
