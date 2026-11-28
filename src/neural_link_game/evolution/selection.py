@@ -16,10 +16,18 @@ class SelectionPolicy:
     def validate(self, population_size: int) -> None:
         if not 0 < self.survival_ratio <= 1:
             raise ValueError("survival_ratio deve estar no intervalo (0, 1].")
-        if isinstance(self.minimum_survivors, bool) or self.minimum_survivors < 1:
-            raise ValueError("minimum_survivors deve ser positivo.")
-        if isinstance(self.elite_count, bool) or self.elite_count < 0:
-            raise ValueError("elite_count não pode ser negativo.")
+        if (
+            isinstance(self.minimum_survivors, bool)
+            or not isinstance(self.minimum_survivors, int)
+            or self.minimum_survivors < 1
+        ):
+            raise ValueError("minimum_survivors deve ser inteiro positivo.")
+        if (
+            isinstance(self.elite_count, bool)
+            or not isinstance(self.elite_count, int)
+            or self.elite_count < 0
+        ):
+            raise ValueError("elite_count deve ser inteiro não negativo.")
         if self.elite_count > population_size:
             raise ValueError("elite_count não pode superar o tamanho da população.")
 
