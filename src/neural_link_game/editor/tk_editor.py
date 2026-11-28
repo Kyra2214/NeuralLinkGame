@@ -360,6 +360,7 @@ class TkPhaseEditor:
         from pathlib import Path
 
         help_window = self.tk.Toplevel(self.root)
+        apply_tk_theme(help_window, self.ttk)
         help_window.title("Ajuda | Editor de fases")
         help_window.geometry("760x620")
         content = []
@@ -370,6 +371,7 @@ class TkPhaseEditor:
         if not content:
             content = ["Documentação não encontrada na pasta docs do projeto."]
         text_widget = self.tk.Text(help_window, wrap="word")
+        apply_text_theme(text_widget)
         scrollbar = self.ttk.Scrollbar(help_window, orient="vertical", command=text_widget.yview)
         text_widget.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
@@ -732,6 +734,7 @@ class TkPhaseEditor:
 
     def _open_objectives_editor(self) -> None:
         dialog = self.tk.Toplevel(self.root)
+        apply_tk_theme(dialog, self.ttk)
         dialog.title("Objetivos e lógica da fase")
         dialog.geometry("720x560")
         self.ttk.Label(
@@ -739,6 +742,7 @@ class TkPhaseEditor:
             text="Edite o grafo JSON. Dependências, grupos all/any e condições são validados ao aplicar.",
         ).pack(anchor="w", padx=8, pady=8)
         editor = self.tk.Text(dialog, wrap="none")
+        apply_text_theme(editor)
         editor.pack(fill="both", expand=True, padx=8, pady=4)
         editor.insert(
             "1.0",
