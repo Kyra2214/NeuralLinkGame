@@ -13,6 +13,7 @@ class ExperienceStep:
     reward: float
     next_observation: tuple[float, ...]
     done: bool
+    context_id: str | None = None
 
 
 @dataclass(slots=True)
@@ -54,6 +55,7 @@ class ExperienceBuffer:
                     "reward": step.reward,
                     "next_observation": list(step.next_observation),
                     "done": step.done,
+                    "context_id": step.context_id,
                 }
                 for step in self.steps
             ],
