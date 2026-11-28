@@ -157,7 +157,16 @@ class CollectiveMemory:
         if not isinstance(validated, bool):
             raise TypeError("validated deve ser booleano.")
 
+        if metadata is not None and not isinstance(metadata, dict):
+            raise TypeError("metadata deve ser um objeto/dicionário.")
         details = dict(metadata or {})
+        if validated and any(
+            key not in details or details[key] is None
+            for key in ("state", "action", "consequence")
+        ):
+            raise ValueError(
+                "Descoberta validada exige state, action e consequence como evidências."
+            )
         metadata_json = _json(details)
         phase_version = str(phase_revision)
         context = {
@@ -315,6 +324,19 @@ class CollectiveMemory:
             raise ValueError("confidence deve estar entre 0 e 1.")
         if not reviewer.strip():
             raise ValueError("reviewer não pode ser vazio.")
+        if status == "validated":
+            with self._connection() as connection:
+                row = connection.execute(
+                    "SELECT payload_json FROM discoveries WHERE record_id = ?",
+                    (record_id,),
+                ).fetchone()
+            if row is None:
+                raise KeyError(f"Descoberta não encontrada: {record_id}")
+            payload = json.loads(row["payload_json"])
+            if any(payload.get(key) is None for key in ("state", "action", "consequence")):
+                raise ValueError(
+                    "Não é possível validar descoberta sem state, action e consequence."
+                )
         now = time.time()
         validation_id = _digest(
             _json(
