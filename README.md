@@ -54,6 +54,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Aprendizado individual](docs/INDIVIDUAL_LEARNING.md)
 - [População e execução](docs/POPULATION.md)
 - [Memória individual e coletiva](docs/MEMORY.md)
+- [Perfis corporais e interfaces sensório-motoras](docs/BODY_PROFILES.md)
 - [Curriculum e generalização](docs/CURRICULUM.md)
 - [Desafios avançados e interações](docs/ADVANCED_CHALLENGES.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)

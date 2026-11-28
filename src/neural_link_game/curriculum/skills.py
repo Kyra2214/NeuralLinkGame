@@ -270,6 +270,11 @@ class SkillTransferRegistry:
     def assess_demonstration(
         self, evidence: SkillDemonstration, target_profile: dict[str, Any]
     ) -> SkillTransferAssessment:
+        if not evidence.demonstrated:
+            return SkillTransferAssessment(
+                evidence.skill_id, evidence.body_id, str(target_profile.get("body_id", "unknown")),
+                False, "A habilidade ainda não possui evidência de demonstração concluída."
+            )
         source_profile = {
             "body_id": evidence.body_id,
             "action_schema": evidence.action_schema,

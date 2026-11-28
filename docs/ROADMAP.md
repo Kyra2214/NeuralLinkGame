@@ -537,7 +537,7 @@ Comprovar que a arquitetura modular permite trocar o corpo sem reconstruir os si
 - [~] Definir como a rede recebe observações por vetores de dimensão declarada e estável.
 - [~] Adaptar a topologia neural às dimensões de entrada/saída declaradas pelo indivíduo e registrar a interface no perfil da população.
 - [~] Criar testes de compatibilidade entre corpo, colisor, sensores, cérebro, snapshots e física (escritos, ainda não executados).
-- [ ] Avaliar robôs, humanoides, animais ou outras formas somente quando os fundamentos estiverem estáveis.
+- [~] Avaliação de robôs/humanoides/animais explicitamente adiada até que a validação final comprove estabilidade dos fundamentos; não ampliar os formatos durante a Fase 20.
 - [~] Registrar evidências com perfil corporal de origem e avaliar compatibilidade de habilidades entre corpos por SkillTransferRegistry (sem copiar pesos automaticamente).
 
 **Estado:** primeira integração retangular escrita: factory de corpo, perfil, ação diferencial, sensor de dimensões, seleção por metadata de fase, adaptação automática da entrada da MLP, persistência versionada compatível com snapshots circulares antigos, renderização já suportada e colisões mistas no motor. Testes de compatibilidade foram adicionados como código, mas não executados. SkillTransferRegistry agora avalia elegibilidade de navegação, prevenção de perigos e aproximação de itens a partir de evidências e perfis sensório-motores; transferência de pesos/políticas entre topologias permanece fora do escopo implementado. Novos tipos de corpo permanecem pendentes. A fase continua parcial.
