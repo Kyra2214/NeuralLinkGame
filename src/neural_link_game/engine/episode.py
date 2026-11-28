@@ -241,7 +241,7 @@ class EpisodeRunner:
         brain_id = self.brain_id
         if not self._finished:
             self.recorder.detach()
-        fresh = EpisodeRunner(self.phase, self.config)
+        fresh = EpisodeRunner(self.phase, self.config, individual_id=self.agent_id)
         if brain is not None:
             fresh.attach_brain(brain, brain_id=brain_id)
         self.__dict__.update(fresh.__dict__)
