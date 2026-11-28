@@ -43,3 +43,6 @@ Mudanças incompatíveis exigirão nova versão de schema e migração explícit
 
 
 `group_id` é opcional e permite agrupar entidades para seleção, duplicação e organização no editor. Arquivos anteriores sem esse campo continuam válidos.
+
+
+O campo opcional `objectives` contém o grafo de objetivos. Arquivos anteriores sem esse campo são carregados com grafo vazio.
