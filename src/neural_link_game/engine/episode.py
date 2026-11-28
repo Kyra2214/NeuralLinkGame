@@ -151,7 +151,7 @@ class EpisodeRunner:
                     objective_id = str(event.payload["objective_id"])
                     self.report_discovery(
                         f"objective-completion:{self.phase.phase_id}:{self.phase.revision}:{objective_id}",
-                        context_id=f"phase-goal:{self.phase.phase_id}:{self.phase.revision}",
+                        context_id=self.memory_context_id(),
                         metadata={
                             "state": list(observation),
                             "action": list(action),
@@ -228,7 +228,7 @@ class EpisodeRunner:
         context_id = (
             self.memory_context_resolver(self, observation)
             if self.memory_context_resolver is not None
-            else f"phase-goal:{self.phase.phase_id}:{self.phase.revision}"
+            else self.memory_context_id()
         )
         if not context_id:
             return neural_action
@@ -252,6 +252,17 @@ class EpisodeRunner:
         )
         self._dispatch_reported_events()
         return decision.action
+
+    def memory_context_id(self) -> str:
+        """Identifica fase, revisão e estado lógico atual dos objetivos."""
+        objective_state = "|".join(
+            f"{objective_id}={status.value}"
+            for objective_id, status in sorted(self.objectives.statuses.items())
+        )
+        return (
+            f"phase:{self.phase.phase_id}:revision:{self.phase.revision}:"
+            f"objectives:{objective_state}"
+        )
 
     def query_episodic_memory(self, *, limit: int = 100) -> tuple[dict[str, Any], ...]:
         """Consulta o histórico persistido deste indivíduo na fase atual."""
