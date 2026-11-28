@@ -27,6 +27,7 @@ from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.cooperation.team import SharedObjectiveBoard
+from neural_link_game.lab.observation import ObservationMask
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,10 +55,12 @@ class EpisodeRunner:
         *,
         individual_id: str = "manual-agent",
         shared_objective_board: SharedObjectiveBoard | None = None,
+        observation_mask: ObservationMask | None = None,
     ) -> None:
         self.phase = phase
         self.config = config or SimulationConfig()
         self.shared_objective_board = shared_objective_board
+        self.observation_mask = observation_mask
         self.loaded = PhaseLoader().load(
             phase,
             spawn_individual=True,
@@ -141,7 +144,12 @@ class EpisodeRunner:
         self._last_decision_context_id: str | None = None
 
     def observe(self) -> tuple[float, ...]:
-        return self.agent.observe(self.world)
+        values = self.agent.observe(self.world)
+        if self.observation_mask is not None:
+            return self.observation_mask.apply(
+                values, tick=self.world.tick, member_id=self.agent_id
+            )
+        return values
 
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
@@ -586,6 +594,7 @@ class EpisodeRunner:
             self.config,
             individual_id=self.agent_id,
             shared_objective_board=self.shared_objective_board,
+            observation_mask=self.observation_mask,
         )
         if brain is not None:
             fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
