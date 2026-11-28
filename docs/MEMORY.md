@@ -29,7 +29,7 @@ from neural_link_game.persistence.experience_repository import EpisodeMemoryRepo
 episodes = EpisodeMemoryRepository(".neural_link_game/memory/episodes.sqlite3")
 ```
 
-O `EvolutionCoordinator` pode receber esse repositório por `episode_memory_repository`. Ao concluir uma geração, persiste o episódio de cada membro, independentemente de sua pontuação ou seleção.
+O `EvolutionCoordinator` pode receber esse repositório por `episode_memory_repository`. Cada episódio é persistido no instante em que termina, sem esperar o restante da população e independentemente de pontuação ou seleção.
 
 ## Memória coletiva
 
