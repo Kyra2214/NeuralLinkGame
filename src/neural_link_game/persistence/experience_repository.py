@@ -1,0 +1,219 @@
+"""Armazenamento append-only da memória episódica individual."""
+
+import json
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any
+
+
+_SCHEMA_VERSION = 1
+
+
+def _encode(value: Any) -> str:
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
+
+class EpisodeMemoryRepository:
+    """Preserva episódios completos e transições sem depender da vida do indivíduo."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.database_path = Path(database_path).expanduser().resolve()
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(
+            self.database_path,
+            timeout=30.0,
+            isolation_level="IMMEDIATE",
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout = 30000")
+        return connection
+
+    def _initialize(self) -> None:
+        with self._connect() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS experience_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS individual_episodes (
+                    episode_id TEXT PRIMARY KEY,
+                    individual_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    phase_id TEXT NOT NULL,
+                    phase_revision TEXT NOT NULL,
+                    outcome TEXT NOT NULL,
+                    score INTEGER NOT NULL,
+                    final_tick INTEGER NOT NULL,
+                    metrics_json TEXT NOT NULL,
+                    experience_json TEXT NOT NULL,
+                    record_json TEXT NOT NULL,
+                    initial_state_json TEXT NOT NULL,
+                    final_state_json TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_individual_episodes_owner
+                    ON individual_episodes(individual_id, generation, recorded_at);
+                """
+            )
+            row = connection.execute(
+                "SELECT value FROM experience_metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            if row is None:
+                connection.execute(
+                    "INSERT INTO experience_metadata(key, value) VALUES('schema_version', ?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+            elif int(row["value"]) != _SCHEMA_VERSION:
+                raise ValueError("Versão do banco de experiências não suportada.")
+
+    def save_episode(
+        self,
+        *,
+        episode_id: str,
+        individual_id: str,
+        generation: int,
+        phase_id: str,
+        phase_revision: str | int,
+        result: Any,
+    ) -> None:
+        if any(
+            not isinstance(value, str) or not value.strip()
+            for value in (episode_id, individual_id, phase_id)
+        ):
+            raise ValueError("IDs do episódio, indivíduo e fase são obrigatórios.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if result.status == "running":
+            raise ValueError("Não é possível persistir um episódio ainda em execução.")
+        now = time.time()
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO individual_episodes(
+                    episode_id, individual_id, generation, phase_id, phase_revision,
+                    outcome, score, final_tick, metrics_json, experience_json,
+                    record_json, initial_state_json, final_state_json, recorded_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    episode_id,
+                    individual_id,
+                    generation,
+                    phase_id,
+                    str(phase_revision),
+                    result.status,
+                    int(result.score),
+                    int(result.final_tick),
+                    _encode(result.metrics),
+                    _encode(result.experience),
+                    result.record_json,
+                    _encode(result.initial_state),
+                    _encode(result.final_state),
+                    now,
+                ),
+            )
+
+    def search(
+        self,
+        *,
+        individual_id: str | None = None,
+        generation: int | None = None,
+        phase_id: str | None = None,
+        limit: int = 100,
+    ) -> tuple[dict[str, Any], ...]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
+            raise ValueError("limit deve ser inteiro entre 1 e 10000.")
+        clauses: list[str] = []
+        parameters: list[Any] = []
+        for column, value in (
+            ("individual_id", individual_id),
+            ("generation", generation),
+            ("phase_id", phase_id),
+        ):
+            if value is not None:
+                clauses.append(f"{column} = ?")
+                parameters.append(value)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT * FROM individual_episodes{where}
+                ORDER BY recorded_at, episode_id LIMIT ?
+                """,
+                (*parameters, limit),
+            ).fetchall()
+        results: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            for column in (
+                "metrics_json", "experience_json", "initial_state_json", "final_state_json"
+            ):
+                raw = item.pop(column)
+                item[column.removesuffix("_json")] = json.loads(raw)
+            results.append(item)
+        return tuple(results)
+
+    def export_json(self, *, individual_id: str | None = None) -> str:
+        records = self.search(individual_id=individual_id, limit=10000)
+        return _encode(
+            {
+                "kind": "individual_episodic_memory",
+                "schema_version": _SCHEMA_VERSION,
+                "episodes": list(records),
+            }
+        )
+
+    def import_json(self, document_json: str) -> int:
+        try:
+            document = json.loads(document_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Exportação de experiências inválida: {exc}") from exc
+        if (
+            not isinstance(document, dict)
+            or document.get("kind") != "individual_episodic_memory"
+            or document.get("schema_version") != _SCHEMA_VERSION
+            or not isinstance(document.get("episodes"), list)
+        ):
+            raise ValueError("Formato de exportação episódica incompatível.")
+        imported = 0
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for item in document["episodes"]:
+                required = {
+                    "episode_id", "individual_id", "generation", "phase_id",
+                    "phase_revision", "outcome", "score", "final_tick", "metrics",
+                    "experience", "record_json", "initial_state", "final_state", "recorded_at",
+                }
+                if not required.issubset(item):
+                    raise ValueError("Registro episódico exportado incompleto.")
+                cursor = connection.execute(
+                    """
+                    INSERT OR IGNORE INTO individual_episodes(
+                        episode_id, individual_id, generation, phase_id, phase_revision,
+                        outcome, score, final_tick, metrics_json, experience_json,
+                        record_json, initial_state_json, final_state_json, recorded_at
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        item["episode_id"], item["individual_id"], int(item["generation"]),
+                        item["phase_id"], str(item["phase_revision"]), item["outcome"],
+                        int(item["score"]), int(item["final_tick"]), _encode(item["metrics"]),
+                        _encode(item["experience"]), item["record_json"],
+                        _encode(item["initial_state"]), _encode(item["final_state"]),
+                        float(item["recorded_at"]),
+                    ),
+                )
+                imported += cursor.rowcount
+        return imported
