@@ -75,3 +75,18 @@ def test_release_manifest_contains_sbom_and_both_python_artifacts(tmp_path):
     }
     assert (dist / "release-manifest.json").is_file()
     assert (dist / "SHA256SUMS.txt").is_file()
+
+
+def test_sbom_can_include_detected_platform_components(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    namespace = runpy.run_path(str(root / "scripts" / "create_sbom.py"))
+    output = tmp_path / "SBOM-platform.spdx.json"
+
+    sbom = namespace["create_sbom"](root, output, include_platform=True)
+
+    packages = {item["SPDXID"]: item for item in sbom["packages"]}
+    assert "SPDXRef-OperatingSystem" in packages
+    assert packages["SPDXRef-Python"]["versionInfo"]
+    assert packages["SPDXRef-SQLite"]["versionInfo"]
+    assert "NOASSERTION" in sbom["comment"]
+    assert output.is_file()
