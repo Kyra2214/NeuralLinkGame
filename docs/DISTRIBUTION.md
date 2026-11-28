@@ -24,7 +24,7 @@ O formato de transporte usa ZIP UTF-8 com um arquivo `neural_link_game_bundle.js
 - Versão da aplicação e instante de criação.
 - Lista de arquivos com caminho relativo, tamanho em bytes e SHA-256.
 
-As áreas permitidas são `phases/<phase_id>.json`, `experiments/<experiment_id>/...`, `generations/...`, `knowledge/...` e `checkpoints/...`. Por padrão, o pacote preserva fases, experimentos e dados globais nessas três últimas áreas. A opção `--no-project-data` limita o pacote a fases e experimentos.
+As áreas permitidas são `phases/<phase_id>.json`, `experiments/<experiment_id>/...`, `generations/...`, `knowledge/...` e `checkpoints/...`. Por padrão, o pacote preserva fases, experimentos e dados globais nessas três últimas áreas. A opção `--no-project-data` limita o pacote a fases e experimentos. Bases e arquivos configurados fora das áreas do projeto não são descobertos automaticamente. Para transportar arquivos externos de forma explícita, repita `--external-file NOME=CAMINHO`; o conteúdo é copiado para `knowledge/external/NOME` dentro do pacote e, na importação, para a mesma área relativa do projeto de destino. O caminho de origem pode estar fora do projeto, mas precisa apontar para um arquivo regular e não pode conter links simbólicos. Diretórios externos não são varridos implicitamente.
 
 Bancos SQLite com extensão `.db`, `.sqlite` ou `.sqlite3` são copiados pelo mecanismo de snapshot da API SQLite, incluindo transações confirmadas ainda presentes no WAL. Arquivos auxiliares `-wal`, `-shm` e `-journal` não são transportados separadamente. O manifesto registra tamanho e SHA-256 do snapshot resultante.
 
@@ -39,7 +39,7 @@ Antes de escrever arquivos, o importador:
 6. Valida semanticamente os documentos de fase, manifestos/JSONs de experimento e cabeçalhos SQLite dos bancos transportados.
 7. Confere conflitos com os arquivos existentes.
 
-A importação nunca sobrescreve dados. Em caso de conflito, o operador deve escolher outro projeto de destino ou resolver manualmente a colisão. O pacote não deve ser considerado um backup completo de bancos de dados externos, arquivos fora das áreas permitidas ou arquivos que estejam fora das pastas selecionadas.
+A importação nunca sobrescreve dados. Em caso de conflito, o operador deve escolher outro projeto de destino ou resolver manualmente a colisão. O pacote não deve ser considerado um backup completo de bancos de dados externos, arquivos fora das áreas permitidas ou arquivos que estejam fora das pastas selecionadas. Arquivos externos adicionados com `--external-file` são cópias de transporte com destino relativo explícito, não sincronização nem vínculo com a localização original.
 
 ## Compatibilidade e migração
 
