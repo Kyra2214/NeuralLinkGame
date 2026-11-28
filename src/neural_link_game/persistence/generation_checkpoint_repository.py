@@ -36,6 +36,8 @@ class FileGenerationCheckpointRepository:
         history: Any | None = None,
     ) -> Path:
         self._validate_id(checkpoint_id)
+        if not population.members:
+            raise ValueError("Não é possível salvar uma população vazia.")
         if any(
             member.episode.world.tick != 0 or member.episode.experience.steps
             for member in population.members
@@ -78,6 +80,10 @@ class FileGenerationCheckpointRepository:
         }
         self.directory.mkdir(parents=True, exist_ok=True)
         destination = self.directory / f"{checkpoint_id}.json"
+        if destination.exists():
+            raise PersistenceError(
+                f"O checkpoint {checkpoint_id!r} já existe; checkpoints anteriores não são sobrescritos."
+            )
         content = json.dumps(
             document,
             ensure_ascii=False,
@@ -124,8 +130,9 @@ class FileGenerationCheckpointRepository:
             not isinstance(document, dict)
             or document.get("kind") != "generation_checkpoint"
             or document.get("schema_version") != self.SCHEMA_VERSION
+            or document.get("checkpoint_id") != checkpoint_id
         ):
-            raise PersistenceError("Formato de checkpoint incompatível.")
+            raise PersistenceError("Formato ou identidade de checkpoint incompatível.")
         if (
             document.get("phase_id") != phase.phase_id
             or document.get("phase_revision") != phase.revision
@@ -134,24 +141,39 @@ class FileGenerationCheckpointRepository:
 
         try:
             members_data = document["members"]
-            if not members_data:
+            if not isinstance(members_data, list) or not members_data:
                 raise ValueError("Checkpoint sem indivíduos.")
+            saved_member_ids = [str(item["member_id"]) for item in members_data]
+            saved_brain_ids = [str(item["brain_id"]) for item in members_data]
+            if len(saved_member_ids) != len(set(saved_member_ids)):
+                raise ValueError("Checkpoint contém member_id duplicado.")
+            if len(saved_brain_ids) != len(set(saved_brain_ids)):
+                raise ValueError("Checkpoint contém brain_id duplicado.")
+
+            metadata = document["metadata"]
+            if not isinstance(metadata, dict) or "seed" not in metadata:
+                raise ValueError("Metadados do checkpoint não contêm seed.")
             first_brain = NeuralNetwork.from_dict(members_data[0]["brain"])
             simulation_data = document["simulation_config"]
             simulation_config = SimulationConfig(**simulation_data)
             population = PopulationFactory().create(
                 phase,
                 population_size=len(members_data),
-                seed=int(document["metadata"]["seed"]),
-                population_id=document["population_id"],
+                seed=int(metadata["seed"]),
+                population_id=str(document["population_id"]),
                 simulation_config=simulation_config,
                 brain_config=first_brain.config,
                 generation=int(document["generation"]),
             )
             by_id = {member.member_id: member for member in population.members}
+            if set(saved_member_ids) != set(by_id):
+                raise ValueError("IDs dos indivíduos não correspondem à população reconstruída.")
+
             for saved in members_data:
-                member = by_id[saved["member_id"]]
+                member = by_id[str(saved["member_id"])]
                 brain = NeuralNetwork.from_dict(saved["brain"])
+                if brain.config != first_brain.config:
+                    raise ValueError("Checkpoint contém topologias neurais incompatíveis.")
                 member.brain_id = str(saved["brain_id"])
                 member.generation = int(saved["generation"])
                 member.episode.attach_brain(
@@ -159,10 +181,10 @@ class FileGenerationCheckpointRepository:
                     brain_id=member.brain_id,
                     generation=member.generation,
                 )
-                member.parent_ids = tuple(saved.get("parent_ids", ()))
+                member.parent_ids = tuple(str(value) for value in saved.get("parent_ids", ()))
                 member.history = list(saved.get("history", ()))
                 member.eliminated = bool(saved.get("eliminated", False))
-            population.metadata = dict(document.get("metadata", {}))
+            population.metadata = dict(metadata)
         except (KeyError, TypeError, ValueError) as exc:
             raise PersistenceError(f"Checkpoint inconsistente: {exc}") from exc
 
@@ -170,7 +192,7 @@ class FileGenerationCheckpointRepository:
 
     @staticmethod
     def _validate_id(checkpoint_id: str) -> None:
-        if not _CHECKPOINT_ID.fullmatch(checkpoint_id):
+        if not isinstance(checkpoint_id, str) or not _CHECKPOINT_ID.fullmatch(checkpoint_id):
             raise PersistenceError("checkpoint_id contém caracteres não permitidos.")
 
 
