@@ -1,11 +1,12 @@
 """Matriz de experimentos controlados para comparar variantes evolutivas."""
 from dataclasses import dataclass, field
+from math import isfinite
 import json
 import os
 from pathlib import Path
 import re
 import tempfile
-from typing import Any
+from typing import Any, Callable
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.cooperation.team import TeamCommunicationBus
@@ -17,6 +18,8 @@ from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.population import PopulationFactory
 from neural_link_game.evolution.topology import TopologyMutationConfig
+from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +33,8 @@ class ResearchVariant:
     role_vocabulary: tuple[str, ...] = ()
     role_assignments: tuple[str, ...] = ()
     observation_mask: ObservationMask | None = None
+    memory_replay_enabled: bool = False
+    memory_replay_maximum_state_distance: float = 0.0
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.variant_id):
@@ -178,6 +183,8 @@ class ResearchMatrixRunner:
         protocol: ResearchProtocol,
         *,
         parallel: bool = False,
+        episode_memory_factory: Callable[[str, int], EpisodeMemoryRepository] | None = None,
+        collective_memory_factory: Callable[[str, int], CollectiveMemory] | None = None,
     ) -> ResearchMatrixResult:
         if parallel:
             raise ValueError(
@@ -220,13 +227,32 @@ class ResearchMatrixRunner:
                         member.episode.attach_brain(
                             brain, brain_id=member.brain_id, generation=member.generation
                         )
+                if variant.memory_replay_enabled and (
+                    episode_memory_factory is None and collective_memory_factory is None
+                ):
+                    raise ValueError(
+                        "Variante com memória exige episode_memory_factory ou collective_memory_factory."
+                    )
+                episode_memory = (
+                    episode_memory_factory(variant.variant_id, seed)
+                    if variant.memory_replay_enabled and episode_memory_factory is not None
+                    else None
+                )
+                collective_memory = (
+                    collective_memory_factory(variant.variant_id, seed)
+                    if variant.memory_replay_enabled and collective_memory_factory is not None
+                    else None
+                )
                 coordinator = EvolutionCoordinator(
                     topology_mutation_config=variant.topology_mutation,
                     cooperative_bus=bus,
                     cooperative_message_payload_size=variant.cooperative_message_payload_size,
                     cooperative_max_messages=variant.cooperative_max_messages,
                     cooperative_role_vocabulary=variant.role_vocabulary,
-                    memory_replay_enabled=False,
+                    collective_memory=collective_memory,
+                    episode_memory_repository=episode_memory,
+                    memory_replay_enabled=variant.memory_replay_enabled,
+                    memory_replay_maximum_state_distance=variant.memory_replay_maximum_state_distance,
                 )
                 generation_records = []
                 evaluated_population = population
@@ -256,6 +282,8 @@ class ResearchMatrixRunner:
                             variant.observation_mask.to_dict()
                             if variant.observation_mask is not None else None
                         ),
+                        "memory_replay_enabled": variant.memory_replay_enabled,
+                        "memory_replay_maximum_state_distance": variant.memory_replay_maximum_state_distance,
                     })
                     population = cycle.next_population
                     self._apply_observation_mask(population, variant.observation_mask)
