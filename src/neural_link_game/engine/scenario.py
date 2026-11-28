@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from math import atan2, cos, hypot, radians, sin
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
-from neural_link_game.domain.interactions import DoorState, PatrolPath
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.interactions import DoorState, PatrolPath, TeleporterLink
+from neural_link_game.domain.zones import CircularZone
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.scenario_components import (
     BehaviorComponent,
@@ -88,7 +90,7 @@ class ProximityPursuitBehavior:
 
     def _find_target(self, world: World) -> WorldEntity | None:
         try:
-            return world.get_entity(self.target_entity_id)
+            target = world.get_entity(self.target_entity_id)
         except KeyError:
             return None
         return target if target.enabled else None
@@ -278,6 +280,89 @@ class ScenarioSystem:
                         for action in rule.actions:
                             action.execute(world, entity)
                         rule.triggered = True
+        self._process_teleporters(world)
+
+    @staticmethod
+    def _process_teleporters(world: World) -> None:
+        teleporters = [
+            entity for entity in world.entities
+            if entity.enabled and entity.components.try_get(TeleporterLink) is not None
+        ]
+        if not teleporters:
+            return
+        for agent in (
+            entity for entity in world.entities
+            if entity.enabled and entity.entity_type == "individual"
+        ):
+            collider = agent.components.try_get(CircleCollider)
+            agent_radius = collider.world_radius(agent.transform) if collider is not None else 0.0
+            overlapping = []
+            for teleporter in teleporters:
+                zone = teleporter.components.try_get(CircularZone)
+                if zone is None:
+                    continue
+                radius = zone.radius * max(
+                    abs(teleporter.transform.scale.x),
+                    abs(teleporter.transform.scale.y),
+                )
+                offset = agent.transform.position - teleporter.transform.position
+                if hypot(offset.x, offset.y) <= radius + agent_radius:
+                    overlapping.append(teleporter)
+
+            if not overlapping:
+                for teleporter in teleporters:
+                    link = teleporter.components.get(TeleporterLink)
+                    if world.tick - link.last_trigger_tick > link.cooldown_steps:
+                        link.armed = True
+                continue
+
+            for source in overlapping:
+                link = source.components.get(TeleporterLink)
+                if (
+                    not link.armed
+                    or world.tick - link.last_trigger_tick <= link.cooldown_steps
+                ):
+                    continue
+                try:
+                    destination = world.get_entity(link.target_entity_id)
+                except KeyError:
+                    continue
+                destination_link = destination.components.try_get(TeleporterLink)
+                source_link = link
+                source_link.armed = False
+                source_link.last_trigger_tick = world.tick
+                if destination_link is not None:
+                    destination_link.armed = False
+                    destination_link.last_trigger_tick = world.tick
+                entity_body = agent.components.try_get(PhysicsBody)
+                agent.transform = Transform2D(
+                    position=destination.transform.position,
+                    rotation_radians=agent.transform.rotation_radians,
+                    scale=agent.transform.scale,
+                )
+                if entity_body is not None:
+                    entity_body.velocity = Vector2()
+                    entity_body.acceleration = Vector2()
+                world.emit_event(
+                    "entity.teleported",
+                    {
+                        "entity_id": agent.entity_id,
+                        "source_entity_id": source.entity_id,
+                        "destination_entity_id": destination.entity_id,
+                        "dangerous": bool(destination_link and destination_link.dangerous),
+                    },
+                )
+                if destination_link is not None and destination_link.dangerous:
+                    world.emit_event(
+                        "entity.died",
+                        {
+                            "entity_id": agent.entity_id,
+                            "cause": "dangerous_teleporter",
+                            "source_entity_id": source.entity_id,
+                            "destination_entity_id": destination.entity_id,
+                        },
+                    )
+                break
 
     @staticmethod
     def _apply_event_transitions(world: World) -> None:
