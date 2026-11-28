@@ -84,13 +84,59 @@ class PatrolPath:
 class TrapState:
     damage: float = 1.0
     trigger_mode: str = "contact"
+    trigger_range: float = 1.0
+    delay_seconds: float = 1.0
+    elapsed_seconds: float = 0.0
+    armed: bool = True
     entity_id: EntityId | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
-        if not isfinite(self.damage) or self.damage < 0:
-            raise ValueError("O dano da armadilha deve ser finito e não negativo.")
+        for name, value in (
+            ("damage", self.damage),
+            ("trigger_range", self.trigger_range),
+            ("delay_seconds", self.delay_seconds),
+            ("elapsed_seconds", self.elapsed_seconds),
+        ):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
+                raise ValueError(f"{name} deve ser finito e não negativo.")
         if self.trigger_mode not in {"contact", "proximity", "timed"}:
             raise ValueError("Modo de acionamento de armadilha inválido.")
+        if not isinstance(self.armed, bool):
+            raise TypeError("armed deve ser booleano.")
+
+    def on_attach(self, entity_id: EntityId) -> None:
+        self.entity_id = entity_id
+
+    def on_detach(self) -> None:
+        self.entity_id = None
+
+
+@dataclass(slots=True)
+class Health:
+    maximum: float = 3.0
+    current: float = 3.0
+    entity_id: EntityId | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.maximum, bool) or not isinstance(self.maximum, (int, float))
+            or not isfinite(self.maximum) or self.maximum <= 0
+        ):
+            raise ValueError("maximum health deve ser positivo e finito.")
+        if (
+            isinstance(self.current, bool) or not isinstance(self.current, (int, float))
+            or not isfinite(self.current) or not 0 <= self.current <= self.maximum
+        ):
+            raise ValueError("current health deve estar entre zero e maximum.")
+
+    def apply_damage(self, amount: float) -> bool:
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not isfinite(amount) or amount < 0:
+            raise ValueError("Dano deve ser finito e não negativo.")
+        self.current = max(0.0, self.current - amount)
+        return self.current <= 0.0
+
+    def restore(self) -> None:
+        self.current = self.maximum
 
     def on_attach(self, entity_id: EntityId) -> None:
         self.entity_id = entity_id
