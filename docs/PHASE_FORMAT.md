@@ -40,3 +40,6 @@ A posição representa a origem local (0, 0) da entidade no mundo. A rotação �
 ## Compatibilidade
 
 Mudanças incompatíveis exigirão nova versão de schema e migração explícita. O primeiro schema ainda não contém objetivos compostos, regras de entidades ou componentes avançados; esses campos serão acrescentados nas fases próprias com migração documentada.
+
+
+`group_id` é opcional e permite agrupar entidades para seleção, duplicação e organização no editor. Arquivos anteriores sem esse campo continuam válidos.
