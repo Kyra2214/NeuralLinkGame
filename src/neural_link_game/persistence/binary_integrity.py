@@ -62,7 +62,7 @@ class BinaryArtifactVerifier:
         entries: dict[str, dict[str, int | str]] = {}
         total = 0
         for relative in files:
-            name = self._safe_relative(relative)
+            name = self._input_relative(relative)
             if name in entries:
                 raise ValueError(f"Arquivo duplicado no manifesto: {name}")
             if len(entries) >= _MAX_ENTRIES:
@@ -179,11 +179,22 @@ class BinaryArtifactVerifier:
             except ValueError as exc:
                 raise ValueError("Caminho precisa ficar dentro do projeto.") from exc
             return self._safe_relative(relative.as_posix())
-        return self._safe_relative(str(value))
+        return self._safe_relative(raw.as_posix())
+
+    @staticmethod
+    def _input_relative(value: str | Path) -> str:
+        if isinstance(value, Path):
+            normalized = value.as_posix()
+        else:
+            normalized = str(value).replace("\\", "/")
+        return BinaryArtifactVerifier._safe_relative(normalized)
 
     @staticmethod
     def _safe_relative(value: str) -> str:
-        if not isinstance(value, str) or not value or "\\" in value:
+        if (
+            not isinstance(value, str) or not value or "\\" in value
+            or re.match(r"^[A-Za-z]:", value)
+        ):
             raise ValueError(f"Caminho inválido: {value!r}")
         path = PurePosixPath(value)
         if path.is_absolute() or path.as_posix() != value or any(
