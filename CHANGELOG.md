@@ -5,9 +5,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 ## 2026-11-28
 
 - Fase 14: implementados avaliação objetiva, ranking, seleção de progenitores, elitismo configurável, mutação determinística, reprodução, medição de diversidade, detecção de estagnação, genealogia e relatórios por geração.
-- Fase 14: implementado o coordenador do ciclo evolutivo e checkpoints atômicos com população, cérebros, linhagem, avaliação, seleção, diversidade, estagnação e histórico. Retomada agora restaura as configurações de seleção/mutação/estagnação e a geração exata do rastreador.
-- Fase 14: checkpoints existentes não são sobrescritos pelo mesmo identificador; o carregamento valida IDs e topologias. Cruzamento permanece desativado na primeira versão; política ativa de preservação de diversidade ainda pendente.
+- Fase 14: implementado o coordenador do ciclo evolutivo e checkpoints atômicos com população, cérebros, linhagem, avaliação, seleção, diversidade, estagnação e histórico. Retomada restaura as configurações de seleção/mutação/diversidade/estagnação e a geração exata do rastreador.
+- Fase 14: checkpoints existentes não são sobrescritos pelo mesmo identificador; o carregamento valida IDs e topologias. Cruzamento permanece desativado na primeira versão.
 - Fase 15: criada memória episódica individual em SQLite, com experiências, eventos, métricas, snapshots e exportação/importação.
+- Fase 15: persistência episódica conectada ao encerramento do episódio, gravando cada indivíduo assim que termina, sem esperar o fim do lote populacional.
 - Fase 15: criada memória coletiva contextual em SQLite, com deduplicação por fase/revisão/contexto, evidências, proveniência, status de validação/refutação/disputa, busca e exportação/importação JSON.
 - Fase 15: EpisodeRunner pode classificar descobertas pela memória coletiva e despachar imediatamente eventos explícitos para score/gravador; EvolutionCoordinator conecta a memória coletiva e pode persistir episódios concluídos.
 - Fase 15: adicionada consulta de descobertas validadas estritamente no mesmo contexto; os bancos SQLite agora fecham conexões em todos os caminhos de operação.
