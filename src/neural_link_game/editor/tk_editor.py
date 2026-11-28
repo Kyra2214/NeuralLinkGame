@@ -12,6 +12,8 @@ from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.domain.objectives import ObjectiveGraph
 from neural_link_game.editor.elements import ElementCatalog
 from neural_link_game.editor.model import PhaseEditorModel
+from neural_link_game.editor.library import PhaseTemplateRepository, PrefabLibrary
+from neural_link_game.editor.library_ui import PhaseLibraryWindow
 from neural_link_game.editor.validation import PhaseValidator
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.rendering.camera import Camera2D
@@ -37,6 +39,8 @@ class TkPhaseEditor:
         self.messagebox = messagebox
         self.simpledialog = simpledialog
         self.repository = repository
+        self.templates = PhaseTemplateRepository(repository.root)
+        self.prefabs = PrefabLibrary(repository.root)
         self.model = model or PhaseEditorModel()
         self.catalog = ElementCatalog()
         self.validator = PhaseValidator(self.catalog)
@@ -95,6 +99,11 @@ class TkPhaseEditor:
         ttk.Button(toolbar, text="Salvar", command=self._save_phase).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Objetivos", command=self._open_objectives_editor).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Validar", command=self._validate_phase).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Biblioteca", command=self._open_library).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Salvar template", command=self._save_template).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Abrir template", command=self._open_template).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Salvar prefab", command=self._save_prefab).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Inserir prefab", command=self._insert_prefab).pack(side="left", padx=2)
 
         left = ttk.Frame(self.root, padding=6)
         left.grid(row=1, column=0, sticky="ns")
@@ -574,6 +583,98 @@ class TkPhaseEditor:
             self.status_var.set(f"Fase {phase_id} aberta.")
         except Exception as exc:
             self.messagebox.showerror("Erro ao abrir fase", str(exc), parent=self.root)
+
+    def _load_phase_document(self, phase: PhaseDocument) -> None:
+        self.model = PhaseEditorModel(deepcopy(phase))
+        self.camera.position = Vector2(
+            self.model.phase.world_width / 2,
+            self.model.phase.world_height / 2,
+        )
+        self._refresh_layers()
+        self._refresh_properties()
+        self._render()
+        self.status_var.set(f"Fase {phase.phase_id} aberta pela biblioteca.")
+
+    def _open_library(self) -> None:
+        PhaseLibraryWindow(self.root, self.repository, self._load_phase_document)
+
+    def _save_template(self) -> None:
+        template_id = self.simpledialog.askstring(
+            "Salvar template", "ID do template:", parent=self.root
+        )
+        if not template_id:
+            return
+        try:
+            path = self.templates.save(self.model.phase, template_id.strip())
+            self.status_var.set(f"Template salvo: {path}")
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao salvar template", str(exc), parent=self.root)
+
+    def _open_template(self) -> None:
+        templates = self.templates.list_templates()
+        if not templates:
+            self.messagebox.showinfo("Templates", "Nenhum template salvo.", parent=self.root)
+            return
+        template_id = self.simpledialog.askstring(
+            "Abrir template",
+            "ID disponível: " + ", ".join(templates),
+            parent=self.root,
+        )
+        if not template_id:
+            return
+        name = self.simpledialog.askstring("Abrir template", "Nome da nova fase:", parent=self.root)
+        if not name:
+            return
+        try:
+            phase = self.templates.load(
+                template_id.strip(),
+                phase_id=uuid4().hex,
+                name=name,
+            )
+            self._load_phase_document(phase)
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao abrir template", str(exc), parent=self.root)
+
+    def _save_prefab(self) -> None:
+        if not self.model.selected_ids:
+            self.messagebox.showinfo("Prefab", "Selecione as entidades que formarão o prefab.", parent=self.root)
+            return
+        prefab_id = self.simpledialog.askstring("Salvar prefab", "ID do prefab:", parent=self.root)
+        if not prefab_id:
+            return
+        name = self.simpledialog.askstring("Salvar prefab", "Nome do prefab:", parent=self.root)
+        if not name:
+            return
+        try:
+            path = self.prefabs.save(
+                self.model.phase,
+                self.model.selected_ids,
+                prefab_id=prefab_id.strip(),
+                name=name,
+            )
+            self.status_var.set(f"Prefab salvo: {path}")
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao salvar prefab", str(exc), parent=self.root)
+
+    def _insert_prefab(self) -> None:
+        prefabs = self.prefabs.list_prefabs()
+        if not prefabs:
+            self.messagebox.showinfo("Prefabs", "Nenhum prefab salvo.", parent=self.root)
+            return
+        prefab_id = self.simpledialog.askstring(
+            "Inserir prefab",
+            "ID disponível: " + ", ".join(prefabs),
+            parent=self.root,
+        )
+        if not prefab_id:
+            return
+        try:
+            self.prefabs.instantiate(self.model, prefab_id.strip())
+            self._refresh_properties()
+            self._render()
+            self.status_var.set(f"Prefab inserido: {prefab_id}")
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao inserir prefab", str(exc), parent=self.root)
 
     def _save_phase(self) -> None:
         try:
