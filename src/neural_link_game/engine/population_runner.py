@@ -78,6 +78,7 @@ class PopulationRunner:
                 result = episode.result()
                 member.history.append(
                     {
+                        "episode_id": episode.episode_id,
                         "status": result.status,
                         "reason": result.reason,
                         "final_tick": result.final_tick,
