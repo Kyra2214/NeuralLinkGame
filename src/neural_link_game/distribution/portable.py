@@ -238,11 +238,10 @@ class PortableBundleManager:
 
     @staticmethod
     def _add_source(selected: list[tuple[str, Path]], archive_name: str, source: Path) -> None:
-        if source.is_symlink() or not source.is_file():
+        if source.is_symlink() or any(parent.is_symlink() for parent in source.parents):
+            raise PortableBundleError(f"Links simbólicos não são permitidos no caminho: {source}")
+        if not source.is_file():
             raise PortableBundleError(f"Somente arquivos regulares podem ser exportados: {source}")
-        resolved = source.resolve()
-        if source != resolved and source.is_symlink():
-            raise PortableBundleError(f"Link simbólico não permitido: {source}")
         PortableBundleManager._safe_archive_path(archive_name)
         selected.append((archive_name, source))
 
