@@ -43,6 +43,10 @@ class PopulationRunner:
 
     def step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
         active = self.population.active_members
+        if self.cooperative_codecs:
+            # Todas as observações são capturadas antes de publicar mensagens do tick.
+            # Isso impede que a ordem de iteração/thread altere quem recebe informação.
+            return self._step_cooperative(active)
         if parallel and len(active) > 1:
             if self._executor is None:
                 self._executor = ThreadPoolExecutor(max_workers=self.max_workers)
@@ -118,6 +122,64 @@ class PopulationRunner:
         summary["stop_reason"] = "all_finished" if summary["all_finished"] else stop_reason
         return summary
 
+    def _step_cooperative(
+        self, active: tuple[PopulationMember, ...]
+    ) -> tuple[dict[str, Any], ...]:
+        staged = []
+        for member in sorted(active, key=lambda item: item.member_id):
+            episode = member.episode
+            observation = episode.observe()
+            codec = self.cooperative_codecs.get(member.member_id)
+            if codec is None:
+                action = episode.decide(observation)
+                staged.append((member, action, None, None))
+                continue
+            encoded = codec.encode_observation(observation, tick=episode.world.tick)
+            outputs = episode.decide(encoded)
+            if len(outputs) == codec.output_size:
+                action = tuple(outputs[:codec.action_size])
+                staged.append((member, action, codec, outputs))
+            elif len(outputs) == codec.action_size:
+                # Replay episódico/coletivo pode substituir apenas a ação física.
+                staged.append((member, tuple(outputs), codec, None))
+            else:
+                raise ValueError("Saída neural incompatível com codec cooperativo.")
+
+        # Publica somente depois de todas as observações/decisões do mesmo tick.
+        for member, _action, codec, outputs in staged:
+            if codec is not None and outputs is not None:
+                codec.publish_outputs(outputs, tick=member.episode.world.tick + 1)
+
+        results = []
+        for member, action, _codec, _outputs in staged:
+            episode = member.episode
+            episode.step(action)
+            self._record_finished(member)
+            results.append({
+                "member_id": member.member_id,
+                "status": episode.status,
+                "tick": episode.world.tick,
+                "score": episode.score_tracker.score,
+            })
+        return tuple(results)
+
+    @staticmethod
+    def _record_finished(member: PopulationMember) -> None:
+        episode = member.episode
+        if episode.status != "running" and not member.episode_recorded:
+            result = episode.result()
+            member.history.append({
+                "episode_id": episode.episode_id,
+                "status": result.status,
+                "reason": result.reason,
+                "final_tick": result.final_tick,
+                "score": result.score,
+                "metrics": result.metrics,
+                "brain_id": member.brain_id,
+                "generation": member.generation,
+            })
+            member.episode_recorded = True
+
     @staticmethod
     def _step_member(
         member: PopulationMember,
@@ -143,21 +205,7 @@ class PopulationRunner:
                 else:
                     raise ValueError("Saída neural incompatível com codec cooperativo.")
             episode.step(action)
-            if episode.status != "running" and not member.episode_recorded:
-                result = episode.result()
-                member.history.append(
-                    {
-                        "episode_id": episode.episode_id,
-                        "status": result.status,
-                        "reason": result.reason,
-                        "final_tick": result.final_tick,
-                        "score": result.score,
-                        "metrics": result.metrics,
-                        "brain_id": member.brain_id,
-                        "generation": member.generation,
-                    }
-                )
-                member.episode_recorded = True
+            PopulationRunner._record_finished(member)
         return {
             "member_id": member.member_id,
             "status": episode.status,
