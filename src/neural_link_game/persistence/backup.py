@@ -41,7 +41,10 @@ class ProjectBackup:
         *,
         directories: tuple[str, ...] = _DEFAULT_DIRECTORIES,
     ) -> Path:
-        output = Path(destination).expanduser().resolve()
+        raw_output = Path(destination).expanduser()
+        if raw_output.is_symlink():
+            raise ValueError("Destino do backup não pode ser link simbólico.")
+        output = raw_output.resolve()
         if self.root == output or self.root in output.parents:
             raise ValueError("Backup deve ficar fora da pasta do projeto.")
         if output.exists():
