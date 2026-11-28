@@ -12,6 +12,7 @@ from neural_link_game.cooperation.team import TeamCommunicationBus
 from neural_link_game.cooperation.roles import RoleSpecializationEvaluator
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
+from neural_link_game.domain.observation import ObservationMask
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.population import PopulationFactory
 from neural_link_game.evolution.topology import TopologyMutationConfig

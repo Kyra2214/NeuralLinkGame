@@ -27,7 +27,7 @@ from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.cooperation.team import SharedObjectiveBoard
-from neural_link_game.lab.observation import ObservationMask
+from neural_link_game.domain.observation import ObservationMask
 
 
 @dataclass(frozen=True, slots=True)
