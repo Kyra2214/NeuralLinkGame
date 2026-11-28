@@ -117,3 +117,10 @@ Se a validação ocorrer depois da seleção da geração, o registro histórico
 - O cérebro ainda não consulta automaticamente a memória coletiva para escolher ações. A consulta contextual está disponível como API e será integrada no fluxo de decisão em uma etapa posterior.
 - Os dados SQLite são locais ao caminho configurado. Backup, migração, recuperação e validação de integridade fazem parte das fases posteriores.
 - Nenhum teste ou build foi executado durante a implementação; validação permanece reservada para a etapa final.
+
+
+## Política de retenção não destrutiva
+
+`MemoryRetentionPolicy` controla quais registros são considerados durante o replay, sem apagar ou alterar a memória coletiva/episódica persistida. Pode limitar idade em gerações, quantidade de registros recuperados por contexto e confiança mínima; para replay episódico, considera apenas episódios bem-sucedidos por padrão. A política é aplicada no caminho de consulta do EpisodeRunner e pode ser configurada pelo EvolutionCoordinator ou por cada variante do ResearchMatrixRunner.
+
+Essa política não implementa compactação nem esquecimento físico. Ela separa retenção para consulta de preservação histórica: evidências antigas continuam disponíveis para auditoria, exportação e políticas futuras.
