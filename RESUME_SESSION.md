@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** `main`  
-**Último checkpoint publicado:** atualizar após este commit
+**Último checkpoint publicado:** `ce2a89076c52ca77a5cd6c472f44c1463f69c9a9`
 
 ## Estado real
 
@@ -44,7 +44,8 @@ Implementado:
 - `memory/collective_memory.py`: descobertas contextualizadas, evidências, deduplicação por fase/revisão/contexto, estados candidate/validated/refuted/disputed, confiança, histórico de validação, busca e intercâmbio JSON.
 - `EpisodeRunner.report_discovery()`: delega novidade à memória coletiva quando conectada e despacha imediatamente eventos explícitos para pontuação e gravação.
 - `EpisodeRunner.query_collective_memory()` e `CollectiveMemory.query_for_agent()`: consultam somente fatos validados no mesmo contexto.
-- `EvolutionCoordinator`: pode conectar a memória coletiva aos episódios e persistir episódios completos após cada lote de geração.
+- A conclusão bem-sucedida de uma fase gera automaticamente uma descoberta validada `phase-solution` contextual; outros produtores ainda dependem das regras concretas do mundo.
+- `EvolutionCoordinator`: conecta a memória coletiva aos episódios e persiste cada episódio imediatamente quando o indivíduo termina.
 - Documentação: `docs/MEMORY.md`.
 
 Pendências Fase 15:
@@ -56,6 +57,7 @@ Pendências Fase 15:
 ## Arquivos modificados nesta sequência
 
 - `src/neural_link_game/evolution/stagnation.py`
+- `src/neural_link_game/evolution/diversity.py` (novo)
 - `src/neural_link_game/evolution/diversity.py` (novo)
 - `src/neural_link_game/evolution/coordinator.py`
 - `src/neural_link_game/persistence/generation_checkpoint_repository.py`
@@ -88,6 +90,9 @@ Pendências Fase 15:
 - `0aaddd3`: histórico de validação e evidência conflitante.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
 - `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
+- `8d9b6b5`, `2ed41d2`, `d1d0782`: correção de elitismo e documentação da política.
+- `b5fce7e`, `e469f9c`, `6a78e11`, `14714a6`: descoberta automática ao concluir fase e documentação.
+- `e309cdb`, `4e2e922`, `28ad3a2`, `a751754`, `ce2a890`: persistência imediata dos episódios e atualização documental.
 - `4eddeaf`, `48cf5e0`, `b6c98b0`, `634f950`: ADR, documentação e roadmap da política farthest-first.
 - `c49cc84`, `f8998b2`: fechamento correto de conexões SQLite.
 - `250ea41`, `8541b49`, `0541787`: evidências obrigatórias para validação e exportação completa da memória episódica.
@@ -95,7 +100,7 @@ Pendências Fase 15:
 
 ## Próximo submódulo obrigatório
 
-Continuar na Fase 15: integrar a consulta de memória validada ao fluxo de decisão do agente, mantendo a separação entre fatos coletivos e parâmetros neurais. Em seguida, ligar produtores semânticos de descoberta às entidades/regras do mundo. Não iniciar Fase 16 antes de concluir os requisitos executáveis da Fase 15.
+Continuar na Fase 15: definir uma integração segura entre conhecimento validado e decisão do agente, sem alterar silenciosamente a dimensão/semântica das entradas neurais. Expandir produtores semânticos para eventos/regras do mundo além da conclusão de fase. Não iniciar Fase 16 antes de concluir os requisitos executáveis da Fase 15.
 
 ## Restrições permanentes
 
