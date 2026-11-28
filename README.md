@@ -53,6 +53,7 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Aprendizado individual](docs/INDIVIDUAL_LEARNING.md)
 - [População e execução](docs/POPULATION.md)
 - [Memória individual e coletiva](docs/MEMORY.md)
+- [Curriculum e generalização](docs/CURRICULUM.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
