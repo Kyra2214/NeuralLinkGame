@@ -604,6 +604,7 @@ class EpisodeRunner:
         memory_decision_policy = self.memory_decision_policy
         episodic_replay_policy = self.episodic_replay_policy
         memory_context_resolver = self.memory_context_resolver
+        cooperative_codec = self.cooperative_codec
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -622,6 +623,7 @@ class EpisodeRunner:
         fresh.memory_decision_policy = memory_decision_policy
         fresh.episodic_replay_policy = episodic_replay_policy
         fresh.memory_context_resolver = memory_context_resolver
+        fresh.cooperative_codec = cooperative_codec
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
