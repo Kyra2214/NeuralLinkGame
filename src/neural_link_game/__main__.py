@@ -1,13 +1,4 @@
-"""Entrada mínima executável do pacote."""
+"""Permite executar `python -m neural_link_game`."""
+from neural_link_game.cli import main
 
-from neural_link_game import __version__
-
-
-def main() -> int:
-    print(f"NeuralLinkGame {__version__}")
-    print("Fundação do projeto carregada. Engine, editor e cérebro ainda estão em implementação.")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+raise SystemExit(main())
