@@ -6,6 +6,7 @@ from typing import Any
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.experience import ExperienceBuffer, ExperienceStep
+from neural_link_game.domain.individual_state import IndividualStateCodec
 from neural_link_game.domain.scoring import ScoreTracker
 from neural_link_game.domain.objectives import (
     ObjectiveDefinition,
@@ -36,6 +37,8 @@ class EpisodeResult:
     score: int
     metrics: dict[str, Any]
     experience: dict[str, Any]
+    initial_state: dict[str, Any]
+    final_state: dict[str, Any]
 
 
 class EpisodeRunner:
@@ -83,6 +86,7 @@ class EpisodeRunner:
         self.recorder.attach(self.world.events)
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
+        self.initial_state = IndividualStateCodec.capture(self.agent)
         self.trajectory: list[Vector2] = [self.agent.transform.position]
         self.status = "running"
         self.reason: str | None = None
@@ -156,6 +160,8 @@ class EpisodeRunner:
 
     def attach_brain(self, brain: BrainPort) -> None:
         self.agent.attach_brain(brain)
+        if self.world.tick == 0 and not self.experience.steps:
+            self.initial_state = IndividualStateCodec.capture(self.agent)
 
     def run_brain(self) -> EpisodeResult:
         if self.agent.brain is None:
@@ -196,6 +202,8 @@ class EpisodeRunner:
             score=self.score_tracker.score,
             metrics=self.score_tracker.metrics.to_dict(),
             experience=self.experience.to_dict(),
+            initial_state=self.initial_state,
+            final_state=IndividualStateCodec.capture(self.agent),
         )
 
     def _finish(self) -> None:
