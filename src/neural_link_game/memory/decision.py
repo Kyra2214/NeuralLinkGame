@@ -156,7 +156,7 @@ class EpisodicReplayPolicy:
 
 @dataclass(frozen=True, slots=True)
 class MemoryRetentionPolicy:
-    """Limita a recuperação sem apagar nem compactar os registros persistidos."""
+    """Limita e consolida a visão de replay sem reescrever registros persistidos."""
 
     max_age_generations: int | None = None
     max_records_per_context: int = 100
