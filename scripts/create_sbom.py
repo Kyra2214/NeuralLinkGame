@@ -13,10 +13,16 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import tempfile
 import tomllib
 from uuid import NAMESPACE_URL, uuid5
+
+
+def _requirement_name(requirement: str) -> str:
+    name = requirement.split(";")[0].strip().split("[")[0]
+    for separator in ("<", ">", "=", "!", "~", " "):
+        name = name.split(separator, 1)[0]
+    return name.strip()
 
 
 def _package(
@@ -104,7 +110,7 @@ def create_sbom(root: Path, output: Path) -> dict:
     ]
 
     for index, requirement in enumerate(project.get("dependencies", [])):
-        name = re.split(r"[\\s<>=!~;\\[]", requirement, maxsplit=1)[0].strip()
+        name = _requirement_name(requirement)
         if not name:
             continue
         spdx_id = f"SPDXRef-RuntimeDependency{index}"
