@@ -6,8 +6,18 @@ from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.interactions import Collectible, DoorState, PatrolPath, TeleporterLink, TrapState
-from neural_link_game.domain.scenario_components import BehaviorComponent, ScenarioStateComponent
-from neural_link_game.engine.scenario import PatrolBehavior, ScenarioEntity
+from neural_link_game.domain.scenario_components import (
+    BehaviorComponent,
+    EntityObjective,
+    ObjectiveComponent,
+    ScenarioStateComponent,
+)
+from neural_link_game.engine.scenario import (
+    GuardBehavior,
+    PatrolBehavior,
+    ProximityPursuitBehavior,
+    ScenarioEntity,
+)
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
 from neural_link_game.domain.rectangle_body import RectangleVisual
@@ -140,6 +150,50 @@ class PhaseLoader:
             entity.add_component(CircleVisual(radius, color))
             entity.add_component(CircleCollider(radius))
             entity.add_component(Collectible(str(properties.get("key_id", "main-key"))))
+
+        elif entity_type == "enemy":
+            radius = float(properties.get("radius", 0.4))
+            entity.add_component(CircleVisual(radius, color))
+            entity.add_component(CircleCollider(radius))
+            entity.add_component(PhysicsBody())
+            behavior_type = str(properties.get("behavior", "patrol"))
+            route = tuple(
+                Vector2(float(point["x"]), float(point["y"]))
+                for point in properties.get("route", [])
+            )
+            speed = float(properties.get("speed", 1.0))
+            if behavior_type == "patrol":
+                patrol = PatrolPath(route, speed)
+                entity.add_component(patrol)
+                behavior = PatrolBehavior(route, speed)
+            elif behavior_type == "pursue":
+                fallback = PatrolBehavior(route, speed) if len(route) >= 2 else None
+                behavior = ProximityPursuitBehavior(
+                    target_entity_id=str(properties["target_entity_id"]),
+                    detection_range=float(properties.get("detection_range", 5.0)),
+                    speed=speed,
+                    field_of_view_degrees=float(properties.get("fov_degrees", 360.0)),
+                    fallback=fallback,
+                )
+            elif behavior_type == "guard":
+                behavior = GuardBehavior(
+                    protected_entity_id=str(properties["guard_target_id"]),
+                    target_entity_id=str(properties["target_entity_id"]),
+                    guard_radius=float(properties.get("guard_radius", 2.0)),
+                    detection_range=float(properties.get("detection_range", 4.0)),
+                    speed=speed,
+                )
+            else:
+                raise ValueError(f"Comportamento de inimigo desconhecido: {behavior_type}")
+            entity.add_component(BehaviorComponent(behavior))
+            entity.add_component(
+                ObjectiveComponent(
+                    [EntityObjective(
+                        objective_type=str(properties.get("objective", "protect")),
+                        target_entity_id=properties.get("guard_target_id") or properties.get("target_entity_id") or None,
+                    )]
+                )
+            )
 
         elif entity_type == "teleporter":
             radius = float(properties.get("radius", 0.4))
