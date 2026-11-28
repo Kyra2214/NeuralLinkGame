@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from math import hypot, pi
 from uuid import uuid4
 
@@ -338,11 +339,13 @@ class TkPhaseEditor:
             try:
                 data = json.loads(editor.get("1.0", "end"))
                 graph = ObjectiveGraph.from_dict(data)
-                self.model.set_objective_graph(graph)
-                result = self.validator.validate(self.model.phase)
+                candidate = deepcopy(self.model.phase)
+                candidate.objectives = graph
+                result = self.validator.validate(candidate)
                 if not result.is_valid:
                     details = "\\n".join(issue.message for issue in result.errors)
                     raise ValueError(details)
+                self.model.set_objective_graph(graph)
                 self.status_var.set(f"Grafo de objetivos aplicado: {len(graph.objectives)} objetivo(s).")
                 dialog.destroy()
             except (ValueError, KeyError, TypeError) as exc:
