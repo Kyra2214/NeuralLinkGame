@@ -372,48 +372,52 @@ Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáve
 ### Objetivo
 Criar o ciclo de gerações e permitir que a população evolua.
 
-- [ ] Definir métricas de avaliação.
-- [ ] Preservar pontuação de descobertas conforme regra definida.
-- [ ] Medir conclusão, eficiência, sobrevivência e generalização separadamente.
-- [ ] Definir critério de aptidão sem apagar descobertas de indivíduos mal pontuados.
-- [ ] Implementar seleção de progenitores.
-- [ ] Implementar preservação de elites, se aprovada.
-- [ ] Implementar mutação de parâmetros.
-- [ ] Definir se haverá cruzamento de parâmetros e em que condições.
-- [ ] Implementar geração seguinte.
-- [ ] Preservar diversidade populacional.
-- [ ] Detectar estagnação.
-- [ ] Registrar árvore genealógica.
-- [ ] Salvar checkpoints de gerações.
-- [ ] Permitir retomar uma simulação.
-- [ ] Comparar desempenho entre gerações.
-- [ ] Criar relatórios de evolução.
+- [~] Definir métricas de avaliação.
+- [~] Preservar pontuação de descobertas conforme regra definida.
+- [~] Medir conclusão, eficiência, sobrevivência e generalização separadamente.
+- [~] Definir critério de aptidão sem apagar descobertas de indivíduos mal pontuados.
+- [~] Implementar seleção de progenitores.
+- [~] Implementar preservação de elites, se aprovada.
+- [~] Implementar mutação de parâmetros.
+- [~] Definir se haverá cruzamento de parâmetros e em que condições.
+- [~] Implementar geração seguinte.
+- [~] Preservar diversidade populacional.
+- [~] Detectar estagnação.
+- [~] Registrar árvore genealógica.
+- [~] Salvar checkpoints de gerações.
+- [~] Permitir retomar uma simulação.
+- [~] Comparar desempenho entre gerações.
+- [~] Criar relatórios de evolução.
 
 **Entrega:** ciclo completo de gerações com seleção, reprodução, mutação e histórico.
+
+**Estado:** avaliação/ranking, métricas separadas, seleção, elitismo configurável, mutação determinística, reprodução, medição de diversidade, detecção de estagnação, genealogia, relatórios e checkpoints estão escritos e conectados pelo `EvolutionCoordinator`. O cruzamento foi deliberadamente desativado na primeira versão e essa configuração é registrada; diversidade é medida e usada como desempate genético, mas ainda falta uma política ativa de preservação/limite de diversidade. Checkpoints restauram população, linhagem, histórico, estagnação e parâmetros de evolução. Integração e validação final permanecem pendentes.
 
 ## Fase 15: memória individual e memória coletiva
 
 ### Objetivo
 Garantir que conhecimento útil não desapareça com o indivíduo que o descobriu.
 
-- [ ] Definir diferença entre memória episódica individual e conhecimento coletivo.
-- [ ] Definir estrutura de uma descoberta: contexto, estado, ação, consequência e validade.
-- [ ] Definir como identificar novidade e duplicatas.
-- [ ] Definir critérios de utilidade e validação.
-- [ ] Registrar descoberta mesmo se o autor tiver pontuação negativa.
-- [ ] Registrar descoberta mesmo se o autor morrer ou for eliminado.
-- [ ] Preservar origem, geração e episódio da descoberta.
-- [ ] Implementar banco persistente.
-- [ ] Implementar busca por contexto.
-- [ ] Implementar mecanismo de consulta da memória coletiva.
-- [ ] Definir quando o conhecimento fica disponível: durante a geração ou entre gerações.
-- [ ] Definir se o compartilhamento será de fatos, experiências, rotas ou parâmetros neurais.
-- [ ] Registrar confiança, validações e refutações sem apagar o histórico.
-- [ ] Evitar que uma descoberta válida em um mapa seja aplicada cegamente em outro.
-- [ ] Permitir inspeção manual do acervo coletivo.
-- [ ] Criar exportação e importação do conhecimento.
+- [~] Definir diferença entre memória episódica individual e conhecimento coletivo.
+- [~] Definir estrutura de uma descoberta: contexto, estado, ação, consequência e validade.
+- [~] Definir como identificar novidade e duplicatas.
+- [~] Definir critérios de utilidade e validação.
+- [~] Registrar descoberta mesmo se o autor tiver pontuação negativa.
+- [~] Registrar descoberta mesmo se o autor morrer ou for eliminado.
+- [~] Preservar origem, geração e episódio da descoberta.
+- [~] Implementar banco persistente.
+- [~] Implementar busca por contexto.
+- [~] Implementar mecanismo de consulta da memória coletiva.
+- [~] Definir quando o conhecimento fica disponível: durante a geração ou entre gerações.
+- [~] Definir se o compartilhamento será de fatos, experiências, rotas ou parâmetros neurais.
+- [~] Registrar confiança, validações e refutações sem apagar o histórico.
+- [~] Evitar que uma descoberta válida em um mapa seja aplicada cegamente em outro.
+- [~] Permitir inspeção manual do acervo coletivo.
+- [~] Criar exportação e importação do conhecimento.
 
 **Entrega:** biblioteca de descobertas persistente, contextual e independente da vida dos indivíduos.
+
+**Estado:** memória episódica individual em SQLite, memória coletiva contextual em SQLite, evidências com origem/geração/episódio/tick, deduplicação por fase/revisão/contexto, estados de validação/refutação/disputa, busca contextual e importação/exportação JSON estão implementados. `EpisodeRunner` pode delegar a classificação à memória coletiva; `EvolutionCoordinator` integra a classificação e pode persistir episódios completos. O produtor de descobertas ainda precisa ser ligado aos eventos concretos do mundo, a política de validação semântica precisa ser consolidada e a consulta/uso automático da memória pelo cérebro ainda não está integrada. Validação final permanece pendente.
 
 ## Fase 16: curriculum e generalização
 
@@ -641,4 +645,4 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 11. Curriculum, generalização e desafios avançados.
 12. Laboratório, robustez, novos corpos e distribuição.
 
-**Estado atual:** Fase 0 concluída como especificação documental em 2026-11-28. Nenhuma funcionalidade executável foi implementada ainda; as fases de implementação permanecem pendentes até que o código integrado e as evidências correspondentes existam.
+**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas fases 1 a 15, com diferentes níveis de integração; Fases 14 e 15 estão em implementação. Nenhuma fase de implementação está declarada validada, pois testes, builds e baterias de validação foram reservados para o encerramento de 100% do roadmap. Fases 16 a 23 ainda não foram iniciadas.
