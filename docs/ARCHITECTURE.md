@@ -118,3 +118,8 @@ O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py
 ## 16. Episódios e ambiente de referência
 
 `EpisodeRunner` conecta carregador, indivíduo sem cérebro, física, entidades de cenário, objetivos e gravador. Controladores implementam um contrato simples de decisão; o controlador aleatório é reproduzível. A observação inicial não expõe a chegada. Mapas e execução estão documentados em `docs/REFERENCE_ENVIRONMENT.md`.
+
+
+## 17. Percepção
+
+Sensores vivem no domínio e implementam um contrato de saída fixa. `SensorSuite` expõe descriptors e tamanho total de entrada; o cérebro consome apenas o vetor, sem depender dos sensores concretos. A suite padrão do círculo gera 26 valores. Documentação: `docs/SENSORS.md`.
