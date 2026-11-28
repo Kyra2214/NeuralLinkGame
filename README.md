@@ -72,6 +72,7 @@ O projeto já possui um **editor visual de fases**, no qual é possível montar 
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Identidade visual](docs/BRAND.md)
+- [Fases demonstrativas](docs/EXAMPLE_PHASES.md)
 - [Guia do usuário](docs/USER_GUIDE.md)
 - [Guia técnico de extensões](docs/EXTENDING.md)
 - [Distribuição e pacotes portáteis](docs/DISTRIBUTION.md)
