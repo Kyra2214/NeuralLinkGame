@@ -14,6 +14,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: EpisodeRunner pode classificar descobertas pela memória coletiva e despachar imediatamente eventos explícitos para score/gravador; EvolutionCoordinator conecta a memória coletiva e pode persistir episódios concluídos.
 - Fase 15: adicionada consulta de descobertas validadas estritamente no mesmo contexto; os bancos SQLite agora fecham conexões em todos os caminhos de operação.
 - Fase 15: EpisodeRunner expõe consulta ao histórico episódico do próprio indivíduo e consulta à memória coletiva validada do contexto atual.
+- Fase 15: documentada a limitação de recompensas para validações tardias; o score de episódios encerrados ainda não é reescrito retroativamente.
 - Fase 15: conclusão bem-sucedida de uma fase passa a gerar automaticamente a primeira descoberta contextual validada, preservada mesmo se o score global do indivíduo for negativo.
 - ADR-008 documenta as escolhas da primeira política evolutiva.
 - Fase 14: adicionada preservação ativa de diversidade por seleção farthest-first de até quatro progenitores entre os sobreviventes; política persistida e restaurada nos checkpoints.
