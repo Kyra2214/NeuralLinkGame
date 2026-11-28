@@ -80,8 +80,18 @@ def create_release_manifest(root: Path, dist_dir: Path) -> dict:
             "size": path.stat().st_size,
             "sha256": _sha256(path),
         })
-    if not artifacts:
-        raise ValueError("Nenhum wheel ou sdist foi encontrado; nenhum manifesto foi criado.")
+    artifact_names = {item["file"] for item in artifacts}
+    missing = []
+    if not any(name.endswith(".whl") for name in artifact_names):
+        missing.append("wheel (.whl)")
+    if not any(name.endswith(".tar.gz") for name in artifact_names):
+        missing.append("source distribution (.tar.gz)")
+    if "SBOM.spdx.json" not in artifact_names:
+        missing.append("SBOM.spdx.json")
+    if missing:
+        raise ValueError(
+            "Release incompleta; faltam " + ", ".join(missing) + ". Nenhum manifesto foi criado."
+        )
 
     manifest = {
         "kind": "neural-link-game-release",
