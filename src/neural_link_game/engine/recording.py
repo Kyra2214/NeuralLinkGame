@@ -1,0 +1,105 @@
+"""Registro serializável de episódios reproduzíveis."""
+
+from typing import Any
+
+from neural_link_game.engine.events import EventBus, WorldEvent
+from neural_link_game.persistence.json_document import encode_document
+
+
+class EpisodeRecorder:
+    SCHEMA_VERSION = 1
+
+    def __init__(
+        self,
+        *,
+        phase_id: str,
+        phase_version: str,
+        seed: int,
+        code_version: str,
+    ) -> None:
+        if not phase_id or not phase_version or not code_version:
+            raise ValueError("Fase, versão da fase e versão do código são obrigatórias.")
+        self._metadata = {
+            "phase_id": phase_id,
+            "phase_version": phase_version,
+            "seed": seed,
+            "code_version": code_version,
+        }
+        self._events: list[dict[str, Any]] = []
+        self._observations: list[dict[str, Any]] = []
+        self._actions: list[dict[str, Any]] = []
+        self._outcome: str | None = None
+        self._final_tick: int | None = None
+        self._attached_bus: EventBus | None = None
+
+    def attach(self, event_bus: EventBus) -> None:
+        if self._attached_bus is event_bus:
+            return
+        self.detach()
+        self._attached_bus = event_bus
+        event_bus.subscribe("*", self._record_event)
+
+    def detach(self) -> None:
+        if self._attached_bus is not None:
+            self._attached_bus.unsubscribe("*", self._record_event)
+            self._attached_bus = None
+
+    def record_observation(
+        self,
+        *,
+        tick: int,
+        individual_id: str,
+        values: tuple[float, ...],
+    ) -> None:
+        self._observations.append(
+            {"tick": tick, "individual_id": individual_id, "values": list(values)}
+        )
+
+    def record_action(
+        self,
+        *,
+        tick: int,
+        individual_id: str,
+        values: tuple[float, ...],
+    ) -> None:
+        self._actions.append(
+            {"tick": tick, "individual_id": individual_id, "values": list(values)}
+        )
+
+    def finish(self, *, outcome: str, final_tick: int) -> None:
+        if self._outcome is not None:
+            raise RuntimeError("O episódio já foi finalizado.")
+        if not outcome:
+            raise ValueError("outcome não pode ser vazio.")
+        if final_tick < 0:
+            raise ValueError("final_tick não pode ser negativo.")
+        self._outcome = outcome
+        self._final_tick = final_tick
+        self.detach()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "metadata": dict(self._metadata),
+            "events": list(self._events),
+            "observations": list(self._observations),
+            "actions": list(self._actions),
+            "outcome": self._outcome,
+            "final_tick": self._final_tick,
+        }
+
+    def to_json(self) -> str:
+        return encode_document(
+            "episode_record",
+            self.SCHEMA_VERSION,
+            self.to_dict(),
+        )
+
+    def _record_event(self, event: WorldEvent) -> None:
+        self._events.append(
+            {
+                "sequence": event.sequence,
+                "tick": event.tick,
+                "name": event.name,
+                "payload": dict(event.payload),
+            }
+        )
