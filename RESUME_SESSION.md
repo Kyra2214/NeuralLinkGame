@@ -106,6 +106,7 @@ Pendências Fase 15:
 - `3253e52`: preservação de integrações de memória ao reiniciar episódios.
 - `72079d4`, `1a71c59`, `ab9f8b4`: identidade do episódio no registro e documentação.
 - `fa6ce39`, `791388d`: proteção de resultados finalizados.
+- `b01233a`, `c616095`, `77dd85c`: consultas priorizam memórias recentes sem limitar exportações.
 - `d3795c1`, `46ebf69`: ADR-009 e índice de decisões de memória.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
 - `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
