@@ -123,7 +123,14 @@ class PhaseValidator:
                     )
                 )
             if spec.value_type == "array" and spec.key == "route":
-                if len(value) < 2:
+                route_required = (
+                    entity.entity_type == "moving_obstacle"
+                    or (
+                        entity.entity_type == "enemy"
+                        and entity.properties.get("behavior", "patrol") == "patrol"
+                    )
+                )
+                if route_required and len(value) < 2:
                     issues.append(
                         PhaseValidationIssue(
                             "route.too_short",
@@ -170,6 +177,27 @@ class PhaseValidator:
                         entity.entity_id,
                     )
                 )
+        if entity.entity_type == "enemy":
+            behavior = entity.properties.get("behavior", "patrol")
+            required_references = []
+            if behavior == "pursue":
+                required_references.append(("target_entity_id", "alvo"))
+            elif behavior == "guard":
+                required_references.extend((
+                    ("target_entity_id", "alvo"),
+                    ("guard_target_id", "objeto protegido"),
+                ))
+            for property_name, label in required_references:
+                target_id = entity.properties.get(property_name)
+                if not isinstance(target_id, str) or target_id not in by_id:
+                    issues.append(
+                        PhaseValidationIssue(
+                            "reference.enemy_target",
+                            IssueSeverity.ERROR,
+                            f"O inimigo precisa referenciar {label} existente.",
+                            entity.entity_id,
+                        )
+                    )
         if entity.entity_type == "door":
             key_id = entity.properties.get("key_id", "")
             if key_id:
