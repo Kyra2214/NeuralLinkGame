@@ -5,7 +5,6 @@ from pathlib import Path
 
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.individual import ModularIndividual
-from neural_link_game.domain.objectives import ObjectiveSystem as _UnusedObjectiveSystem
 from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.application import WorldApplication
