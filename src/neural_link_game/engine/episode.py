@@ -86,11 +86,13 @@ class EpisodeRunner:
             WorldBounds(0, 0, phase.world_width, phase.world_height)
         )
         self.scenario = ScenarioSystem()
+        self.episode_id = uuid4().hex
         self.recorder = EpisodeRecorder(
             phase_id=phase.phase_id,
             phase_version=str(phase.revision),
             seed=self.config.seed,
             code_version="0.1.0",
+            episode_id=self.episode_id,
         )
         self.recorder.attach(self.world.events)
         self.score_tracker = ScoreTracker(self.agent_id)
@@ -106,7 +108,6 @@ class EpisodeRunner:
         self.status = "running"
         self.reason: str | None = None
         self._finished = False
-        self.episode_id = uuid4().hex
         self.discovery_classifier: Callable[..., bool] | None = None
         self.collective_memory: Any | None = None
         self.completion_handler: Callable[[], None] | None = None
