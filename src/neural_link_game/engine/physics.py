@@ -1,0 +1,266 @@
+"""Sistema físico inicial: movimento, colisões e zonas circulares."""
+
+from dataclasses import dataclass
+from math import hypot
+
+from neural_link_game.core.coordinates import Transform2D, Vector2
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.domain.zones import CircularZone, ZoneKind
+from neural_link_game.engine.world import World
+
+
+@dataclass(frozen=True, slots=True)
+class WorldBounds:
+    min_x: float
+    min_y: float
+    max_x: float
+    max_y: float
+
+    def __post_init__(self) -> None:
+        if self.max_x <= self.min_x or self.max_y <= self.min_y:
+            raise ValueError("Os limites do mundo devem ter área positiva.")
+
+
+@dataclass(frozen=True, slots=True)
+class Contact:
+    entity_a: str
+    entity_b: str | None
+    normal: Vector2
+    penetration: float
+    cause: str
+
+
+class PhysicsSystem:
+    """Integra movimento e resolve contatos de círculos com círculos/retângulos."""
+
+    def __init__(self, bounds: WorldBounds | None = None) -> None:
+        self.bounds = bounds
+        self._active_zone_contacts: set[tuple[str, str]] = set()
+        self.last_contacts: tuple[Contact, ...] = ()
+
+    def update(self, world: World, delta_seconds: float) -> None:
+        if delta_seconds < 0:
+            raise ValueError("delta_seconds não pode ser negativo.")
+        entities = tuple(entity for entity in world.entities if entity.enabled)
+
+        for entity in entities:
+            body = entity.components.try_get(PhysicsBody)
+            if body is None or body.is_static:
+                continue
+            velocity = body.velocity + body.acceleration.scaled(delta_seconds)
+            body.velocity = velocity
+            entity.transform = Transform2D(
+                position=entity.transform.position + velocity.scaled(delta_seconds),
+                rotation_radians=entity.transform.rotation_radians,
+                scale=entity.transform.scale,
+            )
+
+        contacts: list[Contact] = []
+        circles = [
+            entity for entity in entities
+            if entity.components.try_get(CircleCollider) is not None
+        ]
+        rectangles = [
+            entity for entity in entities
+            if entity.components.try_get(RectangleCollider) is not None
+        ]
+
+        for index, first in enumerate(circles):
+            for second in circles[index + 1:]:
+                contact = self._resolve_circle_circle(first, second)
+                if contact is not None:
+                    contacts.append(contact)
+            for rectangle in rectangles:
+                if rectangle.entity_id == first.entity_id:
+                    continue
+                contact = self._resolve_circle_rectangle(first, rectangle)
+                if contact is not None:
+                    contacts.append(contact)
+            boundary_contact = self._resolve_bounds(first)
+            if boundary_contact is not None:
+                contacts.append(boundary_contact)
+
+        self._process_zones(world, circles, entities)
+        self.last_contacts = tuple(contacts)
+        for contact in contacts:
+            world.emit_event(
+                "collision.resolved",
+                {
+                    "entity_a": contact.entity_a,
+                    "entity_b": contact.entity_b,
+                    "normal": [contact.normal.x, contact.normal.y],
+                    "penetration": contact.penetration,
+                    "cause": contact.cause,
+                },
+            )
+
+    def reset_entity(self, entity, transform: Transform2D) -> None:
+        entity.transform = transform
+        body = entity.components.try_get(PhysicsBody)
+        if body is not None:
+            body.velocity = Vector2()
+            body.acceleration = Vector2()
+
+    def _resolve_circle_circle(self, first, second) -> Contact | None:
+        collider_a = first.components.get(CircleCollider)
+        collider_b = second.components.get(CircleCollider)
+        center_a = collider_a.world_center(first.transform)
+        center_b = collider_b.world_center(second.transform)
+        delta = center_b - center_a
+        distance = hypot(delta.x, delta.y)
+        overlap = collider_a.world_radius(first.transform) + collider_b.world_radius(second.transform) - distance
+        if overlap <= 0:
+            return None
+        normal = Vector2(1.0, 0.0) if distance == 0 else delta.scaled(1.0 / distance)
+        self._resolve_impulse(first, second, normal, overlap)
+        return Contact(first.entity_id, second.entity_id, normal, overlap, "circle_circle")
+
+    def _resolve_circle_rectangle(self, circle_entity, rectangle_entity) -> Contact | None:
+        circle = circle_entity.components.get(CircleCollider)
+        rectangle = rectangle_entity.components.get(RectangleCollider)
+        center_world = circle.world_center(circle_entity.transform)
+        center_local = rectangle_entity.transform.world_to_local(center_world)
+        left, top, right, bottom = rectangle.local_bounds()
+        closest_local = Vector2(
+            min(max(center_local.x, left), right),
+            min(max(center_local.y, top), bottom),
+        )
+        closest_world = rectangle_entity.transform.local_to_world(closest_local)
+        delta = center_world - closest_world
+        distance = hypot(delta.x, delta.y)
+        radius = circle.world_radius(circle_entity.transform)
+
+        if distance > 0:
+            penetration = radius - distance
+            if penetration <= 0:
+                return None
+            normal = delta.scaled(1.0 / distance)
+        else:
+            distances = (
+                (center_local.x - left, Vector2(-1.0, 0.0)),
+                (right - center_local.x, Vector2(1.0, 0.0)),
+                (center_local.y - top, Vector2(0.0, -1.0)),
+                (bottom - center_local.y, Vector2(0.0, 1.0)),
+            )
+            edge_distance, local_normal = min(distances, key=lambda item: item[0])
+            penetration = radius + edge_distance
+            normal = local_normal.rotated(rectangle_entity.transform.rotation_radians)
+
+        self._move_entity(circle_entity, normal.scaled(penetration))
+        body = circle_entity.components.try_get(PhysicsBody)
+        if body is not None:
+            velocity_dot = body.velocity.x * normal.x + body.velocity.y * normal.y
+            if velocity_dot < 0:
+                body.velocity = body.velocity - normal.scaled(velocity_dot)
+        return Contact(circle_entity.entity_id, rectangle_entity.entity_id, normal, penetration, "circle_rectangle")
+
+    def _resolve_bounds(self, entity) -> Contact | None:
+        if self.bounds is None:
+            return None
+        collider = entity.components.get(CircleCollider)
+        center = collider.world_center(entity.transform)
+        radius = collider.world_radius(entity.transform)
+        contacts: list[tuple[Vector2, float]] = []
+        if center.x - radius < self.bounds.min_x:
+            contacts.append((Vector2(1, 0), self.bounds.min_x - (center.x - radius)))
+        if center.x + radius > self.bounds.max_x:
+            contacts.append((Vector2(-1, 0), center.x + radius - self.bounds.max_x))
+        if center.y - radius < self.bounds.min_y:
+            contacts.append((Vector2(0, 1), self.bounds.min_y - (center.y - radius)))
+        if center.y + radius > self.bounds.max_y:
+            contacts.append((Vector2(0, -1), center.y + radius - self.bounds.max_y))
+        if not contacts:
+            return None
+
+        normal, penetration = max(contacts, key=lambda item: item[1])
+        self._move_entity(entity, normal.scaled(penetration))
+        body = entity.components.try_get(PhysicsBody)
+        if body is not None:
+            velocity_dot = body.velocity.x * normal.x + body.velocity.y * normal.y
+            if velocity_dot < 0:
+                body.velocity = body.velocity - normal.scaled((1 + body.restitution) * velocity_dot)
+        return Contact(entity.entity_id, None, normal, penetration, "world_bounds")
+
+    def _resolve_impulse(self, first, second, normal: Vector2, penetration: float) -> None:
+        body_a = first.components.try_get(PhysicsBody)
+        body_b = second.components.try_get(PhysicsBody)
+        inv_a = body_a.inverse_mass if body_a is not None else 0.0
+        inv_b = body_b.inverse_mass if body_b is not None else 0.0
+        total_inverse = inv_a + inv_b
+        if total_inverse == 0:
+            return
+
+        correction = normal.scaled(penetration / total_inverse)
+        self._move_entity(first, correction.scaled(-inv_a))
+        self._move_entity(second, correction.scaled(inv_b))
+
+        velocity_a = body_a.velocity if body_a is not None else Vector2()
+        velocity_b = body_b.velocity if body_b is not None else Vector2()
+        relative = velocity_b - velocity_a
+        along_normal = relative.x * normal.x + relative.y * normal.y
+        if along_normal > 0:
+            return
+
+        restitution_a = body_a.restitution if body_a is not None else 0.0
+        restitution_b = body_b.restitution if body_b is not None else 0.0
+        restitution = min(restitution_a, restitution_b)
+        impulse_magnitude = -(1 + restitution) * along_normal / total_inverse
+        impulse = normal.scaled(impulse_magnitude)
+
+        if body_a is not None and inv_a:
+            body_a.velocity = body_a.velocity - impulse.scaled(inv_a)
+        if body_b is not None and inv_b:
+            body_b.velocity = body_b.velocity + impulse.scaled(inv_b)
+
+    def _move_entity(self, entity, displacement: Vector2) -> None:
+        entity.transform = Transform2D(
+            position=entity.transform.position + displacement,
+            rotation_radians=entity.transform.rotation_radians,
+            scale=entity.transform.scale,
+        )
+
+    def _process_zones(self, world: World, circles, entities) -> None:
+        zones = [
+            entity for entity in entities
+            if entity.components.try_get(CircularZone) is not None
+        ]
+        current_contacts: set[tuple[str, str]] = set()
+        for individual in circles:
+            collider = individual.components.get(CircleCollider)
+            center = collider.world_center(individual.transform)
+            radius = collider.world_radius(individual.transform)
+            for zone_entity in zones:
+                zone = zone_entity.components.get(CircularZone)
+                zone_radius = zone.radius * max(
+                    abs(zone_entity.transform.scale.x),
+                    abs(zone_entity.transform.scale.y),
+                )
+                zone_center = zone_entity.transform.position
+                delta = center - zone_center
+                if hypot(delta.x, delta.y) > radius + zone_radius:
+                    continue
+                pair = (individual.entity_id, zone_entity.entity_id)
+                current_contacts.add(pair)
+                if pair in self._active_zone_contacts:
+                    continue
+                world.emit_event(
+                    "zone.enter",
+                    {
+                        "entity_id": individual.entity_id,
+                        "zone_id": zone_entity.entity_id,
+                        "zone_kind": zone.kind.value,
+                    },
+                )
+                if zone.kind == ZoneKind.DANGER:
+                    world.emit_event(
+                        "entity.died",
+                        {"entity_id": individual.entity_id, "cause": "danger_zone", "zone_id": zone_entity.entity_id},
+                    )
+                elif zone.kind == ZoneKind.GOAL:
+                    world.emit_event(
+                        "goal.reached",
+                        {"entity_id": individual.entity_id, "zone_id": zone_entity.entity_id},
+                    )
+        self._active_zone_contacts = current_contacts
