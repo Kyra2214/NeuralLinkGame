@@ -5,6 +5,7 @@ from typing import Any, Callable
 
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.core.execution_budget import ExecutionBudget
+from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
 from neural_link_game.evolution.breeding import PopulationBreeder
@@ -59,6 +60,7 @@ class EvolutionCoordinator:
         experiment_id: str | None = None,
         recovery_journal: RunRecoveryJournal | None = None,
         execution_budget: ExecutionBudget | None = None,
+        cooperative_codecs: dict[str, CooperativeDecisionCodec] | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -73,6 +75,7 @@ class EvolutionCoordinator:
         self.experiment_id = experiment_id
         self.recovery_journal = recovery_journal
         self.execution_budget = execution_budget
+        self.cooperative_codecs = dict(cooperative_codecs or {})
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -277,6 +280,7 @@ class EvolutionCoordinator:
                     self.execution_budget.max_workers
                     if self.execution_budget is not None else None
                 ),
+                cooperative_codecs=self.cooperative_codecs,
             )
             execution_summary = runner.run_batch(
                 parallel=parallel,

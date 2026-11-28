@@ -5,6 +5,8 @@ from time import monotonic
 from typing import Any
 
 from neural_link_game.core.execution_budget import ExecutionBudget
+from neural_link_game.cooperation.codec import CooperativeDecisionCodec
+from neural_link_game.domain.sensors import SensorSuite
 
 from neural_link_game.evolution.population import Population, PopulationMember
 
@@ -17,10 +19,25 @@ class PopulationRunner:
         population: Population,
         *,
         max_workers: int | None = None,
+        cooperative_codecs: dict[str, CooperativeDecisionCodec] | None = None,
     ) -> None:
         if max_workers is not None and max_workers < 1:
             raise ValueError("max_workers deve ser positivo.")
         self.population = population
+        self.cooperative_codecs = dict(cooperative_codecs or {})
+        members_by_id = {member.member_id: member for member in population.members}
+        for member_id, codec in self.cooperative_codecs.items():
+            if member_id not in members_by_id or codec.member_id != member_id:
+                raise ValueError("Codec cooperativo não corresponde a um membro da população.")
+            member = members_by_id[member_id]
+            if codec.local_input_size != member.episode.agent.get_component(SensorSuite).input_size:
+                raise ValueError("Codec cooperativo espera dimensão sensorial local diferente.")
+            if codec.action_size != member.episode.agent.action_size:
+                raise ValueError("Codec cooperativo espera dimensão de ação incompatível.")
+            if getattr(member.brain, "input_size", codec.input_size) != codec.input_size:
+                raise ValueError("Rede neural não foi configurada para input_size cooperativo.")
+            if getattr(member.brain, "output_size", codec.output_size) != codec.output_size:
+                raise ValueError("Rede neural não foi configurada para output_size cooperativo.")
         self.max_workers = min(max_workers or min(population.size, 4), population.size)
         self._executor: ThreadPoolExecutor | None = None
 
@@ -29,9 +46,17 @@ class PopulationRunner:
         if parallel and len(active) > 1:
             if self._executor is None:
                 self._executor = ThreadPoolExecutor(max_workers=self.max_workers)
-            results = tuple(self._executor.map(self._step_member, active))
+            results = tuple(self._executor.map(
+                lambda member: self._step_member(
+                    member, self.cooperative_codecs.get(member.member_id)
+                ),
+                active,
+            ))
         else:
-            results = tuple(self._step_member(member) for member in active)
+            results = tuple(
+                self._step_member(member, self.cooperative_codecs.get(member.member_id))
+                for member in active
+            )
         return tuple(sorted(results, key=lambda item: item["member_id"]))
 
     def close(self) -> None:
@@ -94,11 +119,29 @@ class PopulationRunner:
         return summary
 
     @staticmethod
-    def _step_member(member: PopulationMember) -> dict[str, Any]:
+    def _step_member(
+        member: PopulationMember,
+        cooperative_codec: CooperativeDecisionCodec | None = None,
+    ) -> dict[str, Any]:
         episode = member.episode
         if episode.status == "running":
             observation = episode.observe()
-            action = episode.decide(observation)
+            if cooperative_codec is None:
+                action = episode.decide(observation)
+            else:
+                encoded = cooperative_codec.encode_observation(
+                    observation, tick=episode.world.tick
+                )
+                outputs = episode.decide(encoded)
+                if len(outputs) == cooperative_codec.output_size:
+                    action = cooperative_codec.publish_outputs(
+                        outputs, tick=episode.world.tick + 1
+                    )
+                elif len(outputs) == cooperative_codec.action_size:
+                    # Replay de memória pode substituir apenas a ação física.
+                    action = outputs
+                else:
+                    raise ValueError("Saída neural incompatível com codec cooperativo.")
             episode.step(action)
             if episode.status != "running" and not member.episode_recorded:
                 result = episode.result()
