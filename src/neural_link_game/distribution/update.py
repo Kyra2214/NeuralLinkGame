@@ -161,15 +161,21 @@ class ProjectUpdateManager:
         root = plan.project_root
         staged: list[tuple[Path, bytes]] = []
         for relative in selected_paths:
-            source = (root / relative).resolve()
+            source_candidate = root / relative
+            if any(parent.is_symlink() for parent in (source_candidate, *source_candidate.parents)):
+                raise ValueError(f"Caminho de origem contém link simbólico: {relative}")
+            source = source_candidate.resolve()
             if root != source and root not in source.parents:
                 raise ValueError(f"Caminho escapa do projeto: {relative}")
             document = json.loads(source.read_text(encoding="utf-8"))
             migrated = migrate_document(document)
-            destination = (
-                root / ".neural_link_game" / "migrations"
-                / f"{relative}.v{candidates[relative].target_schema}.json"
-            )
+            destination_root = root / ".neural_link_game" / "migrations"
+            if any(parent.is_symlink() for parent in (destination_root, *destination_root.parents)):
+                raise ValueError("Diretório de migrações contém link simbólico.")
+            destination = destination_root / f"{relative}.v{candidates[relative].target_schema}.json"
+            destination = destination.resolve()
+            if root != destination and root not in destination.parents:
+                raise ValueError("Destino de migração fora do projeto.")
             if destination.exists():
                 raise FileExistsError(destination)
             encoded = json.dumps(
