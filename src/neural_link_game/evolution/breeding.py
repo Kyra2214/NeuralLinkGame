@@ -4,6 +4,7 @@ import random
 from typing import Any
 
 from neural_link_game.evolution.evaluation import PopulationEvaluation
+from neural_link_game.evolution.diversity import DiversityPolicy, DiversityPreserver
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.population import Population, PopulationFactory
 from neural_link_game.evolution.selection import SelectionPolicy, SelectionOperator
@@ -17,9 +18,11 @@ class PopulationBreeder:
         *,
         selection_policy: SelectionPolicy | None = None,
         mutation_config: MutationConfig | None = None,
+        diversity_policy: DiversityPolicy | None = None,
     ) -> None:
         self.selection = SelectionOperator(selection_policy)
         self.mutation = ParameterMutation(mutation_config)
+        self.diversity = DiversityPreserver(diversity_policy)
 
     def breed(
         self,
@@ -37,7 +40,12 @@ class PopulationBreeder:
 
         selection_result = self.selection.select(population, evaluation)
         by_id = {member.member_id: member for member in population.members}
-        parents = [by_id[member_id] for member_id in selection_result.survivor_ids]
+        diversity_selection = self.diversity.select_parent_pool(
+            population,
+            evaluation,
+            selection_result.survivor_ids,
+        )
+        parents = [by_id[member_id] for member_id in diversity_selection.parent_ids]
         if not parents:
             raise RuntimeError("A seleção não deixou progenitores disponíveis.")
 
@@ -106,6 +114,10 @@ class PopulationBreeder:
                     "ensure_at_least_one": self.mutation.config.ensure_at_least_one,
                 },
                 "crossover": "disabled",
+                "diversity_preservation": diversity_selection.to_dict(),
+                "diversity_policy": {
+                    "parent_pool_size": self.diversity.policy.parent_pool_size,
+                },
             }
         )
         return next_population
