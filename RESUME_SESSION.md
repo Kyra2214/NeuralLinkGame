@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** `main`  
-**Último checkpoint publicado:** `28afef4cfd65be0d91801d11e37d9e584b96b62b`
+**Último checkpoint publicado:** atualizar após este commit
 
 ## Estado real
 
@@ -10,7 +10,7 @@
 - Roadmap oficial: `docs/ROADMAP.md`, fases 0 a 23.
 - Fase 0: especificação documental concluída.
 - Fases 1 a 13: implementação-base escrita em diferentes graus; integração e validação final ainda pendentes conforme o roadmap.
-- Fase 14: implementação-base do ciclo evolutivo escrita e conectada; faltam política ativa de preservação de diversidade, integração/validação final e evidências experimentais.
+- Fase 14: implementação-base do ciclo evolutivo escrita e conectada; integração/validação final e evidências experimentais continuam pendentes.
 - Fase 15: memória episódica e coletiva implementadas em base funcional; faltam produtores semânticos automáticos, integração do conhecimento recuperado à decisão neural e consolidação da validação.
 - Fases 16 a 23: ainda não iniciadas.
 - Percentual global: não calculado. Não há base honesta para declarar percentual sem inventariar e validar todos os critérios.
@@ -23,6 +23,7 @@ Implementado:
 - `evolution/selection.py`: seleção de progenitores e marcação de eliminados sem apagar indivíduos ou descobertas.
 - `evolution/mutation.py`: mutação gaussiana determinística dos parâmetros.
 - `evolution/breeding.py`: próxima geração, seleção ponderada e elitismo configurável.
+- `evolution/diversity.py`: seleção farthest-first de até quatro progenitores geneticamente diversos entre os sobreviventes.
 - `evolution/stagnation.py`: estagnação com restauração da geração exata.
 - `evolution/genealogy.py`: grafo de linhagem e restauração.
 - `evolution/reporting.py`: relatórios e tendências entre gerações.
@@ -34,7 +35,7 @@ Implementado:
 Pendências Fase 14:
 - Criar política ativa de preservação de diversidade; atualmente a diversidade é medida e a novidade genética entra como desempate.
 - Integrar e validar o ciclo completo somente na etapa final.
-- Fazer experimentos comparativos para decidir parâmetros e eventual cruzamento.
+- Fazer experimentos comparativos para avaliar parâmetros e eventual cruzamento, atualmente desativado por ADR-008.
 
 ## Fase 15: memória individual e coletiva
 
@@ -55,6 +56,7 @@ Pendências Fase 15:
 ## Arquivos modificados nesta sequência
 
 - `src/neural_link_game/evolution/stagnation.py`
+- `src/neural_link_game/evolution/diversity.py` (novo)
 - `src/neural_link_game/evolution/coordinator.py`
 - `src/neural_link_game/persistence/generation_checkpoint_repository.py`
 - `src/neural_link_game/memory/collective_memory.py` (novo)
@@ -85,6 +87,11 @@ Pendências Fase 15:
 - `5bab1cf`, `654ab66`, `5effc5a`: consulta contextual validada pelos episódios.
 - `0aaddd3`: histórico de validação e evidência conflitante.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
+- `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
+- `4eddeaf`, `48cf5e0`, `b6c98b0`, `634f950`: ADR, documentação e roadmap da política farthest-first.
+- `c49cc84`, `f8998b2`: fechamento correto de conexões SQLite.
+- `250ea41`, `8541b49`, `0541787`: evidências obrigatórias para validação e exportação completa da memória episódica.
+- `b2ca033`, `30e179d`: verificações de topologia e integridade do ranking.
 
 ## Próximo submódulo obrigatório
 
