@@ -204,7 +204,10 @@ class ProjectUpdateManager:
         if backup_path is None:
             timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             backup_path = root.parent / f"{root.name}-pre-update-{timestamp}.nlgbak"
-        backup = Path(backup_path).expanduser().resolve()
+        raw_backup = Path(backup_path).expanduser()
+        if raw_backup.is_symlink():
+            raise ValueError("Destino do backup não pode ser link simbólico.")
+        backup = raw_backup.resolve()
         if backup.exists():
             raise FileExistsError(backup)
         ProjectBackup(root).create(
@@ -247,7 +250,10 @@ class ProjectUpdateManager:
         """Restaura para uma nova pasta; nunca mescla nem sobrescreve um projeto existente."""
         import tempfile
 
-        target = Path(destination).expanduser().resolve()
+        raw_target = Path(destination).expanduser()
+        if raw_target.is_symlink():
+            raise ValueError("Destino de restauração não pode ser link simbólico.")
+        target = raw_target.resolve()
         if target.exists():
             raise FileExistsError(target)
         target.parent.mkdir(parents=True, exist_ok=True)
