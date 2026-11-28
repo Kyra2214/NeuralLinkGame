@@ -8,6 +8,7 @@ from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.cooperation.team import TeamCommunicationBus
 from neural_link_game.domain.sensors import SensorSuite
+from neural_link_game.evolution.topology import EvolvableTopologyMutator, TopologyMutationConfig
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
 from neural_link_game.evolution.breeding import PopulationBreeder
@@ -65,12 +66,14 @@ class EvolutionCoordinator:
         cooperative_bus: TeamCommunicationBus | None = None,
         cooperative_message_payload_size: int = 0,
         cooperative_max_messages: int = 4,
+        topology_mutation_config: TopologyMutationConfig | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
         self.breeder = PopulationBreeder(
             selection_policy=selection_policy,
             diversity_policy=diversity_policy,
+            topology_mutation_config=topology_mutation_config,
         )
         self.checkpoints = checkpoint_repository
         if (experiment_repository is None) != (experiment_id is None):
@@ -92,6 +95,7 @@ class EvolutionCoordinator:
         self.cooperative_bus = cooperative_bus
         self.cooperative_message_payload_size = cooperative_message_payload_size
         self.cooperative_max_messages = cooperative_max_messages
+        self.topology_mutation_config = topology_mutation_config
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -237,6 +241,16 @@ class EvolutionCoordinator:
                 "stagnation_minimum_improvement": self.stagnation.minimum_improvement,
                 "memory_replay_enabled": self.memory_replay_enabled,
                 "memory_replay_maximum_state_distance": self.memory_replay_maximum_state_distance,
+                "topology_mutation": (
+                    {
+                        "add_neuron_probability": self.topology_mutation_config.add_neuron_probability,
+                        "remove_neuron_probability": self.topology_mutation_config.remove_neuron_probability,
+                        "prune_connection_probability": self.topology_mutation_config.prune_connection_probability,
+                        "regrow_connection_probability": self.topology_mutation_config.regrow_connection_probability,
+                        "maximum_neurons_per_layer": self.topology_mutation_config.maximum_neurons_per_layer,
+                    }
+                    if self.topology_mutation_config is not None else None
+                ),
             }
             self.genealogy.add_population(population)
             if self._checkpointed_generation != population.generation:
@@ -494,6 +508,15 @@ class EvolutionCoordinator:
             self.memory_replay_maximum_state_distance = float(
                 settings["memory_replay_maximum_state_distance"]
             )
+        topology_settings = settings.get("topology_mutation")
+        if topology_settings is not None:
+            self.topology_mutation_config = TopologyMutationConfig(**topology_settings)
+            self.breeder.topology_mutation_config = self.topology_mutation_config
+            self.breeder.topology_mutator = EvolvableTopologyMutator(self.topology_mutation_config)
+        else:
+            self.topology_mutation_config = None
+            self.breeder.topology_mutation_config = None
+            self.breeder.topology_mutator = None
         self.memory_decision_policy = (
             MemoryReplayPolicy(self.memory_replay_maximum_state_distance)
             if self.memory_replay_enabled

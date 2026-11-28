@@ -177,6 +177,12 @@ class FileGenerationCheckpointRepository:
                 simulation_config=simulation_config,
                 brain_config=first_brain.config,
                 generation=int(document["generation"]),
+                cooperative_message_payload_size=int(
+                    (metadata.get("cooperative_interface") or {}).get("message_payload_size", 0)
+                ),
+                cooperative_max_messages=int(
+                    (metadata.get("cooperative_interface") or {}).get("max_messages", 4)
+                ),
             )
             by_id = {member.member_id: member for member in population.members}
             if set(saved_member_ids) != set(by_id):
@@ -185,8 +191,6 @@ class FileGenerationCheckpointRepository:
             for saved in members_data:
                 member = by_id[str(saved["member_id"])]
                 brain = NeuralNetwork.from_dict(saved["brain"])
-                if brain.config != first_brain.config:
-                    raise ValueError("Checkpoint contém topologias neurais incompatíveis.")
                 member.brain_id = str(saved["brain_id"])
                 member.generation = int(saved["generation"])
                 member.episode.attach_brain(

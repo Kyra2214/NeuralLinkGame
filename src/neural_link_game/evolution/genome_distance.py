@@ -4,7 +4,11 @@ from neural_link_game.domain.brain import NeuralNetwork
 
 
 def topology_signature(network: NeuralNetwork) -> tuple[int, ...]:
-    return tuple(network.config.hidden_layers)
+    return (
+        network.config.input_size,
+        *network.config.hidden_layers,
+        network.config.output_size,
+    )
 
 
 def genetic_distance(first: NeuralNetwork, second: NeuralNetwork) -> float:

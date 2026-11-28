@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
 from neural_link_game.evolution.population import Population
+from neural_link_game.evolution.genome_distance import genetic_distance, topology_signature
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,24 +104,16 @@ class PopulationEvaluator:
             raise RuntimeError("Todos os episódios precisam terminar antes do ranking.")
 
         evaluations: list[IndividualEvaluation] = []
-        genomes = {
-            member.member_id: tuple(member.brain.flatten_parameters())
-            for member in population.members
-        }
-        dimensions = {len(genome) for genome in genomes.values()}
-        if len(dimensions) != 1:
-            raise ValueError("Os indivíduos possuem topologias neurais incompatíveis.")
         for member in population.members:
             episode = member.episode
             metrics = episode.score_tracker.metrics
             score = episode.score_tracker.score
             completed = metrics.completed
             survived = metrics.deaths == 0
-            genome = genomes[member.member_id]
             peer_distances = [
-                sum((left - right) ** 2 for left, right in zip(genome, peer)) ** 0.5
-                for peer_id, peer in genomes.items()
-                if peer_id != member.member_id
+                genetic_distance(member.brain, peer.brain)
+                for peer in population.members
+                if peer.member_id != member.member_id
             ]
             genetic_novelty = (
                 sum(peer_distances) / len(peer_distances)
