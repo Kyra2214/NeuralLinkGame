@@ -23,6 +23,7 @@ src/neural_link_game/
 ├── editor/        # autoria visual de fases
 ├── neural/        # cérebro neural autoral
 ├── evolution/     # população, avaliação e evolução
+├── memory/        # memória coletiva e consulta contextual
 ├── persistence/   # formatos versionados e armazenamento
 └── contracts.py   # contratos entre subsistemas
 ```
