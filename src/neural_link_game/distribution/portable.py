@@ -282,16 +282,11 @@ class PortableBundleManager:
 
     @staticmethod
     def _validate_payloads(staged: list[tuple[str, bytes]]) -> None:
-        phase_manager = PhasePackageManager()
         experiments: dict[str, dict[str, Any]] = {}
         for name, data in staged:
             parts = PurePosixPath(name).parts
             if parts[0] == "phases":
                 try:
-                    phase = phase_manager.import_phase_from_text(data.decode("utf-8"))
-                except AttributeError:
-                    # PhasePackageManager currently accepts paths; validate the
-                    # JSON envelope here and let the domain codec validate below.
                     from neural_link_game.editor.phase_codec import decode_phase
                     phase = decode_phase(data.decode("utf-8"))
                 except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
