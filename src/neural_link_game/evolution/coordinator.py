@@ -77,6 +77,50 @@ class EvolutionCoordinator:
         self.genealogy = GenealogyGraph()
         self._checkpointed_generation: int | None = None
 
+    def apply_pending_discovery_rewards(
+        self,
+        population: Population,
+    ) -> tuple[str, ...]:
+        """Aplica recompensas tardias aos autores e aos registros episódicos."""
+        if self.collective_memory is None:
+            return ()
+        members = {member.member_id: member for member in population.members}
+        applied_records: list[str] = []
+        for reward in self.collective_memory.pending_rewards():
+            record_id = reward["record_id"]
+            individual_id = reward["individual_id"]
+            episode_id = reward["episode_id"]
+            tick = int(reward["tick"])
+            amount = int(reward["amount"])
+            member = members.get(individual_id)
+            applied = False
+            if member is not None:
+                for history_item in member.history:
+                    if history_item.get("episode_id") == episode_id:
+                        history_item["score"] = int(history_item.get("score", 0)) + amount
+                        history_item.setdefault("late_rewards", []).append(
+                            {"record_id": record_id, "delta": amount, "tick": tick}
+                        )
+                        applied = True
+                        break
+                if member.episode.episode_id == episode_id:
+                    applied = member.episode.score_tracker.apply_late_discovery_reward(
+                        record_id=record_id,
+                        tick=tick,
+                        delta=amount,
+                    ) or applied
+            if self.episode_memory is not None:
+                applied = self.episode_memory.apply_discovery_reward(
+                    episode_id=episode_id,
+                    record_id=record_id,
+                    delta=amount,
+                    tick=tick,
+                ) or applied
+            if applied:
+                self.collective_memory.mark_reward_applied(record_id)
+                applied_records.append(record_id)
+        return tuple(applied_records)
+
     def run_generation(
         self,
         population: Population,
@@ -146,6 +190,7 @@ class EvolutionCoordinator:
                     )
                 )
         execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
+        self.apply_pending_discovery_rewards(population)
         evaluation = self.evaluator.evaluate(population)
         diversity = measure_population_diversity(population)
         stagnation_state = self.stagnation.observe(evaluation)
