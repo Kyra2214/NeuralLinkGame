@@ -595,19 +595,21 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 ### Objetivo
 Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 
-- [ ] Definir identidade visual e nome das ferramentas.
-- [ ] Criar fluxo de instalação e inicialização.
-- [ ] Criar pacote de exemplo com fases demonstrativas.
-- [ ] Criar documentação de usuário.
-- [ ] Criar documentação técnica para extensões.
-- [ ] Criar exemplos de entidades e componentes.
-- [ ] Criar galeria local de fases.
-- [ ] Criar exportação de fase e experimento em pacote portátil.
-- [ ] Definir política de compatibilidade entre versões.
-- [ ] Definir licença do próprio projeto após análise.
-- [ ] Verificar licenças de todas as dependências.
-- [ ] Preparar versão experimental distribuível.
-- [ ] Criar processo de atualização e migração.
+- [~] Definir identidade visual e nome das ferramentas. O nome NeuralLinkGame está consolidado; sistema visual, ícones e identidade gráfica permanecem pendentes.
+- [~] Criar fluxo de instalação e inicialização. `pyproject.toml` declara comandos de terminal para a aplicação, editor, laboratório e instalador de exemplos; o fluxo de instalação via pip está documentado. Pacotes binários e instaladores por sistema operacional permanecem pendentes.
+- [~] Criar pacote de exemplo com fases demonstrativas. `python -m neural_link_game.examples` instala quatro mapas de referência sem sobrescrever arquivos existentes.
+- [x] Criar documentação de usuário em `docs/USER_GUIDE.md`.
+- [x] Criar documentação técnica para extensões em `docs/EXTENDING.md`.
+- [~] Criar exemplos de entidades e componentes. Quatro mapas demonstrativos exercitam percurso, rota alternativa, exploração/retorno e interação composta; catálogo extensível de exemplos adicionais permanece em evolução.
+- [x] Criar galeria local de fases. Biblioteca visual existente no editor apresenta miniaturas, metadados, organização e importação/exportação.
+- [~] Criar exportação de fase e experimento em pacote portátil. `PortableBundleManager` cria/importa ZIP versionado com manifesto, SHA-256, validação de caminhos, limites de tamanho e recusa de sobrescrita. Pacotes com bancos SQLite externos ou artefatos fora das pastas de fases/experimentos ainda exigem tratamento específico.
+- [x] Definir política de compatibilidade entre versões em `docs/DISTRIBUTION.md`: versão do bundle independente dos schemas internos, recusa de versões desconhecidas e migrações explícitas.
+- [x] Definir licença do próprio projeto após análise: MIT, registrada em `LICENSE`. A licença não altera as licenças das dependências.
+- [~] Verificar licenças de todas as dependências. Runtime atual usa biblioteca padrão; setuptools (build) é MIT e Tkinter/Tcl-Tk depende da distribuição Python/sistema. Inventário automatizado e avisos de distribuição por plataforma permanecem pendentes.
+- [~] Preparar versão experimental distribuível. Pacote Python e entry points instaláveis foram definidos; artefatos wheel/sdist, checksums de release e publicação permanecem pendentes da validação final.
+- [~] Criar processo de atualização e migração. Política não destrutiva e migrações de schema estão documentadas; ferramenta de atualização da aplicação e rollback automatizado permanecem pendentes.
+
+**Estado:** a Fase 23 avançou com um CLI unificado (`neural-link-game editor|lab|examples|bundle`), entry points no pacote, instalador idempotente de quatro fases demonstrativas, documentação de usuário e extensões, política de distribuição/compatibilidade e licença MIT. O pacote portátil NLGBundle preserva arquivos de fases e experimentos, registra tamanho e SHA-256, rejeita traversal, symlinks, entradas duplicadas, arquivos excessivos, documentos inválidos e colisões com dados existentes; importação não sobrescreve arquivos. A galeria local já existia no editor desde a Fase 18. Identidade visual, inventário completo de licenças por plataforma, artefatos de release e atualizador/rollback ainda permanecem pendentes. Testes foram escritos, mas não executados conforme a regra de validação final.
 
 **Entrega:** versão utilizável por outras pessoas, com documentação e exemplos.
 
