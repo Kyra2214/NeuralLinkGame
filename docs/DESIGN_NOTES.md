@@ -180,3 +180,8 @@ A política inicial de seleção, elitismo, mutação, cruzamento desativado, di
 ## Memória individual e coletiva
 
 A memória episódica preserva transições e registros completos por indivíduo/episódio. A memória coletiva compartilha descobertas factuais validadas por fase, revisão e contexto, com proveniência e histórico de refutação. A consulta é disponível dentro da geração para consumidores do episódio. Parâmetros neurais não são compartilhados pela memória coletiva. A validação semântica permanece responsabilidade explícita do produtor/revisor; o sistema não infere que uma passagem é segura apenas por uma colisão ou movimento.
+
+
+## Memória contextual
+
+A separação entre memória episódica individual e memória coletiva contextual, os critérios mínimos de evidência, a deduplicação por fase/revisão/contexto e o compartilhamento imediato de fatos validados estão registrados em [ADR-009](decisions/ADR-009-contextual-memory.md). A recompensa retroativa para validações tardias e a integração da recuperação ao fluxo neural continuam pendentes.
