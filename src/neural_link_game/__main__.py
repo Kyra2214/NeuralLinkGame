@@ -194,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
         from neural_link_game.distribution import PortableBundleManager
         manager = PortableBundleManager()
         if args.bundle_command == "export":
+            if any("=" not in spec or not all(spec.split("=", 1)) for spec in args.external_files):
+                parser.error("--external-file exige o formato NOME=CAMINHO.")
             destination = manager.export_project(
                 args.project_dir,
                 args.output,
@@ -206,8 +208,6 @@ def main(argv: list[str] | None = None) -> int:
                     if "=" in spec and spec.split("=", 1)[0] and spec.split("=", 1)[1]
                 ),
             )
-            if any("=" not in spec or not all(spec.split("=", 1)) for spec in args.external_files):
-                parser.error("--external-file exige o formato NOME=CAMINHO.")
             print(f"Pacote exportado: {destination}")
             return 0
         if args.bundle_command == "verify":
