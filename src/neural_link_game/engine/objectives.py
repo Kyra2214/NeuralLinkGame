@@ -137,7 +137,10 @@ class ObjectiveSystem:
     ) -> bool | None:
         kind = objective.kind
         if kind == ObjectiveKind.REACH:
-            return self._within_target(world, agent, objective.target_entity_id)
+            target = self._get_entity(world, objective.target_entity_id)
+            if target is None:
+                return False
+            return True if self._within_target(world, agent, target.entity_id) else None
         if kind == ObjectiveKind.COLLECT:
             target = self._get_entity(world, objective.target_entity_id)
             if target is None:
@@ -162,10 +165,11 @@ class ObjectiveSystem:
                 return False
             door = target.components.try_get(DoorState)
             state = target.components.try_get(ScenarioStateComponent)
-            return bool(
+            activated = (
                 (door is not None and door.is_open)
                 or (state is not None and state.state == ScenarioState.COMPLETED)
             )
+            return True if activated else None
         if kind == ObjectiveKind.SURVIVE:
             self.elapsed[objective.objective_id] += delta_seconds
             return self.elapsed[objective.objective_id] >= objective.duration_seconds
@@ -174,9 +178,10 @@ class ObjectiveSystem:
             if target is None:
                 return False
             state = target.components.try_get(ScenarioStateComponent)
-            return not target.enabled or (
+            defeated = not target.enabled or (
                 state is not None and state.state == ScenarioState.DEFEATED
             )
+            return True if defeated else None
         if kind == ObjectiveKind.AVOID:
             target_id = objective.target_entity_id
             for event in world.recent_events:
@@ -197,7 +202,7 @@ class ObjectiveSystem:
             destination = self._get_entity(world, objective.destination_entity_id)
             if item is None or destination is None:
                 return False
-            return self._within_target(world, item, destination.entity_id)
+            return True if self._within_target(world, item, destination.entity_id) else None
         return False
 
     def _conditions_match(self, world, agent, conditions, mode: str) -> bool:
