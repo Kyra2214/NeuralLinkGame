@@ -154,6 +154,12 @@ class CollectiveMemory:
                             AND h.status = 'validated'
                             AND h.reviewer != 'episode-reporter'
                       )
+                      AND NOT EXISTS (
+                          SELECT 1 FROM validation_history h
+                          WHERE h.record_id = d.record_id
+                            AND h.status = 'validated'
+                            AND h.reviewer = 'episode-reporter'
+                      )
                     ORDER BY e.recorded_at, e.evidence_id
                     """
                 )
@@ -443,20 +449,30 @@ class CollectiveMemory:
                 """,
                 (validation_id, record_id, status, float(confidence), reviewer, reason, now),
             )
-            if status == "validated" and current["status"] != "validated":
-                connection.execute(
+            if status == "validated":
+                immediate_reward = connection.execute(
                     """
-                    INSERT OR IGNORE INTO discovery_reward_claims(
-                        record_id, individual_id, episode_id, tick, amount, created_at
-                    )
-                    SELECT record_id, individual_id, episode_id, tick, 2, ?
-                    FROM discovery_evidence
-                    WHERE record_id = ?
-                    ORDER BY recorded_at, evidence_id
+                    SELECT 1 FROM validation_history
+                    WHERE record_id = ? AND status = 'validated'
+                      AND reviewer = 'episode-reporter'
                     LIMIT 1
                     """,
-                    (now, record_id),
-                )
+                    (record_id,),
+                ).fetchone()
+                if immediate_reward is None:
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO discovery_reward_claims(
+                            record_id, individual_id, episode_id, tick, amount, created_at
+                        )
+                        SELECT record_id, individual_id, episode_id, tick, 2, ?
+                        FROM discovery_evidence
+                        WHERE record_id = ?
+                        ORDER BY recorded_at, evidence_id
+                        LIMIT 1
+                        """,
+                        (now, record_id),
+                    )
 
     def pending_rewards(self) -> tuple[dict[str, Any], ...]:
         with self._connection() as connection:
