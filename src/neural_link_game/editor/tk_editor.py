@@ -39,6 +39,7 @@ class TkPhaseEditor:
         self._preview_delta = Vector2()
         self._pan_origin: tuple[int, int] | None = None
         self._pan_last: tuple[int, int] | None = None
+        self.selected_cell: tuple[int, int] | None = None
 
         self.root = tk.Tk()
         self.root.title(title)
@@ -153,8 +154,15 @@ class TkPhaseEditor:
         if entity_id is None:
             if not additive:
                 self.model.clear_selection()
+            cell_x = int(world_point.x // self.model.phase.cell_width)
+            cell_y = int(world_point.y // self.model.phase.cell_height)
+            if 0 <= cell_x < self.model.phase.width_cells and 0 <= cell_y < self.model.phase.height_cells:
+                self.selected_cell = (cell_x, cell_y)
+            else:
+                self.selected_cell = None
             self._drag_origin = None
         else:
+            self.selected_cell = None
             self.model.select(entity_id, additive=additive)
             self._drag_origin = world_point
             self._preview_delta = Vector2()
@@ -428,4 +436,5 @@ class TkPhaseEditor:
                 self.model.phase,
                 self.model.selected_ids,
                 preview_delta=self._preview_delta,
+                selected_cell=self.selected_cell,
             )
