@@ -91,6 +91,7 @@ class ProximityPursuitBehavior:
             return world.get_entity(self.target_entity_id)
         except KeyError:
             return None
+        return target if target.enabled else None
 
     def _inside_field_of_view(self, entity: WorldEntity, offset: Vector2) -> bool:
         if self.field_of_view_degrees >= 360:
@@ -243,6 +244,7 @@ class ActivateEntityAction:
 
 class ScenarioSystem:
     def update(self, world: World, delta_seconds: float) -> None:
+        self._apply_event_transitions(world)
         for entity in world.entities:
             if not entity.enabled:
                 continue
@@ -258,3 +260,25 @@ class ScenarioSystem:
                         for action in rule.actions:
                             action.execute(world, entity)
                         rule.triggered = True
+
+    @staticmethod
+    def _apply_event_transitions(world: World) -> None:
+        for event in world.recent_events:
+            if event.name == "entity.died":
+                entity_id = event.payload.get("entity_id")
+                try:
+                    entity = world.get_entity(entity_id)
+                except (KeyError, TypeError):
+                    continue
+                state = entity.components.try_get(ScenarioStateComponent)
+                if state is not None:
+                    state.state = ScenarioState.DEFEATED
+            elif event.name == "goal.reached":
+                zone_id = event.payload.get("zone_id")
+                try:
+                    zone = world.get_entity(zone_id)
+                except (KeyError, TypeError):
+                    continue
+                state = zone.components.try_get(ScenarioStateComponent)
+                if state is not None:
+                    state.state = ScenarioState.COMPLETED
