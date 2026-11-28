@@ -65,16 +65,18 @@ neural-link-game lab --project-dir ./meu-projeto
 
 ## Pacotes portáteis
 
-Exporte todas as fases e experimentos de um projeto:
+Exporte fases, experimentos e os dados globais de conhecimento, gerações e checkpoints:
 
 ```bash
 neural-link-game bundle export --project-dir ./meu-projeto --output ./meu-projeto.nlgbundle
 ```
 
+Os bancos SQLite dentro de `knowledge/` são copiados por snapshot consistente. Para transportar apenas fases e experimentos, sem os dados globais, use `--no-project-data`.
+
 Selecione somente alguns itens usando opções repetíveis:
 
 ```bash
-neural-link-game bundle export --project-dir ./meu-projeto --output ./amostra.nlgbundle --phase reference-simple-route --experiment experimento-01
+neural-link-game bundle export --project-dir ./meu-projeto --output ./amostra.nlgbundle --phase reference-simple-route --experiment experimento-01 --no-project-data
 ```
 
 Verifique o pacote antes de importar:
@@ -89,7 +91,7 @@ Importe o pacote em outro projeto:
 neural-link-game bundle import --project-dir ./outro-projeto --source ./meu-projeto.nlgbundle
 ```
 
-A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de gravar os arquivos. Ela não sobrescreve dados existentes. Se houver conflito de IDs ou arquivos, importe em uma pasta de projeto vazia ou resolva o conflito manualmente.
+A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de gravar os arquivos. O pacote inclui `generations/`, `knowledge/` e `checkpoints/` quando presentes, salvo quando `--no-project-data` é usado. Ela não sobrescreve dados existentes. Se houver conflito de IDs ou arquivos, importe em uma pasta de projeto vazia ou resolva o conflito manualmente.
 
 ## Comandos disponíveis
 
