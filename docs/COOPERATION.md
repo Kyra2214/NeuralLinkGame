@@ -5,8 +5,8 @@
 O pacote `neural_link_game.cooperation` contém primitivas opcionais, mantendo o modo independente como padrão:
 
 - `TeamCommunicationBus`: mensagens numéricas com remetente, destinatário opcional (broadcast), canal, tick, TTL, sequência determinística, capacidade limitada, métricas e snapshot/restauração.
-- `SharedObjectiveBoard`: objetivos comuns com reivindicação temporária (lease), conclusão partilhada e liberação explícita.
-- `CooperativeTeam` / `TeamRole`: composição de equipe e capacidades declarativas por membro.
+- `SharedObjectiveBoard`: objetivos comuns com reivindicação temporária (lease), conclusão partilhada e liberação explícita. ObjectiveSystem pode receber o mesmo quadro em vários episódios: só um membro mantém o claim ativo, e a conclusão de um episódio sincroniza o estado nos demais.
+- `CooperativeTeam` / `TeamRole`: composição de equipe e capacidades declarativas por membro. PopulationFactory também aceita um vocabulário de papéis e uma atribuição fixa por membro; o codec adiciona o vetor one-hot do papel à observação.
 - `CooperativeDecisionCodec`: converte observações locais + mensagens recebidas em vetor de dimensão fixa e separa saídas neurais entre ação física e payload de mensagem.
 
 ## Integração ao treinamento evolutivo
@@ -36,14 +36,14 @@ coordinator = EvolutionCoordinator(
 cycle = coordinator.run_generation(population, seed=7)
 ```
 
-PopulationFactory aumenta as entradas da MLP por `message_slots * (1 + payload_size)` e as saídas por `payload_size`. PopulationBreeder preserva essas dimensões nas gerações seguintes. EvolutionCoordinator cria codecs para cada membro e PopulationRunner executa o tick cooperativo em duas fases: captura/decisão de todas as observações, publicação dos mensagens e, por fim, avanço dos episódios. Assim nenhum indivíduo recebe mensagem recém-publicada no mesmo tick; o resultado não depende da ordem de iteração nem da opção de paralelismo.
+PopulationFactory aumenta as entradas da MLP por `message_slots * (1 + payload_size) + role_count` e as saídas por `payload_size`. Para papéis sem mensagens, use payload_size=0 e role_vocabulary/role_ids. PopulationBreeder preserva essas dimensões nas gerações seguintes. EvolutionCoordinator cria codecs para cada membro e PopulationRunner executa o tick cooperativo em duas fases: captura/decisão de todas as observações, publicação dos mensagens e, por fim, avanço dos episódios. Assim nenhum indivíduo recebe mensagem recém-publicada no mesmo tick; o resultado não depende da ordem de iteração nem da opção de paralelismo.
 
 O bus é limpo no início de cada geração para impedir que TTLs de ticks anteriores atravessem o reset dos episódios. Um reinício recupera o checkpoint da fronteira e recomeça com mailbox vazia, preservando reprodutibilidade. Mensagens ainda não são persistidas dentro do checkpoint.
 
 ## Limites atuais
 
-- SharedObjectiveBoard e TeamRole são estruturas disponíveis, mas não alteram ainda o ObjectiveSystem nem criam especialização comportamental automática.
-- A MLP pode emitir mensagens numéricas, mas não há vocabulário simbólico, seleção aprendida de destinatário/canal ou protocolo semântico.
+- SharedObjectiveBoard altera o ciclo de objetivos por claims e conclusão compartilhada. TeamRole é representado como one-hot para a MLP; a especialização ainda não foi demonstrada e precisa de métricas/experimentos.
+- A MLP pode emitir mensagens numéricas, mas não há vocabulário simbólico, seleção aprendida de destinatário/canal ou protocolo semântico. Os papéis são entradas fixas atribuídas por slot da população, não papéis auto-organizados.
 - A configuração cooperativa precisa ser fornecida ao PopulationFactory e ao EvolutionCoordinator de forma correspondente.
 - A execução cooperativa é síncrona mesmo quando `parallel=True`, por desenho, para preservar causalidade determinística.
 - Não foram executados testes nem produzidos resultados experimentais. Os testes escritos permanecem reservados à validação final.

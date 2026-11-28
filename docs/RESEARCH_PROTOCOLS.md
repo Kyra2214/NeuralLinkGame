@@ -11,7 +11,7 @@
 - mesma configuração inicial de camadas ocultas;
 - execução sequencial determinística (a matriz rejeita `parallel=True`).
 
-Cada variante pode ativar mutação topológica e/ou comunicação neural cooperativa. O resultado contém métricas por geração, taxa de sucesso final, score médio/melhor, diversidade, assinaturas topológicas, diferenças contra baseline e indicação explícita de resultado negativo. Limitações declaradas acompanham cada registro.
+Cada variante pode ativar mutação topológica, comunicação neural cooperativa e papéis fixos codificados como one-hot. A matriz inclui métricas descritivas por papel. O resultado contém métricas por geração, taxa de sucesso final, score médio/melhor, diversidade, assinaturas topológicas, diferenças contra baseline e indicação explícita de resultado negativo. Limitações declaradas acompanham cada registro.
 
 ## Exemplo
 

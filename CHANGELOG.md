@@ -4,6 +4,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 22: quadro de objetivos compartilhados integrado ao ObjectiveSystem; claims temporários evitam trabalho duplicado, conclusão é sincronizada e falhas liberam claims.
+- Fase 22: papéis por membro agora podem ser codificados em one-hot na entrada neural, persistidos/reproduzidos por geração e medidos com RoleSpecializationEvaluator.
+
 - Fase 22: criado ResearchMatrixRunner para comparar variantes com seeds/fase/população/gerações equivalentes e registrar scores, sucesso, diversidade, topologias, resultados negativos e limitações em JSON.
 
 - Fase 22: mutação topológica opcional integrada ao breeder: adicionar/remover neurônios e podar/reativar conexões, mantendo caminhos para todas as saídas.

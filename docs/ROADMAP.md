@@ -574,8 +574,8 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 Investigar extensões avançadas sem comprometer o núcleo já validado.
 
 - [~] Criar infraestrutura experimental de mensagens entre indivíduos com destinatário/canal, TTL, ordenação determinística, capacidade limitada, métricas e snapshot/restauração; codec de observação/ação integrado à MLP, PopulationFactory, PopulationBreeder, EvolutionCoordinator e PopulationRunner com execução síncrona em duas fases.
-- [~] Criar quadro de objetivos compartilhados com claims temporários, leases, conclusão comum e prevenção de reivindicações concorrentes.
-- [~] Definir equipes com exatamente um papel/capacidades por membro; atribuições existem como metadados de cooperação, sem especialização neural treinada ainda.
+- [~] Integrar quadro de objetivos compartilhados ao ObjectiveSystem: claims/leases impedem execução duplicada, conclusão de um membro sincroniza o objetivo para a equipe e falhas liberam claims.
+- [~] Definir papéis por membro, codificar papel como vetor one-hot de entrada neural, preservar atribuições entre gerações/checkpoints e medir resultados por papel; especialização causal ainda depende de experimentos.
 - [~] Criar mutação topológica experimental integrada ao breeder: adicionar/remover neurônios e podar/reativar conexões, com preservação de caminhos até todas as saídas.
 - [~] Suportar indivíduos com topologias heterogêneas em avaliação, diversidade genética e checkpoints; a qualidade da métrica heurística e a estabilidade evolutiva ainda precisam de experimentos.
 - [ ] Avaliar especialização de indivíduos.
