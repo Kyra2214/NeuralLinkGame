@@ -73,6 +73,8 @@ class PatrolPath:
             raise ValueError("Uma patrulha precisa de pelo menos dois pontos.")
         if not isfinite(self.speed) or self.speed < 0:
             raise ValueError("A velocidade da patrulha deve ser finita e não negativa.")
+        if not isinstance(self.loop, bool):
+            raise TypeError("loop deve ser booleano.")
 
     def on_attach(self, entity_id: EntityId) -> None:
         self.entity_id = entity_id
