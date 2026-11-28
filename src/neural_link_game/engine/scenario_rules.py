@@ -7,6 +7,7 @@ from neural_link_game.engine.scenario import (
     ActivateEntityAction,
     EmitScenarioEventAction,
     EventCondition,
+    InventoryCondition,
     OpenDoorAction,
     PickupEntityAction,
     DropCarriedAction,
@@ -33,6 +34,8 @@ class ScenarioRuleFactory:
                     event_name=condition_data["event_name"],
                     source_entity_id=condition_data.get("source_entity_id"),
                 )
+            elif condition_type == "has_item":
+                condition = InventoryCondition(item_id=condition_data["item_id"])
             else:
                 raise ValueError(f"Condição desconhecida: {condition_type}")
 
