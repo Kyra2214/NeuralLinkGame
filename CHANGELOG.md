@@ -17,6 +17,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: documentada a limitação de recompensas para validações tardias; o score de episódios encerrados ainda não é reescrito retroativamente.
 - Fase 15: conclusão bem-sucedida de uma fase passa a gerar automaticamente a primeira descoberta contextual validada, preservada mesmo se o score global do indivíduo for negativo.
 - ADR-008 documenta as escolhas da primeira política evolutiva.
+- ADR-009 documenta a separação entre memória episódica e coletiva, o contexto obrigatório, a validação explícita e os limites de recompensa tardia.
 - Fase 14: adicionada preservação ativa de diversidade por seleção farthest-first de até quatro progenitores entre os sobreviventes; política persistida e restaurada nos checkpoints.
 - Fase 14: elitismo, quando ativado, preserva os indivíduos de maior ranking; a escolha farthest-first é aplicada ao conjunto usado para reprodução por mutação.
 - Atualizados README, arquitetura, documentação de população, MEMORY.md, roadmap e RESUME_SESSION.md. Integração/validação final continua pendente; nenhum teste ou build foi executado.
