@@ -426,7 +426,7 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 
 - [~] Criar variações determinísticas de posição da chegada.
 - [~] Criar variações determinísticas da geometria de obstáculos e elementos do mapa.
-- [ ] Introduzir caminhos alternativos.
+- [~] Introduzir variações de corredor por reposicionamento determinístico de obstáculos.
 - [ ] Introduzir mapas inéditos para avaliação.
 - [ ] Definir progressão gradual de dificuldade.
 - [ ] Reintroduzir fases antigas após novos aprendizados.
