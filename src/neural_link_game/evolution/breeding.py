@@ -75,6 +75,7 @@ class PopulationBreeder:
             generation=next_generation,
             cooperative_message_payload_size=int(cooperative.get("message_payload_size", 0)),
             cooperative_max_messages=int(cooperative.get("max_messages", 4)),
+            shared_objective_board=population.members[0].episode.shared_objective_board,
         )
 
         rng = random.Random(seed)
@@ -85,6 +86,7 @@ class PopulationBreeder:
                 child_brain = parent.brain.clone()
                 mutation_count = 0
                 mutation_seed = None
+                topology_result = None
                 is_elite = True
             else:
                 weights = list(range(len(parents), 0, -1))

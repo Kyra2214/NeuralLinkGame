@@ -9,6 +9,7 @@ from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.cooperation.team import SharedObjectiveBoard
 
 
 @dataclass(slots=True)
@@ -121,6 +122,7 @@ class PopulationFactory:
         generation: int = 0,
         cooperative_message_payload_size: int = 0,
         cooperative_max_messages: int = 4,
+        shared_objective_board: SharedObjectiveBoard | None = None,
     ) -> Population:
         if (
             isinstance(population_size, bool)
@@ -158,6 +160,7 @@ class PopulationFactory:
                 phase,
                 config,
                 individual_id=member_id,
+                shared_objective_board=shared_objective_board,
             )
             if episode.agent_id != member_id:
                 raise ValueError(
@@ -220,6 +223,10 @@ class PopulationFactory:
                     "output_size": episode.agent.action_size,
                     "action_schema": episode.agent.action_schema,
                 },
+                "shared_objectives": (
+                    list(shared_objective_board.objectives)
+                    if shared_objective_board is not None else None
+                ),
                 "cooperative_interface": (
                     {
                         "message_payload_size": cooperative_message_payload_size,

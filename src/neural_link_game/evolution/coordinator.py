@@ -6,7 +6,7 @@ from typing import Any, Callable
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.cooperation.codec import CooperativeDecisionCodec
-from neural_link_game.cooperation.team import TeamCommunicationBus
+from neural_link_game.cooperation.team import SharedObjectiveBoard, TeamCommunicationBus
 from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.evolution.topology import EvolvableTopologyMutator, TopologyMutationConfig
 from neural_link_game.memory.collective_memory import CollectiveMemory
@@ -67,6 +67,7 @@ class EvolutionCoordinator:
         cooperative_message_payload_size: int = 0,
         cooperative_max_messages: int = 4,
         topology_mutation_config: TopologyMutationConfig | None = None,
+        shared_objective_board: SharedObjectiveBoard | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -96,6 +97,7 @@ class EvolutionCoordinator:
         self.cooperative_message_payload_size = cooperative_message_payload_size
         self.cooperative_max_messages = cooperative_max_messages
         self.topology_mutation_config = topology_mutation_config
+        self.shared_objective_board = shared_objective_board
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -222,6 +224,33 @@ class EvolutionCoordinator:
                     )
         if self.cooperative_bus is not None:
             self.cooperative_bus.clear()
+        if self.shared_objective_board is not None:
+            for member in population.members:
+                member.episode.objectives.attach_shared_board(
+                    self.shared_objective_board, member_id=member.member_id
+                )
+                member.episode.shared_objective_board = self.shared_objective_board
+            self.shared_objective_board.reset()
+            population.metadata["shared_objectives"] = list(
+                self.shared_objective_board.objectives
+            )
+        else:
+            attached_boards = {
+                id(member.episode.shared_objective_board)
+                for member in population.members
+                if member.episode.shared_objective_board is not None
+            }
+            if len(attached_boards) > 1:
+                raise ValueError("População contém quadros compartilhados diferentes.")
+            if attached_boards:
+                board = next(
+                    member.episode.shared_objective_board
+                    for member in population.members
+                    if member.episode.shared_objective_board is not None
+                )
+                self.shared_objective_board = board
+                self.shared_objective_board.reset()
+                population.metadata["shared_objectives"] = list(board.objectives)
         if self.checkpoints is not None:
             population.metadata["evolution_settings"] = {
                 "selection_policy": {
@@ -473,6 +502,19 @@ class EvolutionCoordinator:
             raise RuntimeError("Nenhum repositório de checkpoints foi configurado.")
         population, document = self.checkpoints.load(checkpoint_id, phase)
         self._checkpointed_generation = population.generation
+        shared_objectives = population.metadata.get("shared_objectives")
+        if shared_objectives is not None:
+            if self.shared_objective_board is None:
+                raise RuntimeError("Checkpoint com objetivos compartilhados exige SharedObjectiveBoard.")
+            if tuple(shared_objectives) != self.shared_objective_board.objectives:
+                raise ValueError("Quadro compartilhado difere do checkpoint.")
+            for member in population.members:
+                member.episode.objectives.attach_shared_board(
+                    self.shared_objective_board, member_id=member.member_id
+                )
+                member.episode.shared_objective_board = self.shared_objective_board
+        elif self.shared_objective_board is not None:
+            raise ValueError("Checkpoint não contém configuração de objetivos compartilhados.")
         cooperative = population.metadata.get("cooperative_interface")
         if cooperative:
             if self.cooperative_bus is None:
