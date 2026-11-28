@@ -48,6 +48,7 @@ class PhaseValidator:
             return PhaseValidationResult(tuple(issues))
 
         by_id = {entity.entity_id: entity for entity in phase.entities}
+        issues.extend(self._validate_objectives(phase, by_id))
         counts: dict[str, int] = {}
         for entity in phase.entities:
             counts[entity.entity_type] = counts.get(entity.entity_type, 0) + 1
@@ -217,6 +218,112 @@ class PhaseValidator:
                     )
         return issues
 
+
+
+    def _validate_objectives(
+        self,
+        phase: PhaseDocument,
+        entities: dict[str, PhaseEntity],
+    ) -> list[PhaseValidationIssue]:
+        issues: list[PhaseValidationIssue] = []
+        graph = phase.objectives
+        objectives = {item.objective_id: item for item in graph.objectives}
+
+        for objective in graph.objectives:
+            if objective.duration_seconds < 0 or not isfinite(objective.duration_seconds):
+                issues.append(PhaseValidationIssue(
+                    "objective.duration",
+                    IssueSeverity.ERROR,
+                    f"Objetivo {objective.objective_id}: duração inválida.",
+                ))
+            if objective.kind.value in {"reach", "collect", "activate", "eliminate", "avoid"}:
+                target = entities.get(objective.target_entity_id or "")
+                if target is None:
+                    issues.append(PhaseValidationIssue(
+                        "objective.target",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: alvo inexistente.",
+                    ))
+                elif objective.kind.value == "collect" and target.entity_type != "key":
+                    issues.append(PhaseValidationIssue(
+                        "objective.collect_target",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: alvo não é coletável.",
+                    ))
+            if objective.kind.value == "transport":
+                if objective.target_entity_id not in entities:
+                    issues.append(PhaseValidationIssue(
+                        "objective.transport_item",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: item a transportar inexistente.",
+                    ))
+                if objective.destination_entity_id not in entities:
+                    issues.append(PhaseValidationIssue(
+                        "objective.transport_destination",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: destino inexistente.",
+                    ))
+            if objective.kind.value == "survive" and objective.duration_seconds <= 0:
+                issues.append(PhaseValidationIssue(
+                    "objective.survive_duration",
+                    IssueSeverity.ERROR,
+                    f"Objetivo {objective.objective_id}: duração de sobrevivência precisa ser positiva.",
+                ))
+            for condition in (*objective.preconditions, *objective.postconditions):
+                if condition.condition_type not in {
+                    "proximity", "event", "entity_state", "item_collected",
+                    "door_open", "elapsed_time", "collision", "entity_dead",
+                }:
+                    issues.append(PhaseValidationIssue(
+                        "objective.condition_type",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: condição desconhecida {condition.condition_type!r}.",
+                    ))
+                if condition.target_entity_id is not None and condition.target_entity_id not in entities:
+                    issues.append(PhaseValidationIssue(
+                        "objective.condition_target",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: referência de condição inexistente.",
+                    ))
+                if condition.condition_type == "event" and not condition.event_name:
+                    issues.append(PhaseValidationIssue(
+                        "objective.condition_event",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: event_name obrigatório.",
+                    ))
+                if condition.condition_type == "proximity" and (
+                    condition.radius is None or not isfinite(condition.radius) or condition.radius <= 0
+                ):
+                    issues.append(PhaseValidationIssue(
+                        "objective.condition_radius",
+                        IssueSeverity.ERROR,
+                        f"Objetivo {objective.objective_id}: raio de condição inválido.",
+                    ))
+
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def visit(objective_id: str) -> None:
+            if objective_id in visiting:
+                raise ValueError(f"Ciclo de dependências detectado em {objective_id}.")
+            if objective_id in visited:
+                return
+            visiting.add(objective_id)
+            for prerequisite in objectives[objective_id].prerequisites:
+                visit(prerequisite)
+            visiting.remove(objective_id)
+            visited.add(objective_id)
+
+        try:
+            for objective_id in objectives:
+                visit(objective_id)
+        except ValueError as exc:
+            issues.append(PhaseValidationIssue(
+                "objective.dependency_cycle",
+                IssueSeverity.ERROR,
+                str(exc),
+            ))
+        return issues
 
     def _validate_rules(
         self,
