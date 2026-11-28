@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from typing import Any, Callable
+from uuid import uuid4
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
@@ -105,6 +106,7 @@ class EpisodeRunner:
         self.status = "running"
         self.reason: str | None = None
         self._finished = False
+        self.episode_id = uuid4().hex
         self.discovery_classifier: Callable[..., bool] | None = None
 
     def observe(self) -> tuple[float, ...]:
@@ -192,7 +194,7 @@ class EpisodeRunner:
                 phase_revision=self.phase.revision,
                 individual_id=self.agent_id,
                 generation=self.generation,
-                episode_id=f"{self.agent_id}:g{self.generation}:seed{self.config.seed}",
+                episode_id=self.episode_id,
                 tick=self.world.tick,
                 context_id=context_id,
                 metadata=details,
