@@ -18,7 +18,7 @@ class PopulationRunner:
         if max_workers is not None and max_workers < 1:
             raise ValueError("max_workers deve ser positivo.")
         self.population = population
-        self.max_workers = max_workers
+        self.max_workers = max_workers or min(population.size, 4)
         self._executor: ThreadPoolExecutor | None = None
 
     def step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
