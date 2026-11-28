@@ -297,7 +297,7 @@ class CollectiveMemory:
         limit: int = 100,
     ) -> tuple[dict[str, Any], ...]:
         """Retorna somente conhecimento validado no mesmo contexto da fase."""
-        if not context_id.strip():
+        if not isinstance(context_id, str) or not context_id.strip():
             raise ValueError("context_id é obrigatório para consulta contextual.")
         return self.search(
             phase_id=phase_id,
@@ -316,14 +316,18 @@ class CollectiveMemory:
         reviewer: str,
         reason: str,
     ) -> None:
+        if not isinstance(record_id, str) or not record_id:
+            raise ValueError("record_id não pode ser vazio.")
         if status not in {"validated", "refuted", "disputed"}:
             raise ValueError("status deve ser validated, refuted ou disputed.")
         if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
             raise ValueError("confidence deve ser numérico.")
         if not 0.0 <= float(confidence) <= 1.0:
             raise ValueError("confidence deve estar entre 0 e 1.")
-        if not reviewer.strip():
+        if not isinstance(reviewer, str) or not reviewer.strip():
             raise ValueError("reviewer não pode ser vazio.")
+        if not isinstance(reason, str):
+            raise TypeError("reason deve ser texto.")
         if status == "validated":
             with self._connection() as connection:
                 row = connection.execute(
@@ -480,6 +484,25 @@ class CollectiveMemory:
                     raise ValueError("Registro exportado incompleto.")
                 if item["status"] not in _VALID_STATUSES:
                     raise ValueError("Status inválido na exportação.")
+                if not 0.0 <= float(item["confidence"]) <= 1.0:
+                    raise ValueError("Confiança inválida na exportação.")
+                expected_context_key = _digest(
+                    _json(
+                        {
+                            "phase_id": item["phase_id"],
+                            "phase_revision": str(item["phase_revision"]),
+                            "context_id": item.get("context_id"),
+                        }
+                    )
+                )
+                expected_record_id = _digest(
+                    f"{expected_context_key}:{item['discovery_id']}"
+                )
+                if (
+                    item["context_key"] != expected_context_key
+                    or item["record_id"] != expected_record_id
+                ):
+                    raise ValueError("Identidade contextual inválida na exportação.")
                 cursor = connection.execute(
                     """
                     INSERT OR IGNORE INTO discoveries(
