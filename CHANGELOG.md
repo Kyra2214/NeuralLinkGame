@@ -47,3 +47,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Adicionados componentes de estado para coletáveis, portas, teletransportadores, patrulhas e armadilhas, além de corpo visual retangular.
 - Renderer do mundo passou a desenhar corpos e colisores retangulares separadamente. Engine não depende mais do pacote editor.
 - Registrado ADR-005 e guia docs/ELEMENT_CATALOG.md. Comportamentos ativos avançados continuam pendentes.
+
+- Criados ScenarioEntity, estados, objetivos, BehaviorComponent e RuleSetComponent.
+- Implementados comportamentos de patrulha, perseguição por proximidade/campo de visão e guarda de área/objeto.
+- Implementadas condições de proximidade/evento e ações para estado, evento, porta e ativação de entidade.
+- PhaseLoader agora carrega inimigos e comportamentos a partir das propriedades da fase; ScenarioSystem integrado ao WorldApplication.
+- PhysicsSystem respeita portas abertas. Regras e referências são validadas antes do carregamento.
+- Documentado em docs/SCENARIO_ENTITIES.md; validação final não executada.
