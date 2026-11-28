@@ -11,7 +11,7 @@ from neural_link_game import __version__
 
 
 class ProjectInitializer:
-    SCHEMA_VERSION = 2
+    SCHEMA_VERSION = 1
     DIRECTORIES = (
         "phases",
         "experiments",
@@ -53,11 +53,6 @@ class ProjectInitializer:
                 "schema_version": self.SCHEMA_VERSION,
                 "application_version": __version__,
                 "created_at": datetime.now(timezone.utc).isoformat(),
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-                "migration_history": [],
-                "supported_formats": {
-                    "phase": 1, "experiment": 1, "portable_bundle": 1,
-                },
             }
             self._write_json_atomic(metadata_path, metadata)
             created_metadata = True
@@ -84,7 +79,7 @@ class ProjectInitializer:
         if (
             not isinstance(metadata, dict)
             or metadata.get("kind") != "neural-link-game-project"
-            or metadata.get("schema_version") not in {1, cls.SCHEMA_VERSION}
+            or metadata.get("schema_version") != cls.SCHEMA_VERSION
         ):
             raise ValueError("Tipo ou versão dos metadados do projeto não suportados.")
         return metadata
