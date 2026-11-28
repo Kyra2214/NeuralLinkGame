@@ -6,7 +6,7 @@ from typing import Any
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
-from neural_link_game.domain.interactions import Collectible, DoorState
+from neural_link_game.domain.interactions import Carryable, CarrySlot, Collectible, DoorState, Inventory
 from neural_link_game.domain.objectives import (
     ObjectiveDefinition,
     ObjectiveGraph,
@@ -155,6 +155,9 @@ class ObjectiveSystem:
                 return True
             if self._entities_touch(agent, target):
                 collectible.collected = True
+                inventory = agent.components.try_get(Inventory)
+                if inventory is not None:
+                    inventory.add(collectible.item_id)
                 target.enabled = False
                 world.emit_event(
                     "item.collected",
@@ -205,7 +208,12 @@ class ObjectiveSystem:
             destination = self._get_entity(world, objective.destination_entity_id)
             if item is None or destination is None:
                 return False
-            return True if self._within_target(world, item, destination.entity_id) else None
+            if not self._within_target(world, item, destination.entity_id):
+                return None
+            carryable = item.components.try_get(Carryable)
+            if carryable is not None and carryable.holder_entity_id == agent.entity_id:
+                CarrySystem().drop(world, agent.entity_id)
+            return True
         return False
 
     def _conditions_match(self, world, agent, conditions, mode: str) -> bool:
