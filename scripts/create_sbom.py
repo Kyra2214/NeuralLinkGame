@@ -230,7 +230,11 @@ def create_sbom(root: Path, output: Path, *, include_installed: bool = False) ->
         ),
     }
 
-    output = output.expanduser().resolve()
+    raw_output = output.expanduser()
+    if raw_output.is_symlink() or any(parent.is_symlink() for parent in raw_output.parents):
+        raise ValueError("O caminho de saída do SBOM não pode conter links simbólicos.")
+    output_parent = raw_output.parent.resolve()
+    output = output_parent / raw_output.name
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary: Path | None = None
     try:
