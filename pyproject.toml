@@ -21,9 +21,7 @@ classifiers = [
 ]
 
 [project.scripts]
-nlg = "neural_link_game.cli:main"
-
-[project.scripts]
+nlg = "neural_link_game.__main__:main"
 neural-link-game = "neural_link_game.__main__:main"
 neural-link-game-editor = "neural_link_game.editor.__main__:main"
 neural-link-game-lab = "neural_link_game.lab.__main__:main"
