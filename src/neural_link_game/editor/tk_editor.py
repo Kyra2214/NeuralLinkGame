@@ -1,0 +1,431 @@
+"""Editor visual inicial de fases, baseado em Tkinter."""
+
+from __future__ import annotations
+
+import json
+from math import hypot, pi
+from uuid import uuid4
+
+from neural_link_game.core.coordinates import Transform2D, Vector2
+from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.editor.model import PhaseEditorModel
+from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.rendering.camera import Camera2D
+from neural_link_game.editor.renderer import TkPhaseRenderer
+
+
+class TkPhaseEditor:
+    def __init__(
+        self,
+        repository: FilePhaseRepository,
+        model: PhaseEditorModel | None = None,
+        *,
+        title: str = "NeuralLinkGame | Phase Editor",
+    ) -> None:
+        try:
+            import tkinter as tk
+            from tkinter import messagebox, simpledialog, ttk
+        except ImportError as exc:
+            raise RuntimeError("Tkinter não está disponível nesta instalação do Python.") from exc
+
+        self.tk = tk
+        self.ttk = ttk
+        self.messagebox = messagebox
+        self.simpledialog = simpledialog
+        self.repository = repository
+        self.model = model or PhaseEditorModel()
+        self.mode = "select"
+        self._drag_origin: Vector2 | None = None
+        self._preview_delta = Vector2()
+        self._pan_origin: tuple[int, int] | None = None
+        self._pan_last: tuple[int, int] | None = None
+
+        self.root = tk.Tk()
+        self.root.title(title)
+        self.root.geometry("1280x800")
+        self.root.configure(background="#20242b")
+        self._build_layout()
+
+        self.camera = Camera2D(
+            800,
+            600,
+            position=Vector2(self.model.phase.world_width / 2, self.model.phase.world_height / 2),
+            zoom=32.0,
+        )
+        self.renderer = TkPhaseRenderer(self.canvas, self.camera)
+        self._bind_events()
+        self._refresh_layers()
+        self._refresh_properties()
+        self._render()
+
+    def run(self) -> None:
+        self.root.mainloop()
+
+    def _build_layout(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        toolbar = ttk.Frame(self.root, padding=6)
+        toolbar.grid(row=0, column=0, columnspan=3, sticky="ew")
+        ttk.Button(toolbar, text="Selecionar", command=self._select_mode).pack(side="left", padx=2)
+        self.entity_type_var = tk.StringVar(value="circle")
+        ttk.Combobox(
+            toolbar,
+            textvariable=self.entity_type_var,
+            values=("circle", "wall", "obstacle", "goal", "danger", "key", "door", "teleporter", "path"),
+            width=12,
+            state="readonly",
+        ).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Posicionar", command=self._place_mode).pack(side="left", padx=2)
+        self.snap_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(toolbar, text="Encaixar na grade", variable=self.snap_var, command=self._sync_snap).pack(side="left", padx=8)
+        ttk.Button(toolbar, text="Desfazer", command=self._undo).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Refazer", command=self._redo).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Novo", command=self._new_phase).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Abrir", command=self._open_phase).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Salvar", command=self._save_phase).pack(side="left", padx=2)
+
+        left = ttk.Frame(self.root, padding=6)
+        left.grid(row=1, column=0, sticky="ns")
+        ttk.Label(left, text="Elementos").pack(anchor="w")
+        for item in ("circle", "wall", "obstacle", "goal", "danger", "key", "door", "teleporter", "path"):
+            ttk.Button(left, text=item.title(), command=lambda value=item: self._choose_and_place(value)).pack(fill="x", pady=2)
+        ttk.Separator(left).pack(fill="x", pady=8)
+        ttk.Label(left, text="Camadas").pack(anchor="w")
+        self.layers_list = tk.Listbox(left, height=9, exportselection=False)
+        self.layers_list.pack(fill="x", pady=4)
+        self.layers_list.bind("<<ListboxSelect>>", self._on_layer_selected)
+        ttk.Button(left, text="Adicionar camada", command=self._add_layer).pack(fill="x", pady=2)
+        ttk.Button(left, text="Mostrar/ocultar", command=self._toggle_layer_visibility).pack(fill="x", pady=2)
+        ttk.Button(left, text="Bloquear/desbloquear", command=self._toggle_layer_lock).pack(fill="x", pady=2)
+
+        center = ttk.Frame(self.root)
+        center.grid(row=1, column=1, sticky="nsew")
+        self.canvas = tk.Canvas(center, background="#181c22", highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+
+        right = ttk.Frame(self.root, padding=8)
+        right.grid(row=1, column=2, sticky="ns")
+        ttk.Label(right, text="Propriedades", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 8))
+        self.selection_label = ttk.Label(right, text="Nenhum elemento selecionado")
+        self.selection_label.pack(anchor="w", pady=3)
+        self.x_var = tk.StringVar(value="0")
+        self.y_var = tk.StringVar(value="0")
+        self.rotation_var = tk.StringVar(value="0")
+        for label, variable in (("X", self.x_var), ("Y", self.y_var), ("Rotação (graus)", self.rotation_var)):
+            ttk.Label(right, text=label).pack(anchor="w")
+            ttk.Entry(right, textvariable=variable, width=24).pack(fill="x", pady=(0, 5))
+        ttk.Label(right, text="Propriedades JSON").pack(anchor="w")
+        self.properties_text = tk.Text(right, width=30, height=18, wrap="word")
+        self.properties_text.pack(fill="both", expand=True, pady=4)
+        ttk.Button(right, text="Aplicar propriedades", command=self._apply_properties).pack(fill="x", pady=4)
+
+        self.status_var = tk.StringVar(value="Pronto")
+        status = ttk.Label(self.root, textvariable=self.status_var, anchor="w", padding=5)
+        status.grid(row=2, column=0, columnspan=3, sticky="ew")
+
+        self.root.columnconfigure(1, weight=1)
+        self.root.rowconfigure(1, weight=1)
+
+    def _bind_events(self) -> None:
+        self.canvas.bind("<ButtonPress-1>", self._on_press)
+        self.canvas.bind("<B1-Motion>", self._on_drag)
+        self.canvas.bind("<ButtonRelease-1>", self._on_release)
+        self.canvas.bind("<ButtonPress-2>", self._on_pan_start)
+        self.canvas.bind("<B2-Motion>", self._on_pan_drag)
+        self.canvas.bind("<MouseWheel>", self._on_mouse_wheel)
+        self.canvas.bind("<Button-4>", lambda event: self._zoom_at(event.x, event.y, 1.15))
+        self.canvas.bind("<Button-5>", lambda event: self._zoom_at(event.x, event.y, 1 / 1.15))
+        self.canvas.bind("<Configure>", lambda _event: self._render())
+        self.root.bind("<Delete>", lambda _event: self._delete())
+        self.root.bind("<r>", lambda _event: self._rotate())
+        self.root.bind("<Control-z>", lambda _event: self._undo())
+        self.root.bind("<Control-y>", lambda _event: self._redo())
+        self.root.bind("<Control-c>", lambda _event: self._copy())
+        self.root.bind("<Control-v>", lambda _event: self._paste())
+        self.root.bind("<Control-d>", lambda _event: self._duplicate())
+
+    def _on_press(self, event) -> None:
+        world_point = self.camera.screen_to_world(Vector2(event.x, event.y))
+        if self.mode == "place":
+            self._place_at(world_point)
+            return
+        entity_id = self._hit_test(world_point)
+        additive = bool(event.state & 0x0001)
+        if entity_id is None:
+            if not additive:
+                self.model.clear_selection()
+            self._drag_origin = None
+        else:
+            self.model.select(entity_id, additive=additive)
+            self._drag_origin = world_point
+            self._preview_delta = Vector2()
+        self._refresh_properties()
+        self._render()
+
+    def _on_drag(self, event) -> None:
+        if self._drag_origin is None or not self.model.selected_ids:
+            return
+        current = self.camera.screen_to_world(Vector2(event.x, event.y))
+        self._preview_delta = current - self._drag_origin
+        self._render()
+
+    def _on_release(self, event) -> None:
+        if self._drag_origin is None:
+            return
+        current = self.camera.screen_to_world(Vector2(event.x, event.y))
+        delta = current - self._drag_origin
+        if self.model.snap_to_grid:
+            delta = Vector2(
+                round(delta.x / self.model.phase.cell_width) * self.model.phase.cell_width,
+                round(delta.y / self.model.phase.cell_height) * self.model.phase.cell_height,
+            )
+        if delta.x or delta.y:
+            try:
+                self.model.move_selected(delta)
+            except ValueError as exc:
+                self.status_var.set(str(exc))
+        self._drag_origin = None
+        self._preview_delta = Vector2()
+        self._refresh_properties()
+        self._render()
+
+    def _on_pan_start(self, event) -> None:
+        self._pan_last = (event.x, event.y)
+
+    def _on_pan_drag(self, event) -> None:
+        if self._pan_last is None:
+            return
+        previous_x, previous_y = self._pan_last
+        self.camera.pan_screen(Vector2(event.x - previous_x, event.y - previous_y))
+        self._pan_last = (event.x, event.y)
+        self._render()
+
+    def _on_mouse_wheel(self, event) -> None:
+        self._zoom_at(event.x, event.y, 1.15 if event.delta > 0 else 1 / 1.15)
+
+    def _zoom_at(self, x: int, y: int, factor: float) -> None:
+        self.camera.zoom_at(Vector2(x, y), factor)
+        self._render()
+
+    def _hit_test(self, point: Vector2) -> str | None:
+        visible = {layer.layer_id for layer in self.model.phase.layers if layer.visible}
+        for entity in reversed(self.model.phase.entities):
+            if entity.layer_id not in visible:
+                continue
+            layer = next(layer for layer in self.model.phase.layers if layer.layer_id == entity.layer_id)
+            if layer.locked:
+                continue
+            local = entity.transform.world_to_local(point)
+            properties = entity.properties
+            if properties.get("shape") == "rect" or entity.entity_type in {"wall", "obstacle", "door", "platform"}:
+                if abs(local.x) <= float(properties.get("width", 1.0)) / 2 and abs(local.y) <= float(properties.get("height", 1.0)) / 2:
+                    return entity.entity_id
+            else:
+                radius = float(properties.get("radius", 0.35)) + 0.15
+                if hypot(local.x, local.y) <= radius:
+                    return entity.entity_id
+        return None
+
+    def _place_at(self, position: Vector2) -> None:
+        entity_type = self.entity_type_var.get()
+        properties = {"color": "#3978c5"}
+        if entity_type in {"wall", "obstacle", "door", "platform"}:
+            properties.update({"shape": "rect", "width": 1.0, "height": 1.0, "color": "#697586"})
+        elif entity_type == "goal":
+            properties.update({"radius": 0.6, "color": "#3a9d72"})
+        elif entity_type == "danger":
+            properties.update({"radius": 0.6, "color": "#b94a48"})
+        try:
+            self.model.place_entity(entity_type, position, properties=properties)
+            self.status_var.set(f"Elemento {entity_type} criado.")
+        except (ValueError, KeyError) as exc:
+            self.status_var.set(str(exc))
+        self._refresh_properties()
+        self._render()
+
+    def _choose_and_place(self, entity_type: str) -> None:
+        self.entity_type_var.set(entity_type)
+        self.mode = "place"
+        self.status_var.set(f"Clique na grade para posicionar: {entity_type}")
+
+    def _select_mode(self) -> None:
+        self.mode = "select"
+        self.status_var.set("Modo de seleção")
+
+    def _place_mode(self) -> None:
+        self.mode = "place"
+        self.status_var.set(f"Clique na grade para posicionar: {self.entity_type_var.get()}")
+
+    def _sync_snap(self) -> None:
+        self.model.snap_to_grid = self.snap_var.get()
+
+    def _rotate(self) -> None:
+        try:
+            self.model.rotate_selected(pi / 2)
+            self._refresh_properties()
+            self._render()
+        except ValueError as exc:
+            self.status_var.set(str(exc))
+
+    def _delete(self) -> None:
+        self.model.delete_selected()
+        self._refresh_properties()
+        self._render()
+
+    def _copy(self) -> None:
+        count = self.model.copy_selected()
+        self.status_var.set(f"{count} elemento(s) copiado(s).")
+
+    def _paste(self) -> None:
+        self.model.paste()
+        self._refresh_properties()
+        self._render()
+
+    def _duplicate(self) -> None:
+        self.model.duplicate_selected()
+        self._refresh_properties()
+        self._render()
+
+    def _undo(self) -> None:
+        if self.model.undo():
+            self._refresh_layers()
+            self._refresh_properties()
+            self._render()
+
+    def _redo(self) -> None:
+        if self.model.redo():
+            self._refresh_layers()
+            self._refresh_properties()
+            self._render()
+
+    def _refresh_properties(self) -> None:
+        selected = [
+            entity for entity in self.model.phase.entities
+            if entity.entity_id in self.model.selected_ids
+        ]
+        if len(selected) != 1:
+            self.selection_label.configure(
+                text=f"{len(selected)} elemento(s) selecionado(s)" if selected else "Nenhum elemento selecionado"
+            )
+            return
+        entity = selected[0]
+        self.selection_label.configure(text=f"{entity.entity_type} | {entity.entity_id[:10]}")
+        self.x_var.set(f"{entity.transform.position.x:g}")
+        self.y_var.set(f"{entity.transform.position.y:g}")
+        self.rotation_var.set(f"{entity.transform.rotation_radians * 180 / pi:g}")
+        self.properties_text.delete("1.0", "end")
+        self.properties_text.insert("1.0", json.dumps(entity.properties, ensure_ascii=False, indent=2))
+
+    def _apply_properties(self) -> None:
+        selected = [
+            entity for entity in self.model.phase.entities
+            if entity.entity_id in self.model.selected_ids
+        ]
+        if len(selected) != 1:
+            return
+        try:
+            entity = selected[0]
+            transform = Transform2D(
+                position=Vector2(float(self.x_var.get()), float(self.y_var.get())),
+                rotation_radians=float(self.rotation_var.get()) * pi / 180,
+                scale=entity.transform.scale,
+            )
+            properties = json.loads(self.properties_text.get("1.0", "end"))
+            if not isinstance(properties, dict):
+                raise ValueError("Propriedades precisam formar um objeto JSON.")
+            self.model.set_transform(entity.entity_id, transform)
+            self.model.set_properties(entity.entity_id, properties)
+            self.status_var.set("Propriedades aplicadas.")
+        except (ValueError, json.JSONDecodeError, KeyError) as exc:
+            self.status_var.set(f"Erro nas propriedades: {exc}")
+        self._refresh_properties()
+        self._render()
+
+    def _refresh_layers(self) -> None:
+        self.layers_list.delete(0, "end")
+        active_index = 0
+        for index, layer in enumerate(sorted(self.model.phase.layers, key=lambda item: item.order)):
+            flags = ("●" if layer.visible else "○") + (" 🔒" if layer.locked else "")
+            self.layers_list.insert("end", f"{flags} {layer.name}")
+            if layer.layer_id == self.model.active_layer_id:
+                active_index = index
+        if self.model.phase.layers:
+            self.layers_list.selection_clear(0, "end")
+            self.layers_list.selection_set(active_index)
+
+    def _on_layer_selected(self, _event=None) -> None:
+        selection = self.layers_list.curselection()
+        if not selection:
+            return
+        layers = sorted(self.model.phase.layers, key=lambda item: item.order)
+        index = selection[0]
+        if index < len(layers):
+            self.model.active_layer_id = layers[index].layer_id
+
+    def _add_layer(self) -> None:
+        name = self.simpledialog.askstring("Nova camada", "Nome da camada:", parent=self.root)
+        if name:
+            try:
+                self.model.add_layer(name)
+                self._refresh_layers()
+                self._render()
+            except ValueError as exc:
+                self.status_var.set(str(exc))
+
+    def _toggle_layer_visibility(self) -> None:
+        layer = self._active_layer()
+        if layer is None:
+            return
+        self.model.set_layer_visibility(layer.layer_id, not layer.visible)
+        self._refresh_layers()
+        self._render()
+
+    def _toggle_layer_lock(self) -> None:
+        layer = self._active_layer()
+        if layer is None:
+            return
+        self.model.set_layer_locked(layer.layer_id, not layer.locked)
+        self._refresh_layers()
+        self._render()
+
+    def _active_layer(self):
+        return next((layer for layer in self.model.phase.layers if layer.layer_id == self.model.active_layer_id), None)
+
+    def _new_phase(self) -> None:
+        name = self.simpledialog.askstring("Nova fase", "Nome da fase:", parent=self.root)
+        if not name:
+            return
+        self.model = PhaseEditorModel(PhaseDocument(phase_id=uuid4().hex, name=name))
+        self.camera.position = Vector2(self.model.phase.world_width / 2, self.model.phase.world_height / 2)
+        self.camera.zoom = 32.0
+        self._refresh_layers()
+        self._refresh_properties()
+        self._render()
+
+    def _open_phase(self) -> None:
+        phase_id = self.simpledialog.askstring("Abrir fase", "ID da fase:", parent=self.root)
+        if not phase_id:
+            return
+        try:
+            self.model = PhaseEditorModel.open(self.repository, phase_id)
+            self.camera.position = Vector2(self.model.phase.world_width / 2, self.model.phase.world_height / 2)
+            self._refresh_layers()
+            self._refresh_properties()
+            self._render()
+            self.status_var.set(f"Fase {phase_id} aberta.")
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao abrir fase", str(exc), parent=self.root)
+
+    def _save_phase(self) -> None:
+        try:
+            path = self.model.save(self.repository)
+            self.status_var.set(f"Fase salva: {path}")
+        except Exception as exc:
+            self.messagebox.showerror("Erro ao salvar fase", str(exc), parent=self.root)
+
+    def _render(self) -> None:
+        if hasattr(self, "renderer"):
+            self.renderer.render(
+                self.model.phase,
+                self.model.selected_ids,
+                preview_delta=self._preview_delta,
+            )
