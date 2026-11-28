@@ -10,3 +10,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 - Fase 0 marcada como concluída no roadmap após registrar todos os seis itens de especificação pendentes em `docs/FOUNDATION_SPEC.md`.
 - README e notas de arquitetura atualizados para apontar a especificação e o processo ADR.
+
+- Criada a fundação Python em `src/neural_link_game`, com pacotes separados, contratos Protocol, configuração, coordenadas, aleatoriedade nomeada, logging, erros tipados e envelope JSON versionado.
+- Criado `docs/ARCHITECTURE.md`, ADR-001 e `docs/DEPENDENCIES.md`. Runtime segue sem dependências externas; setuptools é somente backend de build.
+- Registrada a pendência de validação da fundação para a etapa final, sem executar testes ou compilações.
