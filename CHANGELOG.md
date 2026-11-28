@@ -67,3 +67,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Criado RandomController reproduzível e comando para executar episódios de referência.
 - ManualPhaseTester permite controle por teclado de indivíduo sem cérebro. Observações básicas não incluem posição da chegada.
 - Documentado em docs/REFERENCE_ENVIRONMENT.md. Nenhum episódio/teste executado durante a implementação.
+
+- Implementados SelfStateSensor, RaySensor, ContactSensor, GoalVectorSensor e ProximitySensor.
+- SensorSuite declara dimensões/descriptors, concatena observações em ordem estável e rejeita valores/dimensões inválidos.
+- Indivíduos circulares recebem suite padrão de 26 valores; EpisodeRunner entrega observações reais dos sensores aos controladores e registra o vetor.
+- Raios detectam colisores e zonas circulares; chegada é percebida por vetor relativo dentro do alcance, sem rota pronta.
+- Documentado em docs/SENSORS.md. Prévia visual dos sensores e validação final permanecem pendentes.
