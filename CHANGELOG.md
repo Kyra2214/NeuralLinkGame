@@ -4,6 +4,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 17: adicionados mapas de referência de exploração/retorno e enigma composto, combinando chave/porta condicional, neutralização de guarda, transporte de caixa e chegada. Mapas adicionados, ainda não executados.
 - Fase 17: armadilhas agora suportam contato, proximidade e temporização com dano/vida; teletransportadores suportam destinos perigosos e cooldown/rearmamento; rotas de patrulha podem ser cíclicas.
 - Fase 17: adicionados inventário de chaves, portas condicionais, caixas carregáveis/empurráveis, ações de regra para pegar/soltar/empurrar/neutralizar e conclusão de transporte com soltura automática. Documentação em `docs/ADVANCED_CHALLENGES.md`. Integração ainda sem testes/builds.
 - Fase 16: conectados ao orquestrador os protocolos de retenção e transferência, com reintrodução determinística de fases arquivadas após intervalo, reavaliação de objetivos explícitos e evidência de transferência entre fase-fonte/alvo.
