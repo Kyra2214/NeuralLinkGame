@@ -99,7 +99,7 @@ Cada alteração de validação acrescenta uma linha no histórico. Refutar ou d
 ## Limites desta versão
 
 - O motor ainda não produz automaticamente descobertas semânticas. O comportamento ou regra que identifica uma descoberta deve chamar explicitamente `report_discovery()` com contexto e evidências.
-- A validação semântica é responsabilidade do produtor/revisor; o repositório preserva estados e proveniência, mas não inventa que uma rota é segura.
+- A validação semântica é responsabilidade do produtor/revisor; o repositório preserva estados e proveniência, mas não inventa que uma rota é segura. A recompensa +2 é aplicada quando o episódio reporta uma descoberta já validada; uma promoção manual posterior de candidato não reescreve retroativamente o score de um episódio encerrado.
 - O cérebro ainda não consulta automaticamente a memória coletiva para escolher ações. A consulta contextual está disponível como API e será integrada no fluxo de decisão em uma etapa posterior.
 - Os dados SQLite são locais ao caminho configurado. Backup, migração, recuperação e validação de integridade fazem parte das fases posteriores.
 - Nenhum teste ou build foi executado durante a implementação; validação permanece reservada para a etapa final.
