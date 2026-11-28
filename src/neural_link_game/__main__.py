@@ -51,6 +51,7 @@ def _build_parser() -> argparse.ArgumentParser:
     export.add_argument("--output", type=Path, required=True)
     export.add_argument("--phase", action="append", dest="phase_ids")
     export.add_argument("--experiment", action="append", dest="experiment_ids")
+    export.add_argument("--no-project-data", action="store_true", help="Omitir knowledge/, generations/ e checkpoints/.")
     imported = bundle_commands.add_parser("import", help="Importar um pacote sem sobrescrever dados.")
     imported.add_argument("--project-dir", type=Path, default=Path.cwd())
     imported.add_argument("--source", type=Path, required=True)
@@ -151,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.output,
                 phase_ids=tuple(args.phase_ids) if args.phase_ids else None,
                 experiment_ids=tuple(args.experiment_ids) if args.experiment_ids else None,
+                include_project_data=not args.no_project_data,
             )
             print(f"Pacote exportado: {destination}")
             return 0
