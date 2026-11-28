@@ -156,13 +156,14 @@ class PhaseLoader:
             radius = float(properties.get("radius", 0.5))
             entity.add_component(CircleVisual(radius, color))
             entity.add_component(CircularZone(radius, ZoneKind.DANGER))
-            if entity_type == "trap":
-                entity.add_component(
-                    TrapState(
-                        damage=float(properties.get("damage", 1.0)),
-                        trigger_mode=str(properties.get("trigger", "contact")),
-                    )
+            entity.add_component(
+                TrapState(
+                    damage=float(properties.get("damage", 1.0)),
+                    trigger_mode=str(properties.get("trigger", "contact")),
+                    trigger_range=float(properties.get("trigger_range", 1.0)),
+                    delay_seconds=float(properties.get("delay_seconds", 1.0)),
                 )
+            )
 
         elif entity_type == "safe_zone":
             radius = float(properties.get("radius", 0.75))
