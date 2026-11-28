@@ -79,3 +79,10 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Criado FileBrainRepository com escrita atômica; ModularIndividual valida dimensões do cérebro ao anexar.
 - EpisodeRunner pode executar com cérebro conectado. Estratégia inicial escolhida: evolução populacional, sem backpropagation; atualização genética será implementada na Fase 14.
 - Documentado em docs/NEURAL_NETWORK.md e ADR-007. Experimentos e validação numérica não executados.
+
+- Integrado o ciclo individual observar/decidir/agir/consequência e registro de experiências por transição.
+- Episódios agora registram estado inicial/final, observações, ações, eventos, score e métricas.
+- Criados codec e repositório atômico/versionado para estado do indivíduo, incluindo transform, movimento, física e cérebro.
+- Adicionada comparação de resultados antes/depois; validação dos eventos de descoberta permanece pendente da memória coletiva.
+- Corrigida contagem de mortes; colisões são métricas independentes e não geram automaticamente penalidade de caminho errado.
+- Nenhum teste ou build executado; validação reservada à etapa final.
