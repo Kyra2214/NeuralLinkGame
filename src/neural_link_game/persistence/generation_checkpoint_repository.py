@@ -23,6 +23,10 @@ class FileGenerationCheckpointRepository:
     def __init__(self, project_root: str | Path) -> None:
         self.directory = Path(project_root).expanduser().resolve() / "generations"
 
+    def exists(self, checkpoint_id: str) -> bool:
+        self._validate_id(checkpoint_id)
+        return (self.directory / f"{checkpoint_id}.json").is_file()
+
     def save(
         self,
         checkpoint_id: str,
