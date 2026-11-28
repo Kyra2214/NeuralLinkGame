@@ -15,6 +15,10 @@ class PopulationMember:
     member_id: str
     brain_id: str
     episode: EpisodeRunner
+    generation: int = 0
+    parent_ids: tuple[str, ...] = ()
+    history: list[dict[str, Any]] = field(default_factory=list)
+    episode_recorded: bool = False
 
     @property
     def brain(self) -> NeuralNetwork:
@@ -77,6 +81,9 @@ class Population:
                 {
                     "member_id": member.member_id,
                     "brain_id": member.brain_id,
+                    "generation": member.generation,
+                    "parent_ids": list(member.parent_ids),
+                    "history_count": len(member.history),
                     "status": member.status,
                     "score": member.episode.score_tracker.score,
                     "metrics": member.episode.score_tracker.metrics.to_dict(),
@@ -100,8 +107,14 @@ class PopulationFactory:
         brain_config: NeuralNetworkConfig | None = None,
         generation: int = 0,
     ) -> Population:
-        if isinstance(population_size, bool) or population_size < 1:
+        if (
+            isinstance(population_size, bool)
+            or not isinstance(population_size, int)
+            or population_size < 1
+        ):
             raise ValueError("population_size deve ser um inteiro positivo.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser um inteiro não negativo.")
         if isinstance(seed, bool) or not isinstance(seed, int):
             raise ValueError("seed deve ser inteiro.")
         identifier = population_id or f"population-{seed}"
@@ -119,6 +132,10 @@ class PopulationFactory:
                 config,
                 individual_id=member_id,
             )
+            if episode.agent_id != member_id:
+                raise ValueError(
+                    f"Não foi possível reservar a identidade {member_id!r} para o indivíduo."
+                )
             sensor_suite = episode.agent.get_component(SensorSuite)
             if resolved_brain_config is None:
                 resolved_brain_config = NeuralNetworkConfig(
@@ -140,6 +157,7 @@ class PopulationFactory:
                     member_id=member_id,
                     brain_id=brain_id,
                     episode=episode,
+                    generation=generation,
                 )
             )
 
