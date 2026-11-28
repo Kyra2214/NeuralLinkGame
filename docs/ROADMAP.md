@@ -300,25 +300,27 @@ Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
 ### Objetivo
 Implementar o mecanismo neural do projeto sem delegar o cérebro a uma biblioteca pronta.
 
-- [ ] Definir estrutura inicial da rede.
-- [ ] Definir entradas e saídas.
-- [ ] Implementar neurônios.
-- [ ] Implementar conexões e pesos.
-- [ ] Implementar funções de ativação.
-- [ ] Implementar propagação de sinais.
-- [ ] Implementar estado interno, se necessário.
-- [ ] Definir como o cérebro converte saídas em ações.
-- [ ] Escolher e documentar o primeiro mecanismo de aprendizado.
+- [~] Definir estrutura inicial da rede.
+- [~] Definir entradas e saídas.
+- [~] Implementar neurônios.
+- [~] Implementar conexões e pesos.
+- [~] Implementar funções de ativação.
+- [~] Implementar propagação de sinais.
+- [x] Implementar estado interno, se necessário. (Decisão inicial: MLP feedforward sem recorrência.)
+- [~] Definir como o cérebro converte saídas em ações.
+- [~] Escolher e documentar o primeiro mecanismo de aprendizado.
 - [ ] Implementar o mecanismo matemático escolhido.
 - [ ] Implementar atualização dos parâmetros.
-- [ ] Implementar inicialização aleatória controlada.
-- [ ] Implementar cópia, serialização e restauração da rede.
-- [ ] Criar inspeção de neurônios, conexões, pesos e ativações.
+- [~] Implementar inicialização aleatória controlada.
+- [~] Implementar cópia, serialização e restauração da rede.
+- [~] Criar inspeção de neurônios, conexões, pesos e ativações.
 - [ ] Criar experimentos pequenos para validar cálculos.
 - [ ] Comparar resultados com cálculos de referência independentes.
-- [ ] Documentar limitações da primeira arquitetura.
+- [~] Documentar limitações da primeira arquitetura.
 
 **Entrega:** cérebro próprio que recebe observações e produz ações, com parâmetros persistíveis.
+
+**Estado:** MLP autoral, propagação, ativações, Xavier, cópia, persistência e inspeção implementados. A atualização evolutiva dos parâmetros será integrada na Fase 14; experimentos numéricos e validações independentes permanecem pendentes.
 
 ## Fase 12: indivíduo neural e aprendizado individual
 
