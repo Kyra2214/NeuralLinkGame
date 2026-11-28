@@ -31,7 +31,7 @@ Métricas independentes: passos, tempo simulado, distância percorrida, colisõe
 
 Cada passo gera uma transição com observação, ação, recompensa incremental, próxima observação e flag terminal. O buffer valida dimensões, finitude dos valores e ordem crescente dos ticks.
 
-`EpisodeComparison` compara score, conclusão, passos e distância entre dois resultados. O fluxo de laboratório ainda precisará oferecer a interface para selecionar e comparar execuções.
+`EpisodeComparison` compara score, conclusão, passos e distância entre dois resultados. O fluxo de laboratório ainda precisará oferecer a interface para selecionar e comparar execuções. O núcleo de episódio já expõe `report_discovery(...)` e `report_wrong_path(...)` para produtores semânticos publicarem eventos; a validação de novidade/contexto continua pertencendo à memória coletiva.
 
 ## Estado individual
 
@@ -52,7 +52,7 @@ O runner mantém a fase e a configuração/semente do episódio. `reset()` recri
 
 ## Limites conhecidos
 
-- Descobertas ainda não são emitidas nem validadas por um sistema de conhecimento.
+- Descobertas podem ser reportadas por API explícita, mas ainda não são detectadas, deduplicadas nem validadas por um sistema de conhecimento.
 - O evento `path.wrong` precisa ser produzido por regra explícita; colisões não o substituem.
 - Comparação está disponível como estrutura de domínio, mas ainda não tem visualização.
 - O visualizador individual está em `rendering/neural_episode_viewer.py`; a entrada CLI está em `rendering/neural_episode_cli.py`.
