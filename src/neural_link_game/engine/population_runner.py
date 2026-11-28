@@ -1,7 +1,10 @@
 """Execução lockstep e em lote de indivíduos isolados."""
 
 from concurrent.futures import ThreadPoolExecutor
+from time import monotonic
 from typing import Any
+
+from neural_link_game.core.execution_budget import ExecutionBudget
 
 from neural_link_game.evolution.population import Population, PopulationMember
 
@@ -46,16 +49,37 @@ class PopulationRunner:
         *,
         parallel: bool = False,
         max_population_steps: int | None = None,
+        budget: ExecutionBudget | None = None,
     ) -> dict[str, Any]:
-        if max_population_steps is not None and max_population_steps < 1:
-            raise ValueError("max_population_steps deve ser positivo.")
+        if max_population_steps is not None and (
+            isinstance(max_population_steps, bool)
+            or not isinstance(max_population_steps, int)
+            or max_population_steps < 1
+        ):
+            raise ValueError("max_population_steps deve ser inteiro positivo.")
+        if budget is not None and not isinstance(budget, ExecutionBudget):
+            raise TypeError("budget deve ser ExecutionBudget.")
+        step_limit = (
+            min(max_population_steps, budget.max_population_steps)
+            if max_population_steps is not None and budget is not None
+            and budget.max_population_steps is not None
+            else max_population_steps if max_population_steps is not None
+            else budget.max_population_steps if budget is not None else None
+        )
+        started = monotonic()
         population_steps = 0
+        stop_reason = "all_finished"
         try:
             while self.population.active_members:
+                if step_limit is not None and population_steps >= step_limit:
+                    stop_reason = "max_population_steps"
+                    break
                 if (
-                    max_population_steps is not None
-                    and population_steps >= max_population_steps
+                    budget is not None
+                    and budget.max_wall_seconds is not None
+                    and monotonic() - started >= budget.max_wall_seconds
                 ):
+                    stop_reason = "max_wall_seconds"
                     break
                 self.step_all(parallel=parallel)
                 population_steps += 1
@@ -65,6 +89,8 @@ class PopulationRunner:
         summary = self.population.summary()
         summary["population_steps"] = population_steps
         summary["all_finished"] = not bool(self.population.active_members)
+        summary["elapsed_seconds"] = monotonic() - started
+        summary["stop_reason"] = "all_finished" if summary["all_finished"] else stop_reason
         return summary
 
     @staticmethod

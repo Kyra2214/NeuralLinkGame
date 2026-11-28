@@ -1,0 +1,31 @@
+"""Limites explícitos para duração e paralelismo de uma execução."""
+from dataclasses import dataclass
+from math import isfinite
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionBudget:
+    max_population_steps: int | None = None
+    max_wall_seconds: float | None = None
+    max_workers: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.max_population_steps is not None and (
+            isinstance(self.max_population_steps, bool)
+            or not isinstance(self.max_population_steps, int)
+            or self.max_population_steps < 1
+        ):
+            raise ValueError("max_population_steps deve ser inteiro positivo.")
+        if self.max_wall_seconds is not None and (
+            isinstance(self.max_wall_seconds, bool)
+            or not isinstance(self.max_wall_seconds, (int, float))
+            or not isfinite(self.max_wall_seconds)
+            or self.max_wall_seconds <= 0
+        ):
+            raise ValueError("max_wall_seconds deve ser positivo e finito.")
+        if self.max_workers is not None and (
+            isinstance(self.max_workers, bool)
+            or not isinstance(self.max_workers, int)
+            or self.max_workers < 1
+        ):
+            raise ValueError("max_workers deve ser inteiro positivo.")

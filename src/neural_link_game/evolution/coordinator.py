@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
 from neural_link_game.evolution.breeding import PopulationBreeder
@@ -57,6 +58,7 @@ class EvolutionCoordinator:
         experiment_repository: ExperimentRepository | None = None,
         experiment_id: str | None = None,
         recovery_journal: RunRecoveryJournal | None = None,
+        execution_budget: ExecutionBudget | None = None,
     ) -> None:
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
@@ -70,6 +72,7 @@ class EvolutionCoordinator:
         self.experiment_repository = experiment_repository
         self.experiment_id = experiment_id
         self.recovery_journal = recovery_journal
+        self.execution_budget = execution_budget
         self.collective_memory = collective_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
@@ -249,7 +252,17 @@ class EvolutionCoordinator:
                     )
                 )
         try:
-            execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
+            runner = PopulationRunner(
+                population,
+                max_workers=(
+                    self.execution_budget.max_workers
+                    if self.execution_budget is not None else None
+                ),
+            )
+            execution_summary = runner.run_batch(
+                parallel=parallel,
+                budget=self.execution_budget,
+            )
         except Exception as exc:
             if self.recovery_journal is not None:
                 self.recovery_journal.record_failure(population.generation, exc)
