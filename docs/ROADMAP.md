@@ -278,20 +278,22 @@ Construir o primeiro desafio simples e verificável.
 ### Objetivo
 Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
 
-- [ ] Definir contrato de observação independente do corpo.
-- [ ] Implementar percepção de limites e colisões próximas.
-- [ ] Implementar sensores direcionais ou raios de percepção.
-- [ ] Implementar percepção de obstáculos.
-- [ ] Implementar percepção de objetivo conforme regras do experimento.
-- [ ] Implementar percepção de entidades e objetos.
-- [ ] Definir alcance, ângulo, resolução e ruído dos sensores.
-- [ ] Normalizar valores de entrada.
-- [ ] Distinguir informação observável de informação interna do motor.
-- [ ] Permitir ativar/desativar sensores por configuração do indivíduo.
+- [~] Definir contrato de observação independente do corpo.
+- [~] Implementar percepção de limites e colisões próximas.
+- [~] Implementar sensores direcionais ou raios de percepção.
+- [~] Implementar percepção de obstáculos.
+- [~] Implementar percepção de objetivo conforme regras do experimento.
+- [~] Implementar percepção de entidades e objetos.
+- [~] Definir alcance, ângulo, resolução e ruído dos sensores.
+- [~] Normalizar valores de entrada.
+- [~] Distinguir informação observável de informação interna do motor.
+- [~] Permitir ativar/desativar sensores por configuração do indivíduo.
 - [ ] Criar visualização dos sensores no modo de depuração.
-- [ ] Registrar exatamente quais observações foram entregues ao cérebro.
+- [~] Registrar exatamente quais observações foram entregues ao cérebro.
 
 **Entrega:** conjunto de sensores configurável e documentado para o círculo inicial.
+
+**Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. Visualização de sensores no modo de depuração permanece pendente.
 
 ## Fase 11: cérebro neural autoral
 
