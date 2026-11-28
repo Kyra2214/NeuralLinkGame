@@ -1,7 +1,7 @@
 """Modelo de edição independente da interface gráfica."""
 
 from copy import deepcopy
-from math import isfinite
+from math import cos, isfinite, sin
 from typing import Any, Callable
 from uuid import uuid4
 
@@ -217,6 +217,108 @@ class PhaseEditorModel:
         self._edit("Paste entities", lambda phase: phase.entities.extend(pasted))
         self.select_many([entity.entity_id for entity in pasted])
         return tuple(entity.entity_id for entity in pasted)
+
+    def align_selected(self, alignment: str) -> None:
+        selected_ids = self._editable_selected_ids()
+        if len(selected_ids) < 2:
+            return
+        valid = {"left", "right", "top", "bottom", "center_x", "center_y"}
+        if alignment not in valid:
+            raise ValueError(f"Alinhamento inválido: {alignment}")
+        entities = [item for item in self.phase.entities if item.entity_id in selected_ids]
+        bounds = {item.entity_id: self._entity_bounds(item) for item in entities}
+        if alignment == "left":
+            target = min(value[0] for value in bounds.values())
+            coordinate = lambda value: target + (value[2] - value[0]) / 2
+            axis = "x"
+        elif alignment == "right":
+            target = max(value[2] for value in bounds.values())
+            coordinate = lambda value: target - (value[2] - value[0]) / 2
+            axis = "x"
+        elif alignment == "top":
+            target = min(value[1] for value in bounds.values())
+            coordinate = lambda value: target + (value[3] - value[1]) / 2
+            axis = "y"
+        elif alignment == "bottom":
+            target = max(value[3] for value in bounds.values())
+            coordinate = lambda value: target - (value[3] - value[1]) / 2
+            axis = "y"
+        elif alignment == "center_x":
+            target = (min(value[0] for value in bounds.values()) + max(value[2] for value in bounds.values())) / 2
+            coordinate = lambda value: target
+            axis = "x"
+        else:
+            target = (min(value[1] for value in bounds.values()) + max(value[3] for value in bounds.values())) / 2
+            coordinate = lambda value: target
+            axis = "y"
+
+        def mutate(phase: PhaseDocument) -> None:
+            for entity in phase.entities:
+                if entity.entity_id not in selected_ids:
+                    continue
+                left, top, right, bottom = self._entity_bounds(entity)
+                position = entity.transform.position
+                next_value = coordinate((left, top, right, bottom))
+                self._set_transform(
+                    entity,
+                    position=Vector2(next_value, position.y) if axis == "x"
+                    else Vector2(position.x, next_value),
+                )
+        self._edit(f"Align entities: {alignment}", mutate)
+
+    def distribute_selected(self, axis: str) -> None:
+        selected_ids = self._editable_selected_ids()
+        if len(selected_ids) < 3:
+            return
+        if axis not in {"x", "y"}:
+            raise ValueError("axis deve ser 'x' ou 'y'.")
+        entities = [item for item in self.phase.entities if item.entity_id in selected_ids]
+        entities.sort(key=lambda item: item.transform.position.x if axis == "x" else item.transform.position.y)
+        bounds = {item.entity_id: self._entity_bounds(item) for item in entities}
+        start = bounds[entities[0].entity_id][0 if axis == "x" else 1]
+        end = bounds[entities[-1].entity_id][2 if axis == "x" else 3]
+        sizes = [
+            (bounds[item.entity_id][2] - bounds[item.entity_id][0])
+            if axis == "x" else
+            (bounds[item.entity_id][3] - bounds[item.entity_id][1])
+            for item in entities
+        ]
+        gap = (end - start - sum(sizes)) / (len(entities) - 1)
+        positions: dict[str, float] = {}
+        cursor = start
+        for item, size in zip(entities, sizes):
+            positions[item.entity_id] = cursor + size / 2
+            cursor += size + gap
+
+        def mutate(phase: PhaseDocument) -> None:
+            for entity in phase.entities:
+                if entity.entity_id not in positions:
+                    continue
+                value = positions[entity.entity_id]
+                old = entity.transform.position
+                self._set_transform(
+                    entity,
+                    position=Vector2(value, old.y) if axis == "x" else Vector2(old.x, value),
+                )
+        self._edit(f"Distribute entities: {axis}", mutate)
+
+    @staticmethod
+    def _entity_bounds(entity: PhaseEntity) -> tuple[float, float, float, float]:
+        properties = entity.properties
+        if "width" in properties or "height" in properties:
+            half_width = float(properties.get("width", 1.0)) * abs(entity.transform.scale.x) / 2
+            half_height = float(properties.get("height", 1.0)) * abs(entity.transform.scale.y) / 2
+            angle = entity.transform.rotation_radians
+            extent_x = abs(cos(angle)) * half_width + abs(sin(angle)) * half_height
+            extent_y = abs(sin(angle)) * half_width + abs(cos(angle)) * half_height
+        else:
+            radius = float(properties.get("radius", 0.5)) * max(
+                abs(entity.transform.scale.x), abs(entity.transform.scale.y)
+            )
+            extent_x = radius
+            extent_y = radius
+        x, y = entity.transform.position.x, entity.transform.position.y
+        return x - extent_x, y - extent_y, x + extent_x, y + extent_y
 
     def set_transform(self, entity_id: str, transform: Transform2D) -> None:
         def mutate(phase: PhaseDocument) -> None:
