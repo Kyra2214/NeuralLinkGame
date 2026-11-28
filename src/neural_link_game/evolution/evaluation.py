@@ -235,7 +235,7 @@ def measure_population_diversity(population: Population) -> PopulationDiversity:
         for member in members
     })
     return PopulationDiversity(
-        member_count=len(genomes),
+        member_count=len(members),
         genome_dimensions=dimensions,
         unique_genomes=unique,
         pair_count=len(distances),

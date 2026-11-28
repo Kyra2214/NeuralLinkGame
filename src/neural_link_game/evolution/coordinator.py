@@ -508,15 +508,18 @@ class EvolutionCoordinator:
             self.memory_replay_maximum_state_distance = float(
                 settings["memory_replay_maximum_state_distance"]
             )
-        topology_settings = settings.get("topology_mutation")
-        if topology_settings is not None:
-            self.topology_mutation_config = TopologyMutationConfig(**topology_settings)
-            self.breeder.topology_mutation_config = self.topology_mutation_config
-            self.breeder.topology_mutator = EvolvableTopologyMutator(self.topology_mutation_config)
-        else:
-            self.topology_mutation_config = None
-            self.breeder.topology_mutation_config = None
-            self.breeder.topology_mutator = None
+        if "topology_mutation" in settings:
+            topology_settings = settings["topology_mutation"]
+            if topology_settings is None:
+                self.topology_mutation_config = None
+                self.breeder.topology_mutation_config = None
+                self.breeder.topology_mutator = None
+            else:
+                self.topology_mutation_config = TopologyMutationConfig(**topology_settings)
+                self.breeder.topology_mutation_config = self.topology_mutation_config
+                self.breeder.topology_mutator = EvolvableTopologyMutator(
+                    self.topology_mutation_config
+                )
         self.memory_decision_policy = (
             MemoryReplayPolicy(self.memory_replay_maximum_state_distance)
             if self.memory_replay_enabled
