@@ -35,6 +35,36 @@ Toda descoberta válida deve ser preservada independentemente do desempenho, pon
 
 Exemplo: um agente pode cometer 500 erros e encontrar uma passagem correta. Mesmo que seu saldo seja negativo e ele seja eliminado, a descoberta permanece no acervo coletivo.
 
+### D-007: indivíduo modular e independente do cérebro
+
+O indivíduo será construído por componentes independentes, seguindo a ideia de composição de objetos encontrada em motores de jogos como Godot, mas com implementação própria.
+
+A estrutura conceitual inclui:
+
+- **Transform:** posição e orientação no mundo, usando uma origem local.
+- **Body/Visual:** representação visual e formato do corpo.
+- **Collider:** forma física usada para colisões, separada da aparência.
+- **Sensors:** informações que o indivíduo consegue perceber.
+- **Movement/Actions:** capacidades e execução de ações.
+- **NeuralNetwork:** cérebro exclusivo daquele indivíduo.
+- **Memory:** memória individual, quando aplicável.
+
+O centro do indivíduo será sua origem local (0, 0). No primeiro protótipo, o corpo será um círculo e o colisor circular ficará ao redor dessa origem, com raio configurável.
+
+**Regra arquitetural:** o cérebro não depende diretamente do formato do corpo, e o corpo não contém a implementação do cérebro. A comunicação acontece por interfaces definidas. Assim, será possível trocar o círculo por outros formatos ou tipos de corpo no futuro sem reconstruir o sistema neural, a população, as gerações ou a memória coletiva.
+
+A primeira versão terá somente o círculo. Outros corpos são expansão futura, não requisito do protótipo inicial.
+
+### D-008: editor visual de fases
+
+O projeto terá um editor visual próprio, baseado em uma área de construção em grade, no qual o usuário poderá posicionar, configurar, girar e organizar elementos para criar fases.
+
+Elementos previstos incluem caminhos, obstáculos, armadilhas, paredes, portas, teletransportadores, itens, pontos de início e chegada e inimigos.
+
+As entidades do cenário terão propriedades, regras e objetivos próprios configuráveis. Elas pertencem ao ambiente do jogo e não são, por padrão, indivíduos da população neural. Por exemplo, inimigos podem seguir comportamentos definidos no editor, enquanto a bola é o indivíduo controlado por sua própria rede neural.
+
+O editor deverá permitir configurar condições e objetivos de fase, sem acoplar essas regras ao cérebro do indivíduo.
+
 ## Propostas técnicas ainda não aprovadas
 
 ### P-001: separar aprendizado individual e evolução populacional
@@ -79,7 +109,10 @@ Separar a lógica do ambiente da renderização pode permitir executar muitos ep
 6. A evolução começará com topologia fixa ou poderá adicionar neurônios e conexões?
 7. Como selecionar indivíduos sem eliminar diversidade cedo demais?
 8. Qual será a representação geral de observações e ações para permitir desafios futuros?
+9. Qual será o formato de arquivo das fases e como versionar elementos e regras do editor?
+10. Como o editor representará objetivos compostos e dependências entre entidades?
 
 ## Registro de alterações
 
 - 2026-11-28: documento inicial criado com princípios confirmados, propostas e perguntas em aberto.
+- 2026-11-28: definida a composição modular do indivíduo, a origem local (0, 0), o círculo e seu colisor como configuração inicial, e o editor visual de fases com entidades configuráveis.
