@@ -76,6 +76,8 @@ class PopulationBreeder:
             cooperative_message_payload_size=int(cooperative.get("message_payload_size", 0)),
             cooperative_max_messages=int(cooperative.get("max_messages", 4)),
             shared_objective_board=population.members[0].episode.shared_objective_board,
+            cooperative_role_vocabulary=tuple(population.metadata.get("cooperative_interface", {}).get("role_vocabulary", ())),
+            cooperative_role_ids=tuple(member.role_id for member in population.members),
         )
 
         rng = random.Random(seed)
@@ -109,6 +111,10 @@ class PopulationBreeder:
                 is_elite = False
 
             child_member.parent_ids = (parent.member_id,)
+            child_member.role_id = (
+                population.members[index].role_id
+                if index < len(population.members) else child_member.role_id
+            )
             child_member.episode.attach_brain(
                 child_brain,
                 brain_id=child_member.brain_id,

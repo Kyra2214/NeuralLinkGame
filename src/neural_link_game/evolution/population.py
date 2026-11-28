@@ -22,6 +22,7 @@ class PopulationMember:
     history: list[dict[str, Any]] = field(default_factory=list)
     episode_recorded: bool = False
     eliminated: bool = False
+    role_id: str | None = None
 
     @property
     def brain(self) -> NeuralNetwork:
@@ -123,6 +124,8 @@ class PopulationFactory:
         cooperative_message_payload_size: int = 0,
         cooperative_max_messages: int = 4,
         shared_objective_board: SharedObjectiveBoard | None = None,
+        cooperative_role_vocabulary: tuple[str, ...] = (),
+        cooperative_role_ids: tuple[str, ...] = (),
     ) -> Population:
         if (
             isinstance(population_size, bool)
@@ -149,6 +152,17 @@ class PopulationFactory:
             or cooperative_max_messages < 1
         ):
             raise ValueError("cooperative_max_messages deve ser inteiro positivo.")
+        if len(cooperative_role_vocabulary) != len(set(cooperative_role_vocabulary)):
+            raise ValueError("cooperative_role_vocabulary contém duplicatas.")
+        if any(not role.strip() for role in cooperative_role_vocabulary):
+            raise ValueError("cooperative_role_vocabulary contém papel vazio.")
+        if cooperative_role_vocabulary:
+            if len(cooperative_role_ids) != population_size:
+                raise ValueError("É necessário atribuir um papel a cada membro.")
+            if any(role not in cooperative_role_vocabulary for role in cooperative_role_ids):
+                raise ValueError("cooperative_role_ids contém papel fora do vocabulário.")
+        elif cooperative_role_ids:
+            raise ValueError("cooperative_role_ids exige cooperative_role_vocabulary.")
         config = simulation_config or SimulationConfig(seed=seed)
         members: list[PopulationMember] = []
         resolved_brain_config = brain_config
@@ -172,14 +186,14 @@ class PopulationFactory:
                     input_size=sensor_suite.input_size + (
                         cooperative_max_messages * (1 + cooperative_message_payload_size)
                         if cooperative_message_payload_size else 0
-                    ),
+                    ) + len(cooperative_role_vocabulary),
                     hidden_layers=(16, 12),
                     output_size=episode.agent.action_size + cooperative_message_payload_size,
                 )
             expected_input_size = sensor_suite.input_size + (
                 cooperative_max_messages * (1 + cooperative_message_payload_size)
                 if cooperative_message_payload_size else 0
-            )
+            ) + len(cooperative_role_vocabulary)
             expected_output_size = episode.agent.action_size + cooperative_message_payload_size
             if resolved_brain_config.input_size != expected_input_size:
                 raise ValueError(
@@ -203,6 +217,10 @@ class PopulationFactory:
                     brain_id=brain_id,
                     episode=episode,
                     generation=generation,
+                    role_id=(
+                        cooperative_role_ids[index]
+                        if cooperative_role_vocabulary else None
+                    ),
                 )
             )
 
@@ -230,11 +248,22 @@ class PopulationFactory:
                 "cooperative_interface": (
                     {
                         "message_payload_size": cooperative_message_payload_size,
-                        "max_messages": cooperative_max_messages,
+                        "max_messages": (
+                            cooperative_max_messages if cooperative_message_payload_size else 0
+                        ),
+                        "role_vocabulary": list(cooperative_role_vocabulary),
                         "input_size": resolved_brain_config.input_size,
                         "output_size": resolved_brain_config.output_size,
                     }
-                    if cooperative_message_payload_size else None
+                    if cooperative_message_payload_size or cooperative_role_vocabulary else None
+                ),
+                "role_assignments": (
+                    {
+                        member.member_id: member.role_id
+                        for member in members
+                        if member.role_id is not None
+                    }
+                    if cooperative_role_vocabulary else {}
                 ),
             },
         )
