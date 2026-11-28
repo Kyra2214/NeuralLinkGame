@@ -26,11 +26,16 @@ class World:
     def __init__(self, event_bus: EventBus | None = None) -> None:
         self._entities: dict[str, WorldEntity] = {}
         self._tick = 0
+        self._recent_events: tuple[WorldEvent, ...] = ()
         self.events = event_bus or EventBus()
 
     @property
     def tick(self) -> int:
         return self._tick
+
+    @property
+    def recent_events(self) -> tuple[WorldEvent, ...]:
+        return self._recent_events
 
     @property
     def entities(self) -> tuple[WorldEntity, ...]:
@@ -71,7 +76,8 @@ class World:
 
     def finish_step(self) -> tuple[WorldEvent, ...]:
         self.emit_event("world.step", {"tick": self._tick})
-        return self.events.dispatch_pending()
+        self._recent_events = self.events.dispatch_pending()
+        return self._recent_events
 
     def step(self) -> tuple[WorldEvent, ...]:
         self.begin_step()
@@ -98,3 +104,4 @@ class World:
         self._tick = snapshot.tick
         self.events.clear_pending()
         self.events.restore_sequence(snapshot.event_sequence)
+        self._recent_events = ()
