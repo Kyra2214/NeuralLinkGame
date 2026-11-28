@@ -351,19 +351,21 @@ Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experi�
 ### Objetivo
 Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáveis.
 
-- [ ] Implementar população configurável.
-- [ ] Começar com população de referência de 10 indivíduos.
-- [ ] Criar cérebro independente para cada indivíduo.
-- [ ] Definir sementes e condições comparáveis entre indivíduos.
-- [ ] Executar indivíduos simultaneamente na visualização.
-- [ ] Permitir executar simulações em lote sem renderização.
-- [ ] Implementar isolamento de estado entre indivíduos.
-- [ ] Registrar identidade, linhagem e histórico individual.
-- [ ] Exibir indivíduos ativos, concluídos, mortos e eliminados.
-- [ ] Permitir acompanhar um indivíduo selecionado.
-- [ ] Implementar limites de recursos e encerramento seguro de episódios.
+- [~] Implementar população configurável.
+- [~] Começar com população de referência de 10 indivíduos.
+- [~] Criar cérebro independente para cada indivíduo.
+- [~] Definir sementes e condições comparáveis entre indivíduos.
+- [~] Executar indivíduos simultaneamente na visualização.
+- [~] Permitir executar simulações em lote sem renderização.
+- [~] Implementar isolamento de estado entre indivíduos.
+- [~] Registrar identidade, linhagem e histórico individual.
+- [~] Exibir indivíduos ativos, concluídos, mortos e eliminados.
+- [~] Permitir acompanhar um indivíduo selecionado.
+- [~] Implementar limites de recursos e encerramento seguro de episódios.
 
 **Entrega:** população observável, configurável e executável em lote.
+
+**Estado:** fábrica de população com dez indivíduos por padrão, cérebros independentes e seeds determinísticas; mundos/episódios isolados; runner lockstep, lote headless e opção de threads; identidade, geração, pais e histórico; visualizador em grade com seleção individual e contadores. A eliminação já possui estado de domínio, mas o mecanismo de seleção pertence à Fase 14. Persistência/checkpoints de população e validação final permanecem pendentes.
 
 ## Fase 14: avaliação, seleção e evolução
 
