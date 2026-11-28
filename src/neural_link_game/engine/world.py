@@ -1,5 +1,6 @@
 """Mundo 2D mínimo e ciclo de vida de entidades."""
 
+from copy import deepcopy
 from dataclasses import dataclass
 
 from neural_link_game.core.coordinates import Transform2D
@@ -9,10 +10,7 @@ from neural_link_game.engine.events import EventBus, WorldEvent
 
 @dataclass(frozen=True, slots=True)
 class EntitySnapshot:
-    entity_id: str
-    entity_type: str
-    transform: Transform2D
-    enabled: bool
+    entity: WorldEntity
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,12 +75,7 @@ class World:
         return WorldSnapshot(
             tick=self._tick,
             entities=tuple(
-                EntitySnapshot(
-                    entity_id=entity.entity_id,
-                    entity_type=entity.entity_type,
-                    transform=entity.transform,
-                    enabled=entity.enabled,
-                )
+                EntitySnapshot(entity=deepcopy(entity))
                 for entity in self._entities.values()
             ),
             event_sequence=self.events.sequence,
@@ -91,14 +84,10 @@ class World:
     def restore(self, snapshot: WorldSnapshot) -> None:
         restored: dict[str, WorldEntity] = {}
         for item in snapshot.entities:
-            if item.entity_id in restored:
-                raise ValueError(f"ID duplicado no snapshot: {item.entity_id}")
-            restored[item.entity_id] = WorldEntity(
-                entity_id=item.entity_id,
-                entity_type=item.entity_type,
-                transform=item.transform,
-                enabled=item.enabled,
-            )
+            entity = deepcopy(item.entity)
+            if entity.entity_id in restored:
+                raise ValueError(f"ID duplicado no snapshot: {entity.entity_id}")
+            restored[entity.entity_id] = entity
         self._entities = restored
         self._tick = snapshot.tick
         self.events.clear_pending()
