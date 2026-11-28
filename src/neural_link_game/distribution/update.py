@@ -75,8 +75,8 @@ class ProjectUpdatePlanner:
         project_schema = None
         if not root.exists():
             issues.append(UpdateIssue("error", "project.missing", "Pasta do projeto não existe."))
-        elif metadata_path.is_symlink():
-            issues.append(UpdateIssue("error", "project.metadata_symlink", "Metadados são link simbólico."))
+        elif any(parent.is_symlink() for parent in (metadata_path, *metadata_path.parents)):
+            issues.append(UpdateIssue("error", "project.metadata_symlink", "Caminho dos metadados contém link simbólico."))
         elif metadata_path.exists():
             try:
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
