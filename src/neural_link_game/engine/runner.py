@@ -69,6 +69,7 @@ class SimulationRunner:
         self.state = RunnerState.READY
 
     def _fixed_update(self, delta_seconds: float) -> None:
+        self.world.begin_step()
         if self._update is not None:
             self._update(self.world, delta_seconds)
-        self.world.step()
+        self.world.finish_step()
