@@ -226,7 +226,16 @@ class OpenDoorAction:
             return
         state = door.components.try_get(DoorState)
         if state is not None:
+            was_open = state.is_open
             state.is_open = self.is_open
+            if self.is_open and not was_open:
+                world.emit_event(
+                    "door.opened",
+                    {
+                        "entity_id": door.entity_id,
+                        "actor_entity_id": entity.entity_id,
+                    },
+                )
 
 
 @dataclass(frozen=True, slots=True)
