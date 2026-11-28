@@ -145,6 +145,11 @@ def builtin_elements() -> tuple[ElementDefinition, ...]:
         ElementDefinition("platform", "Plataforma", "terrain", "rect", "#647d83", (
             number("width", 2.0, 0.01), number("height", 0.5, 0.01),
         ), True),
+        ElementDefinition("crate", "Caixa interativa", "interactions", "rect", "#9a7656", (
+            number("width", 0.8, 0.05), number("height", 0.8, 0.05),
+            PropertySpec("auto_pickup", "boolean", default=False),
+            number("maximum_impulse", 5.0, 0.0),
+        ), True),
         ElementDefinition("enemy", "Inimigo", "entities", "circle", "#b84c54", (
             number("radius", 0.4, 0.01),
             PropertySpec("behavior", "string", default="patrol", choices=("patrol", "pursue", "guard")),
