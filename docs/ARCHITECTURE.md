@@ -133,3 +133,8 @@ Sensores vivem no domínio e implementam um contrato de saída fixa. `SensorSuit
 ## 19. Estado e aprendizado individual
 
 O episódio integra percepção, inferência neural, ação, eventos e consequências. `ScoreTracker` separa score de métricas; colisões não implicam erro semântico. `ExperienceBuffer` registra transições. Snapshots inicial/final e repositório versionado permitem inspecionar e restaurar o estado individual. Ver `docs/INDIVIDUAL_LEARNING.md`.
+
+
+## Visualização de episódio neural
+
+`NeuralEpisodeViewer` usa a janela e renderer 2D existentes para executar um cérebro conectado em tempo real. Inclui pausa/continuação, passo único, reinício e overlay com score e métricas. A visualização não altera a lógica do episódio.
