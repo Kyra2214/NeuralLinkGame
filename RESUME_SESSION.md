@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** `main`  
-**Último checkpoint publicado:** `76e78718f6462dda75047ce8c573e533350e9318`
+**Último checkpoint publicado:** HEAD da branch `main`; este arquivo é atualizado no próprio commit de retomada.
 
 ## Estado real
 
