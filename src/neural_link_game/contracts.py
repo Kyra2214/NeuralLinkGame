@@ -23,6 +23,18 @@ class Component(Protocol):
 
 
 @runtime_checkable
+class IndividualPort(Protocol):
+    """Interface pública do indivíduo para o motor e o cérebro."""
+
+    @property
+    def entity_id(self) -> EntityId: ...
+
+    def observe(self) -> tuple[float, ...]: ...
+
+    def apply_action(self, action: tuple[float, ...], delta_seconds: float) -> None: ...
+
+
+@runtime_checkable
 class ObservationSource(Protocol):
     """Origem de observações permitidas para um indivíduo."""
 
