@@ -549,10 +549,10 @@ Comprovar que a arquitetura modular permite trocar o corpo sem reconstruir os si
 ### Objetivo
 Preparar o laboratório para experimentos longos e projetos de fases maiores.
 
-- [ ] Medir gargalos de simulação e renderização.
-- [ ] Otimizar atualização de entidades e colisões.
-- [ ] Otimizar execução em lote.
-- [ ] Implementar limites de memória e processamento.
+- [~] Expor contadores da broad phase física (pares possíveis versus candidatos) para instrumentar gargalos de colisão; benchmark comparativo permanece pendente.
+- [~] Otimizar colisões com sweep-and-prune por AABB antes da narrow phase.
+- [~] Adicionar orçamento configurável de passos de população, tempo de parede e workers; benchmark de execução em lote permanece pendente.
+- [~] Implementar limites operacionais de tempo, passos e paralelismo; limite rígido de memória permanece pendente.
 - [ ] Implementar salvamento automático de checkpoints.
 - [ ] Recuperar simulação após encerramento inesperado.
 - [~] Implementar scanner somente leitura para integridade sintática de JSON de fases, gerações, conhecimento e experimentos.
@@ -564,7 +564,7 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 - [ ] Criar logs para falhas e experimentos interrompidos.
 - [ ] Documentar requisitos mínimos de hardware.
 
-**Estado:** scanner somente leitura para JSON, validação semântica de fases, verificação estrutural SQLite e backup ZIP com manifesto/checksums e restauração sem sobrescrita por padrão foram implementados. Testes escritos, ainda não executados. Recuperação automática, logs, migração, validação semântica e cobertura de SQLite/binários continuam pendentes.
+**Estado:** scanner somente leitura para JSON, validação semântica de fases, verificação estrutural SQLite, backup ZIP com manifesto/checksums e restauração sem sobrescrita por padrão foram implementados. O diário de execução marca fronteiras de geração e permite retomar do checkpoint anterior após interrupção. A física usa sweep-and-prune por AABB e a execução aceita limites de passos/tempo/workers; benchmarks e limite de memória continuam pendentes. Testes escritos, ainda não executados. Recuperação automática, logs, migração, validação semântica e cobertura de SQLite/binários continuam pendentes.
 
 **Entrega:** sistema estável para execuções longas, com recuperação e preservação dos dados.
 

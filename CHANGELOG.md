@@ -4,6 +4,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 21: broad phase sweep-and-prune por AABB reduz pares enviados à resolução geométrica e expõe contadores de candidatos/pares possíveis.
+- Fase 21: ExecutionBudget limita passos de população, tempo de parede e workers; gerações incompletas não são avaliadas nem reproduzidas.
+
 - Fase 21: scanner ampliado para decodificar e validar fases semanticamente e verificar SQLite em modo somente leitura com integrity_check e foreign_key_check.
 
 - Fase 21: adicionado JsonIntegrityScanner para inspeção somente leitura de JSON em fases, gerações, conhecimento e experimentos.

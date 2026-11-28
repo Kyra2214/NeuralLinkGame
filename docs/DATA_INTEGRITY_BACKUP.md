@@ -43,3 +43,12 @@ EvolutionCoordinator aceita RunRecoveryJournal opcional. Com um repositório de 
 Na retomada, configure o mesmo diário no coordenador e chame restore_interrupted_run(phase). A restauração utiliza a verificação SHA-256 do FileGenerationCheckpointRepository e exige a mesma fase e revisão. A retomada recomeça da fronteira da geração, não do tick exato de cada indivíduo. Isso evita fingir que existe checkpoint intraepisódio quando ele ainda não foi implementado.
 
 O diário registra falhas e exceções da execução do lote. Falhas posteriores ao lote deixam a execução marcada como running, permitindo a mesma retomada conservadora a partir da fronteira íntegra.
+
+
+## Orçamento e recuperação de execução
+
+ExecutionBudget permite limitar passos de população, tempo de parede e quantidade de workers. Ao atingir o limite antes de todos os episódios terminarem, o coordenador interrompe a geração com TimeoutError e não avalia nem reproduz uma população parcial. Com RunRecoveryJournal configurado, a falha fica registrada e a geração pode ser reiniciada a partir do checkpoint de fronteira.
+
+## Broad phase de colisões
+
+PhysicsSystem calcula AABBs dos círculos e retângulos e usa sweep-and-prune no eixo X, filtrando sobreposição no eixo Y. Somente pares candidatos seguem para os resolvedores geométricos já existentes. last_candidate_pairs e last_possible_pairs ficam disponíveis para instrumentação. A correção geométrica permanece na narrow phase; medições de desempenho e comparação com o algoritmo anterior ficam reservadas à validação final.
