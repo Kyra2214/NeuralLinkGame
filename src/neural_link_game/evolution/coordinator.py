@@ -68,6 +68,7 @@ class EvolutionCoordinator:
         if self.collective_memory is not None:
             for member in population.members:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
+                member.episode.collective_memory = self.collective_memory
         execution_summary = PopulationRunner(population).run_batch(parallel=parallel)
         if self.episode_memory is not None:
             for member in population.members:
