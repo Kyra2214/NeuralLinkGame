@@ -48,9 +48,12 @@ class PortableBundleManager:
         phase_ids: tuple[str, ...] | None = None,
         experiment_ids: tuple[str, ...] | None = None,
         include_project_data: bool = True,
+        extra_files: tuple[tuple[str, str | Path], ...] = (),
     ) -> Path:
         if not isinstance(include_project_data, bool):
             raise TypeError("include_project_data deve ser booleano.")
+        if not isinstance(extra_files, tuple):
+            raise TypeError("extra_files deve ser uma tupla de pares (caminho_no_pacote, origem).")
         root = Path(project_root).expanduser().resolve()
         selected: list[tuple[str, Path]] = []
 
@@ -112,8 +115,26 @@ class PortableBundleManager:
                     relative = source.relative_to(root).as_posix()
                     self._add_source(selected, relative, source)
 
+        for item in extra_files:
+            if not isinstance(item, tuple) or len(item) != 2:
+                raise TypeError("Cada arquivo extra deve ser um par (caminho_no_pacote, origem).")
+            archive_name, source_value = item
+            safe_name = self._safe_archive_path(archive_name)
+            parts = PurePosixPath(safe_name).parts
+            if len(parts) < 3 or parts[:2] != ("knowledge", "external"):
+                raise PortableBundleError(
+                    "Arquivos externos devem ser mapeados para knowledge/external/<nome>."
+                )
+            raw_source = Path(source_value).expanduser()
+            if raw_source.is_symlink() or any(parent.is_symlink() for parent in raw_source.parents):
+                raise PortableBundleError(f"Links simbólicos não são permitidos no arquivo externo: {raw_source}")
+            self._add_source(selected, safe_name, raw_source)
+
+        archive_names = [name for name, _ in selected]
+        if len(archive_names) != len(set(archive_names)):
+            raise PortableBundleError("Dois arquivos tentam ocupar o mesmo caminho no pacote.")
         if not selected:
-            raise PortableBundleError("Nenhuma fase ou experimento foi selecionado para exportação.")
+            raise PortableBundleError("Nenhuma fase, experimento ou arquivo externo foi selecionado para exportação.")
 
         if len(selected) > _MAX_ENTRIES:
             raise PortableBundleError("Quantidade de arquivos excede o limite do pacote.")
