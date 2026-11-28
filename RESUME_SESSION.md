@@ -51,3 +51,12 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - Documentação: FOUNDATION_SPEC.md, ARCHITECTURE.md, DEPENDENCIES.md, ADR-001.
 - Último checkpoint de código/documentação: 77308a3275cc8b02e9f7f0bed6a8abf5592ff2f4.
 - Próximo módulo executável: Fase 2, Game Engine 2D mínimo. Não executar testes/compilações antes da fase final.
+
+## Fase 2 em andamento
+
+- Implementação-base: World, WorldEntity, EventBus, WorldSnapshot, SimulationClock, SimulationRunner, run_headless e EpisodeRecorder.
+- Apresentação: Camera2D, Grid2D e TkGameWindow (Tkinter carregado sob demanda).
+- A integração completa entre renderer e world ainda não está concluída.
+- Nenhum teste, build ou compilação foi executado, conforme a regra de execução. Validação reservada para a etapa final.
+- Último checkpoint de engine: 909d6fe35c19b9d83457d407600ca925f835ac8d.
+- Próximo submódulo: integração de renderização básica com o mundo e documentação operacional da engine, sem executar testes.
