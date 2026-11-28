@@ -6,49 +6,56 @@
 ## Estado real
 
 - Repositório: `Kyra2214/NeuralLinkGame`.
-- Último checkpoint publicado desta sequência: `05a4b43efe9cd5ae7987bb553bfa2943573f4eab`.
-- Roadmap oficial: `docs/ROADMAP.md`, 24 fases numeradas de 0 a 23.
-- Fase atual: **12, indivíduo neural e aprendizado individual**; próxima fase planejada: 13, população e execução paralela.
-- Percentual global confiável: não calculado. [~] significa implementação escrita com integração/validação pendente.
-- Testes, builds e validações automatizadas reservados para a etapa final. Nenhum foi executado nesta sequência.
+- Último checkpoint publicado desta sequência: `a7ed78e389ec3b7006bf5c9434e321f110602f2f`.
+- Roadmap oficial: 24 fases, `docs/ROADMAP.md`.
+- Fases em implementação-base: 10, 11, 12 e 13; fases anteriores também têm itens [~] aguardando integração/validação final.
+- Fase atual: **13, população e execução paralela**.
+- Próxima fase: 14, avaliação, seleção e evolução.
+- Percentual global confiável: não calculado. [~] significa código escrito, integração/validação pendente.
+- Testes, builds e validações automatizadas reservados para o final. Nenhum foi executado.
 
-## Implementado
+## Fase 10/11
 
-- SensorSuite padrão do círculo com 26 valores.
+- SensorSuite padrão do círculo: 26 valores.
 - MLP feedforward autoral, camadas 16/12, duas saídas, inicialização Xavier, serialização, inspeção e repositório de cérebros.
-- ScoreTracker com política +2 descoberta nova, 0 conhecida, -1 erro semântico explícito, -1 morte.
-- Métricas separadas: passos, tempo, distância, colisões, erros explícitos, mortes e conclusão.
-- Colisões não geram penalidade de erro de caminho automaticamente.
-- ExperienceBuffer registra observação, ação, recompensa incremental, próxima observação e terminal.
-- EpisodeRunner executa cérebro conectado, registra observações/ações/eventos e snapshots inicial/final.
-- Hooks `report_discovery` e `report_wrong_path` para produtores semânticos. A validação/deduplicação de descobertas ainda depende da memória coletiva.
-- Snapshots usam `IndividualSnapshot` / `FileIndividualRepository`; parâmetros neurais são armazenados separadamente por `FileBrainRepository`.
-- EpisodeComparison compara score, conclusão, passos e distância.
-- NeuralEpisodeViewer mostra execução em tempo real, pausa, passo único, reinício e métricas.
-- CLI: `python -m neural_link_game.rendering.neural_episode_cli --phase-id ID --brain-id ID`.
+- Integração inicial cérebro-indivíduo-episódio.
 
-## Pendências da Fase 12
+## Fase 12
 
-- Implementar detecção, deduplicação e validação contextual de descobertas (integração com Fase 15).
-- Integrar comparação de resultados à interface do laboratório.
-- Validar reprodução determinística, persistência, UI e ciclo completo na bateria final.
-- Não executar testes/build durante implementação.
+- ScoreTracker: +2 descoberta nova, 0 conhecida, -1 erro semântico explícito, -1 morte.
+- Colisões são métricas separadas e não geram automaticamente erro de caminho.
+- ExperienceBuffer guarda observação, ação, recompensa incremental, próxima observação e terminal.
+- EpisodeRunner conecta cérebro e ações, registra estados inicial/final e oferece hooks para descoberta/erro.
+- Snapshots usam IndividualSnapshot/FileIndividualRepository; cérebro fica em FileBrainRepository.
+- EpisodeComparison compara duas execuções.
+- NeuralEpisodeViewer e CLI para visualizar um cérebro.
+- Pendências: sistema real de descoberta/deduplicação contextual (Fase 15), comparação integrada ao laboratório e validação final.
+
+## Fase 13
+
+- PopulationFactory cria dez indivíduos por padrão, cada um com cérebro e EpisodeRunner/World isolados.
+- Seeds da simulação são compartilhadas; seeds de cérebro são determinísticas e independentes.
+- PopulationRunner executa lockstep, lote headless ou threads opcionais com pool reutilizado.
+- PopulationMember registra identidade, brain_id, geração, progenitores, histórico e estado de eliminação.
+- PopulationViewer mostra painéis simultâneos, seleção por clique, status e métricas.
+- CLI: `python -m neural_link_game.rendering.population_cli --project-dir . --phase-id ID_DA_FASE --population-size 10 --seed 0`.
+- Pendências: persistência/checkpoints da população; mecanismo real de eliminação será definido na Fase 14; UI e threads aguardam validação final.
 
 ## Arquivos principais desta sequência
 
-- `src/neural_link_game/domain/scoring.py`
-- `src/neural_link_game/domain/experience.py`
+- `src/neural_link_game/evolution/population.py`
+- `src/neural_link_game/engine/population_runner.py`
+- `src/neural_link_game/rendering/population_viewer.py`
+- `src/neural_link_game/rendering/population_cli.py`
 - `src/neural_link_game/engine/episode.py`
-- `src/neural_link_game/engine/recording.py`
-- `src/neural_link_game/rendering/neural_episode_viewer.py`
-- `src/neural_link_game/rendering/neural_episode_cli.py`
-- `docs/INDIVIDUAL_LEARNING.md`
+- `src/neural_link_game/engine/phase_loader.py`
+- `docs/POPULATION.md`
 - `docs/ROADMAP.md`
 - `CHANGELOG.md`
 
 ## Próximo submódulo
 
-Avançar para a Fase 13: população configurável, população inicial de referência com dez indivíduos, cérebros independentes, condições comparáveis, execução em lote e isolamento de estado. Manter as pendências da Fase 12 registradas para integração com memória/laboratório e validação final.
+Fase 13: persistência/checkpoint da população e controles de recursos; depois avançar para Fase 14, começando por métricas de avaliação separadas e critérios de aptidão que não apaguem descobertas.
 
 ## Restrições
 
