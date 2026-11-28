@@ -62,7 +62,7 @@ O projeto já inclui `scripts/create_release_manifest.py`, que não compila o c�
 ```bash
 python -m venv .venv-release
 # Ative .venv-release no sistema operacional utilizado para o release.
-python -m pip install --upgrade pip build "setuptools>=68"
+python -m pip install --upgrade pip build wheel "setuptools>=68"
 python -m build --no-isolation
 python scripts/create_sbom.py --include-installed --include-platform
 python scripts/create_release_manifest.py
