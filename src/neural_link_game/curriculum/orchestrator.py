@@ -284,6 +284,12 @@ class CurriculumTrainingOrchestrator:
                 "phase_revision": next_phase.revision,
                 "curriculum_scheduler": self.scheduler.to_dict(),
                 "curriculum_difficulty": self.scheduler.current,
+                "curriculum_skill_ledger": self.skill_ledger.to_dict(),
+                "curriculum_retention_tracker": self.retention_tracker.to_dict(),
+                "curriculum_reintroduction": (
+                    self.reintroduction_scheduler.to_dict()
+                    if self.reintroduction_scheduler is not None else None
+                ),
             })
             phase_history.append({
                 "generation": next_generation,
