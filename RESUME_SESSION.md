@@ -95,3 +95,12 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - ADR-004 e docs/PHASE_FORMAT.md registram o formato inicial. Schema não contém ainda objetivos e regras avançadas.
 - Nenhum teste ou compilação executado; validação reservada para o final.
 - Próximo submódulo: interface gráfica do editor com grade, viewport, seleção e painel de propriedades.
+
+## Editor visual (Fase 5)
+
+- Interface Tkinter criada em editor/tk_editor.py, renderer em editor/renderer.py e comando `python -m neural_link_game.editor --project-dir .`.
+- Grade, zoom, pan, seleção de células e entidades, seleção múltipla, posicionamento, arrastar, rotação, snap/free, duplicar, copiar/colar, excluir, propriedades, camadas, undo/redo e persistência estão implementados em código.
+- Guia: docs/EDITOR.md. A paleta ainda usa tipos básicos; a biblioteca completa vem na Fase 6.
+- A interface não foi executada nem visualmente validada. Não executar testes/compilações antes da fase final.
+- Último checkpoint de UI: a640b1c3bb8291aef49cc298038c2e933bb74f94.
+- Próximo submódulo: integrar validação do editor com o modelo de fase e preparar a biblioteca de elementos (Fase 6).
