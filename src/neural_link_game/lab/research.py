@@ -10,6 +10,7 @@ from typing import Any
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.cooperation.team import TeamCommunicationBus
 from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.population import PopulationFactory
 from neural_link_game.evolution.topology import TopologyMutationConfig
@@ -41,10 +42,6 @@ class ResearchVariant:
             or self.cooperative_max_messages < 1
         ):
             raise ValueError("cooperative_max_messages inválido.")
-        if self.cooperative_message_payload_size and self.topology_mutation is None:
-            # Comunicação e topologia podem ser isoladas em variantes separadas;
-            # esta regra apenas impede configuração implícita, não exige topologia.
-            pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +179,22 @@ class ResearchMatrixRunner:
                     cooperative_message_payload_size=variant.cooperative_message_payload_size,
                     cooperative_max_messages=variant.cooperative_max_messages,
                 )
+                if protocol.hidden_layers != (16, 12):
+                    for index, member in enumerate(population.members):
+                        previous = member.brain.config
+                        brain = NeuralNetwork(
+                            NeuralNetworkConfig(
+                                input_size=previous.input_size,
+                                hidden_layers=protocol.hidden_layers,
+                                output_size=previous.output_size,
+                                hidden_activation=previous.hidden_activation,
+                                output_activation=previous.output_activation,
+                            ),
+                            seed=seed + index,
+                        )
+                        member.episode.attach_brain(
+                            brain, brain_id=member.brain_id, generation=member.generation
+                        )
                 coordinator = EvolutionCoordinator(
                     topology_mutation_config=variant.topology_mutation,
                     cooperative_bus=bus,
