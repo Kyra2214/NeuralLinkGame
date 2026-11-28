@@ -1,0 +1,70 @@
+"""Testes de integridade e backup. Executar somente na validação final."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from neural_link_game.persistence.backup import ProjectBackup
+from neural_link_game.persistence.integrity import JsonIntegrityScanner
+
+
+class ProjectIntegrityTests(unittest.TestCase):
+    def test_scanner_reports_corrupt_json_without_deleting_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "phases" / "broken.json"
+            target.parent.mkdir()
+            target.write_text("{broken", encoding="utf-8")
+            report = JsonIntegrityScanner(root).scan()
+            self.assertFalse(report.is_valid)
+            self.assertEqual(report.issues[0].code, "json.syntax")
+            self.assertTrue(target.exists())
+
+    def test_backup_manifest_checksums_and_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            root.mkdir()
+            original = root / "phases" / "phase-a.json"
+            original.parent.mkdir()
+            original.write_text(json.dumps({"phase_id": "phase-a"}), encoding="utf-8")
+            backup_file = Path(directory) / "project.nlgbak"
+            backup = ProjectBackup(root)
+            backup.create(backup_file)
+            manifest = backup.inspect(backup_file)
+            self.assertIn("phases/phase-a.json", manifest["files"])
+            original.unlink()
+            restored = backup.restore(backup_file)
+            self.assertEqual(len(restored), 1)
+            self.assertEqual(json.loads(original.read_text())["phase_id"], "phase-a")
+
+    def test_restore_never_overwrites_without_explicit_permission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            source = root / "phases" / "phase-a.json"
+            source.parent.mkdir(parents=True)
+            source.write_text('{"value":1}', encoding="utf-8")
+            backup_file = Path(directory) / "backup.nlgbak"
+            backup = ProjectBackup(root)
+            backup.create(backup_file)
+            source.write_text('{"value":2}', encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                backup.restore(backup_file)
+            self.assertEqual(json.loads(source.read_text())["value"], 2)
+
+    def test_backup_detects_tampered_archive_payload(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            source = root / "knowledge" / "facts.json"
+            source.parent.mkdir(parents=True)
+            source.write_text('{"fact":"kept"}', encoding="utf-8")
+            backup_file = Path(directory) / "backup.nlgbak"
+            ProjectBackup(root).create(backup_file)
+            with zipfile.ZipFile(backup_file, "a") as archive:
+                archive.writestr("knowledge/facts.json", '{"fact":"tampered"}')
+            with self.assertRaises(ValueError):
+                ProjectBackup(root).inspect(backup_file)
+
+
+if __name__ == "__main__":
+    unittest.main()

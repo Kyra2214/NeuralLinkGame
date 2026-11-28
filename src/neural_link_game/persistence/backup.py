@@ -1,0 +1,155 @@
+"""Backup portátil e restauração segura de dados do NeuralLinkGame."""
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import tempfile
+import zipfile
+
+
+_BACKUP_KIND = "neural_link_game_backup"
+_BACKUP_SCHEMA = 1
+_DEFAULT_DIRECTORIES = ("phases", "generations", "knowledge", "experiments")
+
+
+class ProjectBackup:
+    def __init__(self, project_root: str | Path) -> None:
+        self.root = Path(project_root).expanduser().resolve()
+
+    def create(
+        self,
+        destination: str | Path,
+        *,
+        directories: tuple[str, ...] = _DEFAULT_DIRECTORIES,
+    ) -> Path:
+        output = Path(destination).expanduser().resolve()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        entries: dict[str, dict[str, object]] = {}
+        files: list[tuple[str, Path]] = []
+        for directory in directories:
+            base = self._safe_source(directory)
+            if not base.exists():
+                continue
+            for source in sorted(base.rglob("*")):
+                if source.is_symlink():
+                    raise ValueError(f"Backup não aceita links simbólicos: {source}")
+                if source.is_file():
+                    relative = source.relative_to(self.root).as_posix()
+                    files.append((relative, source))
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=output.parent, prefix=f".{output.name}.", suffix=".tmp", delete=False
+            ) as handle:
+                temporary = Path(handle.name)
+            with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                for relative, source in files:
+                    data = source.read_bytes()
+                    archive.writestr(relative, data)
+                    entries[relative] = {
+                        "size": len(data),
+                        "sha256": hashlib.sha256(data).hexdigest(),
+                    }
+                manifest = {
+                    "kind": _BACKUP_KIND,
+                    "schema_version": _BACKUP_SCHEMA,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "files": entries,
+                }
+                archive.writestr(
+                    "BACKUP_MANIFEST.json",
+                    json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2),
+                )
+            with temporary.open("rb") as handle:
+                os.fsync(handle.fileno())
+            os.replace(temporary, output)
+        except Exception:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+            raise
+        return output
+
+    def inspect(self, backup_path: str | Path) -> dict:
+        source = Path(backup_path).expanduser().resolve()
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                names = archive.namelist()
+                if len(names) != len(set(names)):
+                    raise ValueError("Backup contém caminhos duplicados.")
+                if "BACKUP_MANIFEST.json" not in names:
+                    raise ValueError("Manifesto de backup ausente.")
+                manifest = json.loads(archive.read("BACKUP_MANIFEST.json"))
+                if manifest.get("kind") != _BACKUP_KIND or manifest.get("schema_version") != _BACKUP_SCHEMA:
+                    raise ValueError("Formato de backup incompatível.")
+                expected = manifest.get("files")
+                if not isinstance(expected, dict):
+                    raise ValueError("Manifesto de backup inválido.")
+                if set(names) != set(expected) | {"BACKUP_MANIFEST.json"}:
+                    raise ValueError("Conteúdo do arquivo não corresponde ao manifesto.")
+                for relative, metadata in expected.items():
+                    self._validate_archive_path(relative)
+                    data = archive.read(relative)
+                    if len(data) != metadata.get("size"):
+                        raise ValueError(f"Tamanho divergente: {relative}")
+                    if hashlib.sha256(data).hexdigest() != metadata.get("sha256"):
+                        raise ValueError(f"SHA-256 divergente: {relative}")
+                return manifest
+        except (OSError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
+            raise ValueError(f"Não foi possível verificar o backup: {exc}") from exc
+
+    def restore(
+        self,
+        backup_path: str | Path,
+        *,
+        overwrite: bool = False,
+    ) -> tuple[Path, ...]:
+        manifest = self.inspect(backup_path)
+        source = Path(backup_path).expanduser().resolve()
+        restored: list[Path] = []
+        with zipfile.ZipFile(source, "r") as archive:
+            staged: list[tuple[Path, Path]] = []
+            staging_root = self.root / ".restore-staging"
+            staging_root.mkdir(parents=True, exist_ok=True)
+            try:
+                for relative in manifest["files"]:
+                    target = self._safe_target(relative)
+                    if target.exists() and not overwrite:
+                        raise FileExistsError(f"Restauração não sobrescreve arquivo existente: {relative}")
+                    staged_path = staging_root / relative
+                    staged_path.parent.mkdir(parents=True, exist_ok=True)
+                    staged_path.write_bytes(archive.read(relative))
+                    staged.append((staged_path, target))
+                for staged_path, target in staged:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(staged_path, target)
+                    restored.append(target)
+            finally:
+                import shutil
+                shutil.rmtree(staging_root, ignore_errors=True)
+        return tuple(restored)
+
+    def _safe_source(self, relative: str) -> Path:
+        path = (self.root / relative).resolve()
+        try:
+            path.relative_to(self.root)
+        except ValueError as exc:
+            raise ValueError("Origem do backup fora do projeto.") from exc
+        return path
+
+    def _safe_target(self, relative: str) -> Path:
+        self._validate_archive_path(relative)
+        path = (self.root / relative).resolve()
+        try:
+            path.relative_to(self.root)
+        except ValueError as exc:
+            raise ValueError("Destino de restauração fora do projeto.") from exc
+        return path
+
+    @staticmethod
+    def _validate_archive_path(relative: str) -> None:
+        path = PurePosixPath(relative)
+        if path.is_absolute() or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+            raise ValueError(f"Caminho inseguro no backup: {relative}")
+        if path.parts[0] not in _DEFAULT_DIRECTORIES:
+            raise ValueError(f"Área não permitida no backup: {relative}")
