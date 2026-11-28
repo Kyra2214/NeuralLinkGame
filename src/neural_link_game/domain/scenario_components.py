@@ -77,3 +77,15 @@ class RuleSetComponent:
 
     def on_detach(self) -> None:
         self.entity_id = None
+
+
+@dataclass(slots=True)
+class ObjectiveComponent:
+    objectives: list[EntityObjective] = field(default_factory=list)
+    entity_id: EntityId | None = field(default=None, init=False)
+
+    def on_attach(self, entity_id: EntityId) -> None:
+        self.entity_id = entity_id
+
+    def on_detach(self) -> None:
+        self.entity_id = None
