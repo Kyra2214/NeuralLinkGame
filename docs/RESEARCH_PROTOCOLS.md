@@ -1,0 +1,50 @@
+# Protocolos de pesquisa controlada (Fase 22)
+
+`neural_link_game.lab.research` fornece uma matriz explícita de variantes para comparar experimentos sem alterar o modo padrão do laboratório.
+
+## Controles mantidos equivalentes
+
+- mesma fase e revisão;
+- mesmos seeds em todas as variantes;
+- mesmo tamanho de população;
+- mesma quantidade de gerações;
+- mesma configuração inicial de camadas ocultas;
+- execução sequencial determinística (a matriz rejeita `parallel=True`).
+
+Cada variante pode ativar mutação topológica e/ou comunicação neural cooperativa. O resultado contém métricas por geração, taxa de sucesso final, score médio/melhor, diversidade, assinaturas topológicas, diferenças contra baseline e indicação explícita de resultado negativo. Limitações declaradas acompanham cada registro.
+
+## Exemplo
+
+```python
+from neural_link_game.lab.research import (
+    ResearchMatrixRunner, ResearchProtocol, ResearchVariant,
+)
+from neural_link_game.evolution.topology import TopologyMutationConfig
+
+protocol = ResearchProtocol(
+    protocol_id="topology-vs-baseline-v1",
+    seeds=(11, 22, 33),
+    population_size=20,
+    generation_count=30,
+    baseline_variant_id="baseline",
+    variants=(
+        ResearchVariant("baseline", "MLP fixa"),
+        ResearchVariant(
+            "topology", "Mutação topológica",
+            topology_mutation=TopologyMutationConfig(),
+            limitations=("distância genética entre topologias é heurística",),
+        ),
+    ),
+)
+result = ResearchMatrixRunner().run(phase, protocol)
+result.write_json("experiments/research/topology-vs-baseline-v1.json")
+```
+
+A execução acima é apenas um exemplo de uso. Nenhum protocolo foi executado durante a implementação. O arquivo de saída não sobrescreve resultados existentes.
+
+## Limitações
+
+- As variantes ainda não cobrem especialização, observação parcial ou aprendizado contínuo.
+- Resultados estatísticos exigem mais seeds, intervalos de confiança e análise de variância, ainda não implementados.
+- A matriz não afirma causalidade apenas por usar seeds iguais; diferenças estruturais e estocásticas devem ser registradas.
+- Benchmarks e testes permanecem reservados à validação final.

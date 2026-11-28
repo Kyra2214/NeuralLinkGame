@@ -583,8 +583,8 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 - [ ] Avaliar memória de longo prazo.
 - [ ] Avaliar aprendizado contínuo.
 - [ ] Avaliar transferência entre famílias de desafios.
-- [ ] Comparar variantes por experimentos controlados.
-- [ ] Registrar resultados negativos e limitações.
+- [~] Criar ResearchMatrixRunner para comparar variantes com mesmos seeds, fase, população, gerações e execução sequencial; resultados só existem quando o usuário executar explicitamente o protocolo.
+- [~] Registrar resultados negativos, taxas de sucesso, scores, diversidade, assinaturas topológicas e limitações em JSON versionado; nenhum experimento foi executado.
 
 **Estado:** submódulo inicial de cooperação implementado em cooperation/team.py e cooperation/codec.py. A pesquisa de topologia agora inclui EvolvableTopologyMutator opcional no PopulationBreeder, com mutações determinísticas de neurônios/conexões e métricas/checkpoints capazes de carregar topologias heterogêneas. Bus limitado/thread-safe, quadro de objetivos com leases, papéis declarativos e codec neural estão integrados opcionalmente ao ciclo evolutivo. PopulationFactory amplia a interface neural, PopulationBreeder preserva dimensões e PopulationRunner faz lockstep de duas fases para evitar vazamento de mensagens no mesmo tick. O modo não cooperativo permanece inalterado. O quadro de objetivos e papéis ainda não estão ligados ao ObjectiveSystem nem produzem especialização treinada. Nenhum teste/experimento foi executado.
 
