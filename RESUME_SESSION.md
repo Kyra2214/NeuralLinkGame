@@ -145,9 +145,16 @@ Pendências Fase 15:
 - `250ea41`, `8541b49`, `0541787`: evidências obrigatórias para validação e exportação completa da memória episódica.
 - `b2ca033`, `30e179d`: verificações de topologia e integridade do ranking.
 
+## Estado atualizado após os últimos checkpoints
+
+- Fase 15 recebeu produtores semânticos adicionais: `item.collected`, `door.opened` e `entity.activated`, todos vinculados ao agente e com evidências pré-ação. Eventos de porta/ativação são emitidos apenas quando o estado realmente muda. Fase 15 permanece com integração/validação final pendente.
+- Fase 16 iniciada: `src/neural_link_game/curriculum/variants.py` e `curriculum/__init__.py` implementam variações determinísticas de posição da chegada e geometria de elementos por dificuldade, preservando IDs lógicos e metadados de origem.
+- `docs/CURRICULUM.md` documenta a API e limitações. Caminhos alternativos, geração de mapas inéditos, split treino/avaliação, progressão, retenção e transferência ainda não foram implementados.
+- Últimos commits desta sequência: `6cea462`, `484e2e9`, `b095a1d`, `8ca5617`, `abbd575`, `a5a73ae`, `c5dae04`, `62c402a`, `43b1fdd`, `b69b14b`, `f139e9c`, `d77e614`, `e0077bc`, `5171d58`, `8f9dd83`, `bc9bc4b` e os commits de documentação subsequentes.
+
 ## Próximo submódulo obrigatório
 
-Continuar na Fase 15: definir uma integração segura entre conhecimento validado e decisão do agente, sem alterar silenciosamente a dimensão/semântica das entradas neurais. Expandir produtores semânticos para eventos/regras do mundo além da conclusão de fase. Não iniciar Fase 16 antes de concluir os requisitos executáveis da Fase 15.
+Continuar na Fase 16: implementar caminhos alternativos e variações topológicas de percurso sobre a representação de fases existente; depois conjuntos separados de treino/avaliação e progressão de dificuldade. Não executar testes/builds até concluir todo o roadmap.
 
 ## Restrições permanentes
 
