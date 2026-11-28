@@ -1,9 +1,8 @@
 """Progressão gradual e reproduzível de dificuldade do curriculum."""
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
-from typing import Iterable
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +39,7 @@ class DifficultyScheduler:
     adjustment: float = 0.1
     minimum: float = 0.0
     maximum: float = 1.0
+    _outcomes: deque[bool] = field(init=False, repr=False, default_factory=deque)
 
     def __post_init__(self) -> None:
         self._validate_config()
