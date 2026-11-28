@@ -95,6 +95,9 @@ class EpisodeRunner:
             code_version="0.1.0",
             episode_id=self.episode_id,
         )
+        self.recorder.set_metadata("individual_id", individual_id)
+        self.recorder.set_metadata("fixed_delta_seconds", self.config.fixed_delta_seconds)
+        self.recorder.set_metadata("max_steps_per_episode", self.config.max_steps_per_episode)
         self.recorder.attach(self.world.events)
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
@@ -513,6 +516,17 @@ class EpisodeRunner:
         self.agent.attach_brain(brain)
         self.brain_id = brain_id
         self.generation = generation
+        self.recorder.set_metadata("brain_id", brain_id)
+        self.recorder.set_metadata("generation", generation)
+        config = getattr(brain, "config", None)
+        if config is not None:
+            self.recorder.set_metadata("network_config", {
+                "input_size": config.input_size,
+                "hidden_layers": list(config.hidden_layers),
+                "output_size": config.output_size,
+                "hidden_activation": config.hidden_activation,
+                "output_activation": config.output_activation,
+            })
         if self.world.tick == 0 and not self.experience.steps:
             self.initial_state = IndividualSnapshot.capture(
                 self.agent,
