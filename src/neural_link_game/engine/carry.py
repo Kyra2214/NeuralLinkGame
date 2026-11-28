@@ -1,6 +1,6 @@
 """Interações de carregar, soltar e empurrar objetos do cenário."""
 
-from math import hypot
+from math import hypot, isfinite
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.interactions import Carryable, CarrySlot, Pushable
@@ -114,8 +114,13 @@ class CarrySystem:
         body = item.components.try_get(PhysicsBody)
         if pushable is None or body is None or body.is_static:
             return False
-        if isinstance(impulse, bool) or not isinstance(impulse, (int, float)) or impulse < 0:
-            raise ValueError("impulse deve ser não negativo.")
+        if (
+            isinstance(impulse, bool)
+            or not isinstance(impulse, (int, float))
+            or not isfinite(impulse)
+            or impulse < 0
+        ):
+            raise ValueError("impulse deve ser finito e não negativo.")
         offset = item.transform.position - agent.transform.position
         distance = hypot(offset.x, offset.y)
         if distance <= 1e-9 or distance > self.PUSH_DISTANCE:
