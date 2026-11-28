@@ -497,30 +497,32 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
-## Fase 19: laboratório de experimentos e observabilidade
+## Fase 19: laboratório, métricas e observabilidade
 
 ### Objetivo
-Permitir entender por que a população melhora, falha ou estagna.
+Tornar o aprendizado compreensível, comparável, reproduzível e auditável.
 
-- [ ] Criar painel geral de experimentos.
-- [ ] Exibir geração atual e população.
-- [ ] Exibir pontuação e métricas individuais.
-- [ ] Exibir taxa de conclusão por geração.
-- [ ] Exibir tempo e número de ações.
-- [ ] Exibir erros, colisões e mortes.
-- [ ] Exibir descobertas novas e reutilizadas.
-- [ ] Visualizar trajetórias dos indivíduos.
-- [ ] Visualizar sensores e observações.
-- [ ] Inspecionar entradas, saídas e ativações neurais.
-- [ ] Inspecionar pesos e mudanças entre gerações.
-- [ ] Inspecionar memória coletiva e origem das descobertas.
-- [ ] Comparar experimentos com configurações diferentes.
-- [ ] Criar gráficos históricos.
-- [ ] Exportar relatórios e dados brutos.
-- [ ] Reproduzir episódio por semente e versão de fase.
-- [ ] Registrar parâmetros, versão do código e versão do conhecimento de cada experimento.
+- [~] Criar painel geral de experimentos.
+- [~] Mostrar geração e população atual.
+- [~] Mostrar score e métricas por indivíduo.
+- [~] Mostrar taxa de conclusão.
+- [~] Mostrar tempo e quantidade de ações.
+- [~] Mostrar erros, colisões e mortes.
+- [~] Mostrar descobertas novas e reutilizadas.
+- [~] Mostrar trajetórias percorridas.
+- [~] Mostrar sensores e observações.
+- [~] Mostrar entradas, saídas e ativações neurais.
+- [~] Mostrar pesos e mudanças entre gerações.
+- [~] Mostrar memória coletiva e origem das descobertas.
+- [~] Permitir comparar experimentos com configurações diferentes.
+- [~] Criar gráficos históricos de evolução.
+- [~] Permitir exportar relatórios e dados brutos.
+- [~] Permitir reproduzir episódios por seed e revisão exata da fase.
+- [~] Registrar parâmetros, versão do código e versão do conhecimento.
 
-**Entrega:** laboratório rastreável e reproduzível.
+**Estado:** criado o pacote `lab` com repositório de experimentos, metadata reprodutível, gravação por geração, métricas individuais, trajetórias, registros brutos, traces neurais por tick, snapshots de pesos, deltas entre descendentes/progenitores, snapshots da memória coletiva, comparação, séries históricas, exportação JSON/CSV e replay por ações/seed/fingerprint da fase. Há painel Tk com gráfico histórico, inspeção individual, descobertas, comparação e replay. Os módulos estão escritos e integrados ao coordenador, mas não foram executados; todos os itens seguem parciais até a validação final.
+
+**Entrega:** laboratório que explica o comportamento e a evolução da rede neural.
 
 ## Fase 20: novos corpos, sensores e capacidades
 
