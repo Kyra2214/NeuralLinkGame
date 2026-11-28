@@ -1,5 +1,6 @@
 """Engine 2D e execução lógica do mundo."""
 
+from neural_link_game.engine.application import WorldApplication
 from neural_link_game.engine.entity import WorldEntity
 from neural_link_game.engine.events import EventBus, WorldEvent
 from neural_link_game.engine.recording import EpisodeRecorder
@@ -12,6 +13,7 @@ __all__ = [
     "RunnerState",
     "SimulationRunner",
     "World",
+    "WorldApplication",
     "WorldEntity",
     "WorldEvent",
     "WorldSnapshot",
