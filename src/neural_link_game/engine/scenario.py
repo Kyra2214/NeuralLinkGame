@@ -6,8 +6,7 @@ from math import atan2, cos, hypot, radians, sin
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.interactions import (
-    CarrySlot, Carryable, DoorState, Health, Inventory, PatrolPath, Pushable,
-    TeleporterLink, TrapState,
+    DoorState, Health, Inventory, TeleporterLink, TrapState,
 )
 from neural_link_game.domain.zones import CircularZone
 from neural_link_game.domain.physics_body import PhysicsBody
