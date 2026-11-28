@@ -1,5 +1,6 @@
 """Composição da janela, runner e renderer para a execução visual mínima."""
 
+from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.runner import SimulationRunner, WorldUpdate
 from neural_link_game.engine.world import World
 from neural_link_game.rendering.camera import Camera2D
@@ -18,13 +19,16 @@ class WorldApplication:
         height: int = 640,
         fixed_delta_seconds: float = 1.0 / 60.0,
         update: WorldUpdate | None = None,
+        physics: PhysicsSystem | None = None,
         grid: Grid2D | None = None,
     ) -> None:
         self.world = world
+        self._user_update = update
+        self._physics = physics
         self.runner = SimulationRunner(
             world,
             fixed_delta_seconds,
-            update=update,
+            update=self._update_world,
         )
         self._width = width
         self._height = height
@@ -64,6 +68,12 @@ class WorldApplication:
 
     def close(self) -> None:
         self._window.close()
+
+    def _update_world(self, world: World, delta_seconds: float) -> None:
+        if self._user_update is not None:
+            self._user_update(world, delta_seconds)
+        if self._physics is not None:
+            self._physics.update(world, delta_seconds)
 
     def _on_frame(self, elapsed_seconds: float) -> None:
         self.runner.advance_frame(elapsed_seconds)
