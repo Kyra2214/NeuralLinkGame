@@ -68,6 +68,22 @@ result = trainer.run(
 
 O provedor é responsável por escolher a fase-fonte, aplicar as variações desejadas e manter a dimensão/semântica dos sensores compatível. O limiar de sucesso por geração e a política de dificuldade são configuráveis.
 
+## Registro explícito de habilidades
+
+Uma fase pode declarar habilidades em `phase.metadata["curriculum"]["skills"]`. Cada entrada contém `skill_id`, `objective_ids` e uma descrição opcional. Exemplo:
+
+```python
+phase.metadata.setdefault("curriculum", {})["skills"] = [
+    {
+        "skill_id": "coletar-chave",
+        "description": "Coletar a chave antes de alcançar a saída",
+        "objective_ids": ["collect-key"],
+    }
+]
+```
+
+`SkillLedger` registra, por indivíduo, fase, revisão, geração e episódio, quais objetivos exigidos foram efetivamente concluídos. Uma habilidade só é marcada como demonstrada quando todos os IDs declarados aparecem com estado `completed`; score, sobrevivência ou conclusão genérica da fase não são usados como substitutos. Evidências negativas/incompletas também ficam registradas, permitindo comparar tentativas posteriores. O ledger é serializado nos metadados da população e acompanha os checkpoints.
+
 ## Limites atuais
 
 Este primeiro submódulo não cria caminhos alternativos topológicos, não gera mapas completamente inéditos sem fase-fonte e não divide automaticamente conjuntos de treino/avaliação. Também não mede retenção ou transferência. Esses itens permanecem no roadmap e serão implementados nos próximos submódulos.
