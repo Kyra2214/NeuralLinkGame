@@ -166,3 +166,8 @@ O indivíduo recebe uma suite de sensores com dimensões fixas e descriptors. A 
 ## Cérebro neural inicial
 
 A primeira rede é MLP feedforward autoral em Python padrão, com entradas dimensionadas pela SensorSuite, camadas 16/12, duas saídas tanh e inicialização Xavier. O aprendizado escolhido é evolução populacional dos pesos; mutação/cruzamento serão implementados na Fase 14. ADR-007 documenta a decisão.
+
+
+## Aprendizado individual
+
+O `EpisodeRunner` conecta SensorSuite, BrainPort, ações, eventos, pontuação e experiência. A pontuação de erro de caminho depende de evento explícito; colisões permanecem métricas separadas. Estados inicial/final são registrados e o estado do indivíduo pode ser persistido em JSON versionado. Detalhes em `docs/INDIVIDUAL_LEARNING.md`.
