@@ -407,14 +407,19 @@ class TkPhaseEditor:
 
             def reset_playtest(_event=None) -> None:
                 application.reset()
+                application.runner.start()
                 paused["value"] = False
-                application.resume()
+
+            def step_playtest(_event=None) -> None:
+                if not paused["value"]:
+                    toggle_pause()
+                application.step_once()
 
             application.bind_key("<KeyPress>", key_down)
             application.bind_key("<KeyRelease>", key_up)
             application.bind_key("<space>", toggle_pause)
             application.bind_key("<r>", reset_playtest)
-            application.bind_key("<period>", lambda _event: application.step_once())
+            application.bind_key("<period>", step_playtest)
             application.run()
         except Exception as exc:
             self.messagebox.showerror("Falha no teste da fase", str(exc), parent=self.root)
