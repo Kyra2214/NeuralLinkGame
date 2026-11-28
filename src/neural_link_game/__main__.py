@@ -21,6 +21,14 @@ def _build_parser() -> argparse.ArgumentParser:
     init.add_argument("--project-dir", type=Path, default=Path.cwd())
     init.add_argument("--examples", action="store_true", help="Adicionar as fases demonstrativas.")
 
+    update_check = commands.add_parser("update-check", help="Planejar atualização sem modificar dados.")
+    update_check.add_argument("--project-dir", type=Path, default=Path.cwd())
+
+    migrate = commands.add_parser("migrate", help="Migrar documentos selecionados sem sobrescrever originais.")
+    migrate.add_argument("--project-dir", type=Path, default=Path.cwd())
+    migrate.add_argument("--file", action="append", dest="files", required=True)
+    migrate.add_argument("--backup", type=Path)
+
     for name, description in (
         ("editor", "Abrir o editor visual e a galeria local de fases."),
         ("lab", "Abrir o painel de experimentos."),
@@ -68,6 +76,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Pastas criadas: {len(result['created_directories'])}")
         print("Metadados criados." if result["created_metadata"] else "Metadados existentes preservados.")
         print(f"Fases demonstrativas adicionadas: {len(result['example_files'])}")
+        return 0
+
+    if args.command == "update-check":
+        from neural_link_game.distribution.update import ProjectUpdatePlanner
+        report = ProjectUpdatePlanner().plan(args.project_dir)
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        return 0 if report.can_migrate else 2
+
+    if args.command == "migrate":
+        from neural_link_game.distribution.update import ProjectUpdateManager
+        migrated = ProjectUpdateManager().apply_migrations(
+            args.project_dir, tuple(args.files), backup_path=args.backup
+        )
+        for path in migrated:
+            print(path)
         return 0
 
     if args.command == "editor":
