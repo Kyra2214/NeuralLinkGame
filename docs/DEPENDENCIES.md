@@ -28,12 +28,12 @@ Pygame, NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A e
 - Não usar biblioteca pronta para substituir o cérebro, o aprendizado ou a evolução autorais.
 - Registrar versão, finalidade, escopo e licença de cada dependência adicionada.
 - Reavaliar licenças antes de empacotar ou distribuir o aplicativo.
-- O NeuralLinkGame ainda não declara licença própria.
+- O código original do NeuralLinkGame é distribuído sob MIT, conforme `LICENSE`; avisos das dependências permanecem separados.
 
 
 ## Interface gráfica
 
-Tkinter é utilizado como módulo opcional da biblioteca padrão para a janela inicial do editor. Não é uma dependência pip/runtime declarada; algumas distribuições Linux exigem instalar o pacote Tcl/Tk do sistema. A interface é carregada sob demanda.
+Tkinter é utilizado como módulo opcional da biblioteca padrão para o editor e painéis gráficos. Não é uma dependência pip/runtime declarada; algumas distribuições Linux exigem instalar o pacote Tcl/Tk do sistema. A interface é carregada sob demanda.
 
 
 ## Inventário para a distribuição atual
@@ -44,4 +44,4 @@ Tkinter é utilizado como módulo opcional da biblioteca padrão para a janela i
 - NumPy, Pygame, Matplotlib e frameworks neurais: não declarados nem necessários ao runtime atual.
 - Dependências de sistema, intérprete Python e Tcl/Tk são fornecidas pelo ambiente de instalação, não copiadas para o pacote NeuralLinkGame.
 
-Antes de gerar instaladores por plataforma, registrar versões exatas do Python, Tcl/Tk e setuptools usados na construção, preservar seus avisos de licença e gerar uma lista de componentes de software (SBOM). O inventário desta etapa cobre o que o repositório declara diretamente; não substitui a verificação dos pacotes da distribuição operacional.
+Antes de gerar instaladores por plataforma, registrar versões exatas do Python, Tcl/Tk e setuptools usados na construção, preservar seus avisos de licença e gerar uma lista de componentes de software (SBOM). O inventário desta etapa cobre o que o repositório declara diretamente; não substitui a verificação dos pacotes da distribuição operacional. A ferramenta opcional `build`, usada apenas para gerar wheel/sdist no release final, e suas dependências transitivas devem ser registradas no SBOM do ambiente de release.
