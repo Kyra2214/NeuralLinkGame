@@ -209,6 +209,23 @@ class SharedObjectiveBoard:
             self._claims.pop(objective_id, None)
             return True
 
+    def release_owner(self, owner_id: str) -> int:
+        with self._lock:
+            owned = [key for key, claim in self._claims.items() if claim.owner_id == owner_id]
+            for key in owned:
+                del self._claims[key]
+            return len(owned)
+
+    def reset(self) -> None:
+        """Reinicia o quadro na fronteira de uma nova geração."""
+        with self._lock:
+            self._claims.clear()
+            self._completed.clear()
+
+    def is_completed(self, objective_id: str) -> bool:
+        with self._lock:
+            return objective_id in self._completed
+
     def release(self, objective_id: str, owner_id: str) -> bool:
         with self._lock:
             current = self._claims.get(objective_id)

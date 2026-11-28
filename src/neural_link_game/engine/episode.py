@@ -26,6 +26,7 @@ from neural_link_game.engine.scenario import ScenarioSystem
 
 from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.cooperation.team import SharedObjectiveBoard
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,9 +53,11 @@ class EpisodeRunner:
         config: SimulationConfig | None = None,
         *,
         individual_id: str = "manual-agent",
+        shared_objective_board: SharedObjectiveBoard | None = None,
     ) -> None:
         self.phase = phase
         self.config = config or SimulationConfig()
+        self.shared_objective_board = shared_objective_board
         self.loaded = PhaseLoader().load(
             phase,
             spawn_individual=True,
@@ -84,7 +87,12 @@ class EpisodeRunner:
                     )
                 ]
             )
-        self.objectives = ObjectiveSystem(objective_graph, self.agent_id)
+        self.objectives = ObjectiveSystem(
+            objective_graph,
+            self.agent_id,
+            shared_objective_board=shared_objective_board,
+            member_id=individual_id,
+        )
         self.physics = PhysicsSystem(
             WorldBounds(0, 0, phase.world_width, phase.world_height)
         )

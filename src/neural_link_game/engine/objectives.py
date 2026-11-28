@@ -16,17 +16,32 @@ from neural_link_game.domain.objectives import (
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.scenario_components import ScenarioState, ScenarioStateComponent
 from neural_link_game.domain.zones import CircularZone
+from neural_link_game.cooperation.team import SharedObjectiveBoard
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.engine.world import World
 
 
 class ObjectiveSystem:
-    def __init__(self, graph: ObjectiveGraph, agent_entity_id: str) -> None:
+    def __init__(
+        self, graph: ObjectiveGraph, agent_entity_id: str, *,
+        shared_objective_board: SharedObjectiveBoard | None = None,
+        member_id: str | None = None,
+        claim_lease_ticks: int = 60,
+    ) -> None:
         if not agent_entity_id:
             raise ValueError("agent_entity_id não pode ser vazio.")
         self.graph = graph
         self.agent_entity_id = agent_entity_id
+        self.shared_objective_board = shared_objective_board
+        self.member_id = member_id or agent_entity_id
+        if isinstance(claim_lease_ticks, bool) or not isinstance(claim_lease_ticks, int) or claim_lease_ticks < 1:
+            raise ValueError("claim_lease_ticks deve ser inteiro positivo.")
+        self.claim_lease_ticks = claim_lease_ticks
+        if shared_objective_board is not None:
+            objective_ids = {item.objective_id for item in graph.objectives}
+            if not objective_ids.issubset(set(shared_objective_board.objectives)):
+                raise ValueError("Quadro compartilhado não contém todos os objetivos da fase.")
         self.statuses = {
             objective.objective_id: ObjectiveStatus.PENDING
             for objective in graph.objectives
@@ -64,19 +79,36 @@ class ObjectiveSystem:
 
         by_id = {item.objective_id: item for item in self.graph.objectives}
         for objective in self.graph.objectives:
-            status = self.statuses[objective.objective_id]
+            objective_id = objective.objective_id
+            status = self.statuses[objective_id]
+            if self.shared_objective_board is not None and self.shared_objective_board.is_completed(objective_id):
+                self.statuses[objective_id] = ObjectiveStatus.COMPLETED
+                continue
             if status in {ObjectiveStatus.COMPLETED, ObjectiveStatus.FAILED}:
                 continue
             if not all(
                 self.statuses.get(required) == ObjectiveStatus.COMPLETED
+                or (
+                    self.shared_objective_board is not None
+                    and self.shared_objective_board.is_completed(required)
+                )
                 for required in objective.prerequisites
             ):
                 continue
 
+            if self.shared_objective_board is not None:
+                claimed = self.shared_objective_board.claim(
+                    objective_id, self.member_id, tick=world.tick,
+                    lease_ticks=self.claim_lease_ticks,
+                )
+                if not claimed:
+                    continue
             if status == ObjectiveStatus.PENDING:
                 if not self._conditions_match(world, agent, objective.preconditions, objective.precondition_mode):
+                    if self.shared_objective_board is not None:
+                        self.shared_objective_board.release(objective_id, self.member_id)
                     continue
-                self.statuses[objective.objective_id] = ObjectiveStatus.ACTIVE
+                self.statuses[objective_id] = ObjectiveStatus.ACTIVE
                 world.emit_event(
                     "objective.started",
                     {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
@@ -84,19 +116,37 @@ class ObjectiveSystem:
 
             result = self._evaluate_objective(world, agent, objective, delta_seconds)
             if result is False:
-                self.statuses[objective.objective_id] = ObjectiveStatus.FAILED
-                world.emit_event(
-                    "objective.failed",
-                    {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
-                )
+                if self.shared_objective_board is not None:
+                    self.statuses[objective_id] = ObjectiveStatus.PENDING
+                    self.shared_objective_board.release(objective_id, self.member_id)
+                    world.emit_event(
+                        "objective.attempt_failed",
+                        {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                    )
+                else:
+                    self.statuses[objective_id] = ObjectiveStatus.FAILED
+                    world.emit_event(
+                        "objective.failed",
+                        {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                    )
             elif result is True and self._conditions_match(
                 world, agent, objective.postconditions, objective.postcondition_mode
             ):
-                self.statuses[objective.objective_id] = ObjectiveStatus.COMPLETED
-                world.emit_event(
-                    "objective.completed",
-                    {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
-                )
+                if (
+                    self.shared_objective_board is None
+                    or self.shared_objective_board.complete(
+                        objective_id, self.member_id, tick=world.tick
+                    )
+                ):
+                    self.statuses[objective_id] = ObjectiveStatus.COMPLETED
+                    world.emit_event(
+                        "objective.completed",
+                        {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                    )
+                elif self.shared_objective_board.is_completed(objective_id):
+                    self.statuses[objective_id] = ObjectiveStatus.COMPLETED
+                else:
+                    self.statuses[objective_id] = ObjectiveStatus.PENDING
 
         if self._graph_completed():
             self.phase_state = "won"
@@ -106,6 +156,18 @@ class ObjectiveSystem:
             )
         elif self._graph_impossible():
             self._fail(world, "objectives_unreachable")
+
+    def attach_shared_board(
+        self, board: SharedObjectiveBoard, *, member_id: str | None = None
+    ) -> None:
+        objective_ids = {item.objective_id for item in self.graph.objectives}
+        if not objective_ids.issubset(set(board.objectives)):
+            raise ValueError("Quadro compartilhado não contém todos os objetivos da fase.")
+        self.shared_objective_board = board
+        if member_id is not None:
+            if not member_id.strip():
+                raise ValueError("member_id não pode ser vazio.")
+            self.member_id = member_id
 
     def reset(self, world: World | None = None) -> None:
         self.statuses = {
@@ -352,6 +414,8 @@ class ObjectiveSystem:
         return any(units) if self.graph.completion_mode == "all" else all(units)
 
     def _fail(self, world: World, cause: str) -> None:
+        if self.shared_objective_board is not None:
+            self.shared_objective_board.release_owner(self.member_id)
         self.phase_state = "failed"
         world.emit_event(
             "phase.failed",
