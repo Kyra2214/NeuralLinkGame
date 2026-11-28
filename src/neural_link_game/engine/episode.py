@@ -112,6 +112,9 @@ class EpisodeRunner:
         self.collective_memory: Any | None = None
         self.completion_handler: Callable[[], None] | None = None
         self.episode_memory_repository: Any | None = None
+        self.memory_decision_policy: Any | None = None
+        self.memory_context_resolver: Callable[..., str | None] | None = None
+        self.last_memory_decision: dict[str, Any] | None = None
 
     def observe(self) -> tuple[float, ...]:
         return self.agent.observe(self.world)
@@ -192,6 +195,33 @@ class EpisodeRunner:
         if done:
             self._finish()
         return not done
+
+    def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]:
+        """Usa memória validada como replay exato opcional; o cérebro continua como fallback."""
+        if self.agent.brain is None:
+            raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
+        neural_action = self.agent.brain.decide(observation)
+        self.last_memory_decision = None
+        if self.collective_memory is None or self.memory_decision_policy is None:
+            return neural_action
+
+        context_id = (
+            self.memory_context_resolver(self, observation)
+            if self.memory_context_resolver is not None
+            else f"phase-goal:{self.phase.phase_id}:{self.phase.revision}"
+        )
+        if not context_id:
+            return neural_action
+        memories = self.query_collective_memory(context_id)
+        decision = self.memory_decision_policy.select_action(
+            observation,
+            neural_action,
+            memories,
+        )
+        if decision is None:
+            return neural_action
+        self.last_memory_decision = decision.to_dict()
+        return decision.action
 
     def query_episodic_memory(self, *, limit: int = 100) -> tuple[dict[str, Any], ...]:
         """Consulta o histórico persistido deste indivíduo na fase atual."""
@@ -330,7 +360,7 @@ class EpisodeRunner:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
         while self.status == "running":
             observation = self.agent.observe(self.world)
-            action = self.agent.brain.decide(observation)
+            action = self.decide(observation)
             self.step(action)
         return self.result()
 
@@ -348,6 +378,8 @@ class EpisodeRunner:
         collective_memory = self.collective_memory
         completion_handler = self.completion_handler
         episode_memory_repository = self.episode_memory_repository
+        memory_decision_policy = self.memory_decision_policy
+        memory_context_resolver = self.memory_context_resolver
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(self.phase, self.config, individual_id=self.agent_id)
@@ -357,6 +389,8 @@ class EpisodeRunner:
         fresh.collective_memory = collective_memory
         fresh.completion_handler = completion_handler
         fresh.episode_memory_repository = episode_memory_repository
+        fresh.memory_decision_policy = memory_decision_policy
+        fresh.memory_context_resolver = memory_context_resolver
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
