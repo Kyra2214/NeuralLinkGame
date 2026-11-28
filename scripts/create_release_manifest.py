@@ -71,7 +71,9 @@ def create_release_manifest(root: Path, dist_dir: Path) -> dict:
             continue
         if path.is_symlink():
             raise ValueError(f"Artefato não pode ser link simbólico: {path}")
-        if not path.is_file() or not (path.name.endswith(".whl") or path.name.endswith(".tar.gz")):
+        if not path.is_file():
+            continue
+        if not (path.name.endswith(".whl") or path.name.endswith(".tar.gz") or path.name == "SBOM.spdx.json"):
             continue
         artifacts.append({
             "file": path.name,
