@@ -18,6 +18,12 @@ A geração é determinística para a mesma fase, semente, índice e configuraç
 
 Essa operação altera a geometria do cenário, mas não prova por si só que existe uma rota fisicamente alcançável em todas as combinações. A validação de navegabilidade permanece reservada à etapa final.
 
+## Mapas inéditos para avaliação
+
+`NovelPhaseGenerator` cria uma fase com identidade própria a partir de uma fase-fonte, reorganizando deterministicamente os obstáculos dentro do mapa. O posicionamento mantém uma faixa livre em torno do segmento início-chegada e separação entre obstáculos, para preservar ao menos um corredor direto na geometria inicial. A fase recebe metadados `novel_evaluation_map` e a versão do gerador. Se não houver espaço suficiente para posicionar os obstáculos sem invadir o corredor, o gerador falha explicitamente em vez de produzir silenciosamente um mapa inválido.
+
+Esse gerador produz layouts inéditos a partir de uma estrutura-base; não cria ainda novas mecânicas ou topologias arbitrárias. A navegabilidade com colisores e dimensões reais ainda precisa ser confirmada na validação final.
+
 ## Separação entre treino e avaliação
 
 `PhaseDatasetSplitter` divide fases em conjuntos de treino e avaliação agrupando cada variante pela sua fase-fonte. Assim, uma fase original não fica no treino enquanto uma variante dela aparece na avaliação. A separação é determinística por semente, exige pelo menos duas fases-fonte distintas e garante ao menos uma fonte em cada conjunto. A proporção de avaliação é configurável entre 0 e 1, sem incluir os extremos.
