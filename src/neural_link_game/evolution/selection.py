@@ -63,7 +63,7 @@ class SelectionOperator:
         population: Population,
         evaluation: PopulationEvaluation,
     ) -> SelectionResult:
-        if population.active_members:
+        if any(member.episode.status == "running" for member in population.members):
             raise RuntimeError("Não é possível selecionar antes do fim dos episódios.")
         if (
             evaluation.population_id != population.population_id
