@@ -4,6 +4,8 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 22: criada infraestrutura inicial de cooperação com mensagens TTL/bounded, quadro de objetivos compartilhados com leases e papéis declarativos por membro; integração neural e avaliação empírica pendentes.
+
 - Fase 21: ProjectBackup agora aplica limites configuráveis de tamanho por arquivo e total e rejeita entradas ZIP que representem links simbólicos.
 
 - Fase 21: adicionadas migrações explícitas não destrutivas para checkpoints v1→v2 e snapshots individuais v1→v2; origem preservada e destino existente recusado.

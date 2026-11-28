@@ -573,9 +573,9 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 ### Objetivo
 Investigar extensões avançadas sem comprometer o núcleo já validado.
 
-- [ ] Avaliar comunicação entre indivíduos.
-- [ ] Avaliar cooperação em objetivos compartilhados.
-- [ ] Avaliar indivíduos com papéis diferentes.
+- [~] Criar infraestrutura experimental de mensagens entre indivíduos com destinatário/canal, TTL, ordenação determinística, capacidade limitada, métricas e snapshot/restauração; integração à política neural evolutiva ainda pendente.
+- [~] Criar quadro de objetivos compartilhados com claims temporários, leases, conclusão comum e prevenção de reivindicações concorrentes.
+- [~] Definir equipes com exatamente um papel/capacidades por membro; atribuições existem como metadados de cooperação, sem especialização neural treinada ainda.
 - [ ] Avaliar redes com topologia evolutiva.
 - [ ] Avaliar criação e remoção de neurônios e conexões.
 - [ ] Avaliar especialização de indivíduos.
@@ -585,6 +585,8 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 - [ ] Avaliar transferência entre famílias de desafios.
 - [ ] Comparar variantes por experimentos controlados.
 - [ ] Registrar resultados negativos e limitações.
+
+**Estado:** primeiro submódulo de cooperação escrito em cooperation/team.py: bus de mensagens limitado e thread-safe, objetivos compartilhados com leases e papéis declarativos por membro. Não está ligado ao vetor de entrada/saída da MLP nem foi avaliado em treinamento; a etapa seguinte deverá conectar o canal ao ciclo de população sem contaminar o modo não cooperativo.
 
 **Entrega:** linha de pesquisa avançada baseada em experimentos reproduzíveis.
 
