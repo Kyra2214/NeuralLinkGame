@@ -77,5 +77,16 @@ class ExperimentMetadataBuilder:
                 "replay_enabled": coordinator.memory_replay_enabled,
                 "maximum_state_distance": coordinator.memory_replay_maximum_state_distance,
                 "knowledge_version": memory_version,
+                "retention_policy": (
+                    {
+                        "max_age_generations": coordinator.memory_retention_policy.max_age_generations,
+                        "max_records_per_context": coordinator.memory_retention_policy.max_records_per_context,
+                        "minimum_confidence": coordinator.memory_retention_policy.minimum_confidence,
+                        "validated_only": coordinator.memory_retention_policy.validated_only,
+                        "successful_episodes_only": coordinator.memory_retention_policy.successful_episodes_only,
+                        "deletes_persisted_records": False,
+                    }
+                    if coordinator.memory_retention_policy is not None else None
+                ),
             },
         }
