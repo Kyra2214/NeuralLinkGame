@@ -148,3 +148,16 @@ O episódio integra percepção, inferência neural, ação, eventos e consequê
 ## 20. População e execução
 
 A população contém membros com mundos e cérebros independentes, seeds controladas, identidade/linhagem/histórico e estados de execução separados. O runner suporta lockstep, lote headless e pool de threads limitado. O visualizador usa painéis individuais e permite seleção por clique. Ver `docs/POPULATION.md`.
+
+
+## 21. Evolução entre gerações
+
+`EvolutionCoordinator` conecta execução headless, avaliação, diversidade genética, estagnação, seleção, relatório, genealogia, reprodução e checkpoint. A rede MLP continua sendo inferência autoral; a evolução modifica seus parâmetros por mutação determinística. O cruzamento permanece desligado na primeira versão. Os parâmetros de seleção, mutação e estagnação são armazenados nos metadados da população para retomada.
+
+`FileGenerationCheckpointRepository` salva apenas na fronteira de geração, com escrita temporária e substituição atômica. O carregamento confere fase/revisão, IDs, metadados e topologia dos cérebros. Checkpoints existentes não são sobrescritos por um novo salvamento com o mesmo identificador. Avaliação, seleção, diversidade, genealogia, estagnação e histórico acompanham o checkpoint.
+
+## 22. Memória individual e coletiva
+
+`EpisodeMemoryRepository` armazena episódios completos e transições de experiência em SQLite. `CollectiveMemory` mantém descobertas, evidências e histórico de validação em outro banco SQLite. A deduplicação coletiva é contextual por fase, revisão, contexto e ID semântico; evidências preservam autor, geração, episódio e tick.
+
+O `EvolutionCoordinator` pode conectar a memória coletiva ao `EpisodeRunner` e persistir episódios concluídos. Os produtores de descoberta continuam explícitos: o motor não presume que uma colisão ou movimento qualquer seja conhecimento válido. O cérebro ainda não consome automaticamente a memória coletiva; a integração de consulta e uso está pendente.
