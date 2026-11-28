@@ -40,6 +40,7 @@ class ResearchVariant:
     memory_max_age_generations: int | None = None
     memory_max_records_per_context: int = 100
     memory_minimum_confidence: float = 0.0
+    memory_consolidate_exact_duplicates: bool = False
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.variant_id):
@@ -74,6 +75,7 @@ class ResearchVariant:
             max_age_generations=self.memory_max_age_generations,
             max_records_per_context=self.memory_max_records_per_context,
             minimum_confidence=self.memory_minimum_confidence,
+            consolidate_exact_duplicates=self.memory_consolidate_exact_duplicates,
         )
 
 
@@ -276,6 +278,7 @@ class ResearchMatrixRunner:
                             max_age_generations=variant.memory_max_age_generations,
                             max_records_per_context=variant.memory_max_records_per_context,
                             minimum_confidence=variant.memory_minimum_confidence,
+                            consolidate_exact_duplicates=variant.memory_consolidate_exact_duplicates,
                         ) if variant.memory_replay_enabled else None
                     ),
                 )
@@ -315,6 +318,7 @@ class ResearchMatrixRunner:
                             "minimum_confidence": variant.memory_minimum_confidence,
                             "validated_only": True,
                             "successful_episodes_only": True,
+                            "consolidate_exact_duplicates": variant.memory_consolidate_exact_duplicates,
                             "deletes_persisted_records": False,
                         },
                     })
