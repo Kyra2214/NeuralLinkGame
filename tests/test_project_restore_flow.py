@@ -21,6 +21,7 @@ def test_full_backup_restores_into_a_new_project_without_data_loss(tmp_path):
     connection.execute("INSERT INTO discoveries(id) VALUES ('preserved')")
     connection.commit()
     connection.close()
+    database.with_name(database.name + "-wal").write_bytes(b"stale-wal-sidecar")
 
     backup = tmp_path / "source-project.nlgbak"
     backup_manager = ProjectBackup(source)
@@ -39,6 +40,7 @@ def test_full_backup_restores_into_a_new_project_without_data_loss(tmp_path):
     finally:
         restored_db.close()
     assert row == ("preserved",)
+    assert not (destination / "knowledge" / "collective_memory.sqlite-wal").exists()
 
 
 def test_backup_restore_refuses_existing_destination(tmp_path):
