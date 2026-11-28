@@ -208,6 +208,41 @@ class CollectiveMemory:
                     """,
                     (now, record_id),
                 )
+            if validated:
+                current = connection.execute(
+                    "SELECT status FROM discoveries WHERE record_id = ?",
+                    (record_id,),
+                ).fetchone()
+                validation_status = current["status"]
+                if validation_status == "candidate":
+                    validation_status = "validated"
+                    connection.execute(
+                        "UPDATE discoveries SET status = 'validated', confidence = 1.0 WHERE record_id = ?",
+                        (record_id,),
+                    )
+                elif validation_status in {"refuted", "disputed"}:
+                    validation_status = "disputed"
+                    connection.execute(
+                        "UPDATE discoveries SET status = 'disputed', confidence = 0.5 WHERE record_id = ?",
+                        (record_id,),
+                    )
+                validation_id = _digest(f"{record_id}:{evidence_id}:{validation_status}")
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO validation_history(
+                        validation_id, record_id, status, confidence, reviewer, reason, recorded_at
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        validation_id,
+                        record_id,
+                        validation_status,
+                        1.0 if validation_status == "validated" else 0.5,
+                        "episode-reporter",
+                        "Evidência reportada pelo produtor como descoberta validada.",
+                        now,
+                    ),
+                )
             connection.execute(
                 """
                 INSERT OR IGNORE INTO discovery_evidence(
