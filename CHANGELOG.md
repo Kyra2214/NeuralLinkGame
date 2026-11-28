@@ -13,6 +13,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: adicionada consulta de descobertas validadas estritamente no mesmo contexto; os bancos SQLite agora fecham conexões em todos os caminhos de operação.
 - ADR-008 documenta as escolhas da primeira política evolutiva.
 - Fase 14: adicionada preservação ativa de diversidade por seleção farthest-first de até quatro progenitores entre os sobreviventes; política persistida e restaurada nos checkpoints.
+- Fase 14: elitismo, quando ativado, preserva os indivíduos de maior ranking; a escolha farthest-first é aplicada ao conjunto usado para reprodução por mutação.
 - Atualizados README, arquitetura, documentação de população, MEMORY.md, roadmap e RESUME_SESSION.md. Integração/validação final continua pendente; nenhum teste ou build foi executado.
 
 
