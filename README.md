@@ -12,6 +12,8 @@ A proposta combina três ideias centrais:
 
 O projeto começa com um ambiente mínimo: uma bola precisa encontrar a linha de chegada em um percurso desconhecido. Depois, os desafios evoluem para mapas variáveis, armadilhas, obstáculos, inimigos, teletransportes, enigmas, objetos manipuláveis e objetivos de longo prazo.
 
+Um diferencial planejado é o **editor visual de fases**, no qual será possível montar cenários em uma grade, posicionar e girar elementos e configurar entidades, regras e objetivos sem alterar o código do cérebro neural.
+
 ## Princípios
 
 1. **Implementação autoral:** o núcleo neural, o aprendizado, a evolução, a memória e a lógica dos experimentos serão desenvolvidos neste projeto.
@@ -21,6 +23,8 @@ O projeto começa com um ambiente mínimo: uma bola precisa encontrar a linha de
 5. **Progressão gradual:** cada etapa acrescenta capacidades e mantém verificações das habilidades anteriores.
 6. **Experimentos reproduzíveis:** sementes aleatórias, parâmetros, gerações, resultados e versões de conhecimento deverão ser registrados.
 7. **Decisões documentadas:** escolhas ainda não definidas serão marcadas como propostas, não como decisões finais.
+8. **Indivíduo modular:** corpo, colisor, sensores, movimento e cérebro serão componentes independentes conectados por interfaces. O primeiro corpo será um círculo com origem local (0, 0) e colisor circular ao redor.
+9. **Cenário separado do agente:** entidades do jogo terão propriedades, regras e objetivos próprios; a rede neural individual controla somente o indivíduo ao qual pertence.
 
 ## Estado atual
 
@@ -28,12 +32,15 @@ O projeto começa com um ambiente mínimo: uma bola precisa encontrar a linha de
 - [x] Regras iniciais de pontuação registradas.
 - [x] Memória coletiva independente dos indivíduos definida.
 - [x] Diretriz de desenvolvimento autoral estabelecida.
+- [x] Princípio de indivíduo modular documentado.
+- [x] Editor visual de fases definido como parte central da visão.
 - [ ] Arquitetura técnica detalhada aprovada.
 - [ ] Primeiro ambiente de jogo implementado.
 - [ ] Primeiro agente neural implementado.
 - [ ] Primeira população e ciclo de gerações implementados.
+- [ ] Editor visual implementado.
 
-**Situação:** fase de concepção e documentação. Nenhum motor de jogo ou cérebro neural foi implementado ainda.
+**Situação:** fase de concepção e documentação. Nenhum motor de jogo, editor ou cérebro neural foi implementado ainda.
 
 ## Documentação
 
