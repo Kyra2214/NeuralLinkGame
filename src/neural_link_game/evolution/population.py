@@ -1,0 +1,158 @@
+"""Modelos e fábrica da população inicial de indivíduos neurais."""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
+from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.domain.sensors import SensorSuite
+from neural_link_game.engine.episode import EpisodeRunner
+
+
+@dataclass(slots=True)
+class PopulationMember:
+    member_id: str
+    brain_id: str
+    episode: EpisodeRunner
+
+    @property
+    def brain(self) -> NeuralNetwork:
+        brain = self.episode.agent.brain
+        if not isinstance(brain, NeuralNetwork):
+            raise TypeError("Membro da população sem NeuralNetwork conectada.")
+        return brain
+
+    @property
+    def status(self) -> str:
+        return self.episode.status
+
+
+@dataclass(slots=True)
+class Population:
+    population_id: str
+    members: list[PopulationMember]
+    generation: int = 0
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.population_id.strip():
+            raise ValueError("population_id não pode ser vazio.")
+        if self.generation < 0:
+            raise ValueError("generation não pode ser negativa.")
+        member_ids = [member.member_id for member in self.members]
+        brain_ids = [member.brain_id for member in self.members]
+        if len(member_ids) != len(set(member_ids)):
+            raise ValueError("A população contém member_id duplicado.")
+        if len(brain_ids) != len(set(brain_ids)):
+            raise ValueError("A população contém brain_id duplicado.")
+
+    @property
+    def size(self) -> int:
+        return len(self.members)
+
+    @property
+    def active_members(self) -> tuple[PopulationMember, ...]:
+        return tuple(member for member in self.members if member.status == "running")
+
+    @property
+    def completed_members(self) -> tuple[PopulationMember, ...]:
+        return tuple(member for member in self.members if member.status == "success")
+
+    @property
+    def failed_members(self) -> tuple[PopulationMember, ...]:
+        return tuple(member for member in self.members if member.status == "failure")
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "population_id": self.population_id,
+            "generation": self.generation,
+            "size": self.size,
+            "active": len(self.active_members),
+            "completed": len(self.completed_members),
+            "failed": len(self.failed_members),
+            "timeout": sum(member.status == "timeout" for member in self.members),
+            "dead": sum(member.episode.score_tracker.metrics.deaths > 0 for member in self.members),
+            "members": [
+                {
+                    "member_id": member.member_id,
+                    "brain_id": member.brain_id,
+                    "status": member.status,
+                    "score": member.episode.score_tracker.score,
+                    "metrics": member.episode.score_tracker.metrics.to_dict(),
+                }
+                for member in self.members
+            ],
+        }
+
+
+class PopulationFactory:
+    REFERENCE_SIZE = 10
+
+    def create(
+        self,
+        phase: PhaseDocument,
+        *,
+        population_size: int = REFERENCE_SIZE,
+        seed: int = 0,
+        population_id: str | None = None,
+        simulation_config: SimulationConfig | None = None,
+        brain_config: NeuralNetworkConfig | None = None,
+        generation: int = 0,
+    ) -> Population:
+        if isinstance(population_size, bool) or population_size < 1:
+            raise ValueError("population_size deve ser um inteiro positivo.")
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed deve ser inteiro.")
+        identifier = population_id or f"population-{seed}"
+        if not identifier.strip():
+            raise ValueError("population_id não pode ser vazio.")
+        config = simulation_config or SimulationConfig(seed=seed)
+        members: list[PopulationMember] = []
+        resolved_brain_config = brain_config
+
+        for index in range(population_size):
+            member_id = f"{identifier}-individual-{index:03d}"
+            brain_id = f"{identifier}-brain-{index:03d}"
+            episode = EpisodeRunner(
+                phase,
+                config,
+                individual_id=member_id,
+            )
+            sensor_suite = episode.agent.get_component(SensorSuite)
+            if resolved_brain_config is None:
+                resolved_brain_config = NeuralNetworkConfig(
+                    input_size=sensor_suite.input_size,
+                    hidden_layers=(16, 12),
+                    output_size=2,
+                )
+            if resolved_brain_config.input_size != sensor_suite.input_size:
+                raise ValueError(
+                    f"Configuração neural espera {resolved_brain_config.input_size} entradas, "
+                    f"mas a fase fornece {sensor_suite.input_size}."
+                )
+            if resolved_brain_config.output_size != 2:
+                raise ValueError("A população inicial de círculos exige duas saídas.")
+            brain = NeuralNetwork(resolved_brain_config, seed=seed + index)
+            episode.attach_brain(brain, brain_id=brain_id)
+            members.append(
+                PopulationMember(
+                    member_id=member_id,
+                    brain_id=brain_id,
+                    episode=episode,
+                )
+            )
+
+        return Population(
+            population_id=identifier,
+            members=members,
+            generation=generation,
+            metadata={
+                "seed": seed,
+                "phase_id": phase.phase_id,
+                "phase_revision": phase.revision,
+                "simulation_seed": config.seed,
+                "brain_seeds": [seed + index for index in range(population_size)],
+                "reference_size": self.REFERENCE_SIZE,
+            },
+        )
