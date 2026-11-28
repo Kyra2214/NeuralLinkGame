@@ -456,6 +456,7 @@ class TkPhaseEditor:
             result = self.validator.validate(self.model.phase)
             if not result.is_valid:
                 messages = "\n".join(item.message for item in result.errors)
+                self.model.undo()
                 raise ValueError(messages)
             self._refresh_properties()
             self._render()
