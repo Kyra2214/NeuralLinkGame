@@ -90,7 +90,7 @@ def test_release_manifest_rejects_declared_only_sbom(tmp_path):
     namespace = runpy.run_path(str(repository / "scripts" / "create_release_manifest.py"))
     root = tmp_path / "project"
     root.mkdir()
-    (root / "pyproject.toml").write_text('[project]\\nname = "neural-link-game"\\nversion = "0.1.0"\\n', encoding="utf-8")
+    (root / "pyproject.toml").write_text('[project]\nname = "neural-link-game"\nversion = "0.1.0"\n', encoding="utf-8")
     dist = root / "dist"
     dist.mkdir()
     (dist / "neural_link_game-0.1.0-py3-none-any.whl").write_bytes(b"wheel")
