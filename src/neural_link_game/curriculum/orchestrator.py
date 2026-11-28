@@ -16,6 +16,11 @@ from neural_link_game.curriculum.assessment import (
     RetentionTracker,
     TransferTracker,
 )
+from neural_link_game.curriculum.generalization import (
+    GeneralizationReport,
+    OverfittingDetector,
+    PhaseOutcome,
+)
 
 
 PhaseProvider = Callable[[float, int, int], PhaseDocument]
@@ -27,6 +32,7 @@ class CurriculumTrainingResult:
     generations: tuple[EvolutionCycleResult, ...]
     difficulty_changes: tuple[DifficultyChange, ...]
     phase_history: tuple[dict[str, object], ...]
+    generalization_report: GeneralizationReport
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -35,6 +41,7 @@ class CurriculumTrainingResult:
             "generation_count": len(self.generations),
             "difficulty_changes": [change.to_dict() for change in self.difficulty_changes],
             "phase_history": [dict(item) for item in self.phase_history],
+            "generalization": self.generalization_report.to_dict(),
         }
 
 
@@ -58,6 +65,7 @@ class CurriculumTrainingOrchestrator:
         retention_tracker: RetentionTracker | None = None,
         reintroduction_scheduler: PhaseReintroductionScheduler | None = None,
         transfer_tracker: TransferTracker | None = None,
+        overfitting_detector: OverfittingDetector | None = None,
     ) -> None:
         if not callable(phase_provider):
             raise TypeError("phase_provider deve ser chamável.")
@@ -75,6 +83,7 @@ class CurriculumTrainingOrchestrator:
         self.retention_tracker = retention_tracker or RetentionTracker()
         self.reintroduction_scheduler = reintroduction_scheduler
         self.transfer_tracker = transfer_tracker or TransferTracker()
+        self.overfitting_detector = overfitting_detector or OverfittingDetector()
 
     @staticmethod
     def _rebind_population_phase(population: Population, phase: PhaseDocument) -> None:
@@ -223,6 +232,16 @@ class CurriculumTrainingOrchestrator:
             self.reintroduction_scheduler.restore_state(saved_reintroduction)
         generations: list[EvolutionCycleResult] = []
         changes: list[DifficultyChange] = []
+        outcomes_data = population.metadata.get("curriculum_phase_outcomes", [])
+        outcomes: list[PhaseOutcome] = [
+            PhaseOutcome(
+                member_id=item["member_id"],
+                phase_id=item["phase_id"],
+                cohort=item["cohort"],
+                success=bool(item["success"]),
+            )
+            for item in outcomes_data
+        ] if isinstance(outcomes_data, list) else []
         phase_history: list[dict[str, object]] = [{
             "generation": population.generation,
             "phase_id": population.members[0].episode.phase.phase_id,
@@ -242,10 +261,27 @@ class CurriculumTrainingOrchestrator:
             self._record_retention_evidence(evaluated_population)
             self._record_transfer_evidence(evaluated_population)
             self._record_skill_evidence(evaluated_population)
+            phase = evaluated_population.members[0].episode.phase
+            curriculum = phase.metadata.get("curriculum", {})
+            cohort = curriculum.get("cohort") if isinstance(curriculum, dict) else None
+            if cohort is None:
+                cohort = "novel" if isinstance(curriculum, dict) and curriculum.get("novel_evaluation_map") else "training"
+            for member in evaluated_population.members:
+                outcomes.append(PhaseOutcome(
+                    member_id=member.member_id,
+                    phase_id=phase.phase_id,
+                    cohort=cohort,
+                    success=member.episode.status == "success",
+                ))
             population = cycle.next_population
             population.metadata["curriculum_skill_ledger"] = self.skill_ledger.to_dict()
             population.metadata["curriculum_retention_tracker"] = self.retention_tracker.to_dict()
             population.metadata["curriculum_transfer_tracker"] = self.transfer_tracker.to_dict()
+            population.metadata["curriculum_phase_outcomes"] = [
+                {"member_id": item.member_id, "phase_id": item.phase_id,
+                 "cohort": item.cohort, "success": item.success}
+                for item in outcomes
+            ]
             if self.reintroduction_scheduler is not None:
                 population.metadata["curriculum_reintroduction"] = self.reintroduction_scheduler.to_dict()
 
@@ -263,6 +299,11 @@ class CurriculumTrainingOrchestrator:
             population.metadata["curriculum_scheduler"] = self.scheduler.to_dict()
             population.metadata["curriculum_success_rate"] = success_rate
             population.metadata["curriculum_skill_ledger"] = self.skill_ledger.to_dict()
+            population.metadata["curriculum_phase_outcomes"] = [
+                {"member_id": item.member_id, "phase_id": item.phase_id,
+                 "cohort": item.cohort, "success": item.success}
+                for item in outcomes
+            ]
             if stop_on_stagnation and cycle.stagnation.is_stagnant:
                 break
             if index + 1 >= generation_count:
@@ -319,6 +360,11 @@ class CurriculumTrainingOrchestrator:
                 "curriculum_skill_ledger": self.skill_ledger.to_dict(),
                 "curriculum_retention_tracker": self.retention_tracker.to_dict(),
                 "curriculum_transfer_tracker": self.transfer_tracker.to_dict(),
+                "curriculum_phase_outcomes": [
+                    {"member_id": item.member_id, "phase_id": item.phase_id,
+                     "cohort": item.cohort, "success": item.success}
+                    for item in outcomes
+                ],
                 "curriculum_reintroduction": (
                     self.reintroduction_scheduler.to_dict()
                     if self.reintroduction_scheduler is not None else None
@@ -347,4 +393,5 @@ class CurriculumTrainingOrchestrator:
             generations=tuple(generations),
             difficulty_changes=tuple(changes),
             phase_history=tuple(phase_history),
+            generalization_report=self.overfitting_detector.evaluate(outcomes),
         )
