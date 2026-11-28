@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from contextlib import contextmanager
 import time
 from pathlib import Path
 from typing import Any
@@ -38,8 +39,20 @@ class EpisodeMemoryRepository:
         connection.execute("PRAGMA busy_timeout = 30000")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(
                 """
@@ -98,7 +111,7 @@ class EpisodeMemoryRepository:
         if result.status == "running":
             raise ValueError("Não é possível persistir um episódio ainda em execução.")
         now = time.time()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 INSERT INTO individual_episodes(
@@ -146,7 +159,7 @@ class EpisodeMemoryRepository:
                 clauses.append(f"{column} = ?")
                 parameters.append(value)
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 f"""
                 SELECT * FROM individual_episodes{where}
@@ -188,7 +201,7 @@ class EpisodeMemoryRepository:
         ):
             raise ValueError("Formato de exportação episódica incompatível.")
         imported = 0
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             for item in document["episodes"]:
                 required = {
