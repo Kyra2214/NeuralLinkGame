@@ -123,6 +123,7 @@ class EpisodeRunner:
         if self.status != "running":
             return False
         observation = self.observe()
+        decision_context_id = self.resolve_memory_context(observation)
         previous_position = self.agent.transform.position
         previous_score = self.score_tracker.score
         self.world.begin_step()
@@ -151,7 +152,7 @@ class EpisodeRunner:
                     objective_id = str(event.payload["objective_id"])
                     self.report_discovery(
                         f"objective-completion:{self.phase.phase_id}:{self.phase.revision}:{objective_id}",
-                        context_id=self.memory_context_id(),
+                        context_id=decision_context_id,
                         metadata={
                             "state": list(observation),
                             "action": list(action),
@@ -225,11 +226,7 @@ class EpisodeRunner:
         if self.collective_memory is None or self.memory_decision_policy is None:
             return neural_action
 
-        context_id = (
-            self.memory_context_resolver(self, observation)
-            if self.memory_context_resolver is not None
-            else self.memory_context_id()
-        )
+        context_id = self.resolve_memory_context(observation)
         if not context_id:
             return neural_action
         memories = self.query_collective_memory(context_id)
@@ -252,6 +249,11 @@ class EpisodeRunner:
         )
         self._dispatch_reported_events()
         return decision.action
+
+    def resolve_memory_context(self, observation: tuple[float, ...]) -> str | None:
+        if self.memory_context_resolver is not None:
+            return self.memory_context_resolver(self, observation)
+        return self.memory_context_id()
 
     def memory_context_id(self) -> str:
         """Identifica fase, revisão e estado lógico atual dos objetivos."""
