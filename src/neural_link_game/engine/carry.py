@@ -10,6 +10,7 @@ from neural_link_game.engine.world import World
 
 class CarrySystem:
     PICKUP_DISTANCE = 1.0
+    PUSH_DISTANCE = 1.25
 
     def update(self, world: World) -> None:
         agents = [
@@ -47,6 +48,7 @@ class CarrySystem:
         if (
             slot is None or carryable is None or slot.carried_entity_id is not None
             or carryable.holder_entity_id is not None or not item.enabled
+            or self._distance(agent.transform.position, item.transform.position) > self.PICKUP_DISTANCE
         ):
             return False
         carryable.holder_entity_id = agent.entity_id
@@ -116,7 +118,7 @@ class CarrySystem:
             raise ValueError("impulse deve ser não negativo.")
         offset = item.transform.position - agent.transform.position
         distance = hypot(offset.x, offset.y)
-        if distance <= 1e-9:
+        if distance <= 1e-9 or distance > self.PUSH_DISTANCE:
             return False
         magnitude = min(float(impulse), pushable.maximum_impulse)
         body.velocity = body.velocity + offset.scaled(magnitude / distance)
