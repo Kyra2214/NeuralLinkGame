@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from math import isfinite
 import json
+import random
 import os
 from pathlib import Path
 import re
@@ -131,7 +132,7 @@ class ResearchMatrixResult:
     phase_revision: int
     baseline_variant_id: str
     runs: tuple[ResearchRunRecord, ...]
-    comparisons: dict[str, dict[str, float | int | bool]]
+    comparisons: dict[str, dict[str, Any]]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -143,6 +144,13 @@ class ResearchMatrixResult:
             "baseline_variant_id": self.baseline_variant_id,
             "runs": [item.to_dict() for item in self.runs],
             "comparisons": self.comparisons,
+            "statistical_analysis": {
+                "method": "paired sign-flip permutation with percentile bootstrap confidence interval",
+                "confidence_level": 0.95,
+                "alpha": 0.05,
+                "multiple_comparison_correction": "none",
+                "interpretation": "exploratory; statistical significance does not establish causality",
+            },
             "execution_policy": "same seeds, phase, population size and generation count; sequential deterministic runner",
             "validation_status": "not_validated",
         }
@@ -326,7 +334,7 @@ class ResearchMatrixRunner:
     def _compare(
         protocol: ResearchProtocol,
         records: list[ResearchRunRecord],
-    ) -> dict[str, dict[str, float | int | bool]]:
+    ) -> dict[str, dict[str, Any]]:
         grouped: dict[str, list[ResearchRunRecord]] = {
             variant.variant_id: [item for item in records if item.variant_id == variant.variant_id]
             for variant in protocol.variants
@@ -334,10 +342,24 @@ class ResearchMatrixRunner:
         baseline = grouped[protocol.baseline_variant_id]
         baseline_success = sum(item.final_success_rate for item in baseline) / len(baseline)
         baseline_score = sum(item.final_mean_score for item in baseline) / len(baseline)
-        comparisons = {}
+        comparisons: dict[str, dict[str, Any]] = {}
+        baseline_by_seed = {item.seed: item for item in baseline}
         for variant_id, runs in grouped.items():
             mean_success = sum(item.final_success_rate for item in runs) / len(runs)
             mean_score = sum(item.final_mean_score for item in runs) / len(runs)
+            paired = [
+                (item, baseline_by_seed[item.seed])
+                for item in runs if item.seed in baseline_by_seed
+            ]
+            success_differences = [
+                item.final_success_rate - base.final_success_rate
+                for item, base in sorted(paired, key=lambda pair: pair[0].seed)
+            ]
+            score_differences = [
+                item.final_mean_score - base.final_mean_score
+                for item, base in sorted(paired, key=lambda pair: pair[0].seed)
+            ]
+            stable_seed = sum((index + 1) * ord(char) for index, char in enumerate(variant_id))
             comparisons[variant_id] = {
                 "runs": len(runs),
                 "mean_success_rate": mean_success,
@@ -346,5 +368,74 @@ class ResearchMatrixRunner:
                 "mean_score_delta_vs_baseline": mean_score - baseline_score,
                 "all_runs_negative": all(item.negative_result for item in runs),
                 "baseline": variant_id == protocol.baseline_variant_id,
+                "paired_seed_count": len(paired),
+                "paired_statistics_vs_baseline": {
+                    "success_rate": ResearchMatrixRunner._paired_statistics(
+                        success_differences, stable_seed + 17
+                    ),
+                    "mean_score": ResearchMatrixRunner._paired_statistics(
+                        score_differences, stable_seed + 31
+                    ),
+                },
             }
         return comparisons
+
+    @staticmethod
+    def _paired_statistics(differences: list[float], seed: int) -> dict[str, Any]:
+        """Intervalo bootstrap e teste de permutação pareado por inversão de sinais."""
+        count = len(differences)
+        if count < 2:
+            return {
+                "n": count,
+                "mean_delta": (sum(differences) / count) if count else None,
+                "confidence_interval_95": None,
+                "p_value_two_sided": None,
+                "method": "insufficient_paired_seeds",
+                "status": "insufficient_samples",
+            }
+
+        mean_delta = sum(differences) / count
+        rng = random.Random(seed)
+        bootstrap_means = []
+        for _ in range(5000):
+            sample = [differences[rng.randrange(count)] for _ in range(count)]
+            bootstrap_means.append(sum(sample) / count)
+        bootstrap_means.sort()
+        lower = bootstrap_means[int(0.025 * (len(bootstrap_means) - 1))]
+        upper = bootstrap_means[int(0.975 * (len(bootstrap_means) - 1))]
+
+        observed = abs(mean_delta)
+        if count <= 16:
+            total = 1 << count
+            extreme = 0
+            for mask in range(total):
+                signed_total = sum(
+                    value if mask & (1 << index) else -value
+                    for index, value in enumerate(differences)
+                )
+                if abs(signed_total / count) >= observed - 1e-12:
+                    extreme += 1
+            p_value = extreme / total
+            method = "exact_paired_sign_flip"
+        else:
+            permutations = 10_000
+            extreme = 0
+            for _ in range(permutations):
+                signed_total = sum(
+                    value if rng.getrandbits(1) else -value
+                    for value in differences
+                )
+                if abs(signed_total / count) >= observed - 1e-12:
+                    extreme += 1
+            p_value = (extreme + 1) / (permutations + 1)
+            method = "monte_carlo_paired_sign_flip"
+
+        significant = p_value < 0.05
+        return {
+            "n": count,
+            "mean_delta": mean_delta,
+            "confidence_interval_95": [lower, upper],
+            "p_value_two_sided": p_value,
+            "method": method,
+            "status": "statistically_significant_at_0.05" if significant else "not_significant_at_0.05",
+        }
