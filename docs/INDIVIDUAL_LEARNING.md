@@ -42,7 +42,7 @@ Cada passo gera uma transição com observação, ação, recompensa incremental
 - massa, velocidade, aceleração, restituição, atrito e estado estático;
 - configuração e parâmetros do cérebro neural.
 
-`FileIndividualStateRepository` grava JSON versionado com substituição atômica. O registro do episódio também contém snapshots inicial e final do indivíduo.
+`IndividualSnapshot` e `FileIndividualRepository` já existentes gravam JSON versionado com substituição atômica, incluindo sensores, corpo, física, movimento, geração, score e referência opcional ao cérebro. Os parâmetros do cérebro são persistidos separadamente por `FileBrainRepository`. O registro do episódio contém snapshots inicial e final, com a referência `brain_id` quando fornecida.
 
 A restauração exige um indivíduo já criado com os mesmos componentes-base e o mesmo ID. Sensores, visual/collider e identidade de fase não são reconstruídos por esse snapshot.
 
@@ -55,5 +55,5 @@ O runner mantém a fase e a configuração/semente do episódio. `reset()` recri
 - Descobertas ainda não são emitidas nem validadas por um sistema de conhecimento.
 - O evento `path.wrong` precisa ser produzido por regra explícita; colisões não o substituem.
 - Comparação está disponível como estrutura de domínio, mas ainda não tem visualização.
-- Não há painel visual individual nesta etapa.
+- O visualizador individual está em `rendering/neural_episode_viewer.py`; a entrada CLI está em `rendering/neural_episode_cli.py`.
 - Testes e validação foram reservados para a etapa final, conforme a instrução de execução.
