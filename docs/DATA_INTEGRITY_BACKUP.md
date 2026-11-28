@@ -92,3 +92,23 @@ A origem nunca é alterada. O destino existente é recusado. Schemas desconhecid
 ## Limites de armazenamento de backup
 
 ProjectBackup aceita `max_file_bytes` e `max_total_bytes` (padrões de 512 MiB por arquivo e 2 GiB por backup). Os limites são conferidos antes da leitura e novamente sobre os snapshots produzidos, além de serem aplicados durante a inspeção do ZIP antes de extrair conteúdo. Entradas simbólicas no ZIP e staging simbólico são recusados. Esses limites protegem o armazenamento/extração, não representam um limite de RAM do processo.
+
+
+## Integridade de artefatos binários
+
+O módulo `neural_link_game.persistence.binary_integrity` cria e verifica manifestos SHA-256 para arquivos binários selecionados explicitamente. O verificador é somente leitura; não tenta reparar, substituir ou apagar artefatos.
+
+Crie um manifesto informando cada caminho relativo ao projeto:
+
+```bash
+nlg binary-manifest --project-dir ./meu-projeto \
+  --file assets/model.bin --file assets/brand.png
+```
+
+O manifesto padrão é salvo em `.neural_link_game/binary-manifest.json`. Para verificar:
+
+```bash
+nlg verify-binaries --project-dir ./meu-projeto
+```
+
+Também é possível informar `--output` e `--manifest`. Os caminhos precisam permanecer dentro do projeto; links simbólicos, traversal, arquivos ausentes, tamanho divergente e SHA-256 divergente são recusados/reportados. Limites padrão: 512 MiB por arquivo, 2 GiB no total, 20.000 entradas e 2 MiB para o manifesto. O manifesto atesta consistência em relação aos hashes nele registrados; não é assinatura digital nem prova de origem/autenticidade.
