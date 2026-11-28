@@ -161,3 +161,14 @@ Implementar a base mínima autoral com separação entre domínio, engine, rende
 - Limites: GoalVector sem oclusão; sem visão por pixels; prévia visual dos sensores ainda pendente.
 - Guia: docs/SENSORS.md. Nenhum teste/compilação executado.
 - Próximo submódulo: cérebro neural autoral e contrato de decisão (Fase 11).
+
+## Fase 11 em andamento
+
+- MLP feedforward autoral em Python padrão: 26 entradas padrão, camadas ocultas 16/12, 2 saídas direcionais, tanh.
+- Ativações tanh/relu/sigmoid/linear; inicialização Xavier com seed; propagação direta e NetworkTrace.
+- Clone, parâmetros planos, serialização versionada e FileBrainRepository atômico.
+- NetworkInspector mostra pesos, biases, pré-ativações e ativações.
+- ModularIndividual.attach_brain valida input_size/output_size; EpisodeRunner.run_brain executa com cérebro.
+- Decisão ADR-007: evolução populacional será o primeiro mecanismo de aprendizado; sem backpropagation; sem recorrência na primeira rede. Atualização evolutiva fica na Fase 14.
+- Experimentos e cálculos de referência não executados; testes reservados ao final.
+- Próximo submódulo: ciclo individual de observar/decidir/agir, pontuação e registros (Fase 12).
