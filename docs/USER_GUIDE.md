@@ -1,0 +1,101 @@
+# Guia do usuário
+
+Este guia apresenta o fluxo mínimo para instalar o NeuralLinkGame, abrir as ferramentas e trabalhar com fases e experimentos. O projeto ainda é uma versão experimental: recursos avançados podem estar implementados sem validação empírica final.
+
+## Requisitos
+
+- Python 3.11 ou superior.
+- Sistema operacional com suporte a Python.
+- Tkinter para abrir o editor visual e o painel do laboratório.
+- Espaço em disco para fases, experimentos, checkpoints e pacotes exportados.
+
+No Linux, algumas distribuições empacotam Tkinter separadamente. Instale o pacote Tcl/Tk correspondente à sua distribuição se o Python informar que o módulo `tkinter` não está disponível.
+
+## Instalação a partir do repositório
+
+Na pasta raiz do projeto:
+
+```bash
+python -m pip install .
+```
+
+Para instalação editável durante desenvolvimento:
+
+```bash
+python -m pip install -e .
+```
+
+A instalação declara os comandos de terminal do projeto. O backend de build é setuptools; as ferramentas gráficas usam Tkinter da biblioteca padrão do Python.
+
+## Primeiro projeto
+
+Crie uma pasta para seu projeto e instale nela as quatro fases demonstrativas:
+
+```bash
+neural-link-game examples --project-dir ./meu-projeto
+```
+
+O comando não sobrescreve fases de exemplo que já existam. As fases ficam em `meu-projeto/phases/`.
+
+Abra o editor:
+
+```bash
+neural-link-game editor --project-dir ./meu-projeto
+```
+
+A galeria local de fases está disponível pelo botão **Biblioteca** no editor. Ela permite visualizar miniaturas, consultar metadados, organizar fases e importar/exportar documentos individuais.
+
+Abra o laboratório de experimentos:
+
+```bash
+neural-link-game lab --project-dir ./meu-projeto
+```
+
+## Pacotes portáteis
+
+Exporte todas as fases e experimentos de um projeto:
+
+```bash
+neural-link-game bundle export --project-dir ./meu-projeto --output ./meu-projeto.nlgbundle
+```
+
+Selecione somente alguns itens usando opções repetíveis:
+
+```bash
+neural-link-game bundle export --project-dir ./meu-projeto --output ./amostra.nlgbundle --phase reference-simple-route --experiment experimento-01
+```
+
+Importe o pacote em outro projeto:
+
+```bash
+neural-link-game bundle import --project-dir ./outro-projeto --source ./meu-projeto.nlgbundle
+```
+
+A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de gravar os arquivos. Ela não sobrescreve dados existentes. Se houver conflito de IDs ou arquivos, importe em uma pasta de projeto vazia ou resolva o conflito manualmente.
+
+## Comandos disponíveis
+
+| Comando | Finalidade |
+|---|---|
+| `neural-link-game --version` | Exibe a versão instalada |
+| `neural-link-game editor` | Abre o editor visual |
+| `neural-link-game lab` | Abre o painel de experimentos |
+| `neural-link-game examples` | Instala fases demonstrativas |
+| `neural-link-game bundle export` | Cria pacote portátil |
+| `neural-link-game bundle import` | Importa pacote portátil |
+
+Todos os comandos que operam sobre um projeto aceitam `--project-dir`. O padrão é o diretório atual.
+
+## Preservação de dados
+
+- Não remova manualmente `experiments/`, `phases/`, `checkpoints/` ou bancos de memória sem backup.
+- Pacotes portáteis são cópias de transporte, não substituem o backup operacional.
+- Guarde o manifesto e os checksums junto do pacote.
+- A importação recusa caminhos inseguros, links simbólicos, arquivos duplicados e versões de pacote desconhecidas.
+
+## Limitações conhecidas da versão experimental
+
+- A estabilidade de aprendizado, especialização cooperativa e transferência entre corpos depende de experimentos ainda não executados.
+- A galeria e as ferramentas visuais dependem de Tkinter disponível no sistema.
+- O formato de pacote portátil está na versão 1; futuras versões poderão exigir migrações explícitas.
+- Não há promessa de compatibilidade binária entre versões experimentais.
