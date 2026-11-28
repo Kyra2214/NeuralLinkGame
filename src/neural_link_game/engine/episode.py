@@ -229,6 +229,7 @@ class EpisodeRunner:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
         neural_action = self.agent.brain.decide(observation)
         self.last_memory_decision = None
+        self._last_decision_context_id = None
         if self.collective_memory is None or self.memory_decision_policy is None:
             return neural_action
 
