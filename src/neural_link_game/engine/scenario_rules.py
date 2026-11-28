@@ -8,6 +8,10 @@ from neural_link_game.engine.scenario import (
     EmitScenarioEventAction,
     EventCondition,
     OpenDoorAction,
+    PickupEntityAction,
+    DropCarriedAction,
+    PushEntityAction,
+    NeutralizeEntityAction,
     ProximityCondition,
     SetScenarioStateAction,
 )
@@ -62,4 +66,15 @@ class ScenarioRuleFactory:
                 target_entity_id=data["target_entity_id"],
                 enabled=bool(data.get("enabled", True)),
             )
+        if action_type == "pickup":
+            return PickupEntityAction()
+        if action_type == "drop_carried":
+            return DropCarriedAction()
+        if action_type == "push":
+            return PushEntityAction(
+                target_entity_id=data["target_entity_id"],
+                impulse=float(data.get("impulse", 1.0)),
+            )
+        if action_type == "neutralize":
+            return NeutralizeEntityAction(target_entity_id=data["target_entity_id"])
         raise ValueError(f"Ação desconhecida: {action_type}")
