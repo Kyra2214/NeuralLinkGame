@@ -42,6 +42,8 @@ class ProjectInitializer:
                 created_directories.append(directory)
 
         metadata_path = root / ".neural_link_game" / "project.json"
+        if metadata_path.is_symlink():
+            raise ValueError("Metadados do projeto não podem ser link simbólico.")
         created_metadata = False
         if metadata_path.exists():
             metadata = self._read_metadata(metadata_path)
