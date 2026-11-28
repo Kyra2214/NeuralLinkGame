@@ -1,0 +1,351 @@
+"""Execução de objetivos e sessão manual sem população neural."""
+
+from math import hypot
+from typing import Any
+
+from neural_link_game.core.coordinates import Vector2
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.interactions import Collectible, DoorState
+from neural_link_game.domain.objectives import (
+    ObjectiveDefinition,
+    ObjectiveGraph,
+    ObjectiveKind,
+    ObjectiveStatus,
+)
+from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.scenario_components import ScenarioState, ScenarioStateComponent
+from neural_link_game.domain.zones import CircularZone
+from neural_link_game.engine.physics import PhysicsSystem
+from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.engine.world import World
+
+
+class ObjectiveSystem:
+    def __init__(self, graph: ObjectiveGraph, agent_entity_id: str) -> None:
+        if not agent_entity_id:
+            raise ValueError("agent_entity_id não pode ser vazio.")
+        self.graph = graph
+        self.agent_entity_id = agent_entity_id
+        self.statuses = {
+            objective.objective_id: ObjectiveStatus.PENDING
+            for objective in graph.objectives
+        }
+        self.elapsed: dict[str, float] = {
+            objective.objective_id: 0.0
+            for objective in graph.objectives
+        }
+        self.phase_state = "running"
+        self.total_elapsed = 0.0
+
+    def update(self, world: World, delta_seconds: float) -> None:
+        if self.phase_state != "running":
+            return
+        if delta_seconds < 0:
+            raise ValueError("delta_seconds não pode ser negativo.")
+        self.total_elapsed += delta_seconds
+
+        if any(
+            event.name == "entity.died"
+            and event.payload.get("entity_id") == self.agent_entity_id
+            for event in world.recent_events
+        ):
+            self._fail(world, "agent_died")
+            return
+
+        try:
+            agent = world.get_entity(self.agent_entity_id)
+        except KeyError:
+            self._fail(world, "agent_missing")
+            return
+        if not agent.enabled:
+            self._fail(world, "agent_disabled")
+            return
+
+        by_id = {item.objective_id: item for item in self.graph.objectives}
+        for objective in self.graph.objectives:
+            status = self.statuses[objective.objective_id]
+            if status in {ObjectiveStatus.COMPLETED, ObjectiveStatus.FAILED}:
+                continue
+            if not all(
+                self.statuses.get(required) == ObjectiveStatus.COMPLETED
+                for required in objective.prerequisites
+            ):
+                continue
+
+            if status == ObjectiveStatus.PENDING:
+                if not self._conditions_match(world, agent, objective.preconditions, objective.precondition_mode):
+                    continue
+                self.statuses[objective.objective_id] = ObjectiveStatus.ACTIVE
+                world.emit_event(
+                    "objective.started",
+                    {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
+                )
+
+            result = self._evaluate_objective(world, agent, objective, delta_seconds)
+            if result is False:
+                self.statuses[objective.objective_id] = ObjectiveStatus.FAILED
+                world.emit_event(
+                    "objective.failed",
+                    {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
+                )
+            elif result is True and self._conditions_match(
+                world, agent, objective.postconditions, objective.postcondition_mode
+            ):
+                self.statuses[objective.objective_id] = ObjectiveStatus.COMPLETED
+                world.emit_event(
+                    "objective.completed",
+                    {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
+                )
+
+        if self._graph_completed():
+            self.phase_state = "won"
+            world.emit_event(
+                "phase.won",
+                {"agent_id": self.agent_entity_id, "elapsed_seconds": self.total_elapsed},
+            )
+
+    def reset(self, world: World | None = None) -> None:
+        self.statuses = {
+            objective.objective_id: ObjectiveStatus.PENDING
+            for objective in self.graph.objectives
+        }
+        self.elapsed = {objective.objective_id: 0.0 for objective in self.graph.objectives}
+        self.phase_state = "running"
+        self.total_elapsed = 0.0
+        if world is not None:
+            world.emit_event("phase.restarted", {"agent_id": self.agent_entity_id})
+
+    def inspect(self) -> dict[str, Any]:
+        return {
+            "phase_state": self.phase_state,
+            "elapsed_seconds": self.total_elapsed,
+            "objectives": {
+                objective_id: {
+                    "status": status.value,
+                    "elapsed_seconds": self.elapsed[objective_id],
+                }
+                for objective_id, status in self.statuses.items()
+            },
+        }
+
+    def _evaluate_objective(
+        self,
+        world: World,
+        agent,
+        objective: ObjectiveDefinition,
+        delta_seconds: float,
+    ) -> bool | None:
+        kind = objective.kind
+        if kind == ObjectiveKind.REACH:
+            return self._within_target(world, agent, objective.target_entity_id)
+        if kind == ObjectiveKind.COLLECT:
+            target = self._get_entity(world, objective.target_entity_id)
+            if target is None:
+                return False
+            collectible = target.components.try_get(Collectible)
+            if collectible is None:
+                return False
+            if collectible.collected:
+                return True
+            if self._entities_touch(agent, target):
+                collectible.collected = True
+                target.enabled = False
+                world.emit_event(
+                    "item.collected",
+                    {"agent_id": agent.entity_id, "item_id": target.entity_id, "key_id": collectible.item_id},
+                )
+                return True
+            return None
+        if kind == ObjectiveKind.ACTIVATE:
+            target = self._get_entity(world, objective.target_entity_id)
+            if target is None:
+                return False
+            door = target.components.try_get(DoorState)
+            state = target.components.try_get(ScenarioStateComponent)
+            return bool(
+                (door is not None and door.is_open)
+                or (state is not None and state.state in {ScenarioState.ACTIVE, ScenarioState.COMPLETED})
+            )
+        if kind == ObjectiveKind.SURVIVE:
+            self.elapsed[objective.objective_id] += delta_seconds
+            return self.elapsed[objective.objective_id] >= objective.duration_seconds
+        if kind == ObjectiveKind.ELIMINATE:
+            target = self._get_entity(world, objective.target_entity_id)
+            if target is None:
+                return False
+            state = target.components.try_get(ScenarioStateComponent)
+            return not target.enabled or (
+                state is not None and state.state == ScenarioState.DEFEATED
+            )
+        if kind == ObjectiveKind.AVOID:
+            target_id = objective.target_entity_id
+            for event in world.recent_events:
+                if event.name == "collision.resolved" and target_id in {
+                    event.payload.get("entity_a"),
+                    event.payload.get("entity_b"),
+                }:
+                    return False
+            self.elapsed[objective.objective_id] += delta_seconds
+            return self.elapsed[objective.objective_id] >= objective.duration_seconds
+        if kind == ObjectiveKind.TRANSPORT:
+            item = self._get_entity(world, objective.target_entity_id)
+            destination = self._get_entity(world, objective.destination_entity_id)
+            if item is None or destination is None:
+                return False
+            return self._within_target(world, item, destination.entity_id)
+        return False
+
+    def _conditions_match(self, world, agent, conditions, mode: str) -> bool:
+        if not conditions:
+            return True
+        results = [self._condition_match(world, agent, condition) for condition in conditions]
+        return any(results) if mode == "any" else all(results)
+
+    def _condition_match(self, world, agent, condition) -> bool:
+        condition_type = condition.condition_type
+        if condition_type == "proximity":
+            target = self._get_entity(world, condition.target_entity_id)
+            if target is None:
+                return False
+            offset = target.transform.position - agent.transform.position
+            return hypot(offset.x, offset.y) <= float(condition.radius)
+        if condition_type == "event":
+            return any(
+                event.name == condition.event_name
+                and (
+                    condition.target_entity_id is None
+                    or event.payload.get("entity_id") == condition.target_entity_id
+                )
+                for event in world.recent_events
+            )
+        if condition_type == "entity_state":
+            target = self._get_entity(world, condition.target_entity_id)
+            state = target.components.try_get(ScenarioStateComponent) if target else None
+            return state is not None and state.state.value == condition.expected_state
+        if condition_type == "item_collected":
+            target = self._get_entity(world, condition.target_entity_id)
+            collectible = target.components.try_get(Collectible) if target else None
+            return collectible is not None and collectible.collected
+        if condition_type == "door_open":
+            target = self._get_entity(world, condition.target_entity_id)
+            door = target.components.try_get(DoorState) if target else None
+            return door is not None and door.is_open
+        if condition_type == "elapsed_time":
+            return self.total_elapsed >= float(condition.duration_seconds or 0)
+        if condition_type == "collision":
+            return any(
+                event.name == "collision.resolved"
+                and agent.entity_id in {event.payload.get("entity_a"), event.payload.get("entity_b")}
+                for event in world.recent_events
+            )
+        if condition_type == "entity_dead":
+            target = self._get_entity(world, condition.target_entity_id)
+            state = target.components.try_get(ScenarioStateComponent) if target else None
+            return target is not None and (
+                not target.enabled or (state is not None and state.state == ScenarioState.DEFEATED)
+            )
+        return False
+
+    def _within_target(self, world: World, entity, target_id: str | None) -> bool:
+        target = self._get_entity(world, target_id)
+        if target is None:
+            return False
+        target_radius = 0.5
+        zone = target.components.try_get(CircularZone)
+        collider = target.components.try_get(CircleCollider)
+        if zone is not None:
+            target_radius = zone.radius
+        elif collider is not None:
+            target_radius = collider.world_radius(target.transform)
+        offset = target.transform.position - entity.transform.position
+        entity_collider = entity.components.try_get(CircleCollider)
+        entity_radius = entity_collider.world_radius(entity.transform) if entity_collider else 0.0
+        return hypot(offset.x, offset.y) <= target_radius + entity_radius
+
+    @staticmethod
+    def _entities_touch(first, second) -> bool:
+        first_collider = first.components.try_get(CircleCollider)
+        second_collider = second.components.try_get(CircleCollider)
+        first_radius = first_collider.world_radius(first.transform) if first_collider else 0.35
+        second_radius = second_collider.world_radius(second.transform) if second_collider else 0.35
+        offset = second.transform.position - first.transform.position
+        return hypot(offset.x, offset.y) <= first_radius + second_radius
+
+    @staticmethod
+    def _get_entity(world: World, entity_id: str | None):
+        if not entity_id:
+            return None
+        try:
+            return world.get_entity(entity_id)
+        except KeyError:
+            return None
+
+    def _graph_completed(self) -> bool:
+        grouped_ids = {
+            objective_id
+            for group in self.graph.groups
+            for objective_id in group.objective_ids
+        }
+        units: list[bool] = []
+        for group in self.graph.groups:
+            states = [
+                self.statuses[item_id] == ObjectiveStatus.COMPLETED
+                for item_id in group.objective_ids
+            ]
+            units.append(all(states) if group.mode == "all" else any(states))
+        for objective_id, status in self.statuses.items():
+            if objective_id not in grouped_ids:
+                units.append(status == ObjectiveStatus.COMPLETED)
+        if not units:
+            return False
+        return all(units) if self.graph.completion_mode == "all" else any(units)
+
+    def _fail(self, world: World, cause: str) -> None:
+        self.phase_state = "failed"
+        world.emit_event(
+            "phase.failed",
+            {"agent_id": self.agent_entity_id, "cause": cause},
+        )
+
+
+class ManualPhaseSession:
+    """Permite testar lógica/objetivos com movimento manual, sem população neural."""
+
+    def __init__(
+        self,
+        world: World,
+        agent_entity_id: str,
+        objectives: ObjectiveSystem,
+        *,
+        fixed_delta_seconds: float = 1.0 / 60.0,
+        scenario_system: ScenarioSystem | None = None,
+        physics_system: PhysicsSystem | None = None,
+    ) -> None:
+        self.world = world
+        self.agent_entity_id = agent_entity_id
+        self.objectives = objectives
+        self.fixed_delta_seconds = fixed_delta_seconds
+        self.scenario_system = scenario_system or ScenarioSystem()
+        self.physics_system = physics_system
+
+    def move_agent(self, position: Vector2) -> None:
+        agent = self.world.get_entity(self.agent_entity_id)
+        agent.transform = type(agent.transform)(
+            position=position,
+            rotation_radians=agent.transform.rotation_radians,
+            scale=agent.transform.scale,
+        )
+
+    def step(self, count: int = 1) -> None:
+        if count < 0:
+            raise ValueError("count não pode ser negativo.")
+        for _ in range(count):
+            self.world.begin_step()
+            self.scenario_system.update(self.world, self.fixed_delta_seconds)
+            if self.physics_system is not None:
+                self.physics_system.update(self.world, self.fixed_delta_seconds)
+            self.objectives.update(self.world, self.fixed_delta_seconds)
+            self.world.finish_step()
+
+    def restart(self) -> None:
+        self.objectives.reset(self.world)
