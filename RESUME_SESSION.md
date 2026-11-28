@@ -1,46 +1,36 @@
 # NeuralLinkGame: retomada de sessão
 
 **Atualizado em:** 2026-11-28  
-**Branch autorizada:** `main`  
-**Último checkpoint publicado:** `8f61f3679916973604c1a386b875f613989ed34f`
+**Branch autorizada:** main  
+**Último checkpoint publicado:** 1e06ee2780a22db0ee0cda621853060e37061c0d
 
 ## Estado real
 
-- Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 23.
-- Fases 0 a 15: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes conforme o roadmap.
-- Fase 16: curriculum com variações, rotas alternativas, mapas inéditos, divisão de conjuntos, scheduler integrado, preservação dos cérebros entre fases, registro explícito de habilidades, reintrodução programada, retenção, transferência e detector de dependência de mapas memorizados implementados em código. A curadoria dos metadados e a validação empírica ainda faltam.
-- Fase 17: implementados saúde/inventário, armadilhas contact/proximity/timed, teletransportadores perigosos com cooldown/rearmamento, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra pickup/drop/push/neutralize, portas condicionais por chave e transporte com soltura automática.
-- Fase 17: adicionados `create_exploration_return_phase()` e `create_compound_interaction_phase()` em `examples/reference_maps.py`. O segundo combina chave/porta, neutralização, transporte e chegada. Esses cenários ainda não foram executados. Pendente validação combinada das habilidades antigas em fases compostas.
-- Fase 18: editor ampliado com hierarquia, alinhamento/distribuição, desenho de caminhos/parede, rotas de patrulha visuais, edição e preview de sensores/regras, playtest em janela filha com pause/reset/step/inspeção, biblioteca de miniaturas/metadata, organização, import/export, prefabs e templates. A compatibilidade de schemas está preparada por registry, sem migrações concretas para versões ainda inexistentes. Nenhuma UI foi executada.
-- Fase 19: laboratório conectado ao EvolutionCoordinator; registra metadata/configuração, parâmetros, código/conhecimento, métricas individuais, trajetórias, eventos de descoberta, observações, ativações neurais, snapshots de pesos, deltas entre gerações e snapshots de memória coletiva. Criados painel Tk, séries históricas, comparação, export JSON/CSV e replay por seed/revisão/fingerprint da fase. Ainda sem execução.
-- Fases 20 a 23 ainda não iniciadas.
-- Nenhum teste, build ou validação foi executado durante a implementação. Todos permanecem reservados para a etapa final.
-- Percentual global não calculado.
+- Repositório: Kyra2214/NeuralLinkGame; roadmap oficial: docs/ROADMAP.md, fases 0 a 23.
+- Fase 0: especificação documental concluída.
+- Fases 1 a 19: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes. Fases 16 a 19 possuem subsistemas escritos/conectados, mas nenhum foi validado por execução.
+- Fase 20: em implementação. Foi criado o segundo corpo experimental retangular com RectangleVisual, RectangleCollider, ação diferencial, BodyProfile, sensor de dimensões, seleção do corpo por metadata da fase, adaptação da dimensão neural da população, persistência de snapshots schema 2 e colisões mistas no motor.
+- Fase 20 ainda pendente: transferência explícita de habilidades entre corpos; avaliação de novas formas (robô/humanoide/animal) após estabilização; testes de compatibilidade ainda não executados; revisar e ampliar a API de perfis conforme os próximos submódulos.
+- Fases 21 a 23: não iniciadas.
+- Nenhum teste, build ou validação foi executado. Todos permanecem reservados para a etapa final.
+- Percentual global: não calculado, pois o roadmap usa status parciais e ainda não houve validação.
 
 ## Último submódulo publicado
 
-Documentação nova/atualizada: `docs/ADVANCED_CHALLENGES.md`, `docs/EDITOR.md`, `docs/OBSERVABILITY.md`.
-
-Arquivos principais alterados na Fase 17:
-- `domain/interactions.py`: saúde, inventário, CarrySlot/Carryable/Pushable, armadilhas e teletransportadores.
-- `domain/individual.py` e `domain/individual_snapshot.py`: componentes de saúde/inventário e persistência compatível.
-- `engine/carry.py`: pegar, carregar, soltar e empurrar com limites de proximidade/impulso.
-- `engine/scenario.py`: teletransporte, dano de armadilhas, regras de neutralização e ações de interação.
-- `engine/phase_loader.py`, `engine/scenario_rules.py`, `engine/objectives.py`: criação e integração dos novos elementos/regras/objetivos.
-- `domain/elements.py` e `domain/phase_validation.py`: catálogo e validação das novas propriedades/ações.
-- `editor/model.py`, `editor/tk_editor.py`, `editor/library.py`, `editor/library_ui.py`, `rendering/window.py`, `engine/application.py`, `domain/sensors.py`, `engine/phase_loader.py`.
-- `lab/repository.py`, `lab/replay.py`, `lab/dashboard.py`, `lab/metadata.py`, `lab/tk_dashboard.py`, `lab/__main__.py`.
-- `engine/recording.py`, `engine/episode.py`, `evolution/coordinator.py`, `memory/collective_memory.py`, `domain/brain.py`.
-- `docs/ADVANCED_CHALLENGES.md`, `docs/EDITOR.md`, `docs/OBSERVABILITY.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, `README.md`.
+- Commit: 1e06ee2780a22db0ee0cda621853060e37061c0d (correção de passagem única na resolução de colisões retângulo/círculo).
+- Commits anteriores da mesma etapa: 76104db07e19603c8d10462f263274cc24fb213a (integração do corpo retangular), ceebb279c4c52cfe124ade05c75429bc29070efb (colisões mistas).
+- Arquivos principais: domain/body_profile.py, domain/rectangle_movement.py, domain/individual.py, domain/sensors.py, domain/individual_snapshot.py, engine/phase_loader.py, engine/physics.py, evolution/population.py.
+- Os arquivos acima estão na branch main; não executar testes/builds durante a implementação.
 
 ## Próxima ação
 
-Fases 17 e 18 possuem implementação-base escrita, com itens de integração/validação ainda parciais. Continuar pela Fase 20 (novos corpos e sensores), sem executar testes/builds/validações antes de implementar 100% do roadmap.
+Continuar a Fase 20 com testes de compatibilidade escritos (sem executar), documentação do perfil corporal, registro de habilidades transferíveis e integração restante. Depois consultar novamente o roadmap e iniciar a Fase 21 imediatamente, sem esperar nova autorização.
 
 ## Regras permanentes
 
-- Trabalhar somente na branch `main`; não fazer force push nem sobrescrever trabalho.
+- Trabalhar somente na branch main; não fazer force push nem sobrescrever trabalho.
 - Atualizar roadmap, changelog e retomada a cada submódulo.
 - Criar commits separados por submódulo e continuar imediatamente.
 - Não gerar ZIP.
 - Não declarar funcionamento validado sem execução comprovada.
+- Preservar fases, experimentos, snapshots, descobertas e dados existentes.

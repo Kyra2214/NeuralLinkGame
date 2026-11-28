@@ -4,6 +4,11 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 20: criado o perfil sensório-motor BodyProfile e o segundo corpo experimental retangular, com visual/colisor independentes e controle diferencial de duas saídas neurais.
+- Fase 20: adicionados BodyDimensionsSensor e suite retangular própria; PhaseLoader seleciona o corpo por metadata da fase e a população dimensiona a MLP pela interface do indivíduo.
+- Fase 20: snapshots individuais schema 2 preservam corpo retangular, rodas e sensores, mantendo leitura de snapshots circulares schema 1.
+- Fase 20: motor físico passou a resolver contatos retângulo-retângulo, retângulo-círculo e limites do mundo; validação empírica e testes permanecem reservados para a etapa final.
+
 - Fase 19: laboratório integrado ao coordenador, com metadata de experimento, snapshots da memória coletiva, métricas por geração/indivíduo, trajetórias, traces neurais por tick, snapshots/deltas de pesos, comparação, gráficos históricos, exportação JSON/CSV e replay por seed/fingerprint de fase. Painel Tk e documentação em `docs/OBSERVABILITY.md`; ainda sem execução/validação.
 - Fase 18: editor ampliado com hierarquia, alinhamento/distribuição, desenho de caminhos/parede, rotas de patrulha visuais, edição/preview de sensores e regras, teste manual em janela filha, biblioteca com miniaturas/metadata, pastas/categorias, prefabs, templates e importação/exportação versionada com registry de migrações. Ainda não executado nem validado.
 - Fase 17: adicionados mapas de referência de exploração/retorno e enigma composto, combinando chave/porta condicional, neutralização de guarda, transporte de caixa e chegada. Mapas adicionados, ainda não executados.

@@ -33,11 +33,12 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [~] Ambiente de referência, sensores, cérebro neural e execução individual.
 - [~] População, avaliação, seleção, mutação, genealogia e checkpoints.
 - [~] Memória episódica individual e memória coletiva contextual.
-- [ ] Curriculum, generalização e desafios avançados.
-- [ ] Editor avançado e laboratório de experimentos.
-- [ ] Robustez, novos corpos, pesquisa experimental e distribuição.
+- [~] Curriculum, generalização e desafios avançados (Fases 16 e 17).
+- [~] Editor avançado e laboratório de experimentos (Fases 18 e 19).
+- [~] Novos corpos, sensores e capacidades (Fase 20 em implementação).
+- [ ] Robustez, pesquisa experimental e distribuição (Fases 21 a 23).
 
-**Situação:** o projeto está em implementação contínua. As fases 14 e 15 têm subsistemas escritos e conectados, mas ainda possuem integrações pendentes. Nenhuma validação final foi declarada; testes e builds serão executados somente após a implementação integral do roadmap.
+**Situação:** há implementação-base escrita nas Fases 1 a 20, com integrações e validação final pendentes em diferentes graus. A Fase 20 iniciou o segundo corpo experimental retangular, com direção diferencial, sensores próprios, adaptação da dimensão neural, física e persistência. Nenhuma validação foi declarada; testes e builds permanecem reservados para o encerramento do roadmap.
 
 ## Documentação
 

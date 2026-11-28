@@ -529,16 +529,18 @@ Tornar o aprendizado compreensível, comparável, reproduzível e auditável.
 ### Objetivo
 Comprovar que a arquitetura modular permite trocar o corpo sem reconstruir os sistemas centrais.
 
-- [ ] Definir contrato para novos formatos de corpo.
-- [ ] Criar segundo corpo experimental.
-- [ ] Criar colisor correspondente ao novo corpo.
-- [ ] Definir capacidades e ações específicas por corpo.
-- [ ] Definir sensores disponíveis por corpo.
-- [ ] Avaliar como a rede recebe observações de corpos diferentes.
-- [ ] Avaliar adaptação ou configuração de entradas e saídas.
-- [ ] Criar testes de compatibilidade entre corpo, colisor e cérebro.
+- [~] Definir contrato descritivo de perfil corporal (BodyProfile) e assinatura sensório-motora.
+- [~] Criar segundo corpo experimental retangular (RectangleVisual + RectangleCollider).
+- [~] Criar colisor correspondente e integrá-lo à física com colisões retângulo-retângulo, retângulo-círculo e limites do mundo.
+- [~] Definir ação específica por corpo: direção XY para círculo e direção diferencial (rodas esquerda/direita) para retângulo.
+- [~] Definir sensores disponíveis por corpo; o retângulo inclui sensor de dimensões e suite própria de raios.
+- [~] Definir como a rede recebe observações por vetores de dimensão declarada e estável.
+- [~] Adaptar a topologia neural às dimensões de entrada/saída declaradas pelo indivíduo e registrar a interface no perfil da população.
+- [~] Criar testes de compatibilidade entre corpo, colisor, sensores, cérebro, snapshots e física (escritos, ainda não executados).
 - [ ] Avaliar robôs, humanoides, animais ou outras formas somente quando os fundamentos estiverem estáveis.
 - [ ] Registrar quais habilidades são transferíveis entre corpos.
+
+**Estado:** primeira integração retangular escrita: factory de corpo, perfil, ação diferencial, sensor de dimensões, seleção por metadata de fase, adaptação automática da entrada da MLP, persistência versionada compatível com snapshots circulares antigos, renderização já suportada e colisões mistas no motor. Testes de compatibilidade foram adicionados como código, mas não executados. Transferência de habilidades e novos tipos de corpo permanecem pendentes. A fase continua parcial.
 
 **Entrega:** prova de que o sistema modular aceita novas formas físicas sem reescrever população, gerações e memória.
 
@@ -654,4 +656,4 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 11. Curriculum, generalização e desafios avançados.
 12. Laboratório, robustez, novos corpos e distribuição.
 
-**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas fases 1 a 15, com diferentes níveis de integração; Fases 14 e 15 estão em implementação. Nenhuma fase de implementação está declarada validada, pois testes, builds e baterias de validação foram reservados para o encerramento de 100% do roadmap. Fases 16 a 23 ainda não foram iniciadas.
+**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 20, com diferentes níveis de integração. Fases 16 a 19 possuem subsistemas escritos/conectados, ainda sem validação final. Fase 20 está em implementação: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência de habilidades e validação permanecem pendentes. Fases 21 a 23 ainda não foram iniciadas. Nenhuma fase de implementação está declarada validada; testes, builds e baterias de validação estão reservados para o encerramento de 100% do roadmap.
