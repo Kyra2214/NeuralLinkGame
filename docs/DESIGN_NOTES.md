@@ -141,3 +141,8 @@ O schema JSON inicial e o repositório atômico foram definidos em ADR-004 e doc
 ## Catálogo de elementos e carregamento
 
 O catálogo declarativo e a validação foram movidos para o domínio para impedir dependência da engine em relação ao editor. ADR-005 define que a UI consulta o catálogo e `PhaseLoader` converte fases validadas em entidades/componentes do mundo. Comportamentos ativos de entidades continuam nas fases seguintes.
+
+
+## Entidades e comportamentos do cenário
+
+Entidades de cenário usam `ScenarioEntity`, estado/objetivos próprios e `ScenarioSystem`; indivíduos neurais continuam em `ModularIndividual`. Comportamentos iniciais incluem patrulha, perseguição e guarda. Regras declarativas usam condições de proximidade/evento e ações de estado, evento, porta e ativação. Limites estão em docs/SCENARIO_ENTITIES.md.
