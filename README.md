@@ -41,11 +41,13 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [ ] Primeira população e ciclo de gerações implementados.
 - [ ] Editor visual implementado.
 
-**Situação:** especificação inicial concluída; implementação ainda não iniciada. Nenhum motor de jogo, editor ou cérebro neural foi implementado ainda.
+**Situação:** Fase 0 documental concluída. A fundação de pacotes e contratos da Fase 1 foi iniciada; engine, editor visual e cérebro neural ainda não foram implementados.
 
 ## Documentação
 
 - [Especificação funcional e técnica](docs/FOUNDATION_SPEC.md)
+- [Arquitetura inicial](docs/ARCHITECTURE.md)
+- [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Notas de arquitetura e decisões](docs/DESIGN_NOTES.md)
