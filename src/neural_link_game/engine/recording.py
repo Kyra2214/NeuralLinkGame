@@ -30,6 +30,8 @@ class EpisodeRecorder:
         self._actions: list[dict[str, Any]] = []
         self._outcome: str | None = None
         self._final_tick: int | None = None
+        self._initial_individual_state: dict[str, Any] | None = None
+        self._final_individual_state: dict[str, Any] | None = None
         self._attached_bus: EventBus | None = None
 
     def attach(self, event_bus: EventBus) -> None:
@@ -66,6 +68,17 @@ class EpisodeRecorder:
             {"tick": tick, "individual_id": individual_id, "values": list(values)}
         )
 
+    def record_individual_states(
+        self,
+        *,
+        initial: dict[str, Any] | None = None,
+        final: dict[str, Any] | None = None,
+    ) -> None:
+        if initial is not None:
+            self._initial_individual_state = dict(initial)
+        if final is not None:
+            self._final_individual_state = dict(final)
+
     def finish(self, *, outcome: str, final_tick: int) -> None:
         if self._outcome is not None:
             raise RuntimeError("O episódio já foi finalizado.")
@@ -85,6 +98,10 @@ class EpisodeRecorder:
             "actions": list(self._actions),
             "outcome": self._outcome,
             "final_tick": self._final_tick,
+            "individual_state": {
+                "initial": self._initial_individual_state,
+                "final": self._final_individual_state,
+            },
         }
 
     def to_json(self) -> str:
