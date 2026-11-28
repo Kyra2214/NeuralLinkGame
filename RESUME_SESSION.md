@@ -44,6 +44,7 @@ Implementado:
 - `memory/collective_memory.py`: descobertas contextualizadas, evidências, deduplicação por fase/revisão/contexto, estados candidate/validated/refuted/disputed, confiança, histórico de validação, busca e intercâmbio JSON.
 - `EpisodeRunner.report_discovery()`: delega novidade à memória coletiva quando conectada e despacha imediatamente eventos explícitos para pontuação e gravação.
 - `EpisodeRunner.query_collective_memory()` e `CollectiveMemory.query_for_agent()`: consultam somente fatos validados no mesmo contexto.
+- `EpisodeRunner.query_episodic_memory()`: consulta o histórico persistido do próprio indivíduo.
 - A conclusão bem-sucedida de uma fase gera automaticamente uma descoberta validada `phase-solution` contextual; outros produtores ainda dependem das regras concretas do mundo.
 - `EvolutionCoordinator`: conecta a memória coletiva aos episódios e persiste cada episódio imediatamente quando o indivíduo termina.
 - Documentação: `docs/MEMORY.md`.
@@ -88,6 +89,7 @@ Pendências Fase 15:
 - `658ff94`, `3126069`, `58383a0`: documentação de memória, arquitetura e população.
 - `51ff558`, `e5eaaa1`: README e changelog.
 - `5bab1cf`, `654ab66`, `5effc5a`: consulta contextual validada pelos episódios.
+- `96746f5`, `7b87ef9`, `86e2672`, `59bd0e2`, `929854d`, `353b8ce`: consulta à memória episódica e documentação das duas consultas.
 - `0aaddd3`: histórico de validação e evidência conflitante.
 - `914bba8`, `19ae28b`, `ebcef50`, `28afef4`: ADR-008 e índice de decisões.
 - `e4cfd43`, `e4d6035`, `1660da0`: preservação ativa de diversidade e restauração da política.
