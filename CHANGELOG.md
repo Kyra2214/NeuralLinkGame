@@ -14,6 +14,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: EpisodeRunner pode classificar descobertas pela memória coletiva e despachar imediatamente eventos explícitos para score/gravador; EvolutionCoordinator conecta a memória coletiva e pode persistir episódios concluídos.
 - Fase 15: adicionada consulta de descobertas validadas estritamente no mesmo contexto; os bancos SQLite agora fecham conexões em todos os caminhos de operação.
 - Fase 15: EpisodeRunner expõe consulta ao histórico episódico do próprio indivíduo e consulta à memória coletiva validada do contexto atual.
+- Fase 15: consultas limitadas priorizam episódios e descobertas vistos mais recentemente; exportações completas mantêm o acervo integral.
 - Fase 15: reiniciar um episódio preserva os conectores de memória e o callback de persistência, sem perder a integração após o reset.
 - Fase 15: o ID único do episódio agora também faz parte dos metadados do registro serializado, conectando evidências coletivas ao episódio de origem.
 - Fase 15: eventos explícitos de descoberta/erro não podem mais alterar pontuação ou memória após o episódio ser finalizado.
