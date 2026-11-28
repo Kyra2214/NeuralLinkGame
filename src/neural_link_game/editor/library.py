@@ -85,6 +85,8 @@ class PhaseMigrationRegistry:
         self._migrations[source_version] = migration
 
     def migrate(self, payload: dict[str, Any], source_version: int) -> dict[str, Any]:
+        if isinstance(source_version, bool) or not isinstance(source_version, int):
+            raise ValueError("source_version deve ser inteiro.")
         if source_version > self.current_version or source_version < 1:
             raise ValueError(f"Schema de fase não suportado: {source_version}.")
         result = deepcopy(payload)
@@ -183,7 +185,8 @@ class PrefabLibrary:
     ) -> Path:
         if not prefab_id or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for char in prefab_id):
             raise ValueError("prefab_id deve conter somente letras, números, '_' ou '-'.")
-        selected = [deepcopy(item) for item in phase.entities if item.entity_id in set(entity_ids)]
+        selected_ids = set(entity_ids)
+        selected = [deepcopy(item) for item in phase.entities if item.entity_id in selected_ids]
         if not selected:
             raise ValueError("Selecione ao menos uma entidade para criar um prefab.")
         layer_ids = {item.layer_id for item in selected}
@@ -199,6 +202,7 @@ class PrefabLibrary:
             entities=selected,
             metadata={"prefab": True, "description": description},
         )
+        document.validate()
         path = self.root / f"{prefab_id}.json"
         PhasePackageManager._atomic_write(path, encode_phase(document))
         return path
@@ -207,7 +211,9 @@ class PrefabLibrary:
         if not prefab_id or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for char in prefab_id):
             raise ValueError("prefab_id inválido.")
         path = self.root / f"{prefab_id}.json"
-        return decode_phase(path.read_text(encoding="utf-8"))
+        phase = decode_phase(path.read_text(encoding="utf-8"))
+        phase.validate()
+        return phase
 
     def instantiate(
         self,
@@ -240,6 +246,7 @@ class PhaseTemplateRepository:
         template.phase_id = f"template-{template_id}"
         template.name = f"Template: {phase.name}"
         template.revision = 1
+        template.validate()
         path = self.root / f"{template_id}.json"
         PhasePackageManager._atomic_write(path, encode_phase(template))
         return path
@@ -286,7 +293,7 @@ class PhaseProjectIndex:
     ) -> None:
         if not phase_id:
             raise ValueError("phase_id não pode ser vazio.")
-        if folder.startswith("/") or ".." in Path(folder).parts:
+        if not isinstance(folder, str) or Path(folder).is_absolute() or ".." in Path(folder.replace("\\", "/")).parts:
             raise ValueError("folder deve ser um caminho relativo seguro.")
         self._entries[phase_id] = {
             "folder": folder,
