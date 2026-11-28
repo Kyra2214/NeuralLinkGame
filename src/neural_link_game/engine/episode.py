@@ -109,6 +109,7 @@ class EpisodeRunner:
         self.episode_id = uuid4().hex
         self.discovery_classifier: Callable[..., bool] | None = None
         self.collective_memory: Any | None = None
+        self.completion_handler: Callable[[], None] | None = None
 
     def observe(self) -> tuple[float, ...]:
         return self.agent.observe(self.world)
@@ -366,3 +367,5 @@ class EpisodeRunner:
         self.recorder.record_individual_states(final=final_state)
         self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
         self._finished = True
+        if self.completion_handler is not None:
+            self.completion_handler()
