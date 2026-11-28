@@ -19,6 +19,7 @@ class TkPhaseRenderer:
         *,
         preview_delta: Vector2 = Vector2(),
         show_grid: bool = True,
+        selected_cell: tuple[int, int] | None = None,
     ) -> None:
         self.canvas.delete("all")
         width = max(1, int(self.canvas.winfo_width()))
@@ -27,6 +28,8 @@ class TkPhaseRenderer:
         self.camera.viewport_height = height
         if show_grid:
             self._draw_grid(phase, width, height)
+        if selected_cell is not None:
+            self._draw_selected_cell(phase, selected_cell)
 
         visible_layers = {
             layer.layer_id for layer in phase.layers if layer.visible
@@ -60,6 +63,24 @@ class TkPhaseRenderer:
             world_y = cell_y * phase.cell_height
             screen_y = self.camera.world_to_screen(Vector2(0, world_y)).y
             self.canvas.create_line(0, screen_y, width, screen_y, fill="#343a43")
+
+    def _draw_selected_cell(self, phase: PhaseDocument, cell: tuple[int, int]) -> None:
+        x = cell[0] * phase.cell_width
+        y = cell[1] * phase.cell_height
+        top_left = self.camera.world_to_screen(Vector2(x, y))
+        bottom_right = self.camera.world_to_screen(
+            Vector2(x + phase.cell_width, y + phase.cell_height)
+        )
+        self.canvas.create_rectangle(
+            top_left.x,
+            top_left.y,
+            bottom_right.x,
+            bottom_right.y,
+            outline="#ffd166",
+            fill="#ffd166",
+            stipple="gray25",
+            width=2,
+        )
 
     def _draw_entity(
         self,
