@@ -109,9 +109,14 @@ def builtin_elements() -> tuple[ElementDefinition, ...]:
         ElementDefinition("trap", "Armadilha", "hazards", "circle", "#bd594e", (
             number("radius", 0.5, 0.01), number("damage", 1.0, 0.0),
             PropertySpec("trigger", "string", default="contact", choices=("contact", "proximity", "timed")),
+            number("trigger_range", 1.0, 0.0),
+            number("delay_seconds", 1.0, 0.0),
         ), False),
         ElementDefinition("damage_zone", "Zona de dano", "hazards", "circle", "#a94343", (
             number("radius", 0.75, 0.01), number("damage", 1.0, 0.0),
+            PropertySpec("trigger", "string", default="contact", choices=("contact", "proximity", "timed")),
+            number("trigger_range", 1.0, 0.0),
+            number("delay_seconds", 1.0, 0.0),
         ), False),
         ElementDefinition("safe_zone", "Zona segura", "zones", "circle", "#438b70", (
             number("radius", 0.75, 0.01),
