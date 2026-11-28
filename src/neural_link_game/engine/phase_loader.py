@@ -12,6 +12,7 @@ from neural_link_game.domain.scenario_components import (
     ObjectiveComponent,
     ScenarioStateComponent,
 )
+from neural_link_game.engine.scenario_rules import ScenarioRuleFactory
 from neural_link_game.engine.scenario import (
     GuardBehavior,
     PatrolBehavior,
@@ -74,6 +75,8 @@ class PhaseLoader:
             transform=definition.transform,
         )
         entity.add_component(ScenarioStateComponent())
+        if properties.get("rules"):
+            entity.add_component(ScenarioRuleFactory().build(properties["rules"]))
         entity_type = definition.entity_type
         color = str(properties.get("color", "#697586"))
 
