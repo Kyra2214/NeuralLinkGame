@@ -20,6 +20,7 @@ from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.population import PopulationFactory
 from neural_link_game.evolution.topology import TopologyMutationConfig
 from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.memory.decision import MemoryRetentionPolicy
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 
 
@@ -36,6 +37,9 @@ class ResearchVariant:
     observation_mask: ObservationMask | None = None
     memory_replay_enabled: bool = False
     memory_replay_maximum_state_distance: float = 0.0
+    memory_max_age_generations: int | None = None
+    memory_max_records_per_context: int = 100
+    memory_minimum_confidence: float = 0.0
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.variant_id):
@@ -65,6 +69,11 @@ class ResearchVariant:
                 raise ValueError("role_assignments incompatível com role_vocabulary.")
         elif self.role_assignments:
             raise ValueError("role_assignments exige role_vocabulary.")
+        MemoryRetentionPolicy(
+            max_age_generations=self.memory_max_age_generations,
+            max_records_per_context=self.memory_max_records_per_context,
+            minimum_confidence=self.memory_minimum_confidence,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +270,13 @@ class ResearchMatrixRunner:
                     episode_memory_repository=episode_memory,
                     memory_replay_enabled=variant.memory_replay_enabled,
                     memory_replay_maximum_state_distance=variant.memory_replay_maximum_state_distance,
+                    memory_retention_policy=(
+                        MemoryRetentionPolicy(
+                            max_age_generations=variant.memory_max_age_generations,
+                            max_records_per_context=variant.memory_max_records_per_context,
+                            minimum_confidence=variant.memory_minimum_confidence,
+                        ) if variant.memory_replay_enabled else None
+                    ),
                 )
                 generation_records = []
                 evaluated_population = population
@@ -292,6 +308,14 @@ class ResearchMatrixRunner:
                         ),
                         "memory_replay_enabled": variant.memory_replay_enabled,
                         "memory_replay_maximum_state_distance": variant.memory_replay_maximum_state_distance,
+                        "memory_retention_policy": {
+                            "max_age_generations": variant.memory_max_age_generations,
+                            "max_records_per_context": variant.memory_max_records_per_context,
+                            "minimum_confidence": variant.memory_minimum_confidence,
+                            "validated_only": True,
+                            "successful_episodes_only": True,
+                            "deletes_persisted_records": False,
+                        },
                     })
                     population = cycle.next_population
                     self._apply_observation_mask(population, variant.observation_mask)
