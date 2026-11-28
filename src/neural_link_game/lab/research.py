@@ -1,0 +1,263 @@
+"""Matriz de experimentos controlados para comparar variantes evolutivas."""
+from dataclasses import dataclass, field
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from typing import Any
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.cooperation.team import TeamCommunicationBus
+from neural_link_game.domain.phase import PhaseDocument
+from neural_link_game.evolution.coordinator import EvolutionCoordinator
+from neural_link_game.evolution.population import PopulationFactory
+from neural_link_game.evolution.topology import TopologyMutationConfig
+
+
+@dataclass(frozen=True, slots=True)
+class ResearchVariant:
+    variant_id: str
+    label: str
+    topology_mutation: TopologyMutationConfig | None = None
+    cooperative_message_payload_size: int = 0
+    cooperative_max_messages: int = 4
+    limitations: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.variant_id):
+            raise ValueError("variant_id inválido.")
+        if not self.label.strip():
+            raise ValueError("label obrigatório.")
+        if (
+            isinstance(self.cooperative_message_payload_size, bool)
+            or not isinstance(self.cooperative_message_payload_size, int)
+            or self.cooperative_message_payload_size < 0
+        ):
+            raise ValueError("cooperative_message_payload_size inválido.")
+        if (
+            isinstance(self.cooperative_max_messages, bool)
+            or not isinstance(self.cooperative_max_messages, int)
+            or self.cooperative_max_messages < 1
+        ):
+            raise ValueError("cooperative_max_messages inválido.")
+        if self.cooperative_message_payload_size and self.topology_mutation is None:
+            # Comunicação e topologia podem ser isoladas em variantes separadas;
+            # esta regra apenas impede configuração implícita, não exige topologia.
+            pass
+
+
+@dataclass(frozen=True, slots=True)
+class ResearchProtocol:
+    protocol_id: str
+    seeds: tuple[int, ...]
+    population_size: int
+    generation_count: int
+    variants: tuple[ResearchVariant, ...]
+    baseline_variant_id: str
+    hidden_layers: tuple[int, ...] = (16, 12)
+
+    def __post_init__(self) -> None:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", self.protocol_id):
+            raise ValueError("protocol_id inválido.")
+        if not self.seeds or any(isinstance(seed, bool) or not isinstance(seed, int) for seed in self.seeds):
+            raise ValueError("O protocolo exige seeds inteiros.")
+        if len(self.seeds) != len(set(self.seeds)):
+            raise ValueError("Seeds duplicados.")
+        if self.population_size < 2 or self.generation_count < 1:
+            raise ValueError("População deve ter ao menos 2 membros e uma geração.")
+        identifiers = [variant.variant_id for variant in self.variants]
+        if not identifiers or len(identifiers) != len(set(identifiers)):
+            raise ValueError("Variantes devem ser não vazias e únicas.")
+        if self.baseline_variant_id not in identifiers:
+            raise ValueError("baseline_variant_id não existe no protocolo.")
+        if not self.hidden_layers or any(size < 1 for size in self.hidden_layers):
+            raise ValueError("hidden_layers deve conter tamanhos positivos.")
+
+
+@dataclass(frozen=True, slots=True)
+class ResearchRunRecord:
+    variant_id: str
+    seed: int
+    generation_records: tuple[dict[str, Any], ...]
+    final_success_rate: float
+    final_mean_score: float
+    final_best_score: int
+    topology_signatures: tuple[tuple[int, ...], ...]
+    negative_result: bool
+    limitations: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "variant_id": self.variant_id, "seed": self.seed,
+            "generation_records": list(self.generation_records),
+            "final_success_rate": self.final_success_rate,
+            "final_mean_score": self.final_mean_score,
+            "final_best_score": self.final_best_score,
+            "topology_signatures": [list(item) for item in self.topology_signatures],
+            "negative_result": self.negative_result,
+            "limitations": list(self.limitations),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ResearchMatrixResult:
+    protocol_id: str
+    phase_id: str
+    phase_revision: int
+    baseline_variant_id: str
+    runs: tuple[ResearchRunRecord, ...]
+    comparisons: dict[str, dict[str, float | int | bool]]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "kind": "neural_link_game_research_matrix",
+            "schema_version": 1,
+            "protocol_id": self.protocol_id,
+            "phase_id": self.phase_id,
+            "phase_revision": self.phase_revision,
+            "baseline_variant_id": self.baseline_variant_id,
+            "runs": [item.to_dict() for item in self.runs],
+            "comparisons": self.comparisons,
+            "execution_policy": "same seeds, phase, population size and generation count; sequential deterministic runner",
+            "validation_status": "not_validated",
+        }
+
+    def write_json(self, destination: str | Path) -> Path:
+        target = Path(destination).expanduser().resolve()
+        if target.exists():
+            raise FileExistsError(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        content = json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True,
+                             indent=2, allow_nan=False) + "\n"
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", newline="\n", dir=target.parent,
+                prefix=f".{target.name}.", suffix=".tmp", delete=False,
+            ) as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+                temporary = Path(handle.name)
+            if target.exists():
+                raise FileExistsError(target)
+            os.replace(temporary, target)
+        except Exception:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+            raise
+        return target
+
+
+class ResearchMatrixRunner:
+    """Executa variantes com condições equivalentes; nunca roda automaticamente."""
+
+    def run(
+        self,
+        phase: PhaseDocument,
+        protocol: ResearchProtocol,
+        *,
+        parallel: bool = False,
+    ) -> ResearchMatrixResult:
+        if parallel:
+            raise ValueError(
+                "A matriz controlada exige execução sequencial para manter equivalência e reprodutibilidade."
+            )
+        records: list[ResearchRunRecord] = []
+        for variant in protocol.variants:
+            for seed in protocol.seeds:
+                bus = (
+                    TeamCommunicationBus(
+                        capacity=max(256, protocol.population_size * 64),
+                        default_ttl_ticks=1,
+                    )
+                    if variant.cooperative_message_payload_size else None
+                )
+                population = PopulationFactory().create(
+                    phase,
+                    population_size=protocol.population_size,
+                    seed=seed,
+                    simulation_config=SimulationConfig(seed=seed),
+                    cooperative_message_payload_size=variant.cooperative_message_payload_size,
+                    cooperative_max_messages=variant.cooperative_max_messages,
+                )
+                coordinator = EvolutionCoordinator(
+                    topology_mutation_config=variant.topology_mutation,
+                    cooperative_bus=bus,
+                    cooperative_message_payload_size=variant.cooperative_message_payload_size,
+                    cooperative_max_messages=variant.cooperative_max_messages,
+                    memory_replay_enabled=False,
+                )
+                generation_records = []
+                evaluated_population = population
+                for generation_index in range(protocol.generation_count):
+                    cycle = coordinator.run_generation(
+                        population,
+                        seed=seed + generation_index,
+                        parallel=False,
+                    )
+                    evaluated_population = population
+                    generation_records.append({
+                        "generation": population.generation,
+                        "mean_score": cycle.evaluation.mean_score,
+                        "best_score": cycle.evaluation.best.score,
+                        "success_count": sum(item.completed for item in cycle.evaluation.ranked),
+                        "population_size": len(cycle.evaluation.ranked),
+                        "diversity": cycle.diversity.to_dict(),
+                        "execution": dict(cycle.execution_summary),
+                        "topology_signatures": sorted({
+                            tuple(member.brain.config.hidden_layers)
+                            for member in population.members
+                        }),
+                    })
+                    population = cycle.next_population
+                ranked = coordinator.evaluator.evaluate(evaluated_population)
+                success_rate = sum(item.completed for item in ranked.ranked) / len(ranked.ranked)
+                signatures = tuple(sorted({
+                    tuple(member.brain.config.hidden_layers)
+                    for member in evaluated_population.members
+                }))
+                records.append(ResearchRunRecord(
+                    variant.variant_id,
+                    seed,
+                    tuple(generation_records),
+                    success_rate,
+                    ranked.mean_score,
+                    ranked.best.score,
+                    signatures,
+                    success_rate == 0.0,
+                    variant.limitations,
+                ))
+        comparisons = self._compare(protocol, records)
+        return ResearchMatrixResult(
+            protocol.protocol_id, phase.phase_id, phase.revision,
+            protocol.baseline_variant_id, tuple(records), comparisons,
+        )
+
+    @staticmethod
+    def _compare(
+        protocol: ResearchProtocol,
+        records: list[ResearchRunRecord],
+    ) -> dict[str, dict[str, float | int | bool]]:
+        grouped: dict[str, list[ResearchRunRecord]] = {
+            variant.variant_id: [item for item in records if item.variant_id == variant.variant_id]
+            for variant in protocol.variants
+        }
+        baseline = grouped[protocol.baseline_variant_id]
+        baseline_success = sum(item.final_success_rate for item in baseline) / len(baseline)
+        baseline_score = sum(item.final_mean_score for item in baseline) / len(baseline)
+        comparisons = {}
+        for variant_id, runs in grouped.items():
+            mean_success = sum(item.final_success_rate for item in runs) / len(runs)
+            mean_score = sum(item.final_mean_score for item in runs) / len(runs)
+            comparisons[variant_id] = {
+                "runs": len(runs),
+                "mean_success_rate": mean_success,
+                "mean_score": mean_score,
+                "success_rate_delta_vs_baseline": mean_success - baseline_success,
+                "mean_score_delta_vs_baseline": mean_score - baseline_score,
+                "all_runs_negative": all(item.negative_result for item in runs),
+                "baseline": variant_id == protocol.baseline_variant_id,
+            }
+        return comparisons
