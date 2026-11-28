@@ -71,4 +71,6 @@ class MemoryReplayPolicy:
             )
             if best is None or candidate.distance < best.distance:
                 best = candidate
+            elif candidate.distance == best.distance and candidate.action != best.action:
+                return None
         return best
