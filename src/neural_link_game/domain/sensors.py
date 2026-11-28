@@ -10,6 +10,7 @@ from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.zones import CircularZone, ZoneKind
 
 
@@ -323,6 +324,36 @@ class RaySensor:
         return t_min if t_min <= self.max_distance else None
 
 
+@dataclass(frozen=True, slots=True)
+class BodyDimensionsSensor:
+    """Expõe largura e altura normalizadas do corpo retangular."""
+    maximum_dimension: float = 4.0
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor("body_dimensions", 2, "Largura e altura normalizadas do corpo.")
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        entity = world.get_entity(observer_id)
+        visual = entity.components.try_get(RectangleVisual)
+        collider = entity.components.try_get(RectangleCollider)
+        width = visual.width if visual is not None else (collider.width if collider else 0.0)
+        height = visual.height if visual is not None else (collider.height if collider else 0.0)
+        scale = max(self.maximum_dimension, 1e-9)
+        return (min(1.0, width / scale), min(1.0, height / scale))
+
+
+def default_rectangle_sensors(width: float = 0.9, height: float = 0.55) -> tuple[Sensor, ...]:
+    return (
+        SelfStateSensor(),
+        RaySensor(ray_count=8, max_distance=6.0, field_of_view_degrees=270.0),
+        ContactSensor(),
+        GoalVectorSensor(max_distance=8.0),
+        ProximitySensor(("enemy", "key", "door", "trap"), max_distance=8.0),
+        BodyDimensionsSensor(),
+    )
+
+
 def build_sensors_from_config(config: list[dict] | None) -> tuple[Sensor, ...]:
     """Constrói sensores configuráveis a partir de metadata versionada da fase."""
     if config is None:
@@ -365,6 +396,11 @@ def build_sensors_from_config(config: list[dict] | None) -> tuple[Sensor, ...]:
             ))
         elif sensor_type == "contact":
             sensors.append(ContactSensor())
+        elif sensor_type == "body_dimensions":
+            maximum_dimension = item.get("maximum_dimension", 4.0)
+            if isinstance(maximum_dimension, bool) or not isinstance(maximum_dimension, (int, float)) or not isfinite(maximum_dimension) or maximum_dimension <= 0:
+                raise ValueError("maximum_dimension deve ser positivo e finito.")
+            sensors.append(BodyDimensionsSensor(float(maximum_dimension)))
         elif sensor_type == "goal_vector":
             max_distance = item.get("max_distance", 8.0)
             if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
