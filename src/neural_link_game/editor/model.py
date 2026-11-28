@@ -163,9 +163,13 @@ class PhaseEditorModel:
         if not self._clipboard:
             return ()
         pasted: list[PhaseEntity] = []
+        active_layer = self._find_layer(self.phase, self.active_layer_id)
+        if active_layer.locked:
+            raise ValueError("A camada ativa está bloqueada.")
         for original in self._clipboard:
             entity = deepcopy(original)
             entity.entity_id = self._id_factory()
+            entity.layer_id = self.active_layer_id
             self._set_transform(entity, position=entity.transform.position + offset)
             pasted.append(entity)
         self._edit("Paste entities", lambda phase: phase.entities.extend(pasted))
@@ -238,6 +242,7 @@ class PhaseEditorModel:
         self.selected_ids.intersection_update(
             entity.entity_id for entity in self.phase.entities
         )
+        self._normalize_active_layer()
         return True
 
     def redo(self) -> bool:
@@ -249,6 +254,7 @@ class PhaseEditorModel:
         self.selected_ids.intersection_update(
             entity.entity_id for entity in self.phase.entities
         )
+        self._normalize_active_layer()
         return True
 
     def save(self, repository: FilePhaseRepository):
@@ -306,6 +312,10 @@ class PhaseEditorModel:
                 and not self._find_layer(phase, entity.layer_id).locked
             ):
                 operation(entity)
+
+    def _normalize_active_layer(self) -> None:
+        if not any(layer.layer_id == self.active_layer_id for layer in self.phase.layers):
+            self.active_layer_id = self.phase.layers[0].layer_id
 
     def _editable_selected_ids(self) -> set[str]:
         return {
