@@ -103,3 +103,6 @@ def test_update_manager_keeps_original_and_creates_backup(tmp_path):
     assert len(migrated) == 1
     assert json.loads(migrated[0].read_text())["schema_version"] == 2
     assert list(tmp_path.glob("project-pre-update-*.nlgbak"))
+    second_plan = ProjectUpdatePlanner().plan(root)
+    assert second_plan.migration_candidates == ()
+    assert any(issue.code == "migration.already_created" for issue in second_plan.issues)
