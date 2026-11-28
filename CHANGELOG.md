@@ -23,6 +23,7 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 - Fase 15: o ID único do episódio agora também faz parte dos metadados do registro serializado, conectando evidências coletivas ao episódio de origem.
 - Fase 15: eventos explícitos de descoberta/erro não podem mais alterar pontuação ou memória após o episódio ser finalizado.
 - Fase 15: reivindicações idempotentes de recompensa para candidatos validados tardiamente são atribuídas à primeira evidência e aplicadas antes da avaliação/seleção; registros históricos também recebem o ajuste após a seleção.
+- Fase 15: o banco coletivo migra do schema 1 para 2 preservando reivindicações pendentes e aplicadas; exportação/importação mantém o estado dessas recompensas.
 - Fase 15: conclusão bem-sucedida de uma fase passa a gerar automaticamente a primeira descoberta contextual validada, preservada mesmo se o score global do indivíduo for negativo.
 - Fase 15: objetivos concluídos antes do fim da fase também geram descobertas validadas; contexto de replay inclui a assinatura pré-ação dos estados dos objetivos.
 - ADR-008 documenta as escolhas da primeira política evolutiva.
