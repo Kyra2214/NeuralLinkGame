@@ -110,6 +110,7 @@ class EpisodeRunner:
         self.discovery_classifier: Callable[..., bool] | None = None
         self.collective_memory: Any | None = None
         self.completion_handler: Callable[[], None] | None = None
+        self.episode_memory_repository: Any | None = None
 
     def observe(self) -> tuple[float, ...]:
         return self.agent.observe(self.world)
@@ -190,6 +191,16 @@ class EpisodeRunner:
         if done:
             self._finish()
         return not done
+
+    def query_episodic_memory(self, *, limit: int = 100) -> tuple[dict[str, Any], ...]:
+        """Consulta o histórico persistido deste indivíduo na fase atual."""
+        if self.episode_memory_repository is None:
+            return ()
+        return self.episode_memory_repository.search(
+            individual_id=self.agent_id,
+            phase_id=self.phase.phase_id,
+            limit=limit,
+        )
 
     def query_collective_memory(
         self,
