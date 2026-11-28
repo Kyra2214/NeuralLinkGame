@@ -138,3 +138,8 @@ O episódio integra percepção, inferência neural, ação, eventos e consequê
 ## Visualização de episódio neural
 
 `NeuralEpisodeViewer` usa a janela e renderer 2D existentes para executar um cérebro conectado em tempo real. Inclui pausa/continuação, passo único, reinício e overlay com score e métricas. A visualização não altera a lógica do episódio.
+
+
+## População
+
+`PopulationFactory` cria indivíduos com mundos e cérebros isolados, IDs e seeds determinísticas. `PopulationRunner` avança episódios em lockstep, em lote headless ou com pool de threads opcional. `PopulationViewer` apresenta todos os indivíduos em painéis e permite selecionar um deles. Detalhes em `docs/POPULATION.md`.
