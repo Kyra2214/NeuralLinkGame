@@ -1,0 +1,77 @@
+# Arquitetura inicial do NeuralLinkGame
+
+**Estado:** fundação de código iniciada. Os pacotes e contratos descritos aqui existem; os subsistemas ainda serão implementados nas fases correspondentes.
+
+## 1. Princípios
+
+- Domínio e simulação não dependem de renderização.
+- Editor descreve fases; engine executa fases.
+- Entidades do cenário e indivíduos neurais são categorias distintas.
+- O cérebro recebe observações e devolve ações por interfaces, sem acessar corpo ou colisor diretamente.
+- Aprendizado individual, evolução populacional e memória coletiva são subsistemas separados.
+- Persistência usa documentos com tipo e versão explícitos.
+- Dependências de terceiros não substituem a implementação autoral de redes neurais, aprendizado ou evolução.
+
+## 2. Estrutura de pacotes
+
+```text
+src/neural_link_game/
+├── core/          # configuração, coordenadas, erros, aleatoriedade e logging
+├── domain/        # modelos e regras puras do domínio
+├── engine/        # mundo, ciclo de vida, tempo e física
+├── rendering/     # apresentação e adaptadores gráficos
+├── editor/        # autoria visual de fases
+├── neural/        # cérebro neural autoral
+├── evolution/     # população, avaliação e evolução
+├── persistence/   # formatos versionados e armazenamento
+└── contracts.py   # contratos entre subsistemas
+```
+
+A estrutura define fronteiras, não declara que os módulos vazios já tenham comportamento implementado.
+
+## 3. Contratos atuais
+
+- `WorldPort`: acesso mínimo a transformações e eventos do mundo.
+- `LevelEditorPort`: operações de autoria sem acoplar o editor à implementação interna da engine.
+- `ObservationSource`: fornece observações explicitamente expostas ao indivíduo.
+- `ActionReceiver`: recebe ações abstratas e um delta temporal.
+- `BrainPort`: converte observações em ações; não recebe referências ao corpo.
+- `ScenarioBehavior`: executa regras próprias de entidades do cenário.
+- `PhaseRepository`: fronteira de carregamento e salvamento de fases.
+
+Os contratos serão refinados quando os módulos concretos forem implementados. Alterações incompatíveis exigem ADR.
+
+## 4. Coordenadas, unidades e tempo
+
+- Mundo 2D cartesiano, com X positivo para a direita e Y positivo para baixo na convenção inicial de tela.
+- Coordenadas do domínio são números em unidades abstratas do mundo, nunca pixels.
+- Conversão mundo/tela pertence ao adaptador de renderização/câmera.
+- Origem local de entidades é (0, 0); o indivíduo circular inicial usa o centro.
+- Ângulos internos são radianos.
+- Tempo de simulação usa segundos e passo fixo configurável, inicialmente 1/60 s.
+- Escala é adimensional e não pode ser zero.
+
+A convenção de Y para baixo é uma decisão de integração visual; cálculos vetoriais permanecem consistentes com essa convenção.
+
+## 5. Determinismo
+
+`SimulationConfig.seed` define a semente raiz. `RandomStreamFactory` deriva fluxos nomeados usando BLAKE2, para que a criação de um fluxo não dependa da ordem em que outros fluxos foram solicitados nem do hash aleatório do processo Python.
+
+O determinismo completo também depende de ordem estável de atualização, ausência de concorrência não controlada e registro de versões. Essas garantias serão implementadas no motor e nos experimentos, não apenas pela existência do gerador aleatório.
+
+## 6. Configuração e persistência
+
+`encode_document` e `decode_document` implementam um envelope JSON UTF-8 com `kind`, `schema_version` e `payload`. A camada específica de fase definirá seu schema antes da implementação do editor/salvamento.
+
+JSON é o formato portátil de fases e configurações. SQLite permanece a opção prevista para histórico relacional de experimentos e memória coletiva, a ser introduzida nas fases próprias.
+
+## 7. Dependências
+
+- Runtime: somente biblioteca padrão do Python nesta fundação.
+- Build: setuptools como backend de empacotamento.
+- Nenhuma biblioteca gráfica, matemática ou neural externa foi adicionada.
+- A escolha de biblioteca gráfica será feita antes da implementação da janela/editor, com licença e dependências documentadas.
+
+## 8. Limitações atuais
+
+Ainda não existem mundo executável, loop, entidades concretas, componentes, física, editor, cérebro, população ou armazenamento em disco. Os contratos e utilitários desta fundação não devem ser confundidos com essas funcionalidades.
