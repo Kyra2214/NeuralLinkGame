@@ -168,3 +168,57 @@ class PopulationEvaluator:
                 )
             )
         return tuple(reports)
+
+
+@dataclass(frozen=True, slots=True)
+class PopulationDiversity:
+    member_count: int
+    genome_dimensions: int
+    unique_genomes: int
+    pair_count: int
+    mean_distance: float
+    minimum_distance: float
+    maximum_distance: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "member_count": self.member_count,
+            "genome_dimensions": self.genome_dimensions,
+            "unique_genomes": self.unique_genomes,
+            "pair_count": self.pair_count,
+            "mean_distance": self.mean_distance,
+            "minimum_distance": self.minimum_distance,
+            "maximum_distance": self.maximum_distance,
+        }
+
+
+def measure_population_diversity(population: Population) -> PopulationDiversity:
+    genomes = [
+        tuple(member.brain.flatten_parameters())
+        for member in population.members
+    ]
+    if not genomes:
+        raise ValueError("Não é possível medir diversidade de população vazia.")
+    dimensions = len(genomes[0])
+    if any(len(genome) != dimensions for genome in genomes):
+        raise ValueError("Os indivíduos possuem topologias neurais incompatíveis.")
+
+    distances: list[float] = []
+    for first_index, first in enumerate(genomes):
+        for second in genomes[first_index + 1:]:
+            squared_distance = sum(
+                (left - right) ** 2
+                for left, right in zip(first, second)
+            )
+            distances.append(squared_distance ** 0.5)
+
+    unique = len(set(genomes))
+    return PopulationDiversity(
+        member_count=len(genomes),
+        genome_dimensions=dimensions,
+        unique_genomes=unique,
+        pair_count=len(distances),
+        mean_distance=sum(distances) / len(distances) if distances else 0.0,
+        minimum_distance=min(distances) if distances else 0.0,
+        maximum_distance=max(distances) if distances else 0.0,
+    )
