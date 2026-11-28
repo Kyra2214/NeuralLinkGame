@@ -393,4 +393,6 @@ class ManualPhaseSession:
 
     def restart(self) -> None:
         self.world.restore(self._initial_snapshot)
+        if self.physics_system is not None:
+            self.physics_system.reset()
         self.objectives.reset(self.world)
