@@ -28,8 +28,17 @@ class GenealogyGraph:
 
     def add_population(self, population: Population) -> None:
         for member in population.members:
-            if member.member_id in self.nodes:
-                raise ValueError(f"Indivíduo já registrado na genealogia: {member.member_id}")
+            existing = self.nodes.get(member.member_id)
+            if existing is not None:
+                expected = GenealogyNode(
+                    member_id=member.member_id,
+                    brain_id=member.brain_id,
+                    generation=member.generation,
+                    parent_ids=member.parent_ids,
+                )
+                if existing == expected:
+                    continue
+                raise ValueError(f"Indivíduo já registrado com dados diferentes: {member.member_id}")
             missing = [parent for parent in member.parent_ids if parent not in self.nodes]
             if missing:
                 raise ValueError(
