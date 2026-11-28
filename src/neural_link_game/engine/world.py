@@ -19,6 +19,7 @@ class EntitySnapshot:
 class WorldSnapshot:
     tick: int
     entities: tuple[EntitySnapshot, ...]
+    event_sequence: int
 
 
 class World:
@@ -84,6 +85,7 @@ class World:
                 )
                 for entity in self._entities.values()
             ),
+            event_sequence=self.events.sequence,
         )
 
     def restore(self, snapshot: WorldSnapshot) -> None:
@@ -100,5 +102,4 @@ class World:
         self._entities = restored
         self._tick = snapshot.tick
         self.events.clear_pending()
-        self.emit_event("world.restored", {"tick": self._tick})
-        self.events.dispatch_pending()
+        self.events.restore_sequence(snapshot.event_sequence)
