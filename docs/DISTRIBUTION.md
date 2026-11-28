@@ -10,9 +10,10 @@ A distribuição inicial é feita a partir do código-fonte:
 
 ```bash
 python -m pip install .
+neural-link-game init --project-dir ./meu-projeto --examples
 ```
 
-O pacote registra os comandos `neural-link-game`, `neural-link-game-editor`, `neural-link-game-lab` e `neural-link-game-examples`. Consulte [Guia do usuário](USER_GUIDE.md).
+O pacote registra os comandos `nlg`, `neural-link-game`, `neural-link-game-editor`, `neural-link-game-lab` e `neural-link-game-examples`. A CLI também oferece `gallery`, `validate-phase` e `bundle verify`. Consulte [Guia do usuário](USER_GUIDE.md).
 
 ## Pacote portátil NLGBundle
 
