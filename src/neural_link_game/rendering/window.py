@@ -22,6 +22,7 @@ class TkGameWindow:
         on_close: CloseCallback | None = None,
         *,
         target_fps: int = 60,
+        parent=None,
     ) -> None:
         if width <= 0 or height <= 0 or target_fps <= 0:
             raise ValueError("Dimensões e target_fps devem ser positivos.")
@@ -33,7 +34,8 @@ class TkGameWindow:
             ) from exc
 
         self._tk = tk
-        self._root = tk.Tk()
+        self._owns_mainloop = parent is None
+        self._root = tk.Tk() if parent is None else tk.Toplevel(parent)
         self._root.title(title)
         self._root.geometry(f"{width}x{height}")
         self.canvas = tk.Canvas(
@@ -56,7 +58,8 @@ class TkGameWindow:
     def run(self) -> None:
         self._last_frame = time.perf_counter()
         self._schedule_next_frame()
-        self._root.mainloop()
+        if self._owns_mainloop:
+            self._root.mainloop()
 
     def close(self) -> None:
         if self._closed:
