@@ -16,6 +16,7 @@ _DEFAULT_DIRECTORIES = (
     "phases", "generations", "knowledge", "experiments",
     "checkpoints", "prefabs", "templates", ".neural_link_game",
 )
+_SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
 
 
 class ProjectBackup:
@@ -62,7 +63,7 @@ class ProjectBackup:
             for source in sorted(base.rglob("*")):
                 if source.is_symlink() or any(parent.is_symlink() for parent in source.parents):
                     raise ValueError(f"Backup não aceita links simbólicos: {source}")
-                if source.is_file():
+                if source.is_file() and not source.name.endswith(_SQLITE_SIDECARS):
                     relative = source.relative_to(self.root).as_posix()
                     files.append((relative, source))
         declared_total = 0
@@ -123,7 +124,11 @@ class ProjectBackup:
                     raise ValueError("Backup contém caminhos duplicados.")
                 if "BACKUP_MANIFEST.json" not in names:
                     raise ValueError("Manifesto de backup ausente.")
+                if archive.getinfo("BACKUP_MANIFEST.json").file_size > 2 * 1024 * 1024:
+                    raise ValueError("Manifesto de backup excede o tamanho permitido.")
                 manifest = json.loads(archive.read("BACKUP_MANIFEST.json"))
+                if not isinstance(manifest, dict):
+                    raise ValueError("Manifesto de backup deve ser um objeto JSON.")
                 if manifest.get("kind") != _BACKUP_KIND or manifest.get("schema_version") != _BACKUP_SCHEMA:
                     raise ValueError("Formato de backup incompatível.")
                 expected = manifest.get("files")
@@ -247,8 +252,10 @@ class ProjectBackup:
 
     @staticmethod
     def _validate_archive_path(relative: str) -> None:
+        if not isinstance(relative, str) or not relative or "\\" in relative:
+            raise ValueError(f"Caminho inseguro no backup: {relative}")
         path = PurePosixPath(relative)
-        if path.is_absolute() or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+        if path.is_absolute() or not path.parts or path.as_posix() != relative or any(part in {"", ".", ".."} for part in path.parts):
             raise ValueError(f"Caminho inseguro no backup: {relative}")
         if path.parts[0] not in _DEFAULT_DIRECTORIES:
             raise ValueError(f"Área não permitida no backup: {relative}")
