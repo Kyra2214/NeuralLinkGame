@@ -1,5 +1,7 @@
 # NeuralLinkGame
 
+![NeuralLinkGame](src/neural_link_game/assets/brand.svg)
+
 **Um laboratório autoral de aprendizado neural e evolução artificial por meio de jogos.**
 
 NeuralLinkGame é um projeto experimental em Python cujo objetivo é desenvolver, do zero, agentes capazes de aprender a resolver desafios progressivamente mais complexos em ambientes de jogo.
