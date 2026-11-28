@@ -179,12 +179,33 @@ class EpisodeMemoryRepository:
         return tuple(results)
 
     def export_json(self, *, individual_id: str | None = None) -> str:
-        records = self.search(individual_id=individual_id, limit=10000)
+        with self._connection() as connection:
+            if individual_id is None:
+                rows = connection.execute(
+                    "SELECT * FROM individual_episodes ORDER BY recorded_at, episode_id"
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    """
+                    SELECT * FROM individual_episodes
+                    WHERE individual_id = ? ORDER BY recorded_at, episode_id
+                    """,
+                    (individual_id,),
+                ).fetchall()
+        records: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            for column in (
+                "metrics_json", "experience_json", "initial_state_json", "final_state_json"
+            ):
+                raw = item.pop(column)
+                item[column.removesuffix("_json")] = json.loads(raw)
+            records.append(item)
         return _encode(
             {
                 "kind": "individual_episodic_memory",
                 "schema_version": _SCHEMA_VERSION,
-                "episodes": list(records),
+                "episodes": records,
             }
         )
 
