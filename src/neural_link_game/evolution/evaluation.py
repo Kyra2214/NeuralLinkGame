@@ -19,7 +19,8 @@ class IndividualEvaluation:
     collisions: int
     wrong_paths: int
     deaths: int
-    fitness_key: tuple[int, int, int, int, int, int]
+    genetic_novelty: float
+    fitness_key: tuple[int, int, int, int, int, int, float]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -34,6 +35,7 @@ class IndividualEvaluation:
             "collisions": self.collisions,
             "wrong_paths": self.wrong_paths,
             "deaths": self.deaths,
+            "genetic_novelty": self.genetic_novelty,
             "fitness_key": list(self.fitness_key),
         }
 
@@ -101,12 +103,27 @@ class PopulationEvaluator:
             raise RuntimeError("Todos os episódios precisam terminar antes do ranking.")
 
         evaluations: list[IndividualEvaluation] = []
+        genomes = {
+            member.member_id: tuple(member.brain.flatten_parameters())
+            for member in population.members
+        }
         for member in population.members:
             episode = member.episode
             metrics = episode.score_tracker.metrics
             score = episode.score_tracker.score
             completed = metrics.completed
             survived = metrics.deaths == 0
+            genome = genomes[member.member_id]
+            peer_distances = [
+                sum((left - right) ** 2 for left, right in zip(genome, peer)) ** 0.5
+                for peer_id, peer in genomes.items()
+                if peer_id != member.member_id
+            ]
+            genetic_novelty = (
+                sum(peer_distances) / len(peer_distances)
+                if peer_distances
+                else 0.0
+            )
             fitness_key = (
                 score,
                 int(completed),
@@ -114,6 +131,7 @@ class PopulationEvaluator:
                 -metrics.deaths,
                 -metrics.wrong_paths,
                 -metrics.steps,
+                genetic_novelty,
             )
             evaluations.append(
                 IndividualEvaluation(
@@ -128,6 +146,7 @@ class PopulationEvaluator:
                     collisions=metrics.collisions,
                     wrong_paths=metrics.wrong_paths,
                     deaths=metrics.deaths,
+                    genetic_novelty=genetic_novelty,
                     fitness_key=fitness_key,
                 )
             )
