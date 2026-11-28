@@ -35,11 +35,12 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [~] Memória episódica individual e memória coletiva contextual.
 - [~] Curriculum, generalização e desafios avançados (Fases 16 e 17).
 - [~] Editor avançado e laboratório de experimentos (Fases 18 e 19).
-- [~] Novos corpos, sensores e capacidades (Fase 20 em implementação).
-- [~] Robustez, desempenho e segurança dos dados (Fase 21 em implementação).
-- [ ] Pesquisa experimental e distribuição (Fases 22 e 23).
+- [~] Novos corpos, sensores e capacidades (Fase 20).
+- [~] Robustez, desempenho e segurança dos dados (Fase 21).
+- [~] Cooperação, topologias e pesquisa experimental (Fase 22).
+- [~] Distribuição e ecossistema de fases (Fase 23).
 
-**Situação:** há implementação-base escrita nas Fases 1 a 20, com integrações e validação final pendentes em diferentes graus. A Fase 20 iniciou o segundo corpo experimental retangular, com direção diferencial, sensores próprios, adaptação da dimensão neural, física e persistência. Nenhuma validação foi declarada; testes e builds permanecem reservados para o encerramento do roadmap.
+**Situação:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está em construção: CLI instalável, quatro mapas demonstrativos, galeria local, pacotes portáteis com manifesto/checksum, documentação de usuário/extensões e licença MIT foram adicionados. Identidade visual, inventário completo de licenças, artefatos de release e atualizador permanecem pendentes. Testes, builds e benchmarks continuam reservados à etapa final; nenhum resultado de execução é declarado nesta etapa.
 
 ## Documentação
 
@@ -68,6 +69,10 @@ Um diferencial planejado é o **editor visual de fases**, no qual será possíve
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Guia do usuário](docs/USER_GUIDE.md)
+- [Guia técnico de extensões](docs/EXTENDING.md)
+- [Distribuição e pacotes portáteis](docs/DISTRIBUTION.md)
+- [Licença MIT](LICENSE)
 - [Notas de arquitetura e decisões](docs/DESIGN_NOTES.md)
 
 ## Tecnologias previstas
