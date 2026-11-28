@@ -70,7 +70,6 @@ class ScoreTracker:
         self.events: list[ScoreEvent] = []
         self.metrics = IndividualMetrics()
         self._last_event_sequence = 0
-        self._active_wrong_pairs: set[tuple[str, str]] = set()
 
     def consume(self, events: tuple[WorldEvent, ...], world: World) -> int:
         before = self.score
@@ -87,6 +86,7 @@ class ScoreTracker:
                 self._apply(event, ScoreEventKind.KNOWN_DISCOVERY.value, self.policy.known_discovery, payload)
             elif event.name == ScoreEventKind.WRONG_PATH.value and payload.get("individual_id") == self.individual_id:
                 self._apply(event, ScoreEventKind.WRONG_PATH.value, self.policy.wrong_path, payload)
+                self.metrics.wrong_paths += 1
             elif event.name == ScoreEventKind.DEATH.value and payload.get("entity_id") == self.individual_id:
                 self._apply(event, ScoreEventKind.DEATH.value, self.policy.death, payload)
                 self.metrics.deaths += 1
@@ -94,28 +94,6 @@ class ScoreTracker:
                 pair = {payload.get("entity_a"), payload.get("entity_b")}
                 if self.individual_id in pair:
                     self.metrics.collisions += 1
-                    other_id = next((value for value in pair if value != self.individual_id), None)
-                    other = None
-                    try:
-                        other = world.get_entity(other_id)
-                    except (KeyError, TypeError):
-                        pass
-                    blocking_types = {"wall", "obstacle", "moving_obstacle", "door", "platform"}
-                    is_wrong_path = payload.get("cause") == "world_bounds" or (
-                        other is not None and other.entity_type in blocking_types
-                    )
-                    if is_wrong_path:
-                        pair = tuple(sorted(value for value in pair if isinstance(value, str)))
-                        current_wrong_pairs.add(pair)
-                        if pair not in self._active_wrong_pairs:
-                            self._apply(
-                                event,
-                                ScoreEventKind.WRONG_PATH.value,
-                                self.policy.wrong_path,
-                                payload,
-                            )
-                            self.metrics.wrong_paths += 1
-        self._active_wrong_pairs = current_wrong_pairs
         return self.score - before
 
     def update_motion(self, distance: float, delta_seconds: float, tick: int) -> None:
