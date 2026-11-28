@@ -401,6 +401,8 @@ class PhaseEditorModel:
     ) -> tuple[str, ...]:
         if not source_entities:
             return ()
+        if self._find_layer(self.phase, self.active_layer_id).locked:
+            raise ValueError("A camada ativa está bloqueada.")
         id_map = {item.entity_id: self._id_factory() for item in source_entities}
         group_map: dict[str, str] = {}
         duplicates: list[PhaseEntity] = []
