@@ -1,5 +1,5 @@
 """Matriz de experimentos controlados para comparar variantes evolutivas."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, fields, field
 from math import isfinite
 import json
 import random
@@ -59,6 +59,10 @@ class ResearchVariant:
             or self.cooperative_max_messages < 1
         ):
             raise ValueError("cooperative_max_messages inválido.")
+        if not isinstance(self.role_assignment_randomized, bool):
+            raise TypeError("role_assignment_randomized deve ser booleano.")
+        if self.role_assignment_randomized and not self.role_vocabulary:
+            raise ValueError("Randomização de papéis exige role_vocabulary.")
         if len(self.role_vocabulary) != len(set(self.role_vocabulary)):
             raise ValueError("role_vocabulary contém duplicatas.")
         if any(not role.strip() for role in self.role_vocabulary):
@@ -112,6 +116,53 @@ class ResearchProtocol:
             raise ValueError("hidden_layers deve conter tamanhos positivos.")
 
 
+    def validate_role_intervention(
+        self, control_variant_id: str, treatment_variant_id: str
+    ) -> dict[str, Any]:
+        variants = {item.variant_id: item for item in self.variants}
+        if control_variant_id not in variants or treatment_variant_id not in variants:
+            raise ValueError("Contraste causal referencia variante inexistente.")
+        control = variants[control_variant_id]
+        treatment = variants[treatment_variant_id]
+        if control.variant_id == treatment.variant_id:
+            raise ValueError("Controle e tratamento precisam ser variantes distintas.")
+        if control.role_vocabulary or control.role_assignments:
+            raise ValueError("A variante de controle não pode receber papéis.")
+        if not treatment.role_assignment_randomized or not treatment.role_vocabulary:
+            raise ValueError("Tratamento exige atribuição de papéis randomizada por seed.")
+        if len(treatment.role_assignments) != self.population_size:
+            raise ValueError("Tratamento deve atribuir um papel a cada indivíduo.")
+        counts = [treatment.role_assignments.count(role) for role in treatment.role_vocabulary]
+        if counts and max(counts) - min(counts) > 1:
+            raise ValueError("A atribuição de papéis deve ser balanceada entre os indivíduos.")
+
+        ignored = {
+            "variant_id", "label", "role_vocabulary", "role_assignments",
+            "role_assignment_randomized",
+        }
+        differences = [
+            field.name for field in fields(ResearchVariant)
+            if field.name not in ignored
+            and getattr(control, field.name) != getattr(treatment, field.name)
+        ]
+        if differences:
+            raise ValueError(
+                "Contraste de papéis altera outras variáveis além da intervenção: "
+                + ", ".join(differences)
+            )
+        return {
+            "control_variant_id": control_variant_id,
+            "treatment_variant_id": treatment_variant_id,
+            "paired_seeds": list(self.seeds),
+            "population_size": self.population_size,
+            "generation_count": self.generation_count,
+            "role_vocabulary": list(treatment.role_vocabulary),
+            "assignment": "balanced deterministic shuffle per seed",
+            "other_variant_settings_equal": True,
+            "causal_result_available": False,
+        }
+
+
 @dataclass(frozen=True, slots=True)
 class ResearchRunRecord:
     variant_id: str
@@ -123,6 +174,8 @@ class ResearchRunRecord:
     topology_signatures: tuple[tuple[int, ...], ...]
     negative_result: bool
     limitations: tuple[str, ...]
+    role_assignment: tuple[str, ...] | None = None
+    role_assignment_randomized: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -134,6 +187,8 @@ class ResearchRunRecord:
             "topology_signatures": [list(item) for item in self.topology_signatures],
             "negative_result": self.negative_result,
             "limitations": list(self.limitations),
+            "role_assignment": list(self.role_assignment) if self.role_assignment is not None else None,
+            "role_assignment_randomized": self.role_assignment_randomized,
         }
 
 
@@ -145,6 +200,7 @@ class ResearchMatrixResult:
     baseline_variant_id: str
     runs: tuple[ResearchRunRecord, ...]
     comparisons: dict[str, dict[str, Any]]
+    causal_role_contrasts: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -156,6 +212,7 @@ class ResearchMatrixResult:
             "baseline_variant_id": self.baseline_variant_id,
             "runs": [item.to_dict() for item in self.runs],
             "comparisons": self.comparisons,
+            "causal_role_contrasts": list(self.causal_role_contrasts),
             "statistical_analysis": {
                 "method": "paired sign-flip permutation with percentile bootstrap confidence interval",
                 "confidence_level": 0.95,
@@ -220,6 +277,11 @@ class ResearchMatrixRunner:
                     )
                     if variant.cooperative_message_payload_size else None
                 )
+                role_assignments = variant.role_assignments
+                if variant.role_assignment_randomized:
+                    randomized_assignments = list(role_assignments)
+                    random.Random(seed).shuffle(randomized_assignments)
+                    role_assignments = tuple(randomized_assignments)
                 population = PopulationFactory().create(
                     phase,
                     population_size=protocol.population_size,
@@ -228,7 +290,7 @@ class ResearchMatrixRunner:
                     cooperative_message_payload_size=variant.cooperative_message_payload_size,
                     cooperative_max_messages=variant.cooperative_max_messages,
                     cooperative_role_vocabulary=variant.role_vocabulary,
-                    cooperative_role_ids=variant.role_assignments,
+                    cooperative_role_ids=role_assignments,
                 )
                 self._apply_observation_mask(population, variant.observation_mask)
                 if protocol.hidden_layers != (16, 12):
@@ -340,11 +402,21 @@ class ResearchMatrixRunner:
                     signatures,
                     success_rate == 0.0,
                     variant.limitations,
+                    role_assignments if variant.role_vocabulary else None,
+                    variant.role_assignment_randomized,
                 ))
         comparisons = self._compare(protocol, records)
+        causal_role_contrasts = tuple(
+            protocol.validate_role_intervention(
+                protocol.baseline_variant_id, variant.variant_id
+            )
+            for variant in protocol.variants
+            if variant.role_assignment_randomized
+        )
         return ResearchMatrixResult(
             protocol.protocol_id, phase.phase_id, phase.revision,
             protocol.baseline_variant_id, tuple(records), comparisons,
+            causal_role_contrasts,
         )
 
     @staticmethod
