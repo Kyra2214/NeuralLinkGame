@@ -146,19 +146,19 @@ Dar consistência física ao ambiente e às interações.
 ### Objetivo
 Permitir criar uma fase simples visualmente, sem escrever código.
 
-- [ ] Criar tela principal do editor.
-- [ ] Criar área de trabalho com grade.
-- [ ] Implementar zoom e movimentação da câmera.
-- [ ] Implementar seleção de células e objetos.
-- [ ] Implementar posicionamento de elementos.
-- [ ] Implementar mover, duplicar e excluir elementos.
-- [ ] Implementar rotação de elementos em ângulos definidos.
-- [ ] Implementar encaixe na grade e posicionamento livre quando aplicável.
-- [ ] Implementar seleção múltipla.
-- [ ] Implementar copiar e colar elementos.
-- [ ] Implementar desfazer e refazer.
-- [ ] Implementar painel de propriedades do elemento selecionado.
-- [ ] Implementar camadas visuais e bloqueio/ocultação de camadas.
+- [~] Criar tela principal do editor.
+- [~] Criar área de trabalho com grade.
+- [~] Implementar zoom e movimentação da câmera.
+- [~] Implementar seleção de células e objetos.
+- [~] Implementar posicionamento de elementos.
+- [~] Implementar mover, duplicar e excluir elementos.
+- [~] Implementar rotação de elementos em ângulos definidos.
+- [~] Implementar encaixe na grade e posicionamento livre quando aplicável.
+- [~] Implementar seleção múltipla.
+- [~] Implementar copiar e colar elementos.
+- [~] Implementar desfazer e refazer.
+- [~] Implementar painel de propriedades do elemento selecionado.
+- [~] Implementar camadas visuais e bloqueio/ocultação de camadas.
 - [~] Implementar salvar fase.
 - [~] Implementar abrir fase.
 - [~] Implementar validação de fase antes de executar.
@@ -167,7 +167,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 
 **Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
 
-**Estado:** modelo de fase, schema JSON versionado, codec e repositório atômico implementados. Modelo de edição com seleção, movimentação, rotação, duplicação, exclusão, propriedades, camadas e histórico undo/redo escrito; interface gráfica ainda pendente.
+**Estado:** modelo de fase, schema JSON versionado, repositório atômico, modelo de edição e interface Tkinter inicial escritos. Todas as ferramentas listadas possuem implementação de origem; integração com biblioteca completa, execução de fase no editor e validação final permanecem pendentes.
 
 ## Fase 6: biblioteca de elementos e entidades do cenário
 
