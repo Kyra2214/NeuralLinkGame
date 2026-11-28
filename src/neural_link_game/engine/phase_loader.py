@@ -231,7 +231,11 @@ class PhaseLoader:
             radius = float(properties.get("radius", 0.4))
             entity.add_component(CircleVisual(radius, color))
             entity.add_component(CircularZone(radius, ZoneKind.SAFE))
-            entity.add_component(TeleporterLink(str(properties["target_entity_id"])))
+            entity.add_component(TeleporterLink(
+                str(properties["target_entity_id"]),
+                dangerous=bool(properties.get("dangerous", False)),
+                cooldown_steps=int(properties.get("cooldown_steps", 1)),
+            ))
 
         else:
             raise ValueError(f"Tipo de elemento sem factory: {entity_type}")
