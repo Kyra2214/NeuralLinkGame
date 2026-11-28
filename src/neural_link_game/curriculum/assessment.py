@@ -190,6 +190,45 @@ class TransferTracker:
             raise ValueError("Tentativa de transferência duplicada.")
         self.observations.append(observation)
 
+    def record_from_ledger(
+        self,
+        ledger: SkillLedger,
+        *,
+        member_id: str,
+        definition: Any,
+        source_phase_id: str,
+        target_phase_id: str,
+        generation: int,
+        objective_statuses: dict[str, Any],
+    ) -> TransferObservation:
+        if not source_phase_id or source_phase_id == target_phase_id:
+            raise ValueError("A fase-fonte deve ser diferente da fase-alvo.")
+        source_demonstrated = any(
+            item.member_id == member_id
+            and item.skill_id == definition.skill_id
+            and item.phase_id == source_phase_id
+            and item.demonstrated
+            for item in ledger.demonstrations
+        )
+        missing = set(definition.objective_ids) - set(objective_statuses)
+        if missing:
+            raise ValueError(f"Objetivos de transferência ausentes: {sorted(missing)}.")
+        target_completed = all(
+            getattr(objective_statuses[objective_id], "value", objective_statuses[objective_id]) == "completed"
+            for objective_id in definition.objective_ids
+        )
+        observation = TransferObservation(
+            member_id=member_id,
+            skill_id=definition.skill_id,
+            source_phase_id=source_phase_id,
+            target_phase_id=target_phase_id,
+            generation=generation,
+            source_demonstrated=source_demonstrated,
+            transferred=source_demonstrated and target_completed,
+        )
+        self.record(observation)
+        return observation
+
     @property
     def transfer_rate(self) -> float | None:
         eligible = [item for item in self.observations if item.source_demonstrated]
