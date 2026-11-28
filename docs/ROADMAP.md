@@ -596,11 +596,11 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 
 - [x] Definir identidade visual e nome das ferramentas. Nome NeuralLinkGame, nomes das ferramentas, direção visual/paleta e símbolo vetorial SVG `src/neural_link_game/assets/brand.svg` estão definidos em `docs/BRAND.md`; aplicação consistente da identidade em todas as telas permanece como polimento.
-- [~] Criar fluxo de instalação e inicialização. `pyproject.toml` declara entry points, incluindo `nlg`; `ProjectInitializer` cria estrutura/metadados sem sobrescrever e a instalação via pip está documentada. Wheels, sdist e instaladores por sistema operacional permanecem pendentes.
+- [x] Criar fluxo de instalação e inicialização. `pyproject.toml` declara entry points, incluindo `nlg`; instalação via pip, CLI e `ProjectInitializer` não destrutivo estão documentados. Wheels, sdist e instaladores por sistema operacional pertencem à preparação de release.
 - [x] Criar pacote de exemplo com fases demonstrativas. `python -m neural_link_game.examples` ou `neural-link-game examples` instala quatro mapas de referência sem sobrescrever arquivos existentes.
 - [x] Criar documentação de usuário em `docs/USER_GUIDE.md`.
 - [x] Criar documentação técnica para extensões em `docs/EXTENDING.md`.
-- [~] Criar exemplos de entidades e componentes. Quatro mapas demonstrativos exercitam percurso, rota alternativa, exploração/retorno e interação composta; catálogo extensível de exemplos adicionais permanece em evolução.
+- [x] Criar exemplos de entidades e componentes. Quatro mapas demonstrativos exercitam paredes, obstáculos, zonas de dano, itens/chaves, portas condicionais, inimigos, caixas transportáveis, regras e grafos de objetivos.
 - [x] Criar galeria local de fases. Biblioteca visual do editor apresenta miniaturas, metadados, organização e importação/exportação; `PhaseGallery` e o comando `gallery` adicionam listagem/validação somente leitura.
 - [~] Criar exportação de fase e experimento em pacote portátil. `PortableBundleManager` cria/importa/verifica ZIP versionado com manifesto, SHA-256, validação semântica de fases, validação dos manifestos de experimentos, caminhos seguros, limites de tamanho e recusa de sobrescrita. Inclui `generations/`, `knowledge/` e `checkpoints/` quando presentes; bancos SQLite são copiados por snapshot consistente e WALs auxiliares não são transportados separadamente. Bases configuradas fora dessas áreas ainda exigem seleção/exportação explícita.
 - [x] Definir política de compatibilidade entre versões em `docs/DISTRIBUTION.md`: versão do bundle independente dos schemas internos, recusa de versões desconhecidas e migrações explícitas.
