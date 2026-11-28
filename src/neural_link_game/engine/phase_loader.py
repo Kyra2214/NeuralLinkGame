@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
-from neural_link_game.domain.interactions import Collectible, DoorState, PatrolPath, TeleporterLink, TrapState
+from neural_link_game.domain.interactions import (
+    Carryable, Collectible, DoorState, PatrolPath, Pushable, TeleporterLink, TrapState,
+)
 from neural_link_game.domain.scenario_components import (
     BehaviorComponent,
     EntityObjective,
@@ -109,17 +111,24 @@ class PhaseLoader:
         entity_type = definition.entity_type
         color = str(properties.get("color", "#697586"))
 
-        if entity_type in {"floor", "path", "wall", "obstacle", "moving_obstacle", "door", "platform"}:
+        if entity_type in {"floor", "path", "wall", "obstacle", "moving_obstacle", "door", "platform", "crate"}:
             width = float(properties.get("width", 1.0))
             height = float(properties.get("height", 1.0))
             entity.add_component(RectangleVisual(width, height, color))
 
-        if entity_type in {"wall", "obstacle", "platform"}:
+        if entity_type in {"wall", "obstacle", "platform", "crate"}:
             entity.add_component(RectangleCollider(
                 float(properties.get("width", 1.0)),
                 float(properties.get("height", 1.0)),
             ))
-            entity.add_component(PhysicsBody(is_static=True))
+            entity.add_component(PhysicsBody(is_static=entity_type != "crate"))
+            if entity_type == "crate":
+                entity.add_component(Carryable(
+                    auto_pickup=bool(properties.get("auto_pickup", False))
+                ))
+                entity.add_component(Pushable(
+                    maximum_impulse=float(properties.get("maximum_impulse", 5.0))
+                ))
 
         elif entity_type == "moving_obstacle":
             entity.add_component(RectangleCollider(
