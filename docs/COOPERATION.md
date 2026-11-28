@@ -36,7 +36,7 @@ coordinator = EvolutionCoordinator(
 cycle = coordinator.run_generation(population, seed=7)
 ```
 
-PopulationFactory aumenta as entradas da MLP por `message_slots * (1 + payload_size) + role_count` e as saídas por `payload_size`. Para papéis sem mensagens, use payload_size=0 e role_vocabulary/role_ids. PopulationBreeder preserva essas dimensões nas gerações seguintes. EvolutionCoordinator cria codecs para cada membro e PopulationRunner executa o tick cooperativo em duas fases: captura/decisão de todas as observações, publicação dos mensagens e, por fim, avanço dos episódios. Assim nenhum indivíduo recebe mensagem recém-publicada no mesmo tick; o resultado não depende da ordem de iteração nem da opção de paralelismo.
+PopulationFactory aumenta as entradas da MLP por `message_slots * (1 + payload_size) + role_count` e as saídas por `payload_size`. Para papéis sem mensagens, use payload_size=0 e role_vocabulary/role_ids. PopulationBreeder preserva essas dimensões nas gerações seguintes. EvolutionCoordinator cria codecs para cada membro e PopulationRunner executa o tick cooperativo em duas fases: captura/decisão de todas as observações, publicação das mensagens e avanço dos episódios. A observação codificada é usada também no ExperienceBuffer e nos estados de replay. Assim nenhum indivíduo recebe mensagem recém-publicada no mesmo tick; o resultado não depende da ordem de iteração nem da opção de paralelismo.
 
 O bus é limpo no início de cada geração para impedir que TTLs de ticks anteriores atravessem o reset dos episódios. Um reinício recupera o checkpoint da fronteira e recomeça com mailbox vazia, preservando reprodutibilidade. Mensagens ainda não são persistidas dentro do checkpoint.
 

@@ -4,6 +4,9 @@ Alterações relevantes do NeuralLinkGame são registradas aqui em ordem cronol�
 
 ## 2026-11-28
 
+- Fase 22: PopulationRunner sincroniza commits do quadro compartilhado na fronteira do tick e aborta conclusões pendentes se a execução do tick falhar.
+- Fase 22: EpisodeRunner mantém observações cooperativas codificadas também na experiência/replay, incluindo próximo estado, evitando divergência de dimensão da memória.
+
 - Fase 22: adicionada ObservationMask determinística para visibilidade fixa/dropout por membro e tick, aplicada ao caminho real de observação do episódio.
 - Fase 22: ResearchMatrixRunner aceita factories isoladas para memória episódica/coletiva e registra configurações de replay por variante.
 - Fase 22: SkillTransferMatrixEvaluator compara compatibilidade de demonstrações entre famílias de desafios e registra bloqueios/razões sem afirmar transferência de pesos.

@@ -2,7 +2,7 @@
 
 **Atualizado em:** 2026-11-28  
 **Branch autorizada:** main  
-**Último checkpoint publicado:** 485814154c578decba005c10be87afd20400c056
+**Último checkpoint publicado:** fbcb574b6daf58bfdade07a8aacb883df6b2628a
 
 ## Estado real
 
@@ -13,7 +13,7 @@
 - Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução, recuperação por checkpoint de fronteira e reconciliação de crash entre checkpoint e diário foram implementados.
 - Fase 21: PhysicsSystem usa sweep-and-prune AABB com contadores. ExecutionBudget limita passos, tempo de parede, workers, tamanho da população e entidades por mundo. Harness de benchmark de física e emissão de comandos do renderer foi criado, mas não executado.
 - Fase 21: migradores explícitos não destrutivos para checkpoint v1→v2 e snapshot individual v1→v2 foram adicionados. A memória coletiva já migra SQLite schema 1→2. Restam limite rígido de RAM, benchmark real, migrações para outros formatos e auditoria de artefatos binários.
-- Fase 22: iniciada. `cooperation/team.py` fornece bus de mensagens determinístico e limitado, quadro de objetivos compartilhados com leases, papéis declarativos e codec neural cooperativo. A integração opcional está ligada a PopulationFactory, PopulationBreeder, EvolutionCoordinator e PopulationRunner; o runner captura todas as observações antes de publicar mensagens no tick, mantendo causalidade determinística. O quadro de objetivos e os papéis ainda não controlam ObjectiveSystem/comportamento especializado. Sem evidência experimental.
+- Fase 22: iniciada. `cooperation/team.py`, `codec.py` e `roles.py` fornecem bus limitado, quadro compartilhado com leases/commit na fronteira do tick, codec neural e métricas por papel. PopulationFactory/Breeder/Coordinator/Runner preservam comunicação e papéis one-hot; ObjectiveSystem sincroniza objetivos concluídos e libera claims após falha. Topologia evolutiva heterogênea, ObservationMask, protocolos de replay episódico/coletivo e SkillTransferMatrixEvaluator foram adicionados. ResearchMatrixRunner registra comparações e resultados negativos. Especialização causal, retenção, significância estatística e transferência efetiva seguem sem avaliação. Sem evidência experimental.
 - Fase 23: não iniciada.
 - Percentual global: não calculado. Há módulos parciais e nenhuma validação final.
 - Nenhum teste, build ou benchmark foi executado. Todos permanecem reservados à etapa final.
@@ -27,7 +27,7 @@
 
 ## Próxima ação
 
-Continuar Fase 21 na ordem do roadmap. Fase 21: continuar registrando pendências de RAM real, benchmarks e formatos não migrados para a validação final. Fase 22: pesquisar especialização auto-organizada, retenção/esquecimento, aprendizado contínuo, métricas estatísticas e transferência efetiva entre famílias. As ferramentas de base e harnesses estão escritos, sem execução. Não executar testes, builds ou benchmarks antes da validação final.
+Continuar Fase 21 na ordem do roadmap. Fase 21: manter benchmarks reais, limite rígido de RAM, migrações restantes e artefatos binários para a validação final. Fase 22: pesquisar especialização auto-organizada, retenção/esquecimento, métricas estatísticas e transferência efetiva entre famílias. Ferramentas escritas, sem execução. Não executar testes, builds ou benchmarks antes da validação final.
 
 ## Regras permanentes
 
