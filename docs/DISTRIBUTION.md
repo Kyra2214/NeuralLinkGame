@@ -79,3 +79,8 @@ O ambiente deve ser novo e isolado, contendo somente as ferramentas necessárias
 ## Licença
 
 O código original do NeuralLinkGame é distribuído sob a licença MIT, conforme o arquivo [LICENSE](../LICENSE). As dependências mantêm suas próprias licenças e avisos. A licença do projeto não substitui os termos de Tcl/Tk, Python ou ferramentas de build instaladas no sistema.
+
+
+## Workflow de release manual
+
+O workflow `.github/workflows/release.yml` é disparado somente por `workflow_dispatch`. Informe uma tag Git existente; o job cria wheel/sdist, SBOM SPDX-2.3 com inventário Python/plataforma e manifesto/checksums. Por padrão, apenas envia os artefatos como workflow artifact. A publicação no GitHub Releases exige marcar explicitamente `publish_release=true`. O workflow não executa testes nem benchmarks; a validação final deve ocorrer antes da criação/seleção da tag.
