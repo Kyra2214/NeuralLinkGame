@@ -9,7 +9,8 @@
 - Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 23.
 - Fases 0 a 15: implementação-base escrita em diferentes graus; integrações e evidências experimentais pendentes conforme os itens do roadmap.
 - Fase 16: geradores de variações, corredores alternativos, mapas inéditos, separação treino/avaliação e scheduler escritos. `CurriculumTrainingOrchestrator` conecta o scheduler ao `EvolutionCoordinator`, seleciona fases entre gerações por um provedor, preserva pesos/biases dos cérebros e salva estado de curriculum em metadados/checkpoints de fronteira.
-- Fase 16 ainda precisa de reintrodução de fases antigas, métricas de retenção e transferência, detecção de dependência de mapas decorados e registro explícito de habilidades/condições.
+- Fase 16: `SkillLedger` registra evidências explícitas de habilidades por indivíduo/fase/revisão/geração, vinculadas a IDs de objetivos declarados em `phase.metadata["curriculum"]["skills"]`; o estado é serializado nos metadados/checkpoints.
+- Fase 16 ainda precisa de reintrodução de fases antigas, métricas de retenção e transferência e detecção de dependência de mapas decorados.
 - Fases 17 a 23 ainda não iniciadas.
 - Nenhum teste, build ou validação foi executado. Essa etapa continua reservada até a implementação integral do roadmap.
 - Percentual global não calculado.
