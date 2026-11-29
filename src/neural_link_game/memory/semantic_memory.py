@@ -110,6 +110,8 @@ class SemanticMemory:
         self, *, observation: Iterable[float], reward: float, individual_id: str,
         generation: int, episode_id: str, tick: int,
     ) -> None:
+        if float(reward) == 0.0:
+            return
         if not math.isfinite(float(reward)):
             raise ValueError("reward precisa ser finito.")
         if not individual_id or not episode_id:
