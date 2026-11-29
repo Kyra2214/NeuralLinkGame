@@ -19,6 +19,7 @@ class ScoreEventKind(str, Enum):
     WRONG_PATH = "path.wrong"
     DEATH = "entity.died"
     PROGRESS_FEEDBACK = "progress.feedback"
+    REPEATED_CELL = "cell.repeated"
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +36,7 @@ class ScorePolicy:
     new_discovery: int = 2
     known_discovery: int = 0
     wrong_path: int = -1
+    repeated_cell: int = -15
     death: int = -1
 
 
@@ -124,6 +126,15 @@ class ScoreTracker:
         )
         return True
 
+    def apply_repeated_cell_penalty(self, *, cell_x: int, cell_y: int, visit_count: int, tick: int) -> None:
+        """Aplica -15 na terceira entrada do mesmo indivíduo na mesma célula."""
+        if visit_count != 3:
+            raise ValueError("A penalidade deve ser aplicada exatamente na terceira visita.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
+            raise ValueError("tick deve ser inteiro positivo.")
+        delta = self.policy.repeated_cell
+        self.score += delta
+        self.events.append(ScoreEvent(kind=ScoreEventKind.REPEATED_CELL.value, tick=tick, delta=delta, details={"cell": {"x": cell_x, "y": cell_y}, "visit_count": visit_count}))
     def apply_progress_feedback(
         self,
         *,
@@ -177,6 +188,7 @@ class ScoreTracker:
                 "new_discovery": self.policy.new_discovery,
                 "known_discovery": self.policy.known_discovery,
                 "wrong_path": self.policy.wrong_path,
+                "repeated_cell": self.policy.repeated_cell,
                 "death": self.policy.death,
             },
             "metrics": self.metrics.to_dict(),
