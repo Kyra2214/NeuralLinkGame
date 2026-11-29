@@ -52,7 +52,7 @@ class ExplorationPressureTracker:
             raise ValueError("tick deve ser positivo.")
         if self.last_green_tick is None:
             return ()
-        if tick != self.last_green_tick:
+        if tick > self.last_green_tick:
             self.steps_since_green += 1
         if tick % self.sample_interval == 0 and self.last_green_distance is not None:
             self.samples.append(self.last_green_distance)
