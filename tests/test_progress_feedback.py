@@ -189,7 +189,7 @@ def test_known_spatial_cell_does_not_award_or_deduct_points():
     assert not any(event.kind == "discovery.new" for event in episode.score_tracker.events)
 
 
-def test_third_entry_into_same_cell_costs_fifteen_points():
+def test_third_entry_into_same_cell_costs_thirty_points():
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="repeat-cell")
 
     # Alterna entre duas células usando o movimento normal do indivíduo.
@@ -211,7 +211,32 @@ def test_third_entry_into_same_cell_costs_fifteen_points():
         if event.kind == "cell.repeated"
     ]
     assert len(penalties) == 1
-    assert penalties[0].delta == -15
+    assert penalties[0].delta == -30
     assert penalties[0].details["visit_count"] == 3
     assert penalties[0].details["cell"] == {"x": 1, "y": 200}
-    assert episode.score_tracker.score == -15
+    assert episode.score_tracker.score == -30
+
+
+
+def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
+    from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+    phase = create_single_goal_400_phase()
+    memory = WorldKnowledgeMemory(tmp_path / "shared-warnings.sqlite3")
+    sender = EpisodeRunner(phase, individual_id="repeat-sender")
+    sender.world_knowledge_memory = memory
+    sender.step((1.0, 0.0))
+    sender.step((-1.0, 0.0))
+    sender.step((1.0, 0.0))
+    sender.step((-1.0, 0.0))
+    sender.step((1.0, 0.0))
+    assert sender.score_tracker.score == -30
+
+    receiver = EpisodeRunner(phase, individual_id="repeat-receiver")
+    receiver.world_knowledge_memory = memory
+    receiver._ingest_collective_messages()
+
+    warnings = receiver._collective_cell_warnings[(1, 200)]
+    assert len(warnings) == 1
+    assert warnings[0]["penalty"] == -30
+    assert warnings[0]["visit_count"] == 3
