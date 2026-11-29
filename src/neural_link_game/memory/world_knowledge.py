@@ -228,6 +228,7 @@ class WorldKnowledgeMemory:
         history: list[dict[str, Any]] = []
         for row in rows:
             item = {
+                "observation_group_id": row["observation_group_id"],
                 "attribute": row["attribute_key"],
                 "value": json.loads(row["value_json"]),
                 "individual_id": row["individual_id"],
@@ -255,9 +256,14 @@ class WorldKnowledgeMemory:
         }
         if include_history:
             result["history"] = history
-            result["experiences"] = [
-                item for item in history if item["experience_delta"] is not None
-            ]
+            experience_groups: dict[str, dict[str, Any]] = {}
+            for item in history:
+                if item["experience_delta"] is not None:
+                    experience_groups[item["observation_group_id"]] = {
+                        key: value for key, value in item.items()
+                        if key not in ("attribute", "value")
+                    }
+            result["experiences"] = list(experience_groups.values())
         return result
 
     def get_known_cells(
