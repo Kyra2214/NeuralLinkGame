@@ -37,3 +37,19 @@ Criar uma memória espacial coletiva, persistente e separada da memória episód
 Cada registro também pode guardar o resultado daquela exploração: delta de experiência/pontuação (por exemplo, +2 por descoberta ou -2 quando não houve descoberta), direção de entrada e uma nota contextual. Esses valores descrevem o que aconteceu com o indivíduo que explorou a célula. Eles não são creditados automaticamente ao herdeiro.
 
 O herdeiro consulta as experiências e suas origens, compara resultados e decide por conta própria se vale a pena seguir, evitar ou testar novamente aquele caminho. Resultados positivos e negativos permanecem no histórico, inclusive quando observações posteriores divergem. A API mantém esses campos separados dos atributos ambientais e faz migração do banco v1 para v2 sem descartar registros anteriores.
+
+
+## Unificação com a conversa entre indivíduos
+
+A comunicação entre indivíduos vivos e a herança entre gerações não são dois mecanismos. Ambos são acesso ao mesmo **histórico coletivo compartilhado**:
+
+- Um indivíduo vivo publica uma mensagem ou relato de experiência.
+- Outros indivíduos vivos podem consultar as mensagens novas durante a exploração.
+- Uma nova geração consulta o mesmo histórico, inclusive mensagens antigas, sem cópia especial de herança.
+- Mensagens podem ser transmitidas a toda a população ou endereçadas a um indivíduo.
+- Cada registro preserva autor, geração, episódio, tick e conteúdo.
+- A leitura não concede pontos nem obriga a repetir a decisão do emissor.
+
+WorldKnowledgeMemory agora mantém observações espaciais e mensagens coletivas no mesmo repositório SQLite. EpisodeRunner.publish_collective_message e EpisodeRunner.read_collective_messages expõem o canal. O cursor after_message_id permite acompanhar somente as mensagens novas, enquanto o valor padrão permite consultar o histórico disponível.
+
+**Definição:** conversar é compartilhar conhecimento enquanto as vidas coexistem; herdar é continuar consultando esse mesmo conhecimento depois que uma vida termina. Não há uma memória de conversa e outra memória de herança.
