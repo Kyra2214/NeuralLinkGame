@@ -167,3 +167,12 @@ O `EvolutionCoordinator` conecta a memória coletiva ao `EpisodeRunner`, persist
 ## Decisão de velocidade de simulação e execução headless
 
 A estratégia de aceleração, desacoplamento da renderização e preservação do passo fixo está definida em [ADR-013](decisions/ADR-013-simulation-speed-and-headless-execution.md). O próximo passo é auditar e validar a integração dos mecanismos já existentes, não presumir que sua presença no código garante comportamento completo.
+
+
+## 23. Memória coletiva do mundo
+
+`WorldKnowledgeMemory` mantém um mapa de conhecimento espacial em SQLite, separado da memória episódica e da memória de descobertas. Cada observação registra mapa/revisão, camada, coordenadas da célula, atributos observados, autor, geração, episódio, tick e confiança. Os registros são append-only: quando duas vidas relatam cores diferentes para a mesma célula, ambas as evidências permanecem; a consulta apresenta a observação mais recente por atributo e também pode retornar o histórico completo.
+
+`EpisodeRunner.record_world_observation` permite que um adaptador de ambiente registre fatos observados. `EpisodeRunner.query_world_cell_knowledge` permite que qualquer vida consulte os fatos herdados, incluindo sua proveniência. A memória é compartilhada entre as cinco vidas do experimento A-B e persiste em `world-knowledge.sqlite3`.
+
+**Limite desta etapa:** o A-B atual não possui terreno colorido nem um sensor que descubra cores automaticamente. A camada de persistência e consulta está conectada, mas a captura de atributos depende do adaptador/sensor do ambiente, e a tradução de fatos simbólicos para entradas do cérebro ainda será implementada. Portanto, esta entrega prova que uma vida herdeira consegue consultar um fato registrado pela anterior, não que a rede neural já use esse fato para escolher ações.
