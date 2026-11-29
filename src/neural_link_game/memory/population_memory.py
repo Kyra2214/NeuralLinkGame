@@ -73,6 +73,7 @@ class InheritedKnowledge:
     kind: str
     payload: dict[str, Any]
     original_source_id: str
+    evidence: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,6 +289,28 @@ class IndividualMemory:
         return tuple({
             "knowledge_key": row[0], "kind": row[1],
             "payload": json.loads(row[2]), "updated_at": row[3],
+        } for row in rows)
+
+    def query_local_evidence(self, *, kind: str | None = None) -> tuple[dict[str, Any], ...]:
+        """Retorna evidências locais append-only, opcionalmente filtradas pelo tipo de conhecimento."""
+        query = (
+            "SELECT e.evidence_hash, e.knowledge_key, e.individual_id, e.generation, "
+            "e.episode_id, e.tick, e.outcome, e.evidence_json, e.recorded_at "
+            "FROM local_evidence e JOIN local_knowledge k "
+            "ON k.knowledge_key=e.knowledge_key"
+        )
+        parameters: tuple[Any, ...] = ()
+        if kind is not None:
+            query += " WHERE k.kind=?"
+            parameters = (kind,)
+        query += " ORDER BY e.recorded_at, e.evidence_hash"
+        with sqlite3.connect(self.database_path) as db:
+            rows = db.execute(query, parameters).fetchall()
+        return tuple({
+            "evidence_hash": row[0], "knowledge_key": row[1],
+            "individual_id": row[2], "generation": int(row[3]),
+            "episode_id": row[4], "tick": int(row[5]), "outcome": row[6],
+            "evidence": json.loads(row[7]), "recorded_at": float(row[8]),
         } for row in rows)
 
     def _export_for_consolidation(
@@ -795,6 +818,28 @@ class PopulationMemoryManager:
                 ],
             )
 
+        evidence_by_record: dict[str, list[dict[str, Any]]] = {}
+        record_ids = [str(row["record_id"]) for row in rows]
+        with sqlite3.connect(self.heritage_path) as evidence_db:
+            for offset in range(0, len(record_ids), 900):
+                chunk = record_ids[offset:offset + 900]
+                if not chunk:
+                    continue
+                placeholders = ",".join("?" for _ in chunk)
+                evidence_rows = evidence_db.execute(
+                    f"SELECT evidence_hash, record_id, individual_id, generation, episode_id, tick, outcome, evidence_json, recorded_at "
+                    f"FROM knowledge_evidence WHERE record_id IN ({placeholders}) ORDER BY generation, episode_id, tick, evidence_hash",
+                    chunk,
+                ).fetchall()
+                for evidence_row in evidence_rows:
+                    evidence_by_record.setdefault(str(evidence_row[1]), []).append({
+                        "evidence_hash": evidence_row[0], "individual_id": evidence_row[2],
+                        "generation": int(evidence_row[3]), "episode_id": evidence_row[4],
+                        "tick": int(evidence_row[5]), "outcome": evidence_row[6],
+                        "evidence": json.loads(evidence_row[7]),
+                        "recorded_at": float(evidence_row[8]),
+                    })
+
         for row in rows:
             inherited_by_key[row["knowledge_key"]] = InheritedKnowledge(
                 record_id=row["record_id"],
@@ -802,6 +847,7 @@ class PopulationMemoryManager:
                 kind=row["kind"],
                 payload=json.loads(row["payload_json"]),
                 original_source_id=row["original_source_id"],
+                evidence=tuple(evidence_by_record.get(str(row["record_id"]), ())),
             )
             child_memory.add_inherited_reference(
                 row["record_id"], original_source_id=row["original_source_id"]
@@ -887,6 +933,7 @@ class PopulationMemoryManager:
                     kind=item["kind"],
                     payload=payload,
                     original_source_id=source_id,
+                    evidence=tuple(source_evidence),
                 )
                 child_memory.add_inherited_reference(
                     record_id, original_source_id=source_id
