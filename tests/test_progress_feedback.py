@@ -103,14 +103,16 @@ def test_positive_score_does_not_extend_the_individual_life_past_1000_steps():
     # Pontuação positiva não compra passos extras nem reinicia o ciclo de vida.
     episode.score_tracker.score = 978
 
+    # Mantém uma tentativa de movimento perpendicular ao objetivo. Ao atingir
+    # a borda, o comando continua ativo e não deve ser confundido com inatividade.
     for _ in range(999):
-        assert episode.step((0.0, 0.0)) is True
+        assert episode.step((0.0, 1.0)) is True
 
     assert episode.world.tick == 999
     assert episode.score_tracker.score == 978
     assert episode.status == "running"
 
-    assert episode.step((0.0, 0.0)) is False
+    assert episode.step((0.0, 1.0)) is False
     assert episode.world.tick == 1_000
     assert episode.score_tracker.score == 978
     assert episode.status == "timeout"
@@ -251,6 +253,12 @@ def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
         individual_id="idle-agent",
     )
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+    # Zera a velocidade inicial para testar dez passos realmente sem movimento.
+    body = next(
+        component for component in episode.agent.components
+        if component.__class__.__name__ == "PhysicsBody"
+    )
+    body.velocity = Vector2(0.0, 0.0)
 
     for _ in range(9):
         assert episode.step((0.0, 0.0)) is True
