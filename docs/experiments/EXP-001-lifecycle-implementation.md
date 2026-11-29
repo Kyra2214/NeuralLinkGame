@@ -127,3 +127,23 @@ python -m neural_link_game.examples.run_a_to_b_population \
 A execução continua com cinco indivíduos ativos e renascimento automático até
 a primeira vitória. O limite opcional `--max-population-steps` permanece
 disponível apenas para diagnósticos limitados.
+
+
+## Esclarecimento: vida e pontuação são mecanismos independentes
+
+Regra operacional reafirmada em 2026-11-29:
+
+- **Vida** é o ciclo de existência de um indivíduo: nasce em A, conta seus
+  próprios passos e termina ao completar 1.000 passos, mesmo que tenha pontuação
+  muito positiva.
+- **Pontuação** é o mecanismo de desempenho e eliminação antecipada: começa em
+  zero, recebe o feedback definido pelo experimento e elimina o indivíduo ao
+  chegar a -30 ou menos. Pontuação positiva não acrescenta passos à vida.
+- As condições são independentes e ligadas por OU: 1.000 passos **ou** score
+  menor ou igual a -30. A vitória em B prevalece se ocorrer no mesmo passo.
+- O executor agora exibe separadamente os passos atuais de cada vida e sua
+  pontuação, evitando confundir rodada global, idade da vida e score.
+
+Foi acrescentado um teste de integração que começa com score +978, confirma que
+a vida continua no passo 999 e encerra exatamente no passo 1.000 sem alterar a
+pontuação. A execução dos testes no Termux ainda depende do usuário.
