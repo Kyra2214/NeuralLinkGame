@@ -798,24 +798,30 @@ class PopulationMemoryManager:
                 for snapshot in parent_snapshots
                 for evidence_item in snapshot["evidence"]
             ]
-            already_published: set[str] = set()
+            published_at: dict[str, float] = {}
             with sqlite3.connect(self.heritage_path) as db:
                 for offset in range(0, len(candidate_hashes), 900):
                     chunk = candidate_hashes[offset:offset + 900]
                     if not chunk:
                         continue
                     placeholders = ",".join("?" for _ in chunk)
-                    already_published.update(
-                        str(row[0]) for row in db.execute(
-                            f"SELECT evidence_hash FROM knowledge_evidence WHERE evidence_hash IN ({placeholders})",
+                    published_at.update({
+                        str(row[0]): float(row[1]) for row in db.execute(
+                            f"SELECT evidence_hash, recorded_at FROM knowledge_evidence WHERE evidence_hash IN ({placeholders})",
                             chunk,
                         ).fetchall()
-                    )
+                    })
+            published_hashes = {
+                evidence_item["evidence_hash"]
+                for snapshot in parent_snapshots
+                for evidence_item in snapshot["evidence"]
+                if published_at.get(evidence_item["evidence_hash"], -1.0) >= float(evidence_item["recorded_at"])
+            }
             live_knowledge, live_evidence = parent_memory._export_for_consolidation(
                 individual_id=parent_id,
                 generation=parent_generation,
                 episode_id=parent_episode_id,
-                exclude_inherited_evidence_hashes=already_published,
+                exclude_inherited_evidence_hashes=published_hashes,
             )
             evidence_by_key: dict[str, list[dict[str, Any]]] = {}
             for evidence_item in live_evidence:
@@ -827,19 +833,19 @@ class PopulationMemoryManager:
                     if not chunk:
                         continue
                     placeholders = ",".join("?" for _ in chunk)
-                    already_published.update(
-                        str(row[0]) for row in db.execute(
-                            f"SELECT evidence_hash FROM knowledge_evidence WHERE evidence_hash IN ({placeholders})",
+                    published_at.update({
+                        str(row[0]): float(row[1]) for row in db.execute(
+                            f"SELECT evidence_hash, recorded_at FROM knowledge_evidence WHERE evidence_hash IN ({placeholders})",
                             chunk,
                         ).fetchall()
-                    )
+                    })
             for item in live_knowledge:
                 key = item["knowledge_key"]
                 source_evidence = evidence_by_key.get(key, [])
                 # Se a evidência do snapshot já foi consolidada pelo ancestral,
                 # não somamos novamente suas estatísticas na herança do filho.
                 if source_evidence and all(
-                    evidence_item["evidence_hash"] in already_published
+                    published_at.get(evidence_item["evidence_hash"], -1.0) >= float(evidence_item["recorded_at"])
                     for evidence_item in source_evidence
                 ):
                     continue
