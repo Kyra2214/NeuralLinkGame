@@ -99,3 +99,47 @@ Os JSONs foram gerados localmente em `~/bench_simple.json`, `~/bench_alternative
 ### Conclusão
 
 A suíte permanece sem falhas. RaySensor é consistentemente o maior custo entre os sensores nas quatro fases, representando aproximadamente 85,56% a 90,27% do custo medido dentro da etapa de sensores. Próxima investigação: otimizar preparação e varredura geométrica sem alterar número de raios, alcance, campo de visão, precisão ou resultados.
+
+
+## 2026-11-29 - Primeira execução dos contratos geométricos do RaySensor
+
+**Commit testado:** `e28920891228e7da94cbd80d2acf865983cb70cc`  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10  
+**Executor:** execução local reportada pelo usuário
+
+### Testes direcionados
+
+| Arquivo | Resultado |
+|---|---:|
+| `tests/test_ray_sensor_geometry.py` | 9 passed, 1 failed |
+| `tests/test_sensor_debug.py` | 7 passed |
+
+O único caso falho foi `test_circle_origin_inside_returns_exit_intersection`. A expectativa do teste estava incorreta: com origem em x=0, centro do círculo em x=0,5 e raio 1, a interseção positiva de saída é x=1,5, não x=0,5. O resultado observado de 1,5 é geometricamente correto e não indica defeito no algoritmo.
+
+### Suíte completa
+
+Comando:
+
+```bash
+python -m pytest -q
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 180 |
+| Testes ignorados | 2 |
+| Falhas | 1 |
+| Subtestes aprovados | 4 |
+| Avisos | 2 |
+| Duração | 10,32 s |
+
+A única falha da suíte completa foi o mesmo teste com expectativa geométrica incorreta. Os dois avisos já conhecidos permaneceram: depreciação do alias `CallSpec2` no plugin `anyio` e nome ZIP duplicado no teste de adulteração de backup.
+
+### Correção aplicada
+
+Ajustada a expectativa do teste para 1,5 e incluído comentário explicando a interseção de saída. Nenhuma implementação de produção foi modificada nesta correção.
+
+- Commit de correção do teste: `596932fdfa64d512627e0fb13bf227fabfdee2b5`
+- Aguardando nova execução local para confirmar os 10 contratos geométricos e a suíte completa sem falhas.
+
+Não houve execução de CI reportada nesta rodada.
