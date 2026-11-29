@@ -115,7 +115,7 @@ def _write_svg_map(
         elements.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2.5" fill="#f4d35e" stroke="#111111" stroke-width="0.5"/>')
         elements.append(f'<text x="{x + 3:.3f}" y="{y - 3:.3f}" fill="#ffffff" font-size="5">{label}</text>')
     elements.append("</svg>")
-    path.write_text("\\n".join(elements), encoding="utf-8")
+    path.write_text("\n".join(elements), encoding="utf-8")
 
 
 def main() -> int:
@@ -312,7 +312,7 @@ def main() -> int:
                     },
                 }
                 with timeline_path.open("a", encoding="utf-8") as stream:
-                    stream.write(json.dumps(snapshot, ensure_ascii=False) + "\\n")
+                    stream.write(json.dumps(snapshot, ensure_ascii=False) + "\n")
                 (map_dir / "latest-observer-map.json").write_text(
                     json.dumps(snapshot["observer_map"], ensure_ascii=False, indent=2), encoding="utf-8"
                 )
@@ -342,7 +342,7 @@ def main() -> int:
                         stream.write(json.dumps({
                             "population_round": population_steps,
                             **{key: individual[key] for key in ("individual_id", "position", "score", "life_steps", "status", "last_green_tick", "exploration_pressure")}
-                        }, ensure_ascii=False) + "\\n")
+                        }, ensure_ascii=False) + "\n")
                 positions = ", ".join(
                     f"{item['individual_id']}@({item['position']['x']:.1f},{item['position']['y']:.1f})"
                     for item in individuals
