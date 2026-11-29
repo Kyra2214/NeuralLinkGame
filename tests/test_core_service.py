@@ -105,6 +105,76 @@ class CoreServiceTests(unittest.TestCase):
         reply = self.service.handle("experiments.run_generation", {"experiment_id": "nenhum"})
         self.assertFalse(reply["ok"])
 
+    def test_resume_recovers_manifest_seed_budget_and_retention_policy(self):
+        budget = {
+            "max_population_steps": 1000,
+            "max_workers": 2,
+            "max_population_size": 8,
+            "max_memory_bytes": 64 * 1024 * 1024,
+            "hard_memory_limit_bytes": 128 * 1024 * 1024,
+        }
+        retention = {
+            "max_age_generations": 12,
+            "max_records_per_context": 25,
+            "minimum_confidence": 0.4,
+            "validated_only": True,
+            "successful_episodes_only": False,
+            "consolidate_exact_duplicates": True,
+        }
+        created = self.service.handle("experiments.create", {
+            "experiment_id": "exp-settings",
+            "phase_id": self.phase.phase_id,
+            "population_size": 4,
+            "seed": 37,
+            "max_steps_per_episode": 30,
+            "budget": budget,
+            "memory_retention_policy": retention,
+        })
+        self.assertTrue(created["ok"], created)
+        ran = self.service.handle("experiments.run_generation", {
+            "experiment_id": "exp-settings",
+        })
+        self.assertTrue(ran["ok"], ran)
+
+        restarted = CoreService(self.root)
+        resumed = restarted.handle("experiments.resume", {
+            "experiment_id": "exp-settings",
+        })
+        self.assertTrue(resumed["ok"], resumed)
+        session = restarted._sessions["exp-settings"]
+        self.assertEqual(session.base_seed, 37)
+        self.assertEqual(session.coordinator.execution_budget.max_population_steps, 1000)
+        self.assertEqual(session.coordinator.execution_budget.hard_memory_limit_bytes, 128 * 1024 * 1024)
+        self.assertEqual(session.coordinator.memory_retention_policy.max_age_generations, 12)
+        self.assertTrue(session.coordinator.memory_retention_policy.consolidate_exact_duplicates)
+
+    def test_resume_explicit_budget_overrides_manifest_budget(self):
+        original_budget = {"max_workers": 2, "max_population_size": 8}
+        override_budget = {"max_workers": 1, "max_population_size": 4}
+        created = self.service.handle("experiments.create", {
+            "experiment_id": "exp-budget-override",
+            "phase_id": self.phase.phase_id,
+            "population_size": 4,
+            "seed": 9,
+            "max_steps_per_episode": 20,
+            "budget": original_budget,
+        })
+        self.assertTrue(created["ok"], created)
+        ran = self.service.handle("experiments.run_generation", {
+            "experiment_id": "exp-budget-override",
+        })
+        self.assertTrue(ran["ok"], ran)
+        restarted = CoreService(self.root)
+        resumed = restarted.handle("experiments.resume", {
+            "experiment_id": "exp-budget-override",
+            "budget": override_budget,
+        })
+        self.assertTrue(resumed["ok"], resumed)
+        self.assertEqual(
+            restarted._sessions["exp-budget-override"].coordinator.execution_budget.max_workers,
+            1,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
