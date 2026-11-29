@@ -82,6 +82,7 @@ class ExperimentMetadataBuilder:
                     "max_entities_per_world": coordinator.execution_budget.max_entities_per_world,
                     "max_memory_bytes": coordinator.execution_budget.max_memory_bytes,
                     "hard_memory_limit_bytes": coordinator.execution_budget.hard_memory_limit_bytes,
+                    "hard_memory_limit_bytes": coordinator.execution_budget.hard_memory_limit_bytes,
                 }
                 if coordinator.execution_budget is not None else None
             ),
