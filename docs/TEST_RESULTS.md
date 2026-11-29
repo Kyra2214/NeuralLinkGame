@@ -192,3 +192,67 @@ python -m pytest -q
 ### Conclusão
 
 A correção da expectativa geométrica foi confirmada no Termux. Os 10 testes de geometria, os 7 testes de depuração e a suíte completa passaram sem falhas. Os avisos não impediram a execução. Esta é uma execução local reportada pelo usuário, não uma execução de CI.
+
+
+## 2026-11-29 - Validação da primeira otimização estrutural do RaySensor
+
+**Implementação validada:** `3e880c9126d6a8eda2ee8d3de8a55ed4763f0596` (preparação dos alvos geométricos uma vez por chamada de `trace`).  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10, pytest 9.2.0.  
+**Executor:** execução local reportada pelo usuário.  
+**Carga dos benchmarks:** 20 indivíduos, 300 passos por indivíduo, 3 repetições, rede 26→16→12→2 (662 parâmetros).
+
+### Testes direcionados
+
+Comandos:
+
+```bash
+python -m pytest tests/test_ray_sensor_geometry.py -v
+python -m pytest tests/test_sensor_debug.py -v
+```
+
+| Arquivo | Resultado | Duração |
+|---|---:|---:|
+| `tests/test_ray_sensor_geometry.py` | 10 passed, 0 failed | 0,15 s |
+| `tests/test_sensor_debug.py` | 7 passed, 0 failed | 0,17 s |
+
+### Suíte completa
+
+Comando:
+
+```bash
+python -m pytest -q
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 181 |
+| Testes ignorados | 2 |
+| Falhas | 0 |
+| Subtestes aprovados | 4 |
+| Avisos | 2 |
+| Duração | 10,75 s |
+
+Avisos observados:
+1. O plugin `anyio` importa o alias `CallSpec2`, depreciado e previsto para remoção no pytest 10.
+2. O teste `tests/test_project_integrity.py::ProjectIntegrityTests::test_backup_detects_tampered_archive_payload` gera intencionalmente uma entrada ZIP duplicada (`knowledge/facts.json`) ao testar a detecção de payload adulterado.
+
+Os avisos não causaram falhas.
+
+### Benchmarks após a otimização
+
+| Fase | Mediana (ms/passo) | Passos/s | Sensores (ms/passo) | RaySensor (ms/passo) |
+|---|---:|---:|---:|---:|
+| simple | 2,692 | 371,52 | 2,2023 | 1,9705 |
+| alternative | 1,571 | 636,44 | 1,4459 | 1,1586 |
+| exploration | 2,546 | 392,72 | 2,0284 | 1,7865 |
+| compound | 2,454 | 407,56 | 1,7068 | 1,4670 |
+
+Estimativa de indivíduos por quadro a 60 fps: 6 (simple), 10 (alternative), 6 (exploration), 6 (compound).
+
+### Artefatos locais
+
+O usuário gerou os relatórios em `~/bench_simple_new.json`, `~/bench_alternative_new.json`, `~/bench_exploration_new.json` e `~/bench_compound_new.json`. Permanecem no dispositivo e não foram anexados ao repositório.
+
+### Conclusão
+
+Os testes direcionados e a suíte completa passaram sem falhas no Termux. Os benchmarks mostram redução do custo por passo nas quatro fases em comparação com a linha de base registrada em 2026-11-29. A medição é local e não representa execução de CI.
