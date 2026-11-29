@@ -296,6 +296,15 @@ class IndividualMemory:
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             }
+            if "inherited_snapshots" in tables:
+                for row in db.execute("SELECT * FROM inherited_snapshots").fetchall():
+                    knowledge.append({
+                        "knowledge_key": row["knowledge_key"],
+                        "kind": row["kind"],
+                        "payload_json": row["payload_json"],
+                        "updated_at": float(row["inherited_at"]),
+                    })
+                    evidence.extend(json.loads(row["evidence_json"]))
 
             def add_record(key: str, kind: str, payload: dict[str, Any],
                            source: dict[str, Any], outcome: str = "observed") -> None:
