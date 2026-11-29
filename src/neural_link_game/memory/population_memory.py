@@ -812,6 +812,11 @@ class PopulationMemoryManager:
                             existing_payload["last_seen"] = max(
                                 existing_payload.get("last_seen", 0), incoming_payload.get("last_seen", 0)
                             )
+                        if kind == "transition-evidence":
+                            consequences = dict(existing_payload.get("consequences", {}))
+                            for name, count in incoming_payload.get("consequences", {}).items():
+                                consequences[name] = consequences.get(name, 0) + count
+                            existing_payload["consequences"] = consequences
                         db.execute(
                             "UPDATE knowledge_records SET payload_json=?, updated_at=? WHERE record_id=?",
                             (_json(existing_payload), now, record_id),
