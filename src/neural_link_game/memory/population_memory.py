@@ -781,18 +781,36 @@ class PopulationMemoryManager:
         # prematuramente na herança global nem copiar o histórico bruto.
         parent_memory = self._active.get(parent_id)
         if parent_memory is not None:
-            live_knowledge, _ = parent_memory._export_for_consolidation(
+            live_knowledge, live_evidence = parent_memory._export_for_consolidation(
                 individual_id=parent_id,
                 generation=0,
                 episode_id="live-inheritance-snapshot",
             )
+            evidence_by_key: dict[str, list[dict[str, Any]]] = {}
+            for evidence_item in live_evidence:
+                evidence_by_key.setdefault(evidence_item["knowledge_key"], []).append(evidence_item)
+            with sqlite3.connect(self.heritage_path) as db:
+                already_published = {
+                    str(row[0]) for row in db.execute(
+                        "SELECT evidence_hash FROM knowledge_evidence"
+                    ).fetchall()
+                }
             for item in live_knowledge:
                 key = item["knowledge_key"]
-                payload = json.loads(item["payload_json"])
+                source_evidence = evidence_by_key.get(key, [])
+                # Se a evidência do snapshot já foi consolidada pelo ancestral,
+                # não somamos novamente suas estatísticas na herança do filho.
+                if source_evidence and all(
+                    evidence_item["evidence_hash"] in already_published
+                    for evidence_item in source_evidence
+                ):
+                    continue
+                local_payload = json.loads(item["payload_json"])
+                payload = local_payload
                 current = inherited_by_key.get(key)
                 if current is not None and current.kind == item["kind"]:
                     payload = self._merge_inherited_payload(
-                        current.kind, current.payload, payload
+                        current.kind, current.payload, local_payload
                     )
                     record_id = current.record_id
                     source_id = current.original_source_id
@@ -813,8 +831,9 @@ class PopulationMemoryManager:
                     record_id=record_id,
                     knowledge_key=key,
                     kind=item["kind"],
-                    payload=payload,
+                    payload=local_payload,
                     original_source_id=source_id,
+                    evidence=source_evidence,
                 )
 
         return tuple(inherited_by_key[key] for key in sorted(inherited_by_key))
