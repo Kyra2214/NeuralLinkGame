@@ -180,6 +180,10 @@ class EpisodeRunner:
         }
 
     def observe(self) -> tuple[float, ...]:
+        # Ingesta antes da leitura dos sensores: o cérebro já recebe a evidência
+        # recém-chegada na observação que será usada nesta decisão.
+        if self.collective_communication_enabled:
+            self._ingest_collective_messages()
         values = self.agent.observe(self.world)
         if self.observation_mask is not None:
             values = self.observation_mask.apply(
