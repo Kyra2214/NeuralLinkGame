@@ -187,3 +187,49 @@ def test_heir_can_read_experience_but_does_not_receive_its_points(tmp_path):
 
     assert inherited["experiences"][0]["experience_delta"] == -2
     assert heir.score_tracker.score == 0
+
+
+
+def test_schema_v1_database_migrates_without_losing_observations(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "legacy-world.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        CREATE TABLE world_knowledge_metadata (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL
+        );
+        INSERT INTO world_knowledge_metadata(key, value)
+        VALUES ('schema_version', '1');
+        CREATE TABLE cell_observations (
+            observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            observation_group_id TEXT NOT NULL,
+            map_id TEXT NOT NULL, layer_id TEXT NOT NULL,
+            cell_x INTEGER NOT NULL, cell_y INTEGER NOT NULL,
+            attribute_key TEXT NOT NULL, value_json TEXT NOT NULL,
+            individual_id TEXT NOT NULL, generation INTEGER NOT NULL,
+            episode_id TEXT NOT NULL, tick INTEGER NOT NULL,
+            confidence REAL NOT NULL, observed_at REAL NOT NULL
+        );
+        INSERT INTO cell_observations(
+            observation_group_id, map_id, layer_id, cell_x, cell_y,
+            attribute_key, value_json, individual_id, generation,
+            episode_id, tick, confidence, observed_at
+        ) VALUES (
+            'old-group', 'map', 'default', 12, 4, 'color', '"green"',
+            'I-old', 0, 'old-episode', 8, 1.0, 1000.0
+        );
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    memory = WorldKnowledgeMemory(database)
+    cell = memory.get_cell_knowledge(
+        map_id="map", cell_x=12, cell_y=4, include_history=True
+    )
+
+    assert cell["attributes"]["color"]["value"] == "green"
+    assert cell["history"][0]["individual_id"] == "I-old"
+    assert cell["history"][0]["experience_delta"] is None
