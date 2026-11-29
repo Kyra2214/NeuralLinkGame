@@ -176,3 +176,8 @@ A estratégia de aceleração, desacoplamento da renderização e preservação 
 `EpisodeRunner.record_world_observation` permite que um adaptador de ambiente registre fatos observados. `EpisodeRunner.query_world_cell_knowledge` permite que qualquer vida consulte os fatos herdados, incluindo sua proveniência. A memória é compartilhada entre as cinco vidas do experimento A-B e persiste em `world-knowledge.sqlite3`.
 
 **Limite desta etapa:** o A-B atual não possui terreno colorido nem um sensor que descubra cores automaticamente. A camada de persistência e consulta está conectada, mas a captura de atributos depende do adaptador/sensor do ambiente, e a tradução de fatos simbólicos para entradas do cérebro ainda será implementada. Portanto, esta entrega prova que uma vida herdeira consegue consultar um fato registrado pela anterior, não que a rede neural já use esse fato para escolher ações.
+
+
+### Resultado das experiências em cada célula
+
+A memória espacial também registra o resultado da exploração (delta, como +2 por descoberta ou -2 por não descoberta), direção de entrada e nota contextual. O registro pertence à experiência da vida que o produziu. Consultar um resultado herdado não altera a pontuação do indivíduo atual. O agente usa o histórico como evidência e continua livre para escolher outro caminho ou repetir o teste em condições diferentes.
