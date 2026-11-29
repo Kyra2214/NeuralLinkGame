@@ -27,6 +27,7 @@ from neural_link_game.engine.recording import EpisodeRecorder
 from neural_link_game.engine.scenario import ScenarioSystem
 
 from neural_link_game.domain.individual import ModularIndividual
+from neural_link_game.domain.sensors import GoalVectorSensor, SemanticMemorySensor, SensorSuite
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.cooperation.team import SharedObjectiveBoard
 if TYPE_CHECKING:
@@ -182,11 +183,6 @@ class EpisodeRunner:
         if self.cooperative_codec is not None:
             values = self.cooperative_codec.encode_observation(
                 values, tick=self.world.tick
-            )
-        if self.semantic_memory is not None:
-            base_size = self.semantic_memory_base_size or len(values)
-            values = tuple(values) + tuple(
-                self.semantic_memory.features(tuple(values[:base_size]))
             )
         return tuple(values)
 
@@ -949,6 +945,18 @@ class EpisodeRunner:
             shared_objective_board=self.shared_objective_board,
             observation_mask=self.observation_mask,
         )
+        if semantic_memory is not None:
+            fresh_suite = fresh.agent.get_component(SensorSuite)
+            base_sensors = tuple(
+                sensor for sensor in fresh_suite.sensors
+                if not isinstance(sensor, GoalVectorSensor)
+            )
+            fresh_suite.sensors = base_sensors + (
+                SemanticMemorySensor(semantic_memory, base_sensors),
+            )
+            semantic_memory_base_size = sum(
+                sensor.descriptor.output_size for sensor in base_sensors
+            )
         if brain is not None:
             fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
         fresh.discovery_classifier = discovery_classifier

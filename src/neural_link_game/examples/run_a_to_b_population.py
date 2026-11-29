@@ -15,7 +15,7 @@ from typing import Any
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
-from neural_link_game.domain.sensors import GoalVectorSensor, SensorSuite
+from neural_link_game.domain.sensors import GoalVectorSensor, SemanticMemorySensor, SensorSuite
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.behavior_archive import BehaviorArchive
 from neural_link_game.evolution.curiosity import CuriosityArchive
@@ -77,12 +77,15 @@ def _make_life(
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     sensor_suite = episode.agent.get_component(SensorSuite)
     # O destino existe para o motor verificar a vitória, mas não entra nas observações.
-    sensor_suite.sensors = tuple(
+    base_sensors = tuple(
         sensor for sensor in sensor_suite.sensors
         if not isinstance(sensor, GoalVectorSensor)
     )
-    sensor_size = sensor_suite.input_size
-    neural_input_size = sensor_size + SEMANTIC_FEATURE_COUNT
+    sensor_size = sum(sensor.descriptor.output_size for sensor in base_sensors)
+    sensor_suite.sensors = base_sensors + (
+        SemanticMemorySensor(semantic_memory, base_sensors),
+    )
+    neural_input_size = sensor_suite.input_size
     topology_operation = None
     mutated_parameters = 0
     if inherited_brain is not None:

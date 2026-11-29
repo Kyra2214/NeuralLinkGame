@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from math import cos, hypot, isfinite, radians, sin, sqrt
-from typing import Protocol
+from typing import Any, Protocol
 
 from neural_link_game.contracts import EntityId, WorldPort
 from neural_link_game.core.coordinates import Vector2
@@ -63,6 +63,29 @@ class SensorSuite:
                     )
                 values.append(float(value))
         return tuple(values)
+
+
+
+@dataclass(frozen=True, slots=True)
+class SemanticMemorySensor:
+    """Converte evidência semântica coletiva do contexto atual em três sinais neurais."""
+
+    memory: Any
+    context_sensors: tuple[Sensor, ...]
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "semantic_memory",
+            3,
+            "Confiança, resultado médio e tendência de resultados do contexto sensorial.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        context: list[float] = []
+        for sensor in self.context_sensors:
+            context.extend(sensor.read(world, observer_id))
+        return self.memory.features(tuple(context))
 
 
 @dataclass(frozen=True, slots=True)
