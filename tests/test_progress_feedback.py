@@ -257,6 +257,7 @@ def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
     # Zera a velocidade inicial para testar dez passos realmente sem movimento.
     body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
+    body.acceleration = Vector2(0.0, 0.0)
 
     for _ in range(9):
         assert episode.step((0.0, 0.0)) is True
