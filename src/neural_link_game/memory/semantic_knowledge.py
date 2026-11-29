@@ -181,7 +181,7 @@ class SemanticKnowledgeMemory:
             "created_at": time.time(),
         }
         with self._connection() as db:
-            db.execute("""
+            db.execute(f"""
                 INSERT OR IGNORE INTO {self.table_name}(
                     message_id, sender_id, generation, episode_id, tick,
                     message_type, subject, relation, object, outcome,
@@ -199,7 +199,7 @@ class SemanticKnowledgeMemory:
         object: str | None = None, limit: int = 100,
     ) -> dict[str, Any]:
         """Consulta evidências com escopo exato; não generaliza para materiais diferentes."""
-        query = "SELECT * FROM {self.table_name} WHERE subject=? AND relation=?"
+        query = f"SELECT * FROM {self.table_name} WHERE subject=? AND relation=?"
         params: list[Any] = [subject, relation]
         if object is not None:
             query += " AND object=?"
@@ -249,7 +249,7 @@ class SemanticKnowledgeMemory:
     def features(self) -> tuple[float, float, float, float]:
         """Resumo numérico limitado para a rede; não contém posição, rota ou alvo."""
         with self._connection() as db:
-            row = db.execute("""
+            row = db.execute(f"""
                 SELECT COUNT(*) AS total,
                     SUM(CASE WHEN lower(COALESCE(outcome,'')) IN
                         ('success','successful','opened','destroyed','killed','true') THEN 1 ELSE 0 END) AS successes,
@@ -275,5 +275,5 @@ class SemanticKnowledgeMemory:
 
     def stats(self) -> dict[str, int]:
         with self._connection() as db:
-            row = db.execute("SELECT COUNT(*) AS total FROM {self.table_name}").fetchone()
+            row = db.execute(f"SELECT COUNT(*) AS total FROM {self.table_name}").fetchone()
         return {"evidence": int(row["total"] or 0)}
