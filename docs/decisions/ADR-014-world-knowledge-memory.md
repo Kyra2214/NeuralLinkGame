@@ -53,3 +53,10 @@ A comunicação entre indivíduos vivos e a herança entre gerações não são 
 WorldKnowledgeMemory agora mantém observações espaciais e mensagens coletivas no mesmo repositório SQLite. EpisodeRunner.publish_collective_message e EpisodeRunner.read_collective_messages expõem o canal. O cursor after_message_id permite acompanhar somente as mensagens novas, enquanto o valor padrão permite consultar o histórico disponível.
 
 **Definição:** conversar é compartilhar conhecimento enquanto as vidas coexistem; herdar é continuar consultando esse mesmo conhecimento depois que uma vida termina. Não há uma memória de conversa e outra memória de herança.
+
+
+## Comunicação ativa integrada à decisão
+
+Além de armazenar e expor mensagens, o EpisodeRunner agora possui integração opcional de comunicação ativa (`collective_communication_enabled`). Quando ativada, cada passo publica uma mensagem `action-experience` com célula de origem, ação, recompensa efetivamente obtida, célula seguinte e pontuação. Antes de decidir, o indivíduo ingere mensagens novas pelo cursor e agrega evidências por célula e ação. Se uma ação compartilhada tiver recompensa média positiva na mesma célula, ela pode ser reutilizada; caso contrário, o cérebro neural segue como alternativa. Resultados negativos são armazenados e reduzem a média, mas não são convertidos em uma ordem de evitar a célula. Nenhum ponto é transferido entre indivíduos.
+
+O experimento A-B ativa essa integração para os cinco indivíduos. A comunicação é sequencial no loop atual: um indivíduo pode receber a mensagem de outro que já agiu na mesma rodada; os demais a recebem em sua próxima consulta. Isso não é execução paralela nem prova de aprendizado neural/genético. É reutilização comportamental explícita de experiências compartilhadas, limitada à mesma célula discretizada.
