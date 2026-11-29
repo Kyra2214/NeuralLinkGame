@@ -314,7 +314,22 @@ class IndividualMemory:
                     })
                     add_record(key, "semantic-relation", payload, item, outcome or "observed")
         # Keep one canonical row per key while retaining every independent evidence.
-        unique_knowledge = {item["knowledge_key"]: item for item in knowledge}
+        unique_knowledge: dict[str, dict[str, Any]] = {}
+        for item in knowledge:
+            key = item["knowledge_key"]
+            if key not in unique_knowledge:
+                unique_knowledge[key] = item
+                continue
+            current = unique_knowledge[key]
+            if item["kind"] == "semantic-relation":
+                current_payload = json.loads(current["payload_json"])
+                incoming_payload = json.loads(item["payload_json"])
+                for field in ("evidence_count", "success_count", "failure_count", "partial_count", "confidence_sum"):
+                    current_payload[field] = current_payload.get(field, 0) + incoming_payload.get(field, 0)
+                unique_knowledge[key] = {
+                    **current, "payload_json": _json(current_payload),
+                    "updated_at": max(current["updated_at"], item["updated_at"]),
+                }
         return list(unique_knowledge.values()), evidence
 
     def clear_after_consolidation(self) -> None:
