@@ -21,7 +21,7 @@ Essa separação é intencional: o EXP-004 em andamento não pode ser alterado.
 
 Uma ação é considerada justificada quando, conforme a evidência fornecida pelo ambiente/controlador:
 
-- segue um plano cujo destino ainda é desconhecido para o indivíduo/população;
+- segue um plano cujo destino ainda é desconhecido para aquele indivíduo, considerando apenas as mensagens e evidências que ele já recebeu;
 - segue um plano para destino conhecido sustentado por referências de conhecimento acessíveis ao indivíduo;
 - explora uma área desconhecida ou produz informação nova;
 - atende uma necessidade conhecida;
@@ -37,12 +37,14 @@ A implementação inicial aplica `-1` após dez ações consecutivas marcadas co
 
 ## Contrato de integração
 
-O controlador/ambiente deve fornecer `PlanIntent` e `ActionAssessment`:
+O controlador/ambiente deve fornecer `PlanIntent` e `ActionAssessment`. O estado do destino pode ser atualizado no meio da janela quando o indivíduo recebe uma mensagem coletiva; uma área só deixa de ser desconhecida para ele depois que essa informação chega ao seu conhecimento:
 
 - `PlanIntent.purpose`: descrição genérica da intenção, sem lista fechada de objetivos.
 - `target_ref` e `target_knowledge`: destino e estado conhecido/desconhecido segundo o conhecimento do indivíduo.
 - `evidence_refs`: referências de conhecimento que justificam um destino conhecido.
-- `ActionAssessment`: coerência com o plano, exploração de desconhecido, informação nova, necessidade atendida, ameaça observada e repetição improdutiva.
+- `ActionAssessment`: coerência com o plano, exploração de desconhecido, informação nova, necessidade atendida, ameaça observada, repetição improdutiva e, quando necessário, estado atualizado do destino.
+
+A memória coletiva central não pode ser consultada como se o indivíduo soubesse tudo que está armazenado nela. Mensagens não recebidas não podem justificar punição.
 
 O avaliador não recebe coordenadas do objetivo oculto nem pode inferir intenção a partir delas. Os campos de avaliação precisam ser produzidos a partir do contexto perceptível ao indivíduo, não de uma análise privilegiada do pesquisador.
 
