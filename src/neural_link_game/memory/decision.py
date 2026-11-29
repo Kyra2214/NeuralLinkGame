@@ -285,21 +285,32 @@ class MemoryRetentionPolicy:
         for items in groups.values():
             retained.extend(sorted(
                 items,
-                key=lambda item: (
-                    float(item.get("recorded_at", 0.0)),
-                    str(item.get("episode_id", "")),
-                ),
+                key=self._episode_recency_key,
                 reverse=True,
             )[:self.max_records_per_context])
         ordered = tuple(sorted(
             retained,
-            key=lambda item: (
-                float(item.get("recorded_at", 0.0)),
-                str(item.get("episode_id", "")),
-            ),
+            key=self._episode_recency_key,
             reverse=True,
         ))
         return self._consolidate_episodes(ordered) if self.consolidate_exact_duplicates else ordered
+
+    @staticmethod
+    def _episode_recency_key(episode: dict[str, Any]) -> tuple[int, float, str]:
+        """Prioriza a geração mais recente; usa timestamp e ID como desempate estável."""
+        generation = episode.get("generation")
+        generation_key = (
+            generation
+            if isinstance(generation, int) and not isinstance(generation, bool)
+            else -1
+        )
+        try:
+            recorded_at = float(episode.get("recorded_at", 0.0))
+        except (TypeError, ValueError):
+            recorded_at = 0.0
+        if not isfinite(recorded_at):
+            recorded_at = 0.0
+        return generation_key, recorded_at, str(episode.get("episode_id", ""))
 
     @staticmethod
     def _canonical_json(value: Any) -> str | None:
