@@ -259,13 +259,27 @@ def main() -> int:
     if args.memory_dir.exists() and any(args.memory_dir.iterdir()):
         parser.error(f"Diretório de memória não está vazio; não será reutilizado: {args.memory_dir}")
     args.memory_dir.mkdir(parents=True, exist_ok=True)
-    collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
-    world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
+    population_memory = (
+        PopulationMemoryManager(args.memory_dir)
+        if args.memory_architecture == "2+x" else None
+    )
+    if population_memory is not None:
+        collective_memory = CollectiveMemory(population_memory.heritage_path)
+        world_knowledge = WorldKnowledgeMemory(
+            population_memory.heritage_path,
+            chat_database_path=population_memory.chat_path,
+        )
+        semantic_memory = None
+        learning_memory = None
+        semantic_knowledge = None
+    else:
+        collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+        world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
+        semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
+        learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
+        semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
-    semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
-    learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
-    semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
     phase = create_single_goal_400_phase()
     config = SimulationConfig(
         seed=args.seed,
