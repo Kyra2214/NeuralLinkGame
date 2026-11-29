@@ -92,3 +92,28 @@ Os arquivos não foram versionados porque permanecem no armazenamento local do T
 ### Próxima etapa
 
 Investigar e otimizar a varredura de entidades e os cálculos geométricos de `RaySensor.trace` / `RaySensor._cast`. Antes de alterar a implementação, criar testes de equivalência que cubram círculos, zonas, retângulos, transformações, origem dentro de colisor, empate e ausência de colisão. Preservar integralmente o contrato geométrico e comparar os quatro benchmarks sob a mesma carga.
+
+
+## 2026-11-29 - Primeira otimização estrutural do RaySensor
+
+**Commit de implementação:** `3e880c9126d6a8eda2ee8d3de8a55ed4763f0596`
+
+### Alteração
+
+`RaySensor.trace` agora prepara uma lista imutável de alvos geométricos uma vez por observação, antes de iterar pelos raios. A preparação resolve uma vez por entidade:
+
+- Estado habilitado e exclusão do observador.
+- Componentes de círculo, zona circular e retângulo.
+- Centro e raio mundial dos círculos e zonas.
+- Transformação e limites locais dos retângulos.
+- Categoria semântica do alvo.
+
+Cada raio reutiliza essa lista preparada. A chamada isolada de `_cast` continua disponível e mantém o comportamento anterior, preparando seus próprios alvos.
+
+### Semântica preservada por construção
+
+A ordem das entidades é mantida; a seleção continua usando distância estritamente menor, preservando a prioridade em empates. A prioridade de forma por entidade também permanece círculo, depois zona e depois retângulo. Não foram alterados número de raios, alcance, campo de visão ou fórmulas de interseção.
+
+### Validação pendente
+
+Esta alteração ainda não tem resultado de testes nem benchmark reportado. A próxima execução no Termux deve validar a suíte completa e repetir a mesma carga de benchmark das quatro fases, para medir o efeito real e verificar equivalência.
