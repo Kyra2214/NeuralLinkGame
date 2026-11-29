@@ -169,3 +169,55 @@ A preparação de alvos circulares agora calcula uma vez por observação o veto
 A função geométrica original `_ray_circle` foi mantida. Foi acrescentado teste comparativo entre a nova rotina preparada e a rotina direta para acerto, tangência, ausência de colisão, origem dentro do círculo e círculo atrás do raio.
 
 **Ainda não há resultado de execução de testes ou benchmark para esta segunda otimização.** Após sincronizar `main`, validar os testes direcionados, a suíte completa e os quatro benchmarks sob a mesma carga.
+
+
+## 2026-11-29 - Benchmark da segunda otimização do RaySensor
+
+**Implementação medida:** `5fbffc774c509e49870798d355fd9032267b9136`.  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10.  
+**Carga:** 20 indivíduos, 300 passos por indivíduo, 3 repetições, rede 26→16→12→2 (662 parâmetros).  
+**Executor:** execução local reportada pelo usuário.  
+**Suíte antes dos benchmarks:** 182 passed, 2 skipped, 0 failed, 9 subtests passed, 2 warnings, em 9,67 s.
+
+### Resultados medidos
+
+| Fase | Mediana (ms/passo) | Passos/s | Sensores (ms/passo) | RaySensor (ms/passo) |
+|---|---:|---:|---:|---:|
+| simple | 2,500 | 400,07 | 2,2801 | 1,9962 |
+| alternative | 2,003 | 499,30 | 1,6323 | 1,2643 |
+| exploration | 2,570 | 389,14 | 2,0326 | 1,7873 |
+| compound | 2,213 | 451,81 | 1,5584 | 1,3271 |
+
+### Comparação do custo total por passo
+
+| Fase | Baseline (ms) | Primeira otimização (ms) | Segunda otimização (ms) | Variação vs. primeira |
+|---|---:|---:|---:|---:|
+| simple | 2,765 | 2,692 | 2,500 | 7,1% mais rápido |
+| alternative | 1,587 | 1,571 | 2,003 | 27,5% mais lento |
+| exploration | 2,737 | 2,546 | 2,570 | 0,9% mais lento |
+| compound | 2,707 | 2,454 | 2,213 | 9,8% mais rápido |
+
+### Comparação do RaySensor isolado
+
+| Fase | Baseline (ms) | Primeira otimização (ms) | Segunda otimização (ms) |
+|---|---:|---:|---:|
+| simple | 2,1436 | 1,9705 | 1,9962 |
+| alternative | 1,1111 | 1,1586 | 1,2643 |
+| exploration | 2,1163 | 1,7865 | 1,7873 |
+| compound | 1,8791 | 1,4670 | 1,3271 |
+
+### Interpretação e decisão
+
+O resultado é misto, não uma melhoria geral:
+
+- `simple`: custo total caiu 7,1% em relação à primeira otimização; o RaySensor isolado ficou 1,3% mais caro que na primeira medição, mas ainda abaixo do baseline.
+- `alternative`: regressão clara, com custo total 27,5% maior que na primeira otimização e RaySensor isolado também mais caro. A mediana foi calculada a partir de `[3,960406; 1,765836; 2,002791]` ms, indicando dispersão elevada entre rodadas; repetir essa medição é importante antes de atribuir toda a diferença ao código.
+- `exploration`: custo total praticamente estável, 0,9% maior que na primeira otimização; RaySensor isolado também praticamente estável.
+- `compound`: melhor resultado, com redução de 9,8% no custo total e 9,5% no custo isolado do RaySensor em relação à primeira otimização.
+
+A segunda otimização não deve ser declarada vencedora global. A regressão em `alternative` precisa ser investigada, e a medição dessa fase deve ser repetida para separar ruído de regressão real. Não alterar geometria, quantidade de raios, alcance, FOV ou determinismo para obter ganho artificial.
+
+### Artefatos locais
+
+O usuário gerou os relatórios em `~/bench_simple_opt2.json`, `~/bench_alternative_opt2.json`, `~/bench_exploration_opt2.json` e `~/bench_compound_opt2.json`. Permanecem no Termux e não foram enviados ao repositório.
+
