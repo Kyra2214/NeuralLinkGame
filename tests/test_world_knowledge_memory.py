@@ -116,3 +116,74 @@ def test_episode_runner_exposes_shared_cell_knowledge_to_a_heritor(tmp_path):
     assert inherited is not None
     assert inherited["attributes"]["color"]["value"] == "green"
     assert inherited["attributes"]["color"]["individual_id"] == "I1"
+
+
+
+def test_cell_experience_records_result_direction_and_provenance(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    memory.record_cell_observation(
+        map_id="map", cell_x=100, cell_y=0,
+        attributes={"terrain": "grass", "color": "green"},
+        individual_id="I1", generation=0, episode_id="e1", tick=25,
+        experience_delta=-2, entry_direction="north",
+        experience_note="Explorou pelo lado de cima e não encontrou descoberta.",
+    )
+
+    cell = memory.get_cell_knowledge(
+        map_id="map", cell_x=100, cell_y=0, include_history=True
+    )
+
+    assert len(cell["experiences"]) == 1
+    experience = cell["experiences"][0]
+    assert experience["experience_delta"] == -2
+    assert experience["entry_direction"] == "north"
+    assert experience["individual_id"] == "I1"
+    assert experience["experience_note"].startswith("Explorou")
+    assert len(cell["history"]) == 2
+
+
+def test_cell_keeps_positive_and_negative_experience_history(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    common = {
+        "map_id": "map", "cell_x": 198, "cell_y": 0,
+        "attributes": {"discovery": "something-new"},
+    }
+    memory.record_cell_observation(
+        **common, individual_id="I1", generation=0, episode_id="e1",
+        tick=10, experience_delta=2, entry_direction="east",
+    )
+    memory.record_cell_observation(
+        **common, individual_id="I2", generation=1, episode_id="e2",
+        tick=30, experience_delta=-2, entry_direction="west",
+    )
+
+    cell = memory.get_cell_knowledge(
+        map_id="map", cell_x=198, cell_y=0, include_history=True
+    )
+
+    assert [item["experience_delta"] for item in cell["experiences"]] == [2, -2]
+    assert [item["individual_id"] for item in cell["experiences"]] == ["I1", "I2"]
+
+
+def test_heir_can_read_experience_but_does_not_receive_its_points(tmp_path):
+    from neural_link_game.engine.episode import EpisodeRunner
+    from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    predecessor = EpisodeRunner(
+        create_single_goal_400_phase(), individual_id="I1"
+    )
+    predecessor.world_knowledge_memory = memory
+    predecessor.record_world_observation(
+        cell_x=100, cell_y=0, attributes={"terrain": "grass"},
+        experience_delta=-2, entry_direction="north",
+    )
+
+    heir = EpisodeRunner(
+        create_single_goal_400_phase(), individual_id="I2"
+    )
+    heir.world_knowledge_memory = memory
+    inherited = heir.query_world_cell_knowledge(cell_x=100, cell_y=0)
+
+    assert inherited["experiences"][0]["experience_delta"] == -2
+    assert heir.score_tracker.score == 0
