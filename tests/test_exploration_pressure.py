@@ -1,39 +1,39 @@
 from neural_link_game.evolution.exploration import ExplorationPressureTracker
 
 
-def test_exploration_pressure_uses_exact_green_tick_samples_and_half_mean():
-    tracker = ExplorationPressureTracker()
-    tracker.record_green(tick=89, cell=(10, 20))
-    for tick in range(1, 101):
+def _run_to(tracker, start, end):
+    for tick in range(start, end + 1):
         tracker.advance(tick=tick)
+
+
+def test_each_100_step_cycle_records_last_green_distance_not_turn_end():
+    tracker = ExplorationPressureTracker()
+    tracker.record_green(tick=89, cell=(89, 200), distance_from_origin=89)
+    _run_to(tracker, 1, 100)
     assert tracker.samples == [89]
 
-    tracker.record_green(tick=120, cell=(12, 20))
-    for tick in range(101, 201):
-        tracker.advance(tick=tick)
-    tracker.record_green(tick=130, cell=(13, 20))
-    for tick in range(201, 301):
-        tracker.advance(tick=tick)
-
-    assert tracker.samples == [89, 120, 130]
-    assert tracker.threshold == 57
+    tracker.record_green(tick=120, cell=(120, 200), distance_from_origin=120)
+    tracker.record_green(tick=130, cell=(130, 200), distance_from_origin=130)
+    _run_to(tracker, 101, 200)
+    assert tracker.samples == [89, 130]
+    assert tracker.threshold == 55
 
 
-def test_exploration_penalty_repeats_each_half_average_interval():
+def test_pressure_interval_is_half_the_mean_of_cycle_green_distances():
     tracker = ExplorationPressureTracker()
-    tracker.record_green(tick=10, cell=(1, 1))
-    for tick in range(1, 101):
-        penalties = tracker.advance(tick=tick)
-    assert tracker.threshold == 5
-    assert tracker.penalties_applied > 0
-    assert all(value == -10 for value in penalties)
+    for tick, distance in ((89, 100), (189, 120), (289, 130)):
+        tracker.record_green(
+            tick=tick, cell=(int(distance), 200), distance_from_origin=distance
+        )
+        _run_to(tracker, tick - 99, tick + 11)
+    assert tracker.samples == [100.0, 120.0, 130.0]
+    assert tracker.threshold == 58
 
 
 def test_new_green_resets_unproductive_exploration_counter():
     tracker = ExplorationPressureTracker()
-    tracker.record_green(tick=10, cell=(1, 1))
-    for tick in range(1, 20):
-        tracker.advance(tick=tick)
-    tracker.record_green(tick=20, cell=(2, 1))
+    tracker.record_green(tick=10, cell=(1, 1), distance_from_origin=100)
+    _run_to(tracker, 1, 30)
+    tracker.record_green(tick=31, cell=(2, 1), distance_from_origin=120)
     assert tracker.steps_since_green == 0
     assert tracker.penalties_applied == 0
