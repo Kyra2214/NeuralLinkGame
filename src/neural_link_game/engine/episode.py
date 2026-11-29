@@ -827,7 +827,7 @@ class EpisodeRunner:
         layer_id: str = "default",
         include_history: bool = True,
     ) -> dict[str, Any] | None:
-        """Permite que qualquer vida consulte o conhecimento coletivo de uma célula."""
+        """Consulta uma célula somente se ela pertence ao mapa conhecido por esta vida."""
         if self.world_knowledge_memory is None:
             return None
         # Indivíduos não consultam a memória espacial global. Só veem células herdadas,
