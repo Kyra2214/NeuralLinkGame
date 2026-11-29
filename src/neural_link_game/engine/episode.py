@@ -1,7 +1,7 @@
 """Execução headless de episódios de referência."""
 
 from dataclasses import dataclass
-from math import floor
+from math import floor, hypot
 from typing import TYPE_CHECKING
 import hashlib
 import json
@@ -78,6 +78,7 @@ class EpisodeRunner:
         self.world = self.loaded.world
         self.agent_id = self.loaded.agent_entity_id
         self.agent = self.world.get_entity(self.agent_id)
+        self.spawn_position = self.agent.transform.position
         self.brain_id: str | None = None
         self.generation = 0
         if not isinstance(self.agent, ModularIndividual):
@@ -810,7 +811,11 @@ class EpisodeRunner:
             x, y = cell.get("x"), cell.get("y")
             if isinstance(x, int) and isinstance(y, int):
                 self.exploration_pressure.record_green(
-                    tick=self.world.tick, cell=(x, y)
+                    tick=self.world.tick,
+                    cell=(x, y),
+                    distance_from_origin=hypot(
+                        x - self.spawn_position.x, y - self.spawn_position.y
+                    ),
                 )
                 if self.world_knowledge_memory is not None:
                     self.publish_collective_message("green-discovery", {
