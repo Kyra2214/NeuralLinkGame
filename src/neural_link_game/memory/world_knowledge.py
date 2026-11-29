@@ -1,0 +1,234 @@
+"""Memória espacial coletiva do mundo, independente da vida de cada indivíduo.
+
+Cada observação é append-only e preserva origem, geração, episódio e instante.
+A visão atual de uma célula é derivada do histórico, nunca substitui o histórico.
+"""
+
+import json
+import math
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+
+_SCHEMA_VERSION = 1
+
+
+def _encode(value: Any) -> str:
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    )
+
+
+class WorldKnowledgeMemory:
+    """Armazena fatos observados sobre células e mantém histórico de contradições."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.database_path = Path(database_path).expanduser().resolve()
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(
+            self.database_path, timeout=30.0, isolation_level="IMMEDIATE"
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout = 30000")
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def _initialize(self) -> None:
+        with self._connection() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS world_knowledge_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS cell_observations (
+                    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    observation_group_id TEXT NOT NULL,
+                    map_id TEXT NOT NULL,
+                    layer_id TEXT NOT NULL,
+                    cell_x INTEGER NOT NULL,
+                    cell_y INTEGER NOT NULL,
+                    attribute_key TEXT NOT NULL,
+                    value_json TEXT NOT NULL,
+                    individual_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL,
+                    confidence REAL NOT NULL,
+                    observed_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_cell_observations_lookup
+                    ON cell_observations(
+                        map_id, layer_id, cell_x, cell_y, attribute_key,
+                        observation_id
+                    );
+                CREATE INDEX IF NOT EXISTS idx_cell_observations_author
+                    ON cell_observations(individual_id, generation, episode_id);
+                """
+            )
+            row = connection.execute(
+                "SELECT value FROM world_knowledge_metadata WHERE key='schema_version'"
+            ).fetchone()
+            if row is None:
+                connection.execute(
+                    "INSERT INTO world_knowledge_metadata(key,value) VALUES('schema_version',?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+            elif int(row["value"]) != _SCHEMA_VERSION:
+                raise ValueError("Versão do banco de conhecimento espacial não suportada.")
+
+    def record_cell_observation(
+        self,
+        *,
+        map_id: str,
+        cell_x: int,
+        cell_y: int,
+        attributes: dict[str, Any],
+        individual_id: str,
+        generation: int,
+        episode_id: str,
+        tick: int,
+        layer_id: str = "default",
+        confidence: float = 1.0,
+    ) -> int:
+        """Registra atributos observados; nunca apaga nem sobrescreve evidência anterior."""
+        for name, value in (
+            ("map_id", map_id), ("layer_id", layer_id),
+            ("individual_id", individual_id), ("episode_id", episode_id),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} deve ser texto não vazio.")
+        for name, value in (("cell_x", cell_x), ("cell_y", cell_y),
+                            ("generation", generation), ("tick", tick)):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"{name} deve ser inteiro.")
+        if generation < 0 or tick < 0:
+            raise ValueError("generation e tick devem ser não negativos.")
+        if not isinstance(attributes, dict) or not attributes:
+            raise ValueError("attributes deve conter ao menos um atributo observado.")
+        if any(not isinstance(key, str) or not key.strip() for key in attributes):
+            raise ValueError("As chaves dos atributos devem ser textos não vazios.")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+            raise ValueError("confidence deve ser numérico.")
+        confidence = float(confidence)
+        if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+            raise ValueError("confidence deve estar entre 0 e 1.")
+        encoded = {key: _encode(value) for key, value in attributes.items()}
+        now = time.time()
+        group_id = (
+            f"{map_id}:{layer_id}:{cell_x}:{cell_y}:"
+            f"{individual_id}:{episode_id}:{tick}:{now:.9f}"
+        )
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.executemany(
+                """
+                INSERT INTO cell_observations(
+                    observation_group_id, map_id, layer_id, cell_x, cell_y,
+                    attribute_key, value_json, individual_id, generation,
+                    episode_id, tick, confidence, observed_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,
+                [
+                    (
+                        group_id, map_id, layer_id, cell_x, cell_y, key, value,
+                        individual_id, generation, episode_id, tick, confidence, now,
+                    )
+                    for key, value in encoded.items()
+                ],
+            )
+            return len(encoded)
+
+    def get_cell_knowledge(
+        self,
+        *,
+        map_id: str,
+        cell_x: int,
+        cell_y: int,
+        layer_id: str = "default",
+        include_history: bool = True,
+    ) -> dict[str, Any] | None:
+        """Retorna o fato mais recente por atributo e, opcionalmente, todas as evidências."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM cell_observations
+                WHERE map_id=? AND layer_id=? AND cell_x=? AND cell_y=?
+                ORDER BY observation_id ASC
+                """,
+                (map_id, layer_id, cell_x, cell_y),
+            ).fetchall()
+        if not rows:
+            return None
+        latest: dict[str, dict[str, Any]] = {}
+        history: list[dict[str, Any]] = []
+        for row in rows:
+            item = {
+                "attribute": row["attribute_key"],
+                "value": json.loads(row["value_json"]),
+                "individual_id": row["individual_id"],
+                "generation": row["generation"],
+                "episode_id": row["episode_id"],
+                "tick": row["tick"],
+                "confidence": row["confidence"],
+                "observed_at": row["observed_at"],
+            }
+            latest[row["attribute_key"]] = item
+            if include_history:
+                history.append(item)
+        result: dict[str, Any] = {
+            "map_id": map_id,
+            "layer_id": layer_id,
+            "cell": {"x": cell_x, "y": cell_y},
+            "status": "observed",
+            "attributes": {
+                key: {k: v for k, v in value.items() if k != "attribute"}
+                for key, value in latest.items()
+            },
+        }
+        if include_history:
+            result["history"] = history
+        return result
+
+    def get_known_cells(
+        self, *, map_id: str, layer_id: str = "default"
+    ) -> tuple[dict[str, Any], ...]:
+        """Lista células conhecidas com sua visão atual derivada do histórico."""
+        with self._connection() as connection:
+            coordinates = connection.execute(
+                """
+                SELECT DISTINCT cell_x, cell_y FROM cell_observations
+                WHERE map_id=? AND layer_id=? ORDER BY cell_y, cell_x
+                """,
+                (map_id, layer_id),
+            ).fetchall()
+        cells = []
+        for coordinate in coordinates:
+            cell = self.get_cell_knowledge(
+                map_id=map_id, layer_id=layer_id,
+                cell_x=coordinate["cell_x"], cell_y=coordinate["cell_y"],
+                include_history=False,
+            )
+            if cell is not None:
+                cells.append(cell)
+        return tuple(cells)
