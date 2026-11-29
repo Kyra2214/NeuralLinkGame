@@ -47,6 +47,8 @@ class ExplorationPressureTracker:
         """Avança um passo e retorna as penalidades vencidas neste passo."""
         if tick < 1:
             raise ValueError("tick deve ser positivo.")
+        if tick == self.last_green_tick:
+            return ()
         if self.last_green_tick is None:
             return ()
         self.steps_since_green += 1
