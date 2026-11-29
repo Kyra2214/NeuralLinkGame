@@ -144,3 +144,32 @@ def test_plan_requires_redeclaration_after_ten_turns():
     for tick in range(1, 11):
         planner.assess(ActionAssessment(tick=tick, consistent_with_plan=True))
     assert planner.needs_plan
+
+
+def test_collective_announcement_can_turn_unknown_target_into_known_mid_plan():
+    planner = ContextualPlanning()
+    planner.declare_plan(PlanIntent(
+        purpose="investigate a previously unknown area",
+        declared_at_step=0,
+        target_ref="cell:5",
+        target_knowledge=TargetKnowledge.UNKNOWN,
+    ))
+
+    first = planner.assess(ActionAssessment(
+        tick=1,
+        consistent_with_plan=True,
+    ))
+    assert first.purposeful
+
+    # O indivíduo recebeu a mensagem coletiva. A partir daqui o destino já
+    # não é desconhecido para ele; sem outra justificativa, a repetição pode
+    # ser avaliada como improdutiva.
+    result = planner.assess(ActionAssessment(
+        tick=2,
+        consistent_with_plan=True,
+        repeated_known_unproductive_behavior=True,
+        current_target_knowledge=TargetKnowledge.KNOWN,
+    ))
+    assert not result.purposeful
+    assert result.reason == "repeated_known_behavior_without_purpose"
+    assert result.penalty_delta == 0
