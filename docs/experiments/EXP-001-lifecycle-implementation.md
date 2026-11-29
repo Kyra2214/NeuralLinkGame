@@ -249,3 +249,22 @@ Portanto, esses scores não podem ser interpretados como resultado exclusivo do 
 
 Nenhuma chegada a B foi informada até a rodada 5.100. Os dados são observacionais e não demonstram, por si só, que os indivíduos aprenderam uma rota ou que o mecanismo de memória está produzindo melhoria causal.
 
+
+
+## Memória espacial coletiva: primeira implementação
+
+**Implementação:** banco SQLite `world-knowledge.sqlite3`, separado do histórico episódico e da memória de descobertas.
+
+- Cada fato fica associado a mapa/revisão, camada e coordenada inteira (x, y).
+- Atributos são extensíveis: cor, terreno, perigo, recurso, obstáculo, entidade observada e outros dados serializáveis em JSON.
+- Cada evidência preserva indivíduo, geração, episódio, tick, confiança e horário.
+- Os registros são append-only. Uma nova observação não apaga a anterior.
+- A consulta retorna a visão mais recente por atributo e, opcionalmente, todo o histórico, permitindo identificar divergências.
+- O executor A-B conecta o mesmo banco às cinco vidas e aos renascimentos.
+- `EpisodeRunner.record_world_observation` grava observações; `query_world_cell_knowledge` permite a qualquer vida consultar uma célula conhecida.
+
+### Exemplo de herança
+
+I1 observa a célula (200, 0) e registra `color=green`. I1 morre. I2 nasce e consulta a mesma coordenada: recebe `green`, com I1 identificado como fonte. Se I2 encontrar `blue`, a visão atual passa a mostrar `blue`, mas o histórico mantém tanto o registro verde de I1 quanto o azul de I2.
+
+**Limitação explícita:** a fase A-B atual não contém células coloridas ou terreno variável. A infraestrutura de memória e consulta foi conectada e possui testes automatizados adicionados, mas ainda não foi executada localmente pelo usuário. A captura automática de observações depende do sensor/adaptador de cada ambiente; a conversão desse conhecimento simbólico em entradas utilizáveis pela rede neural é a próxima etapa. Não afirmar que os indivíduos já mudaram o comportamento por causa dessa memória.
