@@ -211,6 +211,8 @@ class _SnapshotMemoryFeatureSensor:
 
 
 def _sensor_to_dict(sensor: Sensor) -> dict[str, Any]:
+    if isinstance(sensor, _SnapshotMemoryFeatureSensor):
+        return {"type": sensor.sensor_type, "feature_count": sensor.feature_count}
     if isinstance(sensor, SemanticMemorySensor):
         return {"type": "semantic_memory_features", "feature_count": sensor.descriptor.output_size}
     if isinstance(sensor, LearnedSkillSensor):
