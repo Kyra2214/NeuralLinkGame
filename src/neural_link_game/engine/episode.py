@@ -933,6 +933,28 @@ class EpisodeRunner:
             raise ValueError(
                 "is_new deve ser booleano ou uma memória coletiva deve classificar a descoberta."
             )
+        individual_memory = getattr(self, "individual_memory", None)
+        if individual_memory is not None:
+            individual_memory.record_knowledge(
+                knowledge_key=f"discovery:{self.phase.phase_id}:{discovery_id}",
+                kind="discovery",
+                payload={
+                    "discovery_id": discovery_id,
+                    "context_id": context_id,
+                    "metadata": details,
+                },
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=self.episode_id,
+                tick=self.world.tick,
+                outcome="new" if is_new else "known",
+                evidence={
+                    "state": details.get("state"),
+                    "action": details.get("action"),
+                    "consequence": details.get("consequence"),
+                    "metadata": details,
+                },
+            )
         payload: dict[str, Any] = {
             "individual_id": self.agent_id,
             "discovery_id": discovery_id,
