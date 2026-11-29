@@ -537,6 +537,9 @@ class EpisodeRunner:
         """Consulta memória validada e episódica antes de recorrer ao cérebro."""
         if self.agent.brain is None:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
+        if self.collective_communication_enabled:
+            # Atualiza o conhecimento recebido antes da próxima decisão neural.
+            self._ingest_collective_messages()
         if hasattr(self.agent.brain, "forward_with_trace"):
             trace = self.agent.brain.forward_with_trace(observation)
             self.recorder.record_network_trace(
@@ -549,10 +552,8 @@ class EpisodeRunner:
             neural_action = self.agent.brain.decide(observation)
         self.last_memory_decision = None
         self._last_decision_context_id = None
-        if self.collective_communication_enabled:
-            # A comunicação compartilha evidências, nunca substitui a decisão
-            # neural do indivíduo por um comando executado por outro agente.
-            self._ingest_collective_messages()
+        # A comunicação compartilha evidências, nunca substitui a decisão
+        # neural do indivíduo por um comando executado por outro agente.
         context_id = self.resolve_memory_context(observation)
         self._last_decision_context_id = context_id
         if not context_id:
