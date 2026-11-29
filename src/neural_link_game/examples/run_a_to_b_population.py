@@ -19,7 +19,6 @@ from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.collective_memory import CollectiveMemory
-from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
@@ -62,15 +61,14 @@ def _make_life(
     # Todos os indivíduos consultam os mesmos bancos persistentes.
     episode.collective_memory = collective_memory
     episode.discovery_classifier = collective_memory.classify_and_record
-    episode.memory_decision_policy = MemoryReplayPolicy(maximum_state_distance=0.0)
+    # Experiências são preservadas, mas não reproduzidas como comandos: cada cérebro decide.
+    episode.memory_decision_policy = None
     episode.episode_memory_repository = episode_memory
     episode.shared_episodic_memory = True
     episode.world_knowledge_memory = world_knowledge
     episode.collective_communication_enabled = True
-    episode.episodic_replay_policy = EpisodicReplayPolicy(
-        maximum_state_distance=0.0,
-        successful_episodes_only=False,
-    )
+    # O histórico episódico continua compartilhado e salvo, sem impor ações antigas.
+    episode.episodic_replay_policy = None
     episode.recorder.set_metadata("experiment", "EXP-001-a-to-b-five-active")
     episode.recorder.set_metadata("life_serial", serial)
     episode.recorder.set_metadata("memory_scope", "shared_all_lives")
@@ -189,7 +187,7 @@ def main() -> int:
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
     print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
-    print("Seleção: morte por -30 gera herdeiro com cópia exata do cérebro do Alfa sobrevivente (maior score; desempate por menos passos).")
+    print("Seleção: morte por -30 herda o cérebro do melhor sobrevivente da rodada; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
@@ -198,7 +196,7 @@ def main() -> int:
     print("Inatividade: 10 passos sem movimento e sem comando = -50.")
     print("Mapa: A/B azuis apenas no mapa do observador; descobertas verdes; passagens vermelhas.")
     print("Logs individuais e mapas são salvos a cada 100 rodadas.")
-    print("Comunicação coletiva ativa: experiências de cada passo são compartilhadas e consultadas nas decisões.")
+    print("Comunicação coletiva ativa: experiências são compartilhadas como evidência; movimentos não são copiados.")
 
     try:
         while winner is None:
@@ -208,6 +206,21 @@ def main() -> int:
             ):
                 stop_reason = "max_population_steps"
                 break
+
+            # Congela os candidatos a Alfa no início da rodada. Uma vida criada
+            # durante esta rodada jamais poderá ser escolhida como pai nesta mesma rodada.
+            round_alpha_candidates = tuple(sorted(
+                (
+                    candidate for candidate in active
+                    if candidate.status == "running"
+                    and isinstance(candidate.agent.brain, NeuralNetwork)
+                ),
+                key=lambda candidate: (
+                    candidate.score_tracker.score,
+                    -candidate.world.tick,
+                ),
+                reverse=True,
+            ))
 
             for index, episode in enumerate(tuple(active)):
                 if episode.status != "running":
@@ -261,20 +274,15 @@ def main() -> int:
                         completed_lives.pop(0)
                     alpha = None
                     if episode.reason == "score_floor":
-                        candidates = [
-                            candidate for candidate in active
-                            if candidate is not episode
-                            and candidate.status == "running"
-                            and isinstance(candidate.agent.brain, NeuralNetwork)
-                        ]
-                        if candidates:
-                            alpha = max(
-                                candidates,
-                                key=lambda candidate: (
-                                    candidate.score_tracker.score,
-                                    -candidate.world.tick,
-                                ),
-                            )
+                        # Usa somente indivíduos que já existiam no começo da rodada
+                        # e que continuam vivos no instante do nascimento.
+                        alpha = next(
+                            (
+                                candidate for candidate in round_alpha_candidates
+                                if candidate is not episode and candidate.status == "running"
+                            ),
+                            None,
+                        )
                     replacement = _make_life(
                         phase=phase,
                         config=config,
