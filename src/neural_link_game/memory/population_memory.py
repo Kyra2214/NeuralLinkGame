@@ -372,6 +372,7 @@ class PopulationMemoryManager:
         self._next_slot = 1
         self._initialize_heritage()
         self.recover_committed_consolidations()
+        self._restore_slot_allocator()
 
     def _initialize_heritage(self) -> None:
         with _transaction(self.heritage_path) as db:
@@ -434,28 +435,71 @@ class PopulationMemoryManager:
             elif int(row["value"]) != _SCHEMA_VERSION:
                 raise ValueError("Versão do banco de herança não suportada.")
 
+    def _restore_slot_allocator(self) -> None:
+        """Reutiliza somente slots comprovadamente limpos; preserva vidas órfãs após crash."""
+        existing_slots: list[str] = []
+        for path in self.individual_root.glob("individual-*.sqlite3"):
+            slot_id = path.stem
+            try:
+                existing_slots.append((int(slot_id.split("-")[-1]), slot_id))
+            except ValueError:
+                continue
+        self._next_slot = max((number for number, _ in existing_slots), default=0) + 1
+
+        with sqlite3.connect(self.heritage_path) as db:
+            cleared = db.execute(
+                "SELECT DISTINCT slot_id FROM consolidation_batches WHERE status='cleared'"
+            ).fetchall()
+        reusable = []
+        for (slot_id,) in cleared:
+            path = self.individual_root / f"{slot_id}.sqlite3"
+            if not path.exists():
+                continue
+            with sqlite3.connect(path) as db:
+                counts = db.execute(
+                    "SELECT (SELECT COUNT(*) FROM local_knowledge) + "
+                    "(SELECT COUNT(*) FROM local_evidence) + "
+                    "(SELECT COUNT(*) FROM inherited_refs)"
+                ).fetchone()[0]
+            if int(counts) == 0:
+                reusable.append(str(slot_id))
+        self._free_slots = sorted(set(reusable))
+
     @property
     def active_count(self) -> int:
         return len(self._active)
 
     @property
     def database_count(self) -> int:
-        """Quantidade de arquivos SQLite: dois compartilhados mais slots já criados."""
-        return 2 + self._next_slot - 1
+        """Quantidade real de arquivos SQLite: dois compartilhados mais slots existentes."""
+        return 2 + len(tuple(self.individual_root.glob("individual-*.sqlite3")))
+
+    @property
+    def orphaned_slots(self) -> tuple[str, ...]:
+        """Slots não reutilizados por não haver confirmação de consolidação."""
+        known = set(self._free_slots) | set(self._slot_by_id.values())
+        return tuple(sorted(
+            path.stem for path in self.individual_root.glob("individual-*.sqlite3")
+            if path.stem not in known
+        ))
 
     def acquire(self, individual_id: str) -> IndividualMemory:
         if not isinstance(individual_id, str) or not individual_id.strip():
             raise ValueError("individual_id deve ser texto não vazio.")
         if individual_id in self._active:
             raise ValueError(f"Indivíduo já possui memória ativa: {individual_id}")
-        if self._free_slots:
+        reused_slot = bool(self._free_slots)
+        if reused_slot:
             slot_id = self._free_slots.pop(0)
         else:
             slot_id = f"individual-{self._next_slot:04d}"
             self._next_slot += 1
-        memory = IndividualMemory(
-            self.individual_root / f"{slot_id}.sqlite3", slot_id=slot_id
-        )
+        database_path = self.individual_root / f"{slot_id}.sqlite3"
+        if database_path.exists() and not reused_slot:
+            raise RuntimeError(
+                f"Slot individual existente sem confirmação de limpeza: {slot_id}"
+            )
+        memory = IndividualMemory(database_path, slot_id=slot_id)
         self._active[individual_id] = memory
         self._slot_by_id[individual_id] = slot_id
         return memory
