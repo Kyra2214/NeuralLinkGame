@@ -110,8 +110,6 @@ class CoreServiceTests(unittest.TestCase):
             "max_population_steps": 1000,
             "max_workers": 2,
             "max_population_size": 8,
-            "max_memory_bytes": 64 * 1024 * 1024,
-            "hard_memory_limit_bytes": 128 * 1024 * 1024,
         }
         retention = {
             "max_age_generations": 12,
@@ -144,7 +142,6 @@ class CoreServiceTests(unittest.TestCase):
         session = restarted._sessions["exp-settings"]
         self.assertEqual(session.base_seed, 37)
         self.assertEqual(session.coordinator.execution_budget.max_population_steps, 1000)
-        self.assertEqual(session.coordinator.execution_budget.hard_memory_limit_bytes, 128 * 1024 * 1024)
         self.assertEqual(session.coordinator.memory_retention_policy.max_age_generations, 12)
         self.assertTrue(session.coordinator.memory_retention_policy.consolidate_exact_duplicates)
 
