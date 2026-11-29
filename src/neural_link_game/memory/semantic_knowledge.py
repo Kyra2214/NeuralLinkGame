@@ -10,7 +10,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 
 def _json(value: Any) -> str:
@@ -23,10 +23,17 @@ class SemanticKnowledgeMemory:
     def __init__(
         self, database_path: str | Path, *,
         table_name: str = "semantic_evidence",
+        inherited_records: Iterable[Any] = (),
     ) -> None:
         if not table_name.replace("_", "").isalnum() or not table_name[0].isalpha():
             raise ValueError("table_name deve ser um identificador SQL simples.")
         self.table_name = table_name
+        self._inherited_relations = []
+        for record in inherited_records:
+            kind = record.kind if hasattr(record, "kind") else record.get("kind")
+            payload = record.payload if hasattr(record, "payload") else record.get("payload", {})
+            if kind == "semantic-relation" and isinstance(payload, dict):
+                self._inherited_relations.append(dict(payload))
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as db:
@@ -253,11 +260,18 @@ class SemanticKnowledgeMemory:
             """).fetchone()
         total = int(row["total"] or 0)
         successes, failures = int(row["successes"] or 0), int(row["failures"] or 0)
+        confidence_sum = float(row["confidence"] or 0.0) * total
+        for item in self._inherited_relations:
+            total += 1
+            outcome = str(item.get("outcome") or "").lower()
+            successes += int(outcome in {"success", "successful", "opened", "destroyed", "killed", "true"})
+            failures += int(outcome in {"failure", "failed", "no_effect", "false"})
+            confidence_sum += float(item.get("confidence") or 0.0)
         return (
             min(1.0, total / 20.0),
             successes / max(1, successes + failures),
             failures / max(1, successes + failures),
-            float(row["confidence"] or 0.0),
+            confidence_sum / max(1, total),
         )
 
     def stats(self) -> dict[str, int]:
