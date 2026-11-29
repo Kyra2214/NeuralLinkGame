@@ -39,7 +39,9 @@ def test_episode_dies_at_score_floor_after_non_progress_step():
     episode.progress_feedback_target = Vector2(300.0, 200.0)
     episode.score_tracker.score = -29
 
-    episode.step((0.0, 0.0))
+    # O vetor vertical aumenta a distância até B; ação neutra pode manter
+    # movimento residual e não garante feedback negativo.
+    episode.step((0.0, 1.0))
 
     assert episode.status == "failure"
     assert episode.reason == "score_floor"
