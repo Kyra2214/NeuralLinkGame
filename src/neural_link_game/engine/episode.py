@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.domain.observation import ObservationMask
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy, LifeEndReason
+from neural_link_game.evolution.exploration import ExplorationPressureTracker
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +155,9 @@ class EpisodeRunner:
         self._cell_entry_counts: dict[tuple[int, int], int] = {}
         self._penalized_repeat_cells: set[tuple[int, int]] = set()
         self._collective_cell_warnings: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        self.exploration_pressure = ExplorationPressureTracker()
+        self._stationary_steps = 0
+        self._stationary_penalty_applied = False
         self.shared_episodic_memory = False
         self.world_knowledge_memory: Any | None = None
         self.collective_communication_enabled = False
@@ -350,6 +354,27 @@ class EpisodeRunner:
         next_observation = self.observe()
         displacement = self.agent.transform.position - previous_position
         distance = (displacement.x * displacement.x + displacement.y * displacement.y) ** 0.5
+        if distance <= 1e-6 and sum(float(value) ** 2 for value in action) <= 1e-8:
+            self._stationary_steps += 1
+        else:
+            self._stationary_steps = 0
+            self._stationary_penalty_applied = False
+        if self._stationary_steps >= 10 and not self._stationary_penalty_applied:
+            self.score_tracker.apply_penalty(
+                kind="inactivity.penalty", delta=-50, tick=self.world.tick,
+                details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_action"},
+            )
+            self._stationary_penalty_applied = True
+            if self.world_knowledge_memory is not None:
+                self.publish_collective_message("inactivity-warning", {
+                    "penalty": -50, "stationary_steps": self._stationary_steps,
+                    "lesson": "inactivity-without-action-causes-elimination",
+                })
+        for delta in self.exploration_pressure.advance(tick=self.world.tick):
+            self.score_tracker.apply_penalty(
+                kind="exploration.pressure", delta=delta, tick=self.world.tick,
+                details=self.exploration_pressure.to_dict(),
+            )
         self.score_tracker.update_motion(
             distance,
             self.config.fixed_delta_seconds,
@@ -615,6 +640,9 @@ class EpisodeRunner:
                 self._collective_message_cursor, int(message["message_id"])
             )
             payload = message["payload"]
+            if message["message_type"] in ("green-discovery", "inactivity-warning"):
+                self.collective_communication_stats["messages_received"] += 1
+                continue
             if message["message_type"] == "repeated-cell-warning":
                 cell = payload.get("cell")
                 if isinstance(cell, dict):
@@ -777,6 +805,20 @@ class EpisodeRunner:
             payload,
         )
         self._dispatch_reported_events()
+        if is_new and discovery_id.startswith("spatial-cell:"):
+            cell = details.get("consequence", {}).get("cell", {})
+            x, y = cell.get("x"), cell.get("y")
+            if isinstance(x, int) and isinstance(y, int):
+                self.exploration_pressure.record_green(
+                    tick=self.world.tick, cell=(x, y)
+                )
+                if self.world_knowledge_memory is not None:
+                    self.publish_collective_message("green-discovery", {
+                        "cell": {"x": x, "y": y},
+                        "discovery_tick": self.world.tick,
+                        "source": self.agent_id,
+                        "lesson": "new-global-cell-discovery",
+                    })
 
     def report_wrong_path(
         self,
