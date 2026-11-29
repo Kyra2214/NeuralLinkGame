@@ -38,26 +38,34 @@ GOAL = Vector2(300.0, 200.0)
 SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 
 
-def _expand_brain_inputs(brain: NeuralNetwork, target_size: int) -> NeuralNetwork:
-    """Amplia entradas semânticas sem apagar os parâmetros herdados."""
-    if brain.input_size == target_size:
-        return brain.clone()
-    if brain.input_size > target_size:
-        raise ValueError(
-            f"Cérebro herdado possui {brain.input_size} entradas; esperado no máximo {target_size}."
-        )
+def _expand_brain_inputs(
+    brain: NeuralNetwork, target_size: int, *, target_output_size: int | None = None,
+    seed: int = 0,
+) -> NeuralNetwork:
+    """Amplia entradas/saídas preservando os parâmetros herdados existentes."""
+    output_size = target_output_size or brain.output_size
+    if brain.input_size > target_size or brain.output_size > output_size:
+        raise ValueError("Cérebro herdado possui dimensões maiores que as exigidas pelo experimento.")
     weights = [[list(neuron) for neuron in layer] for layer in brain.weights]
-    extra = target_size - brain.input_size
-    for neuron_weights in weights[0]:
-        neuron_weights.extend([0.0] * extra)
+    biases = [list(layer) for layer in brain.biases]
+    extra_inputs = target_size - brain.input_size
+    if extra_inputs:
+        for neuron_weights in weights[0]:
+            neuron_weights.extend([0.0] * extra_inputs)
+    extra_outputs = output_size - brain.output_size
+    if extra_outputs:
+        rng = random.Random(seed)
+        fan_in = len(weights[-1][0])
+        limit = (6.0 / (fan_in + output_size)) ** 0.5
+        for _ in range(extra_outputs):
+            weights[-1].append([rng.uniform(-limit, limit) for _ in range(fan_in)])
+            biases[-1].append(0.0)
     config = NeuralNetworkConfig(
-        input_size=target_size,
-        hidden_layers=brain.config.hidden_layers,
-        output_size=brain.config.output_size,
-        hidden_activation=brain.config.hidden_activation,
+        input_size=target_size, hidden_layers=brain.config.hidden_layers,
+        output_size=output_size, hidden_activation=brain.config.hidden_activation,
         output_activation=brain.config.output_activation,
     )
-    return NeuralNetwork(config, seed=brain.seed, weights=weights, biases=brain.biases)
+    return NeuralNetwork(config, seed=seed or brain.seed, weights=weights, biases=biases)
 
 
 def _make_life(
@@ -106,6 +114,7 @@ def _make_life(
             inherited_records=inherited_knowledge,
         )
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
+    episode.spatial_chat_decision_enabled = population_memory is not None
     sensor_suite = episode.agent.get_component(SensorSuite)
     # O destino existe para o motor verificar a vitória, mas não entra nas observações.
     sanitized_sensors = []
@@ -130,11 +139,15 @@ def _make_life(
         LearnedSkillSensor(learning_memory, base_sensors),
         CollectiveSemanticSensor(semantic_knowledge),
     )
-    neural_input_size = sensor_suite.input_size
+    neural_input_size = sensor_suite.input_size + (3 if episode.spatial_chat_decision_enabled else 0)
+    neural_output_size = episode.agent.action_size + (1 if episode.spatial_chat_decision_enabled else 0)
     topology_operation = None
     mutated_parameters = 0
     if inherited_brain is not None:
-        compatible_parent = _expand_brain_inputs(inherited_brain, neural_input_size)
+        compatible_parent = _expand_brain_inputs(
+            inherited_brain, neural_input_size,
+            target_output_size=neural_output_size, seed=seed + serial,
+        )
         parameter_result = ParameterMutation(
             MutationConfig(
                 parameter_probability=0.08,
@@ -163,7 +176,7 @@ def _make_life(
             NeuralNetworkConfig(
                 input_size=neural_input_size,
                 hidden_layers=(16, 12),
-                output_size=episode.agent.action_size,
+                output_size=neural_output_size,
             ),
             seed=seed + serial,
         )
