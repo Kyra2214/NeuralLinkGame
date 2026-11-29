@@ -330,7 +330,10 @@ def main() -> int:
     curiosity_novel_states: dict[str, int] = {}
     curiosity_novel_transitions: dict[str, int] = {}
     stop_reason = "victory"
-    print("EXPERIMENTO EXP-002 A-B | 5 INDIVÍDUOS ATIVOS | 5.000 RODADAS GLOBAIS")
+    print(
+        f"EXPERIMENTO A-B | {args.population_size} INDIVÍDUOS ATIVOS | "
+        f"{args.max_population_steps} RODADAS GLOBAIS | MEMÓRIA {args.memory_architecture}"
+    )
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
     print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
@@ -559,6 +562,14 @@ def main() -> int:
 
             population_steps += 1
             if population_steps % 100 == 0:
+                if population_memory is not None:
+                    # Última oportunidade de leitura para todos os vivos antes de descartar o ciclo.
+                    for active_episode in active:
+                        if active_episode.status == "running":
+                            active_episode._ingest_collective_messages()
+                    world_knowledge.clear_messages(
+                        map_id=f"{phase.phase_id}:revision:{phase.revision}"
+                    )
                 steps = ", ".join(str(item.world.tick) for item in active)
                 scores = ", ".join(str(item.score_tracker.score) for item in active)
                 individuals = []
