@@ -37,7 +37,9 @@ class RaySensorGeometryContractTests(unittest.TestCase):
         distance = self.sensor._ray_circle(
             self.origin, self.forward, Vector2(0.5, 0.0), 1.0
         )
-        self.assertAlmostEqual(distance, 0.5)
+        # A origem está dentro do círculo: a interseção positiva é a saída,
+        # em x = centro + raio = 1.5.
+        self.assertAlmostEqual(distance, 1.5)
 
     def test_circle_behind_ray_returns_none(self):
         self.assertIsNone(
