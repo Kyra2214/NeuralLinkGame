@@ -6,6 +6,7 @@ from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.decision import EpisodicReplayPolicy
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
@@ -254,10 +255,7 @@ def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
     )
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
     # Zera a velocidade inicial para testar dez passos realmente sem movimento.
-    body = next(
-        component for component in episode.agent.components
-        if component.__class__.__name__ == "PhysicsBody"
-    )
+    body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
 
     for _ in range(9):
