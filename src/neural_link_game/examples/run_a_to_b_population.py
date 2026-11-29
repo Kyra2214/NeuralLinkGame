@@ -239,6 +239,11 @@ def main() -> int:
             "episodic_database": str(episode_memory.database_path),
             "world_knowledge_database": str(world_knowledge.database_path),
             "persisted_episodes": len(episode_memory.search(phase_id=phase.phase_id, limit=10000)),
+            "communication_active_lives": {
+                "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
+                "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
+                "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
+            },
         },
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
