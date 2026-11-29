@@ -74,6 +74,7 @@ class BehaviorArchive:
             "individual_id": selected["individual_id"],
             "generation": selected["generation"],
             "quality": selected["quality"],
+            "score": selected["score"],
             "behavior_cell": selected["behavior_cell"],
         }
 
