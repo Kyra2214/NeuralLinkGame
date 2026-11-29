@@ -87,3 +87,41 @@ genética ou uma política geral capaz de abstrair estados semelhantes.
 
 **Validação pendente:** os novos testes e a execução contínua ainda precisam ser
 rodados no Termux. Nenhum resultado de execução é declarado nesta atualização.
+
+
+## Regra confirmada: recompensa coletiva por descoberta inédita
+
+A recompensa de descoberta pertence à população, não a cada indivíduo:
+
+- A primeira vida que registra uma descoberta contextual inédita recebe **+2**.
+- A memória coletiva registra a descoberta usando fase, revisão, contexto e ID
+  da descoberta para deduplicação.
+- Qualquer outro indivíduo que encontrar a mesma descoberta recebe **0** por
+  ela. O próprio descobridor também não pode receber os +2 novamente ao
+  reencontrá-la.
+- Cada indivíduo continua recebendo seu feedback de movimento separadamente:
+  **+1** quando reduz a distância até B e **-1** quando não reduz.
+- Descobertas diferentes continuam sendo avaliadas e registradas separadamente.
+
+O teste de regressão
+`test_collective_discovery_reward_is_paid_only_once_across_individuals`
+verifica o pagamento único entre duas vidas e a ausência de pagamento em
+repetições.
+
+### Reinício limpo do experimento
+
+Para começar uma nova rodada sem apagar nem reutilizar a memória da execução
+anterior, use novos caminhos para o banco coletivo, o banco episódico e o
+resultado:
+
+```bash
+python -m pytest tests/test_progress_feedback.py tests/test_individual_lifecycle.py -v
+python -m neural_link_game.examples.run_a_to_b_population \
+  --seed 7 \
+  --output artifacts/a-to-b-population-run-02.json \
+  --memory-dir artifacts/a-to-b-memory-run-02
+```
+
+A execução continua com cinco indivíduos ativos e renascimento automático até
+a primeira vitória. O limite opcional `--max-population-steps` permanece
+disponível apenas para diagnósticos limitados.
