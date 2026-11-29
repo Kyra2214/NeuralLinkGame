@@ -37,9 +37,15 @@ class ExplorationPressureTracker:
 
     @property
     def threshold(self) -> int:
-        if not self.samples:
+        # Uma única rota já fornece a referência: distância / 2.
+        # Com várias amostras, usa a média das distâncias / 2.
+        if self.samples:
+            reference_distance = mean(self.samples)
+        elif self.last_green_distance is not None:
+            reference_distance = self.last_green_distance
+        else:
             return self.initial_threshold
-        return max(1, round(mean(self.samples) / 2))
+        return max(1, round(reference_distance / 2))
 
     def record_green(
         self, *, tick: int, cell: tuple[int, int], distance_from_origin: float
