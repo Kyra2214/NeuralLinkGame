@@ -1,11 +1,14 @@
 """Testes do feedback de progresso e da consulta entre vidas."""
 
+from types import SimpleNamespace
+
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.decision import EpisodicReplayPolicy
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 
 
 def test_episode_rewards_reducing_distance_and_records_feedback():
@@ -78,3 +81,36 @@ def test_episodic_replay_can_consult_progress_from_failed_lives():
 def test_episodic_replay_keeps_success_only_as_default():
     policy = EpisodicReplayPolicy()
     assert policy.successful_episodes_only is True
+
+
+def test_new_life_can_query_episode_saved_by_another_individual(tmp_path):
+    phase = create_single_goal_400_phase()
+    repository = EpisodeMemoryRepository(tmp_path / "shared-episodes.sqlite3")
+    previous_result = SimpleNamespace(
+        status="failure",
+        score=-30,
+        final_tick=30,
+        metrics={"steps": 30},
+        experience={"total_reward": -30, "steps": []},
+        record_json="{}",
+        initial_state={},
+        final_state={},
+    )
+    repository.save_episode(
+        episode_id="previous-life-episode",
+        individual_id="previous-life",
+        generation=0,
+        phase_id=phase.phase_id,
+        phase_revision=phase.revision,
+        result=previous_result,
+    )
+
+    replacement = EpisodeRunner(phase, individual_id="replacement-life")
+    replacement.episode_memory_repository = repository
+    replacement.shared_episodic_memory = True
+
+    inherited = replacement.query_episodic_memory()
+
+    assert len(inherited) == 1
+    assert inherited[0]["individual_id"] == "previous-life"
+    assert inherited[0]["outcome"] == "failure"
