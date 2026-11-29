@@ -23,13 +23,14 @@ def test_interpreter_normalizes_door_tool_material_and_result(tmp_path):
 
     assert interpreted["subject"] == "key"
     assert interpreted["relation"] == "used_on"
-    assert interpreted["object"] == "wood"
+    assert interpreted["object"] == "door-83"
     assert interpreted["outcome"] == "success"
 
-    hypothesis = memory.hypothesize_tool_material(tool="key", material="wood")
-    assert hypothesis["supported"] is True
-    assert hypothesis["successes"] == 1
-    assert hypothesis["provenance"][0]["sender_id"] == "individual-B"
+    door_evidence = memory.query_relation(subject="key", relation="used_on", object="door-83")
+    assert door_evidence["successes"] == 1
+    assert door_evidence["evidence"][0]["sender_id"] == "individual-B"
+    # Abrir uma porta não ensina que a chave atua sobre madeira como material.
+    assert memory.hypothesize_tool_material(tool="key", material="wood")["supported"] is False
 
 
 def test_failed_stick_attempt_is_preserved_without_becoming_success(tmp_path):
@@ -41,11 +42,10 @@ def test_failed_stick_attempt_is_preserved_without_becoming_success(tmp_path):
         result="failure",
     ))
 
-    hypothesis = memory.hypothesize_tool_material(tool="stick", material="wood")
-    assert hypothesis["evidence_count"] == 1
-    assert hypothesis["successes"] == 0
-    assert hypothesis["failures"] == 1
-    assert hypothesis["supported"] is False
+    evidence = memory.query_relation(subject="stick", relation="used_on", object="door-83")
+    assert evidence["evidence_count"] == 1
+    assert evidence["successes"] == 0
+    assert evidence["failures"] == 1
 
 
 def test_axe_evidence_is_scoped_to_wood_not_every_obstacle(tmp_path):
