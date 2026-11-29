@@ -256,7 +256,7 @@ def main() -> int:
                             "status": episode.status,
                             "reason": episode.reason,
                             "lineage_parent_id": lineage_parent_by_id.get(episode.agent_id),
-                        }, ensure_ascii=False) + "\\n")
+                        }, ensure_ascii=False) + "\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
                     alpha = None
