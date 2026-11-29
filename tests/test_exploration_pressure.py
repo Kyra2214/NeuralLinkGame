@@ -72,5 +72,7 @@ def test_own_green_discovery_resets_pressure_clock():
     )
     assert tracker.advance(tick=200) == ()
     assert tracker.steps_since_green == 49
-    assert tracker.advance(tick=201) == (-10,)
+    # A amostra do ciclo 200 atualiza o intervalo para round(151 / 2) = 76.
+    assert tracker.advance(tick=226) == ()
+    assert tracker.advance(tick=227) == (-10,)
 
