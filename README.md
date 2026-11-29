@@ -115,3 +115,16 @@ Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md) e o [arquivo d
 ## Experimentos controlados
 
 - [EXP-001: Um indivíduo, uma regra, A até B](docs/experiments/EXP-001-single-agent-a-to-b.md)
+
+
+## Observatório do mapa espacial
+
+Gere uma visualização HTML somente leitura das células observadas, trajetórias e posições registradas no banco global do experimento 2+X:
+
+```bash
+PYTHONPATH=src python -m neural_link_game.examples.render_spatial_map \
+  --database artifacts/exp-005-a-to-b-2plusx-lineage-chat/memory/heritage.sqlite3 \
+  --output artifacts/exp-005-a-to-b-2plusx-lineage-chat/spatial-map.html
+```
+
+O observatório é exclusivo do pesquisador e não fornece o mapa global aos cérebros. Consulte [a documentação do observatório](docs/SPATIAL_MAP_OBSERVATORY.md) para filtros, interpretação e atualização.
