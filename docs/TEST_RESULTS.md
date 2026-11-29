@@ -391,3 +391,16 @@ O usuário não informou o texto do aviso; por isso, sua origem não é atribuí
 ### Conclusão e escopo
 
 A política isolada passou nos 13 testes reportados. Isso valida as regras determinísticas de encerramento cobertas pelo módulo, mas **não valida ainda** renascimento automático, manutenção de cinco indivíduos ativos, persistência de experiência de cada vida ou herança efetiva da memória coletiva. A suíte completa também não foi reportada nesta rodada.
+
+
+## 2026-11-29 - Execução observacional do A-B com cinco indivíduos até a rodada 2.800
+
+**Executor:** execução local reportada pelo usuário; não é CI.  
+**Data/hora da mensagem:** 2026-11-29 02:49:35Z.  
+**Resultado:** cinco indivíduos ativos nos marcos reportados; 25 vidas criadas até a rodada 2.800; nenhuma vitória em B reportada.
+
+O usuário forneceu 28 marcos (rodadas 100 a 2.800), com passos individuais e pontuações separados. Na rodada 1.000, dois indivíduos aparecem recém-renascidos com 0 passos e 0 pontos. O contador de vidas aumenta ao longo da execução: 8 na rodada 100, 11 na rodada 1.000, 19 na rodada 2.000 e 25 na rodada 2.800.
+
+Foram observados valores próximos do limite de eliminação, incluindo -28 na rodada 1.200. Esse indivíduo permaneceu ativo nos marcos seguintes e recuperou pontuação, mostrando que o limite é -30 ou menos, não -28. Um indivíduo que estava com -20 na rodada 1.100 aparece substituído por uma vida com 90 passos e 234 pontos na rodada 1.200, sequência compatível com eliminação por pontuação e renascimento no intervalo, embora o instante exato não possa ser determinado pelos registros espaçados.
+
+A execução confirma observacionalmente o funcionamento de renascimentos e a manutenção de cinco vagas nos marcos apresentados. Não comprova ainda vitória, evolução de pesos neurais, seleção Alfa ou reprodução por linhagem. Não foram informados testes automatizados nesta execução.
