@@ -93,9 +93,11 @@ rodados no Termux. Nenhum resultado de execução é declarado nesta atualizaç�
 
 A recompensa de descoberta pertence à população, não a cada indivíduo:
 
-- A primeira vida que registra uma descoberta contextual inédita recebe **+2**.
-- A memória coletiva registra a descoberta usando fase, revisão, contexto e ID
-  da descoberta para deduplicação.
+- Ao entrar em uma célula de 1×1 ainda não registrada, o indivíduo
+  comunica a descoberta espacial à memória coletiva.
+- A primeira vida que registra aquela célula no contexto do experimento recebe
+  **+2**. A memória coletiva identifica a célula por suas coordenadas e deduplica
+  usando fase, revisão e contexto.
 - Qualquer outro indivíduo que encontrar a mesma descoberta recebe **0** por
   ela. O próprio descobridor também não pode receber os +2 novamente ao
   reencontrá-la.
@@ -104,9 +106,9 @@ A recompensa de descoberta pertence à população, não a cada indivíduo:
 - Descobertas diferentes continuam sendo avaliadas e registradas separadamente.
 
 O teste de regressão
-`test_collective_discovery_reward_is_paid_only_once_across_individuals`
-verifica o pagamento único entre duas vidas e a ausência de pagamento em
-repetições.
+`test_spatial_discovery_reward_is_paid_only_once_across_individuals`
+verifica que duas vidas que entram na mesma célula recebem o feedback de
+movimento individual, mas somente a primeira recebe os +2 da descoberta.
 
 ### Reinício limpo do experimento
 
