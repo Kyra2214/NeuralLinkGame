@@ -167,8 +167,8 @@ class EpisodeRunner:
         self.world_knowledge_memory: Any | None = None
         self.collective_communication_enabled = False
         self._collective_message_cursor = 0
-        self._collective_action_evidence: dict[
-            tuple[int, int, tuple[float, ...]], list[float]
+        self._collective_context_evidence: dict[
+            str, dict[str, Any]
         ] = {}
         self.collective_communication_stats = {
             "messages_sent": 0, "messages_received": 0, "actions_reused": 0
@@ -433,22 +433,36 @@ class EpisodeRunner:
 
         reward = self.score_tracker.score - previous_score
         if self.collective_communication_enabled and self.world_knowledge_memory is not None:
-            previous_cell = (floor(previous_position.x), floor(previous_position.y))
-            self.publish_collective_message(
-                "action-experience",
-                {
-                    "cell": {"x": previous_cell[0], "y": previous_cell[1]},
-                    "action": [float(value) for value in action],
-                    "reward": float(reward),
-                    "next_cell": {
-                        "x": floor(self.agent.transform.position.x),
-                        "y": floor(self.agent.transform.position.y),
+            # Compartilha evidência do resultado, nunca coordenadas ou comandos.
+            consequence_kinds = sorted({
+                event.name for event in self.world.recent_events
+                if event.name in {
+                    "collision.resolved", "discovery.new", "discovery.known",
+                    "item.collected", "door.opened", "entity.activated",
+                    "inactivity.penalty", "exploration.pressure",
+                }
+            })
+            if reward != 0.0 or consequence_kinds:
+                base_size = self.semantic_memory_base_size or len(observation)
+                context_signature = (
+                    self.semantic_memory.signature(observation[:base_size])
+                    if self.semantic_memory is not None else None
+                )
+                self.publish_collective_message(
+                    "transition-evidence",
+                    {
+                        "context_signature": context_signature,
+                        "reward": float(reward),
+                        "consequences": consequence_kinds,
+                        "outcome": (
+                            "positive" if reward > 0 else
+                            "negative" if reward < 0 else "neutral"
+                        ),
+                        "step": self.world.tick,
+                        "evidence_scope": "observed_transition_without_action_or_coordinates",
                     },
-                    "score": self.score_tracker.score,
-                    "step": self.world.tick,
-                },
-            )
-            self.collective_communication_stats["messages_sent"] += 1
+                )
+                self.collective_communication_stats["messages_sent"] += 1
         if self.semantic_memory is not None:
             base_size = self.semantic_memory_base_size or len(observation)
             self.semantic_memory.record_outcome(
@@ -664,45 +678,30 @@ class EpisodeRunner:
                         self._collective_cell_warnings.setdefault((x, y), []).append(payload)
                         self.collective_communication_stats["messages_received"] += 1
                 continue
-            if message["message_type"] != "action-experience":
+            if message["message_type"] != "transition-evidence":
                 continue
-            cell = payload.get("cell")
-            action = payload.get("action")
+            context_signature = payload.get("context_signature")
             reward = payload.get("reward")
-            if not isinstance(cell, dict) or not isinstance(action, list) or len(action) != 2:
-                continue
-            if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in action):
+            consequences = payload.get("consequences", [])
+            if not isinstance(context_signature, str) or not context_signature:
                 continue
             if isinstance(reward, bool) or not isinstance(reward, (int, float)):
                 continue
-            x, y = cell.get("x"), cell.get("y")
-            if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+            if not isinstance(consequences, list) or any(
+                not isinstance(item, str) for item in consequences
+            ):
                 continue
-            key = (x, y, tuple(round(float(value), 3) for value in action))
-            evidence = self._collective_action_evidence.setdefault(key, [0.0, 0.0])
-            evidence[0] += float(reward)
-            evidence[1] += 1.0
+            # Evidência agregada por contexto; nenhuma ação é armazenada ou reproduzida.
+            evidence = self._collective_context_evidence.setdefault(
+                context_signature, {"reward_sum": 0.0, "count": 0, "consequences": {}}
+            )
+            evidence["reward_sum"] += float(reward)
+            evidence["count"] += 1
+            for consequence in consequences:
+                evidence["consequences"][consequence] = (
+                    evidence["consequences"].get(consequence, 0) + 1
+                )
             self.collective_communication_stats["messages_received"] += 1
-
-    def _select_communicated_action(
-        self, neural_action: tuple[float, ...]
-    ) -> tuple[float, ...] | None:
-        """Reutiliza ação compartilhada apenas quando há evidência positiva no mesmo local."""
-        position = self.agent.transform.position
-        cell_x, cell_y = floor(position.x), floor(position.y)
-        candidates = []
-        for (x, y, action), (total_reward, count) in self._collective_action_evidence.items():
-            if x != cell_x or y != cell_y or count <= 0:
-                continue
-            average_reward = total_reward / count
-            if average_reward > 0:
-                candidates.append((average_reward, count, action))
-        if not candidates:
-            return None
-        _, _, selected = max(candidates, key=lambda item: (item[0], item[1]))
-        if len(selected) != len(neural_action):
-            return None
-        return tuple(float(value) for value in selected)
 
     def publish_collective_message(
         self,
@@ -936,6 +935,7 @@ class EpisodeRunner:
         shared_episodic_memory = self.shared_episodic_memory
         world_knowledge_memory = self.world_knowledge_memory
         collective_communication_enabled = self.collective_communication_enabled
+        collective_context_evidence = self._collective_context_evidence
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -965,6 +965,7 @@ class EpisodeRunner:
         fresh.shared_episodic_memory = shared_episodic_memory
         fresh.world_knowledge_memory = world_knowledge_memory
         fresh.collective_communication_enabled = collective_communication_enabled
+        fresh._collective_context_evidence = collective_context_evidence
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
