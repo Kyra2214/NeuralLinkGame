@@ -155,6 +155,7 @@ class EpisodeRunner:
         self.progress_feedback_target: Vector2 | None = None
         self._cell_entry_counts: dict[tuple[int, int], int] = {}
         self._penalized_repeat_cells: set[tuple[int, int]] = set()
+        self._cell_discovery_observed: set[tuple[int, int]] = set()
         self._collective_cell_warnings: dict[tuple[int, int], list[dict[str, Any]]] = {}
         self.exploration_pressure = ExplorationPressureTracker()
         self._stationary_steps = 0
@@ -262,6 +263,9 @@ class EpisodeRunner:
                             "score_after_penalty": self.score_tracker.score,
                             "step": self.world.tick,
                             "lesson": "third-entry-same-cell-strong-penalty",
+                            "no_discovery_observed_in_this_life": current_cell not in self._cell_discovery_observed,
+                            "evidence_scope": "this_individual_life_and_this_cell",
+                            "confidence": "observed_for_this_life_only",
                         },
                     )
                     self.collective_communication_stats["messages_sent"] += 1
@@ -806,6 +810,10 @@ class EpisodeRunner:
             payload,
         )
         self._dispatch_reported_events()
+        if discovery_id.startswith("spatial-cell:"):
+            cell = details.get("consequence", {}).get("cell", {})
+            if is_new and isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
+                self._cell_discovery_observed.add((cell["x"], cell["y"]))
         if is_new and discovery_id.startswith("spatial-cell:"):
             cell = details.get("consequence", {}).get("cell", {})
             x, y = cell.get("x"), cell.get("y")
