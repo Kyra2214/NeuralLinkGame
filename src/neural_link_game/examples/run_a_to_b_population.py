@@ -1,0 +1,239 @@
+"""Executa o experimento A-B com cinco vidas ativas e renascimento contínuo.
+
+O experimento não ensina direção ou rota. Cada vida recebe apenas feedback
+sobre a distância ao objetivo: +1 quando reduz a distância, -1 caso contrário.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from math import hypot
+from pathlib import Path
+from typing import Any
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.core.coordinates import Vector2
+from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
+from neural_link_game.domain.sensors import SensorSuite
+from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
+
+
+GOAL = Vector2(300.0, 200.0)
+
+
+def _make_life(
+    *,
+    phase,
+    config: SimulationConfig,
+    serial: int,
+    seed: int,
+    collective_memory: CollectiveMemory,
+    episode_memory: EpisodeMemoryRepository,
+) -> EpisodeRunner:
+    individual_id = f"a-to-b-individual-{serial:06d}"
+    brain_id = f"a-to-b-brain-{serial:06d}"
+    episode = EpisodeRunner(phase, config, individual_id=individual_id)
+    sensor_size = episode.agent.get_component(SensorSuite).input_size
+    brain = NeuralNetwork(
+        NeuralNetworkConfig(
+            input_size=sensor_size,
+            hidden_layers=(16, 12),
+            output_size=episode.agent.action_size,
+        ),
+        seed=seed + serial,
+    )
+    episode.attach_brain(brain, brain_id=brain_id, generation=serial)
+    episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+    episode.progress_feedback_target = GOAL
+
+    # Todos os indivíduos consultam os mesmos bancos persistentes.
+    episode.collective_memory = collective_memory
+    episode.discovery_classifier = collective_memory.classify_and_record
+    episode.memory_decision_policy = MemoryReplayPolicy(maximum_state_distance=0.0)
+    episode.episode_memory_repository = episode_memory
+    episode.shared_episodic_memory = True
+    episode.episodic_replay_policy = EpisodicReplayPolicy(
+        maximum_state_distance=0.0,
+        successful_episodes_only=False,
+    )
+    episode.recorder.set_metadata("experiment", "EXP-001-a-to-b-five-active")
+    episode.recorder.set_metadata("life_serial", serial)
+    episode.recorder.set_metadata("memory_scope", "shared_all_lives")
+    episode.completion_handler = (
+        lambda current=episode, serial_number=serial: episode_memory.save_episode(
+            episode_id=current.episode_id,
+            individual_id=current.agent_id,
+            generation=serial_number,
+            phase_id=current.phase.phase_id,
+            phase_revision=current.phase.revision,
+            result=current.result(),
+        )
+    )
+    return episode
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Cinco indivíduos tentam alcançar B; vidas renascem até a vitória."
+    )
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--population-size", type=int, default=5)
+    parser.add_argument(
+        "--max-population-steps",
+        type=int,
+        default=None,
+        help="Limite externo opcional; por padrão, o experimento só termina na vitória.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("artifacts/a-to-b-population-result.json"),
+    )
+    parser.add_argument(
+        "--memory-dir",
+        type=Path,
+        default=Path("artifacts/a-to-b-memory"),
+    )
+    args = parser.parse_args()
+    if args.population_size != 5:
+        parser.error("Este experimento está definido para exatamente cinco indivíduos ativos.")
+    if args.max_population_steps is not None and args.max_population_steps < 1:
+        parser.error("--max-population-steps deve ser positivo.")
+
+    args.memory_dir.mkdir(parents=True, exist_ok=True)
+    collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+    episode_memory = EpisodeMemoryRepository(args.memory_dir / "episodes.sqlite3")
+    phase = create_single_goal_400_phase()
+    config = SimulationConfig(
+        seed=args.seed,
+        fixed_delta_seconds=1.0 / 60.0,
+        max_steps_per_episode=1_000,
+    )
+
+    active: list[EpisodeRunner] = []
+    completed_lives: list[dict[str, Any]] = []
+    next_serial = 0
+    for _ in range(args.population_size):
+        active.append(_make_life(
+            phase=phase,
+            config=config,
+            serial=next_serial,
+            seed=args.seed,
+            collective_memory=collective_memory,
+            episode_memory=episode_memory,
+        ))
+        next_serial += 1
+
+    population_steps = 0
+    winner: EpisodeRunner | None = None
+    stop_reason = "victory"
+    print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
+    print("Regra única: sair de A e chegar a B.")
+    print("Feedback: +1 se a distância até B diminuir; -1 caso contrário.")
+    print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
+    print("Memória episódica compartilhada entre todas as vidas.")
+
+    try:
+        while winner is None:
+            if (
+                args.max_population_steps is not None
+                and population_steps >= args.max_population_steps
+            ):
+                stop_reason = "max_population_steps"
+                break
+
+            for index, episode in enumerate(tuple(active)):
+                if episode.status != "running":
+                    continue
+                observation = episode.observe()
+                action = episode.decide(observation)
+                episode.step(action)
+
+                if episode.status == "success":
+                    winner = episode
+                    break
+
+                if episode.status != "running":
+                    final_position = episode.agent.transform.position
+                    remaining = hypot(GOAL.x - final_position.x, GOAL.y - final_position.y)
+                    completed_lives.append({
+                        "individual_id": episode.agent_id,
+                        "episode_id": episode.episode_id,
+                        "life_steps": episode.world.tick,
+                        "score": episode.score_tracker.score,
+                        "status": episode.status,
+                        "reason": episode.reason,
+                        "distance_remaining": remaining,
+                    })
+                    replacement = _make_life(
+                        phase=phase,
+                        config=config,
+                        serial=next_serial,
+                        seed=args.seed,
+                        collective_memory=collective_memory,
+                        episode_memory=episode_memory,
+                    )
+                    next_serial += 1
+                    active[index] = replacement
+
+            population_steps += 1
+            if population_steps % 100 == 0:
+                scores = ", ".join(str(item.score_tracker.score) for item in active)
+                print(
+                    f"Rodada {population_steps} | vidas criadas: {next_serial} "
+                    f"| pontuações ativas: [{scores}]"
+                )
+    except KeyboardInterrupt:
+        stop_reason = "interrupted"
+
+    if winner is not None:
+        final_position = winner.agent.transform.position
+        remaining = hypot(GOAL.x - final_position.x, GOAL.y - final_position.y)
+        winning_result = {
+            "individual_id": winner.agent_id,
+            "episode_id": winner.episode_id,
+            "life_steps": winner.world.tick,
+            "score": winner.score_tracker.score,
+            "position": {"x": final_position.x, "y": final_position.y},
+            "distance_remaining": remaining,
+        }
+        print(
+            f"VITÓRIA: {winner.agent_id} | passos: {winner.world.tick} "
+            f"| pontuação: {winner.score_tracker.score}"
+        )
+    else:
+        winning_result = None
+
+    summary = {
+        "experiment": "EXP-001-a-to-b-five-active",
+        "seed": args.seed,
+        "population_size": args.population_size,
+        "population_steps": population_steps,
+        "lives_created": next_serial,
+        "lives_ended_before_victory": completed_lives,
+        "winner": winning_result,
+        "stop_reason": stop_reason,
+        "memory": {
+            "collective_database": str(collective_memory.database_path),
+            "episodic_database": str(episode_memory.database_path),
+            "persisted_episodes": len(episode_memory.search(phase_id=phase.phase_id, limit=10000)),
+        },
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print(f"Vidas encerradas antes da vitória: {len(completed_lives)}")
+    print(f"Registro: {args.output}")
+    print(f"Encerramento: {stop_reason}")
+    return 0 if winner is not None else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
