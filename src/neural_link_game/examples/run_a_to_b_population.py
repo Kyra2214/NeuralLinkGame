@@ -199,6 +199,10 @@ def _make_life(
     # Experiências são preservadas, mas não reproduzidas como comandos: cada cérebro decide.
     episode.memory_decision_policy = None
     episode.world_knowledge_memory = world_knowledge
+    if population_memory is not None:
+        episode._collective_message_cursor = world_knowledge.latest_message_id(
+            map_id=f"{phase.phase_id}:revision:{phase.revision}"
+        )
     episode.collective_communication_enabled = True
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
