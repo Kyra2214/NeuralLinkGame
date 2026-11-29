@@ -328,7 +328,7 @@ def main() -> int:
                             parent_brain, archive_parent = archived
                             parent_id = archive_parent["individual_id"]
                             parent_generation = int(archive_parent["generation"])
-                            parent_score = None
+                            parent_score = int(archive_parent["score"])
                             parent_record = lineage_records.get(parent_id, {})
 
                     if force_random_lineage:
