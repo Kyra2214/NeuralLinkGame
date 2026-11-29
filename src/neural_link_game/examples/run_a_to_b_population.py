@@ -21,6 +21,7 @@ from neural_link_game.examples.reference_maps import create_single_goal_400_phas
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryReplayPolicy
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
 GOAL = Vector2(300.0, 200.0)
@@ -34,6 +35,7 @@ def _make_life(
     seed: int,
     collective_memory: CollectiveMemory,
     episode_memory: EpisodeMemoryRepository,
+    world_knowledge: WorldKnowledgeMemory,
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
@@ -57,6 +59,7 @@ def _make_life(
     episode.memory_decision_policy = MemoryReplayPolicy(maximum_state_distance=0.0)
     episode.episode_memory_repository = episode_memory
     episode.shared_episodic_memory = True
+    episode.world_knowledge_memory = world_knowledge
     episode.episodic_replay_policy = EpisodicReplayPolicy(
         maximum_state_distance=0.0,
         successful_episodes_only=False,
@@ -108,6 +111,7 @@ def main() -> int:
     args.memory_dir.mkdir(parents=True, exist_ok=True)
     collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
     episode_memory = EpisodeMemoryRepository(args.memory_dir / "episodes.sqlite3")
+    world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
     phase = create_single_goal_400_phase()
     config = SimulationConfig(
         seed=args.seed,
@@ -127,6 +131,7 @@ def main() -> int:
             seed=args.seed,
             collective_memory=collective_memory,
             episode_memory=episode_memory,
+            world_knowledge=world_knowledge,
         ))
         next_serial += 1
 
@@ -138,6 +143,7 @@ def main() -> int:
     print("Feedback: +1 se a distância até B diminuir; -1 caso contrário.")
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
+    print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
 
     try:
         while winner is None:
@@ -181,6 +187,7 @@ def main() -> int:
                         seed=args.seed,
                         collective_memory=collective_memory,
                         episode_memory=episode_memory,
+                        world_knowledge=world_knowledge,
                     )
                     next_serial += 1
                     active[index] = replacement
@@ -228,6 +235,7 @@ def main() -> int:
         "memory": {
             "collective_database": str(collective_memory.database_path),
             "episodic_database": str(episode_memory.database_path),
+            "world_knowledge_database": str(world_knowledge.database_path),
             "persisted_episodes": len(episode_memory.search(phase_id=phase.phase_id, limit=10000)),
         },
     }
