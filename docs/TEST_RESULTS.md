@@ -471,3 +471,38 @@ O teste foi reescrito para alternar entre duas células usando ações reais de 
 ### Estado da validação
 
 A correção foi enviada para `main`, mas ainda aguarda nova execução local do teste pelo usuário. Não registrar a suíte como aprovada até receber o novo resultado.
+
+
+## 2026-11-29 - Validação local da penalidade severa e do alerta coletivo
+
+**Implementação testada:** commits `98c36b0ad9cbd78c5ae43966ff6f18d28e488c68` (penalidade -30), `2278ecb455da0eb8d62667f91e62378543ddf785` (alerta coletivo) e `d230e5b99db5897ffed770f032a824b5147e88ad` (testes).  
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Data/hora do resultado recebido:** 2026-11-29 04:07:23Z.
+
+### Resultado reportado
+
+Comando executado:
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_progress_feedback.py -q
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 10 |
+| Falhas | 0 |
+| Avisos | 1 |
+| Duração | 1,28 s |
+
+O aviso exibido é a depreciação do alias `_pytest.python.CallSpec2`, importado pelo plugin/dependência AnyIO. O aviso não causou falha.
+
+### Escopo validado
+
+- A terceira entrada na mesma célula aplica exatamente **-30 pontos**.
+- O alerta `repeated-cell-warning` é publicado no armazenamento coletivo.
+- Outro indivíduo consegue ingerir o alerta e recuperar a célula, a penalidade e a contagem de entradas.
+- O conhecimento compartilhado é informativo; não impõe automaticamente uma rota.
+
+### Conclusão
+
+Os 10 testes direcionados passaram no Termux, sem falhas, em 1,28 segundo. O resultado confirma os contratos cobertos pelos testes de penalidade e compartilhamento de alerta. Não representa execução de CI nem valida ainda o comportamento emergente de uma população em uma execução longa.
