@@ -1,0 +1,604 @@
+"""Memória populacional 2+X com herança por referência e consolidação idempotente.
+
+Dois bancos compartilhados:
+- heritage.sqlite3: conhecimento canônico, evidências e referências de linhagem.
+- chat.sqlite3: mensagens temporárias agrupadas por ciclo.
+
+Cada indivíduo ativo recebe um SQLite próprio. O arquivo é reutilizado somente
+depois da consolidação confirmada e da limpeza das tabelas de vida.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+
+_SCHEMA_VERSION = 1
+
+
+def _json(value: Any) -> str:
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    )
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+@contextmanager
+def _transaction(path: Path) -> Iterator[sqlite3.Connection]:
+    connection = sqlite3.connect(path, timeout=30.0, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 30000")
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+@dataclass(frozen=True, slots=True)
+class InheritedKnowledge:
+    """Visão imutável carregada uma única vez no nascimento."""
+
+    record_id: str
+    knowledge_key: str
+    kind: str
+    payload: dict[str, Any]
+    original_source_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class ConsolidationResult:
+    consolidation_id: str
+    knowledge_records: int
+    evidence_records: int
+    already_consolidated: bool
+
+
+class IndividualMemory:
+    """Memória privada de uma vida, incluindo referências herdadas sem payload copiado."""
+
+    def __init__(self, database_path: str | Path, *, slot_id: str) -> None:
+        self.database_path = Path(database_path).expanduser().resolve()
+        self.slot_id = slot_id
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _initialize(self) -> None:
+        with _transaction(self.database_path) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS individual_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS inherited_refs (
+                    record_id TEXT PRIMARY KEY,
+                    original_source_id TEXT NOT NULL,
+                    inherited_at REAL NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS local_knowledge (
+                    knowledge_key TEXT PRIMARY KEY,
+                    kind TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS local_evidence (
+                    evidence_hash TEXT PRIMARY KEY,
+                    knowledge_key TEXT NOT NULL
+                        REFERENCES local_knowledge(knowledge_key) ON DELETE CASCADE,
+                    individual_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL,
+                    outcome TEXT NOT NULL,
+                    evidence_json TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_local_evidence_knowledge
+                    ON local_evidence(knowledge_key, recorded_at);
+            """)
+            row = db.execute(
+                "SELECT value FROM individual_metadata WHERE key='schema_version'"
+            ).fetchone()
+            if row is None:
+                db.execute(
+                    "INSERT INTO individual_metadata(key,value) VALUES('schema_version',?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+                db.execute(
+                    "INSERT INTO individual_metadata(key,value) VALUES('slot_id',?)",
+                    (self.slot_id,),
+                )
+            elif int(row["value"]) != _SCHEMA_VERSION:
+                raise ValueError("Versão do banco individual não suportada.")
+
+    def add_inherited_reference(
+        self, record_id: str, *, original_source_id: str
+    ) -> None:
+        with _transaction(self.database_path) as db:
+            db.execute(
+                """INSERT OR IGNORE INTO inherited_refs(
+                    record_id, original_source_id, inherited_at
+                ) VALUES(?,?,?)""",
+                (record_id, original_source_id, time.time()),
+            )
+
+    def inherited_reference_ids(self) -> tuple[str, ...]:
+        with sqlite3.connect(self.database_path) as db:
+            rows = db.execute(
+                "SELECT record_id FROM inherited_refs ORDER BY record_id"
+            ).fetchall()
+        return tuple(str(row[0]) for row in rows)
+
+    def record_knowledge(
+        self,
+        *,
+        knowledge_key: str,
+        kind: str,
+        payload: dict[str, Any],
+        individual_id: str,
+        generation: int,
+        episode_id: str,
+        tick: int,
+        outcome: str,
+        evidence: dict[str, Any],
+    ) -> str:
+        """Registra fato local e evidência rastreável, sem sobrescrever evidências anteriores."""
+        for name, value in (
+            ("knowledge_key", knowledge_key), ("kind", kind),
+            ("individual_id", individual_id), ("episode_id", episode_id),
+            ("outcome", outcome),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} deve ser texto não vazio.")
+        if not isinstance(payload, dict) or not isinstance(evidence, dict):
+            raise TypeError("payload e evidence devem ser objetos.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick deve ser inteiro não negativo.")
+        payload_json = _json(payload)
+        evidence_data = {
+            "knowledge_key": knowledge_key,
+            "individual_id": individual_id,
+            "generation": generation,
+            "episode_id": episode_id,
+            "tick": tick,
+            "outcome": outcome,
+            "evidence": evidence,
+        }
+        evidence_hash = _digest(_json(evidence_data))
+        now = time.time()
+        with _transaction(self.database_path) as db:
+            db.execute(
+                """INSERT INTO local_knowledge(
+                    knowledge_key, kind, payload_json, updated_at
+                ) VALUES(?,?,?,?)
+                ON CONFLICT(knowledge_key) DO UPDATE SET
+                    kind=excluded.kind, payload_json=excluded.payload_json,
+                    updated_at=excluded.updated_at""",
+                (knowledge_key, kind, payload_json, now),
+            )
+            db.execute(
+                """INSERT OR IGNORE INTO local_evidence(
+                    evidence_hash, knowledge_key, individual_id, generation,
+                    episode_id, tick, outcome, evidence_json, recorded_at
+                ) VALUES(?,?,?,?,?,?,?,?,?)""",
+                (
+                    evidence_hash, knowledge_key, individual_id, generation,
+                    episode_id, tick, outcome, _json(evidence), now,
+                ),
+            )
+        return evidence_hash
+
+    def _export_for_consolidation(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        with sqlite3.connect(self.database_path) as db:
+            db.row_factory = sqlite3.Row
+            knowledge = [
+                dict(row) for row in db.execute(
+                    "SELECT * FROM local_knowledge ORDER BY knowledge_key"
+                ).fetchall()
+            ]
+            evidence = [
+                dict(row) for row in db.execute(
+                    "SELECT * FROM local_evidence ORDER BY recorded_at, evidence_hash"
+                ).fetchall()
+            ]
+        return knowledge, evidence
+
+    def clear_after_consolidation(self) -> None:
+        """Limpa somente dados da vida; mantém schema e identidade do slot."""
+        with _transaction(self.database_path) as db:
+            db.execute("DELETE FROM local_evidence")
+            db.execute("DELETE FROM local_knowledge")
+            db.execute("DELETE FROM inherited_refs")
+
+
+class ChatMemory:
+    """Canal compartilhado temporário. Mensagens não recebidas não viram pendências."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.database_path = Path(database_path).expanduser().resolve()
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _initialize(self) -> None:
+        with _transaction(self.database_path) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS chat_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS chat_messages (
+                    message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    cycle_id INTEGER NOT NULL,
+                    sender_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL,
+                    message_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    recipient_id TEXT,
+                    created_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_chat_cycle
+                    ON chat_messages(cycle_id, message_id);
+                CREATE INDEX IF NOT EXISTS idx_chat_recipient
+                    ON chat_messages(cycle_id, recipient_id, message_id);
+            """)
+            row = db.execute(
+                "SELECT value FROM chat_metadata WHERE key='schema_version'"
+            ).fetchone()
+            if row is None:
+                db.execute(
+                    "INSERT INTO chat_metadata(key,value) VALUES('schema_version',?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+            elif int(row["value"]) != _SCHEMA_VERSION:
+                raise ValueError("Versão do banco de chat não suportada.")
+
+    def publish(
+        self, *, cycle_id: int, sender_id: str, generation: int,
+        episode_id: str, tick: int, message_type: str,
+        payload: dict[str, Any], recipient_id: str | None = None,
+    ) -> int:
+        if isinstance(cycle_id, bool) or not isinstance(cycle_id, int) or cycle_id < 0:
+            raise ValueError("cycle_id deve ser inteiro não negativo.")
+        if not all(isinstance(value, str) and value.strip() for value in (
+            sender_id, episode_id, message_type
+        )):
+            raise ValueError("Identificadores e tipo da mensagem são obrigatórios.")
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("payload deve conter a mensagem.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick deve ser inteiro não negativo.")
+        if recipient_id is not None and (
+            not isinstance(recipient_id, str) or not recipient_id.strip()
+        ):
+            raise ValueError("recipient_id deve ser texto não vazio ou None.")
+        with _transaction(self.database_path) as db:
+            cursor = db.execute(
+                """INSERT INTO chat_messages(
+                    cycle_id, sender_id, generation, episode_id, tick,
+                    message_type, payload_json, recipient_id, created_at
+                ) VALUES(?,?,?,?,?,?,?,?,?)""",
+                (
+                    cycle_id, sender_id, generation, episode_id, tick,
+                    message_type, _json(payload), recipient_id, time.time(),
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def read_cycle(self, *, cycle_id: int, reader_id: str) -> tuple[dict[str, Any], ...]:
+        if isinstance(cycle_id, bool) or not isinstance(cycle_id, int) or cycle_id < 0:
+            raise ValueError("cycle_id deve ser inteiro não negativo.")
+        if not isinstance(reader_id, str) or not reader_id.strip():
+            raise ValueError("reader_id deve ser texto não vazio.")
+        with sqlite3.connect(self.database_path) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT * FROM chat_messages
+                WHERE cycle_id=? AND (recipient_id IS NULL OR recipient_id=?)
+                ORDER BY message_id""",
+                (cycle_id, reader_id),
+            ).fetchall()
+        return tuple({
+            "message_id": int(row["message_id"]),
+            "cycle_id": int(row["cycle_id"]),
+            "sender_id": row["sender_id"],
+            "generation": int(row["generation"]),
+            "episode_id": row["episode_id"],
+            "tick": int(row["tick"]),
+            "message_type": row["message_type"],
+            "payload": json.loads(row["payload_json"]),
+            "recipient_id": row["recipient_id"],
+            "created_at": float(row["created_at"]),
+        } for row in rows)
+
+    def clear_cycle(self, cycle_id: int) -> int:
+        """Descarta todas as mensagens do ciclo, inclusive as que ninguém recebeu."""
+        with _transaction(self.database_path) as db:
+            cursor = db.execute(
+                "DELETE FROM chat_messages WHERE cycle_id=?", (cycle_id,)
+            )
+            return int(cursor.rowcount)
+
+
+class PopulationMemoryManager:
+    """Gerencia exatamente dois bancos compartilhados e X slots individuais ativos."""
+
+    def __init__(self, root: str | Path) -> None:
+        self.root = Path(root).expanduser().resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.individual_root = self.root / "individuals"
+        self.individual_root.mkdir(parents=True, exist_ok=True)
+        self.heritage_path = self.root / "heritage.sqlite3"
+        self.chat_path = self.root / "chat.sqlite3"
+        self.chat = ChatMemory(self.chat_path)
+        self._active: dict[str, IndividualMemory] = {}
+        self._slot_by_id: dict[str, str] = {}
+        self._free_slots: list[str] = []
+        self._next_slot = 1
+        self._initialize_heritage()
+
+    def _initialize_heritage(self) -> None:
+        with _transaction(self.heritage_path) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS heritage_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS knowledge_records (
+                    record_id TEXT PRIMARY KEY,
+                    knowledge_key TEXT NOT NULL UNIQUE,
+                    kind TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS knowledge_evidence (
+                    evidence_hash TEXT PRIMARY KEY,
+                    record_id TEXT NOT NULL
+                        REFERENCES knowledge_records(record_id),
+                    individual_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL,
+                    outcome TEXT NOT NULL,
+                    evidence_json TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_heritage_evidence_record
+                    ON knowledge_evidence(record_id, generation, individual_id);
+                CREATE TABLE IF NOT EXISTS individual_knowledge_refs (
+                    individual_id TEXT NOT NULL,
+                    record_id TEXT NOT NULL REFERENCES knowledge_records(record_id),
+                    original_source_id TEXT NOT NULL,
+                    linked_at REAL NOT NULL,
+                    PRIMARY KEY(individual_id, record_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_heritage_refs_individual
+                    ON individual_knowledge_refs(individual_id, record_id);
+                CREATE TABLE IF NOT EXISTS consolidation_batches (
+                    consolidation_id TEXT PRIMARY KEY,
+                    individual_id TEXT NOT NULL,
+                    slot_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    knowledge_count INTEGER NOT NULL,
+                    evidence_count INTEGER NOT NULL,
+                    created_at REAL NOT NULL,
+                    completed_at REAL
+                );
+            """)
+            row = db.execute(
+                "SELECT value FROM heritage_metadata WHERE key='schema_version'"
+            ).fetchone()
+            if row is None:
+                db.execute(
+                    "INSERT INTO heritage_metadata(key,value) VALUES('schema_version',?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+            elif int(row["value"]) != _SCHEMA_VERSION:
+                raise ValueError("Versão do banco de herança não suportada.")
+
+    @property
+    def active_count(self) -> int:
+        return len(self._active)
+
+    @property
+    def database_count(self) -> int:
+        """Quantidade de arquivos SQLite: dois compartilhados mais slots já criados."""
+        return 2 + self._next_slot - 1
+
+    def acquire(self, individual_id: str) -> IndividualMemory:
+        if not isinstance(individual_id, str) or not individual_id.strip():
+            raise ValueError("individual_id deve ser texto não vazio.")
+        if individual_id in self._active:
+            raise ValueError(f"Indivíduo já possui memória ativa: {individual_id}")
+        if self._free_slots:
+            slot_id = self._free_slots.pop(0)
+        else:
+            slot_id = f"individual-{self._next_slot:04d}"
+            self._next_slot += 1
+        memory = IndividualMemory(
+            self.individual_root / f"{slot_id}.sqlite3", slot_id=slot_id
+        )
+        self._active[individual_id] = memory
+        self._slot_by_id[individual_id] = slot_id
+        return memory
+
+    def load_inheritance(
+        self, *, parent_id: str | None, child_id: str,
+        child_memory: IndividualMemory,
+    ) -> tuple[InheritedKnowledge, ...]:
+        """Carrega o snapshot ancestral uma única vez no nascimento; mantém só IDs no SQLite local."""
+        if child_id not in self._active or self._active[child_id] is not child_memory:
+            raise ValueError("child_memory não pertence ao indivíduo ativo informado.")
+        if parent_id is None:
+            return ()
+        with _transaction(self.heritage_path) as db:
+            rows = db.execute(
+                """SELECT r.record_id, r.knowledge_key, r.kind, r.payload_json,
+                          refs.original_source_id
+                   FROM individual_knowledge_refs refs
+                   JOIN knowledge_records r ON r.record_id=refs.record_id
+                   WHERE refs.individual_id=?
+                   ORDER BY r.knowledge_key""",
+                (parent_id,),
+            ).fetchall()
+            now = time.time()
+            db.executemany(
+                """INSERT OR IGNORE INTO individual_knowledge_refs(
+                    individual_id, record_id, original_source_id, linked_at
+                ) VALUES(?,?,?,?)""",
+                [
+                    (child_id, row["record_id"], row["original_source_id"], now)
+                    for row in rows
+                ],
+            )
+        snapshot = []
+        for row in rows:
+            child_memory.add_inherited_reference(
+                row["record_id"], original_source_id=row["original_source_id"]
+            )
+            snapshot.append(InheritedKnowledge(
+                record_id=row["record_id"],
+                knowledge_key=row["knowledge_key"],
+                kind=row["kind"],
+                payload=json.loads(row["payload_json"]),
+                original_source_id=row["original_source_id"],
+            ))
+        return tuple(snapshot)
+
+    def consolidate_and_release(
+        self, *, individual_id: str, generation: int, episode_id: str
+    ) -> ConsolidationResult:
+        """Consolida de forma idempotente; só então limpa e libera o slot individual."""
+        memory = self._active.get(individual_id)
+        if memory is None:
+            raise KeyError(f"Indivíduo não possui memória ativa: {individual_id}")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if not isinstance(episode_id, str) or not episode_id.strip():
+            raise ValueError("episode_id deve ser texto não vazio.")
+        slot_id = self._slot_by_id[individual_id]
+        consolidation_id = _digest(f"{individual_id}:{episode_id}")
+        knowledge, evidence = memory._export_for_consolidation()
+        now = time.time()
+        already_consolidated = False
+        with _transaction(self.heritage_path) as db:
+            batch = db.execute(
+                "SELECT status, knowledge_count, evidence_count FROM consolidation_batches WHERE consolidation_id=?",
+                (consolidation_id,),
+            ).fetchone()
+            if batch is not None:
+                already_consolidated = True
+            else:
+                for item in knowledge:
+                    record_id = _digest(item["knowledge_key"])
+                    db.execute(
+                        """INSERT OR IGNORE INTO knowledge_records(
+                            record_id, knowledge_key, kind, payload_json, created_at, updated_at
+                        ) VALUES(?,?,?,?,?,?)""",
+                        (
+                            record_id, item["knowledge_key"], item["kind"],
+                            item["payload_json"], item["updated_at"], now,
+                        ),
+                    )
+                    db.execute(
+                        """INSERT OR IGNORE INTO individual_knowledge_refs(
+                            individual_id, record_id, original_source_id, linked_at
+                        ) VALUES(?,?,?,?)""",
+                        (individual_id, record_id, individual_id, now),
+                    )
+                for item in evidence:
+                    record_id = _digest(item["knowledge_key"])
+                    db.execute(
+                        """INSERT OR IGNORE INTO knowledge_evidence(
+                            evidence_hash, record_id, individual_id, generation,
+                            episode_id, tick, outcome, evidence_json, recorded_at
+                        ) VALUES(?,?,?,?,?,?,?,?,?)""",
+                        (
+                            item["evidence_hash"], record_id, item["individual_id"],
+                            item["generation"], item["episode_id"], item["tick"],
+                            item["outcome"], item["evidence_json"], item["recorded_at"],
+                        ),
+                    )
+                db.execute(
+                    """INSERT INTO consolidation_batches(
+                        consolidation_id, individual_id, slot_id, status,
+                        knowledge_count, evidence_count, created_at, completed_at
+                    ) VALUES(?,?,?,'committed',?,?,?,?)""",
+                    (
+                        consolidation_id, individual_id, slot_id,
+                        len(knowledge), len(evidence), now, now,
+                    ),
+                )
+                batch = {
+                    "status": "committed",
+                    "knowledge_count": len(knowledge),
+                    "evidence_count": len(evidence),
+                }
+
+        # A consolidação já está persistida. Uma queda antes daqui pode ser
+        # recuperada repetindo a chamada: hashes e consolidation_id são únicos.
+        memory.clear_after_consolidation()
+        with _transaction(self.heritage_path) as db:
+            db.execute(
+                "UPDATE consolidation_batches SET status='cleared' WHERE consolidation_id=?",
+                (consolidation_id,),
+            )
+        self._active.pop(individual_id)
+        self._slot_by_id.pop(individual_id)
+        self._free_slots.append(slot_id)
+        self._free_slots.sort()
+        return ConsolidationResult(
+            consolidation_id=consolidation_id,
+            knowledge_records=int(batch["knowledge_count"]),
+            evidence_records=int(batch["evidence_count"]),
+            already_consolidated=already_consolidated,
+        )
+
+    def recover_committed_consolidations(self) -> int:
+        """Limpa slots cuja consolidação foi confirmada antes de uma interrupção."""
+        with sqlite3.connect(self.heritage_path) as db:
+            rows = db.execute(
+                """SELECT consolidation_id, individual_id, slot_id
+                   FROM consolidation_batches WHERE status='committed'"""
+            ).fetchall()
+        recovered = 0
+        for consolidation_id, individual_id, slot_id in rows:
+            path = self.individual_root / f"{slot_id}.sqlite3"
+            if path.exists():
+                IndividualMemory(path, slot_id=slot_id).clear_after_consolidation()
+            with _transaction(self.heritage_path) as db:
+                db.execute(
+                    "UPDATE consolidation_batches SET status='cleared' WHERE consolidation_id=?",
+                    (consolidation_id,),
+                )
+            recovered += 1
+        return recovered
+
+    def close(self) -> None:
+        """Verifica que nenhum indivíduo continua ativo antes do encerramento."""
+        if self._active:
+            raise RuntimeError(
+                "Não é possível fechar o gerenciador com indivíduos ativos: "
+                + ", ".join(sorted(self._active))
+            )
