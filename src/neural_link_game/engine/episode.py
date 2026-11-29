@@ -942,7 +942,8 @@ class EpisodeRunner:
             if payload.get("layer_id", "default") == layer_id and cell.get("x") == cell_x and cell.get("y") == cell_y:
                 return {"map_id": payload.get("map_id", self.spatial_map_id), "layer_id": layer_id,
                         "cell": dict(cell), "status": "known_to_individual", "payload": payload,
-                        "source": item.get("source")}
+                        "source": item.get("source"),
+                        "evidence": tuple(item.get("evidence", ()))}
         return None
 
     def send_collective_chat(
