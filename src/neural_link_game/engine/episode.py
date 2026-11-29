@@ -803,6 +803,25 @@ class EpisodeRunner:
                     x, y = cell.get("x"), cell.get("y")
                     if all(isinstance(value, int) and not isinstance(value, bool) for value in (x, y)):
                         self._collective_cell_warnings.setdefault((x, y), []).append(payload)
+                        individual_memory = getattr(self, "individual_memory", None)
+                        if individual_memory is not None:
+                            individual_memory.record_knowledge(
+                                knowledge_key=f"repeated-cell-warning:{x}:{y}",
+                                kind="repeated-cell-warning",
+                                payload={"cell": {"x": x, "y": y}},
+                                individual_id=self.agent_id,
+                                generation=self.generation,
+                                episode_id=self.episode_id,
+                                tick=self.world.tick,
+                                outcome="warning",
+                                evidence={
+                                    "sender_id": message["sender_id"],
+                                    "sender_generation": message["generation"],
+                                    "sender_episode_id": message["episode_id"],
+                                    "sender_tick": message["tick"],
+                                    "message_payload": payload,
+                                },
+                            )
                         self.collective_communication_stats["messages_received"] += 1
                 continue
             if message["message_type"] != "transition-evidence":
@@ -827,6 +846,31 @@ class EpisodeRunner:
             for consequence in consequences:
                 evidence["consequences"][consequence] = (
                     evidence["consequences"].get(consequence, 0) + 1
+                )
+            individual_memory = getattr(self, "individual_memory", None)
+            if individual_memory is not None:
+                individual_memory.record_knowledge(
+                    knowledge_key=f"transition-evidence:{context_signature}",
+                    kind="transition-evidence",
+                    payload={
+                        "context_signature": context_signature,
+                        "reward_sum": evidence["reward_sum"],
+                        "count": evidence["count"],
+                        "consequences": evidence["consequences"],
+                    },
+                    individual_id=self.agent_id,
+                    generation=self.generation,
+                    episode_id=self.episode_id,
+                    tick=self.world.tick,
+                    outcome="positive" if float(reward) > 0 else "negative" if float(reward) < 0 else "neutral",
+                    evidence={
+                        "sender_id": message["sender_id"],
+                        "sender_generation": message["generation"],
+                        "sender_episode_id": message["episode_id"],
+                        "sender_tick": message["tick"],
+                        "reward": float(reward),
+                        "consequences": consequences,
+                    },
                 )
             self.collective_communication_stats["messages_received"] += 1
 
