@@ -173,6 +173,12 @@ class EpisodeRunner:
         ] = {}
         self._collective_chat_knowledge: list[dict[str, Any]] = []
         self._collective_chat_message_ids: set[int] = set()
+        # Descobertas recebidas pelo chat ficam pendentes: cada cérebro decide incorporá-las ou ignorá-las.
+        self._pending_collective_map_messages: dict[int, dict[str, Any]] = {}
+        self._resolved_collective_map_message_ids: set[int] = set()
+        self.individual_memory: Any | None = None
+        self.inherited_knowledge: tuple[Any, ...] = ()
+        self.spatial_map_id = f"{self.phase.phase_id}:revision:{self.phase.revision}"
         self.semantic_knowledge_memory: Any | None = None
         self._interpreted_collective_knowledge: list[dict[str, Any]] = []
         self.collective_communication_stats = {
@@ -239,6 +245,7 @@ class EpisodeRunner:
         if current_cell != previous_cell:
             visit_count = self._cell_entry_counts.get(current_cell, 0) + 1
             self._cell_entry_counts[current_cell] = visit_count
+            self._record_spatial_visit(previous_cell, current_cell)
             # Uma célula nova para a população rende +2 somente ao primeiro descobridor.
             if self.discovery_classifier is not None and decision_context_id:
                 cell_x, cell_y = current_cell
@@ -686,6 +693,132 @@ class EpisodeRunner:
             experience_note=experience_note,
         )
 
+    @property
+    def spatial_map_knowledge(self) -> tuple[dict[str, Any], ...]:
+        """Mapa parcial conhecido por esta vida: herança ancestral + descobertas próprias + chat aceito."""
+        records: dict[str, dict[str, Any]] = {}
+        for inherited in getattr(self, "inherited_knowledge", ()):
+            if getattr(inherited, "kind", None) == "spatial-cell":
+                records[inherited.knowledge_key] = {
+                    "knowledge_key": inherited.knowledge_key,
+                    "payload": dict(inherited.payload),
+                    "source": "ancestral",
+                    "original_source_id": inherited.original_source_id,
+                }
+        memory = getattr(self, "individual_memory", None)
+        if memory is not None:
+            for item in memory.query_local_knowledge(kind="spatial-cell"):
+                records[item["knowledge_key"]] = {
+                    "knowledge_key": item["knowledge_key"],
+                    "payload": dict(item["payload"]),
+                    "source": "local_or_chat_accepted",
+                }
+        return tuple(records[key] for key in sorted(records))
+
+    def _record_spatial_visit(
+        self, previous_cell: tuple[int, int], current_cell: tuple[int, int]
+    ) -> None:
+        """Registra apenas células realmente alcançadas pelo indivíduo, sem mapa pré-carregado."""
+        x, y = current_cell
+        previous = {"x": previous_cell[0], "y": previous_cell[1]}
+        map_id = getattr(self, "spatial_map_id", f"{self.phase.phase_id}:revision:{self.phase.revision}")
+        if self.world_knowledge_memory is not None:
+            self.world_knowledge_memory.record_cell_observation(
+                map_id=map_id,
+                layer_id="default",
+                cell_x=x,
+                cell_y=y,
+                attributes={"block_id": f"{x}:{y}", "observed": True},
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=self.episode_id,
+                tick=self.world.tick,
+                confidence=1.0,
+                entry_direction=f"{x - previous_cell[0]}:{y - previous_cell[1]}",
+                experience_note="individual-traversed-cell",
+            )
+        memory = getattr(self, "individual_memory", None)
+        if memory is not None:
+            memory.record_knowledge(
+                knowledge_key=f"spatial-cell:{map_id}:default:{x}:{y}",
+                kind="spatial-cell",
+                payload={
+                    "map_id": map_id,
+                    "layer_id": "default",
+                    "block_id": f"{x}:{y}",
+                    "cell": {"x": x, "y": y},
+                    "last_entry_from": previous,
+                },
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=self.episode_id,
+                tick=self.world.tick,
+                outcome="traversed",
+                evidence={
+                    "previous_cell": previous,
+                    "current_cell": {"x": x, "y": y},
+                    "source": "own_exploration",
+                },
+            )
+
+    def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
+        """Mensagens espaciais recebidas, ainda não incorporadas ao mapa individual."""
+        return tuple(dict(self._pending_collective_map_messages[key]) for key in sorted(self._pending_collective_map_messages))
+
+    def accept_collective_map_message(self, message_id: int) -> bool:
+        """Incorpora uma descoberta do chat ao mapa pessoal, por decisão explícita do indivíduo."""
+        message = self._pending_collective_map_messages.get(message_id)
+        if message is None:
+            return False
+        payload = message["payload"]
+        area = payload.get("area") if isinstance(payload, dict) else None
+        if not isinstance(area, dict):
+            raise ValueError("Mensagem espacial sem área estruturada.")
+        x, y = area.get("x"), area.get("y")
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+            raise ValueError("Coordenadas da mensagem espacial devem ser inteiros.")
+        memory = getattr(self, "individual_memory", None)
+        if memory is None:
+            raise RuntimeError("A memória individual 2+X não está conectada.")
+        map_id = getattr(self, "spatial_map_id", f"{self.phase.phase_id}:revision:{self.phase.revision}")
+        memory.record_knowledge(
+            knowledge_key=f"spatial-cell:{map_id}:default:{x}:{y}",
+            kind="spatial-cell",
+            payload={
+                "map_id": map_id,
+                "layer_id": "default",
+                "block_id": f"{x}:{y}",
+                "cell": {"x": x, "y": y},
+                "shared_by": message["sender_id"],
+                "shared_at_tick": message["tick"],
+                "classification": payload.get("classification"),
+            },
+            individual_id=self.agent_id,
+            generation=self.generation,
+            episode_id=self.episode_id,
+            tick=self.world.tick,
+            outcome="accepted_from_chat",
+            evidence={
+                "message_id": message_id,
+                "sender_id": message["sender_id"],
+                "sender_generation": message["generation"],
+                "sender_episode_id": message["episode_id"],
+                "sender_tick": message["tick"],
+                "payload": payload,
+            },
+        )
+        self._collective_chat_knowledge.append(message)
+        self._resolved_collective_map_message_ids.add(message_id)
+        del self._pending_collective_map_messages[message_id]
+        return True
+
+    def ignore_collective_map_message(self, message_id: int) -> bool:
+        """Descarta a oportunidade de incorporar uma mensagem sem alterar o mapa pessoal."""
+        if self._pending_collective_map_messages.pop(message_id, None) is None:
+            return False
+        self._resolved_collective_map_message_ids.add(message_id)
+        return True
+
     def query_world_cell_knowledge(
         self,
         *,
@@ -697,13 +830,16 @@ class EpisodeRunner:
         """Permite que qualquer vida consulte o conhecimento coletivo de uma célula."""
         if self.world_knowledge_memory is None:
             return None
-        return self.world_knowledge_memory.get_cell_knowledge(
-            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
-            layer_id=layer_id,
-            cell_x=cell_x,
-            cell_y=cell_y,
-            include_history=include_history,
-        )
+        # Indivíduos não consultam a memória espacial global. Só veem células herdadas,
+        # descobertas por si ou explicitamente aceitas a partir do chat.
+        for item in self.spatial_map_knowledge:
+            payload = item.get("payload", {})
+            cell = payload.get("cell", {})
+            if payload.get("layer_id", "default") == layer_id and cell.get("x") == cell_x and cell.get("y") == cell_y:
+                return {"map_id": payload.get("map_id", self.spatial_map_id), "layer_id": layer_id,
+                        "cell": dict(cell), "status": "known_to_individual", "payload": payload,
+                        "source": item.get("source")}
+        return None
 
     def send_collective_chat(
         self,
@@ -771,6 +907,20 @@ class EpisodeRunner:
                 "object-property", "npc-dialogue", "experience-note",
             }
             if message_type in chat_types:
+                if message_type == "area-discovery" and message["sender_id"] != self.agent_id:
+                    message_id = int(message["message_id"])
+                    if message_id not in self._resolved_collective_map_message_ids:
+                        self._pending_collective_map_messages[message_id] = {
+                            "message_id": message_id,
+                            "sender_id": message["sender_id"],
+                            "generation": message["generation"],
+                            "episode_id": message["episode_id"],
+                            "tick": message["tick"],
+                            "message_type": message_type,
+                            "payload": payload,
+                        }
+                        self.collective_communication_stats["messages_received"] += 1
+                    continue
                 if message["sender_id"] != self.agent_id:
                     message_id = int(message["message_id"])
                     if message_id not in self._collective_chat_message_ids:
@@ -1132,6 +1282,11 @@ class EpisodeRunner:
         collective_context_evidence = self._collective_context_evidence
         collective_chat_knowledge = self._collective_chat_knowledge
         collective_chat_message_ids = self._collective_chat_message_ids
+        pending_collective_map_messages = self._pending_collective_map_messages
+        resolved_collective_map_message_ids = self._resolved_collective_map_message_ids
+        individual_memory = getattr(self, "individual_memory", None)
+        inherited_knowledge = getattr(self, "inherited_knowledge", ())
+        spatial_map_id = getattr(self, "spatial_map_id", f"{self.phase.phase_id}:revision:{self.phase.revision}")
         semantic_knowledge_memory = self.semantic_knowledge_memory
         interpreted_collective_knowledge = self._interpreted_collective_knowledge
         if not self._finished:
@@ -1167,6 +1322,11 @@ class EpisodeRunner:
         fresh._collective_context_evidence = collective_context_evidence
         fresh._collective_chat_knowledge = collective_chat_knowledge
         fresh._collective_chat_message_ids = collective_chat_message_ids
+        fresh._pending_collective_map_messages = pending_collective_map_messages
+        fresh._resolved_collective_map_message_ids = resolved_collective_map_message_ids
+        fresh.individual_memory = individual_memory
+        fresh.inherited_knowledge = inherited_knowledge
+        fresh.spatial_map_id = spatial_map_id
         fresh.semantic_knowledge_memory = semantic_knowledge_memory
         fresh._interpreted_collective_knowledge = interpreted_collective_knowledge
         self.__dict__.update(fresh.__dict__)
