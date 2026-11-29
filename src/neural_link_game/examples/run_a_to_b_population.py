@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 from math import hypot, floor
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,7 @@ def _make_life(
     episode.recorder.set_metadata("lineage_inheritance", "mutated_brain" if alpha_parent_id else "new_random_lineage")
     episode.recorder.set_metadata("birth_reason", birth_reason)
     episode.recorder.set_metadata("parent_score_at_birth", parent_score)
+    episode.recorder.set_metadata("mutation_strength", mutation_strength if inherited_brain is not None else 0.0)
     episode.recorder.set_metadata("generation", generation)
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
 
@@ -187,7 +189,7 @@ def main() -> int:
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
     print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
-    print("Seleção: morte por -30 herda o cérebro do melhor sobrevivente da rodada; recém-nascidos não entram na seleção.")
+    print("Seleção: morte por -30 pode herdar Alfa ou representante do arquivo; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
@@ -274,7 +276,10 @@ def main() -> int:
                         }, ensure_ascii=False) + "\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
-                    if isinstance(episode.agent.brain, NeuralNetwork):
+                    if (
+                        isinstance(episode.agent.brain, NeuralNetwork)
+                        and individual_discoveries.get(episode.agent_id)
+                    ):
                         final_position = episode.agent.transform.position
                         behavior_archive.record(
                             brain=episode.agent.brain,
@@ -300,7 +305,7 @@ def main() -> int:
 
                     stagnant_rounds = population_steps - last_discovery_round
                     mutation_strength = 0.30 if stagnant_rounds >= 500 else 0.15
-                    injection_rng = __import__("random").Random(args.seed + next_serial + population_steps)
+                    injection_rng = random.Random(args.seed + next_serial + population_steps)
                     force_random_lineage = stagnant_rounds >= 500 and injection_rng.random() < 0.25
 
                     parent_brain = alpha.agent.brain if alpha is not None else None
@@ -312,7 +317,8 @@ def main() -> int:
                     # O arquivo preserva estratégias de regiões comportamentais distintas.
                     # Uma fração dos nascimentos consulta esse arquivo, sem impor rota.
                     use_archive_parent = (
-                        not force_random_lineage
+                        episode.reason == "score_floor"
+                        and not force_random_lineage
                         and len(behavior_archive) > 0
                         and injection_rng.random() < (0.30 if stagnant_rounds >= 500 else 0.15)
                     )
