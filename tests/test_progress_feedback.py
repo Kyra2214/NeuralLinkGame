@@ -240,6 +240,8 @@ def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
     assert len(warnings) == 1
     assert warnings[0]["penalty"] == -30
     assert warnings[0]["visit_count"] == 3
+    assert warnings[0]["no_discovery_observed_in_this_life"] is True
+    assert warnings[0]["evidence_scope"] == "this_individual_life_and_this_cell"
 
 
 def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
