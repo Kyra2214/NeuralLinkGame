@@ -273,3 +273,8 @@ I1 observa a célula (200, 0) e registra `color=green`. I1 morre. I2 nasce e con
 ### Histórico de experiências por célula
 
 A memória espacial agora pode associar a cada observação um resultado de experiência (por exemplo, +2 por descoberta ou -2 por não descoberta), direção de entrada e nota contextual. O resultado fica ligado à vida que o produziu e é consultável pelos herdeiros, mas não é aplicado automaticamente à pontuação deles. O histórico mantém resultados positivos e negativos para que cada indivíduo avalie autonomamente se deve seguir, evitar ou reexaminar uma rota.
+
+
+### Comunicação ativa entre as cinco vidas
+
+O runner A-B agora habilita `collective_communication_enabled`. Cada indivíduo publica a experiência de cada passo no banco coletivo e consulta mensagens novas antes de decidir. A evidência é indexada localmente por célula de origem e ação; ações com recompensa média positiva podem ser reutilizadas por outros indivíduos na mesma célula. Resultados negativos também são ingeridos e reduzem a média. A mensagem não transfere pontuação e não obriga a população a seguir uma rota. Como o escalonamento é sequencial, indivíduos posteriores na ordem da rodada podem receber uma experiência imediatamente; os anteriores a recebem na consulta seguinte. A implementação é uma política explícita de reutilização de ação, não aprendizado dos pesos da rede neural.
