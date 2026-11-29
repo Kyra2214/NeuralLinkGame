@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
 def _encode(value: Any) -> str:
@@ -75,6 +75,9 @@ class WorldKnowledgeMemory:
                     episode_id TEXT NOT NULL,
                     tick INTEGER NOT NULL,
                     confidence REAL NOT NULL,
+                    experience_delta INTEGER,
+                    entry_direction TEXT,
+                    experience_note TEXT,
                     observed_at REAL NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_cell_observations_lookup
@@ -94,8 +97,32 @@ class WorldKnowledgeMemory:
                     "INSERT INTO world_knowledge_metadata(key,value) VALUES('schema_version',?)",
                     (str(_SCHEMA_VERSION),),
                 )
-            elif int(row["value"]) != _SCHEMA_VERSION:
-                raise ValueError("Versão do banco de conhecimento espacial não suportada.")
+            else:
+                current_version = int(row["value"])
+                if current_version == 1:
+                    columns = {
+                        item["name"] for item in connection.execute(
+                            "PRAGMA table_info(cell_observations)"
+                        ).fetchall()
+                    }
+                    if "experience_delta" not in columns:
+                        connection.execute(
+                            "ALTER TABLE cell_observations ADD COLUMN experience_delta INTEGER"
+                        )
+                    if "entry_direction" not in columns:
+                        connection.execute(
+                            "ALTER TABLE cell_observations ADD COLUMN entry_direction TEXT"
+                        )
+                    if "experience_note" not in columns:
+                        connection.execute(
+                            "ALTER TABLE cell_observations ADD COLUMN experience_note TEXT"
+                        )
+                    connection.execute(
+                        "UPDATE world_knowledge_metadata SET value=? WHERE key='schema_version'",
+                        (str(_SCHEMA_VERSION),),
+                    )
+                elif current_version != _SCHEMA_VERSION:
+                    raise ValueError("Versão do banco de conhecimento espacial não suportada.")
 
     def record_cell_observation(
         self,
@@ -110,6 +137,9 @@ class WorldKnowledgeMemory:
         tick: int,
         layer_id: str = "default",
         confidence: float = 1.0,
+        experience_delta: int | None = None,
+        entry_direction: str | None = None,
+        experience_note: str | None = None,
     ) -> int:
         """Registra atributos observados; nunca apaga nem sobrescreve evidência anterior."""
         for name, value in (
@@ -133,6 +163,18 @@ class WorldKnowledgeMemory:
         confidence = float(confidence)
         if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
             raise ValueError("confidence deve estar entre 0 e 1.")
+        if experience_delta is not None and (
+            isinstance(experience_delta, bool) or not isinstance(experience_delta, int)
+        ):
+            raise ValueError("experience_delta deve ser inteiro ou None.")
+        if entry_direction is not None and (
+            not isinstance(entry_direction, str) or not entry_direction.strip()
+        ):
+            raise ValueError("entry_direction deve ser texto não vazio ou None.")
+        if experience_note is not None and (
+            not isinstance(experience_note, str) or not experience_note.strip()
+        ):
+            raise ValueError("experience_note deve ser texto não vazio ou None.")
         encoded = {key: _encode(value) for key, value in attributes.items()}
         now = time.time()
         group_id = (
@@ -146,13 +188,15 @@ class WorldKnowledgeMemory:
                 INSERT INTO cell_observations(
                     observation_group_id, map_id, layer_id, cell_x, cell_y,
                     attribute_key, value_json, individual_id, generation,
-                    episode_id, tick, confidence, observed_at
-                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    episode_id, tick, confidence, experience_delta,
+                    entry_direction, experience_note, observed_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 [
                     (
                         group_id, map_id, layer_id, cell_x, cell_y, key, value,
-                        individual_id, generation, episode_id, tick, confidence, now,
+                        individual_id, generation, episode_id, tick, confidence,
+                        experience_delta, entry_direction, experience_note, now,
                     )
                     for key, value in encoded.items()
                 ],
@@ -191,6 +235,9 @@ class WorldKnowledgeMemory:
                 "episode_id": row["episode_id"],
                 "tick": row["tick"],
                 "confidence": row["confidence"],
+                "experience_delta": row["experience_delta"],
+                "entry_direction": row["entry_direction"],
+                "experience_note": row["experience_note"],
                 "observed_at": row["observed_at"],
             }
             latest[row["attribute_key"]] = item
@@ -208,6 +255,9 @@ class WorldKnowledgeMemory:
         }
         if include_history:
             result["history"] = history
+            result["experiences"] = [
+                item for item in history if item["experience_delta"] is not None
+            ]
         return result
 
     def get_known_cells(
