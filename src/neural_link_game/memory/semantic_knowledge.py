@@ -20,12 +20,18 @@ def _json(value: Any) -> str:
 class SemanticKnowledgeMemory:
     """Memória semântica append-only. Cada mensagem recebida é evidência rastreável."""
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self, database_path: str | Path, *,
+        table_name: str = "semantic_evidence",
+    ) -> None:
+        if not table_name.replace("_", "").isalnum() or not table_name[0].isalpha():
+            raise ValueError("table_name deve ser um identificador SQL simples.")
+        self.table_name = table_name
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as db:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS semantic_evidence (
+            db.executescript(f"""
+                CREATE TABLE IF NOT EXISTS {self.table_name} (
                     evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     message_id INTEGER NOT NULL UNIQUE,
                     sender_id TEXT NOT NULL,
@@ -43,9 +49,9 @@ class SemanticKnowledgeMemory:
                     created_at REAL NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_semantic_relation
-                    ON semantic_evidence(subject, relation, object);
+                    ON {self.table_name}(subject, relation, object);
                 CREATE INDEX IF NOT EXISTS idx_semantic_context
-                    ON semantic_evidence(message_type, outcome);
+                    ON {self.table_name}(message_type, outcome);
             """)
 
     @contextmanager
@@ -169,7 +175,7 @@ class SemanticKnowledgeMemory:
         }
         with self._connection() as db:
             db.execute("""
-                INSERT OR IGNORE INTO semantic_evidence(
+                INSERT OR IGNORE INTO {self.table_name}(
                     message_id, sender_id, generation, episode_id, tick,
                     message_type, subject, relation, object, outcome,
                     context_json, consequence_json, confidence, created_at
@@ -186,7 +192,7 @@ class SemanticKnowledgeMemory:
         object: str | None = None, limit: int = 100,
     ) -> dict[str, Any]:
         """Consulta evidências com escopo exato; não generaliza para materiais diferentes."""
-        query = "SELECT * FROM semantic_evidence WHERE subject=? AND relation=?"
+        query = "SELECT * FROM {self.table_name} WHERE subject=? AND relation=?"
         params: list[Any] = [subject, relation]
         if object is not None:
             query += " AND object=?"
@@ -243,7 +249,7 @@ class SemanticKnowledgeMemory:
                     SUM(CASE WHEN lower(COALESCE(outcome,'')) IN
                         ('failure','failed','no_effect','false') THEN 1 ELSE 0 END) AS failures,
                     AVG(confidence) AS confidence
-                FROM semantic_evidence
+                FROM {self.table_name}
             """).fetchone()
         total = int(row["total"] or 0)
         successes, failures = int(row["successes"] or 0), int(row["failures"] or 0)
@@ -256,5 +262,5 @@ class SemanticKnowledgeMemory:
 
     def stats(self) -> dict[str, int]:
         with self._connection() as db:
-            row = db.execute("SELECT COUNT(*) AS total FROM semantic_evidence").fetchone()
+            row = db.execute("SELECT COUNT(*) AS total FROM {self.table_name}").fetchone()
         return {"evidence": int(row["total"] or 0)}
