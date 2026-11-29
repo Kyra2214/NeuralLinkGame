@@ -135,6 +135,17 @@ class ScoreTracker:
         delta = self.policy.repeated_cell
         self.score += delta
         self.events.append(ScoreEvent(kind=ScoreEventKind.REPEATED_CELL.value, tick=tick, delta=delta, details={"cell": {"x": cell_x, "y": cell_y}, "visit_count": visit_count}))
+
+    def apply_penalty(self, *, kind: str, delta: int, tick: int, details: dict[str, Any]) -> None:
+        if not isinstance(kind, str) or not kind.strip():
+            raise ValueError("kind deve ser texto não vazio.")
+        if isinstance(delta, bool) or not isinstance(delta, int) or delta >= 0:
+            raise ValueError("delta deve ser inteiro negativo.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
+            raise ValueError("tick deve ser inteiro positivo.")
+        self.score += delta
+        self.events.append(ScoreEvent(kind=kind, tick=tick, delta=delta, details=dict(details)))
+
     def apply_progress_feedback(
         self,
         *,
