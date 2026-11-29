@@ -48,6 +48,30 @@ class RaySensorGeometryContractTests(unittest.TestCase):
             )
         )
 
+
+    def test_prepared_circle_intersection_matches_direct_geometry(self):
+        cases = (
+            (Vector2(3.0, 0.0), 0.5),
+            (Vector2(3.0, 0.5), 0.5),
+            (Vector2(3.0, 1.0), 0.5),
+            (Vector2(0.5, 0.0), 1.0),
+            (Vector2(-3.0, 0.0), 0.5),
+        )
+        for center, radius in cases:
+            with self.subTest(center=center, radius=radius):
+                offset = self.origin - center
+                constant = offset.x * offset.x + offset.y * offset.y - radius * radius
+                prepared = self.sensor._ray_circle_prepared(
+                    self.forward, offset, radius, constant
+                )
+                direct = self.sensor._ray_circle(
+                    self.origin, self.forward, center, radius
+                )
+                if direct is None:
+                    self.assertIsNone(prepared)
+                else:
+                    self.assertAlmostEqual(prepared, direct)
+
     def test_axis_aligned_rectangle_returns_near_face(self):
         collider = RectangleCollider(width=1.0, height=2.0)
         distance = self.sensor._ray_rectangle(
