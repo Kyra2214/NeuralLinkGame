@@ -287,7 +287,7 @@ Regra confirmada pelo usuário em 2026-11-29 e aplicada ao executor A-B:
 - Cada indivíduo nasce com **0 pontos**.
 - Entrar pela primeira vez em uma célula ainda desconhecida pela população registra uma descoberta global e concede **+2** somente ao primeiro descobridor.
 - Se a célula já foi descoberta por qualquer indivíduo ou geração, entrar nela vale **0**. Não existe desconto automático de -1 por revisitar uma área conhecida.
-- A contagem de passagens é individual e por célula. A terceira entrada do mesmo indivíduo na mesma célula aplica **-15**, uma única vez naquela vida/célula.
+- A contagem de passagens é individual e por célula. A terceira entrada do mesmo indivíduo na mesma célula aplica **-30**, uma única vez naquela vida/célula.
 - Permanecer dentro da célula não aumenta a contagem: conta-se a entrada/transição entre células, não cada tick.
 - A posição ou distância até B não participa da pontuação. B é consultado somente pelo sistema de objetivos para detectar a vitória.
 - A descoberta fica na memória coletiva, portanto a próxima vida não recebe novamente os +2 pela mesma célula.
@@ -299,3 +299,42 @@ A implementação atual identifica descoberta espacial pela primeira entrada glo
 ### Penalidade severa e alerta coletivo por repetição
 
 A terceira entrada do mesmo indivíduo na mesma célula aplica **-30 pontos** (antes -15), atingindo a magnitude do piso de sobrevivência. O evento é publicado no canal persistente como `repeated-cell-warning`, com coordenadas, número de entradas, penalidade, pontuação resultante e passo. Outros indivíduos podem ingerir o alerta e consultá-lo em `_collective_cell_warnings`; o aviso é evidência compartilhada, não uma ordem de movimento. A experiência também é refletida na mensagem `action-experience` do passo, permitindo que a comunicação coletiva deixe de recomendar ações associadas a recompensa negativa.
+
+## EXP-001: pressão de exploração, seleção Alfa e mapas
+
+Implementação adicionada em 2026-11-29 para a próxima execução do runner A-B.
+
+### Pressão adaptativa por exploração
+
+- Cada vida nasce no ponto A; a posição inicial de cada vida é guardada como origem.
+- A cada checkpoint de 100 passos da vida, o tracker amostra a distância euclidiana entre A e a última célula verde conhecida. Não usa a posição final do turno.
+- Se várias descobertas verdes ocorrerem no mesmo bloco, prevalece a última descoberta daquele bloco.
+- Se não houver nova descoberta no bloco, o último ponto verde conhecido continua sendo a referência amostrada.
+- O intervalo de pressão é a média das distâncias amostradas dividida por dois, arredondada para inteiro.
+- A cada intervalo completo sem nova descoberta verde, aplica -10. No terceiro intervalo, o acumulado desta regra chega a -30 e a vida termina pelo piso de sobrevivência.
+- Uma nova descoberta verde reinicia o contador sem descoberta e a sequência de penalidades.
+- Antes da primeira descoberta verde não existe amostra individual; portanto, esta regra ainda não pune o indivíduo por ausência de histórico.
+
+### Inatividade
+
+Dez passos consecutivos sem deslocamento e com comando de ação nulo aplicam -50 uma única vez naquele período de inatividade. O piso de -30 encerra a vida no mesmo passo. A verificação exige simultaneamente ausência de movimento e ausência de comando para não confundir uma pausa isolada ou uma tentativa de movimento bloqueada com inatividade deliberada.
+
+### Repetição e evidência coletiva
+
+A terceira entrada na mesma célula durante uma vida, consecutiva ou não, aplica -30. O alerta coletivo inclui coordenadas, contagem, penalidade e um campo que informa se aquela vida observou ou não uma descoberta útil naquela célula. A conclusão é limitada à experiência daquela vida; não prova que a célula seja universalmente vazia.
+
+### Seleção do Alfa
+
+Quando uma vida termina pelo piso de pontuação, o runner escolhe entre os outros indivíduos vivos o de maior pontuação; em empate, prefere quem usou menos passos na vida atual. O substituto recebe uma cópia exata dos pesos e biases do cérebro do Alfa. O identificador do progenitor é registrado nos metadados do episódio. A memória coletiva e episódica continua compartilhada. Não há mutação genética nesta etapa.
+
+### Mapas e logs
+
+A cada 100 rodadas da população, o runner grava:
+- `maps/timeline.jsonl`: fotografias históricas do mapa e posições;
+- `maps/latest-observer-map.json` e `maps/latest-observer-map.svg`: mapa diagnóstico com A e B azuis, células de descoberta verdes, passagens vermelhas e identificadores dos indivíduos;
+- `maps/latest-individual-maps.json` e `maps/individuals/*.svg`: mapas de passagem sem marcadores de A/B;
+- `individual-logs.jsonl`: posição, pontuação, passos, última descoberta, média/intervalo de pressão e linhagem.
+
+Os mapas são artefatos de diagnóstico; não são adicionados às observações sensoriais nem revelam A/B aos agentes. Os mapas individuais registram apenas passagens e posição atual, sem objetivo ou marcadores de descoberta.
+
+**Validação pendente:** os arquivos e testes foram atualizados, mas ainda não houve execução do pytest nem uma nova execução populacional com esta versão. A regra de inatividade usa a janela explícita de dez passos descrita acima. A seleção Alfa clona o cérebro, sem mutação ou evolução adicional.
