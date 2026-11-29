@@ -561,6 +561,43 @@ class EpisodeRunner:
             include_history=include_history,
         )
 
+    def publish_collective_message(
+        self,
+        message_type: str,
+        payload: dict[str, Any],
+        *,
+        recipient_id: str | None = None,
+    ) -> int:
+        """Envia informação pelo canal coletivo que também será herdado pelas gerações."""
+        if self.world_knowledge_memory is None:
+            raise RuntimeError("A memória coletiva compartilhada não está conectada.")
+        return self.world_knowledge_memory.publish_message(
+            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+            sender_id=self.agent_id,
+            generation=self.generation,
+            episode_id=self.episode_id,
+            tick=self.world.tick,
+            message_type=message_type,
+            payload=payload,
+            recipient_id=recipient_id,
+        )
+
+    def read_collective_messages(
+        self,
+        *,
+        after_message_id: int = 0,
+        limit: int = 100,
+    ) -> tuple[dict[str, Any], ...]:
+        """Lê mensagens recentes ou antigas; herdeiros usam exatamente o mesmo canal."""
+        if self.world_knowledge_memory is None:
+            return ()
+        return self.world_knowledge_memory.read_messages(
+            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+            reader_id=self.agent_id,
+            after_message_id=after_message_id,
+            limit=limit,
+        )
+
     def query_collective_memory(
         self,
         context_id: str,
