@@ -17,7 +17,7 @@ from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.sensors import (
-    GoalVectorSensor, ProximitySensor, RaySensor, SemanticMemorySensor, SensorSuite,
+    GoalVectorSensor, LearnedSkillSensor, ProximitySensor, RaySensor, SemanticMemorySensor, SensorSuite,
 )
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.behavior_archive import BehaviorArchive
@@ -99,6 +99,7 @@ def _make_life(
     sensor_size = sum(sensor.descriptor.output_size for sensor in base_sensors)
     sensor_suite.sensors = base_sensors + (
         SemanticMemorySensor(semantic_memory, base_sensors),
+        LearnedSkillSensor(learning_memory, base_sensors),
     )
     neural_input_size = sensor_suite.input_size
     topology_operation = None
