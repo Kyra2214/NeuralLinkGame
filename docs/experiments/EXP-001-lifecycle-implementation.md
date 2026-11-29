@@ -278,3 +278,18 @@ A memória espacial agora pode associar a cada observação um resultado de expe
 ### Comunicação ativa entre as cinco vidas
 
 O runner A-B agora habilita `collective_communication_enabled`. Cada indivíduo publica a experiência de cada passo no banco coletivo e consulta mensagens novas antes de decidir. A evidência é indexada localmente por célula de origem e ação; ações com recompensa média positiva podem ser reutilizadas por outros indivíduos na mesma célula. Resultados negativos também são ingeridos e reduzem a média. A mensagem não transfere pontuação e não obriga a população a seguir uma rota. Como o escalonamento é sequencial, indivíduos posteriores na ordem da rodada podem receber uma experiência imediatamente; os anteriores a recebem na consulta seguinte. A implementação é uma política explícita de reutilização de ação, não aprendizado dos pesos da rede neural.
+
+
+## Regra de pontuação revisada: descoberta e repetição de célula
+
+Regra confirmada pelo usuário em 2026-11-29 e aplicada ao executor A-B:
+
+- Cada indivíduo nasce com **0 pontos**.
+- Entrar pela primeira vez em uma célula ainda desconhecida pela população registra uma descoberta global e concede **+2** somente ao primeiro descobridor.
+- Se a célula já foi descoberta por qualquer indivíduo ou geração, entrar nela vale **0**. Não existe desconto automático de -1 por revisitar uma área conhecida.
+- A contagem de passagens é individual e por célula. A terceira entrada do mesmo indivíduo na mesma célula aplica **-15**, uma única vez naquela vida/célula.
+- Permanecer dentro da célula não aumenta a contagem: conta-se a entrada/transição entre células, não cada tick.
+- A posição ou distância até B não participa da pontuação. B é consultado somente pelo sistema de objetivos para detectar a vitória.
+- A descoberta fica na memória coletiva, portanto a próxima vida não recebe novamente os +2 pela mesma célula.
+
+A implementação atual identifica descoberta espacial pela primeira entrada global na célula. O modelo de cores verde/vermelho como resultado explícito de exploração ainda será refinado quando o ambiente passar a produzir essas classificações; não se deve interpretar a cor como rota obrigatória.
