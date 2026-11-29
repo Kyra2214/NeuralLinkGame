@@ -36,7 +36,7 @@ class ScorePolicy:
     new_discovery: int = 2
     known_discovery: int = 0
     wrong_path: int = -1
-    repeated_cell: int = -15
+    repeated_cell: int = -30
     death: int = -1
 
 
@@ -127,7 +127,7 @@ class ScoreTracker:
         return True
 
     def apply_repeated_cell_penalty(self, *, cell_x: int, cell_y: int, visit_count: int, tick: int) -> None:
-        """Aplica -15 na terceira entrada do mesmo indivíduo na mesma célula."""
+        """Aplica -30 na terceira entrada do mesmo indivíduo na mesma célula."""
         if visit_count != 3:
             raise ValueError("A penalidade deve ser aplicada exatamente na terceira visita.")
         if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
