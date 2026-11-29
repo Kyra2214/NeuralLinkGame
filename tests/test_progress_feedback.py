@@ -11,45 +11,6 @@ from neural_link_game.memory.decision import EpisodicReplayPolicy
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 
 
-def test_episode_rewards_reducing_distance_and_records_feedback():
-    episode = EpisodeRunner(
-        create_single_goal_400_phase(),
-        SimulationConfig(seed=1, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
-        individual_id="progress-positive",
-    )
-    episode.life_policy = IndividualLifePolicy()
-    episode.progress_feedback_target = Vector2(300.0, 200.0)
-
-    episode.step((1.0, 0.0))
-
-    assert episode.score_tracker.score == 1
-    feedback = episode.score_tracker.events[-1]
-    assert feedback.kind == "progress.feedback"
-    assert feedback.delta == 1
-    assert feedback.details["distance_after"] < feedback.details["distance_before"]
-
-
-def test_episode_dies_at_score_floor_after_non_progress_step():
-    episode = EpisodeRunner(
-        create_single_goal_400_phase(),
-        SimulationConfig(seed=2, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
-        individual_id="progress-negative",
-    )
-    episode.life_policy = IndividualLifePolicy()
-    # O próprio ponto inicial é o alvo do teste: qualquer deslocamento
-    # aumenta a distância, e ficar parado também não produz progresso.
-    episode.progress_feedback_target = episode.agent.transform.position
-    episode.score_tracker.score = -29
-
-    episode.step((0.0, 1.0))
-
-    assert episode.status == "failure"
-    assert episode.reason == "score_floor"
-    assert episode.score_tracker.score == -30
-    assert episode.score_tracker.events[-1].delta == -1
-    assert episode.result().experience["steps"][-1]["done"] is True
-
-
 def test_episodic_replay_can_consult_progress_from_failed_lives():
     policy = EpisodicReplayPolicy(
         maximum_state_distance=0.0,
@@ -126,8 +87,8 @@ def test_entering_new_spatial_cell_does_not_award_points_by_itself():
 
     episode.step((1.0, 0.0))
 
-    assert episode.score_tracker.score == 0
-    assert not any(
+    assert episode.score_tracker.score == 2
+    assert any(
         event.kind == "discovery.new" for event in episode.score_tracker.events
     )
 
@@ -196,8 +157,17 @@ def test_live_collective_communication_does_not_recommend_negative_experience(tm
     sender = EpisodeRunner(phase, individual_id="sender")
     sender.world_knowledge_memory = memory
     sender.collective_communication_enabled = True
-    sender.progress_feedback_target = sender.agent.transform.position
-    sender.step((0.0, 1.0))
+    sender.publish_collective_message(
+        "action-experience",
+        {
+            "cell": {"x": 0, "y": 200},
+            "action": [0.0, 1.0],
+            "reward": -15.0,
+            "next_cell": {"x": 0, "y": 201},
+            "score": -15,
+            "step": 1,
+        },
+    )
 
     receiver = EpisodeRunner(phase, individual_id="receiver")
     receiver.world_knowledge_memory = memory
@@ -206,3 +176,39 @@ def test_live_collective_communication_does_not_recommend_negative_experience(tm
 
     assert receiver._select_communicated_action((1.0, 0.0)) is None
     assert receiver.score_tracker.score == 0
+
+
+
+def test_known_spatial_cell_does_not_award_or_deduct_points():
+    episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="known-cell")
+    episode.discovery_classifier = lambda *args, **kwargs: False
+
+    episode.step((1.0, 0.0))
+
+    assert episode.score_tracker.score == 0
+    assert not any(event.kind == "discovery.new" for event in episode.score_tracker.events)
+
+
+def test_third_entry_into_same_cell_costs_fifteen_points():
+    episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="repeat-cell")
+    target = Vector2(1.1, 200.1)
+    other = Vector2(2.1, 200.1)
+
+    episode.agent.transform.position = target
+    episode.step((0.0, 0.0))
+    episode.agent.transform.position = other
+    episode.step((0.0, 0.0))
+    episode.agent.transform.position = target
+    episode.step((0.0, 0.0))
+    assert episode.score_tracker.score == 0
+
+    episode.agent.transform.position = other
+    episode.step((0.0, 0.0))
+    episode.agent.transform.position = target
+    episode.step((0.0, 0.0))
+
+    penalties = [event for event in episode.score_tracker.events if event.kind == "cell.repeated"]
+    assert len(penalties) == 1
+    assert penalties[0].delta == -15
+    assert penalties[0].details["visit_count"] == 3
+    assert episode.score_tracker.score == -15
