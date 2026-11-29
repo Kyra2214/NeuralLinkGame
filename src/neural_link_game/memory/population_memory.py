@@ -307,14 +307,15 @@ class IndividualMemory:
                     evidence.extend(json.loads(row["evidence_json"]))
 
             def add_record(key: str, kind: str, payload: dict[str, Any],
-                           source: dict[str, Any], outcome: str = "observed") -> None:
+                           source: dict[str, Any], outcome: str = "observed",
+                           stable_evidence_id: str | None = None) -> None:
                 payload_json = _json(payload)
                 knowledge.append({
                     "knowledge_key": key, "kind": kind,
                     "payload_json": payload_json, "updated_at": time.time(),
                 })
                 evidence_data = {"knowledge_key": key, "source": source}
-                evidence_hash = _digest(_json(evidence_data))
+                evidence_hash = _digest(stable_evidence_id) if stable_evidence_id else _digest(_json(evidence_data))
                 evidence.append({
                     "evidence_hash": evidence_hash,
                     "knowledge_key": key,
@@ -360,8 +361,9 @@ class IndividualMemory:
                     item = dict(row)
                     add_record(
                         f"learned-skill:{item['skill_key']}", "learned-skill",
-                        item, {"tick": 0, **item},
+                        item, {"tick": 0, "recorded_at": float(item["last_seen"]), **item},
                         str(item["status"]),
+                        stable_evidence_id=f"learned-skill:{individual_id}:{episode_id}:{item['skill_key']}",
                     )
             if "interpreted_semantic_evidence" in tables:
                 rows = db.execute("SELECT * FROM interpreted_semantic_evidence").fetchall()
