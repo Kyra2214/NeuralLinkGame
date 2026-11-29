@@ -165,7 +165,7 @@ def _make_life(
         "mutated_parameters": mutated_parameters,
         "hidden_layers": list(brain.config.hidden_layers),
     }
-    episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+    episode.life_policy = IndividualLifePolicy(max_steps=400, minimum_score=-30)
 
     # Todos os indivíduos consultam os mesmos bancos persistentes.
     episode.collective_memory = collective_memory
@@ -176,7 +176,7 @@ def _make_life(
     episode.collective_communication_enabled = True
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
-    episode.recorder.set_metadata("experiment", "EXP-001-a-to-b-five-active")
+    episode.recorder.set_metadata("experiment", "EXP-002-a-to-b-5000-rounds")
     episode.recorder.set_metadata("life_serial", serial)
     episode.recorder.set_metadata("memory_scope", "consolidated_learning_only")
     return episode
@@ -186,25 +186,25 @@ def _make_life(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Cinco indivíduos tentam alcançar B; vidas renascem até a vitória."
+        description="EXP-002: cinco indivíduos, vidas de 400 passos e até 5.000 rodadas globais."
     )
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--population-size", type=int, default=5)
     parser.add_argument(
         "--max-population-steps",
         type=int,
-        default=None,
-        help="Limite externo opcional; por padrão, o experimento só termina na vitória.",
+        default=5_000,
+        help="Limite de rodadas globais da população (padrão: 5.000).",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("artifacts/a-to-b-population-result.json"),
+        default=Path("artifacts/exp-002-a-to-b-5000/result.json"),
     )
     parser.add_argument(
         "--memory-dir",
         type=Path,
-        default=Path("artifacts/a-to-b-memory"),
+        default=Path("artifacts/exp-002-a-to-b-5000/memory"),
     )
     args = parser.parse_args()
     if args.population_size != 5:
@@ -212,6 +212,13 @@ def main() -> int:
     if args.max_population_steps is not None and args.max_population_steps < 1:
         parser.error("--max-population-steps deve ser positivo.")
 
+    log_path = args.output.parent / "individual-logs.jsonl"
+    if args.output.exists():
+        parser.error(f"Arquivo de resultado já existe; não será sobrescrito: {args.output}")
+    if log_path.exists():
+        parser.error(f"Log já existe; não será sobrescrito: {log_path}")
+    if args.memory_dir.exists() and any(args.memory_dir.iterdir()):
+        parser.error(f"Diretório de memória não está vazio; não será reutilizado: {args.memory_dir}")
     args.memory_dir.mkdir(parents=True, exist_ok=True)
     collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
     world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
@@ -224,7 +231,7 @@ def main() -> int:
     config = SimulationConfig(
         seed=args.seed,
         fixed_delta_seconds=1.0 / 60.0,
-        max_steps_per_episode=1_000,
+        max_steps_per_episode=400,
     )
 
     active: list[EpisodeRunner] = []
@@ -248,7 +255,6 @@ def main() -> int:
     population_steps = 0
     last_discovery_round = 0
     winner: EpisodeRunner | None = None
-    log_path = args.output.parent / "individual-logs.jsonl"
     individual_passages: dict[str, set[tuple[int, int]]] = {}
     event_cursors: dict[str, int] = {}
     lineage_parent_by_id: dict[str, str | None] = {item.agent_id: None for item in active}
@@ -270,13 +276,13 @@ def main() -> int:
     curiosity_novel_states: dict[str, int] = {}
     curiosity_novel_transitions: dict[str, int] = {}
     stop_reason = "victory"
-    print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
+    print("EXPERIMENTO EXP-002 A-B | 5 INDIVÍDUOS ATIVOS | 5.000 RODADAS GLOBAIS")
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
     print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
     print("Seleção: morte por -30 pode herdar Alfa ou representante do arquivo; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
-    print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
+    print("Vida: 400 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica privada por indivíduo; arquivo completo reservado ao observatório.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
     print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")
@@ -609,7 +615,7 @@ def main() -> int:
         winning_result = None
 
     summary = {
-        "experiment": "EXP-001-a-to-b-five-active",
+        "experiment": "EXP-002-a-to-b-5000-rounds",
         "seed": args.seed,
         "population_size": args.population_size,
         "population_steps": population_steps,
