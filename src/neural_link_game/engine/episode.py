@@ -519,8 +519,11 @@ class EpisodeRunner:
         attributes: dict[str, Any],
         layer_id: str = "default",
         confidence: float = 1.0,
+        experience_delta: int | None = None,
+        entry_direction: str | None = None,
+        experience_note: str | None = None,
     ) -> int:
-        """Compartilha fatos ambientais observados por esta vida com toda a população."""
+        """Compartilha observação e resultado da experiência sem impor ação aos herdeiros."""
         if self.world_knowledge_memory is None:
             raise RuntimeError("A memória coletiva do mundo não está conectada.")
         return self.world_knowledge_memory.record_cell_observation(
@@ -534,6 +537,9 @@ class EpisodeRunner:
             episode_id=self.episode_id,
             tick=self.world.tick,
             confidence=confidence,
+            experience_delta=experience_delta,
+            entry_direction=entry_direction,
+            experience_note=experience_note,
         )
 
     def query_world_cell_knowledge(
