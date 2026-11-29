@@ -141,3 +141,53 @@ Os valores detalhados de recompensa e penalidade, além do limite de eliminaçã
 **O indivíduo pode morrer. A experiência não.**
 
 O agente recebe um objetivo, interage com um mundo desconhecido e aprende com as consequências. Cada geração continua a exploração com acesso ao histórico completo, incluindo os erros que custaram pontos e as descobertas que aproximaram o grupo do objetivo.
+
+## 9. Conhecimento coletivo com múltiplas soluções
+
+A memória coletiva não deve guardar apenas uma resposta ou uma estratégia obrigatória para cada desafio. **O mesmo objetivo pode ter várias soluções descobertas por indivíduos diferentes**, e todas devem poder coexistir no conhecimento da população.
+
+### Exemplo conceitual: derrotar Brock em Pokémon FireRed
+
+1. Um indivíduo chega ao ginásio de Brock e observa os Pokémon utilizados, seus níveis, tipos, golpes e o resultado dos combates.
+2. Ele compartilha essas observações com a memória coletiva. Outros indivíduos podem consultar esse conhecimento antes de chegarem ao ginásio.
+3. Um segundo indivíduo interpreta as informações, experimenta possibilidades por conta própria, captura um Mankey e descobre que consegue utilizá-lo para vencer Brock. Registra as ações, os golpes utilizados, o resultado, os custos e o contexto.
+4. Um terceiro indivíduo descobre outra solução usando Squirtle e golpes de Água. Também registra e compartilha sua experiência.
+5. A população passa a conhecer pelo menos dois caminhos possíveis para o mesmo objetivo: uma estratégia baseada em Mankey e outra baseada em Squirtle.
+
+O objetivo continua sendo derrotar Brock. Nenhum indivíduo recebe a ordem de capturar Mankey ou escolher Squirtle. Essas estratégias são descobertas, não instruções pré-programadas.
+
+### Regras para representar as descobertas
+
+- **Várias soluções coexistem:** uma descoberta nova não substitui automaticamente uma estratégia anterior.
+- **Origem preservada:** cada experiência mantém a identificação do indivíduo que a descobriu e sua linhagem.
+- **Evidência, não slogan:** registrar somente "Mankey vence Brock" é insuficiente. A memória deve preservar o contexto, a equipe, os níveis observados, os golpes e as consequências relevantes.
+- **Resultados podem divergir:** uma estratégia pode funcionar em uma situação e falhar em outra. As duas experiências permanecem disponíveis, com seus contextos.
+- **Comparação sem imposição:** a população pode comparar tempo, risco, recursos consumidos, preparação e taxa de sucesso, mas a memória não deve transformar automaticamente a estratégia mais bem avaliada em uma ordem obrigatória.
+- **Descoberta independente:** um indivíduo pode encontrar uma solução diferente mesmo quando já existem soluções conhecidas.
+- **Revisão contínua:** novas evidências podem aumentar, reduzir ou limitar a confiança atribuída a uma estratégia, sem apagar seu histórico.
+- **Compartilhamento não é recompensa repetida:** consultar ou reutilizar uma descoberta coletiva não deve conceder novamente a recompensa de descoberta ao indivíduo. O resultado da tentativa individual continua sendo avaliado separadamente.
+
+### Estrutura conceitual de uma estratégia descoberta
+
+Uma estratégia deve ser armazenada como uma experiência contextualizada, contendo, quando disponível:
+
+- objetivo ou desafio ao qual se aplica;
+- sequência de ações observadas, sem tratá-la como roteiro obrigatório;
+- estado e contexto do ambiente;
+- recursos, personagens, Pokémon, níveis e habilidades envolvidos;
+- indivíduo e linhagem de origem;
+- resultado: sucesso, falha ou resultado inconclusivo;
+- tempo, passos, riscos e recursos consumidos;
+- evidências que confirmam ou contradizem a estratégia;
+- quantidade de tentativas e grau de confiança.
+
+### Princípio de autonomia
+
+A memória coletiva oferece possibilidades e evidências. Cada indivíduo interpreta essas informações e escolhe o que fazer. Ele pode seguir uma estratégia conhecida, combinar partes de estratégias diferentes, testar uma alternativa ou ignorar temporariamente uma recomendação.
+
+**A população compartilha o que aprendeu; não compartilha uma obrigação de agir.**
+
+Esse princípio deve valer não apenas para Pokémon ou para batalhas contra líderes de ginásio, mas também para mapas com bifurcações, obstáculos, recursos, inimigos, ferramentas, enigmas e objetivos dependentes de várias etapas. A arquitetura de memória deve ser independente do formato do ambiente e permitir múltiplas soluções para o mesmo objetivo.
+
+Este mecanismo é uma especificação conceitual para evolução futura. Não significa que o compartilhamento completo de estratégias, sua avaliação comparativa ou a integração com Pokémon FireRed já estejam implementados.
+
