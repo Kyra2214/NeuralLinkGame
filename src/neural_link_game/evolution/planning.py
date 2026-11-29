@@ -75,6 +75,7 @@ class ActionAssessment:
     served_known_need: bool = False
     responded_to_observed_threat: bool = False
     repeated_known_unproductive_behavior: bool = False
+    current_target_knowledge: TargetKnowledge | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.tick, bool) or not isinstance(self.tick, int) or self.tick < 1:
@@ -89,6 +90,10 @@ class ActionAssessment:
         ):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"{name} deve ser booleano.")
+        if self.current_target_knowledge is not None and not isinstance(
+            self.current_target_knowledge, TargetKnowledge
+        ):
+            raise TypeError("current_target_knowledge deve ser TargetKnowledge ou None.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,12 +164,20 @@ class ContextualPlanning:
                 f"tick fora da sequência do plano: esperado {expected_tick}, recebido {assessment.tick}."
             )
 
+        # Uma mensagem coletiva recém-recebida pode atualizar o estado do
+        # destino durante a janela. Só conta como desconhecido se continuar
+        # desconhecido no conhecimento atual do indivíduo.
+        target_knowledge = (
+            assessment.current_target_knowledge
+            if assessment.current_target_knowledge is not None
+            else plan.target_knowledge
+        )
         unknown_route = (
-            plan.target_knowledge == TargetKnowledge.UNKNOWN
+            target_knowledge == TargetKnowledge.UNKNOWN
             and assessment.consistent_with_plan
         )
         known_destination_with_reason = (
-            plan.target_knowledge == TargetKnowledge.KNOWN
+            target_knowledge == TargetKnowledge.KNOWN
             and plan.has_known_basis
             and assessment.consistent_with_plan
         )
