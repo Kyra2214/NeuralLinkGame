@@ -37,6 +37,9 @@ def _make_life(
     world_knowledge: WorldKnowledgeMemory,
     inherited_brain: NeuralNetwork | None = None,
     alpha_parent_id: str | None = None,
+    generation: int = 0,
+    birth_reason: str = "initial_population",
+    parent_score: int | None = None,
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
@@ -53,9 +56,12 @@ def _make_life(
             ),
             seed=seed + serial,
         )
-    episode.attach_brain(brain, brain_id=brain_id, generation=serial)
+    episode.attach_brain(brain, brain_id=brain_id, generation=generation)
     episode.recorder.set_metadata("alpha_parent_id", alpha_parent_id)
     episode.recorder.set_metadata("lineage_inheritance", "exact_brain_clone" if alpha_parent_id else "new_random_lineage")
+    episode.recorder.set_metadata("birth_reason", birth_reason)
+    episode.recorder.set_metadata("parent_score_at_birth", parent_score)
+    episode.recorder.set_metadata("generation", generation)
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
 
     # Todos os indivíduos consultam os mesmos bancos persistentes.
@@ -182,6 +188,20 @@ def main() -> int:
     individual_passages: dict[str, set[tuple[int, int]]] = {}
     event_cursors: dict[str, int] = {}
     lineage_parent_by_id: dict[str, str | None] = {item.agent_id: None for item in active}
+    lineage_records: dict[str, dict[str, Any]] = {
+        item.agent_id: {
+            "generation": 0,
+            "parent_id": None,
+            "birth_reason": "initial_population",
+            "inheritance": "new_random_lineage",
+            "parent_score": None,
+        }
+        for item in active
+    }
+    last_report_positions: dict[str, tuple[float, float]] = {}
+    last_report_passages: dict[str, set[tuple[int, int]]] = {}
+    last_report_discoveries: dict[str, set[tuple[int, int]]] = {}
+    individual_discoveries: dict[str, set[tuple[int, int]]] = {}
     stop_reason = "victory"
     print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
     print("Regra única: sair de A e chegar a B.")
@@ -240,7 +260,9 @@ def main() -> int:
                         consequence = score_event.details.get("metadata", {}).get("consequence", {})
                         cell = consequence.get("cell", {})
                         if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
-                            green_cells.add((cell["x"], cell["y"]))
+                            discovered_cell = (cell["x"], cell["y"])
+                            green_cells.add(discovered_cell)
+                            individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
 
                 if episode.status == "success":
                     winner = episode
@@ -283,6 +305,10 @@ def main() -> int:
                             ),
                             None,
                         )
+                    parent_record = lineage_records.get(alpha.agent_id, {}) if alpha is not None else {}
+                    child_generation = int(parent_record.get("generation", 0)) + 1 if alpha is not None else 0
+                    parent_score = alpha.score_tracker.score if alpha is not None else None
+                    inheritance = "exact_brain_clone" if alpha is not None else "new_random_lineage"
                     replacement = _make_life(
                         phase=phase,
                         config=config,
@@ -293,8 +319,25 @@ def main() -> int:
                         world_knowledge=world_knowledge,
                         inherited_brain=alpha.agent.brain if alpha is not None else None,
                         alpha_parent_id=alpha.agent_id if alpha is not None else None,
+                        generation=child_generation,
+                        birth_reason=episode.reason or "unknown",
+                        parent_score=parent_score,
                     )
                     lineage_parent_by_id[replacement.agent_id] = alpha.agent_id if alpha is not None else None
+                    lineage_records[replacement.agent_id] = {
+                        "generation": child_generation,
+                        "parent_id": alpha.agent_id if alpha is not None else None,
+                        "birth_reason": episode.reason or "unknown",
+                        "inheritance": inheritance,
+                        "parent_score": parent_score,
+                    }
+                    with log_path.open("a", encoding="utf-8") as stream:
+                        stream.write(json.dumps({
+                            "event": "birth",
+                            "population_round": population_steps,
+                            "individual_id": replacement.agent_id,
+                            **lineage_records[replacement.agent_id],
+                        }, ensure_ascii=False) + "\\n")
                     next_serial += 1
                     active[index] = replacement
 
@@ -302,18 +345,44 @@ def main() -> int:
             if population_steps % 100 == 0:
                 steps = ", ".join(str(item.world.tick) for item in active)
                 scores = ", ".join(str(item.score_tracker.score) for item in active)
-                individuals = [{
-                    "individual_id": item.agent_id,
-                    "position": {"x": item.agent.transform.position.x, "y": item.agent.transform.position.y},
-                    "cell": {"x": floor(item.agent.transform.position.x), "y": floor(item.agent.transform.position.y)},
-                    "score": item.score_tracker.score,
-                    "life_steps": item.world.tick,
-                    "status": item.status,
-                    "lineage_parent_id": lineage_parent_by_id.get(item.agent_id),
-                    "last_green_tick": item.exploration_pressure.last_green_tick,
-                    "exploration_pressure": item.exploration_pressure.to_dict(),
-                    "passed_cells": sorted([list(cell) for cell in individual_passages.get(item.agent_id, set())]),
-                } for item in active]
+                individuals = []
+                for item in active:
+                    position = item.agent.transform.position
+                    current_position = (position.x, position.y)
+                    previous_position = last_report_positions.get(item.agent_id, current_position)
+                    moved_distance = hypot(
+                        current_position[0] - previous_position[0],
+                        current_position[1] - previous_position[1],
+                    )
+                    passed = individual_passages.get(item.agent_id, set())
+                    discovered = individual_discoveries.get(item.agent_id, set())
+                    previous_passed = last_report_passages.get(item.agent_id, set())
+                    previous_discovered = last_report_discoveries.get(item.agent_id, set())
+                    lineage = lineage_records.get(item.agent_id, {})
+                    individuals.append({
+                        "individual_id": item.agent_id,
+                        "position": {"x": position.x, "y": position.y},
+                        "cell": {"x": floor(position.x), "y": floor(position.y)},
+                        "score": item.score_tracker.score,
+                        "life_steps": item.world.tick,
+                        "status": item.status,
+                        "lineage_parent_id": lineage_parent_by_id.get(item.agent_id),
+                        "generation": lineage.get("generation", 0),
+                        "birth_reason": lineage.get("birth_reason", "unknown"),
+                        "inheritance": lineage.get("inheritance", "unknown"),
+                        "parent_score": lineage.get("parent_score"),
+                        "discovered_cells_total": len(discovered),
+                        "discovered_cells_since_report": len(discovered - previous_discovered),
+                        "passed_cells_total": len(passed),
+                        "passed_cells_since_report": len(passed - previous_passed),
+                        "distance_moved_since_report": moved_distance,
+                        "last_green_tick": item.exploration_pressure.last_green_tick,
+                        "exploration_pressure": item.exploration_pressure.to_dict(),
+                        "passed_cells": sorted([list(cell) for cell in passed]),
+                    })
+                    last_report_positions[item.agent_id] = current_position
+                    last_report_passages[item.agent_id] = set(passed)
+                    last_report_discoveries[item.agent_id] = set(discovered)
                 snapshot = {
                     "population_round": population_steps,
                     "lives_created": next_serial,
@@ -360,18 +429,55 @@ def main() -> int:
                     for individual in individuals:
                         stream.write(json.dumps({
                             "population_round": population_steps,
-                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "position", "score", "life_steps", "status", "last_green_tick", "exploration_pressure")},
+                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "generation", "birth_reason", "inheritance", "parent_score", "position", "score", "life_steps", "status", "discovered_cells_total", "discovered_cells_since_report", "passed_cells_total", "passed_cells_since_report", "distance_moved_since_report", "last_green_tick", "exploration_pressure")},
                             "collective_messages_received": next(item.collective_communication_stats["messages_received"] for item in active if item.agent_id == individual["individual_id"]),
                         }, ensure_ascii=False) + "\n")
-                positions = ", ".join(
-                    f"{item['individual_id']}@({item['position']['x']:.1f},{item['position']['y']:.1f})"
-                    for item in individuals
-                )
+                print(f"\\n{'=' * 150}")
                 print(
-                    f"Rodada {population_steps} | vidas criadas: {next_serial} "
-                    f"| passos das vidas: [{steps}] | pontuações: [{scores}] "
-                    f"| posições: {positions}"
+                    f"RODADA {population_steps} | vidas criadas: {next_serial} "
+                    f"| encerradas: {lives_ended_count} | indivíduos ativos: {len(individuals)}"
                 )
+                headers = (
+                    "INDIVÍDUO", "GER.", "PASSOS", "PONTOS", "POSIÇÃO",
+                    "AÇÃO / EXPLORAÇÃO", "NASCIMENTO / HERANÇA",
+                )
+                rows = []
+                for individual in individuals:
+                    parent_id = individual["lineage_parent_id"]
+                    if parent_id:
+                        birth = f"Pai {parent_id[-6:]} | clone neural | pai: {individual['parent_score']:+d}"
+                    elif individual["birth_reason"] == "initial_population":
+                        birth = "População inicial | aleatório"
+                    else:
+                        birth = f"Nova linhagem | {individual['birth_reason']}"
+                    if individual["discovered_cells_since_report"]:
+                        activity = (
+                            f"+{individual['discovered_cells_since_report']} descobertas; "
+                            f"{individual['passed_cells_since_report']} células novas"
+                        )
+                    else:
+                        activity = (
+                            f"0 descobertas; {individual['passed_cells_since_report']} células novas"
+                        )
+                    activity += f"; deslocou {individual['distance_moved_since_report']:.1f}"
+                    rows.append((
+                        individual["individual_id"][-6:],
+                        str(individual["generation"]),
+                        str(individual["life_steps"]),
+                        f"{individual['score']:+d}",
+                        f"({individual['position']['x']:.1f},{individual['position']['y']:.1f})",
+                        activity,
+                        birth,
+                    ))
+                widths = [
+                    max(len(headers[i]), *(len(row[i]) for row in rows))
+                    for i in range(len(headers))
+                ]
+                print(" | ".join(headers[i].ljust(widths[i]) for i in range(len(headers))))
+                print("-+-".join("-" * width for width in widths))
+                for row in rows:
+                    print(" | ".join(row[i].ljust(widths[i]) for i in range(len(headers))))
+                print(f"{'=' * 150}\\n")
     except KeyboardInterrupt:
         stop_reason = "interrupted"
 
