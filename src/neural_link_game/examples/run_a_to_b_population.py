@@ -28,6 +28,7 @@ from neural_link_game.evolution.topology import EvolvableTopologyMutator, Topolo
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.semantic_memory import SemanticMemory
+from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
@@ -68,6 +69,7 @@ def _make_life(
     episode_memory: EpisodeMemoryRepository,
     world_knowledge: WorldKnowledgeMemory,
     semantic_memory: SemanticMemory,
+    learning_memory: LearningMemoryRepository,
     inherited_brain: NeuralNetwork | None = None,
     alpha_parent_id: str | None = None,
     generation: int = 0,
@@ -150,6 +152,7 @@ def _make_life(
     ])
     episode.recorder.set_metadata("generation", generation)
     episode.semantic_memory = semantic_memory
+    episode.learning_memory = learning_memory
     episode.semantic_memory_base_size = sensor_size
     episode.genetic_metadata = {
         "topology_mutation": topology_operation,
@@ -222,6 +225,7 @@ def main() -> int:
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
     semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
+    learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
     phase = create_single_goal_400_phase()
     config = SimulationConfig(
         seed=args.seed,
@@ -243,6 +247,7 @@ def main() -> int:
             episode_memory=episode_memory,
             world_knowledge=world_knowledge,
             semantic_memory=semantic_memory,
+            learning_memory=learning_memory,
         ))
         next_serial += 1
 
@@ -457,6 +462,7 @@ def main() -> int:
                         episode_memory=episode_memory,
                         world_knowledge=world_knowledge,
                         semantic_memory=semantic_memory,
+                        learning_memory=learning_memory,
                         inherited_brain=parent_brain,
                         alpha_parent_id=parent_id,
                         generation=child_generation,
@@ -643,6 +649,7 @@ def main() -> int:
             "behavior_archive_entries": len(behavior_archive),
             "curiosity": curiosity_archive.stats(),
             "semantic": semantic_memory.stats(),
+            "learned_skills": learning_memory.stats(),
             "persisted_episodes": len(episode_memory.search(phase_id=phase.phase_id, limit=10000)),
             "communication_active_lives": {
                 "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
