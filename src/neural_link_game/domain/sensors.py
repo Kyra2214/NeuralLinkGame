@@ -264,6 +264,7 @@ class RaySensor:
     ray_count: int = 8
     max_distance: float = 6.0
     field_of_view_degrees: float = 360.0
+    ignored_entity_types: tuple[str, ...] = ()
 
     @property
     def descriptor(self) -> SensorDescriptor:
@@ -320,7 +321,11 @@ class RaySensor:
         """Resolve componentes e geometria estática uma vez para todos os raios."""
         targets: list[_RayTarget] = []
         for entity in world.entities:
-            if not entity.enabled or entity.entity_id == observer_id:
+            if (
+                not entity.enabled
+                or entity.entity_id == observer_id
+                or entity.entity_type in self.ignored_entity_types
+            ):
                 continue
             circle = entity.components.try_get(CircleCollider)
             rectangle = entity.components.try_get(RectangleCollider)

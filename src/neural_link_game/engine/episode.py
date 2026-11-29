@@ -27,7 +27,7 @@ from neural_link_game.engine.recording import EpisodeRecorder
 from neural_link_game.engine.scenario import ScenarioSystem
 
 from neural_link_game.domain.individual import ModularIndividual
-from neural_link_game.domain.sensors import GoalVectorSensor, SemanticMemorySensor, SensorSuite
+from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.cooperation.team import SharedObjectiveBoard
 if TYPE_CHECKING:
@@ -947,16 +947,7 @@ class EpisodeRunner:
         )
         if semantic_memory is not None:
             fresh_suite = fresh.agent.get_component(SensorSuite)
-            base_sensors = tuple(
-                sensor for sensor in fresh_suite.sensors
-                if not isinstance(sensor, GoalVectorSensor)
-            )
-            fresh_suite.sensors = base_sensors + (
-                SemanticMemorySensor(semantic_memory, base_sensors),
-            )
-            semantic_memory_base_size = sum(
-                sensor.descriptor.output_size for sensor in base_sensors
-            )
+            fresh_suite.sensors = self.agent.get_component(SensorSuite).sensors
         if brain is not None:
             fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
         fresh.discovery_classifier = discovery_classifier

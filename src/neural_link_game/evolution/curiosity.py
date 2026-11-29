@@ -54,15 +54,25 @@ class CuriosityArchive:
         ).hexdigest()
         previous_state = self.state_visits.get(next_key, 0)
         previous_transition = self.transition_visits.get(transition_key, 0)
-        state_novelty = 1.0 / math.sqrt(1.0 + previous_state)
-        transition_novelty = 1.0 / math.sqrt(1.0 + previous_transition)
-        if next_key in self.state_visits or len(self.state_visits) < self.max_signatures:
+        can_record_state = next_key in self.state_visits or len(self.state_visits) < self.max_signatures
+        can_record_transition = (
+            transition_key in self.transition_visits
+            or len(self.transition_visits) < self.max_signatures
+        )
+        state_novelty = (
+            1.0 / math.sqrt(1.0 + previous_state) if can_record_state else 0.0
+        )
+        transition_novelty = (
+            1.0 / math.sqrt(1.0 + previous_transition)
+            if can_record_transition else 0.0
+        )
+        if can_record_state:
             self.state_visits[next_key] = previous_state + 1
-        if transition_key in self.transition_visits or len(self.transition_visits) < self.max_signatures:
+        if can_record_transition:
             self.transition_visits[transition_key] = previous_transition + 1
         self.total_transitions += 1
-        new_state = previous_state == 0 and next_key in self.state_visits
-        new_transition = previous_transition == 0 and transition_key in self.transition_visits
+        new_state = can_record_state and previous_state == 0
+        new_transition = can_record_transition and previous_transition == 0
         return NoveltySignal(
             state_novelty=state_novelty,
             transition_novelty=transition_novelty,

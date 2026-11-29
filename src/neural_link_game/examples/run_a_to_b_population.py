@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+from dataclasses import replace
 from math import hypot, floor
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,9 @@ from typing import Any
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
-from neural_link_game.domain.sensors import GoalVectorSensor, SemanticMemorySensor, SensorSuite
+from neural_link_game.domain.sensors import (
+    GoalVectorSensor, ProximitySensor, RaySensor, SemanticMemorySensor, SensorSuite,
+)
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.behavior_archive import BehaviorArchive
 from neural_link_game.evolution.curiosity import CuriosityArchive
@@ -77,10 +80,22 @@ def _make_life(
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     sensor_suite = episode.agent.get_component(SensorSuite)
     # O destino existe para o motor verificar a vitória, mas não entra nas observações.
-    base_sensors = tuple(
-        sensor for sensor in sensor_suite.sensors
-        if not isinstance(sensor, GoalVectorSensor)
-    )
+    sanitized_sensors = []
+    for sensor in sensor_suite.sensors:
+        if isinstance(sensor, GoalVectorSensor):
+            continue
+        if isinstance(sensor, RaySensor):
+            ignored = tuple(sorted(set(sensor.ignored_entity_types) | {"goal"}))
+            sensor = replace(sensor, ignored_entity_types=ignored)
+        if isinstance(sensor, ProximitySensor) and "goal" in sensor.target_types:
+            remaining_targets = tuple(
+                target for target in sensor.target_types if target != "goal"
+            )
+            if not remaining_targets:
+                continue
+            sensor = replace(sensor, target_types=remaining_targets)
+        sanitized_sensors.append(sensor)
+    base_sensors = tuple(sanitized_sensors)
     sensor_size = sum(sensor.descriptor.output_size for sensor in base_sensors)
     sensor_suite.sensors = base_sensors + (
         SemanticMemorySensor(semantic_memory, base_sensors),
@@ -98,17 +113,21 @@ def _make_life(
             )
         ).mutate(compatible_parent, seed=seed + serial)
         mutated_parameters = parameter_result.mutated_parameters
-        topology_result = EvolvableTopologyMutator(
-            TopologyMutationConfig(
-                add_neuron_probability=0.08,
-                remove_neuron_probability=0.02,
-                prune_connection_probability=0.02,
-                regrow_connection_probability=0.03,
-                maximum_neurons_per_layer=48,
-            )
-        ).mutate(parameter_result.network, seed=seed + serial + 1_000_003)
-        brain = topology_result.network
-        topology_operation = topology_result.operation
+        topology_rng = random.Random(seed + serial + 1_000_003)
+        if topology_rng.random() < 0.10:
+            topology_result = EvolvableTopologyMutator(
+                TopologyMutationConfig(
+                    add_neuron_probability=0.08,
+                    remove_neuron_probability=0.02,
+                    prune_connection_probability=0.02,
+                    regrow_connection_probability=0.03,
+                    maximum_neurons_per_layer=48,
+                )
+            ).mutate(parameter_result.network, seed=seed + serial + 1_000_004)
+            brain = topology_result.network
+            topology_operation = topology_result.operation
+        else:
+            brain = parameter_result.network
     else:
         brain = NeuralNetwork(
             NeuralNetworkConfig(
