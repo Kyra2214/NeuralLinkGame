@@ -181,3 +181,10 @@ A estratégia de aceleração, desacoplamento da renderização e preservação 
 ### Resultado das experiências em cada célula
 
 A memória espacial também registra o resultado da exploração (delta, como +2 por descoberta ou -2 por não descoberta), direção de entrada e nota contextual. O registro pertence à experiência da vida que o produziu. Consultar um resultado herdado não altera a pontuação do indivíduo atual. O agente usa o histórico como evidência e continua livre para escolher outro caminho ou repetir o teste em condições diferentes.
+
+
+## 24. Comunicação e herança pelo mesmo canal coletivo
+
+A conversa entre vidas ativas e o conhecimento herdado por novas gerações usam a mesma instância compartilhada de WorldKnowledgeMemory. O repositório mantém tanto o histórico espacial por célula quanto mensagens coletivas append-only. EpisodeRunner.publish_collective_message publica relatos para toda a população ou para um destinatário; read_collective_messages consulta mensagens endereçadas ao indivíduo e mensagens públicas. O cursor de mensagem permite acompanhar novidades sem perder o histórico.
+
+A morte não exige copiar ou transferir a memória: a nova vida acessa o mesmo banco e consulta os registros já existentes. Mensagens e experiências são evidências, não comandos; consultar uma experiência de +2 ou -2 não credita pontos automaticamente nem força uma rota. A integração oferece o canal de comunicação e consulta, mas a decisão neural de quando publicar, quais mensagens priorizar e como ponderá-las ainda depende de integração futura com percepção e política de decisão.
