@@ -31,6 +31,7 @@ class ScoreEvent:
 
 @dataclass(frozen=True, slots=True)
 class ScorePolicy:
+    """Política de score; descoberta inédita é paga uma vez pela memória coletiva."""
     new_discovery: int = 2
     known_discovery: int = 0
     wrong_path: int = -1
