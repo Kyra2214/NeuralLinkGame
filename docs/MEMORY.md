@@ -160,5 +160,19 @@ A API collective_chat_history() consulta o histórico e collective_chat_knowledg
 
 O chat compartilha fatos e evidências, não comandos de movimento nem ações para copiar. A ingestão mantém a proveniência e não descarta experiências por morte do autor. Tipos como object-property e npc-dialogue já fazem parte do protocolo para expansão do ambiente; dependem de produtores de eventos/interações próprios para serem gerados automaticamente.
 
-**Limite desta etapa:** o canal, a persistência, o envio, o recebimento e a API de consulta estão implementados. A interpretação semântica livre pelo cérebro neural (por exemplo, generalizar que machado destrói madeira e então decidir como enfrentar um monstro) ainda é uma etapa posterior; não é correto afirmar que a rede já compreende texto ou relações arbitrárias. Cada indivíduo continua escolhendo suas próprias ações.
+**Interpretação semântica estruturada**
+
+O módulo `SemanticKnowledgeMemory` recebe as mensagens coletivas e as converte em relações normalizadas com proveniência: sujeito, relação, alvo, resultado, contexto, consequências, autor, geração, episódio e tick. A tabela é append-only e deduplica pelo ID da mensagem, mantendo evidências de sucesso, fracasso e resultado parcial mesmo após a morte do autor.
+
+Exemplos de consulta contextual:
+- chave + porta 83 = tentativa de abrir a porta; isso não é generalizado para “chave funciona em madeira”;
+- graveto + porta 83 = falha registrada, sem virar habilidade bem-sucedida;
+- machado + destruição + material madeira = hipótese específica de que o machado pode destruir madeira;
+- machado + monstro = evidência separada, com dano parcial e morte preservados.
+
+`query_relation()` permite recuperar as evidências e `hypothesize_tool_material()` apresenta uma hipótese limitada ao material observado, com confiança, sucessos, falhas, parciais e proveniência. A ausência de evidência para pedra não herda automaticamente a conclusão sobre madeira.
+
+O novo `CollectiveSemanticSensor` acrescenta quatro entradas à rede neural: presença de conhecimento, proporção de sucessos, proporção de falhas e confiança média das evidências. O cérebro recebe esses sinais antes de escolher sua ação; o sistema não reproduz a ação do indivíduo que descobriu o fato. O snapshot serializa a dimensão do sensor sem copiar o banco semântico.
+
+**Limites desta etapa:** esses quatro sinais ainda são um resumo global da memória coletiva. A rede ainda não associa automaticamente cada entidade/material percebido no ambiente à consulta semântica correspondente, nem interpreta texto livre. A generalização contextual está disponível pela API, mas o elo entre percepção de objetos e recuperação contextual será uma próxima etapa. O protocolo aceita classificação verde/vermelha, mas o produtor automático atual ainda publica apenas novas células verdes. `npc-dialogue` é um tipo de mensagem disponível, não uma interação de NPC já ativa. Não se deve afirmar que o cérebro compreende linguagem ou que já resolve sozinho os exemplos completos da porta e do monstro.
 
