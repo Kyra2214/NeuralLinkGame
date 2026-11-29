@@ -419,3 +419,26 @@ As pontuações negativas observadas (-22 na rodada 4.100 e -14 na rodada 4.400)
 
 Nenhuma chegada ao ponto B foi informada até a rodada 5.100. Esta é uma observação de execução local, não uma validação automatizada; não há resultado de pytest ou CI a acrescentar nesta entrada. O detalhamento integral dos 23 marcos foi registrado em docs/experiments/EXP-001-lifecycle-implementation.md.
 
+## 2026-11-29 - Validação local da comunicação coletiva e memória
+
+**Repositório/branch:** `Kyra2214/NeuralLinkGame`, `main`  
+**Ambiente:** Termux no Android; versão do Python e do pytest não informadas nesta execução.  
+**Executor:** execução local reportada pelo usuário; não é CI.  
+**Data/hora do resultado recebido:** 2026-11-29 03:51:52Z.
+
+### Resultado reportado
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 25 |
+| Falhas | 0 |
+| Avisos | 1 |
+| Duração | 2,24 s |
+
+O usuário compartilhou o trecho do aviso de depreciação informando que uma dependência/plugin ainda importa `CallSpec2` e deve atualizar o import para `CallSpec`, conforme a documentação de depreciações do pytest. O aviso não impediu a execução nem causou falhas.
+
+O comando exato e os arquivos de teste executados não foram incluídos na mensagem, portanto não são inferidos neste registro.
+
+### Conclusão
+
+Foram reportados 25 testes aprovados, sem falhas, em 2,24 segundos. Esta é uma validação local informada pelo usuário. O aviso é de compatibilidade/depreciação de dependência e deve ser tratado na dependência ou plugin responsável, não confundido com falha da implementação do NeuralLinkGame.
