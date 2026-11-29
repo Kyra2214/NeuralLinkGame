@@ -81,7 +81,6 @@ class ExperimentMetadataBuilder:
                     "max_population_size": coordinator.execution_budget.max_population_size,
                     "max_entities_per_world": coordinator.execution_budget.max_entities_per_world,
                     "max_memory_bytes": coordinator.execution_budget.max_memory_bytes,
-                    "hard_memory_limit_bytes": coordinator.execution_budget.hard_memory_limit_bytes,
                 }
                 if coordinator.execution_budget is not None else None
             ),
@@ -96,6 +95,7 @@ class ExperimentMetadataBuilder:
                         "minimum_confidence": coordinator.memory_retention_policy.minimum_confidence,
                         "validated_only": coordinator.memory_retention_policy.validated_only,
                         "successful_episodes_only": coordinator.memory_retention_policy.successful_episodes_only,
+                        "consolidate_exact_duplicates": coordinator.memory_retention_policy.consolidate_exact_duplicates,
                         "deletes_persisted_records": False,
                     }
                     if coordinator.memory_retention_policy is not None else None
