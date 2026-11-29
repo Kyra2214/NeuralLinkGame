@@ -619,15 +619,62 @@ class PopulationMemoryManager:
         self._slot_by_id[individual_id] = slot_id
         return memory
 
+    @staticmethod
+    def _merge_inherited_payload(
+        kind: str, current: dict[str, Any], incoming: dict[str, Any]
+    ) -> dict[str, Any]:
+        merged = dict(current)
+        fields = {
+            "semantic-context": (
+                "evidence_count", "reward_sum", "positive_count", "negative_count",
+            ),
+            "learned-skill": (
+                "evidence_count", "success_count", "failure_count", "reward_sum",
+            ),
+            "semantic-relation": (
+                "evidence_count", "success_count", "failure_count",
+                "partial_count", "confidence_sum",
+            ),
+            "transition-evidence": ("count", "reward_sum"),
+        }.get(kind, ())
+        for field in fields:
+            merged[field] = merged.get(field, 0) + incoming.get(field, 0)
+        if kind == "semantic-context":
+            merged["last_seen"] = max(
+                merged.get("last_seen", 0), incoming.get("last_seen", 0)
+            )
+        elif kind == "learned-skill":
+            contributors = set(json.loads(merged.get("contributors_json", "[]")))
+            contributors.update(json.loads(incoming.get("contributors_json", "[]")))
+            merged["contributors_json"] = _json(sorted(contributors))
+            successes = int(merged.get("success_count", 0))
+            failures = int(merged.get("failure_count", 0))
+            merged["status"] = (
+                "validated" if successes >= 3 and successes > failures
+                else "refuted" if failures >= 3 and failures >= successes
+                else "candidate"
+            )
+            merged["last_seen"] = max(
+                merged.get("last_seen", 0), incoming.get("last_seen", 0)
+            )
+        elif kind == "transition-evidence":
+            consequences = dict(merged.get("consequences", {}))
+            for name, count in incoming.get("consequences", {}).items():
+                consequences[name] = consequences.get(name, 0) + count
+            merged["consequences"] = consequences
+        return merged
+
     def load_inheritance(
         self, *, parent_id: str | None, child_id: str,
         child_memory: IndividualMemory,
     ) -> tuple[InheritedKnowledge, ...]:
-        """Carrega o snapshot ancestral uma única vez no nascimento; mantém só IDs no SQLite local."""
+        """Carrega uma vez a herança consolidada e o snapshot local do pai vivo."""
         if child_id not in self._active or self._active[child_id] is not child_memory:
             raise ValueError("child_memory não pertence ao indivíduo ativo informado.")
         if parent_id is None:
             return ()
+
+        inherited_by_key: dict[str, InheritedKnowledge] = {}
         with _transaction(self.heritage_path) as db:
             rows = db.execute(
                 """SELECT r.record_id, r.knowledge_key, r.kind, r.payload_json,
@@ -648,19 +695,54 @@ class PopulationMemoryManager:
                     for row in rows
                 ],
             )
-        snapshot = []
+
         for row in rows:
-            child_memory.add_inherited_reference(
-                row["record_id"], original_source_id=row["original_source_id"]
-            )
-            snapshot.append(InheritedKnowledge(
+            inherited_by_key[row["knowledge_key"]] = InheritedKnowledge(
                 record_id=row["record_id"],
                 knowledge_key=row["knowledge_key"],
                 kind=row["kind"],
                 payload=json.loads(row["payload_json"]),
                 original_source_id=row["original_source_id"],
-            ))
-        return tuple(snapshot)
+            )
+            child_memory.add_inherited_reference(
+                row["record_id"], original_source_id=row["original_source_id"]
+            )
+
+        # Um pai ainda vivo pode ter aprendido desde a última consolidação.
+        # O filho recebe um snapshot desses fatos uma única vez, sem gravá-los
+        # prematuramente na herança global nem copiar o histórico bruto.
+        parent_memory = self._active.get(parent_id)
+        if parent_memory is not None:
+            live_knowledge, _ = parent_memory._export_for_consolidation(
+                individual_id=parent_id,
+                generation=0,
+                episode_id="live-inheritance-snapshot",
+            )
+            for item in live_knowledge:
+                key = item["knowledge_key"]
+                payload = json.loads(item["payload_json"])
+                current = inherited_by_key.get(key)
+                if current is not None and current.kind == item["kind"]:
+                    payload = self._merge_inherited_payload(
+                        current.kind, current.payload, payload
+                    )
+                    record_id = current.record_id
+                    source_id = current.original_source_id
+                else:
+                    record_id = "live-" + _digest(f"{parent_id}:{key}")
+                    source_id = parent_id
+                inherited_by_key[key] = InheritedKnowledge(
+                    record_id=record_id,
+                    knowledge_key=key,
+                    kind=item["kind"],
+                    payload=payload,
+                    original_source_id=source_id,
+                )
+                child_memory.add_inherited_reference(
+                    record_id, original_source_id=source_id
+                )
+
+        return tuple(inherited_by_key[key] for key in sorted(inherited_by_key))
 
     def consolidate_and_release(
         self, *, individual_id: str, generation: int, episode_id: str
