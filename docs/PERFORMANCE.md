@@ -221,3 +221,42 @@ A segunda otimização não deve ser declarada vencedora global. A regressão em
 
 O usuário gerou os relatórios em `~/bench_simple_opt2.json`, `~/bench_alternative_opt2.json`, `~/bench_exploration_opt2.json` e `~/bench_compound_opt2.json`. Permanecem no Termux e não foram enviados ao repositório.
 
+
+
+## 2026-11-29 - Repetição controlada do benchmark alternative após a segunda otimização
+
+**Implementação medida:** segunda otimização do RaySensor, commit `5fbffc774c509e49870798d355fd9032267b9136`.  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10.  
+**Carga:** fase `alternative`, 20 indivíduos, 300 passos por indivíduo, 3 repetições, rede 26→16→12→2 (662 parâmetros).  
+**Executor:** execução local reportada pelo usuário.  
+**Comando executado:** `python -m neural_link_game.lab.episode_benchmarks --phase alternative --individuals 20 --steps 300 --output ~/bench_alternative_opt2_repeat.json`.  
+**Sincronização:** `git pull --ff-only origin main` retornou `Already up to date`.
+
+### Resultado repetido
+
+- Custo mediano: **1,403 ms por passo**.
+- Rodadas: `[1,372579; 1,431935; 1,402615]` ms.
+- Vazão: **712,95 passos de indivíduo/s**.
+- Sensores: 1,1463 ms por passo (65,32% do custo instrumentado).
+- RaySensor: 0,9386 ms por passo (81,88% do custo dos sensores; 3 chamadas por passo).
+- GoalVectorSensor: 0,0470 ms; ProximitySensor: 0,0188 ms; SelfStateSensor: 0,0149 ms; ContactSensor: 0,0076 ms por passo.
+- Razão instrumentado/sem instrumentação: 1,251.
+- Reinícios de episódio: 0.
+- Relatório JSON local: `~/bench_alternative_opt2_repeat.json` (não versionado).
+
+### Comparação da fase alternative
+
+| Medição | Custo (ms/passo) |
+|---|---:|
+| Baseline | 1,587 |
+| Primeira otimização | 1,571 |
+| Segunda otimização, primeira medição | 2,003 |
+| Segunda otimização, repetição | **1,403** |
+
+A repetição ficou aproximadamente 11,6% abaixo do baseline e 10,7% abaixo da primeira otimização. Em relação à primeira medição da segunda otimização, ficou aproximadamente 30,0% mais rápida. O RaySensor isolado caiu de 1,2643 ms na primeira medição para 0,9386 ms na repetição.
+
+### Interpretação e decisão
+
+A regressão anteriormente observada em `alternative` **não foi reproduzida**. A mediana de 1,403 ms e a faixa estreita das três rodadas indicam que a medição anterior de 2,003 ms foi provavelmente afetada por variabilidade do ambiente de execução. Isso não prova que toda a diferença seja ruído, mas impede classificar a segunda otimização como regressão confirmada nessa fase.
+
+O resultado repetido é favorável: custo total e custo do RaySensor ficaram abaixo do baseline e da primeira otimização. Manter a implementação por enquanto e comparar com as demais fases sob a mesma revisão e carga. Não alterar geometria, quantidade de raios, alcance, FOV ou determinismo.
