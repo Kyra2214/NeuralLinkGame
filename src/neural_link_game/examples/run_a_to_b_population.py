@@ -203,7 +203,8 @@ def _make_life(
         episode._collective_message_cursor = world_knowledge.latest_message_id(
             map_id=f"{phase.phase_id}:revision:{phase.revision}"
         )
-    episode.collective_communication_enabled = True
+    # No modo 2+X, o chat só é consultado no fechamento de cada ciclo global de 100 rodadas.
+    episode.collective_communication_enabled = population_memory is None
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
     episode.recorder.set_metadata(
@@ -224,7 +225,7 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--population-size", type=int, default=5)
     parser.add_argument(
-        "--memory-architecture", choices=("legacy", "2+x"), default="legacy",
+        "--memory-architecture", choices=("legacy", "2+x"), default="2+x",
         help="legacy preserva os bancos atuais; 2+x usa dois bancos compartilhados e um por vida ativa.",
     )
     parser.add_argument(
