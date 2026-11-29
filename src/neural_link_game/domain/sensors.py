@@ -226,6 +226,16 @@ class RayHit:
 
 
 @dataclass(frozen=True, slots=True)
+class _RayTarget:
+    """Geometria imutável preparada uma vez por observação do sensor."""
+
+    kind: str
+    geometry: object
+    secondary: object
+    category: int
+
+
+@dataclass(frozen=True, slots=True)
 class RaySensor:
     ray_count: int = 8
     max_distance: float = 6.0
@@ -245,6 +255,7 @@ class RaySensor:
             raise ValueError("RaySensor requer ray_count e max_distance positivos.")
         observer = world.get_entity(observer_id)
         origin = observer.transform.position
+        targets = self._prepare_targets(world, observer_id)
         hits: list[RayHit] = []
         for index in range(self.ray_count):
             if self.ray_count == 1:
@@ -256,7 +267,7 @@ class RaySensor:
                 )
             angle = observer.transform.rotation_radians + relative_angle
             direction = Vector2(cos(angle), sin(angle))
-            hit_distance, category = self._cast(world, observer_id, origin, direction)
+            hit_distance, category = self._cast_targets(targets, origin, direction)
             hits.append(RayHit(
                 index=index,
                 origin=origin,
@@ -276,6 +287,46 @@ class RaySensor:
             ))
         return tuple(outputs)
 
+    def _prepare_targets(
+        self,
+        world: WorldPort,
+        observer_id: EntityId,
+    ) -> tuple[_RayTarget, ...]:
+        """Resolve componentes e geometria estática uma vez para todos os raios."""
+        targets: list[_RayTarget] = []
+        for entity in world.entities:
+            if not entity.enabled or entity.entity_id == observer_id:
+                continue
+            circle = entity.components.try_get(CircleCollider)
+            rectangle = entity.components.try_get(RectangleCollider)
+            zone = entity.components.try_get(CircularZone)
+            if circle is not None:
+                targets.append(_RayTarget(
+                    "circle",
+                    circle.world_center(entity.transform),
+                    circle.world_radius(entity.transform),
+                    _entity_category_code(entity.entity_type),
+                ))
+            elif zone is not None:
+                radius = zone.radius * max(
+                    abs(entity.transform.scale.x),
+                    abs(entity.transform.scale.y),
+                )
+                targets.append(_RayTarget(
+                    "circle",
+                    entity.transform.position,
+                    radius,
+                    _entity_category_code(entity.entity_type),
+                ))
+            elif rectangle is not None:
+                targets.append(_RayTarget(
+                    "rectangle",
+                    entity.transform,
+                    rectangle.local_bounds(),
+                    _entity_category_code(entity.entity_type),
+                ))
+        return tuple(targets)
+
     def _cast(
         self,
         world: WorldPort,
@@ -283,43 +334,31 @@ class RaySensor:
         origin: Vector2,
         direction: Vector2,
     ) -> tuple[float, int]:
+        """Compatibilidade para chamadas isoladas; trace prepara alvos uma só vez."""
+        return self._cast_targets(
+            self._prepare_targets(world, observer_id), origin, direction
+        )
+
+    def _cast_targets(
+        self,
+        targets: tuple[_RayTarget, ...],
+        origin: Vector2,
+        direction: Vector2,
+    ) -> tuple[float, int]:
         nearest = self.max_distance
         category = 0
-        for entity in world.entities:
-            if not entity.enabled or entity.entity_id == observer_id:
-                continue
-            circle = entity.components.try_get(CircleCollider)
-            rectangle = entity.components.try_get(RectangleCollider)
-            zone = entity.components.try_get(CircularZone)
-            distance = None
-            if circle is not None:
+        for target in targets:
+            if target.kind == "circle":
                 distance = self._ray_circle(
-                    origin,
-                    direction,
-                    circle.world_center(entity.transform),
-                    circle.world_radius(entity.transform),
+                    origin, direction, target.geometry, target.secondary
                 )
-            elif zone is not None:
-                zone_radius = zone.radius * max(
-                    abs(entity.transform.scale.x),
-                    abs(entity.transform.scale.y),
-                )
-                distance = self._ray_circle(
-                    origin,
-                    direction,
-                    entity.transform.position,
-                    zone_radius,
-                )
-            elif rectangle is not None:
+            else:
                 distance = self._ray_rectangle(
-                    origin,
-                    direction,
-                    entity.transform,
-                    rectangle.local_bounds(),
+                    origin, direction, target.geometry, target.secondary
                 )
             if distance is not None and 0 <= distance < nearest:
                 nearest = distance
-                category = _entity_category_code(entity.entity_type)
+                category = target.category
         return nearest, category
 
     def _ray_circle(
