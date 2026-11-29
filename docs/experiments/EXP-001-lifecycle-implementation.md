@@ -147,3 +147,56 @@ Regra operacional reafirmada em 2026-11-29:
 Foi acrescentado um teste de integração que começa com score +978, confirma que
 a vida continua no passo 999 e encerra exatamente no passo 1.000 sem alterar a
 pontuação. A execução dos testes no Termux ainda depende do usuário.
+
+
+## Primeira execução observada: cinco indivíduos, mortes e renascimentos
+
+**Data/hora reportada:** 2026-11-29 02:49:35Z  
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Escopo:** observação do executor contínuo, sem relato de vitória ou encerramento do experimento.
+
+O usuário reportou 28 marcos, da rodada 100 até a rodada 2.800, mantendo cinco indivíduos ativos. O contador de vidas criadas passou de 8 na rodada 100 para 25 na rodada 2.800. Os vetores de passos e pontuações foram exibidos separadamente, confirmando que idade da vida e pontuação são grandezas independentes.
+
+### Marcos observados
+
+| Rodada | Vidas criadas | Passos das cinco vidas | Pontuações das cinco vidas |
+|---:|---:|---|---|
+| 100 | 8 | [100, 100, 28, 28, 58] | [56, 282, 54, -16, 100] |
+| 200 | 9 | [200, 200, 128, 80, 158] | [68, 566, 316, 166, 282] |
+| 300 | 9 | [300, 300, 228, 180, 258] | [78, 850, 584, 438, 464] |
+| 400 | 9 | [400, 400, 328, 280, 358] | [134, 978, 846, 710, 652] |
+| 500 | 9 | [500, 500, 428, 380, 458] | [276, 972, 962, 808, 836] |
+| 600 | 9 | [600, 600, 528, 480, 558] | [416, 898, 1022, 876, 1020] |
+| 700 | 9 | [700, 700, 628, 580, 658] | [556, 824, 1122, 876, 1208] |
+| 800 | 9 | [800, 800, 728, 680, 758] | [698, 750, 1224, 826, 1300] |
+| 900 | 9 | [900, 900, 828, 780, 858] | [838, 676, 1324, 776, 1288] |
+| 1.000 | 11 | [0, 0, 928, 880, 958] | [0, 0, 1426, 726, 1270] |
+| 1.100 | 13 | [100, 100, 28, 980, 58] | [160, 154, -20, 676, 134] |
+| 1.200 | 16 | [200, 200, 90, 30, 158] | [376, 298, 234, -28, 414] |
+| 1.300 | 17 | [300, 300, 190, 98, 258] | [646, 466, 478, -20, 596] |
+| 1.400 | 17 | [400, 400, 290, 198, 358] | [728, 644, 552, -18, 802] |
+| 1.500 | 17 | [500, 500, 390, 298, 458] | [756, 810, 738, -14, 990] |
+| 1.600 | 17 | [600, 600, 490, 398, 558] | [680, 984, 876, -12, 890] |
+| 1.700 | 17 | [700, 700, 590, 498, 658] | [648, 1158, 976, -12, 866] |
+| 1.800 | 17 | [800, 800, 690, 598, 758] | [616, 1166, 1008, -12, 866] |
+| 1.900 | 17 | [900, 900, 790, 698, 858] | [580, 1144, 908, -12, 866] |
+| 2.000 | 19 | [0, 0, 890, 798, 958] | [0, 0, 832, -12, 866] |
+| 2.100 | 21 | [100, 100, 990, 898, 20] | [216, 268, 832, -12, 20] |
+| 2.200 | 22 | [200, 200, 90, 998, 120] | [434, 552, 58, -12, 250] |
+| 2.300 | 23 | [300, 300, 190, 98, 220] | [482, 724, -12, 162, 486] |
+| 2.400 | 25 | [400, 400, 48, 198, 320] | [502, 808, 44, 354, 716] |
+| 2.500 | 25 | [500, 500, 148, 298, 420] | [602, 710, 144, 552, 866] |
+| 2.600 | 25 | [600, 600, 248, 398, 520] | [702, 662, 244, 740, 908] |
+| 2.700 | 25 | [700, 700, 348, 498, 620] | [802, 662, 344, 934, 1008] |
+| 2.800 | 25 | [800, 800, 448, 598, 720] | [902, 662, 444, 1132, 994] |
+
+### Interpretação e limites
+
+- O aumento do contador de vidas e os retornos a zero passos/zero pontuação mostram que houve renascimentos enquanto a população continuou com cinco vagas ocupadas.
+- Na rodada 1.000, duas posições aparecem com vida recém-iniciada (0 passos, 0 pontos), compatível com encerramentos pelo limite de 1.000 passos.
+- Foram observadas pontuações próximas do piso, como -28 na rodada 1.200. Esse indivíduo ainda estava ativo nos marcos seguintes e sua pontuação melhorou; portanto, estar próximo de -30 não significa morte automática.
+- A sequência também contém uma pontuação de -20 na rodada 1.100 que depois aparece como uma nova vida com 234 pontos e 90 passos na rodada 1.200. Os marcos espaçados não mostram o instante exato do encerramento, mas são compatíveis com eliminação por pontuação e renascimento nesse intervalo.
+- Não houve relato de chegada a B até a rodada 2.800. A execução, portanto, demonstra ciclo de vida/renascimento, mas ainda não demonstra conclusão do objetivo nem aprendizado dos pesos neurais.
+- Pontuações superiores a 1.000 são possíveis porque o score acumula feedback ao longo dos passos; não é um contador de idade nem está limitado a 1.000.
+
+Este registro reproduz os marcos informados pelo usuário. Não foram reportados comandos de teste automatizado nesta execução.
