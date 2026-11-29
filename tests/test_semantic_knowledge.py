@@ -129,7 +129,8 @@ def test_episode_ingestion_interprets_message_before_next_brain_decision(tmp_pat
     receiver._ingest_collective_messages()
 
     assert receiver._interpreted_collective_knowledge[0]["subject"] == "key"
-    assert semantic.hypothesize_tool_material(tool="key", material="wood")["supported"]
+    assert semantic.query_relation(subject="key", relation="used_on", object="door-83")["successes"] == 1
+    assert semantic.hypothesize_tool_material(tool="key", material="wood")["supported"] is False
 
 
 def test_collective_semantic_sensor_exposes_interpreted_evidence_to_brain(tmp_path):
