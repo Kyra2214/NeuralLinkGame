@@ -183,3 +183,46 @@ def test_positive_score_does_not_extend_the_individual_life_past_1000_steps():
     assert episode.score_tracker.score == 978
     assert episode.status == "timeout"
     assert episode.reason == "step_limit"
+
+
+def test_live_collective_communication_changes_peer_action_from_shared_experience(tmp_path):
+    phase = create_single_goal_400_phase()
+    memory = __import__(
+        "neural_link_game.memory.world_knowledge",
+        fromlist=["WorldKnowledgeMemory"],
+    ).WorldKnowledgeMemory(tmp_path / "shared.sqlite3")
+
+    sender = EpisodeRunner(phase, individual_id="sender")
+    sender.world_knowledge_memory = memory
+    sender.collective_communication_enabled = True
+    sender.progress_feedback_target = Vector2(300.0, 200.0)
+    sender.step((1.0, 0.0))
+
+    receiver = EpisodeRunner(phase, individual_id="receiver")
+    receiver.world_knowledge_memory = memory
+    receiver.collective_communication_enabled = True
+    receiver._ingest_collective_messages()
+
+    selected = receiver._select_communicated_action((0.0, 1.0))
+    assert selected == (1.0, 0.0)
+    assert receiver.collective_communication_stats["messages_received"] == 1
+
+
+def test_live_collective_communication_does_not_recommend_negative_experience(tmp_path):
+    from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+    phase = create_single_goal_400_phase()
+    memory = WorldKnowledgeMemory(tmp_path / "shared.sqlite3")
+    sender = EpisodeRunner(phase, individual_id="sender")
+    sender.world_knowledge_memory = memory
+    sender.collective_communication_enabled = True
+    sender.progress_feedback_target = sender.agent.transform.position
+    sender.step((0.0, 1.0))
+
+    receiver = EpisodeRunner(phase, individual_id="receiver")
+    receiver.world_knowledge_memory = memory
+    receiver.collective_communication_enabled = True
+    receiver._ingest_collective_messages()
+
+    assert receiver._select_communicated_action((1.0, 0.0)) is None
+    assert receiver.score_tracker.score == 0
