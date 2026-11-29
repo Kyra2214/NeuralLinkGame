@@ -390,7 +390,7 @@ class IndividualMemory:
                         "receiver_generation": generation,
                         "receiver_episode_id": episode_id,
                     }, outcome or "observed")
-        # Keep one canonical row per key while retaining every independent evidence.
+        # One canonical row per key; evidence remains independent and append-only.
         unique_knowledge: dict[str, dict[str, Any]] = {}
         for item in knowledge:
             key = item["knowledge_key"]
@@ -398,13 +398,15 @@ class IndividualMemory:
                 unique_knowledge[key] = item
                 continue
             current = unique_knowledge[key]
-            if item["kind"] == "semantic-relation":
+            if current["kind"] == item["kind"]:
                 current_payload = json.loads(current["payload_json"])
                 incoming_payload = json.loads(item["payload_json"])
-                for field in ("evidence_count", "success_count", "failure_count", "partial_count", "confidence_sum"):
-                    current_payload[field] = current_payload.get(field, 0) + incoming_payload.get(field, 0)
+                merged_payload = PopulationMemoryManager._merge_inherited_payload(
+                    item["kind"], current_payload, incoming_payload
+                )
                 unique_knowledge[key] = {
-                    **current, "payload_json": _json(current_payload),
+                    **current,
+                    "payload_json": _json(merged_payload),
                     "updated_at": max(current["updated_at"], item["updated_at"]),
                 }
         return list(unique_knowledge.values()), evidence
