@@ -792,16 +792,35 @@ class PopulationMemoryManager:
         # prematuramente na herança global nem copiar o histórico bruto.
         parent_memory = self._active.get(parent_id)
         if parent_memory is not None:
+            parent_snapshots = parent_memory.inherited_snapshot_records()
+            candidate_hashes = [
+                evidence_item["evidence_hash"]
+                for snapshot in parent_snapshots
+                for evidence_item in snapshot["evidence"]
+            ]
+            already_published: set[str] = set()
+            with sqlite3.connect(self.heritage_path) as db:
+                for offset in range(0, len(candidate_hashes), 900):
+                    chunk = candidate_hashes[offset:offset + 900]
+                    if not chunk:
+                        continue
+                    placeholders = ",".join("?" for _ in chunk)
+                    already_published.update(
+                        str(row[0]) for row in db.execute(
+                            f"SELECT evidence_hash FROM knowledge_evidence WHERE evidence_hash IN ({placeholders})",
+                            chunk,
+                        ).fetchall()
+                    )
             live_knowledge, live_evidence = parent_memory._export_for_consolidation(
                 individual_id=parent_id,
                 generation=parent_generation,
                 episode_id=parent_episode_id,
+                exclude_inherited_evidence_hashes=already_published,
             )
             evidence_by_key: dict[str, list[dict[str, Any]]] = {}
             for evidence_item in live_evidence:
                 evidence_by_key.setdefault(evidence_item["knowledge_key"], []).append(evidence_item)
             candidate_hashes = [item["evidence_hash"] for item in live_evidence]
-            already_published: set[str] = set()
             with sqlite3.connect(self.heritage_path) as db:
                 for offset in range(0, len(candidate_hashes), 900):
                     chunk = candidate_hashes[offset:offset + 900]
