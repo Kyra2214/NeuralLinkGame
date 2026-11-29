@@ -81,7 +81,7 @@ class SemanticKnowledgeMemory:
 
         message_type = str(message.get("message_type", ""))
         subject = self._first(payload, "tool", "item", "object", "subject", "action")
-        target = self._first(payload, "target_material", "material", "target_kind", "target_type", "target_id", "object_kind")
+        target = self._first(payload, "target_kind", "target_type", "object_kind", "target_id")
         outcome = self._first(payload, "result", "outcome", "status")
         effect = self._first(payload, "effect", "consequence", "property", "lesson")
         context = {
@@ -108,6 +108,18 @@ class SemanticKnowledgeMemory:
             target = self._first(payload, "value", "object_value", "target_material")
         elif message_type == "interaction-result":
             relation = "used_on"
+            material = self._first(payload, "target_material", "material")
+            effect_text = str(effect or "").lower()
+            # Só generaliza para material quando a evidência descreve destruição
+            # bem-sucedida. Abrir uma fechadura não significa que a chave atua
+            # sobre madeira como material.
+            if (
+                material is not None
+                and result_text in {"success", "successful", "destroyed"}
+                and any(token in effect_text for token in ("destroy", "smash", "break"))
+            ):
+                relation = "can_destroy"
+                target = material
         elif message_type == "npc-dialogue":
             subject = self._first(payload, "npc_id", "subject") or "npc"
             relation = "communicated"
@@ -205,11 +217,11 @@ class SemanticKnowledgeMemory:
     ) -> dict[str, Any]:
         """Forma hipótese contextual; evidência não vira regra universal."""
         evidence = self.query_relation(
-            subject=tool, relation="used_on", object=material
+            subject=tool, relation="can_destroy", object=material
         )
         count = evidence["evidence_count"]
         return {
-            "hypothesis": f"{tool} pode produzir efeito sobre {material}",
+            "hypothesis": f"{tool} pode destruir {material}",
             "scope": {"tool": tool, "material": material},
             "supported": evidence["successes"] > 0,
             "confidence": evidence["confidence"],
