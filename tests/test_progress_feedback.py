@@ -191,24 +191,27 @@ def test_known_spatial_cell_does_not_award_or_deduct_points():
 
 def test_third_entry_into_same_cell_costs_fifteen_points():
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="repeat-cell")
-    target = Vector2(1.1, 200.1)
-    other = Vector2(2.1, 200.1)
 
-    episode.agent.transform.position = target
-    episode.step((0.0, 0.0))
-    episode.agent.transform.position = other
-    episode.step((0.0, 0.0))
-    episode.agent.transform.position = target
-    episode.step((0.0, 0.0))
+    # Alterna entre duas células usando o movimento normal do indivíduo.
+    # A célula x=1 é visitada pela primeira, segunda e terceira vez.
+    for action in (
+        (1.0, 0.0),
+        (-1.0, 0.0),
+        (1.0, 0.0),
+        (-1.0, 0.0),
+    ):
+        episode.step(action)
+
     assert episode.score_tracker.score == 0
 
-    episode.agent.transform.position = other
-    episode.step((0.0, 0.0))
-    episode.agent.transform.position = target
-    episode.step((0.0, 0.0))
+    episode.step((1.0, 0.0))
 
-    penalties = [event for event in episode.score_tracker.events if event.kind == "cell.repeated"]
+    penalties = [
+        event for event in episode.score_tracker.events
+        if event.kind == "cell.repeated"
+    ]
     assert len(penalties) == 1
     assert penalties[0].delta == -15
     assert penalties[0].details["visit_count"] == 3
+    assert penalties[0].details["cell"] == {"x": 1, "y": 200}
     assert episode.score_tracker.score == -15
