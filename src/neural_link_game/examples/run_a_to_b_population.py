@@ -87,6 +87,37 @@ def _make_life(
     return episode
 
 
+
+
+def _write_svg_map(
+    path: Path,
+    *,
+    passed_cells: set[tuple[int, int]],
+    green_cells: set[tuple[int, int]],
+    positions: list[dict[str, Any]],
+    show_objective_markers: bool,
+) -> None:
+    """Renderiza mapa diagnóstico; nunca é conectado aos sensores dos agentes."""
+    elements = ['<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 400 400">']
+    elements.append('<rect width="400" height="400" fill="#101820"/>')
+    for x, y in passed_cells:
+        elements.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#d64545" opacity="0.75"/>')
+    for x, y in green_cells:
+        elements.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#269b55"/>')
+    if show_objective_markers:
+        elements.append('<circle cx="0" cy="200" r="3" fill="#2878d0"/>')
+        elements.append('<circle cx="300" cy="200" r="3" fill="#2878d0"/>')
+        elements.append('<text x="5" y="195" fill="#ffffff" font-size="6">A</text>')
+        elements.append('<text x="305" y="195" fill="#ffffff" font-size="6">B</text>')
+    for item in positions:
+        x, y = item["position"]["x"], item["position"]["y"]
+        label = item["individual_id"].replace("&", "&amp;").replace("<", "&lt;")
+        elements.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2.5" fill="#f4d35e" stroke="#111111" stroke-width="0.5"/>')
+        elements.append(f'<text x="{x + 3:.3f}" y="{y - 3:.3f}" fill="#ffffff" font-size="5">{label}</text>')
+    elements.append("</svg>")
+    path.write_text("\\n".join(elements), encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Cinco indivíduos tentam alcançar B; vidas renascem até a vitória."
@@ -152,6 +183,7 @@ def main() -> int:
     green_cells: set[tuple[int, int]] = set()
     individual_passages: dict[str, set[tuple[int, int]]] = {}
     event_cursors: dict[str, int] = {}
+    lineage_parent_by_id: dict[str, str | None] = {item.agent_id: None for item in active}
     stop_reason = "victory"
     print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
     print("Regra única: sair de A e chegar a B.")
@@ -243,6 +275,7 @@ def main() -> int:
                         inherited_brain=alpha.agent.brain if alpha is not None else None,
                         alpha_parent_id=alpha.agent_id if alpha is not None else None,
                     )
+                    lineage_parent_by_id[replacement.agent_id] = alpha.agent_id if alpha is not None else None
                     next_serial += 1
                     active[index] = replacement
 
@@ -257,6 +290,7 @@ def main() -> int:
                     "score": item.score_tracker.score,
                     "life_steps": item.world.tick,
                     "status": item.status,
+                    "lineage_parent_id": lineage_parent_by_id.get(item.agent_id),
                     "last_green_tick": item.exploration_pressure.last_green_tick,
                     "exploration_pressure": item.exploration_pressure.to_dict(),
                     "passed_cells": sorted([list(cell) for cell in individual_passages.get(item.agent_id, set())]),
@@ -272,9 +306,9 @@ def main() -> int:
                         "red_passages": sorted([list(cell) for cell in visited_cells]),
                     },
                     "individual_maps": {
-                        item.agent_id: {
-                            "passed_cells": sorted([list(cell) for cell in individual_passages.get(item.agent_id, set())])
-                        } for item in active
+                        individual_id: {
+                            "passed_cells": sorted([list(cell) for cell in cells])
+                        } for individual_id, cells in individual_passages.items()
                     },
                 }
                 with timeline_path.open("a", encoding="utf-8") as stream:
@@ -285,6 +319,24 @@ def main() -> int:
                 (map_dir / "latest-individual-maps.json").write_text(
                     json.dumps(snapshot["individual_maps"], ensure_ascii=False, indent=2), encoding="utf-8"
                 )
+                _write_svg_map(
+                    map_dir / "latest-observer-map.svg",
+                    passed_cells=visited_cells,
+                    green_cells=green_cells,
+                    positions=individuals,
+                    show_objective_markers=True,
+                )
+                individual_svg_dir = map_dir / "individuals"
+                individual_svg_dir.mkdir(parents=True, exist_ok=True)
+                for individual_id, cells in individual_passages.items():
+                    current = next((item for item in individuals if item["individual_id"] == individual_id), None)
+                    _write_svg_map(
+                        individual_svg_dir / f"{individual_id}.svg",
+                        passed_cells=cells,
+                        green_cells=set(),
+                        positions=[current] if current is not None else [],
+                        show_objective_markers=False,
+                    )
                 with log_path.open("a", encoding="utf-8") as stream:
                     for individual in individuals:
                         stream.write(json.dumps({
@@ -331,7 +383,7 @@ def main() -> int:
         "recent_lives": completed_lives,
         "winner": winning_result,
         "stop_reason": stop_reason,
-        "maps": {"timeline": str(timeline_path), "observer_latest": str(map_dir / "latest-observer-map.json"), "individual_latest": str(map_dir / "latest-individual-maps.json"), "logs": str(log_path)},
+        "maps": {"timeline": str(timeline_path), "observer_latest": str(map_dir / "latest-observer-map.json"), "individual_latest": str(map_dir / "latest-individual-maps.json"), "observer_svg": str(map_dir / "latest-observer-map.svg"), "individual_svg_dir": str(map_dir / "individuals"), "logs": str(log_path)},
         "memory": {
             "collective_database": str(collective_memory.database_path),
             "episodic_database": str(episode_memory.database_path),
