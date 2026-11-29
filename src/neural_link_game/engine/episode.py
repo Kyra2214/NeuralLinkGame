@@ -151,6 +151,8 @@ class EpisodeRunner:
         self._last_decision_context_id: str | None = None
         self.life_policy: IndividualLifePolicy | None = None
         self.progress_feedback_target: Vector2 | None = None
+        self._cell_entry_counts: dict[tuple[int, int], int] = {}
+        self._penalized_repeat_cells: set[tuple[int, int]] = set()
         self.shared_episodic_memory = False
         self.world_knowledge_memory: Any | None = None
         self.collective_communication_enabled = False
@@ -212,9 +214,39 @@ class EpisodeRunner:
         )
         self.world.finish_step()
         self.score_tracker.consume(self.world.recent_events, self.world)
-        # Cruzar uma célula registra movimento, não uma descoberta recompensável.
-        # A pontuação espacial só poderá ser aplicada quando o ambiente registrar
-        # explicitamente o resultado da área (por exemplo, verde ou vermelho).
+        previous_cell = (floor(previous_position.x), floor(previous_position.y))
+        current_position = self.agent.transform.position
+        current_cell = (floor(current_position.x), floor(current_position.y))
+        if current_cell != previous_cell:
+            visit_count = self._cell_entry_counts.get(current_cell, 0) + 1
+            self._cell_entry_counts[current_cell] = visit_count
+            # Uma célula nova para a população rende +2 somente ao primeiro descobridor.
+            if self.discovery_classifier is not None and decision_context_id:
+                cell_x, cell_y = current_cell
+                self.report_discovery(
+                    f"spatial-cell:{cell_x}:{cell_y}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "spatial-cell-entered",
+                            "cell": {"x": cell_x, "y": cell_y},
+                            "previous_cell": {"x": previous_cell[0], "y": previous_cell[1]},
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
+            # Terceira entrada na mesma célula: -15. Célula conhecida não
+            # recebe -1 por si só; só a repetição excessiva é penalizada.
+            if visit_count == 3 and current_cell not in self._penalized_repeat_cells:
+                self.score_tracker.apply_repeated_cell_penalty(
+                    cell_x=current_cell[0],
+                    cell_y=current_cell[1],
+                    visit_count=visit_count,
+                    tick=self.world.tick,
+                )
+                self._penalized_repeat_cells.add(current_cell)
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
         if self.discovery_classifier is not None and decision_context_id:
@@ -312,18 +344,6 @@ class EpisodeRunner:
         )
         self.trajectory.append(self.agent.transform.position)
 
-        if self.progress_feedback_target is not None:
-            target = self.progress_feedback_target
-            distance_before = ((previous_position.x - target.x) ** 2 + (previous_position.y - target.y) ** 2) ** 0.5
-            current_position = self.agent.transform.position
-            distance_after = ((current_position.x - target.x) ** 2 + (current_position.y - target.y) ** 2) ** 0.5
-            feedback = 1 if distance_after < distance_before - 1e-9 else -1
-            self.score_tracker.apply_progress_feedback(
-                delta=feedback,
-                tick=self.world.tick,
-                distance_before=distance_before,
-                distance_after=distance_after,
-            )
 
         life_end = None
         if self.life_policy is not None:
