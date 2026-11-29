@@ -266,10 +266,12 @@ class IndividualMemory:
                 rows = db.execute("SELECT * FROM semantic_contexts").fetchall()
                 for row in rows:
                     item = dict(row)
-                    add_record(
-                        f"semantic-context:{item['context_hash']}", "semantic-context",
-                        item, {"tick": 0, **item},
-                    )
+                    knowledge.append({
+                        "knowledge_key": f"semantic-context:{item['context_hash']}",
+                        "kind": "semantic-context",
+                        "payload_json": _json(item),
+                        "updated_at": float(item["last_seen"]),
+                    })
             if "semantic_evidence" in tables:
                 rows = db.execute("SELECT * FROM semantic_evidence").fetchall()
                 for row in rows:
@@ -293,7 +295,7 @@ class IndividualMemory:
                     item = dict(row)
                     add_record(
                         f"learned-skill:{item['skill_key']}", "learned-skill",
-                        item, {"individual_id": self.slot_id, **item},
+                        item, {"tick": 0, **item},
                         str(item["status"]),
                     )
             if "interpreted_semantic_evidence" in tables:
@@ -315,7 +317,11 @@ class IndividualMemory:
                         "confidence_sum": float(item.get("confidence") or 0.0),
                     })
                     add_record(key, "semantic-relation", payload, {
-                        **item, "individual_id": item.get("sender_id", individual_id),
+                        **item,
+                        "individual_id": item.get("sender_id", individual_id),
+                        "receiver_id": individual_id,
+                        "receiver_generation": generation,
+                        "receiver_episode_id": episode_id,
                     }, outcome or "observed")
         # Keep one canonical row per key while retaining every independent evidence.
         unique_knowledge: dict[str, dict[str, Any]] = {}
@@ -705,6 +711,7 @@ class PopulationMemoryManager:
                             "semantic-context": ("evidence_count", "reward_sum", "positive_count", "negative_count"),
                             "learned-skill": ("evidence_count", "success_count", "failure_count", "reward_sum"),
                             "semantic-relation": ("evidence_count", "success_count", "failure_count", "partial_count", "confidence_sum"),
+                            "transition-evidence": ("count", "reward_sum"),
                         }.get(kind, ())
                         for field in fields:
                             existing_payload[field] = existing_payload.get(field, 0) + incoming_payload.get(field, 0)
