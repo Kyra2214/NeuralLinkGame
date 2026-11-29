@@ -243,7 +243,10 @@ class CoreService:
         seed = _optional_int(params, "seed", 0)
         max_steps = _optional_int(params, "max_steps_per_episode", 10_000, minimum=1)
         phase = self._phases.load(phase_id)
-        coordinator = self._build_coordinator(experiment_id, params.get("budget"))
+        coordinator = self._build_coordinator(
+            experiment_id, params.get("budget"),
+            params.get("memory_retention_policy"),
+        )
         population = PopulationFactory().create(
             phase,
             population_size=population_size,
