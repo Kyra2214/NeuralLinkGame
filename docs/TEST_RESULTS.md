@@ -516,3 +516,35 @@ Os 10 testes direcionados passaram no Termux, sem falhas, em 1,28 segundo. O res
 O usuário informou que a suíte completa passou após sincronizar a implementação da penalidade -30 e do alerta coletivo. A mensagem não incluiu a saída numérica do pytest; por isso, quantidade de testes, avisos e duração não são inferidos.
 
 **Importante:** esse resultado antecede a integração posterior de pressão por exploração, inatividade, seleção Alfa e mapas. Esses novos componentes ainda precisam ser testados localmente.
+
+
+## 2026-11-29 - Suíte completa após integração de inatividade, mapas e pressão
+
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Data/hora do resultado recebido:** 2026-11-29 04:53:23Z.  
+**Escopo:** suíte completa após sincronização das correções de teste anteriores.
+
+### Resultado reportado
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 226 |
+| Falhas | 1 |
+| Testes ignorados | 2 |
+| Subtests aprovados | 9 |
+| Avisos | 2 |
+| Duração | 13,81 s |
+
+A única falha foi `test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty`: após zerar `PhysicsBody.velocity`, a décima chamada de `step((0.0, 0.0))` ainda retornou `True`. O outro teste que havia falhado na execução anterior não aparece mais entre as falhas.
+
+Os dois avisos reportados foram: (1) depreciação de `_pytest.python.CallSpec2` no plugin AnyIO; (2) entrada ZIP duplicada `knowledge/facts.json` no teste que simula adulteração de backup. Ambos são avisos, não falhas adicionais.
+
+### Análise e ajuste do teste
+
+A preparação zerava a velocidade, mas não zerava a aceleração do corpo. Como o sistema físico integra `velocity + acceleration * delta_seconds` a cada passo, a condição de imobilidade não estava completamente isolada pelo teste. O teste foi ajustado para zerar também `PhysicsBody.acceleration`, sem alterar a regra de produção de dez passos consecutivos sem movimento e sem ação.
+
+**Commit do ajuste:** 21991aa22b50ebdc528cf7bbb9a7fb4c3bfd7fa2.
+
+### Estado
+
+Aguardando nova execução local do teste direcionado e da suíte completa. Os 226 testes aprovados são resultado reportado antes deste último ajuste; não devem ser apresentados como validação posterior ao commit.
