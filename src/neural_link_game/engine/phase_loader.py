@@ -88,7 +88,9 @@ class PhaseLoader:
             body_type = str(body_config.get("type", "circle"))
             if body_type == "circle":
                 individual = ModularIndividual.create_circle(
-                    agent_entity_id, transform=start.transform,
+                    agent_entity_id,
+                    transform=start.transform,
+                    max_speed=float(body_config.get("max_speed", 1.0)),
                     sensors=build_sensors_from_config(phase.metadata.get("agent_sensors")),
                 )
             elif body_type == "rectangle":
