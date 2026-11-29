@@ -8,10 +8,18 @@ from statistics import mean
 
 @dataclass(slots=True)
 class ExplorationPressureTracker:
-    """Amostra a distância A→última célula verde, nunca o fim do turno."""
+    """Cobra por falta de descoberta própria, mesmo sem verde inicial.
+
+    Os primeiros 100 passos formam a janela inicial de exploração. Sem uma
+    descoberta própria, a primeira cobrança ocorre após mais 50 passos
+    (passo 150). Depois disso, cada intervalo sem progresso gera -10.
+    Quando há descoberta própria, o contador individual é reiniciado.
+    """
 
     sample_interval: int = 100
     penalty_per_threshold: int = -10
+    initial_grace_steps: int = 100
+    initial_threshold: int = 50
     samples: list[float] = field(default_factory=list)
     last_green_tick: int | None = None
     last_green_cell: tuple[int, int] | None = None
@@ -24,11 +32,13 @@ class ExplorationPressureTracker:
             raise ValueError("sample_interval deve ser positivo.")
         if self.penalty_per_threshold >= 0:
             raise ValueError("penalty_per_threshold deve ser negativo.")
+        if self.initial_grace_steps < 0 or self.initial_threshold < 1:
+            raise ValueError("janela inicial e intervalo inicial inválidos.")
 
     @property
-    def threshold(self) -> int | None:
+    def threshold(self) -> int:
         if not self.samples:
-            return None
+            return self.initial_threshold
         return max(1, round(mean(self.samples) / 2))
 
     def record_green(
@@ -52,16 +62,20 @@ class ExplorationPressureTracker:
     def advance(self, *, tick: int) -> tuple[int, ...]:
         if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
             raise ValueError("tick deve ser positivo.")
-        if self.last_green_tick is None:
-            return ()
-        if tick > self.last_green_tick:
-            self.steps_since_green += 1
+
+        # Sem descoberta própria, a janela inicial termina no passo 100.
+        # A partir daí, o intervalo padrão de 50 passos cobra no passo 150.
+        reference_tick = (
+            self.last_green_tick
+            if self.last_green_tick is not None
+            else self.initial_grace_steps
+        )
+        self.steps_since_green = max(0, tick - reference_tick)
+
         if tick % self.sample_interval == 0 and self.last_green_distance is not None:
             self.samples.append(self.last_green_distance)
-        threshold = self.threshold
-        if threshold is None:
-            return ()
-        due = self.steps_since_green // threshold
+
+        due = self.steps_since_green // self.threshold
         penalties = []
         while self.penalties_applied < due:
             self.penalties_applied += 1
@@ -71,6 +85,8 @@ class ExplorationPressureTracker:
     def to_dict(self) -> dict:
         return {
             "sample_interval": self.sample_interval,
+            "initial_grace_steps": self.initial_grace_steps,
+            "initial_penalty_interval": self.initial_threshold,
             "green_distance_samples_from_A": list(self.samples),
             "last_green_tick": self.last_green_tick,
             "last_green_cell": {"x": self.last_green_cell[0], "y": self.last_green_cell[1]} if self.last_green_cell else None,
