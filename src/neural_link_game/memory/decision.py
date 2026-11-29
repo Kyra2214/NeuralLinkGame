@@ -38,6 +38,8 @@ class MemoryReplayPolicy:
             or self.maximum_state_distance < 0
         ):
             raise ValueError("maximum_state_distance deve ser finito e não negativo.")
+        if not isinstance(self.successful_episodes_only, bool):
+            raise TypeError("successful_episodes_only deve ser booleano.")
 
     def select_action(
         self,
@@ -88,9 +90,10 @@ class MemoryReplayPolicy:
 
 @dataclass(frozen=True, slots=True)
 class EpisodicReplayPolicy:
-    """Reutiliza transições não negativas de episódios anteriores bem-sucedidos."""
+    """Reutiliza transições não negativas, opcionalmente também de vidas encerradas."""
 
     maximum_state_distance: float = 0.0
+    successful_episodes_only: bool = True
 
     def __post_init__(self) -> None:
         if (
@@ -111,7 +114,7 @@ class EpisodicReplayPolicy:
         best: MemoryAction | None = None
         selected_action: tuple[float, ...] | None = None
         for episode in episodes:
-            if episode.get("outcome") != "success":
+            if self.successful_episodes_only and episode.get("outcome") != "success":
                 continue
             experience = episode.get("experience")
             if not isinstance(experience, dict):
