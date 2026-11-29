@@ -714,14 +714,24 @@ class EpisodeRunner:
                     "payload": dict(inherited.payload),
                     "source": "ancestral",
                     "original_source_id": inherited.original_source_id,
+                    "evidence": tuple(getattr(inherited, "evidence", ())),
                 }
         memory = getattr(self, "individual_memory", None)
         if memory is not None:
+            evidence_by_key: dict[str, list[dict[str, Any]]] = {}
+            for evidence in memory.query_local_evidence(kind="spatial-cell"):
+                evidence_by_key.setdefault(evidence["knowledge_key"], []).append(evidence)
             for item in memory.query_local_knowledge(kind="spatial-cell"):
+                previous = records.get(item["knowledge_key"], {})
+                combined_evidence = list(previous.get("evidence", ())) + evidence_by_key.get(item["knowledge_key"], [])
+                unique_evidence = {entry["evidence_hash"]: entry for entry in combined_evidence}
+                payload = dict(previous.get("payload", {}))
+                payload.update(item["payload"])
                 records[item["knowledge_key"]] = {
                     "knowledge_key": item["knowledge_key"],
-                    "payload": dict(item["payload"]),
-                    "source": "local_or_chat_accepted",
+                    "payload": payload,
+                    "source": "ancestral+local" if previous else "local_or_chat_accepted",
+                    "evidence": tuple(unique_evidence[key] for key in sorted(unique_evidence)),
                 }
         return tuple(records[key] for key in sorted(records))
 
