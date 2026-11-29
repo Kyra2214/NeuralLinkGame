@@ -375,6 +375,7 @@ class EpisodeRunner:
                     "penalty": -50, "stationary_steps": self._stationary_steps,
                     "lesson": "inactivity-without-action-causes-elimination",
                 })
+                self.collective_communication_stats["messages_sent"] += 1
         for delta in self.exploration_pressure.advance(tick=self.world.tick):
             self.score_tracker.apply_penalty(
                 kind="exploration.pressure", delta=delta, tick=self.world.tick,
@@ -832,6 +833,7 @@ class EpisodeRunner:
                         "source": self.agent_id,
                         "lesson": "new-global-cell-discovery",
                     })
+                    self.collective_communication_stats["messages_sent"] += 1
 
     def report_wrong_path(
         self,
