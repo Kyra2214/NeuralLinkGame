@@ -202,7 +202,10 @@ def _make_life(
     episode.collective_communication_enabled = True
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
-    episode.recorder.set_metadata("experiment", "EXP-002-a-to-b-5000-rounds")
+    episode.recorder.set_metadata(
+        "experiment", "EXP-003-a-to-b-2plusx" if population_memory is not None
+        else "EXP-002-a-to-b-5000-rounds"
+    )
     episode.recorder.set_metadata("life_serial", serial)
     episode.recorder.set_metadata("memory_scope", "consolidated_learning_only")
     return episode
@@ -212,7 +215,7 @@ def _make_life(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="EXP-002: cinco indivíduos, vidas de 400 passos e até 5.000 rodadas globais."
+        description="Experimento A-B com população evolutiva, vidas de 400 passos e memória configurável."
     )
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--population-size", type=int, default=5)
@@ -675,6 +678,12 @@ def main() -> int:
         stop_reason = "interrupted"
 
     curiosity_archive.flush()
+    if winner is not None and population_memory is not None:
+        population_memory.consolidate_and_release(
+            individual_id=winner.agent_id,
+            generation=winner.generation,
+            episode_id=winner.episode_id,
+        )
     if winner is not None:
         final_position = winner.agent.transform.position
         remaining = hypot(GOAL.x - final_position.x, GOAL.y - final_position.y)
