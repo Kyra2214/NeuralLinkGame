@@ -18,6 +18,7 @@ class ScoreEventKind(str, Enum):
     KNOWN_DISCOVERY = "discovery.known"
     WRONG_PATH = "path.wrong"
     DEATH = "entity.died"
+    PROGRESS_FEEDBACK = "progress.feedback"
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +122,37 @@ class ScoreTracker:
             )
         )
         return True
+
+    def apply_progress_feedback(
+        self,
+        *,
+        delta: int,
+        tick: int,
+        distance_before: float,
+        distance_after: float,
+    ) -> None:
+        """Registra +1 ao aproximar-se do alvo ou -1 sem reduzir a distância."""
+        from math import isfinite
+
+        if isinstance(delta, bool) or delta not in (-1, 1):
+            raise ValueError("delta de progresso deve ser -1 ou +1.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
+            raise ValueError("tick deve ser inteiro positivo.")
+        if any(not isfinite(value) or value < 0 for value in (distance_before, distance_after)):
+            raise ValueError("distâncias devem ser finitas e não negativas.")
+        self.score += delta
+        self.events.append(
+            ScoreEvent(
+                kind=ScoreEventKind.PROGRESS_FEEDBACK.value,
+                tick=tick,
+                delta=delta,
+                details={
+                    "distance_before": distance_before,
+                    "distance_after": distance_after,
+                    "progress": delta > 0,
+                },
+            )
+        )
 
     def update_motion(self, distance: float, delta_seconds: float, tick: int) -> None:
         self.metrics.steps = tick
