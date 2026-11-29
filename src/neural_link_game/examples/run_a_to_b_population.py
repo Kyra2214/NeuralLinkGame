@@ -302,6 +302,7 @@ def main() -> int:
             semantic_memory=semantic_memory,
             learning_memory=learning_memory,
             semantic_knowledge=semantic_knowledge,
+            population_memory=population_memory,
         ))
         next_serial += 1
 
@@ -507,6 +508,13 @@ def main() -> int:
 
                     child_generation = parent_generation + 1 if parent_id else 0
                     inheritance = "mutated_brain" if parent_brain is not None else "new_random_lineage"
+                    if population_memory is not None:
+                        population_memory.consolidate_and_release(
+                            individual_id=episode.agent_id,
+                            generation=episode.generation,
+                            episode_id=episode.episode_id,
+                        )
+
                     replacement = _make_life(
                         phase=phase,
                         config=config,
@@ -517,6 +525,8 @@ def main() -> int:
                         semantic_memory=semantic_memory,
                         learning_memory=learning_memory,
                         semantic_knowledge=semantic_knowledge,
+                        population_memory=population_memory,
+                        parent_memory_id=parent_id,
                         inherited_brain=parent_brain,
                         alpha_parent_id=parent_id,
                         generation=child_generation,
