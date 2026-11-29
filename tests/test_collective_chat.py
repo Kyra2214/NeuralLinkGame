@@ -38,12 +38,18 @@ def test_individuals_receive_structured_discoveries_and_interaction_results(tmp_
 
     individual_b._ingest_collective_messages()
     received = individual_b.collective_chat_knowledge
+    pending = individual_b.pending_collective_map_messages()
 
-    assert len(received) == 2
+    # Descobertas espaciais aguardam decisão voluntária; resultados de interação
+    # entram diretamente no conhecimento recebido.
+    assert len(received) == 1
     assert received[0]["sender_id"] == "individual-A"
-    assert received[0]["payload"]["area"] == {"x": 84, "y": 0}
-    assert received[1]["payload"]["tool"] == "key"
-    assert received[1]["payload"]["result"] == "success"
+    assert received[0]["message_type"] == "interaction-result"
+    assert received[0]["payload"]["tool"] == "key"
+    assert received[0]["payload"]["result"] == "success"
+    assert len(pending) == 1
+    assert pending[0]["sender_id"] == "individual-A"
+    assert pending[0]["payload"]["area"] == {"x": 84, "y": 0}
 
 
 def test_collective_chat_survives_sender_life_and_is_available_to_newborn(tmp_path):
