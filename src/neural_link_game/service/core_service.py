@@ -30,6 +30,7 @@ from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.population import Population, PopulationFactory
 from neural_link_game.lab.repository import ExperimentRepository
+from neural_link_game.memory.decision import MemoryRetentionPolicy
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
@@ -290,11 +291,31 @@ class CoreService:
         experiment_id = _experiment_id(params)
         if experiment_id in self._sessions:
             raise ServiceError(f"Experimento {experiment_id!r} já está ativo.")
-        phase_id = _required_str(params, "phase_id")
-        seed = _optional_int(params, "seed", 0)
+        manifest = self._experiments.read_manifest(experiment_id)
+        metadata = manifest.get("metadata", {})
+        if not isinstance(metadata, dict):
+            metadata = {}
+        simulation = metadata.get("simulation", {})
+        if not isinstance(simulation, dict):
+            simulation = {}
+        phase_info = metadata.get("phase", {})
+        if not isinstance(phase_info, dict):
+            phase_info = {}
+        phase_id = _optional_str(params, "phase_id", phase_info.get("phase_id", ""))
+        if not phase_id:
+            raise ServiceError("phase_id ausente no manifesto e na requisição.")
+        seed = _optional_int(params, "seed", simulation.get("seed", 0))
         phase = self._phases.load(phase_id)
-        self._experiments.read_manifest(experiment_id)  # falha se não existir
-        coordinator = self._build_coordinator(experiment_id, params.get("budget"))
+        budget_data = params.get("budget")
+        if budget_data is None:
+            budget_data = metadata.get("execution_budget")
+        memory_info = metadata.get("memory", {})
+        if not isinstance(memory_info, dict):
+            memory_info = {}
+        retention_data = memory_info.get("retention_policy")
+        coordinator = self._build_coordinator(
+            experiment_id, budget_data, retention_data
+        )
         coordinator.experiment_repository = self._experiments
         coordinator.experiment_id = experiment_id
         try:
@@ -314,7 +335,8 @@ class CoreService:
 
     # ------------------------------------------------------------------ apoio
     def _build_coordinator(
-        self, experiment_id: str, budget_data: Any
+        self, experiment_id: str, budget_data: Any,
+        retention_data: Any = None,
     ) -> EvolutionCoordinator:
         # Cada experimento tem checkpoints e diário próprios em runs/<id>/, evitando
         # colisão entre ids como "generation-0001" de experimentos diferentes.
@@ -323,6 +345,7 @@ class CoreService:
             checkpoint_repository=FileGenerationCheckpointRepository(run_root),
             recovery_journal=RunRecoveryJournal(run_root, run_id=experiment_id),
             execution_budget=_budget_from_dict(budget_data),
+            memory_retention_policy=_retention_from_dict(retention_data),
         )
 
     @staticmethod
@@ -393,6 +416,22 @@ def _budget_from_dict(data: Any) -> ExecutionBudget | None:
     if unknown:
         raise ServiceError(f"Campos desconhecidos em budget: {unknown}.")
     return ExecutionBudget(**data)
+
+
+def _retention_from_dict(data: Any) -> MemoryRetentionPolicy | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ServiceError("memory.retention_policy deve ser um objeto.")
+    values = dict(data)
+    deletes_persisted = values.pop("deletes_persisted_records", False)
+    if deletes_persisted is not False:
+        raise ServiceError("A política de retenção não pode apagar registros persistidos.")
+    allowed = frozenset(item.name for item in fields(MemoryRetentionPolicy))
+    unknown = sorted(set(values) - allowed)
+    if unknown:
+        raise ServiceError(f"Campos desconhecidos em memory.retention_policy: {unknown}.")
+    return MemoryRetentionPolicy(**values)
 
 
 def _experiment_id(params: dict[str, Any]) -> str:
