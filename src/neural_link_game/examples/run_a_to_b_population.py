@@ -187,10 +187,12 @@ def main() -> int:
 
             population_steps += 1
             if population_steps % 100 == 0:
+                steps = ", ".join(str(item.world.tick) for item in active)
                 scores = ", ".join(str(item.score_tracker.score) for item in active)
                 print(
                     f"Rodada {population_steps} | vidas criadas: {next_serial} "
-                    f"| pontuações ativas: [{scores}]"
+                    f"| passos das vidas: [{steps}] "
+                    f"| pontuações: [{scores}]"
                 )
     except KeyboardInterrupt:
         stop_reason = "interrupted"
