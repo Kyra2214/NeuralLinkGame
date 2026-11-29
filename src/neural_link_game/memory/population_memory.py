@@ -50,6 +50,20 @@ def _transaction(path: Path) -> Iterator[sqlite3.Connection]:
         connection.close()
 
 
+def _execute_script(connection: sqlite3.Connection, script: str) -> None:
+    """Executa DDL dentro da transação aberta sem o COMMIT implícito de executescript()."""
+    statement = ""
+    for line in script.splitlines():
+        statement += line + "\n"
+        if sqlite3.complete_statement(statement):
+            sql = statement.strip()
+            if sql:
+                connection.execute(sql)
+            statement = ""
+    if statement.strip():
+        raise ValueError("Script SQL incompleto durante a inicialização do schema.")
+
+
 @dataclass(frozen=True, slots=True)
 class InheritedKnowledge:
     """Visão imutável carregada uma única vez no nascimento."""
@@ -80,7 +94,7 @@ class IndividualMemory:
 
     def _initialize(self) -> None:
         with _transaction(self.database_path) as db:
-            db.executescript("""
+            _execute_script(db, """
                 CREATE TABLE IF NOT EXISTS individual_metadata (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
@@ -445,7 +459,7 @@ class ChatMemory:
 
     def _initialize(self) -> None:
         with _transaction(self.database_path) as db:
-            db.executescript("""
+            _execute_script(db, """
                 CREATE TABLE IF NOT EXISTS chat_metadata (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
@@ -568,7 +582,7 @@ class PopulationMemoryManager:
 
     def _initialize_heritage(self) -> None:
         with _transaction(self.heritage_path) as db:
-            db.executescript("""
+            _execute_script(db, """
                 CREATE TABLE IF NOT EXISTS heritage_metadata (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
@@ -692,7 +706,13 @@ class PopulationMemoryManager:
             raise RuntimeError(
                 f"Slot individual existente sem confirmação de limpeza: {slot_id}"
             )
-        memory = IndividualMemory(database_path, slot_id=slot_id)
+        try:
+            memory = IndividualMemory(database_path, slot_id=slot_id)
+        except Exception:
+            if reused_slot:
+                self._free_slots.append(slot_id)
+                self._free_slots.sort()
+            raise
         self._active[individual_id] = memory
         self._slot_by_id[individual_id] = slot_id
         return memory
