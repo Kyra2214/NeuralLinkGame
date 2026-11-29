@@ -92,6 +92,17 @@ class WorldKnowledgeMemory:
                     ON collective_messages(map_id, recipient_id, message_id);
             """)
 
+    def latest_message_id(self, *, map_id: str) -> int:
+        """Retorna o cursor atual para que recém-nascidos não recebam mensagens antigas."""
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        with self._chat_connection() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(MAX(message_id), 0) FROM collective_messages WHERE map_id=?",
+                (map_id,),
+            ).fetchone()
+        return int(row[0])
+
     def clear_messages(self, *, map_id: str) -> int:
         """Descarta mensagens do ciclo já processado; IDs nunca são reiniciados."""
         if not isinstance(map_id, str) or not map_id.strip():
