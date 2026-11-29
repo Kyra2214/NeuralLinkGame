@@ -220,7 +220,9 @@ class IndividualMemory:
             "payload": json.loads(row[2]), "updated_at": row[3],
         } for row in rows)
 
-    def _export_for_consolidation(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def _export_for_consolidation(
+        self, *, individual_id: str, generation: int, episode_id: str
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         with sqlite3.connect(self.database_path) as db:
             db.row_factory = sqlite3.Row
             knowledge = [
@@ -266,7 +268,7 @@ class IndividualMemory:
                     item = dict(row)
                     add_record(
                         f"semantic-context:{item['context_hash']}", "semantic-context",
-                        item, {"individual_id": self.slot_id, **item},
+                        item, {"tick": 0, **item},
                     )
             if "semantic_evidence" in tables:
                 rows = db.execute("SELECT * FROM semantic_evidence").fetchall()
@@ -312,7 +314,9 @@ class IndividualMemory:
                         "partial_count": int(outcome in {"partial", "wounded", "partially_successful"}),
                         "confidence_sum": float(item.get("confidence") or 0.0),
                     })
-                    add_record(key, "semantic-relation", payload, item, outcome or "observed")
+                    add_record(key, "semantic-relation", payload, {
+                        **item, "individual_id": item.get("sender_id", individual_id),
+                    }, outcome or "observed")
         # Keep one canonical row per key while retaining every independent evidence.
         unique_knowledge: dict[str, dict[str, Any]] = {}
         for item in knowledge:
@@ -665,7 +669,9 @@ class PopulationMemoryManager:
             raise ValueError("episode_id deve ser texto não vazio.")
         slot_id = self._slot_by_id[individual_id]
         consolidation_id = _digest(f"{individual_id}:{episode_id}")
-        knowledge, evidence = memory._export_for_consolidation()
+        knowledge, evidence = memory._export_for_consolidation(
+            individual_id=individual_id, generation=generation, episode_id=episode_id
+        )
         now = time.time()
         already_consolidated = False
         with _transaction(self.heritage_path) as db:
