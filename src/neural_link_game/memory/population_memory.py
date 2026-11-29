@@ -233,14 +233,99 @@ class IndividualMemory:
                     "SELECT * FROM local_evidence ORDER BY recorded_at, evidence_hash"
                 ).fetchall()
             ]
-        return knowledge, evidence
+            tables = {
+                row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+
+            def add_record(key: str, kind: str, payload: dict[str, Any],
+                           source: dict[str, Any], outcome: str = "observed") -> None:
+                payload_json = _json(payload)
+                knowledge.append({
+                    "knowledge_key": key, "kind": kind,
+                    "payload_json": payload_json, "updated_at": time.time(),
+                })
+                evidence_data = {"knowledge_key": key, "source": source}
+                evidence_hash = _digest(_json(evidence_data))
+                evidence.append({
+                    "evidence_hash": evidence_hash,
+                    "knowledge_key": key,
+                    "individual_id": str(source.get("individual_id", "unknown")),
+                    "generation": int(source.get("generation", 0)),
+                    "episode_id": str(source.get("episode_id", "unknown")),
+                    "tick": int(source.get("tick", 0)),
+                    "outcome": outcome,
+                    "evidence_json": _json(source),
+                    "recorded_at": float(source.get("recorded_at", time.time())),
+                })
+
+            if "semantic_contexts" in tables:
+                rows = db.execute("SELECT * FROM semantic_contexts").fetchall()
+                for row in rows:
+                    item = dict(row)
+                    add_record(
+                        f"semantic-context:{item['context_hash']}", "semantic-context",
+                        item, {"individual_id": self.slot_id, **item},
+                    )
+            if "semantic_evidence" in tables:
+                rows = db.execute("SELECT * FROM semantic_evidence").fetchall()
+                for row in rows:
+                    item = dict(row)
+                    key = f"semantic-context:{item['context_hash']}"
+                    evidence_data = {"knowledge_key": key, "source": item}
+                    evidence.append({
+                        "evidence_hash": _digest(_json(evidence_data)),
+                        "knowledge_key": key,
+                        "individual_id": str(item["individual_id"]),
+                        "generation": int(item["generation"]),
+                        "episode_id": str(item["episode_id"]),
+                        "tick": int(item["tick"]),
+                        "outcome": "positive" if float(item["reward"]) > 0 else "negative",
+                        "evidence_json": _json(item),
+                        "recorded_at": float(item["recorded_at"]),
+                    })
+            if "learned_skills" in tables:
+                rows = db.execute("SELECT * FROM learned_skills").fetchall()
+                for row in rows:
+                    item = dict(row)
+                    add_record(
+                        f"learned-skill:{item['skill_key']}", "learned-skill",
+                        item, {"individual_id": self.slot_id, **item},
+                        str(item["status"]),
+                    )
+            if "interpreted_semantic_evidence" in tables:
+                rows = db.execute("SELECT * FROM interpreted_semantic_evidence").fetchall()
+                for row in rows:
+                    item = dict(row)
+                    key = "semantic-relation:" + _digest(_json({
+                        "message_type": item["message_type"],
+                        "subject": item["subject"], "relation": item["relation"],
+                        "object": item["object"],
+                    }))
+                    add_record(
+                        key, "semantic-relation",
+                        {k: v for k, v in item.items() if k not in ("evidence_id",)},
+                        item, str(item.get("outcome") or "observed"),
+                    )
+        # Keep one canonical row per key while retaining every independent evidence.
+        unique_knowledge = {item["knowledge_key"]: item for item in knowledge}
+        return list(unique_knowledge.values()), evidence
 
     def clear_after_consolidation(self) -> None:
-        """Limpa somente dados da vida; mantém schema e identidade do slot."""
+        """Limpa dados da vida em todos os módulos; mantém schema e identidade do slot."""
         with _transaction(self.database_path) as db:
-            db.execute("DELETE FROM local_evidence")
-            db.execute("DELETE FROM local_knowledge")
-            db.execute("DELETE FROM inherited_refs")
+            for table in (
+                "local_evidence", "local_knowledge", "inherited_refs",
+                "semantic_evidence", "semantic_contexts", "learned_skills",
+                "interpreted_semantic_evidence",
+            ):
+                exists = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    (table,),
+                ).fetchone()
+                if exists is not None:
+                    db.execute(f"DELETE FROM {table}")
 
 
 class ChatMemory:
