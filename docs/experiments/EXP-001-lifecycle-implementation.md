@@ -200,3 +200,52 @@ O usuário reportou 28 marcos, da rodada 100 até a rodada 2.800, mantendo cinco
 - Pontuações superiores a 1.000 são possíveis porque o score acumula feedback ao longo dos passos; não é um contador de idade nem está limitado a 1.000.
 
 Este registro reproduz os marcos informados pelo usuário. Não foram reportados comandos de teste automatizado nesta execução.
+
+## Continuação da execução observacional: rodadas 2.900 a 5.100
+
+**Data/hora da mensagem:** 2026-11-29 03:13:37Z.  
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Escopo:** continuação dos mesmos registros observacionais da execução A-B. Não foram reportados testes automatizados nem chegada ao ponto B.
+
+| Rodada | Vidas criadas | Passos das cinco vidas | Pontuações das cinco vidas |
+|---:|---:|---|---|
+| 2.900 | 25 | [900, 900, 548, 698, 820] | [1002, 662, 544, 1314, 894] |
+| 3.000 | 27 | [0, 0, 648, 798, 920] | [0, 0, 640, 1308, 836] |
+| 3.100 | 29 | [56, 100, 748, 898, 20] | [72, 250, 540, 1306, 22] |
+| 3.200 | 29 | [156, 200, 848, 998, 120] | [356, 518, 440, 1276, 182] |
+| 3.300 | 32 | [256, 300, 948, 0, 220] | [596, 602, 340, 0, 368] |
+| 3.400 | 33 | [356, 400, 48, 100, 320] | [684, 702, 48, 150, 502] |
+| 3.500 | 33 | [456, 500, 148, 200, 420] | [784, 802, 224, 308, 482] |
+| 3.600 | 33 | [556, 600, 248, 300, 520] | [754, 780, 436, 472, 464] |
+| 3.700 | 33 | [656, 700, 348, 400, 620] | [668, 688, 650, 630, 460] |
+| 3.800 | 33 | [756, 800, 448, 500, 720] | [668, 688, 856, 792, 560] |
+| 3.900 | 33 | [856, 900, 548, 600, 820] | [668, 688, 968, 950, 660] |
+| 4.000 | 34 | [956, 0, 648, 700, 920] | [668, 0, 978, 1110, 760] |
+| 4.100 | 39 | [24, 12, 748, 800, 20] | [-22, 12, 1050, 1268, 0] |
+| 4.200 | 41 | [92, 112, 848, 900, 70] | [184, 228, 1150, 1430, 162] |
+| 4.300 | 42 | [192, 212, 948, 0, 170] | [428, 468, 1188, 0, 412] |
+| 4.400 | 44 | [292, 312, 16, 100, 270] | [668, 708, -14, 104, 662] |
+| 4.500 | 47 | [392, 412, 18, 200, 370] | [914, 948, -6, 276, 906] |
+| 4.600 | 48 | [492, 512, 76, 300, 470] | [998, 1006, 156, 524, 964] |
+| 4.700 | 48 | [592, 612, 176, 400, 570] | [1042, 1040, 380, 658, 1016] |
+| 4.800 | 48 | [692, 712, 276, 500, 670] | [1050, 1068, 598, 722, 1024] |
+| 4.900 | 48 | [792, 812, 376, 600, 770] | [1004, 1068, 816, 774, 968] |
+| 5.000 | 48 | [892, 912, 476, 700, 870] | [1004, 1068, 1034, 674, 912] |
+| 5.100 | 49 | [992, 12, 576, 800, 970] | [1004, 14, 1148, 656, 856] |
+
+### Leitura dos novos marcos
+
+- O contador de vidas criadas passou de 25 na rodada 2.900 para **49 na rodada 5.100**. Os registros continuam mostrando cinco posições ativas.
+- Há novos renascimentos visíveis nos marcos: duas vidas com 0 passos na rodada 3.000; uma com 0 passos na rodada 3.300; uma com 0 passos na rodada 4.000; e uma com 0 passos na rodada 4.300. Os aumentos do contador entre checkpoints também mostram que ocorreram outras substituições entre as amostras.
+- Na rodada 4.100, uma vida aparece com -22 pontos e continua ativa; na rodada 4.400, outra aparece com -14 e também continua ativa. Isso é compatível com o limite de eliminação definido como pontuação **menor ou igual a -30**, e não simplesmente pontuação negativa.
+- Na rodada 5.100, uma vida tem 992 passos e 1004 pontos, enquanto outra tem 970 passos e 856 pontos. O limite de 1.000 passos continua sendo independente da pontuação positiva.
+- Pontuação máxima observada nesta continuação: **1430** na rodada 4.200. Esse valor ultrapassa o máximo que seria possível acumular em 1.000 passos se a pontuação viesse exclusivamente de +1/-1 por passo.
+
+### Inconsistência de pontuação a resolver antes de interpretar desempenho
+
+O experimento foi descrito para a primeira fase com feedback de movimento: +1 quando a distância até B diminui e -1 caso contrário. Entretanto, os valores observados acima de 1.000 indicam que outras recompensas, em particular a recompensa de descoberta espacial (+2), continuam entrando no score do executor.
+
+Portanto, esses scores não podem ser interpretados como resultado exclusivo do feedback de movimento. A memória ainda pode registrar descobertas espaciais, mas a regra da primeira fase precisa separar registro de descoberta de recompensa: **descobrir/registrar uma célula deve permanecer na memória coletiva, sem adicionar +2 à pontuação desta fase**, caso se mantenha a regra de feedback +1/-1 já definida. Essa correção de implementação ainda não foi aplicada nesta atualização.
+
+Nenhuma chegada a B foi informada até a rodada 5.100. Os dados são observacionais e não demonstram, por si só, que os indivíduos aprenderam uma rota ou que o mecanismo de memória está produzindo melhoria causal.
+
