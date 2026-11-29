@@ -11,17 +11,31 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
 
 class SemanticMemory:
     """Agrega resultados observados em contextos sensoriais semelhantes."""
     FEATURE_COUNT = 3
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self, database_path: str | Path, *,
+        inherited_records: Iterable[Any] = (),
+    ) -> None:
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._cache: dict[str, dict[str, float | int]] = {}
+        self._inherited_contexts: dict[str, dict[str, float | int]] = {}
+        for record in inherited_records:
+            kind = record.kind if hasattr(record, "kind") else record.get("kind")
+            payload = record.payload if hasattr(record, "payload") else record.get("payload", {})
+            if kind == "semantic-context" and isinstance(payload, dict):
+                context_hash = payload.get("context_hash")
+                if isinstance(context_hash, str):
+                    self._inherited_contexts[context_hash] = {
+                        key: payload.get(key, 0)
+                        for key in ("evidence_count", "reward_sum", "positive_count", "negative_count")
+                    }
         self._initialize()
 
     @contextmanager
@@ -81,22 +95,23 @@ class SemanticMemory:
             row = connection.execute(
                 "SELECT * FROM semantic_contexts WHERE context_hash = ?", (key,)
             ).fetchone()
-        if row is None:
-            summary: dict[str, float | int] = {
-                "evidence_count": 0, "mean_reward": 0.0,
-                "positive_rate": 0.0, "confidence": 0.0,
-            }
-        else:
-            count = int(row["evidence_count"])
-            mean_reward = float(row["reward_sum"]) / max(1, count)
-            positive_rate = (
-                int(row["positive_count"]) - int(row["negative_count"])
-            ) / max(1, count)
-            confidence = min(1.0, math.log1p(count) / math.log1p(25))
-            summary = {
-                "evidence_count": count, "mean_reward": mean_reward,
-                "positive_rate": positive_rate, "confidence": confidence,
-            }
+        inherited = self._inherited_contexts.get(key, {})
+        count = int(inherited.get("evidence_count", 0))
+        reward_sum = float(inherited.get("reward_sum", 0.0))
+        positive_count = int(inherited.get("positive_count", 0))
+        negative_count = int(inherited.get("negative_count", 0))
+        if row is not None:
+            count += int(row["evidence_count"])
+            reward_sum += float(row["reward_sum"])
+            positive_count += int(row["positive_count"])
+            negative_count += int(row["negative_count"])
+        mean_reward = reward_sum / max(1, count)
+        positive_rate = (positive_count - negative_count) / max(1, count)
+        confidence = min(1.0, math.log1p(count) / math.log1p(25))
+        summary: dict[str, float | int] = {
+            "evidence_count": count, "mean_reward": mean_reward,
+            "positive_rate": positive_rate, "confidence": confidence,
+        }
         self._cache[key] = summary
         return dict(summary)
 
