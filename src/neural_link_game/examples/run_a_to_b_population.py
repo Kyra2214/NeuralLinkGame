@@ -164,14 +164,14 @@ def _make_life(
     # Experiências são preservadas, mas não reproduzidas como comandos: cada cérebro decide.
     episode.memory_decision_policy = None
     episode.episode_memory_repository = episode_memory
-    episode.shared_episodic_memory = True
+    episode.shared_episodic_memory = False
     episode.world_knowledge_memory = world_knowledge
     episode.collective_communication_enabled = True
-    # O histórico episódico continua compartilhado e salvo, sem impor ações antigas.
+    # A memória episódica fica privada por indivíduo; o observatório consulta todas as vidas.
     episode.episodic_replay_policy = None
     episode.recorder.set_metadata("experiment", "EXP-001-a-to-b-five-active")
     episode.recorder.set_metadata("life_serial", serial)
-    episode.recorder.set_metadata("memory_scope", "shared_all_lives")
+    episode.recorder.set_metadata("memory_scope", "private_individual_with_observer_archive")
     episode.completion_handler = (
         lambda current=episode, generation_number=generation: episode_memory.save_episode(
             episode_id=current.episode_id,
@@ -278,7 +278,7 @@ def main() -> int:
     print("Seleção: morte por -30 pode herdar Alfa ou representante do arquivo; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
-    print("Memória episódica compartilhada entre todas as vidas.")
+    print("Memória episódica privada por indivíduo; arquivo completo reservado ao observatório.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
     print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")
     print("Curiosidade: novidade de estados e transições, compartilhada pela população e sem coordenadas.")
@@ -288,7 +288,7 @@ def main() -> int:
     print("Inatividade: 10 passos sem movimento e sem comando = -50.")
     print("Relatórios tabulares e logs individuais são salvos a cada 100 rodadas.")
     print("Destino oculto: sensores não recebem direção, distância ou coordenadas de B.")
-    print("Comunicação coletiva ativa: experiências são compartilhadas como evidência; movimentos não são copiados.")
+    print("Memória coletiva: evidências de resultados são compartilhadas; ações e coordenadas não são transmitidas.")
 
     try:
         while winner is None:
