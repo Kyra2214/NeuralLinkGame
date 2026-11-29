@@ -46,6 +46,7 @@ def test_episode_dies_at_score_floor_after_non_progress_step():
     assert episode.status == "failure"
     assert episode.reason == "score_floor"
     assert episode.score_tracker.score == -30
+    assert episode.score_tracker.events[-1].delta == -1
     assert episode.result().experience["steps"][-1]["done"] is True
 
 
