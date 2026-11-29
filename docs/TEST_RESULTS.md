@@ -143,3 +143,52 @@ Ajustada a expectativa do teste para 1,5 e incluído comentário explicando a in
 - Aguardando nova execução local para confirmar os 10 contratos geométricos e a suíte completa sem falhas.
 
 Não houve execução de CI reportada nesta rodada.
+
+
+## 2026-11-29 - Reexecução aprovada dos contratos geométricos do RaySensor
+
+**Commit validado:** `199da9e1326c046b46dccda305cd96642e8e1ea8` (após sincronização de `main`, incluindo a correção da expectativa em `596932fdfa64d512627e0fb13bf227fabfdee2b5`)  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10, pytest 9.2.0  
+**Executor:** execução local reportada pelo usuário
+
+### Testes direcionados
+
+Comandos:
+
+```bash
+python -m pytest tests/test_ray_sensor_geometry.py -v
+python -m pytest tests/test_sensor_debug.py -v
+```
+
+| Arquivo | Resultado | Duração |
+|---|---:|---:|
+| `tests/test_ray_sensor_geometry.py` | 10 passed, 0 failed | 0,15 s |
+| `tests/test_sensor_debug.py` | 7 passed, 0 failed | 0,17 s |
+
+O contrato `test_circle_origin_inside_returns_exit_intersection` passou após corrigir a expectativa para 1,5, correspondente à interseção positiva de saída do círculo.
+
+### Suíte completa
+
+Comando:
+
+```bash
+python -m pytest -q
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 181 |
+| Testes ignorados | 2 |
+| Falhas | 0 |
+| Subtestes aprovados | 4 |
+| Avisos | 2 |
+| Duração | 10,41 s |
+
+### Avisos observados
+
+1. Depreciação do alias `CallSpec2` importado pelo plugin `anyio`, com remoção prevista no pytest 10.
+2. Entrada ZIP duplicada `knowledge/facts.json` no teste `test_backup_detects_tampered_archive_payload`; aviso esperado no teste de integridade que simula um arquivo adulterado.
+
+### Conclusão
+
+A correção da expectativa geométrica foi confirmada no Termux. Os 10 testes de geometria, os 7 testes de depuração e a suíte completa passaram sem falhas. Os avisos não impediram a execução. Esta é uma execução local reportada pelo usuário, não uma execução de CI.
