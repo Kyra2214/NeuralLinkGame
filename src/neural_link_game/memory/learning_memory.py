@@ -99,6 +99,15 @@ class LearningMemoryRepository:
             return False
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
+            # Uma falha isolada não cria memória permanente. Ela só corrige
+            # uma habilidade que já tinha evidência positiva anterior.
+            if negative and not positive:
+                known = db.execute(
+                    "SELECT 1 FROM learned_skills WHERE skill_key=?",
+                    (key,),
+                ).fetchone()
+                if known is None:
+                    return False
             db.execute("""
                 INSERT OR IGNORE INTO learned_skills(
                     skill_key, context_hash, action_json, first_seen, last_seen
