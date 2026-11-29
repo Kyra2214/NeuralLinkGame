@@ -404,3 +404,18 @@ O usuário forneceu 28 marcos (rodadas 100 a 2.800), com passos individuais e po
 Foram observados valores próximos do limite de eliminação, incluindo -28 na rodada 1.200. Esse indivíduo permaneceu ativo nos marcos seguintes e recuperou pontuação, mostrando que o limite é -30 ou menos, não -28. Um indivíduo que estava com -20 na rodada 1.100 aparece substituído por uma vida com 90 passos e 234 pontos na rodada 1.200, sequência compatível com eliminação por pontuação e renascimento no intervalo, embora o instante exato não possa ser determinado pelos registros espaçados.
 
 A execução confirma observacionalmente o funcionamento de renascimentos e a manutenção de cinco vagas nos marcos apresentados. Não comprova ainda vitória, evolução de pesos neurais, seleção Alfa ou reprodução por linhagem. Não foram informados testes automatizados nesta execução.
+
+## 2026-11-29 - Continuação observacional do A-B até a rodada 5.100
+
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Data/hora da mensagem:** 2026-11-29 03:13:37Z.  
+**Escopo:** continuação dos marcos anteriores, da rodada 2.900 à 5.100. Nenhum comando de teste automatizado foi informado.
+
+O contador de vidas criadas passou de 25 para **49** até a rodada 5.100, mantendo cinco indivíduos ativos nos checkpoints apresentados. Foram observados renascimentos em vários intervalos; por exemplo, duas posições estavam com 0 passos e 0 pontos na rodada 3.000, e houve novas vidas com 0 passos nas rodadas 3.300, 4.000 e 4.300.
+
+As pontuações negativas observadas (-22 na rodada 4.100 e -14 na rodada 4.400) ainda estavam acima do piso -30, compatível com a regra de eliminação em -30 ou menos. A vida com 992 passos e 1004 pontos na rodada 5.100 também ilustra que pontuação positiva não prolonga a vida além do limite independente de 1.000 passos.
+
+**Inconsistência identificada:** foram reportadas pontuações de até 1430, acima do máximo possível em uma vida de 1.000 passos se o score viesse exclusivamente do feedback +1/-1 por passo. Isso indica que a recompensa adicional de descoberta espacial (+2) continua sendo aplicada no executor, embora a primeira fase tenha sido definida com feedback de movimento +1/-1. A memória pode continuar registrando descobertas, mas a recompensa por descoberta precisa ser desativada nesta fase para que o score represente somente o feedback definido. Essa correção ainda não foi aplicada neste registro.
+
+Nenhuma chegada ao ponto B foi informada até a rodada 5.100. Esta é uma observação de execução local, não uma validação automatizada; não há resultado de pytest ou CI a acrescentar nesta entrada. O detalhamento integral dos 23 marcos foi registrado em docs/experiments/EXP-001-lifecycle-implementation.md.
+
