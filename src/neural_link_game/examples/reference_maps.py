@@ -256,3 +256,52 @@ def create_compound_interaction_phase() -> PhaseDocument:
             },
         },
     )
+
+
+def create_single_goal_400_phase() -> PhaseDocument:
+    """Experimento mínimo: um indivíduo parte de A e deve alcançar B."""
+    entities = [
+        PhaseEntity(
+            "start",
+            "start",
+            Transform2D(position=Vector2(0.0, 200.0)),
+            properties={"radius": 0.5, "color": "#4389c5"},
+        ),
+        PhaseEntity(
+            "goal",
+            "goal",
+            Transform2D(position=Vector2(300.0, 200.0)),
+            properties={"radius": 1.0, "color": "#48a878"},
+        ),
+    ]
+    objectives = ObjectiveGraph(
+        objectives=[
+            ObjectiveDefinition(
+                objective_id="reach-point-b",
+                kind=ObjectiveKind.REACH,
+                target_entity_id="goal",
+                description="Saia do ponto A e chegue ao ponto B.",
+            )
+        ]
+    )
+    return PhaseDocument(
+        phase_id="single-individual-a-to-b-400",
+        name="Experimento A até B: indivíduo único",
+        width_cells=400,
+        height_cells=400,
+        cell_width=1.0,
+        cell_height=1.0,
+        layers=[PhaseLayer("default", "Default")],
+        entities=entities,
+        objectives=objectives,
+        metadata={
+            "difficulty": "controlled-baseline",
+            "experiment": "single-individual-a-to-b",
+            "agent_body": {"type": "circle", "max_speed": 60.0},
+            "rule": "Saia do ponto A e chegue ao ponto B.",
+            "initial_position": {"x": 0.0, "y": 200.0},
+            "goal_position": {"x": 300.0, "y": 200.0},
+            "distance_units": 300.0,
+            "nominal_units_per_tick_at_full_action": 1.0,
+        },
+    )
