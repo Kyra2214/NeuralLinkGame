@@ -99,6 +99,7 @@ def _make_life(
         semantic_knowledge = SemanticKnowledgeMemory(
             individual_memory.database_path,
             table_name="interpreted_semantic_evidence",
+            inherited_records=inherited_knowledge,
         )
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     sensor_suite = episode.agent.get_component(SensorSuite)
