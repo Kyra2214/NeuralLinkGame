@@ -8,6 +8,7 @@ import stat
 from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
+from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
 _BACKUP_KIND = "neural_link_game_backup"
@@ -107,7 +108,7 @@ class ProjectBackup:
                 os.fsync(handle.fileno())
             if output.exists():
                 raise FileExistsError(output)
-            os.link(temporary, output)
+            link_or_copy_no_overwrite(temporary, output)
             temporary.unlink(missing_ok=True)
         except Exception:
             if temporary is not None:
@@ -192,7 +193,7 @@ class ProjectBackup:
                     if overwrite:
                         os.replace(staged_path, target)
                     else:
-                        os.link(staged_path, target)
+                        link_or_copy_no_overwrite(staged_path, target)
                         staged_path.unlink(missing_ok=True)
                     restored.append(target)
             except Exception:

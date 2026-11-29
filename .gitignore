@@ -14,3 +14,11 @@ venv/
 htmlcov/
 *.log
 data/local/
+
+# Android (Gradle)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.jks
+android/*.keystore

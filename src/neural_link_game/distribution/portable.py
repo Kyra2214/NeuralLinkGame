@@ -18,6 +18,7 @@ from typing import Any
 import zipfile
 
 from neural_link_game import __version__
+from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
 BUNDLE_MANIFEST = "neural_link_game_bundle.json"
@@ -192,7 +193,7 @@ class PortableBundleManager:
                     archive.writestr(archive_name, data)
             with temporary.open("rb") as handle:
                 os.fsync(handle.fileno())
-            os.link(temporary, target)
+            link_or_copy_no_overwrite(temporary, target)
             temporary.unlink(missing_ok=True)
         except Exception:
             if temporary is not None:
@@ -239,10 +240,10 @@ class PortableBundleManager:
                 for entry in manifest["entries"]:
                     name = entry["path"]
                     data = archive.read(name)
-                    if len(data) != entry["size"]:
-                        raise PortableBundleError(f"Tamanho divergente: {name}")
                     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
                         raise PortableBundleError(f"Checksum SHA-256 divergente: {name}")
+                    if len(data) != entry["size"]:
+                        raise PortableBundleError(f"Tamanho divergente: {name}")
                     staged.append((name, data))
             self._validate_payloads(staged)
             return {
@@ -251,6 +252,8 @@ class PortableBundleManager:
                 "schema_version": manifest["schema_version"],
                 "application_version": manifest.get("application_version"),
                 "entry_count": len(staged),
+                "file_count": len(staged),
+                "issues": [],
                 "total_size": sum(len(data) for _, data in staged),
                 "phase_ids": sorted(
                     Path(name).stem for name, _ in staged if name.startswith("phases/")
@@ -266,7 +269,7 @@ class PortableBundleManager:
                 }),
             }
         except (OSError, zipfile.BadZipFile, PortableBundleError, KeyError, TypeError) as exc:
-            return {"valid": False, "error": str(exc)}
+            return {"valid": False, "error": str(exc), "issues": [str(exc)]}
 
     def import_bundle(
         self,
@@ -320,10 +323,10 @@ class PortableBundleManager:
             for entry in manifest["entries"]:
                 name = entry["path"]
                 data = archive.read(name)
-                if len(data) != entry["size"]:
-                    raise PortableBundleError(f"Tamanho divergente: {name}")
                 if hashlib.sha256(data).hexdigest() != entry["sha256"]:
                     raise PortableBundleError(f"Checksum SHA-256 divergente: {name}")
+                if len(data) != entry["size"]:
+                    raise PortableBundleError(f"Tamanho divergente: {name}")
                 staged.append((name, data))
 
         self._validate_payloads(staged)
@@ -344,7 +347,7 @@ class PortableBundleManager:
                     handle.write(data)
                     handle.flush()
                     os.fsync(handle.fileno())
-                os.link(temporary, destination)
+                link_or_copy_no_overwrite(temporary, destination)
                 temporary.unlink(missing_ok=True)
                 written.append(destination)
         except Exception:
@@ -421,7 +424,7 @@ class PortableBundleManager:
             parts = PurePosixPath(name).parts
             if parts[0] == "phases":
                 try:
-                    from neural_link_game.editor.phase_codec import decode_phase
+                    from neural_link_game.persistence.phase_codec import decode_phase
                     from neural_link_game.domain.phase_validation import PhaseValidator
                     phase = decode_phase(data.decode("utf-8"))
                     phase.validate()
@@ -467,7 +470,7 @@ class PortableBundleManager:
                 if not isinstance(document, dict):
                     raise PortableBundleError(f"Documento de dados não é objeto: {name}")
             elif Path(name).suffix.lower() in _SQLITE_SUFFIXES:
-                if not data.startswith(b"SQLite format 3\\x00"):
+                if not data.startswith(b"SQLite format 3\x00"):
                     raise PortableBundleError(f"Arquivo SQLite inválido: {name}")
 
         expected_experiments = set(experiment_files)

@@ -1,0 +1,442 @@
+"""Fachada estável entre o núcleo Python e interfaces externas (por exemplo, Kotlin).
+
+Contrato (``API_VERSION`` 1):
+
+- Toda chamada é ``handle(method, params)`` e devolve um dicionário JSON-serializável:
+  ``{"ok": true, "result": {...}}`` ou ``{"ok": false, "error": {"type", "message"}}``.
+- ``handle_json`` aceita e devolve texto JSON, para pontes que só trocam strings.
+- Nenhuma exceção atravessa a fronteira; erros de validação e de execução viram ``error``.
+- Experimentos avançam **uma geração por chamada**, de modo que um serviço em primeiro
+  plano possa pausar, ser encerrado pelo sistema e retomar por checkpoint entre gerações.
+- O estado em memória é descartável: tudo o que importa é persistido (experimentos,
+  checkpoints e diário de recuperação).
+
+O módulo não importa Tkinter nem nenhum código de renderização.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import threading
+from dataclasses import dataclass, fields
+from pathlib import Path
+from typing import Any, Callable
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.distribution.portable import PortableBundleManager
+from neural_link_game.domain.phase_validation import PhaseValidator
+from neural_link_game.core.execution_budget import ExecutionBudget
+from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
+from neural_link_game.evolution.population import Population, PopulationFactory
+from neural_link_game.lab.repository import ExperimentRepository
+from neural_link_game.persistence.generation_checkpoint_repository import (
+    FileGenerationCheckpointRepository,
+)
+from neural_link_game.persistence.phase_codec import decode_phase, encode_phase
+from neural_link_game.persistence.phase_gallery import PhaseGallery
+from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.persistence.run_recovery import RunRecoveryJournal
+
+API_VERSION = 1
+
+_BUDGET_FIELDS = frozenset(item.name for item in fields(ExecutionBudget))
+
+
+class ServiceError(Exception):
+    """Erro de uso da API (parâmetro ausente ou inválido, sessão inexistente)."""
+
+
+@dataclass(slots=True)
+class _Session:
+    experiment_id: str
+    phase_id: str
+    base_seed: int
+    population: Population
+    coordinator: EvolutionCoordinator
+    generations_run: int = 0
+    last_cycle: dict[str, Any] | None = None
+
+
+class CoreService:
+    def __init__(self, project_root: str | Path) -> None:
+        self.project_root = Path(project_root).expanduser().resolve()
+        self.project_root.mkdir(parents=True, exist_ok=True)
+        self._phases = FilePhaseRepository(self.project_root)
+        self._experiments = ExperimentRepository(self.project_root)
+        self._sessions: dict[str, _Session] = {}
+        self._lock = threading.RLock()
+        self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+            "api.info": self._api_info,
+            "phases.list": self._phases_list,
+            "phases.gallery": self._phases_gallery,
+            "phases.get": self._phases_get,
+            "phases.validate": self._phases_validate,
+            "phases.save": self._phases_save,
+            "bundles.export": self._bundles_export,
+            "bundles.verify": self._bundles_verify,
+            "bundles.import": self._bundles_import,
+            "experiments.list": self._experiments_list,
+            "experiments.create": self._experiments_create,
+            "experiments.run_generation": self._experiments_run_generation,
+            "experiments.status": self._experiments_status,
+            "experiments.history": self._experiments_history,
+            "experiments.resume": self._experiments_resume,
+            "experiments.finish": self._experiments_finish,
+        }
+
+    # ------------------------------------------------------------------ entrada
+    def handle(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        try:
+            if not isinstance(method, str) or method not in self._methods:
+                raise ServiceError(f"Método desconhecido: {method!r}.")
+            if params is None:
+                params = {}
+            if not isinstance(params, dict):
+                raise ServiceError("params deve ser um objeto.")
+            with self._lock:
+                return {"ok": True, "result": self._methods[method](params)}
+        except Exception as exc:  # fronteira: nada deve vazar como exceção
+            return {"ok": False, "error": {"type": type(exc).__name__, "message": str(exc)}}
+
+    def handle_json(self, request_json: str) -> str:
+        try:
+            request = json.loads(request_json)
+            if not isinstance(request, dict):
+                raise ServiceError("A requisição deve ser um objeto JSON.")
+            response = self.handle(request.get("method"), request.get("params"))
+        except Exception as exc:
+            response = {"ok": False, "error": {"type": type(exc).__name__, "message": str(exc)}}
+        return json.dumps(response, ensure_ascii=False, sort_keys=True)
+
+    # ------------------------------------------------------------------ métodos
+    def _api_info(self, _params: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "api_version": API_VERSION,
+            "platform": sys.platform,
+            "methods": sorted(self._methods),
+            "project_root": str(self.project_root),
+        }
+
+    def _phases_list(self, _params: dict[str, Any]) -> dict[str, Any]:
+        return {"phase_ids": list(self._phases.list_phase_ids())}
+
+    def _phases_gallery(self, params: dict[str, Any]) -> dict[str, Any]:
+        include_invalid = _optional_bool(params, "include_invalid", False)
+        entries = PhaseGallery(self.project_root).list_entries(include_invalid=include_invalid)
+        return {"entries": [
+            {
+                "phase_id": item.phase_id,
+                "name": item.name,
+                "revision": item.revision,
+                "entity_count": item.entity_count,
+                "objective_count": item.objective_count,
+                "valid": item.valid,
+                "error": item.error,
+            }
+            for item in entries
+        ]}
+
+    def _phases_get(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Devolve o documento da fase (JSON versionado, o mesmo formato do disco)."""
+        phase = self._phases.load(_required_str(params, "phase_id"))
+        return {"phase_id": phase.phase_id, "document": encode_phase(phase)}
+
+    def _phases_validate(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Valida um documento enviado (``document``) ou uma fase salva (``phase_id``)."""
+        if "document" in params:
+            phase = decode_phase(_required_str(params, "document"))
+        else:
+            phase = self._phases.load(_required_str(params, "phase_id"))
+        result = PhaseValidator().validate(phase)
+        return {
+            "phase_id": phase.phase_id,
+            "valid": result.is_valid,
+            "issues": [
+                {
+                    "code": issue.code,
+                    "severity": getattr(issue.severity, "value", str(issue.severity)),
+                    "message": issue.message,
+                    "entity_id": issue.entity_id,
+                }
+                for issue in result.issues
+            ],
+        }
+
+    def _phases_save(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Salva um documento de fase válido; recusa sobrescrever sem ``overwrite=true``."""
+        phase = decode_phase(_required_str(params, "document"))
+        overwrite = _optional_bool(params, "overwrite", False)
+        result = PhaseValidator().validate(phase)
+        if not result.is_valid:
+            raise ServiceError(
+                "Fase inválida: " + "; ".join(issue.message for issue in result.errors)
+            )
+        if phase.phase_id in self._phases.list_phase_ids() and not overwrite:
+            raise ServiceError(
+                f"A fase {phase.phase_id!r} já existe; use overwrite=true para substituí-la."
+            )
+        self._phases.save(phase)
+        return {"phase_id": phase.phase_id, "revision": phase.revision, "saved": True}
+
+    def _bundles_export(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Exporta um NLGBundle para ``exports/<nome>.nlgbundle`` dentro do projeto.
+
+        A interface (Kotlin) copia o arquivo para o destino escolhido no seletor do sistema.
+        """
+        destination = self._managed_path("exports", _required_str(params, "file_name"), must_exist=False)
+        phase_ids = _optional_str_tuple(params, "phase_ids")
+        experiment_ids = _optional_str_tuple(params, "experiment_ids")
+        path = PortableBundleManager().export_project(
+            self.project_root,
+            destination,
+            phase_ids=phase_ids,
+            experiment_ids=experiment_ids,
+            include_project_data=_optional_bool(params, "include_project_data", True),
+        )
+        return {"path": str(path), "relative_path": path.relative_to(self.project_root).as_posix(),
+                "size_bytes": path.stat().st_size}
+
+    def _bundles_verify(self, params: dict[str, Any]) -> dict[str, Any]:
+        source = self._managed_path("inbox", _required_str(params, "file_name"), must_exist=True)
+        return PortableBundleManager().verify(source)
+
+    def _bundles_import(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Importa, sem sobrescrever, um pacote colocado antes em ``inbox/``."""
+        source = self._managed_path("inbox", _required_str(params, "file_name"), must_exist=True)
+        written = PortableBundleManager().import_bundle(source, self.project_root)
+        return {"imported": [
+            Path(item).resolve().relative_to(self.project_root).as_posix() for item in written
+        ]}
+
+    def _managed_path(self, folder: str, file_name: str, *, must_exist: bool) -> Path:
+        """Resolve ``<projeto>/<folder>/<file_name>`` sem permitir caminhos fora da pasta."""
+        if (
+            not file_name
+            or file_name != Path(file_name).name
+            or file_name in {".", ".."}
+            or "\\" in file_name
+            or file_name.startswith(".")
+        ):
+            raise ServiceError("file_name deve ser apenas um nome de arquivo, sem caminhos.")
+        directory = self.project_root / folder
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory / file_name
+        if target.is_symlink():
+            raise ServiceError("file_name não pode ser link simbólico.")
+        if must_exist and not target.is_file():
+            raise ServiceError(f"Arquivo não encontrado em {folder}/: {file_name}")
+        return target
+
+    def _experiments_list(self, _params: dict[str, Any]) -> dict[str, Any]:
+        return {"experiments": list(self._experiments.list_experiments())}
+
+    def _experiments_create(self, params: dict[str, Any]) -> dict[str, Any]:
+        experiment_id = _experiment_id(params)
+        if experiment_id in self._sessions:
+            raise ServiceError(f"Experimento {experiment_id!r} já está ativo.")
+        phase_id = _required_str(params, "phase_id")
+        name = _optional_str(params, "name", experiment_id)
+        notes = _optional_str(params, "notes", "")
+        population_size = _optional_int(params, "population_size", 10, minimum=1)
+        seed = _optional_int(params, "seed", 0)
+        max_steps = _optional_int(params, "max_steps_per_episode", 10_000, minimum=1)
+        phase = self._phases.load(phase_id)
+        coordinator = self._build_coordinator(experiment_id, params.get("budget"))
+        population = PopulationFactory().create(
+            phase,
+            population_size=population_size,
+            seed=seed,
+            simulation_config=SimulationConfig(seed=seed, max_steps_per_episode=max_steps),
+        )
+        coordinator.start_experiment(
+            self._experiments, experiment_id, name, population, notes=notes
+        )
+        session = _Session(experiment_id, phase_id, seed, population, coordinator)
+        self._sessions[experiment_id] = session
+        return self._describe(session)
+
+    def _experiments_run_generation(self, params: dict[str, Any]) -> dict[str, Any]:
+        session = self._session(params)
+        cycle = session.coordinator.run_generation(
+            session.population,
+            seed=session.base_seed + session.population.generation,
+        )
+        session.population = cycle.next_population
+        session.generations_run += 1
+        session.last_cycle = _cycle_to_dict(cycle)
+        description = self._describe(session)
+        description["cycle"] = session.last_cycle
+        return description
+
+    def _experiments_status(self, params: dict[str, Any]) -> dict[str, Any]:
+        experiment_id = _experiment_id(params)
+        session = self._sessions.get(experiment_id)
+        if session is not None:
+            return self._describe(session)
+        manifest = self._experiments.read_manifest(experiment_id)
+        return {
+            "experiment_id": experiment_id,
+            "active": False,
+            "status": manifest.get("status", "unknown"),
+            "latest_generation": manifest.get("latest_generation", 0),
+        }
+
+    def _experiments_history(self, params: dict[str, Any]) -> dict[str, Any]:
+        return self._experiments.history(_experiment_id(params))
+
+    def _experiments_resume(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Reativa um experimento persistido a partir do último ponto íntegro."""
+        experiment_id = _experiment_id(params)
+        if experiment_id in self._sessions:
+            raise ServiceError(f"Experimento {experiment_id!r} já está ativo.")
+        phase_id = _required_str(params, "phase_id")
+        seed = _optional_int(params, "seed", 0)
+        phase = self._phases.load(phase_id)
+        self._experiments.read_manifest(experiment_id)  # falha se não existir
+        coordinator = self._build_coordinator(experiment_id, params.get("budget"))
+        coordinator.experiment_repository = self._experiments
+        coordinator.experiment_id = experiment_id
+        try:
+            population = coordinator.restore_interrupted_run(phase)
+        except RuntimeError:
+            population = self._restore_latest_checkpoint(coordinator, phase)
+        session = _Session(experiment_id, phase_id, seed, population, coordinator)
+        self._sessions[experiment_id] = session
+        return self._describe(session)
+
+    def _experiments_finish(self, params: dict[str, Any]) -> dict[str, Any]:
+        session = self._session(params)
+        status = _optional_str(params, "status", "completed")
+        session.coordinator.finish_experiment(status=status)
+        del self._sessions[session.experiment_id]
+        return {"experiment_id": session.experiment_id, "status": status, "active": False}
+
+    # ------------------------------------------------------------------ apoio
+    def _build_coordinator(
+        self, experiment_id: str, budget_data: Any
+    ) -> EvolutionCoordinator:
+        # Cada experimento tem checkpoints e diário próprios em runs/<id>/, evitando
+        # colisão entre ids como "generation-0001" de experimentos diferentes.
+        run_root = self.project_root / "runs" / experiment_id
+        return EvolutionCoordinator(
+            checkpoint_repository=FileGenerationCheckpointRepository(run_root),
+            recovery_journal=RunRecoveryJournal(run_root, run_id=experiment_id),
+            execution_budget=_budget_from_dict(budget_data),
+        )
+
+    @staticmethod
+    def _restore_latest_checkpoint(coordinator: EvolutionCoordinator, phase) -> Population:
+        candidates = [
+            item for item in coordinator.checkpoints.list_checkpoints(
+                phase_id=phase.phase_id, phase_revision=phase.revision
+            )
+            if item.get("valid")
+        ]
+        if not candidates:
+            raise ServiceError("Nenhum checkpoint íntegro disponível para retomar.")
+        latest = max(candidates, key=lambda item: item.get("generation", -1))
+        return coordinator.restore_checkpoint(latest["checkpoint_id"], phase)
+
+    def _session(self, params: dict[str, Any]) -> _Session:
+        experiment_id = _experiment_id(params)
+        session = self._sessions.get(experiment_id)
+        if session is None:
+            raise ServiceError(
+                f"Experimento {experiment_id!r} não está ativo; use experiments.create ou experiments.resume."
+            )
+        return session
+
+    @staticmethod
+    def _describe(session: _Session) -> dict[str, Any]:
+        summary = session.population.summary()
+        return {
+            "experiment_id": session.experiment_id,
+            "phase_id": session.phase_id,
+            "active": True,
+            "generation": session.population.generation,
+            "generations_run": session.generations_run,
+            "population_size": session.population.size,
+            "last_cycle": session.last_cycle,
+            "population": {key: summary[key] for key in (
+                "population_id", "generation", "size", "active", "completed", "failed",
+                "eliminated", "timeout", "dead",
+            )},
+        }
+
+
+def _cycle_to_dict(cycle: EvolutionCycleResult) -> dict[str, Any]:
+    report = cycle.report
+    return {
+        "generation": report.generation,
+        "population_size": report.population_size,
+        "best_score": report.best_score,
+        "worst_score": report.worst_score,
+        "mean_score": report.mean_score,
+        "completion_rate": report.completion_rate,
+        "survival_rate": report.survival_rate,
+        "eliminated_count": report.eliminated_count,
+        "top_member_ids": list(report.top_member_ids),
+        "diversity_mean_distance": report.diversity.mean_distance,
+        "stagnant": bool(cycle.stagnation.is_stagnant),
+        "stop_reason": cycle.execution_summary.get("stop_reason"),
+        "budget_exceeded": bool(cycle.execution_summary.get("budget_exceeded", False)),
+    }
+
+
+def _budget_from_dict(data: Any) -> ExecutionBudget | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ServiceError("budget deve ser um objeto.")
+    unknown = sorted(set(data) - _BUDGET_FIELDS)
+    if unknown:
+        raise ServiceError(f"Campos desconhecidos em budget: {unknown}.")
+    return ExecutionBudget(**data)
+
+
+def _experiment_id(params: dict[str, Any]) -> str:
+    value = _required_str(params, "experiment_id")
+    ExperimentRepository._validate_id(value)  # impede caminhos como "../x" em runs/<id>
+    return value
+
+
+def _required_str(params: dict[str, Any], key: str) -> str:
+    value = params.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ServiceError(f"Parâmetro obrigatório ausente ou inválido: {key!r}.")
+    return value
+
+
+def _optional_str(params: dict[str, Any], key: str, default: str) -> str:
+    value = params.get(key, default)
+    if not isinstance(value, str):
+        raise ServiceError(f"Parâmetro {key!r} deve ser texto.")
+    return value
+
+
+def _optional_int(
+    params: dict[str, Any], key: str, default: int, *, minimum: int | None = None
+) -> int:
+    value = params.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ServiceError(f"Parâmetro {key!r} deve ser inteiro.")
+    if minimum is not None and value < minimum:
+        raise ServiceError(f"Parâmetro {key!r} deve ser >= {minimum}.")
+    return value
+
+
+def _optional_bool(params: dict[str, Any], key: str, default: bool) -> bool:
+    value = params.get(key, default)
+    if not isinstance(value, bool):
+        raise ServiceError(f"Parâmetro {key!r} deve ser booleano.")
+    return value
+
+
+def _optional_str_tuple(params: dict[str, Any], key: str) -> tuple[str, ...] | None:
+    value = params.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
+        raise ServiceError(f"Parâmetro {key!r} deve ser uma lista de textos não vazios.")
+    return tuple(value)

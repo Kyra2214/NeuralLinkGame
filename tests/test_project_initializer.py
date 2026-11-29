@@ -77,7 +77,7 @@ def test_update_planner_is_read_only_and_lists_checkpoint_migrations(tmp_path):
 
 
 def test_update_manager_keeps_original_and_creates_backup(tmp_path):
-    from neural_link_game.distribution.update import ProjectUpdateManager
+    from neural_link_game.distribution.update import ProjectUpdateManager, ProjectUpdatePlanner
 
     root = tmp_path / "project"
     ProjectInitializer().initialize(root)

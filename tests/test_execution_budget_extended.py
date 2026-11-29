@@ -56,5 +56,16 @@ class ExecutionBudgetExtendedTests(unittest.TestCase):
         self.assertEqual(summary["peak_observed_memory_bytes"], 200)
 
 
+    def test_android_platform_reads_proc_statm(self):
+        import sys as _sys
+        from pathlib import Path as _Path
+        from neural_link_game.core.memory_usage import process_resident_memory_bytes
+
+        if not _Path("/proc/self/statm").exists():
+            self.skipTest("/proc indisponível")
+        with patch("neural_link_game.core.memory_usage.sys.platform", "android"):
+            self.assertGreater(process_resident_memory_bytes(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

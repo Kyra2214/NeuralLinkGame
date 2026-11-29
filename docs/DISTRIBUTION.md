@@ -62,13 +62,13 @@ O projeto já inclui `scripts/create_release_manifest.py`, que não compila o c�
 ```bash
 python -m venv .venv-release
 # Ative .venv-release no sistema operacional utilizado para o release.
-python -m pip install --upgrade pip build wheel "setuptools>=68"
+python -m pip install --upgrade pip build "setuptools>=68"
 python -m build --no-isolation
-python scripts/create_sbom.py --include-installed --include-platform
+python scripts/create_sbom.py --include-installed
 python scripts/create_release_manifest.py
 ```
 
-O ambiente deve ser novo e isolado, contendo somente as ferramentas necessárias ao build. O uso de `--no-isolation` faz o build utilizar exatamente esse ambiente, que é então inventariado pelo SBOM. O gerador SPDX 2.3 inclui dependências declaradas, componentes opcionais conhecidos e as distribuições Python instaladas no venv, com versões e referências PURL quando disponíveis. Com `--include-platform`, acrescenta o SO/arquitetura, versões detectáveis de Python/SQLite/Tcl/Tk e bibliotecas nativas localizadas; componentes sem identidade ou licença confirmadas permanecem como `NOASSERTION`. Esse inventário é uma fotografia detectável do ambiente, não uma lista completa de pacotes do sistema nem prova de que toda biblioteca localizada é carregada pelo aplicativo. O script de release lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para wheels, sdists e o SBOM existente. Antes de escrever o manifesto, valida SPDX-2.3, presença do pacote de sistema operacional e ao menos uma distribuição instalada do ambiente Python; SBOM apenas declarativo é recusado para release. Não execute esse fluxo antes das duas auditorias e da validação final.
+O ambiente deve ser novo e isolado, contendo somente as ferramentas necessárias ao build. O uso de `--no-isolation` faz o build utilizar exatamente esse ambiente, que é então inventariado pelo SBOM. O gerador SPDX 2.3 inclui dependências declaradas, componentes opcionais conhecidos e as distribuições Python instaladas no venv, com versões e referências PURL quando disponíveis. Componentes Tcl/Tk e bibliotecas nativas do sistema operacional continuam exigindo inventário específico por plataforma. O script de release lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para wheels, sdists e o SBOM existente. Não execute esse fluxo antes das duas auditorias e da validação final.
 
 - Não publicar como estável até concluir as duas auditorias e a validação final do roadmap.
 - Cada release deve registrar versão, commit, requisitos, dependências e limitações conhecidas.
@@ -79,8 +79,3 @@ O ambiente deve ser novo e isolado, contendo somente as ferramentas necessárias
 ## Licença
 
 O código original do NeuralLinkGame é distribuído sob a licença MIT, conforme o arquivo [LICENSE](../LICENSE). As dependências mantêm suas próprias licenças e avisos. A licença do projeto não substitui os termos de Tcl/Tk, Python ou ferramentas de build instaladas no sistema.
-
-
-## Workflow de release manual
-
-O workflow `.github/workflows/release.yml` é disparado somente por `workflow_dispatch`. Informe uma tag Git existente; o job cria wheel/sdist, SBOM SPDX-2.3 com inventário Python/plataforma e manifesto/checksums. Por padrão, apenas envia os artefatos como workflow artifact. A publicação no GitHub Releases exige marcar explicitamente `publish_release=true`. O workflow não executa testes nem benchmarks; a validação final deve ocorrer antes da criação/seleção da tag.

@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from neural_link_game.core.errors import PersistenceError
 from neural_link_game.domain.phase_validation import PhaseValidator
-from neural_link_game.editor.phase_codec import decode_phase
+from neural_link_game.persistence.phase_codec import decode_phase
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +42,7 @@ class PhaseGallery:
                     len(phase.entities), len(phase.objectives.objectives),
                     validation.is_valid, "; ".join(errors) if errors else None,
                 )
-            except (OSError, UnicodeDecodeError, ValueError, KeyError) as exc:
+            except (OSError, UnicodeDecodeError, ValueError, KeyError, PersistenceError) as exc:
                 entry = PhaseGalleryEntry(
                     None, path.stem, path, None, 0, 0, False, str(exc),
                 )

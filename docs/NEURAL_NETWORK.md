@@ -29,4 +29,4 @@ A rede inicial não tem estado recorrente. Memória temporal será avaliada depo
 
 - Não existe aprendizado online ou backpropagation nesta primeira arquitetura.
 - Não existe memória recorrente.
-- A rede ainda não foi submetida a experimentos numéricos ou comparações independentes; essas validações ficam reservadas ao final do roadmap.
+- Os experimentos numéricos e a comparação com referência independente estão escritos em `tests/test_neural_reference_calculations.py`, mas ainda não foram executados; a execução fica reservada à validação final.

@@ -65,7 +65,10 @@ class PopulationViewer:
         self.root.geometry(f"{columns * panel_width}x{rows * (panel_height + 30) + 70}")
         toolbar = tk.Label(
             self.root,
-            text="SPACE: pausar/continuar | →: passo único (pausado) | R: reiniciar",
+            text=(
+                "SPACE: pausar/continuar | →: passo único (pausado) | R: reiniciar | "
+                "S: sensores do indivíduo selecionado"
+            ),
             anchor="w",
             background=COLORS["panel"],
             foreground=COLORS["text"],
@@ -125,6 +128,9 @@ class PopulationViewer:
         self.root.bind("<Right>", self._step_once)
         self.root.bind("<r>", self._reset)
         self.root.bind("<R>", self._reset)
+        self.sensors_visible = False
+        self.root.bind("<s>", self._toggle_sensors)
+        self.root.bind("<S>", self._toggle_sensors)
         self.root.protocol("WM_DELETE_WINDOW", self._close)
 
     def run(self) -> None:
@@ -161,6 +167,11 @@ class PopulationViewer:
         self.runner.close()
         self.root.destroy()
 
+    def _toggle_sensors(self, _event=None) -> None:
+        """Mostra os sensores somente do indivíduo selecionado."""
+        self.sensors_visible = not self.sensors_visible
+        self._render_all()
+
     def _toggle_pause(self, _event=None) -> None:
         self.paused = not self.paused
         self._accumulator = 0.0
@@ -181,6 +192,9 @@ class PopulationViewer:
             panel.configure(
                 relief="solid" if member.member_id == self.selected_member_id else "groove",
                 borderwidth=3 if member.member_id == self.selected_member_id else 1,
+            )
+            renderer.show_sensors = (
+                self.sensors_visible and member.member_id == self.selected_member_id
             )
             renderer.render(member.episode.world)
             metrics = member.episode.score_tracker.metrics

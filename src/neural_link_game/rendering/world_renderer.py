@@ -10,6 +10,10 @@ from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.engine.world import World
 from neural_link_game.rendering.camera import Camera2D
 from neural_link_game.rendering.grid import Grid2D
+from neural_link_game.rendering.sensor_debug import (
+    SensorDebugPainter,
+    sensor_debug_frames_for_world,
+)
 
 
 class TkWorldRenderer:
@@ -24,6 +28,13 @@ class TkWorldRenderer:
         self.canvas = canvas
         self.camera = camera
         self.grid = grid or Grid2D()
+        self.show_sensors = False
+        self.sensor_painter = SensorDebugPainter()
+
+    def toggle_sensors(self) -> bool:
+        """Alterna a depuração de sensores e retorna o novo estado."""
+        self.show_sensors = not self.show_sensors
+        return self.show_sensors
 
     def render(self, world: World) -> None:
         self.canvas.delete("all")
@@ -100,6 +111,9 @@ class TkWorldRenderer:
                 anchor="sw",
                 fill="#f2f2f2",
             )
+        if self.show_sensors:
+            for frame in sensor_debug_frames_for_world(world):
+                self.sensor_painter.paint(self.canvas, self.camera, frame)
 
     def _draw_grid(self, width: int, height: int) -> None:
         top_left = self.camera.screen_to_world(Vector2(0, 0))

@@ -240,7 +240,8 @@ class ObjectiveSystem:
             return True if activated else None
         if kind == ObjectiveKind.SURVIVE:
             self.elapsed[objective.objective_id] += delta_seconds
-            return self.elapsed[objective.objective_id] >= objective.duration_seconds
+            # None = ainda em andamento; False significaria falha e encerraria o objetivo de imediato.
+            return True if self.elapsed[objective.objective_id] >= objective.duration_seconds else None
         if kind == ObjectiveKind.ELIMINATE:
             target = self._get_entity(world, objective.target_entity_id)
             if target is None:
@@ -264,7 +265,7 @@ class ObjectiveSystem:
                 ):
                     return False
             self.elapsed[objective.objective_id] += delta_seconds
-            return self.elapsed[objective.objective_id] >= objective.duration_seconds
+            return True if self.elapsed[objective.objective_id] >= objective.duration_seconds else None
         if kind == ObjectiveKind.TRANSPORT:
             item = self._get_entity(world, objective.target_entity_id)
             destination = self._get_entity(world, objective.destination_entity_id)

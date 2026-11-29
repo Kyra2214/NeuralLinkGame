@@ -8,8 +8,11 @@ import sys
 
 
 def process_resident_memory_bytes() -> int | None:
-    """Retorna RSS atual (ou pico documentado em macOS); None se indisponível."""
-    if sys.platform.startswith("linux"):
+    """Retorna RSS atual (ou pico documentado em macOS); None se indisponível.
+
+    Python 3.13+ reporta ``sys.platform == "android"``; o kernel é Linux e /proc existe.
+    """
+    if sys.platform.startswith("linux") or sys.platform == "android":
         try:
             resident_pages = int(Path("/proc/self/statm").read_text(encoding="ascii").split()[1])
             return resident_pages * int(os.sysconf("SC_PAGE_SIZE"))

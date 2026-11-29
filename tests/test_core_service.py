@@ -1,0 +1,180 @@
+"""Testes da fachada de serviço (Fase 24). Reservados à validação final."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from neural_link_game.examples.reference_maps import create_simple_route_phase
+from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.service import API_VERSION, CoreService
+
+
+class CoreServiceTests(unittest.TestCase):
+    def setUp(self):
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        self.root = Path(self._directory.name)
+        self.phase = create_simple_route_phase()
+        FilePhaseRepository(self.root).save(self.phase)
+        self.service = CoreService(self.root)
+
+    def test_api_info_and_phase_listing(self):
+        info = self.service.handle("api.info")
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["result"]["api_version"], API_VERSION)
+        self.assertIn("experiments.run_generation", info["result"]["methods"])
+        listing = self.service.handle("phases.list")
+        self.assertIn(self.phase.phase_id, listing["result"]["phase_ids"])
+
+    def test_errors_never_escape_as_exceptions(self):
+        self.assertFalse(self.service.handle("nao.existe")["ok"])
+        self.assertFalse(self.service.handle("experiments.create", {})["ok"])
+        self.assertFalse(self.service.handle("experiments.create", [])["ok"])
+        bad = self.service.handle("experiments.status", {"experiment_id": "../fora"})
+        self.assertFalse(bad["ok"])
+        self.assertEqual(bad["error"]["type"], "ValueError")
+
+    def test_json_bridge_round_trip(self):
+        reply = json.loads(self.service.handle_json(json.dumps({"method": "api.info"})))
+        self.assertTrue(reply["ok"])
+        invalid = json.loads(self.service.handle_json("{ não é json"))
+        self.assertFalse(invalid["ok"])
+        wrong_shape = json.loads(self.service.handle_json("[1, 2]"))
+        self.assertFalse(wrong_shape["ok"])
+
+    def test_unknown_budget_field_is_rejected(self):
+        reply = self.service.handle("experiments.create", {
+            "experiment_id": "exp-budget",
+            "phase_id": self.phase.phase_id,
+            "budget": {"campo_inexistente": 1},
+        })
+        self.assertFalse(reply["ok"])
+        self.assertIn("campo_inexistente", reply["error"]["message"])
+
+    def test_create_run_one_generation_and_finish(self):
+        created = self.service.handle("experiments.create", {
+            "experiment_id": "exp-1",
+            "phase_id": self.phase.phase_id,
+            "population_size": 4,
+            "seed": 3,
+            "max_steps_per_episode": 30,
+        })
+        self.assertTrue(created["ok"], created)
+        self.assertEqual(created["result"]["generation"], 0)
+        duplicate = self.service.handle("experiments.create", {
+            "experiment_id": "exp-1", "phase_id": self.phase.phase_id,
+        })
+        self.assertFalse(duplicate["ok"])
+
+        ran = self.service.handle("experiments.run_generation", {"experiment_id": "exp-1"})
+        self.assertTrue(ran["ok"], ran)
+        self.assertEqual(ran["result"]["generation"], 1)
+        self.assertEqual(ran["result"]["generations_run"], 1)
+        cycle = ran["result"]["cycle"]
+        self.assertEqual(cycle["population_size"], 4)
+        json.dumps(ran)  # tudo precisa ser serializável
+
+        history = self.service.handle("experiments.history", {"experiment_id": "exp-1"})
+        self.assertTrue(history["ok"], history)
+        self.assertEqual(len(history["result"]["generations"]), 1)
+
+        finished = self.service.handle("experiments.finish", {"experiment_id": "exp-1"})
+        self.assertTrue(finished["ok"], finished)
+        status = self.service.handle("experiments.status", {"experiment_id": "exp-1"})
+        self.assertFalse(status["result"]["active"])
+        self.assertEqual(status["result"]["status"], "completed")
+
+    def test_resume_from_new_service_instance(self):
+        self.service.handle("experiments.create", {
+            "experiment_id": "exp-resume", "phase_id": self.phase.phase_id,
+            "population_size": 4, "seed": 5, "max_steps_per_episode": 30,
+        })
+        self.service.handle("experiments.run_generation", {"experiment_id": "exp-resume"})
+
+        restarted = CoreService(self.root)  # simula o app encerrado pelo sistema
+        resumed = restarted.handle("experiments.resume", {
+            "experiment_id": "exp-resume", "phase_id": self.phase.phase_id, "seed": 5,
+        })
+        self.assertTrue(resumed["ok"], resumed)
+        self.assertEqual(resumed["result"]["generation"], 1)
+        again = restarted.handle("experiments.run_generation", {"experiment_id": "exp-resume"})
+        self.assertTrue(again["ok"], again)
+        self.assertEqual(again["result"]["generation"], 2)
+
+    def test_run_generation_requires_active_session(self):
+        reply = self.service.handle("experiments.run_generation", {"experiment_id": "nenhum"})
+        self.assertFalse(reply["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class CoreServicePhasesAndBundlesTests(unittest.TestCase):
+    def setUp(self):
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        self.root = Path(self._directory.name)
+        self.phase = create_simple_route_phase()
+        FilePhaseRepository(self.root).save(self.phase)
+        self.service = CoreService(self.root)
+
+    def test_gallery_get_and_validate(self):
+        gallery = self.service.handle("phases.gallery")
+        self.assertTrue(gallery["ok"])
+        self.assertEqual([e["phase_id"] for e in gallery["result"]["entries"]], [self.phase.phase_id])
+        document = self.service.handle("phases.get", {"phase_id": self.phase.phase_id})["result"]["document"]
+        self.assertIsInstance(json.loads(document), dict)
+        validation = self.service.handle("phases.validate", {"document": document})
+        self.assertTrue(validation["ok"])
+        self.assertTrue(validation["result"]["valid"])
+
+    def test_save_refuses_overwrite_unless_requested(self):
+        document = self.service.handle("phases.get", {"phase_id": self.phase.phase_id})["result"]["document"]
+        refused = self.service.handle("phases.save", {"document": document})
+        self.assertFalse(refused["ok"])
+        accepted = self.service.handle("phases.save", {"document": document, "overwrite": True})
+        self.assertTrue(accepted["ok"])
+        self.assertTrue(accepted["result"]["saved"])
+
+    def test_save_rejects_malformed_document(self):
+        self.assertFalse(self.service.handle("phases.save", {"document": "{}"})["ok"])
+
+    def test_bundle_export_verify_import_round_trip(self):
+        exported = self.service.handle("bundles.export", {"file_name": "pacote.nlgbundle"})
+        self.assertTrue(exported["ok"], exported)
+        self.assertEqual(exported["result"]["relative_path"], "exports/pacote.nlgbundle")
+        other_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(other_directory.cleanup)
+        other_root = Path(other_directory.name)
+        inbox = other_root / "inbox"
+        inbox.mkdir()
+        (inbox / "pacote.nlgbundle").write_bytes(Path(exported["result"]["path"]).read_bytes())
+        other = CoreService(other_root)
+        verified = other.handle("bundles.verify", {"file_name": "pacote.nlgbundle"})
+        self.assertTrue(verified["ok"])
+        self.assertTrue(verified["result"]["valid"])
+        imported = other.handle("bundles.import", {"file_name": "pacote.nlgbundle"})
+        self.assertTrue(imported["ok"], imported)
+        self.assertIn(self.phase.phase_id, other.handle("phases.list")["result"]["phase_ids"])
+
+    def test_bundle_paths_cannot_escape_managed_folders(self):
+        for name in ("../x.nlgbundle", "a/b.nlgbundle", ".oculto", ".."):
+            self.assertFalse(self.service.handle("bundles.export", {"file_name": name})["ok"], name)
+            self.assertFalse(self.service.handle("bundles.import", {"file_name": name})["ok"], name)
+
+    def test_export_does_not_overwrite_existing_bundle(self):
+        self.assertTrue(self.service.handle("bundles.export", {"file_name": "a.nlgbundle"})["ok"])
+        self.assertFalse(self.service.handle("bundles.export", {"file_name": "a.nlgbundle"})["ok"])
+
+
+class AndroidEntryTests(unittest.TestCase):
+    def test_entry_reuses_one_service_per_root_and_returns_json(self):
+        from neural_link_game.service import android_entry
+
+        with tempfile.TemporaryDirectory() as directory:
+            request = json.dumps({"method": "api.info", "params": {}})
+            first = json.loads(android_entry.handle_json(directory, request))
+            self.assertTrue(first["ok"])
+            self.assertEqual(first["result"]["api_version"], API_VERSION)
+            self.assertIs(android_entry._service(directory), android_entry._service(directory))

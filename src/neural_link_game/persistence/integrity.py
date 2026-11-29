@@ -119,7 +119,7 @@ class JsonIntegrityScanner:
     @staticmethod
     def _validate_phase(content: str) -> None:
         from neural_link_game.domain.phase_validation import PhaseValidator
-        from neural_link_game.editor.phase_codec import decode_phase
+        from neural_link_game.persistence.phase_codec import decode_phase
         phase = decode_phase(content)
         result = PhaseValidator().validate(phase)
         if not result.is_valid:

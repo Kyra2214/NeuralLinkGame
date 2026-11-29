@@ -382,7 +382,7 @@ class TkPhaseEditor:
     def _test_phase(self) -> None:
         try:
             from neural_link_game.domain.individual import ModularIndividual
-            from neural_link_game.engine.application import WorldApplication
+            from neural_link_game.rendering.application import WorldApplication
             from neural_link_game.engine.objectives import ObjectiveSystem
             from neural_link_game.engine.phase_loader import PhaseLoader
             from neural_link_game.engine.physics import PhysicsSystem, WorldBounds

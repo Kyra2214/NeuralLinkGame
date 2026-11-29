@@ -2,9 +2,7 @@
 
 import unittest
 
-from neural_link_game.memory.decision import (
-    EpisodicReplayPolicy, MemoryReplayPolicy, MemoryRetentionPolicy,
-)
+from neural_link_game.memory.decision import MemoryRetentionPolicy
 
 
 class MemoryRetentionPolicyTests(unittest.TestCase):
@@ -96,59 +94,3 @@ class MemoryRetentionPolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-    def test_collective_exact_duplicate_consolidation_preserves_sources(self):
-        records = (
-            {
-                "record_id": "record-a", "phase_id": "p", "phase_revision": "1",
-                "context_id": "c", "status": "validated", "confidence": 0.9,
-                "last_seen_at": 10.0, "observation_count": 2,
-                "payload": {"state": [0.1, 0.2], "action": [0.3]},
-            },
-            {
-                "record_id": "record-b", "phase_id": "p", "phase_revision": "1",
-                "context_id": "c", "status": "validated", "confidence": 0.8,
-                "last_seen_at": 11.0, "observation_count": 3,
-                "payload": {"state": [0.1, 0.2], "action": [0.3]},
-            },
-        )
-        policy = MemoryRetentionPolicy(consolidate_exact_duplicates=True)
-
-        consolidated = policy.filter_collective(records, current_generation=5)
-
-        self.assertEqual(len(consolidated), 1)
-        self.assertEqual(consolidated[0]["support_count"], 2)
-        self.assertEqual(consolidated[0]["observation_count"], 5)
-        self.assertEqual(consolidated[0]["source_record_ids"], ["record-a", "record-b"])
-        self.assertEqual(len(records), 2)
-        decision = MemoryReplayPolicy(maximum_state_distance=0.0).select_action(
-            (0.1, 0.2), (0.3,), consolidated
-        )
-        self.assertEqual(decision.source_record_ids, ("record-a", "record-b"))
-
-    def test_episodic_exact_duplicate_consolidation_preserves_source_ids(self):
-        experience = {"steps": [{"context_id": "c", "observation": [0.1], "action": [0.2]}]}
-        episodes = (
-            {
-                "episode_id": "episode-a", "phase_id": "p", "generation": 4,
-                "outcome": "success", "recorded_at": 10.0, "experience": experience,
-            },
-            {
-                "episode_id": "episode-b", "phase_id": "p", "generation": 5,
-                "outcome": "success", "recorded_at": 11.0, "experience": experience,
-            },
-        )
-        policy = MemoryRetentionPolicy(consolidate_exact_duplicates=True)
-
-        consolidated = policy.filter_episodes(episodes, current_generation=5)
-
-        self.assertEqual(len(consolidated), 1)
-        self.assertEqual(consolidated[0]["support_count"], 2)
-        self.assertEqual(consolidated[0]["source_episode_ids"], ["episode-a", "episode-b"])
-        self.assertEqual(consolidated[0]["generation"], 5)
-        self.assertEqual(len(episodes), 2)
-        decision = EpisodicReplayPolicy(maximum_state_distance=0.0).select_action(
-            (0.1,), (0.2,), consolidated, context_id="c"
-        )
-        self.assertEqual(decision.source_record_ids, ("episode-a", "episode-b"))

@@ -49,12 +49,16 @@ Antes de gerar instaladores por plataforma, registrar versões exatas do Python,
 
 ## SBOM declarado
 
-O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos. Com `--include-installed`, também registra as distribuições Python instaladas no ambiente atual, com versão, referência PURL e licença declarada quando disponível. Com `--include-platform`, registra o sistema operacional, arquitetura, versões detectáveis de Python/SQLite/Tcl/Tk e bibliotecas nativas localizadas pelo runtime; componentes cuja identidade/licença não pode ser confirmada permanecem como `NOASSERTION`:
+O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos. Com `--include-installed`, também registra as distribuições Python instaladas no ambiente atual, com versão, referência PURL e licença declarada quando disponível:
 
 ```bash
 python scripts/create_sbom.py
 # somente dentro do venv isolado de release:
-python scripts/create_sbom.py --include-installed --include-platform
+python scripts/create_sbom.py --include-installed
 ```
 
-A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto (MIT), Python (PSF-2.0), Tcl/Tk opcional (TCL), SQLite (blessing) e o backend setuptools (MIT). O modo `--include-installed` deve ser usado somente dentro de um ambiente virtual limpo e dedicado à release, construindo com `python -m build --no-isolation` nesse mesmo ambiente. Ele inventaria todas as distribuições Python presentes nesse ambiente, sem afirmar que cada uma é dependência direta do aplicativo. O inventário de plataforma é uma fotografia detectável do ambiente de build, não uma lista completa de pacotes do SO nem uma prova de que cada biblioteca localizada é efetivamente carregada pelo aplicativo. Licenças e versões nativas não reconhecidas devem ser confirmadas manualmente na distribuição usada.
+A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto (MIT), Python (PSF-2.0), Tcl/Tk opcional (TCL), SQLite (blessing) e o backend setuptools (MIT). O modo `--include-installed` deve ser usado somente dentro de um ambiente virtual limpo e dedicado à release, construindo com `python -m build --no-isolation` nesse mesmo ambiente. Ele inventaria todas as distribuições Python presentes nesse ambiente, sem afirmar que cada uma é dependência direta do aplicativo. O gerador continua sem descobrir componentes do sistema operacional, Tcl/Tk ou bibliotecas nativas instaladas fora do Python; esses itens precisam ser registrados por plataforma.
+
+## Bibliotecas nativas
+
+O inventário por plataforma é gerado por `scripts/inventory_native_libraries.py` e pode ser incorporado ao SBOM com `--native-inventory`. Detalhes, componentes esperados e pendências em `docs/NATIVE_LIBRARIES.md`.

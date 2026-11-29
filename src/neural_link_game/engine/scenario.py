@@ -296,6 +296,74 @@ class ActivateEntityAction:
             )
 
 
+def _acting_agent(world: World):
+    """Indivíduo ativo que executa a interação (o mesmo critério de ``$agent``)."""
+    return next(
+        (item for item in world.entities if item.enabled and item.entity_type == "individual"),
+        None,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PickupEntityAction:
+    """O indivíduo pega a entidade dona da regra (exige ``Carryable`` e proximidade)."""
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        agent = _acting_agent(world)
+        if agent is not None:
+            CarrySystem().pickup(world, agent.entity_id, entity.entity_id)
+
+
+@dataclass(frozen=True, slots=True)
+class DropCarriedAction:
+    """O indivíduo solta o objeto que carrega, se houver."""
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        agent = _acting_agent(world)
+        if agent is not None:
+            CarrySystem().drop(world, agent.entity_id)
+
+
+@dataclass(frozen=True, slots=True)
+class PushEntityAction:
+    """O indivíduo empurra a entidade-alvo (exige ``Pushable``, ``PhysicsBody`` e proximidade)."""
+
+    target_entity_id: str
+    impulse: float = 1.0
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        agent = _acting_agent(world)
+        if agent is not None:
+            CarrySystem().push(world, agent.entity_id, self.target_entity_id, impulse=self.impulse)
+
+
+@dataclass(frozen=True, slots=True)
+class NeutralizeEntityAction:
+    """Desativa a entidade-alvo, marca-a como derrotada e registra o evento."""
+
+    target_entity_id: str
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        try:
+            target = world.get_entity(self.target_entity_id)
+        except KeyError:
+            return
+        if not target.enabled:
+            return
+        state = target.components.try_get(ScenarioStateComponent)
+        if state is not None:
+            state.state = ScenarioState.DEFEATED
+        target.enabled = False
+        actor = _acting_agent(world)
+        world.emit_event(
+            "entity.defeated",
+            {
+                "entity_id": target.entity_id,
+                "actor_entity_id": actor.entity_id if actor is not None else entity.entity_id,
+            },
+        )
+
+
 class ScenarioSystem:
     def update(self, world: World, delta_seconds: float) -> None:
         self._apply_event_transitions(world)
