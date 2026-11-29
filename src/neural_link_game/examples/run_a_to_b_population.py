@@ -341,7 +341,7 @@ def main() -> int:
                     for individual in individuals:
                         stream.write(json.dumps({
                             "population_round": population_steps,
-                            **{key: individual[key] for key in ("individual_id", "position", "score", "life_steps", "status", "last_green_tick", "exploration_pressure")}
+                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "position", "score", "life_steps", "status", "last_green_tick", "exploration_pressure")}
                         }, ensure_ascii=False) + "\n")
                 positions = ", ".join(
                     f"{item['individual_id']}@({item['position']['x']:.1f},{item['position']['y']:.1f})"
