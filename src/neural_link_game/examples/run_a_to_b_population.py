@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from math import hypot
+from math import hypot, floor
 from pathlib import Path
 from typing import Any
 
@@ -137,6 +137,14 @@ def main() -> int:
 
     population_steps = 0
     winner: EpisodeRunner | None = None
+    map_dir = args.output.parent / "maps"
+    map_dir.mkdir(parents=True, exist_ok=True)
+    timeline_path = map_dir / "timeline.jsonl"
+    log_path = args.output.parent / "individual-logs.jsonl"
+    visited_cells: set[tuple[int, int]] = set()
+    green_cells: set[tuple[int, int]] = set()
+    individual_passages: dict[str, set[tuple[int, int]]] = {}
+    event_cursors: dict[str, int] = {}
     stop_reason = "victory"
     print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
     print("Regra única: sair de A e chegar a B.")
@@ -146,6 +154,10 @@ def main() -> int:
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
+    print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
+    print("Inatividade: 10 passos sem movimento e sem comando = -50.")
+    print("Mapa: A/B azuis apenas no mapa do observador; descobertas verdes; passagens vermelhas.")
+    print("Logs individuais e mapas são salvos a cada 100 rodadas.")
     print("Comunicação coletiva ativa: experiências de cada passo são compartilhadas e consultadas nas decisões.")
 
     try:
@@ -163,6 +175,19 @@ def main() -> int:
                 observation = episode.observe()
                 action = episode.decide(observation)
                 episode.step(action)
+                position = episode.agent.transform.position
+                current_cell = (floor(position.x), floor(position.y))
+                visited_cells.add(current_cell)
+                individual_passages.setdefault(episode.agent_id, set()).add(current_cell)
+                cursor = event_cursors.get(episode.agent_id, 0)
+                new_events = episode.score_tracker.events[cursor:]
+                event_cursors[episode.agent_id] = len(episode.score_tracker.events)
+                for score_event in new_events:
+                    if score_event.kind == "discovery.new":
+                        consequence = score_event.details.get("metadata", {}).get("consequence", {})
+                        cell = consequence.get("cell", {})
+                        if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
+                            green_cells.add((cell["x"], cell["y"]))
 
                 if episode.status == "success":
                     winner = episode
@@ -199,10 +224,55 @@ def main() -> int:
             if population_steps % 100 == 0:
                 steps = ", ".join(str(item.world.tick) for item in active)
                 scores = ", ".join(str(item.score_tracker.score) for item in active)
+                individuals = [{
+                    "individual_id": item.agent_id,
+                    "position": {"x": item.agent.transform.position.x, "y": item.agent.transform.position.y},
+                    "cell": {"x": floor(item.agent.transform.position.x), "y": floor(item.agent.transform.position.y)},
+                    "score": item.score_tracker.score,
+                    "life_steps": item.world.tick,
+                    "status": item.status,
+                    "last_green_tick": item.exploration_pressure.last_green_tick,
+                    "exploration_pressure": item.exploration_pressure.to_dict(),
+                    "passed_cells": sorted([list(cell) for cell in individual_passages.get(item.agent_id, set())]),
+                } for item in active]
+                snapshot = {
+                    "population_round": population_steps,
+                    "lives_created": next_serial,
+                    "individuals": individuals,
+                    "observer_map": {
+                        "start_A": {"x": 0, "y": 200, "color": "blue"},
+                        "goal_B": {"x": 300, "y": 200, "color": "blue"},
+                        "green_discoveries": sorted([list(cell) for cell in green_cells]),
+                        "red_passages": sorted([list(cell) for cell in visited_cells]),
+                    },
+                    "individual_maps": {
+                        item.agent_id: {
+                            "passed_cells": sorted([list(cell) for cell in individual_passages.get(item.agent_id, set())])
+                        } for item in active
+                    },
+                }
+                with timeline_path.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps(snapshot, ensure_ascii=False) + "\\n")
+                (map_dir / "latest-observer-map.json").write_text(
+                    json.dumps(snapshot["observer_map"], ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                (map_dir / "latest-individual-maps.json").write_text(
+                    json.dumps(snapshot["individual_maps"], ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                with log_path.open("a", encoding="utf-8") as stream:
+                    for individual in individuals:
+                        stream.write(json.dumps({
+                            "population_round": population_steps,
+                            **{key: individual[key] for key in ("individual_id", "position", "score", "life_steps", "status", "last_green_tick", "exploration_pressure")}
+                        }, ensure_ascii=False) + "\\n")
+                positions = ", ".join(
+                    f"{item['individual_id']}@({item['position']['x']:.1f},{item['position']['y']:.1f})"
+                    for item in individuals
+                )
                 print(
                     f"Rodada {population_steps} | vidas criadas: {next_serial} "
-                    f"| passos das vidas: [{steps}] "
-                    f"| pontuações: [{scores}]"
+                    f"| passos das vidas: [{steps}] | pontuações: [{scores}] "
+                    f"| posições: {positions}"
                 )
     except KeyboardInterrupt:
         stop_reason = "interrupted"
@@ -235,6 +305,7 @@ def main() -> int:
         "recent_lives": completed_lives,
         "winner": winning_result,
         "stop_reason": stop_reason,
+        "maps": {"timeline": str(timeline_path), "observer_latest": str(map_dir / "latest-observer-map.json"), "individual_latest": str(map_dir / "latest-individual-maps.json"), "logs": str(log_path)},
         "memory": {
             "collective_database": str(collective_memory.database_path),
             "episodic_database": str(episode_memory.database_path),
