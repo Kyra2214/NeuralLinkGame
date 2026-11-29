@@ -20,23 +20,29 @@ Assim, o herdeiro recebe o mapa espacial acumulado pela linhagem, incluindo:
 - células alcançadas pelos ancestrais;
 - coordenadas e IDs dos blocos;
 - proveniência dos registros;
-- célula anterior registrada para reconstrução de trechos de caminho;
+- evidências append-only de cada travessia, incluindo célula anterior, geração, episódio e turno, para reconstrução dos caminhos;
 - informações de outras linhagens que algum ancestral decidiu aceitar pelo chat.
+
+As evidências espaciais consolidadas são carregadas junto às referências de herança para que os descendentes não recebam apenas o último predecessor conhecido de cada célula.
 
 A herança é automática. O descendente pode usar o mapa, explorá-lo de outra forma ou ignorar qualquer parte dele. Não herda obrigação de repetir rotas.
 
 ## Chat espacial: decisão individual
 
-Mensagens `area-discovery` recebidas não são mais incorporadas automaticamente ao mapa pessoal. Elas entram em uma caixa de mensagens pendentes.
+Mensagens `area-discovery` recebidas não são incorporadas automaticamente ao mapa pessoal. Elas entram em uma fila de mensagens pendentes.
 
-A interface disponível ao controlador/indivíduo é:
-- `pending_collective_map_messages()`: consulta mensagens espaciais ainda pendentes;
-- `accept_collective_map_message(message_id)`: incorpora a célula ao mapa pessoal e à memória individual;
-- `ignore_collective_map_message(message_id)`: descarta a mensagem sem alterar o mapa pessoal.
+No modo 2+X, a rede neural recebe três sinais adicionais referentes à primeira mensagem pendente:
+- existência de mensagem;
+- deslocamento relativo em X;
+- deslocamento relativo em Y.
 
-Mensagens ignoradas não são herdadas. Mensagens aceitas passam a fazer parte da memória individual e podem ser herdadas pelos descendentes.
+Uma saída neural adicional decide a ação:
+- valor maior que zero: aceitar;
+- valor menor ou igual a zero: ignorar.
 
-A interface de decisão está separada do armazenamento. O loop neural atual ainda não possui uma saída específica para aceitar/ignorar mensagens; portanto, a integração do seletor autônomo ao controlador cerebral é uma etapa posterior. Até essa integração, mensagens permanecem pendentes, não são tratadas como conhecimento conhecido e não influenciam o mapa pessoal.
+As duas primeiras saídas continuam controlando exclusivamente o movimento. A decisão é registrada como evento e evidência individual. Mensagens ignoradas não entram no mapa; mensagens aceitas passam a fazer parte da memória individual e podem ser herdadas.
+
+A escolha é autônoma, não obrigatória. A rede não recebe o mapa global do observatório nem informação sobre B.
 
 ## Limite de informação
 
@@ -48,7 +54,6 @@ A interface de decisão está separada do armazenamento. O loop neural atual ain
 
 ## Próximas integrações
 
-1. Conectar o seletor aceitar/ignorar à camada de decisão autônoma sem adicionar comandos obrigatórios.
-2. Expor o mapa parcial ao planejador de 10 turnos para que uma intenção possa usar apenas destinos e caminhos conhecidos pelo indivíduo.
-3. Criar visualização do mapa global do pesquisador separada da visão parcial de cada indivíduo.
-4. Validar o fluxo em um experimento novo, com memória vazia e isolamento total. Não reutilizar dados do EXP-003 ou EXP-004.
+1. Conectar o mapa parcial ao planejador de 10 turnos, permitindo que intenções usem apenas destinos e caminhos conhecidos pelo indivíduo.
+2. Criar visualização do mapa global do pesquisador separada da visão parcial de cada indivíduo.
+3. Validar o fluxo em um experimento novo, com memória vazia e isolamento total. Não reutilizar dados do EXP-003 ou EXP-004.
