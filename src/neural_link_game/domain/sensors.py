@@ -120,6 +120,23 @@ class LearnedSkillSensor:
 
 
 @dataclass(frozen=True, slots=True)
+class CollectiveSemanticSensor:
+    """Entrega ao cérebro sinais agregados do conhecimento interpretado pela população."""
+
+    memory: Any
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "collective_semantic_knowledge", 4,
+            "Presença, proporção de sucessos/falhas e confiança das evidências semânticas coletivas.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        return self.memory.features()
+
+
+@dataclass(frozen=True, slots=True)
 class SelfStateSensor:
     max_speed: float | None = None
 
