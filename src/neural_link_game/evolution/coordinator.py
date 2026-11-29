@@ -429,6 +429,7 @@ class EvolutionCoordinator:
                     "max_entities_per_world": self.execution_budget.max_entities_per_world,
                     "max_memory_bytes": self.execution_budget.max_memory_bytes,
                     "hard_memory_limit_bytes": self.execution_budget.hard_memory_limit_bytes,
+                    "hard_memory_limit_bytes": self.execution_budget.hard_memory_limit_bytes,
                 }
                 if self.execution_budget is not None else None
             ),
@@ -601,13 +602,13 @@ class EvolutionCoordinator:
             self.memory_replay_maximum_state_distance = float(
                 settings["memory_replay_maximum_state_distance"]
             )
-        if "memory_retention_policy" in settings:
+        if "memory_retention_policy" in settings and self.memory_retention_policy is None:
             retention_data = settings["memory_retention_policy"]
             self.memory_retention_policy = (
                 MemoryRetentionPolicy(**retention_data)
                 if isinstance(retention_data, dict) else None
             )
-        if "execution_budget" in settings:
+        if "execution_budget" in settings and self.execution_budget is None:
             budget_data = settings["execution_budget"]
             self.execution_budget = (
                 ExecutionBudget(**budget_data)
