@@ -1,12 +1,13 @@
 """Arquivo de diversidade comportamental inspirado em MAP-Elites.
 
-Preserva um representante neural por região de comportamento observada.
-O arquivo é memória de evolução, não um mapa visual nem uma entrada sensorial.
+Preserva um representante neural por padrão de deslocamento observado.
+O descritor não armazena um mapa espacial nem é uma entrada sensorial.
 """
 from __future__ import annotations
 
 import json
 import random
+from math import atan2, hypot, pi
 from pathlib import Path
 from typing import Any
 
@@ -18,16 +19,14 @@ class BehaviorArchive:
         self,
         path: str | Path,
         *,
-        world_width: float = 400.0,
-        world_height: float = 400.0,
-        bins: int = 8,
+        direction_sectors: int = 8,
+        distance_bands: int = 4,
     ) -> None:
-        if world_width <= 0 or world_height <= 0 or bins < 1:
-            raise ValueError("Dimensões do arquivo comportamental inválidas.")
+        if direction_sectors < 2 or distance_bands < 1:
+            raise ValueError("Descritores comportamentais inválidos.")
         self.path = Path(path)
-        self.world_width = float(world_width)
-        self.world_height = float(world_height)
-        self.bins = int(bins)
+        self.direction_sectors = int(direction_sectors)
+        self.distance_bands = int(distance_bands)
         self.entries: dict[str, dict[str, Any]] = {}
         self._load()
 
@@ -45,15 +44,18 @@ class BehaviorArchive:
         discoveries: int,
         generation: int,
     ) -> bool:
-        x_bin = min(self.bins - 1, max(0, int(position_x / self.world_width * self.bins)))
-        y_bin = min(self.bins - 1, max(0, int(position_y / self.world_height * self.bins)))
-        key = f"{x_bin}:{y_bin}"
+        dx = float(position_x)
+        dy = float(position_y) - 200.0
+        angle = atan2(dy, dx)
+        direction = int(((angle + pi) / (2.0 * pi)) * self.direction_sectors) % self.direction_sectors
+        distance_band = min(self.distance_bands - 1, int(hypot(dx, dy) / 100.0))
+        key = f"{direction}:{distance_band}"
         quality = int(discoveries) * 10 + int(score)
         previous = self.entries.get(key)
         if previous is not None and quality <= int(previous["quality"]):
             return False
         self.entries[key] = {
-            "behavior_cell": [x_bin, y_bin],
+            "behavior_descriptor": {"direction_sector": direction, "distance_band": distance_band},
             "individual_id": individual_id,
             "quality": quality,
             "score": int(score),
@@ -75,7 +77,7 @@ class BehaviorArchive:
             "generation": selected["generation"],
             "quality": selected["quality"],
             "score": selected["score"],
-            "behavior_cell": selected["behavior_cell"],
+            "behavior_descriptor": selected["behavior_descriptor"],
         }
 
     def _load(self) -> None:
@@ -94,7 +96,7 @@ class BehaviorArchive:
         temporary = self.path.with_suffix(self.path.suffix + ".tmp")
         temporary.write_text(
             json.dumps(
-                {"schema_version": 1, "bins": self.bins, "entries": self.entries},
+                {"schema_version": 1, "direction_sectors": self.direction_sectors, "distance_bands": self.distance_bands, "entries": self.entries},
                 ensure_ascii=False,
                 indent=2,
             ),
