@@ -205,6 +205,21 @@ class IndividualMemory:
             )
         return evidence_hash
 
+    def query_local_knowledge(self, *, kind: str | None = None) -> tuple[dict[str, Any], ...]:
+        """Consulta somente o aprendizado produzido nesta vida."""
+        query = "SELECT knowledge_key, kind, payload_json, updated_at FROM local_knowledge"
+        parameters: tuple[Any, ...] = ()
+        if kind is not None:
+            query += " WHERE kind=?"
+            parameters = (kind,)
+        query += " ORDER BY knowledge_key"
+        with sqlite3.connect(self.database_path) as db:
+            rows = db.execute(query, parameters).fetchall()
+        return tuple({
+            "knowledge_key": row[0], "kind": row[1],
+            "payload": json.loads(row[2]), "updated_at": row[3],
+        } for row in rows)
+
     def _export_for_consolidation(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         with sqlite3.connect(self.database_path) as db:
             db.row_factory = sqlite3.Row
