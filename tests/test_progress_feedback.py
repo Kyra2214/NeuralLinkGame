@@ -159,3 +159,27 @@ def test_spatial_discovery_reward_is_paid_only_once_across_individuals(tmp_path)
     assert len(discoveries) == 1
     assert discoveries[0]["discovery_id"] == "spatial-cell:1:200"
     assert discoveries[0]["observation_count"] == 2
+
+
+def test_positive_score_does_not_extend_the_individual_life_past_1000_steps():
+    episode = EpisodeRunner(
+        create_single_goal_400_phase(),
+        SimulationConfig(seed=3, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
+        individual_id="long-lived-high-score",
+    )
+    episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+    # Pontuação positiva não compra passos extras nem reinicia o ciclo de vida.
+    episode.score_tracker.score = 978
+
+    for _ in range(999):
+        assert episode.step((0.0, 0.0)) is True
+
+    assert episode.world.tick == 999
+    assert episode.score_tracker.score == 978
+    assert episode.status == "running"
+
+    assert episode.step((0.0, 0.0)) is False
+    assert episode.world.tick == 1_000
+    assert episode.score_tracker.score == 978
+    assert episode.status == "timeout"
+    assert episode.reason == "step_limit"
