@@ -688,9 +688,9 @@ class PopulationMemoryManager:
                         for field in fields:
                             existing_payload[field] = existing_payload.get(field, 0) + incoming_payload.get(field, 0)
                         if kind == "learned-skill":
-                            contributors = set(existing_payload.get("contributors", []))
-                            contributors.update(incoming_payload.get("contributors", []))
-                            existing_payload["contributors"] = sorted(contributors)
+                            contributors = set(json.loads(existing_payload.get("contributors_json", "[]")))
+                            contributors.update(json.loads(incoming_payload.get("contributors_json", "[]")))
+                            existing_payload["contributors_json"] = _json(sorted(contributors))
                             success_count = existing_payload.get("success_count", 0)
                             failure_count = existing_payload.get("failure_count", 0)
                             existing_payload["status"] = (
