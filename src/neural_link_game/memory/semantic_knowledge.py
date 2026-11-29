@@ -262,11 +262,10 @@ class SemanticKnowledgeMemory:
         successes, failures = int(row["successes"] or 0), int(row["failures"] or 0)
         confidence_sum = float(row["confidence"] or 0.0) * total
         for item in self._inherited_relations:
-            total += 1
-            outcome = str(item.get("outcome") or "").lower()
-            successes += int(outcome in {"success", "successful", "opened", "destroyed", "killed", "true"})
-            failures += int(outcome in {"failure", "failed", "no_effect", "false"})
-            confidence_sum += float(item.get("confidence") or 0.0)
+            total += int(item.get("evidence_count", 1))
+            successes += int(item.get("success_count", 0))
+            failures += int(item.get("failure_count", 0))
+            confidence_sum += float(item.get("confidence_sum", item.get("confidence", 0.0)))
         return (
             min(1.0, total / 20.0),
             successes / max(1, successes + failures),
