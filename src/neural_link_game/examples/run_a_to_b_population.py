@@ -69,6 +69,7 @@ def _make_life(
     world_knowledge: WorldKnowledgeMemory,
     semantic_memory: SemanticMemory,
     learning_memory: LearningMemoryRepository,
+    semantic_knowledge: SemanticKnowledgeMemory,
     inherited_brain: NeuralNetwork | None = None,
     alpha_parent_id: str | None = None,
     generation: int = 0,
@@ -101,6 +102,7 @@ def _make_life(
     sensor_suite.sensors = base_sensors + (
         SemanticMemorySensor(semantic_memory, base_sensors),
         LearnedSkillSensor(learning_memory, base_sensors),
+        CollectiveSemanticSensor(semantic_knowledge),
     )
     neural_input_size = sensor_suite.input_size
     topology_operation = None
@@ -150,9 +152,13 @@ def _make_life(
     episode.recorder.set_metadata("semantic_memory_features", [
         "context_confidence", "mean_context_reward", "context_positive_rate"
     ])
+    episode.recorder.set_metadata("collective_semantic_features", [
+        "knowledge_presence", "success_rate", "failure_rate", "evidence_confidence"
+    ])
     episode.recorder.set_metadata("generation", generation)
     episode.semantic_memory = semantic_memory
     episode.learning_memory = learning_memory
+    episode.semantic_knowledge_memory = semantic_knowledge
     episode.semantic_memory_base_size = sensor_size
     episode.genetic_metadata = {
         "topology_mutation": topology_operation,
@@ -212,7 +218,8 @@ def main() -> int:
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
     semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
-    learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")\n    semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
+    learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
+    semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
     phase = create_single_goal_400_phase()
     config = SimulationConfig(
         seed=args.seed,
@@ -234,6 +241,7 @@ def main() -> int:
             world_knowledge=world_knowledge,
             semantic_memory=semantic_memory,
             learning_memory=learning_memory,
+            semantic_knowledge=semantic_knowledge,
         ))
         next_serial += 1
 
@@ -271,7 +279,8 @@ def main() -> int:
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica privada por indivíduo; arquivo completo reservado ao observatório.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
-    print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")\n    print("Interpretação coletiva: normaliza entidades, relações, tentativas e consequências; quatro sinais alimentam o cérebro.")
+    print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")
+    print("Interpretação coletiva: normaliza entidades, relações, tentativas e consequências; quatro sinais alimentam o cérebro.")
     print("Curiosidade: novidade de estados e transições, compartilhada pela população e sem coordenadas.")
     print("Topologia evolutiva: neurônios e conexões podem surgir, desaparecer, ser podados ou reativados.")
     print("Arquivo comportamental: preserva cérebros úteis por padrão de exploração, sem fornecer mapas aos agentes.")
@@ -448,6 +457,7 @@ def main() -> int:
                         world_knowledge=world_knowledge,
                         semantic_memory=semantic_memory,
                         learning_memory=learning_memory,
+                        semantic_knowledge=semantic_knowledge,
                         inherited_brain=parent_brain,
                         alpha_parent_id=parent_id,
                         generation=child_generation,
@@ -616,7 +626,8 @@ def main() -> int:
             "behavior_archive_entries": len(behavior_archive),
             "curiosity": curiosity_archive.stats(),
             "semantic": semantic_memory.stats(),
-            "learned_skills": learning_memory.stats(),\n            "interpreted_semantic_knowledge": semantic_knowledge.stats(),
+            "learned_skills": learning_memory.stats(),
+            "interpreted_semantic_knowledge": semantic_knowledge.stats(),
             "communication_active_lives": {
                 "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
