@@ -479,15 +479,9 @@ class EpisodeRunner:
         self.last_memory_decision = None
         self._last_decision_context_id = None
         if self.collective_communication_enabled:
+            # A comunicação compartilha evidências, nunca substitui a decisão
+            # neural do indivíduo por um comando executado por outro agente.
             self._ingest_collective_messages()
-            communicated_action = self._select_communicated_action(neural_action)
-            if communicated_action is not None:
-                self.collective_communication_stats["actions_reused"] += 1
-                self.last_memory_decision = {
-                    "source": "collective-communication",
-                    "action": list(communicated_action),
-                }
-                return communicated_action
         context_id = self.resolve_memory_context(observation)
         self._last_decision_context_id = context_id
         if not context_id:
