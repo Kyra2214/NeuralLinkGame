@@ -303,11 +303,16 @@ class IndividualMemory:
                         "subject": item["subject"], "relation": item["relation"],
                         "object": item["object"],
                     }))
-                    add_record(
-                        key, "semantic-relation",
-                        {k: v for k, v in item.items() if k not in ("evidence_id",)},
-                        item, str(item.get("outcome") or "observed"),
-                    )
+                    outcome = str(item.get("outcome") or "").lower()
+                    payload = {k: v for k, v in item.items() if k != "evidence_id"}
+                    payload.update({
+                        "evidence_count": 1,
+                        "success_count": int(outcome in {"success", "successful", "opened", "destroyed", "killed", "true"}),
+                        "failure_count": int(outcome in {"failure", "failed", "no_effect", "false"}),
+                        "partial_count": int(outcome in {"partial", "wounded", "partially_successful"}),
+                        "confidence_sum": float(item.get("confidence") or 0.0),
+                    })
+                    add_record(key, "semantic-relation", payload, item, outcome or "observed")
         # Keep one canonical row per key while retaining every independent evidence.
         unique_knowledge = {item["knowledge_key"]: item for item in knowledge}
         return list(unique_knowledge.values()), evidence
@@ -658,7 +663,7 @@ class PopulationMemoryManager:
             else:
                 for item in knowledge:
                     record_id = _digest(item["knowledge_key"])
-                    db.execute(
+                    inserted = db.execute(
                         """INSERT OR IGNORE INTO knowledge_records(
                             record_id, knowledge_key, kind, payload_json, created_at, updated_at
                         ) VALUES(?,?,?,?,?,?)""",
@@ -666,7 +671,41 @@ class PopulationMemoryManager:
                             record_id, item["knowledge_key"], item["kind"],
                             item["payload_json"], item["updated_at"], now,
                         ),
-                    )
+                    ).rowcount
+                    if not inserted:
+                        existing_row = db.execute(
+                            "SELECT payload_json FROM knowledge_records WHERE record_id=?",
+                            (record_id,),
+                        ).fetchone()
+                        existing_payload = json.loads(existing_row["payload_json"])
+                        incoming_payload = json.loads(item["payload_json"])
+                        kind = item["kind"]
+                        fields = {
+                            "semantic-context": ("evidence_count", "reward_sum", "positive_count", "negative_count"),
+                            "learned-skill": ("evidence_count", "success_count", "failure_count", "reward_sum"),
+                            "semantic-relation": ("evidence_count", "success_count", "failure_count", "partial_count", "confidence_sum"),
+                        }.get(kind, ())
+                        for field in fields:
+                            existing_payload[field] = existing_payload.get(field, 0) + incoming_payload.get(field, 0)
+                        if kind == "learned-skill":
+                            contributors = set(existing_payload.get("contributors", []))
+                            contributors.update(incoming_payload.get("contributors", []))
+                            existing_payload["contributors"] = sorted(contributors)
+                            success_count = existing_payload.get("success_count", 0)
+                            failure_count = existing_payload.get("failure_count", 0)
+                            existing_payload["status"] = (
+                                "validated" if success_count >= 3 and success_count > failure_count
+                                else "refuted" if failure_count >= 3 and failure_count >= success_count
+                                else "candidate"
+                            )
+                        if kind == "semantic-context":
+                            existing_payload["last_seen"] = max(
+                                existing_payload.get("last_seen", 0), incoming_payload.get("last_seen", 0)
+                            )
+                        db.execute(
+                            "UPDATE knowledge_records SET payload_json=?, updated_at=? WHERE record_id=?",
+                            (_json(existing_payload), now, record_id),
+                        )
                     db.execute(
                         """INSERT OR IGNORE INTO individual_knowledge_refs(
                             individual_id, record_id, original_source_id, linked_at
