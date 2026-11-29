@@ -38,8 +38,6 @@ class MemoryReplayPolicy:
             or self.maximum_state_distance < 0
         ):
             raise ValueError("maximum_state_distance deve ser finito e não negativo.")
-        if not isinstance(self.successful_episodes_only, bool):
-            raise TypeError("successful_episodes_only deve ser booleano.")
 
     def select_action(
         self,
@@ -102,6 +100,8 @@ class EpisodicReplayPolicy:
             or self.maximum_state_distance < 0
         ):
             raise ValueError("maximum_state_distance deve ser finito e não negativo.")
+        if not isinstance(self.successful_episodes_only, bool):
+            raise TypeError("successful_episodes_only deve ser booleano.")
 
     def select_action(
         self,
