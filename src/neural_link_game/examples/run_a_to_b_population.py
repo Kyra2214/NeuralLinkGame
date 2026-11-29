@@ -17,7 +17,7 @@ from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.sensors import (
-    GoalVectorSensor, LearnedSkillSensor, ProximitySensor, RaySensor, SemanticMemorySensor, SensorSuite,
+    GoalVectorSensor, LearnedSkillSensor, ProximitySensor, RaySensor, SemanticMemorySensor, CollectiveSemanticSensor, SensorSuite,
 )
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.behavior_archive import BehaviorArchive
@@ -30,6 +30,7 @@ from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.semantic_memory import SemanticMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
 
 
 GOAL = Vector2(300.0, 200.0)
@@ -211,7 +212,7 @@ def main() -> int:
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
     semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
-    learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
+    learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")\n    semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
     phase = create_single_goal_400_phase()
     config = SimulationConfig(
         seed=args.seed,
@@ -270,7 +271,7 @@ def main() -> int:
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica privada por indivíduo; arquivo completo reservado ao observatório.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
-    print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")
+    print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")\n    print("Interpretação coletiva: normaliza entidades, relações, tentativas e consequências; quatro sinais alimentam o cérebro.")
     print("Curiosidade: novidade de estados e transições, compartilhada pela população e sem coordenadas.")
     print("Topologia evolutiva: neurônios e conexões podem surgir, desaparecer, ser podados ou reativados.")
     print("Arquivo comportamental: preserva cérebros úteis por padrão de exploração, sem fornecer mapas aos agentes.")
@@ -615,7 +616,7 @@ def main() -> int:
             "behavior_archive_entries": len(behavior_archive),
             "curiosity": curiosity_archive.stats(),
             "semantic": semantic_memory.stats(),
-            "learned_skills": learning_memory.stats(),
+            "learned_skills": learning_memory.stats(),\n            "interpreted_semantic_knowledge": semantic_knowledge.stats(),
             "communication_active_lives": {
                 "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
