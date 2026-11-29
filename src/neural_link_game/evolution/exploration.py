@@ -14,6 +14,7 @@ class ExplorationPressureTracker:
     penalty_per_threshold: int = -10
     samples: list[float] = field(default_factory=list)
     last_green_tick: int | None = None
+    last_green_cell: tuple[int, int] | None = None
     last_green_distance: float | None = None
     steps_since_green: int = 0
     penalties_applied: int = 0
@@ -38,6 +39,7 @@ class ExplorationPressureTracker:
         if distance_from_origin < 0:
             raise ValueError("distância desde A não pode ser negativa.")
         self.last_green_tick = tick
+        self.last_green_cell = cell
         self.last_green_distance = float(distance_from_origin)
         self.steps_since_green = 0
         self.penalties_applied = 0
@@ -71,6 +73,7 @@ class ExplorationPressureTracker:
             "sample_interval": self.sample_interval,
             "green_distance_samples_from_A": list(self.samples),
             "last_green_tick": self.last_green_tick,
+            "last_green_cell": {"x": self.last_green_cell[0], "y": self.last_green_cell[1]} if self.last_green_cell else None,
             "steps_since_green": self.steps_since_green,
             "average_green_distance_from_A": mean(self.samples) if self.samples else None,
             "penalty_interval": self.threshold,
