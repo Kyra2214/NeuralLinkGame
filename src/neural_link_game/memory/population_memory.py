@@ -96,7 +96,8 @@ class IndividualMemory:
                     kind TEXT NOT NULL,
                     payload_json TEXT NOT NULL,
                     original_source_id TEXT NOT NULL,
-                    inherited_at REAL NOT NULL
+                    inherited_at REAL NOT NULL,
+                    evidence_json TEXT NOT NULL DEFAULT '[]'
                 );
                 CREATE TABLE IF NOT EXISTS local_knowledge (
                     knowledge_key TEXT PRIMARY KEY,
@@ -155,23 +156,25 @@ class IndividualMemory:
     def add_inherited_snapshot(
         self, *, record_id: str, knowledge_key: str, kind: str,
         payload: dict[str, Any], original_source_id: str,
+        evidence: list[dict[str, Any]] | None = None,
     ) -> None:
         """Persiste fatos locais do pai ou agregados que diferem da herança canônica."""
         with _transaction(self.database_path) as db:
             db.execute(
                 """INSERT INTO inherited_snapshots(
                     record_id, knowledge_key, kind, payload_json,
-                    original_source_id, inherited_at
-                ) VALUES(?,?,?,?,?,?)
+                    original_source_id, inherited_at, evidence_json
+                ) VALUES(?,?,?,?,?,?,?)
                 ON CONFLICT(record_id) DO UPDATE SET
                     knowledge_key=excluded.knowledge_key,
                     kind=excluded.kind,
                     payload_json=excluded.payload_json,
                     original_source_id=excluded.original_source_id,
-                    inherited_at=excluded.inherited_at""",
+                    inherited_at=excluded.inherited_at,
+                    evidence_json=excluded.evidence_json""",
                 (
                     record_id, knowledge_key, kind, _json(payload),
-                    original_source_id, time.time(),
+                    original_source_id, time.time(), _json(evidence or []),
                 ),
             )
 
@@ -187,6 +190,7 @@ class IndividualMemory:
             "kind": row["kind"],
             "payload": json.loads(row["payload_json"]),
             "original_source_id": row["original_source_id"],
+            "evidence": json.loads(row["evidence_json"]),
         } for row in rows)
 
     def record_knowledge(
