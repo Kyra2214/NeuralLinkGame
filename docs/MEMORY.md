@@ -144,3 +144,21 @@ O banco `learned-skills.sqlite3` guarda estatísticas agregadas e proveniência 
 
 A memória episódica completa continua disponível como infraestrutura para outros experimentos que realmente precisem de replay ou auditoria, mas não é conectada ao executor A/B. O resumo de execução mantém métricas agregadas e eventos de linhagem, sem arquivo integral de movimentos.
 
+## Chat coletivo estruturado
+
+O EpisodeRunner oferece um canal de mensagens coletivo persistido em WorldKnowledgeMemory. Mensagens são append-only, identificadas por autor, geração, episódio, tick e destinatário. recipient_id=None transmite para toda a população; mensagens direcionadas só aparecem para o destinatário. Novas vidas consultam o mesmo histórico, portanto a morte do remetente não apaga suas descobertas.
+
+A API send_collective_chat() aceita mensagens estruturadas dos tipos:
+
+- area-discovery: área descoberta e classificação, como verde ou vermelha;
+- interaction-result: objeto/ferramenta, alvo, resultado e consequência;
+- object-property: propriedade descoberta de um objeto;
+- npc-dialogue: diálogo, pergunta ou resposta de NPC;
+- experience-note: experiência parcial, sucesso ou fracasso.
+
+A API collective_chat_history() consulta o histórico e collective_chat_knowledge expõe as mensagens recebidas pela vida atual. O executor A/B já publica automaticamente descobertas de novas células como mensagens area-discovery; eventos observados de coleta, abertura de portas e ativação de entidades são publicados como interaction-result.
+
+O chat compartilha fatos e evidências, não comandos de movimento nem ações para copiar. A ingestão mantém a proveniência e não descarta experiências por morte do autor. Tipos como object-property e npc-dialogue já fazem parte do protocolo para expansão do ambiente; dependem de produtores de eventos/interações próprios para serem gerados automaticamente.
+
+**Limite desta etapa:** o canal, a persistência, o envio, o recebimento e a API de consulta estão implementados. A interpretação semântica livre pelo cérebro neural (por exemplo, generalizar que machado destrói madeira e então decidir como enfrentar um monstro) ainda é uma etapa posterior; não é correto afirmar que a rede já compreende texto ou relações arbitrárias. Cada indivíduo continua escolhendo suas próprias ações.
+
