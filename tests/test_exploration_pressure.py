@@ -40,3 +40,37 @@ def test_new_green_resets_unproductive_exploration_counter():
     tracker.record_green(tick=31, cell=(2, 1), distance_from_origin=120)
     assert tracker.steps_since_green == 0
     assert tracker.penalties_applied == 0
+
+def test_no_own_discovery_first_penalty_occurs_at_step_150():
+    tracker = ExplorationPressureTracker()
+
+    for tick in range(1, 150):
+        assert tracker.advance(tick=tick) == ()
+
+    assert tracker.advance(tick=150) == (-10,)
+    assert tracker.advance(tick=151) == ()
+    assert tracker.steps_since_green == 51
+
+
+def test_no_own_discovery_penalty_repeats_every_50_steps():
+    tracker = ExplorationPressureTracker()
+
+    assert tracker.advance(tick=150) == (-10,)
+    assert tracker.advance(tick=199) == ()
+    assert tracker.advance(tick=200) == (-10,)
+    assert tracker.advance(tick=250) == (-10,)
+
+
+def test_own_green_discovery_resets_pressure_clock():
+    tracker = ExplorationPressureTracker()
+
+    assert tracker.advance(tick=150) == (-10,)
+    tracker.record_green(
+        tick=151,
+        cell=(151, 200),
+        distance_from_origin=151,
+    )
+    assert tracker.advance(tick=200) == ()
+    assert tracker.steps_since_green == 49
+    assert tracker.advance(tick=201) == (-10,)
+
