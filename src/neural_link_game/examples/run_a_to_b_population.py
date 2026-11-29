@@ -14,7 +14,7 @@ from typing import Any
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
-from neural_link_game.domain.sensors import SensorSuite
+from neural_link_game.domain.sensors import GoalVectorSensor, SensorSuite
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
@@ -44,9 +44,19 @@ def _make_life(
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
-    sensor_size = episode.agent.get_component(SensorSuite).input_size
+    sensor_suite = episode.agent.get_component(SensorSuite)
+    # O destino existe para o motor verificar a vitória, mas não entra nas observações.
+    sensor_suite.sensors = tuple(
+        sensor for sensor in sensor_suite.sensors
+        if not isinstance(sensor, GoalVectorSensor)
+    )
+    sensor_size = sensor_suite.input_size
     if inherited_brain is not None:
-        brain = inherited_brain.clone()
+        brain = inherited_brain.mutate(
+            seed=seed + serial,
+            mutation_rate=0.08,
+            mutation_strength=0.15,
+        )
     else:
         brain = NeuralNetwork(
             NeuralNetworkConfig(
@@ -58,7 +68,7 @@ def _make_life(
         )
     episode.attach_brain(brain, brain_id=brain_id, generation=generation)
     episode.recorder.set_metadata("alpha_parent_id", alpha_parent_id)
-    episode.recorder.set_metadata("lineage_inheritance", "exact_brain_clone" if alpha_parent_id else "new_random_lineage")
+    episode.recorder.set_metadata("lineage_inheritance", "mutated_brain" if alpha_parent_id else "new_random_lineage")
     episode.recorder.set_metadata("birth_reason", birth_reason)
     episode.recorder.set_metadata("parent_score_at_birth", parent_score)
     episode.recorder.set_metadata("generation", generation)
@@ -91,35 +101,6 @@ def _make_life(
     return episode
 
 
-
-
-def _write_svg_map(
-    path: Path,
-    *,
-    passed_cells: set[tuple[int, int]],
-    green_cells: set[tuple[int, int]],
-    positions: list[dict[str, Any]],
-    show_objective_markers: bool,
-) -> None:
-    """Renderiza mapa diagnóstico; nunca é conectado aos sensores dos agentes."""
-    elements = ['<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 400 400">']
-    elements.append('<rect width="400" height="400" fill="#101820"/>')
-    for x, y in passed_cells:
-        elements.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#d64545" opacity="0.75"/>')
-    for x, y in green_cells:
-        elements.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#269b55"/>')
-    if show_objective_markers:
-        elements.append('<circle cx="0" cy="200" r="3" fill="#2878d0"/>')
-        elements.append('<circle cx="300" cy="200" r="3" fill="#2878d0"/>')
-        elements.append('<text x="5" y="195" fill="#ffffff" font-size="6">A</text>')
-        elements.append('<text x="305" y="195" fill="#ffffff" font-size="6">B</text>')
-    for item in positions:
-        x, y = item["position"]["x"], item["position"]["y"]
-        label = item["individual_id"].replace("&", "&amp;").replace("<", "&lt;")
-        elements.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2.5" fill="#f4d35e" stroke="#111111" stroke-width="0.5"/>')
-        elements.append(f'<text x="{x + 3:.3f}" y="{y - 3:.3f}" fill="#ffffff" font-size="5">{label}</text>')
-    elements.append("</svg>")
-    path.write_text("\n".join(elements), encoding="utf-8")
 
 
 def main() -> int:
@@ -179,12 +160,7 @@ def main() -> int:
 
     population_steps = 0
     winner: EpisodeRunner | None = None
-    map_dir = args.output.parent / "maps"
-    map_dir.mkdir(parents=True, exist_ok=True)
-    timeline_path = map_dir / "timeline.jsonl"
     log_path = args.output.parent / "individual-logs.jsonl"
-    visited_cells: set[tuple[int, int]] = set()
-    green_cells: set[tuple[int, int]] = set()
     individual_passages: dict[str, set[tuple[int, int]]] = {}
     event_cursors: dict[str, int] = {}
     lineage_parent_by_id: dict[str, str | None] = {item.agent_id: None for item in active}
@@ -214,8 +190,8 @@ def main() -> int:
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
     print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
     print("Inatividade: 10 passos sem movimento e sem comando = -50.")
-    print("Mapa: A/B azuis apenas no mapa do observador; descobertas verdes; passagens vermelhas.")
-    print("Logs individuais e mapas são salvos a cada 100 rodadas.")
+    print("Relatórios tabulares e logs individuais são salvos a cada 100 rodadas.")
+    print("Destino oculto: sensores não recebem direção, distância ou coordenadas de B.")
     print("Comunicação coletiva ativa: experiências são compartilhadas como evidência; movimentos não são copiados.")
 
     try:
@@ -250,7 +226,6 @@ def main() -> int:
                 episode.step(action)
                 position = episode.agent.transform.position
                 current_cell = (floor(position.x), floor(position.y))
-                visited_cells.add(current_cell)
                 individual_passages.setdefault(episode.agent_id, set()).add(current_cell)
                 cursor = event_cursors.get(episode.agent_id, 0)
                 new_events = episode.score_tracker.events[cursor:]
@@ -261,7 +236,6 @@ def main() -> int:
                         cell = consequence.get("cell", {})
                         if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
                             discovered_cell = (cell["x"], cell["y"])
-                            green_cells.add(discovered_cell)
                             individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
 
                 if episode.status == "success":
@@ -308,7 +282,7 @@ def main() -> int:
                     parent_record = lineage_records.get(alpha.agent_id, {}) if alpha is not None else {}
                     child_generation = int(parent_record.get("generation", 0)) + 1 if alpha is not None else 0
                     parent_score = alpha.score_tracker.score if alpha is not None else None
-                    inheritance = "exact_brain_clone" if alpha is not None else "new_random_lineage"
+                    inheritance = "mutated_brain" if alpha is not None else "new_random_lineage"
                     replacement = _make_life(
                         phase=phase,
                         config=config,
@@ -383,48 +357,6 @@ def main() -> int:
                     last_report_positions[item.agent_id] = current_position
                     last_report_passages[item.agent_id] = set(passed)
                     last_report_discoveries[item.agent_id] = set(discovered)
-                snapshot = {
-                    "population_round": population_steps,
-                    "lives_created": next_serial,
-                    "individuals": individuals,
-                    "observer_map": {
-                        "start_A": {"x": 0, "y": 200, "color": "blue"},
-                        "goal_B": {"x": 300, "y": 200, "color": "blue"},
-                        "green_discoveries": sorted([list(cell) for cell in green_cells]),
-                        "red_passages": sorted([list(cell) for cell in visited_cells]),
-                    },
-                    "individual_maps": {
-                        individual_id: {
-                            "passed_cells": sorted([list(cell) for cell in cells])
-                        } for individual_id, cells in individual_passages.items()
-                    },
-                }
-                with timeline_path.open("a", encoding="utf-8") as stream:
-                    stream.write(json.dumps(snapshot, ensure_ascii=False) + "\n")
-                (map_dir / "latest-observer-map.json").write_text(
-                    json.dumps(snapshot["observer_map"], ensure_ascii=False, indent=2), encoding="utf-8"
-                )
-                (map_dir / "latest-individual-maps.json").write_text(
-                    json.dumps(snapshot["individual_maps"], ensure_ascii=False, indent=2), encoding="utf-8"
-                )
-                _write_svg_map(
-                    map_dir / "latest-observer-map.svg",
-                    passed_cells=visited_cells,
-                    green_cells=green_cells,
-                    positions=individuals,
-                    show_objective_markers=True,
-                )
-                individual_svg_dir = map_dir / "individuals"
-                individual_svg_dir.mkdir(parents=True, exist_ok=True)
-                for individual_id, cells in individual_passages.items():
-                    current = next((item for item in individuals if item["individual_id"] == individual_id), None)
-                    _write_svg_map(
-                        individual_svg_dir / f"{individual_id}.svg",
-                        passed_cells=cells,
-                        green_cells=set(),
-                        positions=[current] if current is not None else [],
-                        show_objective_markers=False,
-                    )
                 with log_path.open("a", encoding="utf-8") as stream:
                     for individual in individuals:
                         stream.write(json.dumps({
@@ -445,7 +377,7 @@ def main() -> int:
                 for individual in individuals:
                     parent_id = individual["lineage_parent_id"]
                     if parent_id:
-                        birth = f"Pai {parent_id[-6:]} | clone neural | pai: {individual['parent_score']:+d}"
+                        birth = f"Pai {parent_id[-6:]} | cérebro mutado | pai: {individual['parent_score']:+d}"
                     elif individual["birth_reason"] == "initial_population":
                         birth = "População inicial | aleatório"
                     else:
@@ -509,7 +441,7 @@ def main() -> int:
         "recent_lives": completed_lives,
         "winner": winning_result,
         "stop_reason": stop_reason,
-        "maps": {"timeline": str(timeline_path), "observer_latest": str(map_dir / "latest-observer-map.json"), "individual_latest": str(map_dir / "latest-individual-maps.json"), "observer_svg": str(map_dir / "latest-observer-map.svg"), "individual_svg_dir": str(map_dir / "individuals"), "logs": str(log_path)},
+        "logs": str(log_path),
         "memory": {
             "collective_database": str(collective_memory.database_path),
             "episodic_database": str(episode_memory.database_path),
