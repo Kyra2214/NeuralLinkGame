@@ -403,6 +403,7 @@ def main() -> int:
                         "birth_reason": lineage.get("birth_reason", "unknown"),
                         "inheritance": lineage.get("inheritance", "unknown"),
                         "parent_score": lineage.get("parent_score"),
+                        "mutation_strength": lineage.get("mutation_strength", 0.0),
                         "discovered_cells_total": len(discovered),
                         "discovered_cells_since_report": len(discovered - previous_discovered),
                         "passed_cells_total": len(passed),
@@ -419,7 +420,7 @@ def main() -> int:
                     for individual in individuals:
                         stream.write(json.dumps({
                             "population_round": population_steps,
-                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "generation", "birth_reason", "inheritance", "parent_score", "position", "score", "life_steps", "status", "discovered_cells_total", "discovered_cells_since_report", "passed_cells_total", "passed_cells_since_report", "distance_moved_since_report", "last_green_tick", "exploration_pressure")},
+                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "generation", "birth_reason", "inheritance", "parent_score", "mutation_strength", "position", "score", "life_steps", "status", "discovered_cells_total", "discovered_cells_since_report", "passed_cells_total", "passed_cells_since_report", "distance_moved_since_report", "last_green_tick", "exploration_pressure")},
                             "collective_messages_received": next(item.collective_communication_stats["messages_received"] for item in active if item.agent_id == individual["individual_id"]),
                         }, ensure_ascii=False) + "\n")
                 print(f"\n{'=' * 150}")
@@ -435,7 +436,7 @@ def main() -> int:
                 for individual in individuals:
                     parent_id = individual["lineage_parent_id"]
                     if parent_id:
-                        birth = f"Pai {parent_id[-6:]} | cérebro mutado | pai: {individual['parent_score']:+d}"
+                        birth = f"Pai {parent_id[-6:]} | mutação σ={individual['mutation_strength']:.2f} | pai: {individual['parent_score']:+d}"
                     elif individual["birth_reason"] == "initial_population":
                         birth = "População inicial | aleatório"
                     else:
