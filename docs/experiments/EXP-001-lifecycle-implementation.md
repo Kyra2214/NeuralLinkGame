@@ -293,3 +293,9 @@ Regra confirmada pelo usuário em 2026-11-29 e aplicada ao executor A-B:
 - A descoberta fica na memória coletiva, portanto a próxima vida não recebe novamente os +2 pela mesma célula.
 
 A implementação atual identifica descoberta espacial pela primeira entrada global na célula. O modelo de cores verde/vermelho como resultado explícito de exploração ainda será refinado quando o ambiente passar a produzir essas classificações; não se deve interpretar a cor como rota obrigatória.
+
+
+
+### Penalidade severa e alerta coletivo por repetição
+
+A terceira entrada do mesmo indivíduo na mesma célula aplica **-30 pontos** (antes -15), atingindo a magnitude do piso de sobrevivência. O evento é publicado no canal persistente como `repeated-cell-warning`, com coordenadas, número de entradas, penalidade, pontuação resultante e passo. Outros indivíduos podem ingerir o alerta e consultá-lo em `_collective_cell_warnings`; o aviso é evidência compartilhada, não uma ordem de movimento. A experiência também é refletida na mensagem `action-experience` do passo, permitindo que a comunicação coletiva deixe de recomendar ações associadas a recompensa negativa.
