@@ -2,109 +2,99 @@
 
 ## Estado da implementação
 
-A infraestrutura inicial está no módulo `neural_link_game.memory.population_memory`. Ela foi adicionada como camada nova e isolada. O executor A/B existente ainda não foi migrado para ela; por isso, os experimentos atuais continuam usando seus bancos e classes anteriores até a integração ser concluída.
+A arquitetura 2+X está conectada ao executor A/B como modo opt-in, separado do experimento EXP-002 legado.
 
-A regra arquitetural é **2 + X**:
-- um banco compartilhado de herança;
-- um banco compartilhado de chat;
-- um banco individual por indivíduo ativo.
+A regra é:
+- um banco compartilhado de herança: `heritage.sqlite3`;
+- um banco compartilhado de chat: `chat.sqlite3`;
+- um banco SQLite por slot individual: `individuals/individual-NNNN.sqlite3`.
 
-Com cinco indivíduos ativos, são sete bancos SQLite. Com vinte, são vinte e dois. Os arquivos individuais são slots reutilizáveis: um slot só volta à população depois da consolidação confirmada e da limpeza de seus dados de vida.
+Com cinco indivíduos ativos, a execução cria sete arquivos SQLite. A quantidade de slots individuais acompanha o pico de população simultânea e os slots limpos são reutilizados. O modo legado continua sendo o padrão para não alterar a execução EXP-002 nem seus caminhos de artefatos.
 
 ## Bancos compartilhados
 
 ### `heritage.sqlite3`
 
-Mantém:
-- `knowledge_records`: identidade canônica e payload consolidado de cada conhecimento;
-- `knowledge_evidence`: evidências append-only, com autor, geração, episódio, tick, resultado e detalhes;
-- `individual_knowledge_refs`: referências dos indivíduos para registros canônicos, preservando a origem original;
-- `consolidation_batches`: protocolo idempotente de consolidação e recuperação.
+Contém a memória canônica de herança, a classificação global de descobertas e o conhecimento espacial persistente:
+- `knowledge_records`: identidade canônica e payload consolidado;
+- `knowledge_evidence`: evidências append-only com origem, geração, episódio, tick, resultado e detalhes;
+- `individual_knowledge_refs`: referências dos indivíduos para registros canônicos;
+- `consolidation_batches`: protocolo idempotente de consolidação e recuperação;
+- tabelas da `CollectiveMemory`: classificação global de descobertas e evidências;
+- tabelas de observação espacial do `WorldKnowledgeMemory`.
 
-A identidade do conhecimento é definida por `knowledge_key`. Evidências têm hash próprio, então uma mesma descoberta pode ter uma identidade canônica sem apagar tentativas independentes, confirmações, fracassos ou contradições.
+A classificação global de descoberta continua sendo uma operação do ambiente para atribuir corretamente os +2 da primeira descoberta. Isso não fornece ao cérebro coordenadas, direção ou distância até B.
 
 ### `chat.sqlite3`
 
-Mensagens são agrupadas por `cycle_id`. Cada indivíduo consulta as mensagens endereçadas a ele ou transmitidas à população. Ao encerrar o ciclo, `clear_cycle()` descarta todas as mensagens daquele ciclo, inclusive as que ninguém recebeu. Não existe fila de pendências nem entrega retroativa.
+Contém a tabela de mensagens coletivas do `WorldKnowledgeMemory`. As mensagens são lidas com cursor crescente e apagadas a cada 100 rodadas globais, depois de cada indivíduo ativo ter tido uma última oportunidade de ingestão.
 
-A limpeza do ciclo deve ocorrer somente depois que a população ativa tiver tido sua oportunidade de leitura. A coordenação dos ciclos de 100 rodadas será conectada ao executor na etapa de integração.
+Um recém-nascido começa no maior ID de mensagem existente no instante do nascimento. Portanto, não recebe retroativamente mensagens publicadas antes de existir. Mensagens endereçadas a outro indivíduo não são entregues. Não há fila de pendências.
 
 ## Bancos individuais
 
-Cada arquivo individual contém:
-- `inherited_refs`: somente IDs dos conhecimentos herdados e sua origem;
-- `local_knowledge`: fatos aprendidos durante a vida atual;
-- `local_evidence`: evidências produzidas ou interpretadas pelo indivíduo;
+Cada arquivo individual reúne, no mesmo SQLite:
+- `inherited_refs`: IDs dos conhecimentos herdados e sua origem;
+- `local_knowledge` e `local_evidence`: aprendizados próprios e descobertas;
+- `semantic_contexts` e `semantic_evidence`: resultados associados aos contextos sensoriais;
+- `learned_skills`: habilidades contextuais;
+- `interpreted_semantic_evidence`: interpretação de mensagens recebidas;
 - `individual_metadata`: versão do schema e identidade do slot.
 
-O indivíduo não recebe uma cópia recursiva dos bancos ancestrais. No nascimento, `load_inheritance()` consulta as referências consolidadas do pai uma única vez, materializa o snapshot necessário em memória do processo e grava localmente apenas os IDs de referência. O snapshot retornado deve ser mantido pelo episódio como contexto herdado; a camada de decisão ainda será adaptada para consumi-lo. Depois do nascimento, esta API não exige novas consultas ao banco central para acessar o snapshot já carregado.
+Os três módulos semânticos usam tabelas separadas no mesmo arquivo individual. Assim não são criados três bancos por indivíduo.
 
-O conhecimento aprendido durante a vida é gravado no banco individual. A API `record_knowledge()` registra a identidade do fato separadamente de cada evidência.
+## Herança por referência
 
-## Ciclo de vida
+No nascimento, `load_inheritance()` consulta uma vez as referências consolidadas do pai, cria as referências do descendente e devolve um snapshot em memória do processo. Os payloads ancestrais não são copiados para o banco individual.
 
-1. **Nascimento:** `acquire(individual_id)` reserva um slot vazio. `load_inheritance(parent_id=...)` carrega uma única vez o conhecimento ancestral já consolidado.
-2. **Vida:** o indivíduo trabalha em seu banco individual e consulta o chat do ciclo atual. A herança central não participa do caminho normal de decisão.
-3. **Comunicação:** `ChatMemory.read_cycle()` entrega apenas mensagens disponíveis naquele ciclo. Mensagens não recebidas não ficam pendentes.
-4. **Morte:** `consolidate_and_release()` grava fatos e evidências na herança em uma transação, cria o lote de consolidação e confirma o commit.
-5. **Limpeza:** somente depois do commit central o banco individual é limpo e o slot liberado.
-6. **Novo nascimento:** o slot limpo pode ser reutilizado sem criar outro arquivo.
+O snapshot é conectado a:
+- `SemanticMemory`, para recuperar estatísticas de contextos sensoriais herdados;
+- `LearningMemoryRepository`, para consultar habilidades herdadas;
+- `SemanticKnowledgeMemory`, para fornecer relações interpretadas herdadas.
+
+Descobertas e outras evidências genéricas também são preservadas nas referências e ficam disponíveis no snapshot do episódio. Ainda não existe um sensor neural específico para consultar cada tipo de descoberta genérica por contexto espacial.
+
+Durante a vida, as consultas contextuais dos sensores usam os dados locais e o snapshot herdado em memória. O cérebro não consulta continuamente o banco central de herança.
+
+## Ciclo de vida conectado
+
+1. **Nascimento:** o executor reserva um slot individual, carrega uma vez as referências ancestrais e inicializa os módulos de memória no mesmo arquivo SQLite.
+2. **Vida:** o indivíduo grava seus resultados, habilidades, descobertas e mensagens interpretadas no próprio banco. O chat é consultado para novas mensagens.
+3. **Ciclo de comunicação:** a cada 100 rodadas globais, todos os indivíduos ainda ativos fazem a ingestão final. Só depois o executor limpa as mensagens daquele ciclo.
+4. **Morte:** o executor consolida as tabelas genéricas, contextuais, de habilidades e semânticas na herança, preservando evidências e procedência.
+5. **Limpeza:** após o commit da herança, as tabelas de dados do banco individual são limpas e o slot pode ser reutilizado.
+6. **Vitória:** a memória do vencedor também é consolidada. Vidas ainda ativas no encerramento por limite de rodadas ou interrupção mantêm seus bancos individuais intactos.
 
 ## Segurança e recuperação
 
-- `knowledge_key` identifica o fato; `evidence_hash` identifica a evidência individual.
-- Inserções de evidência são idempotentes.
+- `knowledge_key` identifica o fato; `evidence_hash` identifica cada evidência.
+- Evidências independentes são preservadas mesmo quando compartilham a mesma identidade de conhecimento.
 - `consolidation_id` é determinístico por indivíduo e episódio.
-- Se o processo cair depois do commit central e antes da limpeza individual, o próximo `PopulationMemoryManager` chama `recover_committed_consolidations()`, limpa o slot e marca o lote como concluído.
-- Slots encontrados sem consolidação confirmada não são reutilizados automaticamente. Eles aparecem em `orphaned_slots`, evitando que um reinício sobrescreva dados de uma vida interrompida antes do commit.
+- Se o processo cair depois do commit central e antes da limpeza individual, o próximo `PopulationMemoryManager` executa `recover_committed_consolidations()`.
+- Slots sem consolidação confirmada não são reutilizados automaticamente. Eles ficam identificados em `orphaned_slots`.
 - A limpeza usa `DELETE` nas tabelas de dados e preserva o schema. Não executa `VACUUM` a cada morte.
-- O banco de herança mantém evidências originais. Deduplicação não significa apagar proveniência.
+- Mensagens de chat não recebidas são descartadas no limite do ciclo, sem reentrega posterior.
 
-## API inicial
+## Como iniciar o modo 2+X
 
-```python
-from neural_link_game.memory.population_memory import PopulationMemoryManager
+O modo legado continua padrão. Para iniciar uma execução nova e separada:
 
-memory = PopulationMemoryManager("artifacts/experiment/memory")
-
-individual = memory.acquire("agent-0001")
-inherited = memory.load_inheritance(
-    parent_id=None,
-    child_id="agent-0001",
-    child_memory=individual,
-)
-
-# Durante a vida:
-individual.record_knowledge(
-    knowledge_key="area:84:classification",
-    kind="area-discovery",
-    payload={"area": 84, "classification": "green"},
-    individual_id="agent-0001",
-    generation=0,
-    episode_id="episode-0001",
-    tick=12,
-    outcome="success",
-    evidence={"observation": "entered-unknown-area"},
-)
-
-# No encerramento da vida:
-memory.consolidate_and_release(
-    individual_id="agent-0001",
-    generation=0,
-    episode_id="episode-0001",
-)
-memory.close()
+```bash
+PYTHONPATH=src python -u -m neural_link_game.examples.run_a_to_b_population --memory-architecture 2+x
 ```
 
-## Etapas de integração ainda necessárias
+Os caminhos padrão desse modo são:
+- resultado: `artifacts/exp-003-a-to-b-2plusx/result.json`;
+- memória: `artifacts/exp-003-a-to-b-2plusx/memory/`.
 
-Esta primeira entrega fornece o armazenamento e o protocolo de ciclo de vida, mas não declara a migração completa do executor. Próximas etapas:
-1. conectar o gerenciador à criação e ao encerramento de cada episódio;
-2. mover memória semântica, habilidades aprendidas e interpretação do chat para o arquivo individual, evitando colisões de nomes de tabelas;
-3. fazer os sensores e o cérebro consumirem o snapshot herdado carregado no nascimento;
-4. separar o produtor de mensagens do chat e consolidar as mensagens efetivamente interpretadas no banco individual;
-5. executar a limpeza do chat no limite de cada ciclo de 100 rodadas, depois da oportunidade de leitura dos indivíduos ativos;
-6. consolidar todos os tipos de aprendizado relevantes na morte, com testes de queda e repetição;
-7. validar o novo executor em diretório de experimento separado, sem reaproveitar ou alterar os artefatos EXP-002 existentes.
+O tamanho da população pode ser definido com `--population-size X`. A execução continua usando vidas de 400 passos, limite de pontuação -30 e até 5.000 rodadas globais por padrão. O destino continua oculto dos sensores e das decisões.
 
-A infraestrutura nova não deve ser conectada ao experimento em andamento. A migração ocorrerá em um executor/experimento separado, preservando os bancos atuais para comparação.
+## Validação pendente
+
+A integração foi conectada no código, mas ainda precisa passar pela validação automatizada e por uma execução experimental isolada. Não iniciar sobre diretórios de artefatos existentes. A primeira validação deve usar o diretório EXP-003 vazio e conferir:
+1. criação de exatamente dois bancos compartilhados e X bancos individuais;
+2. leitura de herança no nascimento e ausência de leituras do banco de herança pelos sensores durante a vida;
+3. persistência local de descobertas, resultados, habilidades e mensagens interpretadas;
+4. limpeza do chat a cada 100 rodadas, sem mensagens antigas para recém-nascidos;
+5. consolidação idempotente e reutilização segura dos bancos individuais;
+6. preservação dos bancos das vidas ainda ativas se a execução for interrompida.
