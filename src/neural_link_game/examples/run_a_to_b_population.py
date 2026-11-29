@@ -31,6 +31,7 @@ from neural_link_game.memory.semantic_memory import SemanticMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
+from neural_link_game.memory.population_memory import PopulationMemoryManager
 
 
 GOAL = Vector2(300.0, 200.0)
@@ -76,9 +77,25 @@ def _make_life(
     birth_reason: str = "initial_population",
     parent_score: int | None = None,
     mutation_strength: float = 0.15,
+    population_memory: PopulationMemoryManager | None = None,
+    parent_memory_id: str | None = None,
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
+    individual_memory = None
+    inherited_knowledge = ()
+    if population_memory is not None:
+        individual_memory = population_memory.acquire(individual_id)
+        inherited_knowledge = population_memory.load_inheritance(
+            parent_id=parent_memory_id, child_id=individual_id,
+            child_memory=individual_memory,
+        )
+        semantic_memory = SemanticMemory(individual_memory.database_path)
+        learning_memory = LearningMemoryRepository(individual_memory.database_path)
+        semantic_knowledge = SemanticKnowledgeMemory(
+            individual_memory.database_path,
+            table_name="interpreted_semantic_evidence",
+        )
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     sensor_suite = episode.agent.get_component(SensorSuite)
     # O destino existe para o motor verificar a vitória, mas não entra nas observações.
@@ -159,6 +176,10 @@ def _make_life(
     episode.semantic_memory = semantic_memory
     episode.learning_memory = learning_memory
     episode.semantic_knowledge_memory = semantic_knowledge
+    episode.individual_memory = individual_memory
+    episode.population_memory = population_memory
+    episode.inherited_knowledge = inherited_knowledge
+    episode.recorder.set_metadata("inherited_knowledge_records", len(inherited_knowledge))
     episode.semantic_memory_base_size = sensor_size
     episode.genetic_metadata = {
         "topology_mutation": topology_operation,
@@ -191,6 +212,10 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--population-size", type=int, default=5)
     parser.add_argument(
+        "--memory-architecture", choices=("legacy", "2+x"), default="legacy",
+        help="legacy preserva os bancos atuais; 2+x usa dois bancos compartilhados e um por vida ativa.",
+    )
+    parser.add_argument(
         "--max-population-steps",
         type=int,
         default=5_000,
@@ -199,16 +224,30 @@ def main() -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("artifacts/exp-002-a-to-b-5000/result.json"),
+        default=None,
     )
     parser.add_argument(
         "--memory-dir",
         type=Path,
-        default=Path("artifacts/exp-002-a-to-b-5000/memory"),
+        default=None,
     )
     args = parser.parse_args()
-    if args.population_size != 5:
-        parser.error("Este experimento está definido para exatamente cinco indivíduos ativos.")
+    if args.population_size < 1:
+        parser.error("--population-size deve ser positivo.")
+    if args.memory_architecture == "legacy" and args.population_size != 5:
+        parser.error("A arquitetura legacy está definida para exatamente cinco indivíduos ativos.")
+    if args.output is None:
+        args.output = Path(
+            "artifacts/exp-003-a-to-b-2plusx/result.json"
+            if args.memory_architecture == "2+x"
+            else "artifacts/exp-002-a-to-b-5000/result.json"
+        )
+    if args.memory_dir is None:
+        args.memory_dir = Path(
+            "artifacts/exp-003-a-to-b-2plusx/memory"
+            if args.memory_architecture == "2+x"
+            else "artifacts/exp-002-a-to-b-5000/memory"
+        )
     if args.max_population_steps is not None and args.max_population_steps < 1:
         parser.error("--max-population-steps deve ser positivo.")
 
