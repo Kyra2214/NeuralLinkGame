@@ -246,6 +246,17 @@ def main() -> int:
                         "reason": episode.reason,
                         "distance_remaining": remaining,
                     })
+                    with log_path.open("a", encoding="utf-8") as stream:
+                        stream.write(json.dumps({
+                            "event": "life_ended",
+                            "population_round": population_steps,
+                            "individual_id": episode.agent_id,
+                            "life_steps": episode.world.tick,
+                            "score": episode.score_tracker.score,
+                            "status": episode.status,
+                            "reason": episode.reason,
+                            "lineage_parent_id": lineage_parent_by_id.get(episode.agent_id),
+                        }, ensure_ascii=False) + "\\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
                     alpha = None
@@ -341,7 +352,8 @@ def main() -> int:
                     for individual in individuals:
                         stream.write(json.dumps({
                             "population_round": population_steps,
-                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "position", "score", "life_steps", "status", "last_green_tick", "exploration_pressure")}
+                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "position", "score", "life_steps", "status", "last_green_tick", "exploration_pressure")},
+                            "collective_messages_received": next(item.collective_communication_stats["messages_received"] for item in active if item.agent_id == individual["individual_id"]),
                         }, ensure_ascii=False) + "\n")
                 positions = ", ".join(
                     f"{item['individual_id']}@({item['position']['x']:.1f},{item['position']['y']:.1f})"
