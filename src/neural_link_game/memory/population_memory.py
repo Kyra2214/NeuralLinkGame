@@ -921,19 +921,34 @@ class PopulationMemoryManager:
                         ) VALUES(?,?,?,?)""",
                         (individual_id, record_id, individual_id, now),
                     )
+                kind_by_key = {item["knowledge_key"]: item["kind"] for item in knowledge}
                 for item in evidence:
                     record_id = _digest(item["knowledge_key"])
-                    db.execute(
-                        """INSERT OR IGNORE INTO knowledge_evidence(
-                            evidence_hash, record_id, individual_id, generation,
-                            episode_id, tick, outcome, evidence_json, recorded_at
-                        ) VALUES(?,?,?,?,?,?,?,?,?)""",
-                        (
-                            item["evidence_hash"], record_id, item["individual_id"],
-                            item["generation"], item["episode_id"], item["tick"],
-                            item["outcome"], item["evidence_json"], item["recorded_at"],
-                        ),
+                    values = (
+                        item["evidence_hash"], record_id, item["individual_id"],
+                        item["generation"], item["episode_id"], item["tick"],
+                        item["outcome"], item["evidence_json"], item["recorded_at"],
                     )
+                    if kind_by_key.get(item["knowledge_key"]) == "learned-skill":
+                        db.execute(
+                            """INSERT INTO knowledge_evidence(
+                                evidence_hash, record_id, individual_id, generation,
+                                episode_id, tick, outcome, evidence_json, recorded_at
+                            ) VALUES(?,?,?,?,?,?,?,?,?)
+                            ON CONFLICT(evidence_hash) DO UPDATE SET
+                                evidence_json=excluded.evidence_json,
+                                recorded_at=excluded.recorded_at
+                            WHERE excluded.recorded_at > knowledge_evidence.recorded_at""",
+                            values,
+                        )
+                    else:
+                        db.execute(
+                            """INSERT OR IGNORE INTO knowledge_evidence(
+                                evidence_hash, record_id, individual_id, generation,
+                                episode_id, tick, outcome, evidence_json, recorded_at
+                            ) VALUES(?,?,?,?,?,?,?,?,?)""",
+                            values,
+                        )
                 db.execute(
                     """INSERT INTO consolidation_batches(
                         consolidation_id, individual_id, slot_id, generation, status,
