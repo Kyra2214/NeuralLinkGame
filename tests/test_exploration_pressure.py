@@ -76,3 +76,14 @@ def test_own_green_discovery_resets_pressure_clock():
     assert tracker.advance(tick=226) == ()
     assert tracker.advance(tick=227) == (-10,)
 
+def test_single_discovered_route_uses_its_distance_halved_without_extra_averaging():
+    tracker = ExplorationPressureTracker()
+    tracker.record_green(
+        tick=40,
+        cell=(120, 200),
+        distance_from_origin=120,
+    )
+
+    # Uma única rota: a média de um único valor é o próprio valor.
+    assert tracker.threshold == 60
+    assert tracker.samples == []
