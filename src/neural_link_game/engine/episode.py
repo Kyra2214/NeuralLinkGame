@@ -153,6 +153,14 @@ class EpisodeRunner:
         self.progress_feedback_target: Vector2 | None = None
         self.shared_episodic_memory = False
         self.world_knowledge_memory: Any | None = None
+        self.collective_communication_enabled = False
+        self._collective_message_cursor = 0
+        self._collective_action_evidence: dict[
+            tuple[int, int, tuple[float, ...]], list[float]
+        ] = {}
+        self.collective_communication_stats = {
+            "messages_sent": 0, "messages_received": 0, "actions_reused": 0
+        }
 
     def observe(self) -> tuple[float, ...]:
         values = self.agent.observe(self.world)
@@ -384,6 +392,23 @@ class EpisodeRunner:
             self.score_tracker.consume(timeout_events, self.world)
 
         reward = self.score_tracker.score - previous_score
+        if self.collective_communication_enabled and self.world_knowledge_memory is not None:
+            previous_cell = (floor(previous_position.x), floor(previous_position.y))
+            self.publish_collective_message(
+                "action-experience",
+                {
+                    "cell": {"x": previous_cell[0], "y": previous_cell[1]},
+                    "action": [float(value) for value in action],
+                    "reward": float(reward),
+                    "next_cell": {
+                        "x": floor(self.agent.transform.position.x),
+                        "y": floor(self.agent.transform.position.y),
+                    },
+                    "score": self.score_tracker.score,
+                    "step": self.world.tick,
+                },
+            )
+            self.collective_communication_stats["messages_sent"] += 1
         done = self.status != "running"
         self.experience.append(
             ExperienceStep(
@@ -416,6 +441,16 @@ class EpisodeRunner:
             neural_action = self.agent.brain.decide(observation)
         self.last_memory_decision = None
         self._last_decision_context_id = None
+        if self.collective_communication_enabled:
+            self._ingest_collective_messages()
+            communicated_action = self._select_communicated_action(neural_action)
+            if communicated_action is not None:
+                self.collective_communication_stats["actions_reused"] += 1
+                self.last_memory_decision = {
+                    "source": "collective-communication",
+                    "action": list(communicated_action),
+                }
+                return communicated_action
         context_id = self.resolve_memory_context(observation)
         self._last_decision_context_id = context_id
         if not context_id:
@@ -560,6 +595,59 @@ class EpisodeRunner:
             cell_y=cell_y,
             include_history=include_history,
         )
+
+    def _ingest_collective_messages(self) -> None:
+        """Recebe mensagens novas e transforma experiências em evidência local de decisão."""
+        if self.world_knowledge_memory is None:
+            return
+        messages = self.read_collective_messages(
+            after_message_id=self._collective_message_cursor,
+            limit=10_000,
+        )
+        for message in messages:
+            self._collective_message_cursor = max(
+                self._collective_message_cursor, int(message["message_id"])
+            )
+            if message["message_type"] != "action-experience":
+                continue
+            payload = message["payload"]
+            cell = payload.get("cell")
+            action = payload.get("action")
+            reward = payload.get("reward")
+            if not isinstance(cell, dict) or not isinstance(action, list) or len(action) != 2:
+                continue
+            if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in action):
+                continue
+            if isinstance(reward, bool) or not isinstance(reward, (int, float)):
+                continue
+            x, y = cell.get("x"), cell.get("y")
+            if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+                continue
+            key = (x, y, tuple(round(float(value), 3) for value in action))
+            evidence = self._collective_action_evidence.setdefault(key, [0.0, 0.0])
+            evidence[0] += float(reward)
+            evidence[1] += 1.0
+            self.collective_communication_stats["messages_received"] += 1
+
+    def _select_communicated_action(
+        self, neural_action: tuple[float, ...]
+    ) -> tuple[float, ...] | None:
+        """Reutiliza ação compartilhada apenas quando há evidência positiva no mesmo local."""
+        position = self.agent.transform.position
+        cell_x, cell_y = floor(position.x), floor(position.y)
+        candidates = []
+        for (x, y, action), (total_reward, count) in self._collective_action_evidence.items():
+            if x != cell_x or y != cell_y or count <= 0:
+                continue
+            average_reward = total_reward / count
+            if average_reward > 0:
+                candidates.append((average_reward, count, action))
+        if not candidates:
+            return None
+        _, _, selected = max(candidates, key=lambda item: (item[0], item[1]))
+        if len(selected) != len(neural_action):
+            return None
+        return tuple(float(value) for value in selected)
 
     def publish_collective_message(
         self,
@@ -767,6 +855,7 @@ class EpisodeRunner:
         progress_feedback_target = self.progress_feedback_target
         shared_episodic_memory = self.shared_episodic_memory
         world_knowledge_memory = self.world_knowledge_memory
+        collective_communication_enabled = self.collective_communication_enabled
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -790,6 +879,7 @@ class EpisodeRunner:
         fresh.progress_feedback_target = progress_feedback_target
         fresh.shared_episodic_memory = shared_episodic_memory
         fresh.world_knowledge_memory = world_knowledge_memory
+        fresh.collective_communication_enabled = collective_communication_enabled
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
