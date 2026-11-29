@@ -153,6 +153,7 @@ class EpisodeRunner:
         self.progress_feedback_target: Vector2 | None = None
         self._cell_entry_counts: dict[tuple[int, int], int] = {}
         self._penalized_repeat_cells: set[tuple[int, int]] = set()
+        self._collective_cell_warnings: dict[tuple[int, int], list[dict[str, Any]]] = {}
         self.shared_episodic_memory = False
         self.world_knowledge_memory: Any | None = None
         self.collective_communication_enabled = False
@@ -237,8 +238,7 @@ class EpisodeRunner:
                         },
                     },
                 )
-            # Terceira entrada na mesma célula: -15. Célula conhecida não
-            # recebe -1 por si só; só a repetição excessiva é penalizada.
+            # Terceira entrada na mesma célula: -30, com alerta coletivo.
             if visit_count == 3 and current_cell not in self._penalized_repeat_cells:
                 self.score_tracker.apply_repeated_cell_penalty(
                     cell_x=current_cell[0],
@@ -247,6 +247,19 @@ class EpisodeRunner:
                     tick=self.world.tick,
                 )
                 self._penalized_repeat_cells.add(current_cell)
+                if self.world_knowledge_memory is not None:
+                    self.publish_collective_message(
+                        "repeated-cell-warning",
+                        {
+                            "cell": {"x": current_cell[0], "y": current_cell[1]},
+                            "visit_count": visit_count,
+                            "penalty": self.score_tracker.policy.repeated_cell,
+                            "score_after_penalty": self.score_tracker.score,
+                            "step": self.world.tick,
+                            "lesson": "third-entry-same-cell-strong-penalty",
+                        },
+                    )
+                    self.collective_communication_stats["messages_sent"] += 1
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
         if self.discovery_classifier is not None and decision_context_id:
@@ -601,9 +614,17 @@ class EpisodeRunner:
             self._collective_message_cursor = max(
                 self._collective_message_cursor, int(message["message_id"])
             )
+            payload = message["payload"]
+            if message["message_type"] == "repeated-cell-warning":
+                cell = payload.get("cell")
+                if isinstance(cell, dict):
+                    x, y = cell.get("x"), cell.get("y")
+                    if all(isinstance(value, int) and not isinstance(value, bool) for value in (x, y)):
+                        self._collective_cell_warnings.setdefault((x, y), []).append(payload)
+                        self.collective_communication_stats["messages_received"] += 1
+                continue
             if message["message_type"] != "action-experience":
                 continue
-            payload = message["payload"]
             cell = payload.get("cell")
             action = payload.get("action")
             reward = payload.get("reward")
