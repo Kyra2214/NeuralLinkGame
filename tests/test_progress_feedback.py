@@ -120,45 +120,42 @@ def test_new_life_can_query_episode_saved_by_another_individual(tmp_path):
 
 
 
-def test_collective_discovery_reward_is_paid_only_once_across_individuals(tmp_path):
+def test_spatial_discovery_reward_is_paid_only_once_across_individuals(tmp_path):
     from neural_link_game.memory.collective_memory import CollectiveMemory
 
     phase = create_single_goal_400_phase()
     collective = CollectiveMemory(tmp_path / "collective.sqlite3")
-    context_id = "phase:single-goal-400:revision:1:objectives:reach-goal=pending"
-    metadata = {
-        "state": [0.0, 1.0],
-        "action": [0.0, 1.0],
-        "consequence": {"position": {"x": 0, "y": 1}},
-    }
+    target = Vector2(300.0, 200.0)
 
     first = EpisodeRunner(phase, individual_id="first-discoverer")
     first.discovery_classifier = collective.classify_and_record
-    first.report_discovery(
-        "cell:0:1",
-        context_id=context_id,
-        metadata=metadata,
-    )
+    first.progress_feedback_target = target
+    first.step((1.0, 0.0))
 
     second = EpisodeRunner(phase, individual_id="second-discoverer")
     second.discovery_classifier = collective.classify_and_record
-    second.report_discovery(
-        "cell:0:1",
-        context_id=context_id,
-        metadata=metadata,
-    )
+    second.progress_feedback_target = target
+    second.step((1.0, 0.0))
 
-    # Repetir a descoberta pelo primeiro indivíduo também não paga novamente.
-    first.report_discovery(
-        "cell:0:1",
-        context_id=context_id,
-        metadata=metadata,
-    )
+    first_discovery_events = [
+        event for event in first.score_tracker.events
+        if event.kind == "discovery.new"
+    ]
+    second_discovery_events = [
+        event for event in second.score_tracker.events
+        if event.kind in {"discovery.new", "discovery.known"}
+    ]
 
-    assert first.score_tracker.score == 2
-    assert second.score_tracker.score == 0
-    assert [event.delta for event in first.score_tracker.events] == [2, 0]
-    assert [event.delta for event in second.score_tracker.events] == [0]
+    # Ambos avançaram +1, mas somente o primeiro descobriu a célula globalmente.
+    assert first.score_tracker.score == 3
+    assert second.score_tracker.score == 1
+    assert len(first_discovery_events) == 1
+    assert first_discovery_events[0].delta == 2
+    assert len(second_discovery_events) == 1
+    assert second_discovery_events[0].kind == "discovery.known"
+    assert second_discovery_events[0].delta == 0
+
     discoveries = collective.search(phase_id=phase.phase_id, limit=10)
     assert len(discoveries) == 1
-    assert discoveries[0]["observation_count"] == 3
+    assert discoveries[0]["discovery_id"] == "spatial-cell:1:200"
+    assert discoveries[0]["observation_count"] == 2
