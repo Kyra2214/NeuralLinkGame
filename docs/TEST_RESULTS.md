@@ -353,3 +353,41 @@ O cérebro foi inicializado com pesos aleatórios e não houve treinamento/evolu
 ### Conclusão
 
 Os dois testes específicos do cenário passaram. A primeira execução foi concluída até o limite configurado, com timeout e sem atingir o objetivo. A análise seguinte deve examinar a trajetória e os dados sensoriais antes de introduzir aprendizagem ou alterar a regra. Não foi reportada execução da suíte completa nem de CI nesta rodada.
+
+
+## 2026-11-29 - Testes da política de ciclo de vida individual
+
+**Implementação testada:** `718c089d1b85d65907f69a855fbb871866f59b36` (política de vida individual).  
+**Testes:** `f288cba3301875788931fe317347df8db077c99a`.  
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.
+
+### Teste direcionado
+
+Comando:
+
+```bash
+python -m pytest tests/test_individual_lifecycle.py -v
+```
+
+Resultado reportado:
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 13 |
+| Falhas | 0 |
+| Avisos | 1 |
+| Duração | 0,12 s |
+
+### Cobertura exercitada
+
+- Limites padrão de 1.000 passos por vida e pontuação mínima -30.
+- Encerramento ao atingir qualquer um dos dois limites.
+- Ausência de encerramento antes dos limites.
+- Prioridade da vitória quando a chegada ao objetivo coincide com uma condição terminal.
+- Rejeição de estados e configurações inválidos.
+
+O usuário não informou o texto do aviso; por isso, sua origem não é atribuída aqui.
+
+### Conclusão e escopo
+
+A política isolada passou nos 13 testes reportados. Isso valida as regras determinísticas de encerramento cobertas pelo módulo, mas **não valida ainda** renascimento automático, manutenção de cinco indivíduos ativos, persistência de experiência de cada vida ou herança efetiva da memória coletiva. A suíte completa também não foi reportada nesta rodada.
