@@ -58,6 +58,7 @@ O projeto já possui um **editor visual de fases**, no qual é possível montar 
 - [Aprendizado individual](docs/INDIVIDUAL_LEARNING.md)
 - [População e execução](docs/POPULATION.md)
 - [Memória individual e coletiva](docs/MEMORY.md)
+- [Comportamento do Indivíduo e Regras de Sobrevivência](docs/Comportamento%20do%20Indiv%C3%ADduo%20e%20Regras%20de%20Sobreviv%C3%AAncia.md)
 - [Perfis corporais e interfaces sensório-motoras](docs/BODY_PROFILES.md)
 - [Integridade, backup e restauração](docs/DATA_INTEGRITY_BACKUP.md)
 - [Requisitos de hardware](docs/HARDWARE_REQUIREMENTS.md)
