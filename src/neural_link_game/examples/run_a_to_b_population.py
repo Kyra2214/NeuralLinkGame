@@ -614,6 +614,14 @@ def main() -> int:
     else:
         winning_result = None
 
+    # Exportação integral reservada ao observador: inclui replay, eventos,
+    # observações e ações de todas as vidas. Agentes consultam apenas seu próprio ID.
+    observer_archive_path = args.memory_dir / "observer-episodes.json"
+    observer_archive_path.write_text(
+        episode_memory.export_json(),
+        encoding="utf-8",
+    )
+
     summary = {
         "experiment": "EXP-001-a-to-b-five-active",
         "seed": args.seed,
@@ -625,9 +633,11 @@ def main() -> int:
         "winner": winning_result,
         "stop_reason": stop_reason,
         "logs": str(log_path),
+        "observer_archive": str(observer_archive_path),
         "memory": {
             "collective_database": str(collective_memory.database_path),
             "episodic_database": str(episode_memory.database_path),
+            "observer_archive": str(observer_archive_path),
             "world_knowledge_database": str(world_knowledge.database_path),
             "behavior_archive": str(behavior_archive.path),
             "behavior_archive_entries": len(behavior_archive),
