@@ -117,3 +117,43 @@ A ordem das entidades é mantida; a seleção continua usando distância estrita
 ### Validação pendente
 
 Esta alteração ainda não tem resultado de testes nem benchmark reportado. A próxima execução no Termux deve validar a suíte completa e repetir a mesma carga de benchmark das quatro fases, para medir o efeito real e verificar equivalência.
+
+
+## 2026-11-29 - Resultado da primeira otimização estrutural do RaySensor
+
+**Implementação medida:** `3e880c9126d6a8eda2ee8d3de8a55ed4763f0596`.  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10.  
+**Carga:** 20 indivíduos, 300 passos por indivíduo, 3 repetições, rede 26→16→12→2 (662 parâmetros).  
+**Validação funcional reportada:** 10 testes geométricos + 7 testes de depuração + suíte completa com 181 passed, 2 skipped, 0 failed e 4 subtests passed; 2 warnings; suíte em 10,75 s.
+
+### Antes e depois
+
+| Fase | Antes (ms/passo) | Depois (ms/passo) | Redução | Antes (passos/s) | Depois (passos/s) |
+|---|---:|---:|---:|---:|---:|
+| simple | 2,765 | 2,692 | 2,6% | 361,68 | 371,52 |
+| alternative | 1,587 | 1,571 | 1,0% | 630,30 | 636,44 |
+| exploration | 2,737 | 2,546 | 7,0% | 365,38 | 392,72 |
+| compound | 2,707 | 2,454 | 9,3% | 369,38 | 407,56 |
+
+### Custo do RaySensor
+
+| Fase | Antes (ms/passo) | Depois (ms/passo) | Redução |
+|---|---:|---:|---:|
+| simple | 2,1436 | 1,9705 | 8,1% |
+| alternative | 1,1111 | 1,1586 | -4,3% (regressão medida) |
+| exploration | 2,1163 | 1,7865 | 15,6% |
+| compound | 1,8791 | 1,4670 | 21,9% |
+
+A fase alternative apresentou aumento medido no custo isolado do RaySensor, embora o custo total por passo tenha melhorado ligeiramente. Isso deve ser tratado como variação/regressão localizada a investigar, não escondida pelo resultado agregado.
+
+### Interpretação
+
+O custo total por passo caiu nas quatro fases. As maiores reduções ocorreram em compound e exploration. O RaySensor caiu em três das quatro fases, com exceção de alternative. A etapa de sensores continua sendo o principal gargalo, portanto há espaço para novas otimizações.
+
+Os benchmarks são medições locais reportadas pelo usuário; diferenças pequenas podem refletir ruído do dispositivo e do runtime. Os dados não demonstram, por si só, ganho estatisticamente significativo. Os JSONs estão no Termux em `~/bench_simple_new.json`, `~/bench_alternative_new.json`, `~/bench_exploration_new.json` e `~/bench_compound_new.json`, não versionados.
+
+### Próxima investigação
+
+1. Examinar a variação do RaySensor na fase alternative.
+2. Identificar oportunidades adicionais de reduzir custo de sensores sem alterar geometria, número de raios, alcance, FOV, ordem de colisão ou determinismo.
+3. Manter os quatro benchmarks e os testes de contrato como comparação obrigatória para cada otimização.
