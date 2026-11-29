@@ -53,3 +53,49 @@ Os avisos não causaram falhas. Não foi reportada execução de CI nesta valida
 ### Conclusão
 
 A suíte completa passou sem falhas no ambiente Termux informado. A correção de retenção episódica está validada localmente. Esta execução passa a ser a referência registrada para a próxima rodada de desenvolvimento; novas alterações devem receber uma nova entrada neste histórico.
+
+
+## 2026-11-29 - Suíte completa e benchmark de quatro fases
+
+**Branch:** `main`  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10  
+**Executor:** execução local reportada pelo usuário  
+**Commit executado:** documentação e protocolo já sincronizados a partir de `549f48a`; o SHA exato do HEAD local durante a execução não foi informado.
+
+### Suíte completa
+
+Comando:
+
+```bash
+PYTHONPATH=src python -m pytest -q
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 171 |
+| Testes ignorados | 2 |
+| Falhas | 0 |
+| Subtestes aprovados | 4 |
+| Avisos | 2 |
+| Duração | 10,04 s |
+
+Avisos: alias `CallSpec2` do plugin `anyio` com aviso de depreciação no pytest; entrada ZIP duplicada `knowledge/facts.json` no teste de integridade que verifica adulteração de arquivo. Nenhum aviso causou falha.
+
+### Benchmarks
+
+Carga comum: 20 indivíduos, 300 passos por indivíduo, 3 repetições, rede 26→16→12→2 (662 parâmetros).
+
+| Fase | Mediana (ms/passo) | Passos/s | Sensores (ms/passo) | RaySensor (ms/passo) | RaySensor dentro dos sensores |
+|---|---:|---:|---:|---:|---:|
+| simple | 2,765 | 361,68 | 2,3746 | 2,1436 | 90,27% |
+| alternative | 1,587 | 630,30 | 1,2985 | 1,1111 | 85,56% |
+| exploration | 2,737 | 365,38 | 2,3696 | 2,1163 | 89,31% |
+| compound | 2,707 | 369,38 | 2,1047 | 1,8791 | 89,28% |
+
+Estimativa de indivíduos por quadro a 60 fps: 6 (simple), 10 (alternative), 6 (exploration), 6 (compound).
+
+Os JSONs foram gerados localmente em `~/bench_simple.json`, `~/bench_alternative.json`, `~/bench_exploration.json` e `~/bench_compound.json`. Os arquivos permanecem no dispositivo do usuário; não foram enviados ao repositório.
+
+### Conclusão
+
+A suíte permanece sem falhas. RaySensor é consistentemente o maior custo entre os sensores nas quatro fases, representando aproximadamente 85,56% a 90,27% do custo medido dentro da etapa de sensores. Próxima investigação: otimizar preparação e varredura geométrica sem alterar número de raios, alcance, campo de visão, precisão ou resultados.
