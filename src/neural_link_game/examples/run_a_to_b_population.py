@@ -79,10 +79,10 @@ def _make_life(
     episode.recorder.set_metadata("life_serial", serial)
     episode.recorder.set_metadata("memory_scope", "shared_all_lives")
     episode.completion_handler = (
-        lambda current=episode, serial_number=serial: episode_memory.save_episode(
+        lambda current=episode, generation_number=generation: episode_memory.save_episode(
             episode_id=current.episode_id,
             individual_id=current.agent_id,
-            generation=serial_number,
+            generation=generation_number,
             phase_id=current.phase.phase_id,
             phase_revision=current.phase.revision,
             result=current.result(),
@@ -337,7 +337,7 @@ def main() -> int:
                             "population_round": population_steps,
                             "individual_id": replacement.agent_id,
                             **lineage_records[replacement.agent_id],
-                        }, ensure_ascii=False) + "\\n")
+                        }, ensure_ascii=False) + "\n")
                     next_serial += 1
                     active[index] = replacement
 
@@ -432,7 +432,7 @@ def main() -> int:
                             **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "generation", "birth_reason", "inheritance", "parent_score", "position", "score", "life_steps", "status", "discovered_cells_total", "discovered_cells_since_report", "passed_cells_total", "passed_cells_since_report", "distance_moved_since_report", "last_green_tick", "exploration_pressure")},
                             "collective_messages_received": next(item.collective_communication_stats["messages_received"] for item in active if item.agent_id == individual["individual_id"]),
                         }, ensure_ascii=False) + "\n")
-                print(f"\\n{'=' * 150}")
+                print(f"\n{'=' * 150}")
                 print(
                     f"RODADA {population_steps} | vidas criadas: {next_serial} "
                     f"| encerradas: {lives_ended_count} | indivíduos ativos: {len(individuals)}"
@@ -477,7 +477,7 @@ def main() -> int:
                 print("-+-".join("-" * width for width in widths))
                 for row in rows:
                     print(" | ".join(row[i].ljust(widths[i]) for i in range(len(headers))))
-                print(f"{'=' * 150}\\n")
+                print(f"{'=' * 150}\n")
     except KeyboardInterrupt:
         stop_reason = "interrupted"
 
