@@ -22,25 +22,23 @@ determinística para avaliar as condições de fim de vida. Ela distingue
 pontuação, passos individuais e vitória, e prioriza a vitória quando eventos
 coincidem.
 
-Esta etapa **não implementa ainda** o despachante contínuo de cinco indivíduos,
-o renascimento automático, nem a gravação de toda transição na memória
-coletiva. Esses componentes precisam ser integrados nas próximas etapas antes
-de executar o experimento completo.
+A política foi integrada ao ciclo de passo de `EpisodeRunner`. O executor dedicado
+mantém cinco vidas ativas, persiste cada episódio encerrado e cria um substituto
+no ponto A. A primeira vitória encerra o experimento inteiro.
 
-## Próximas etapas
+## Etapas seguintes
 
-1. Integrar a política ao avanço individual em `PopulationRunner`.
-2. Ao morrer, finalizar e persistir a experiência completa sem apagar registros.
-3. Criar substituto em A e manter cinco indivíduos ativos.
-4. Garantir que os substitutos consultem a memória coletiva e episódica anterior.
-5. Interromper globalmente a população quando qualquer indivíduo alcançar B.
-6. Testar a integração e executar o experimento no Termux.
+1. Validar os testes de feedback e consulta entre vidas no Termux.
+2. Executar primeiro um diagnóstico com limite global para observar mortes,
+   renascimentos e consulta da memória.
+3. Depois executar sem limite global até a primeira vitória.
+4. Analisar o número de vidas, os passos da vitória e a qualidade do replay.
 
 ## Validação
 
-Os testes unitários da política estão em
-`tests/test_individual_lifecycle.py`. Ainda precisam ser executados no ambiente
-local do projeto; nenhum resultado de teste é declarado nesta etapa.
+Os testes da política e do feedback estão em
+`tests/test_individual_lifecycle.py` e `tests/test_progress_feedback.py`.
+A validação da integração continua pendente no ambiente local do usuário.
 
 
 ## Etapa 2: feedback de progresso e executor contínuo
