@@ -120,6 +120,13 @@ class IndividualMemory:
                 CREATE INDEX IF NOT EXISTS idx_local_evidence_knowledge
                     ON local_evidence(knowledge_key, recorded_at);
             """)
+            inherited_columns = {
+                str(item[1]) for item in db.execute("PRAGMA table_info(inherited_snapshots)")
+            }
+            if "evidence_json" not in inherited_columns:
+                db.execute(
+                    "ALTER TABLE inherited_snapshots ADD COLUMN evidence_json TEXT NOT NULL DEFAULT '[]'"
+                )
             row = db.execute(
                 "SELECT value FROM individual_metadata WHERE key='schema_version'"
             ).fetchone()
