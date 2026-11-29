@@ -12,7 +12,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
 
 class LearningMemoryRepository:
@@ -20,9 +20,18 @@ class LearningMemoryRepository:
 
     VALIDATION_SUCCESSES = 3
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self, database_path: str | Path, *,
+        inherited_records: Iterable[Any] = (),
+    ) -> None:
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self._inherited_skills = []
+        for record in inherited_records:
+            kind = record.kind if hasattr(record, "kind") else record.get("kind")
+            payload = record.payload if hasattr(record, "payload") else record.get("payload", {})
+            if kind == "learned-skill" and isinstance(payload, dict):
+                self._inherited_skills.append(dict(payload))
         self._initialize()
 
     @contextmanager
@@ -144,13 +153,37 @@ class LearningMemoryRepository:
                 WHERE context_hash=? AND status='validated'
                 ORDER BY success_count DESC, reward_sum DESC LIMIT ?
             """, (key, max(1, min(int(limit), 100)))).fetchall()
-        return tuple({
+        candidates = [{
             "action": json.loads(row["action_json"]),
             "successes": int(row["success_count"]),
             "failures": int(row["failure_count"]),
+            "evidence_count": int(row["evidence_count"]),
+            "reward_sum": float(row["reward_sum"]),
             "confidence": int(row["success_count"]) / max(1, int(row["evidence_count"])),
             "contributors": json.loads(row["contributors_json"]),
-        } for row in rows)
+        } for row in rows]
+        for item in self._inherited_skills:
+            if item.get("context_hash") != key or item.get("status") != "validated":
+                continue
+            evidence_count = max(1, int(item.get("evidence_count", 1)))
+            candidates.append({
+                "action": json.loads(item["action_json"]) if isinstance(item.get("action_json"), str) else item.get("action", []),
+                "successes": int(item.get("success_count", 0)),
+                "failures": int(item.get("failure_count", 0)),
+                "evidence_count": evidence_count,
+                "reward_sum": float(item.get("reward_sum", 0.0)),
+                "confidence": int(item.get("success_count", 0)) / evidence_count,
+                "contributors": (
+                    json.loads(item.get("contributors_json", "[]"))
+                    if isinstance(item.get("contributors_json", "[]"), str)
+                    else item.get("contributors", [])
+                ),
+            })
+        candidates.sort(
+            key=lambda item: (item["successes"], item["reward_sum"]),
+            reverse=True,
+        )
+        return tuple(candidates[:max(1, min(int(limit), 100))])
 
     def stats(self) -> dict[str, int]:
         with self._connection() as db:
