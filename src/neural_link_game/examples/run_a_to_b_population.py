@@ -141,7 +141,7 @@ def main() -> int:
     print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
-    print("Repetição: terceira entrada do mesmo indivíduo na mesma célula = -15; sem punição de -1 por célula conhecida.")
+    print("Repetição: terceira entrada do mesmo indivíduo na mesma célula = -30; alerta compartilhado com todas as gerações.")
     print("A distância até B nunca altera a pontuação.")
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
