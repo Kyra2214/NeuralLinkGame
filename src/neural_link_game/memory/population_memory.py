@@ -277,7 +277,8 @@ class IndividualMemory:
         } for row in rows)
 
     def _export_for_consolidation(
-        self, *, individual_id: str, generation: int, episode_id: str
+        self, *, individual_id: str, generation: int, episode_id: str,
+        exclude_inherited_evidence_hashes: set[str] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         with sqlite3.connect(self.database_path) as db:
             db.row_factory = sqlite3.Row
@@ -298,13 +299,20 @@ class IndividualMemory:
             }
             if "inherited_snapshots" in tables:
                 for row in db.execute("SELECT * FROM inherited_snapshots").fetchall():
+                    snapshot_evidence = json.loads(row["evidence_json"])
+                    if (
+                        exclude_inherited_evidence_hashes is not None
+                        and snapshot_evidence
+                        and all(item["evidence_hash"] in exclude_inherited_evidence_hashes for item in snapshot_evidence)
+                    ):
+                        continue
                     knowledge.append({
                         "knowledge_key": row["knowledge_key"],
                         "kind": row["kind"],
                         "payload_json": row["payload_json"],
                         "updated_at": float(row["inherited_at"]),
                     })
-                    evidence.extend(json.loads(row["evidence_json"]))
+                    evidence.extend(snapshot_evidence)
 
             def add_record(key: str, kind: str, payload: dict[str, Any],
                            source: dict[str, Any], outcome: str = "observed",
