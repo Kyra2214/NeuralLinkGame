@@ -124,3 +124,23 @@ Se a validação ocorrer depois da seleção da geração, o registro histórico
 `MemoryRetentionPolicy` controla quais registros são considerados durante o replay, sem apagar ou alterar a memória coletiva/episódica persistida. Pode limitar idade em gerações, quantidade de registros recuperados por contexto e confiança mínima; para replay episódico, considera apenas episódios bem-sucedidos por padrão. A política é aplicada no caminho de consulta do EpisodeRunner e pode ser configurada pelo EvolutionCoordinator ou por cada variante do ResearchMatrixRunner.
 
 Essa política não implementa compactação nem esquecimento físico. Ela separa retenção para consulta de preservação histórica: evidências antigas continuam disponíveis para auditoria, exportação e políticas futuras.
+
+## Memória de aprendizagem consolidada no experimento A/B
+
+O executor `run_a_to_b_population` não persiste mais episódios completos, replay integral, snapshots ou relatórios periódicos de posição. O histórico de execução bruto não é a memória de aprendizado.
+
+`LearningMemoryRepository` mantém uma biblioteca compacta de padrões contexto-ação:
+- registra somente transições com recompensa ou consequência relevante;
+- não registra deslocamentos comuns sem resultado informativo;
+- uma falha isolada não cria um registro permanente;
+- uma falha só atualiza um padrão que já possua evidência positiva;
+- um padrão precisa de pelo menos três evidências positivas para ser validado;
+- padrões repetidamente refutados deixam de ser oferecidos como habilidades;
+- a consulta devolve apenas padrões validados no contexto sensorial atual.
+
+`LearnedSkillSensor` apresenta à rede neural três sinais: confiança da habilidade e os dois componentes da ação associada. Esses valores são contexto de entrada, não comandos. A rede de cada indivíduo continua escolhendo sua própria ação; nenhuma ação é copiada ou executada automaticamente.
+
+O banco `learned-skills.sqlite3` guarda estatísticas agregadas e proveniência dos indivíduos que contribuíram. A memória semântica também deixou de registrar transições com recompensa zero. O conhecimento coletivo de descobertas e do mundo permanece separado da biblioteca de habilidades.
+
+A memória episódica completa continua disponível como infraestrutura para outros experimentos que realmente precisem de replay ou auditoria, mas não é conectada ao executor A/B. O resumo de execução mantém métricas agregadas e eventos de linhagem, sem arquivo integral de movimentos.
+
