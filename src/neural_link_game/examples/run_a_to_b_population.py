@@ -90,8 +90,12 @@ def _make_life(
             parent_id=parent_memory_id, child_id=individual_id,
             child_memory=individual_memory,
         )
-        semantic_memory = SemanticMemory(individual_memory.database_path)
-        learning_memory = LearningMemoryRepository(individual_memory.database_path)
+        semantic_memory = SemanticMemory(
+            individual_memory.database_path, inherited_records=inherited_knowledge
+        )
+        learning_memory = LearningMemoryRepository(
+            individual_memory.database_path, inherited_records=inherited_knowledge
+        )
         semantic_knowledge = SemanticKnowledgeMemory(
             individual_memory.database_path,
             table_name="interpreted_semantic_evidence",
