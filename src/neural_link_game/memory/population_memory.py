@@ -480,7 +480,7 @@ class PopulationMemoryManager:
         self.individual_root.mkdir(parents=True, exist_ok=True)
         self.heritage_path = self.root / "heritage.sqlite3"
         self.chat_path = self.root / "chat.sqlite3"
-        self.chat = ChatMemory(self.chat_path)
+        # WorldKnowledgeMemory conecta o arquivo de chat e cria a tabela de mensagens usada pelo runner.
         self._active: dict[str, IndividualMemory] = {}
         self._slot_by_id: dict[str, str] = {}
         self._free_slots: list[str] = []
