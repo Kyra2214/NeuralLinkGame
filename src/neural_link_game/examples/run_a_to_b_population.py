@@ -15,7 +15,6 @@ from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.sensors import SensorSuite
-from neural_link_game.domain.scoring import ScorePolicy
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
@@ -39,14 +38,6 @@ def _make_life(
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
-    # Neste experimento, somente o feedback de distância pode alterar a pontuação.
-    # Descobertas, caminhos incorretos e eventos de morte não somam nem subtraem pontos.
-    episode.score_tracker.policy = ScorePolicy(
-        new_discovery=0,
-        known_discovery=0,
-        wrong_path=0,
-        death=0,
-    )
     sensor_size = episode.agent.get_component(SensorSuite).input_size
     brain = NeuralNetwork(
         NeuralNetworkConfig(
