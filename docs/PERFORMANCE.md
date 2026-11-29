@@ -57,3 +57,38 @@ python -m neural_link_game.lab.episode_benchmarks --phase alternative --individu
 python -m neural_link_game.lab.episode_benchmarks --phase exploration --individuals 20 --steps 300 --output ~/bench_exploration.json
 python -m neural_link_game.lab.episode_benchmarks --phase compound --individuals 20 --steps 300 --output ~/bench_compound.json
 ```
+
+
+## Resultados de referência reproduzidos em 2026-11-29
+
+**Ambiente:** Termux, Android aarch64, Python 3.14.10.  
+**Carga:** 20 indivíduos, 300 passos por indivíduo, 3 repetições, rede 26→16→12→2 (662 parâmetros).  
+**Suíte antes dos benchmarks:** 171 passed, 2 skipped, 0 failed, 4 subtests passed, 2 warnings, em 10,04 s.
+
+| Fase | Mediana (ms/passo) | Passos/s | Sensores (ms/passo) | RaySensor (ms/passo) | RaySensor / sensores |
+|---|---:|---:|---:|---:|---:|
+| simple | 2,765 | 361,68 | 2,3746 | 2,1436 | 90,27% |
+| alternative | 1,587 | 630,30 | 1,2985 | 1,1111 | 85,56% |
+| exploration | 2,737 | 365,38 | 2,3696 | 2,1163 | 89,31% |
+| compound | 2,707 | 369,38 | 2,1047 | 1,8791 | 89,28% |
+
+A estimativa de capacidade a 60 fps foi de 6 indivíduos por quadro nas fases simple, exploration e compound, e 10 na alternative.
+
+### Interpretação
+
+O perfil confirma RaySensor como gargalo dominante em todas as fases medidas. A proporção dentro do custo dos sensores varia de 85,56% a 90,27%. A etapa de sensores representa aproximadamente 71,49% a 76,25% do custo instrumentado total.
+
+### Artefatos locais
+
+O usuário gerou os relatórios JSON em:
+
+- `~/bench_simple.json`
+- `~/bench_alternative.json`
+- `~/bench_exploration.json`
+- `~/bench_compound.json`
+
+Os arquivos não foram versionados porque permanecem no armazenamento local do Termux.
+
+### Próxima etapa
+
+Investigar e otimizar a varredura de entidades e os cálculos geométricos de `RaySensor.trace` / `RaySensor._cast`. Antes de alterar a implementação, criar testes de equivalência que cubram círculos, zonas, retângulos, transformações, origem dentro de colisor, empate e ausência de colisão. Preservar integralmente o contrato geométrico e comparar os quatro benchmarks sob a mesma carga.
