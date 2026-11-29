@@ -121,7 +121,7 @@ class LearningMemoryRepository:
             failure_count = int(row["failure_count"]) + int(negative)
             evidence_count = int(row["evidence_count"]) + 1
             status = "validated" if success_count >= self.VALIDATION_SUCCESSES and success_count > failure_count else (
-                "refuted" if failure_count >= 3 and failure_count > success_count else old_status
+                "refuted" if failure_count >= 3 and failure_count >= success_count else old_status
             )
             contributors = set(json.loads(row["contributors_json"]))
             contributors.add(individual_id)
