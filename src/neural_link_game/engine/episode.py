@@ -152,6 +152,7 @@ class EpisodeRunner:
         self.life_policy: IndividualLifePolicy | None = None
         self.progress_feedback_target: Vector2 | None = None
         self.shared_episodic_memory = False
+        self.world_knowledge_memory: Any | None = None
 
     def observe(self) -> tuple[float, ...]:
         values = self.agent.observe(self.world)
@@ -510,6 +511,50 @@ class EpisodeRunner:
             )
         return episodes
 
+    def record_world_observation(
+        self,
+        *,
+        cell_x: int,
+        cell_y: int,
+        attributes: dict[str, Any],
+        layer_id: str = "default",
+        confidence: float = 1.0,
+    ) -> int:
+        """Compartilha fatos ambientais observados por esta vida com toda a população."""
+        if self.world_knowledge_memory is None:
+            raise RuntimeError("A memória coletiva do mundo não está conectada.")
+        return self.world_knowledge_memory.record_cell_observation(
+            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+            layer_id=layer_id,
+            cell_x=cell_x,
+            cell_y=cell_y,
+            attributes=attributes,
+            individual_id=self.agent_id,
+            generation=self.generation,
+            episode_id=self.episode_id,
+            tick=self.world.tick,
+            confidence=confidence,
+        )
+
+    def query_world_cell_knowledge(
+        self,
+        *,
+        cell_x: int,
+        cell_y: int,
+        layer_id: str = "default",
+        include_history: bool = True,
+    ) -> dict[str, Any] | None:
+        """Permite que qualquer vida consulte o conhecimento coletivo de uma célula."""
+        if self.world_knowledge_memory is None:
+            return None
+        return self.world_knowledge_memory.get_cell_knowledge(
+            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+            layer_id=layer_id,
+            cell_x=cell_x,
+            cell_y=cell_y,
+            include_history=include_history,
+        )
+
     def query_collective_memory(
         self,
         context_id: str,
@@ -678,6 +723,7 @@ class EpisodeRunner:
         life_policy = self.life_policy
         progress_feedback_target = self.progress_feedback_target
         shared_episodic_memory = self.shared_episodic_memory
+        world_knowledge_memory = self.world_knowledge_memory
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -700,6 +746,7 @@ class EpisodeRunner:
         fresh.life_policy = life_policy
         fresh.progress_feedback_target = progress_feedback_target
         fresh.shared_episodic_memory = shared_episodic_memory
+        fresh.world_knowledge_memory = world_knowledge_memory
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
