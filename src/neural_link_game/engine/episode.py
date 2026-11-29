@@ -146,6 +146,7 @@ class EpisodeRunner:
         self.completion_handler: Callable[[], None] | None = None
         self.episode_memory_repository: Any | None = None
         self.semantic_memory: Any | None = None
+        self.learning_memory: Any | None = None
         self.semantic_memory_base_size: int | None = None
         self.memory_decision_policy: Any | None = None
         self.episodic_replay_policy: Any | None = None
@@ -432,6 +433,23 @@ class EpisodeRunner:
             self.score_tracker.consume(timeout_events, self.world)
 
         reward = self.score_tracker.score - previous_score
+        if self.learning_memory is not None:
+            learning_effects = {
+                event.name for event in self.world.recent_events
+                if event.name in {
+                    "collision.resolved", "discovery.new", "discovery.known",
+                    "item.collected", "door.opened", "entity.activated",
+                    "inactivity.penalty", "exploration.pressure", "objective.completed",
+                }
+            }
+            base_size = self.semantic_memory_base_size or len(observation)
+            self.learning_memory.record_outcome(
+                observation=observation[:base_size],
+                action=action,
+                reward=reward,
+                individual_id=self.agent_id,
+                consequences=learning_effects,
+            )
         if self.collective_communication_enabled and self.world_knowledge_memory is not None:
             # Compartilha evidência do resultado, nunca coordenadas ou comandos.
             consequence_kinds = sorted({
@@ -925,6 +943,7 @@ class EpisodeRunner:
         completion_handler = self.completion_handler
         episode_memory_repository = self.episode_memory_repository
         semantic_memory = self.semantic_memory
+        learning_memory = self.learning_memory
         semantic_memory_base_size = self.semantic_memory_base_size
         memory_decision_policy = self.memory_decision_policy
         episodic_replay_policy = self.episodic_replay_policy
@@ -955,6 +974,7 @@ class EpisodeRunner:
         fresh.completion_handler = completion_handler
         fresh.episode_memory_repository = episode_memory_repository
         fresh.semantic_memory = semantic_memory
+        fresh.learning_memory = learning_memory
         fresh.semantic_memory_base_size = semantic_memory_base_size
         fresh.memory_decision_policy = memory_decision_policy
         fresh.episodic_replay_policy = episodic_replay_policy
