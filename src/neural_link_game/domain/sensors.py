@@ -89,6 +89,37 @@ class SemanticMemorySensor:
 
 
 @dataclass(frozen=True, slots=True)
+class LearnedSkillSensor:
+    """Expõe evidência de habilidade validada como contexto, sem impor a ação."""
+
+    memory: Any
+    context_sensors: tuple[Sensor, ...]
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "learned_skill",
+            3,
+            "Confiança e ação associada à habilidade validada mais forte; apenas sinais para decisão neural.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        context: list[float] = []
+        for sensor in self.context_sensors:
+            context.extend(sensor.read(world, observer_id))
+        skills = self.memory.query(tuple(context), limit=1)
+        if not skills:
+            return (0.0, 0.0, 0.0)
+        skill = skills[0]
+        action = skill["action"]
+        return (
+            max(0.0, min(1.0, float(skill["confidence"]))),
+            max(-1.0, min(1.0, float(action[0]))),
+            max(-1.0, min(1.0, float(action[1]))),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class SelfStateSensor:
     max_speed: float | None = None
 
