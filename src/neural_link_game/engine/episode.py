@@ -31,6 +31,7 @@ from neural_link_game.cooperation.team import SharedObjectiveBoard
 if TYPE_CHECKING:
     from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.domain.observation import ObservationMask
+from neural_link_game.evolution.lifecycle import IndividualLifePolicy, LifeEndReason
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +148,9 @@ class EpisodeRunner:
         self.last_memory_decision: dict[str, Any] | None = None
         self._episodic_replay_cache: tuple[dict[str, Any], ...] | None = None
         self._last_decision_context_id: str | None = None
+        self.life_policy: IndividualLifePolicy | None = None
+        self.progress_feedback_target: Vector2 | None = None
+        self.shared_episodic_memory = False
 
     def observe(self) -> tuple[float, ...]:
         values = self.agent.observe(self.world)
@@ -295,6 +299,27 @@ class EpisodeRunner:
         )
         self.trajectory.append(self.agent.transform.position)
 
+        if self.progress_feedback_target is not None:
+            target = self.progress_feedback_target
+            distance_before = ((previous_position.x - target.x) ** 2 + (previous_position.y - target.y) ** 2) ** 0.5
+            current_position = self.agent.transform.position
+            distance_after = ((current_position.x - target.x) ** 2 + (current_position.y - target.y) ** 2) ** 0.5
+            feedback = 1 if distance_after < distance_before - 1e-9 else -1
+            self.score_tracker.apply_progress_feedback(
+                delta=feedback,
+                tick=self.world.tick,
+                distance_before=distance_before,
+                distance_after=distance_after,
+            )
+
+        life_end = None
+        if self.life_policy is not None:
+            life_end = self.life_policy.termination_reason(
+                life_steps=self.world.tick,
+                life_score=self.score_tracker.score,
+                goal_reached=self.objectives.phase_state == "won",
+            )
+
         if self.objectives.phase_state == "won":
             self.status = "success"
             self.reason = "objectives_completed"
@@ -316,7 +341,10 @@ class EpisodeRunner:
         elif self.objectives.phase_state == "failed":
             self.status = "failure"
             self.reason = "objective_or_agent_failure"
-        elif self.world.tick >= self.config.max_steps_per_episode:
+        elif life_end == LifeEndReason.SCORE_FLOOR:
+            self.status = "failure"
+            self.reason = LifeEndReason.SCORE_FLOOR.value
+        elif life_end == LifeEndReason.STEP_LIMIT or self.world.tick >= self.config.max_steps_per_episode:
             self.status = "timeout"
             self.reason = "step_limit"
             self.world.emit_event("episode.timeout", {"agent_id": self.agent_id})
@@ -441,7 +469,7 @@ class EpisodeRunner:
         if self.episode_memory_repository is None:
             return ()
         episodes = self.episode_memory_repository.search(
-            individual_id=self.agent_id,
+            individual_id=None if self.shared_episodic_memory else self.agent_id,
             phase_id=self.phase.phase_id,
             limit=10000 if self.memory_retention_policy is not None else limit,
         )
@@ -616,6 +644,9 @@ class EpisodeRunner:
         episodic_replay_policy = self.episodic_replay_policy
         memory_context_resolver = self.memory_context_resolver
         cooperative_codec = self.cooperative_codec
+        life_policy = self.life_policy
+        progress_feedback_target = self.progress_feedback_target
+        shared_episodic_memory = self.shared_episodic_memory
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -635,6 +666,9 @@ class EpisodeRunner:
         fresh.episodic_replay_policy = episodic_replay_policy
         fresh.memory_context_resolver = memory_context_resolver
         fresh.cooperative_codec = cooperative_codec
+        fresh.life_policy = life_policy
+        fresh.progress_feedback_target = progress_feedback_target
+        fresh.shared_episodic_memory = shared_episodic_memory
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
