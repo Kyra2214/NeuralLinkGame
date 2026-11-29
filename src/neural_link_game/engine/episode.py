@@ -687,8 +687,9 @@ class EpisodeRunner:
         """Compartilha observação e resultado da experiência sem impor ação aos herdeiros."""
         if self.world_knowledge_memory is None:
             raise RuntimeError("A memória coletiva do mundo não está conectada.")
-        return self.world_knowledge_memory.record_cell_observation(
-            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+        map_id = f"{self.phase.phase_id}:revision:{self.phase.revision}"
+        observation_id = self.world_knowledge_memory.record_cell_observation(
+            map_id=map_id,
             layer_id=layer_id,
             cell_x=cell_x,
             cell_y=cell_y,
@@ -702,6 +703,39 @@ class EpisodeRunner:
             entry_direction=entry_direction,
             experience_note=experience_note,
         )
+
+        # A observação também pertence à memória desta vida. A memória global
+        # serve à pesquisa; somente a memória individual pode seguir pela linhagem.
+        memory = getattr(self, "individual_memory", None)
+        if memory is not None:
+            memory.record_knowledge(
+                knowledge_key=f"spatial-cell:{map_id}:{layer_id}:{cell_x}:{cell_y}",
+                kind="spatial-cell",
+                payload={
+                    "map_id": map_id,
+                    "layer_id": layer_id,
+                    "block_id": f"{cell_x}:{cell_y}",
+                    "cell": {"x": cell_x, "y": cell_y},
+                    "attributes": dict(attributes),
+                    "experience_delta": experience_delta,
+                    "entry_direction": entry_direction,
+                    "experience_note": experience_note,
+                },
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=self.episode_id,
+                tick=self.world.tick,
+                outcome="observed",
+                evidence={
+                    "source": "individual_world_observation",
+                    "attributes": dict(attributes),
+                    "experience_delta": experience_delta,
+                    "entry_direction": entry_direction,
+                    "experience_note": experience_note,
+                    "confidence": confidence,
+                },
+            )
+        return observation_id
 
     @property
     def spatial_map_knowledge(self) -> tuple[dict[str, Any], ...]:
