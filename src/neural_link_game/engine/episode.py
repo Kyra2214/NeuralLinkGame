@@ -877,9 +877,18 @@ class EpisodeRunner:
             "green-discovery", "area-discovery", "interaction-result",
             "object-property", "npc-dialogue", "experience-note",
         }
+        accepted_map_ids = {
+            int(item["message_id"])
+            for item in self._collective_chat_knowledge
+            if item.get("message_type") == "area-discovery"
+        }
         return tuple(
             message for message in messages
             if message["message_type"] in allowed
+            and (
+                message["message_type"] != "area-discovery"
+                or int(message["message_id"]) in accepted_map_ids
+            )
             and (include_self or message["sender_id"] != self.agent_id)
         )
 
