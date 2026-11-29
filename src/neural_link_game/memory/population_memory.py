@@ -371,6 +371,7 @@ class PopulationMemoryManager:
         self._free_slots: list[str] = []
         self._next_slot = 1
         self._initialize_heritage()
+        self.recover_committed_consolidations()
 
     def _initialize_heritage(self) -> None:
         with _transaction(self.heritage_path) as db:
@@ -414,6 +415,7 @@ class PopulationMemoryManager:
                     consolidation_id TEXT PRIMARY KEY,
                     individual_id TEXT NOT NULL,
                     slot_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
                     status TEXT NOT NULL,
                     knowledge_count INTEGER NOT NULL,
                     evidence_count INTEGER NOT NULL,
@@ -557,11 +559,11 @@ class PopulationMemoryManager:
                     )
                 db.execute(
                     """INSERT INTO consolidation_batches(
-                        consolidation_id, individual_id, slot_id, status,
+                        consolidation_id, individual_id, slot_id, generation, status,
                         knowledge_count, evidence_count, created_at, completed_at
-                    ) VALUES(?,?,?,'committed',?,?,?,?)""",
+                    ) VALUES(?,?,?,?,'committed',?,?,?,?)""",
                     (
-                        consolidation_id, individual_id, slot_id,
+                        consolidation_id, individual_id, slot_id, generation,
                         len(knowledge), len(evidence), now, now,
                     ),
                 )
