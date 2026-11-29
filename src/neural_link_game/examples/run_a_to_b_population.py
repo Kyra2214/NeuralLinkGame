@@ -229,7 +229,7 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--population-size", type=int, default=5)
     parser.add_argument(
-        "--memory-architecture", choices=("legacy", "2+x"), default="2+x",
+        "--memory-architecture", choices=("legacy", "2+x"), default="legacy",
         help="legacy preserva os bancos atuais; 2+x usa dois bancos compartilhados e um por vida ativa.",
     )
     parser.add_argument(
