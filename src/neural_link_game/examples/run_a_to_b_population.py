@@ -79,6 +79,8 @@ def _make_life(
     mutation_strength: float = 0.15,
     population_memory: PopulationMemoryManager | None = None,
     parent_memory_id: str | None = None,
+    parent_memory_generation: int = 0,
+    parent_memory_episode_id: str = "live-inheritance-snapshot",
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
@@ -89,6 +91,8 @@ def _make_life(
         inherited_knowledge = population_memory.load_inheritance(
             parent_id=parent_memory_id, child_id=individual_id,
             child_memory=individual_memory,
+            parent_generation=parent_memory_generation,
+            parent_episode_id=parent_memory_episode_id,
         )
         semantic_memory = SemanticMemory(
             individual_memory.database_path, inherited_records=inherited_knowledge
@@ -543,6 +547,8 @@ def main() -> int:
                         semantic_knowledge=semantic_knowledge,
                         population_memory=population_memory,
                         parent_memory_id=parent_id,
+                        parent_memory_generation=alpha.generation if alpha is not None and alpha.agent_id == parent_id else parent_generation,
+                        parent_memory_episode_id=alpha.episode_id if alpha is not None and alpha.agent_id == parent_id else "live-inheritance-snapshot",
                         inherited_brain=parent_brain,
                         alpha_parent_id=parent_id,
                         generation=child_generation,
