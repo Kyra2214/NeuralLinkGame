@@ -866,7 +866,7 @@ class PopulationMemoryManager:
             else:
                 for item in knowledge:
                     record_id = _digest(item["knowledge_key"])
-                    inserted = db.execute(
+                    db.execute(
                         """INSERT OR IGNORE INTO knowledge_records(
                             record_id, knowledge_key, kind, payload_json, created_at, updated_at
                         ) VALUES(?,?,?,?,?,?)""",
@@ -874,47 +874,7 @@ class PopulationMemoryManager:
                             record_id, item["knowledge_key"], item["kind"],
                             item["payload_json"], item["updated_at"], now,
                         ),
-                    ).rowcount
-                    if not inserted:
-                        existing_row = db.execute(
-                            "SELECT payload_json FROM knowledge_records WHERE record_id=?",
-                            (record_id,),
-                        ).fetchone()
-                        existing_payload = json.loads(existing_row["payload_json"])
-                        incoming_payload = json.loads(item["payload_json"])
-                        kind = item["kind"]
-                        fields = {
-                            "semantic-context": ("evidence_count", "reward_sum", "positive_count", "negative_count"),
-                            "learned-skill": ("evidence_count", "success_count", "failure_count", "reward_sum"),
-                            "semantic-relation": ("evidence_count", "success_count", "failure_count", "partial_count", "confidence_sum"),
-                            "transition-evidence": ("count", "reward_sum"),
-                        }.get(kind, ())
-                        for field in fields:
-                            existing_payload[field] = existing_payload.get(field, 0) + incoming_payload.get(field, 0)
-                        if kind == "learned-skill":
-                            contributors = set(json.loads(existing_payload.get("contributors_json", "[]")))
-                            contributors.update(json.loads(incoming_payload.get("contributors_json", "[]")))
-                            existing_payload["contributors_json"] = _json(sorted(contributors))
-                            success_count = existing_payload.get("success_count", 0)
-                            failure_count = existing_payload.get("failure_count", 0)
-                            existing_payload["status"] = (
-                                "validated" if success_count >= 3 and success_count > failure_count
-                                else "refuted" if failure_count >= 3 and failure_count >= success_count
-                                else "candidate"
-                            )
-                        if kind == "semantic-context":
-                            existing_payload["last_seen"] = max(
-                                existing_payload.get("last_seen", 0), incoming_payload.get("last_seen", 0)
-                            )
-                        if kind == "transition-evidence":
-                            consequences = dict(existing_payload.get("consequences", {}))
-                            for name, count in incoming_payload.get("consequences", {}).items():
-                                consequences[name] = consequences.get(name, 0) + count
-                            existing_payload["consequences"] = consequences
-                        db.execute(
-                            "UPDATE knowledge_records SET payload_json=?, updated_at=? WHERE record_id=?",
-                            (_json(existing_payload), now, record_id),
-                        )
+                    )
                     db.execute(
                         """INSERT OR IGNORE INTO individual_knowledge_refs(
                             individual_id, record_id, original_source_id, linked_at
@@ -949,6 +909,79 @@ class PopulationMemoryManager:
                             ) VALUES(?,?,?,?,?,?,?,?,?)""",
                             values,
                         )
+                # Rebuild aggregates from unique evidence, never by adding snapshots twice.
+                for item in knowledge:
+                    key = item["knowledge_key"]
+                    kind = item["kind"]
+                    record_id = _digest(key)
+                    row = db.execute(
+                        "SELECT payload_json FROM knowledge_records WHERE record_id=?",
+                        (record_id,),
+                    ).fetchone()
+                    payload = json.loads(row["payload_json"])
+                    evidence_rows = db.execute(
+                        "SELECT evidence_json, recorded_at FROM knowledge_evidence WHERE record_id=?",
+                        (record_id,),
+                    ).fetchall()
+                    evidence_payloads = [json.loads(entry["evidence_json"]) for entry in evidence_rows]
+                    if kind == "semantic-context":
+                        rewards = [float(entry["reward"]) for entry in evidence_payloads if entry.get("reward") is not None]
+                        if rewards:
+                            payload.update({
+                                "evidence_count": len(rewards),
+                                "reward_sum": sum(rewards),
+                                "positive_count": sum(value > 0 for value in rewards),
+                                "negative_count": sum(value < 0 for value in rewards),
+                                "last_seen": max(float(entry["recorded_at"]) for entry in evidence_rows),
+                            })
+                    elif kind == "learned-skill":
+                        payload.update({
+                            "evidence_count": sum(int(entry.get("evidence_count", 0)) for entry in evidence_payloads),
+                            "success_count": sum(int(entry.get("success_count", 0)) for entry in evidence_payloads),
+                            "failure_count": sum(int(entry.get("failure_count", 0)) for entry in evidence_payloads),
+                            "reward_sum": sum(float(entry.get("reward_sum", 0.0)) for entry in evidence_payloads),
+                        })
+                        contributors: set[str] = set()
+                        for entry in evidence_payloads:
+                            raw = entry.get("contributors_json", "[]")
+                            contributors.update(json.loads(raw) if isinstance(raw, str) else raw)
+                        payload["contributors_json"] = _json(sorted(contributors))
+                        successes = payload["success_count"]
+                        failures = payload["failure_count"]
+                        payload["status"] = (
+                            "validated" if successes >= 3 and successes > failures
+                            else "refuted" if failures >= 3 and failures >= successes
+                            else "candidate"
+                        )
+                        if evidence_rows:
+                            payload["last_seen"] = max(float(entry["recorded_at"]) for entry in evidence_rows)
+                    elif kind == "semantic-relation":
+                        outcomes = [str(entry.get("outcome") or "").lower() for entry in evidence_payloads]
+                        confidence_sum = sum(float(entry.get("confidence") or 0.0) for entry in evidence_payloads)
+                        payload.update({
+                            "evidence_count": len(evidence_payloads),
+                            "success_count": sum(value in {"success", "successful", "opened", "destroyed", "killed", "true"} for value in outcomes),
+                            "failure_count": sum(value in {"failure", "failed", "no_effect", "false"} for value in outcomes),
+                            "partial_count": sum(value in {"partial", "wounded", "partially_successful"} for value in outcomes),
+                            "confidence_sum": confidence_sum,
+                        })
+                    elif kind == "transition-evidence":
+                        consequences: dict[str, int] = {}
+                        rewards: list[float] = []
+                        for entry in evidence_payloads:
+                            if entry.get("reward") is not None:
+                                rewards.append(float(entry["reward"]))
+                            for consequence in entry.get("consequences", []):
+                                consequences[consequence] = consequences.get(consequence, 0) + 1
+                        payload.update({
+                            "count": len(evidence_payloads),
+                            "reward_sum": sum(rewards),
+                            "consequences": consequences,
+                        })
+                    db.execute(
+                        "UPDATE knowledge_records SET payload_json=?, updated_at=? WHERE record_id=?",
+                        (_json(payload), now, record_id),
+                    )
                 db.execute(
                     """INSERT INTO consolidation_batches(
                         consolidation_id, individual_id, slot_id, generation, status,
