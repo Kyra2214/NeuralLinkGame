@@ -1,4 +1,4 @@
-"""Pressão de exploração baseada no último ponto verde observado em cada bloco."""
+"""Pressão de exploração baseada no último ponto verde de cada bloco de 100 passos."""
 
 from __future__ import annotations
 
@@ -8,20 +8,15 @@ from statistics import mean
 
 @dataclass(slots=True)
 class ExplorationPressureTracker:
-    """Registra o tick exato da última descoberta verde em blocos de 100 passos.
-
-    O valor de cada amostra é o tick da descoberta, não o tick de fim do bloco.
-    A média das amostras dividida por dois define o intervalo de pressão.
-    """
+    """Amostra a distância A→última célula verde, nunca o fim do turno."""
 
     sample_interval: int = 100
     penalty_per_threshold: int = -10
-    samples: list[int] = field(default_factory=list)
+    samples: list[float] = field(default_factory=list)
     last_green_tick: int | None = None
-    last_sampled_green_tick: int | None = None
+    pending_cycle_distance: float | None = None
     steps_since_green: int = 0
     penalties_applied: int = 0
-    last_checkpoint: int = 0
 
     def __post_init__(self) -> None:
         if self.sample_interval < 1:
@@ -35,26 +30,33 @@ class ExplorationPressureTracker:
             return None
         return max(1, round(mean(self.samples) / 2))
 
-    def record_green(self, *, tick: int, cell: tuple[int, int]) -> dict:
+    def record_green(
+        self, *, tick: int, cell: tuple[int, int], distance_from_origin: float
+    ) -> dict:
         if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
             raise ValueError("tick da descoberta deve ser inteiro positivo.")
+        if distance_from_origin < 0:
+            raise ValueError("distância desde A não pode ser negativa.")
         self.last_green_tick = tick
+        self.pending_cycle_distance = float(distance_from_origin)
         self.steps_since_green = 0
         self.penalties_applied = 0
-        return {"tick": tick, "cell": {"x": cell[0], "y": cell[1]}}
+        return {
+            "tick": tick,
+            "cell": {"x": cell[0], "y": cell[1]},
+            "distance_from_origin": float(distance_from_origin),
+        }
 
     def advance(self, *, tick: int) -> tuple[int, ...]:
-        """Avança um passo e retorna as penalidades vencidas neste passo."""
-        if tick < 1:
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
             raise ValueError("tick deve ser positivo.")
-        if tick == self.last_green_tick:
-            return ()
         if self.last_green_tick is None:
             return ()
-        self.steps_since_green += 1
-        if tick % self.sample_interval == 0 and self.last_green_tick != self.last_sampled_green_tick:
-            self.samples.append(self.last_green_tick)
-            self.last_sampled_green_tick = self.last_green_tick
+        if tick != self.last_green_tick:
+            self.steps_since_green += 1
+        if tick % self.sample_interval == 0 and self.pending_cycle_distance is not None:
+            self.samples.append(self.pending_cycle_distance)
+            self.pending_cycle_distance = None
         threshold = self.threshold
         if threshold is None:
             return ()
@@ -68,10 +70,10 @@ class ExplorationPressureTracker:
     def to_dict(self) -> dict:
         return {
             "sample_interval": self.sample_interval,
-            "green_tick_samples": list(self.samples),
+            "green_distance_samples_from_A": list(self.samples),
             "last_green_tick": self.last_green_tick,
             "steps_since_green": self.steps_since_green,
-            "average_green_tick": mean(self.samples) if self.samples else None,
+            "average_green_distance_from_A": mean(self.samples) if self.samples else None,
             "penalty_interval": self.threshold,
             "penalties_applied": self.penalties_applied,
         }
