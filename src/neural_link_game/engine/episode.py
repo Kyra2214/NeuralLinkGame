@@ -144,6 +144,8 @@ class EpisodeRunner:
         self.collective_memory: Any | None = None
         self.completion_handler: Callable[[], None] | None = None
         self.episode_memory_repository: Any | None = None
+        self.semantic_memory: Any | None = None
+        self.semantic_memory_base_size: int | None = None
         self.memory_decision_policy: Any | None = None
         self.episodic_replay_policy: Any | None = None
         self.memory_retention_policy: Any | None = None
@@ -178,10 +180,15 @@ class EpisodeRunner:
                 values, tick=self.world.tick, member_id=self.agent_id
             )
         if self.cooperative_codec is not None:
-            return self.cooperative_codec.encode_observation(
+            values = self.cooperative_codec.encode_observation(
                 values, tick=self.world.tick
             )
-        return values
+        if self.semantic_memory is not None:
+            base_size = self.semantic_memory_base_size or len(values)
+            values = tuple(values) + tuple(
+                self.semantic_memory.features(tuple(values[:base_size]))
+            )
+        return tuple(values)
 
     def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
         if codec.member_id != self.agent_id:
@@ -446,6 +453,16 @@ class EpisodeRunner:
                 },
             )
             self.collective_communication_stats["messages_sent"] += 1
+        if self.semantic_memory is not None:
+            base_size = self.semantic_memory_base_size or len(observation)
+            self.semantic_memory.record_outcome(
+                observation=observation[:base_size],
+                reward=reward,
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=self.episode_id,
+                tick=self.world.tick,
+            )
         done = self.status != "running"
         self.experience.append(
             ExperienceStep(
@@ -912,6 +929,8 @@ class EpisodeRunner:
         collective_memory = self.collective_memory
         completion_handler = self.completion_handler
         episode_memory_repository = self.episode_memory_repository
+        semantic_memory = self.semantic_memory
+        semantic_memory_base_size = self.semantic_memory_base_size
         memory_decision_policy = self.memory_decision_policy
         episodic_replay_policy = self.episodic_replay_policy
         memory_context_resolver = self.memory_context_resolver
@@ -936,6 +955,8 @@ class EpisodeRunner:
         fresh.collective_memory = collective_memory
         fresh.completion_handler = completion_handler
         fresh.episode_memory_repository = episode_memory_repository
+        fresh.semantic_memory = semantic_memory
+        fresh.semantic_memory_base_size = semantic_memory_base_size
         fresh.memory_decision_policy = memory_decision_policy
         fresh.episodic_replay_policy = episodic_replay_policy
         fresh.memory_context_resolver = memory_context_resolver

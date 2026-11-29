@@ -43,6 +43,7 @@ class BehaviorArchive:
         score: int,
         discoveries: int,
         generation: int,
+        curiosity_score: float = 0.0,
     ) -> bool:
         dx = float(position_x)
         dy = float(position_y) - 200.0
@@ -50,9 +51,10 @@ class BehaviorArchive:
         direction = int(((angle + pi) / (2.0 * pi)) * self.direction_sectors) % self.direction_sectors
         distance_band = min(self.distance_bands - 1, int(hypot(dx, dy) / 100.0))
         key = f"{direction}:{distance_band}"
-        quality = int(discoveries) * 10 + int(score)
+        curiosity_value = max(0.0, float(curiosity_score))
+        quality = int(discoveries) * 10 + int(score) + min(0.99, curiosity_value / 100.0)
         previous = self.entries.get(key)
-        if previous is not None and quality <= int(previous["quality"]):
+        if previous is not None and quality <= float(previous["quality"]):
             return False
         self.entries[key] = {
             "behavior_descriptor": {"direction_sector": direction, "distance_band": distance_band},
@@ -60,6 +62,7 @@ class BehaviorArchive:
             "quality": quality,
             "score": int(score),
             "discoveries": int(discoveries),
+            "curiosity_score": curiosity_value,
             "generation": int(generation),
             "brain": brain.to_dict(),
         }
@@ -77,6 +80,7 @@ class BehaviorArchive:
             "generation": selected["generation"],
             "quality": selected["quality"],
             "score": selected["score"],
+            "curiosity_score": selected.get("curiosity_score", 0.0),
             "behavior_descriptor": selected["behavior_descriptor"],
         }
 
