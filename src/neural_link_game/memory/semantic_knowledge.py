@@ -200,6 +200,26 @@ class SemanticKnowledgeMemory:
             } for row in rows),
         }
 
+    def hypothesize_tool_material(
+        self, *, tool: str, material: str
+    ) -> dict[str, Any]:
+        """Forma hipótese contextual; evidência não vira regra universal."""
+        evidence = self.query_relation(
+            subject=tool, relation="used_on", object=material
+        )
+        count = evidence["evidence_count"]
+        return {
+            "hypothesis": f"{tool} pode produzir efeito sobre {material}",
+            "scope": {"tool": tool, "material": material},
+            "supported": evidence["successes"] > 0,
+            "confidence": evidence["confidence"],
+            "successes": evidence["successes"],
+            "failures": evidence["failures"],
+            "partial": evidence["partial"],
+            "evidence_count": count,
+            "provenance": evidence["evidence"],
+        }
+
     def features(self) -> tuple[float, float, float, float]:
         """Resumo numérico limitado para a rede; não contém posição, rota ou alvo."""
         with self._connection() as db:
