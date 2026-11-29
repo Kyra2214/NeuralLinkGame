@@ -176,6 +176,7 @@ class EpisodeRunner:
         # Descobertas recebidas pelo chat ficam pendentes: cada cérebro decide incorporá-las ou ignorá-las.
         self._pending_collective_map_messages: dict[int, dict[str, Any]] = {}
         self._resolved_collective_map_message_ids: set[int] = set()
+        self.spatial_chat_decision_enabled = False
         self.individual_memory: Any | None = None
         self.inherited_knowledge: tuple[Any, ...] = ()
         self.spatial_map_id = f"{self.phase.phase_id}:revision:{self.phase.revision}"
@@ -199,6 +200,8 @@ class EpisodeRunner:
             values = self.cooperative_codec.encode_observation(
                 values, tick=self.world.tick
             )
+        if self.spatial_chat_decision_enabled:
+            values = tuple(values) + self._spatial_chat_decision_features()
         return tuple(values)
 
     def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
@@ -560,9 +563,16 @@ class EpisodeRunner:
                 individual_id=self.agent_id,
                 trace=trace,
             )
-            neural_action = trace.outputs
+            neural_outputs = trace.outputs
         else:
-            neural_action = self.agent.brain.decide(observation)
+            neural_outputs = self.agent.brain.decide(observation)
+        if self.spatial_chat_decision_enabled:
+            if len(neural_outputs) != self.agent.action_size + 1:
+                raise RuntimeError("Cérebro espacial precisa de uma saída extra para decidir sobre o chat.")
+            self._resolve_spatial_chat_choice(neural_outputs[-1])
+            neural_action = tuple(neural_outputs[:self.agent.action_size])
+        else:
+            neural_action = tuple(neural_outputs)
         self.last_memory_decision = None
         self._last_decision_context_id = None
         # A comunicação compartilha evidências, nunca substitui a decisão
@@ -761,6 +771,42 @@ class EpisodeRunner:
                 },
             )
 
+    def _spatial_chat_decision_features(self) -> tuple[float, float, float]:
+        """Codifica somente a primeira mensagem espacial pendente para a decisão neural."""
+        pending = self.pending_collective_map_messages()
+        if not pending:
+            return (0.0, 0.0, 0.0)
+        payload = pending[0].get("payload", {})
+        area = payload.get("area", {}) if isinstance(payload, dict) else {}
+        if not isinstance(area, dict):
+            return (1.0, 0.0, 0.0)
+        x, y = area.get("x"), area.get("y")
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+            return (1.0, 0.0, 0.0)
+        position = self.agent.transform.position
+        width = max(float(self.phase.world_width), 1.0)
+        height = max(float(self.phase.world_height), 1.0)
+        return (1.0, (x - position.x) / width, (y - position.y) / height)
+
+    def _resolve_spatial_chat_choice(self, choice_value: float) -> None:
+        """A terceira saída neural escolhe aceitar (>0) ou ignorar (<=0) uma mensagem."""
+        pending = self.pending_collective_map_messages()
+        if not pending:
+            return
+        message = pending[0]
+        message_id = int(message["message_id"])
+        accepted = float(choice_value) > 0.0
+        if accepted:
+            resolved = self.accept_collective_map_message(message_id)
+        else:
+            resolved = self.ignore_collective_map_message(message_id)
+        if resolved:
+            self.world.emit_event(
+                "collective_map_message.accepted" if accepted else "collective_map_message.ignored",
+                {"individual_id": self.agent_id, "message_id": message_id,
+                 "sender_id": message["sender_id"], "decision_value": float(choice_value)},
+            )
+
     def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
         """Mensagens espaciais recebidas, ainda não incorporadas ao mapa individual."""
         return tuple(dict(self._pending_collective_map_messages[key]) for key in sorted(self._pending_collective_map_messages))
@@ -789,6 +835,8 @@ class EpisodeRunner:
                 "layer_id": "default",
                 "block_id": f"{x}:{y}",
                 "cell": {"x": x, "y": y},
+                "last_entry_from": dict(area.get("previous_cell", {})) if isinstance(area.get("previous_cell"), dict) else None,
+                "entry_direction": area.get("entry_direction"),
                 "shared_by": message["sender_id"],
                 "shared_at_tick": message["tick"],
                 "classification": payload.get("classification"),
@@ -814,8 +862,20 @@ class EpisodeRunner:
 
     def ignore_collective_map_message(self, message_id: int) -> bool:
         """Descarta a oportunidade de incorporar uma mensagem sem alterar o mapa pessoal."""
-        if self._pending_collective_map_messages.pop(message_id, None) is None:
+        message = self._pending_collective_map_messages.pop(message_id, None)
+        if message is None:
             return False
+        memory = getattr(self, "individual_memory", None)
+        if memory is not None:
+            memory.record_knowledge(
+                knowledge_key=f"collective-map-choice:{message_id}",
+                kind="collective-map-choice",
+                payload={"message_id": message_id, "sender_id": message["sender_id"]},
+                individual_id=self.agent_id, generation=self.generation,
+                episode_id=self.episode_id, tick=self.world.tick,
+                outcome="ignored",
+                evidence={"message": message, "decision": "ignore"},
+            )
         self._resolved_collective_map_message_ids.add(message_id)
         return True
 
@@ -1185,8 +1245,13 @@ class EpisodeRunner:
                     ),
                 )
                 if self.world_knowledge_memory is not None:
+                    previous_cell = details.get("consequence", {}).get("previous_cell", {})
                     self.send_collective_chat("area-discovery", {
-                        "area": {"x": x, "y": y},
+                        "area": {
+                            "x": x, "y": y,
+                            "previous_cell": previous_cell,
+                            "entry_direction": f"{x - int(previous_cell.get('x', x))}:{y - int(previous_cell.get('y', y))}",
+                        },
                         "classification": "green",
                         "discovery_tick": self.world.tick,
                         "lesson": "new-global-cell-discovery",
@@ -1230,7 +1295,11 @@ class EpisodeRunner:
     ) -> None:
         if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
             raise ValueError("generation deve ser um inteiro não negativo.")
-        self.agent.attach_brain(brain)
+        self.agent.attach_brain(
+            brain,
+            additional_input_size=3 if self.spatial_chat_decision_enabled else 0,
+            additional_output_size=1 if self.spatial_chat_decision_enabled else 0,
+        )
         self.brain_id = brain_id
         self.generation = generation
         self.recorder.set_metadata("brain_id", brain_id)
@@ -1257,7 +1326,7 @@ class EpisodeRunner:
         if self.agent.brain is None:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
         while self.status == "running":
-            observation = self.agent.observe(self.world)
+            observation = self.observe()
             action = self.decide(observation)
             self.step(action)
         return self.result()
