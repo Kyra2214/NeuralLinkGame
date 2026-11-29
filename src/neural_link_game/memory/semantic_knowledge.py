@@ -48,9 +48,9 @@ class SemanticKnowledgeMemory:
                     confidence REAL NOT NULL,
                     created_at REAL NOT NULL
                 );
-                CREATE INDEX IF NOT EXISTS idx_semantic_relation
+                CREATE INDEX IF NOT EXISTS idx_{self.table_name}_relation
                     ON {self.table_name}(subject, relation, object);
-                CREATE INDEX IF NOT EXISTS idx_semantic_context
+                CREATE INDEX IF NOT EXISTS idx_{self.table_name}_context
                     ON {self.table_name}(message_type, outcome);
             """)
 
