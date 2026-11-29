@@ -16,6 +16,7 @@ from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.sensors import GoalVectorSensor, SensorSuite
 from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.evolution.behavior_archive import BehaviorArchive
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.collective_memory import CollectiveMemory
@@ -40,6 +41,7 @@ def _make_life(
     generation: int = 0,
     birth_reason: str = "initial_population",
     parent_score: int | None = None,
+    mutation_strength: float = 0.15,
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
@@ -55,7 +57,7 @@ def _make_life(
         brain = inherited_brain.mutate(
             seed=seed + serial,
             mutation_rate=0.08,
-            mutation_strength=0.15,
+            mutation_strength=mutation_strength,
         )
     else:
         brain = NeuralNetwork(
@@ -135,6 +137,7 @@ def main() -> int:
     collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
     episode_memory = EpisodeMemoryRepository(args.memory_dir / "episodes.sqlite3")
     world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
+    behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     phase = create_single_goal_400_phase()
     config = SimulationConfig(
         seed=args.seed,
@@ -159,6 +162,7 @@ def main() -> int:
         next_serial += 1
 
     population_steps = 0
+    last_discovery_round = 0
     winner: EpisodeRunner | None = None
     log_path = args.output.parent / "individual-logs.jsonl"
     individual_passages: dict[str, set[tuple[int, int]]] = {}
@@ -188,6 +192,7 @@ def main() -> int:
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
+    print("Arquivo comportamental: preserva cérebros úteis por região explorada, sem fornecer mapas aos agentes.")
     print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
     print("Inatividade: 10 passos sem movimento e sem comando = -50.")
     print("Relatórios tabulares e logs individuais são salvos a cada 100 rodadas.")
@@ -237,6 +242,7 @@ def main() -> int:
                         if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
                             discovered_cell = (cell["x"], cell["y"])
                             individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
+                            last_discovery_round = population_steps
 
                 if episode.status == "success":
                     winner = episode
@@ -268,6 +274,18 @@ def main() -> int:
                         }, ensure_ascii=False) + "\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
+                    if isinstance(episode.agent.brain, NeuralNetwork):
+                        final_position = episode.agent.transform.position
+                        behavior_archive.record(
+                            brain=episode.agent.brain,
+                            individual_id=episode.agent_id,
+                            position_x=final_position.x,
+                            position_y=final_position.y,
+                            score=episode.score_tracker.score,
+                            discoveries=len(individual_discoveries.get(episode.agent_id, set())),
+                            generation=episode.generation,
+                        )
+
                     alpha = None
                     if episode.reason == "score_floor":
                         # Usa somente indivíduos que já existiam no começo da rodada
@@ -279,10 +297,42 @@ def main() -> int:
                             ),
                             None,
                         )
-                    parent_record = lineage_records.get(alpha.agent_id, {}) if alpha is not None else {}
-                    child_generation = int(parent_record.get("generation", 0)) + 1 if alpha is not None else 0
+
+                    stagnant_rounds = population_steps - last_discovery_round
+                    mutation_strength = 0.30 if stagnant_rounds >= 500 else 0.15
+                    injection_rng = __import__("random").Random(args.seed + next_serial + population_steps)
+                    force_random_lineage = stagnant_rounds >= 500 and injection_rng.random() < 0.25
+
+                    parent_brain = alpha.agent.brain if alpha is not None else None
+                    parent_id = alpha.agent_id if alpha is not None else None
+                    parent_record = lineage_records.get(parent_id, {}) if parent_id else {}
+                    parent_generation = int(parent_record.get("generation", 0)) if parent_id else 0
                     parent_score = alpha.score_tracker.score if alpha is not None else None
-                    inheritance = "mutated_brain" if alpha is not None else "new_random_lineage"
+
+                    # O arquivo preserva estratégias de regiões comportamentais distintas.
+                    # Uma fração dos nascimentos consulta esse arquivo, sem impor rota.
+                    use_archive_parent = (
+                        not force_random_lineage
+                        and len(behavior_archive) > 0
+                        and injection_rng.random() < (0.30 if stagnant_rounds >= 500 else 0.15)
+                    )
+                    if use_archive_parent:
+                        archived = behavior_archive.sample_parent(seed=args.seed + next_serial + population_steps)
+                        if archived is not None:
+                            parent_brain, archive_parent = archived
+                            parent_id = archive_parent["individual_id"]
+                            parent_generation = int(archive_parent["generation"])
+                            parent_score = None
+                            parent_record = lineage_records.get(parent_id, {})
+
+                    if force_random_lineage:
+                        parent_brain = None
+                        parent_id = None
+                        parent_generation = 0
+                        parent_score = None
+
+                    child_generation = parent_generation + 1 if parent_id else 0
+                    inheritance = "mutated_brain" if parent_brain is not None else "new_random_lineage"
                     replacement = _make_life(
                         phase=phase,
                         config=config,
@@ -291,19 +341,21 @@ def main() -> int:
                         collective_memory=collective_memory,
                         episode_memory=episode_memory,
                         world_knowledge=world_knowledge,
-                        inherited_brain=alpha.agent.brain if alpha is not None else None,
-                        alpha_parent_id=alpha.agent_id if alpha is not None else None,
+                        inherited_brain=parent_brain,
+                        alpha_parent_id=parent_id,
                         generation=child_generation,
                         birth_reason=episode.reason or "unknown",
                         parent_score=parent_score,
+                        mutation_strength=mutation_strength,
                     )
-                    lineage_parent_by_id[replacement.agent_id] = alpha.agent_id if alpha is not None else None
+                    lineage_parent_by_id[replacement.agent_id] = parent_id
                     lineage_records[replacement.agent_id] = {
                         "generation": child_generation,
-                        "parent_id": alpha.agent_id if alpha is not None else None,
+                        "parent_id": parent_id,
                         "birth_reason": episode.reason or "unknown",
                         "inheritance": inheritance,
                         "parent_score": parent_score,
+                        "mutation_strength": mutation_strength,
                     }
                     with log_path.open("a", encoding="utf-8") as stream:
                         stream.write(json.dumps({
@@ -446,6 +498,8 @@ def main() -> int:
             "collective_database": str(collective_memory.database_path),
             "episodic_database": str(episode_memory.database_path),
             "world_knowledge_database": str(world_knowledge.database_path),
+            "behavior_archive": str(behavior_archive.path),
+            "behavior_archive_entries": len(behavior_archive),
             "persisted_episodes": len(episode_memory.search(phase_id=phase.phase_id, limit=10000)),
             "communication_active_lives": {
                 "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
