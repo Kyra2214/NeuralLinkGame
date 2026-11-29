@@ -26,10 +26,20 @@ def _encode(value: Any) -> str:
 class WorldKnowledgeMemory:
     """Armazena fatos observados sobre células e mantém histórico de contradições."""
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self, database_path: str | Path, *,
+        chat_database_path: str | Path | None = None,
+    ) -> None:
         self.database_path = Path(database_path).expanduser().resolve()
+        self.chat_database_path = (
+            Path(chat_database_path).expanduser().resolve()
+            if chat_database_path is not None else self.database_path
+        )
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self.chat_database_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
+        if self.chat_database_path != self.database_path:
+            self._initialize_chat_database()
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(
@@ -51,6 +61,46 @@ class WorldKnowledgeMemory:
             raise
         finally:
             connection.close()
+
+    def _chat_connection(self):
+        connection = sqlite3.connect(
+            self.chat_database_path, timeout=30.0, isolation_level="IMMEDIATE"
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout = 30000")
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    def _initialize_chat_database(self) -> None:
+        with self._chat_connection() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.executescript("""
+                CREATE TABLE IF NOT EXISTS world_knowledge_metadata (
+                    key TEXT PRIMARY KEY, value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS collective_messages (
+                    message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    map_id TEXT NOT NULL, sender_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL, episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL, message_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL, recipient_id TEXT,
+                    created_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_collective_messages_timeline
+                    ON collective_messages(map_id, message_id);
+                CREATE INDEX IF NOT EXISTS idx_collective_messages_recipient
+                    ON collective_messages(map_id, recipient_id, message_id);
+            """)
+
+    def clear_messages(self, *, map_id: str) -> int:
+        """Descarta mensagens do ciclo já processado; IDs nunca são reiniciados."""
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        with self._chat_connection() as connection:
+            cursor = connection.execute(
+                "DELETE FROM collective_messages WHERE map_id=?", (map_id,)
+            )
+            return int(cursor.rowcount)
 
     def _initialize(self) -> None:
         with self._connection() as connection:
@@ -316,7 +366,7 @@ class WorldKnowledgeMemory:
         if not isinstance(payload, dict) or not payload:
             raise ValueError("payload deve conter a informação da mensagem.")
         encoded = _encode(payload)
-        with self._connection() as connection:
+        with self._chat_connection() as connection:
             cursor = connection.execute(
                 """
                 INSERT INTO collective_messages(
@@ -351,7 +401,7 @@ class WorldKnowledgeMemory:
             raise ValueError("after_message_id deve ser inteiro não negativo.")
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
             raise ValueError("limit deve ser inteiro positivo.")
-        with self._connection() as connection:
+        with self._chat_connection() as connection:
             rows = connection.execute(
                 """
                 SELECT * FROM collective_messages
