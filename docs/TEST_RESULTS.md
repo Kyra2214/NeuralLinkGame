@@ -548,3 +548,29 @@ A preparação zerava a velocidade, mas não zerava a aceleração do corpo. Com
 ### Estado
 
 Aguardando nova execução local do teste direcionado e da suíte completa. Os 226 testes aprovados são resultado reportado antes deste último ajuste; não devem ser apresentados como validação posterior ao commit.
+
+
+## 2026-11-29 - Diagnóstico definitivo da falha no teste de inatividade
+
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Resultado recebido:** teste direcionado com 10 aprovados, 1 falha, 1 aviso, em 1,89 s. A saída da suíte completa foi enviada apenas parcialmente (linhas de progresso), sem resumo final, portanto não há resultado completo a registrar para ela.
+
+### Falha reproduzida
+
+O teste `test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty` continuou retornando `True` no décimo `step((0.0, 0.0))`, mesmo após zerar velocidade e aceleração.
+
+### Causa raiz
+
+A origem A do cenário está em `x=0`, exatamente na borda esquerda do mundo. O indivíduo é um círculo com raio de colisão 0,5. No primeiro passo, a resolução de limites desloca o círculo para dentro do mapa (aproximadamente `x=0.5`). Esse deslocamento real faz o contador de inatividade voltar a zero. Assim, ao final da décima chamada total, o indivíduo acumulou somente nove passos consecutivos efetivamente imóveis.
+
+A hipótese anterior de que faltava zerar a aceleração estava incompleta e não era a causa determinante. A regra de produção de inatividade não foi alterada.
+
+### Correção do teste
+
+O teste agora posiciona o indivíduo em `(1.0, 200.0)`, dentro do mapa e fora da correção de borda, antes de zerar velocidade e aceleração e iniciar a contagem dos dez passos. Isso isola o contrato que o teste pretende verificar.
+
+**Commit:** `e608d95eb23e62a329c29e7b9771579692987d66`.
+
+### Estado
+
+Aguardando nova execução local de `tests/test_progress_feedback.py`. A suíte completa também precisa ser executada novamente e seu resumo final compartilhado. Nenhum resultado posterior à correção é presumido.
