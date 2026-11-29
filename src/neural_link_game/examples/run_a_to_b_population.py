@@ -1,7 +1,7 @@
 """Executa o experimento A-B com cinco vidas ativas e renascimento contínuo.
 
-O experimento não ensina direção ou rota. Cada vida recebe apenas feedback
-sobre a distância ao objetivo: +1 quando reduz a distância, -1 caso contrário.
+O experimento não ensina direção ou rota. O objetivo é verificado pelo ambiente,
+mas a posição de B não gera feedback nem pontuação para os indivíduos.
 """
 from __future__ import annotations
 
@@ -51,7 +51,6 @@ def _make_life(
     )
     episode.attach_brain(brain, brain_id=brain_id, generation=serial)
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
-    episode.progress_feedback_target = GOAL
 
     # Todos os indivíduos consultam os mesmos bancos persistentes.
     episode.collective_memory = collective_memory
@@ -141,7 +140,7 @@ def main() -> int:
     stop_reason = "victory"
     print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
     print("Regra única: sair de A e chegar a B.")
-    print("Feedback: +1 se a distância até B diminuir; -1 caso contrário.")
+    print("Pontuação: somente resultados explícitos de áreas; deslocamento e distância até B valem zero.")
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
