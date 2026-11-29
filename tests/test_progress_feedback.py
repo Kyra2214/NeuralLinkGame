@@ -240,3 +240,20 @@ def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
     assert len(warnings) == 1
     assert warnings[0]["penalty"] == -30
     assert warnings[0]["visit_count"] == 3
+
+
+def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
+    episode = EpisodeRunner(
+        create_single_goal_400_phase(),
+        SimulationConfig(seed=4, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
+        individual_id="idle-agent",
+    )
+    episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+
+    for _ in range(9):
+        assert episode.step((0.0, 0.0)) is True
+
+    assert episode.step((0.0, 0.0)) is False
+    assert episode.score_tracker.score == -50
+    assert episode.reason == "score_floor"
+    assert any(event.kind == "inactivity.penalty" and event.delta == -50 for event in episode.score_tracker.events)
