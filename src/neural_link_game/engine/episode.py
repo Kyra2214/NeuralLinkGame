@@ -171,6 +171,8 @@ class EpisodeRunner:
         self._collective_context_evidence: dict[
             str, dict[str, Any]
         ] = {}
+        self._collective_chat_knowledge: list[dict[str, Any]] = []
+        self._collective_chat_message_ids: set[int] = set()
         self.collective_communication_stats = {
             "messages_sent": 0, "messages_received": 0, "actions_reused": 0
         }
@@ -481,6 +483,30 @@ class EpisodeRunner:
                     },
                 )
                 self.collective_communication_stats["messages_sent"] += 1
+            # Interações observadas viram mensagens estruturadas. O histórico guarda
+            # o resultado, não uma ordem para que os outros repitam a ação.
+            for event in self.world.recent_events:
+                if event.name not in {"item.collected", "door.opened", "entity.activated"}:
+                    continue
+                actor_id = (
+                    event.payload.get("agent_id")
+                    or event.payload.get("actor_entity_id")
+                )
+                if actor_id != self.agent_id:
+                    continue
+                target_id = (
+                    event.payload.get("entity_id")
+                    or event.payload.get("item_id")
+                    or event.payload.get("key_id")
+                    or "unknown-target"
+                )
+                self.send_collective_chat("interaction-result", {
+                    "target_id": str(target_id),
+                    "interaction": event.name,
+                    "result": "success",
+                    "consequence": dict(event.payload),
+                    "evidence_scope": "observed-event",
+                })
         if self.semantic_memory is not None:
             base_size = self.semantic_memory_base_size or len(observation)
             self.semantic_memory.record_outcome(
@@ -672,6 +698,53 @@ class EpisodeRunner:
             include_history=include_history,
         )
 
+    def send_collective_chat(
+        self,
+        message_type: str,
+        payload: dict[str, Any],
+        *,
+        recipient_id: str | None = None,
+    ) -> int:
+        """Publica uma mensagem estruturada para um indivíduo ou para toda a população.
+
+        Tipos são fatos/experiências, nunca comandos de movimento:
+        area-discovery, interaction-result, object-property, npc-dialogue
+        e experience-note.
+        """
+        allowed = {
+            "area-discovery", "interaction-result", "object-property",
+            "npc-dialogue", "experience-note",
+        }
+        if message_type not in allowed:
+            raise ValueError(f"Tipo de mensagem coletiva não permitido: {message_type}")
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("A mensagem precisa conter um payload estruturado.")
+        message_id = self.publish_collective_message(
+            message_type, payload, recipient_id=recipient_id
+        )
+        self.collective_communication_stats["messages_sent"] += 1
+        return message_id
+
+    def collective_chat_history(
+        self, *, limit: int = 100, include_self: bool = False
+    ) -> tuple[dict[str, Any], ...]:
+        """Retorna mensagens estruturadas já publicadas, inclusive de vidas encerradas."""
+        messages = self.read_collective_messages(after_message_id=0, limit=limit)
+        allowed = {
+            "green-discovery", "area-discovery", "interaction-result",
+            "object-property", "npc-dialogue", "experience-note",
+        }
+        return tuple(
+            message for message in messages
+            if message["message_type"] in allowed
+            and (include_self or message["sender_id"] != self.agent_id)
+        )
+
+    @property
+    def collective_chat_knowledge(self) -> tuple[dict[str, Any], ...]:
+        """Conhecimento recebido pelo chat; não contém ações para executar."""
+        return tuple(dict(item) for item in self._collective_chat_knowledge)
+
     def _ingest_collective_messages(self) -> None:
         """Recebe mensagens novas e transforma experiências em evidência local de decisão."""
         if self.world_knowledge_memory is None:
@@ -685,7 +758,28 @@ class EpisodeRunner:
                 self._collective_message_cursor, int(message["message_id"])
             )
             payload = message["payload"]
-            if message["message_type"] in ("green-discovery", "inactivity-warning"):
+            message_type = message["message_type"]
+            chat_types = {
+                "green-discovery", "area-discovery", "interaction-result",
+                "object-property", "npc-dialogue", "experience-note",
+            }
+            if message_type in chat_types:
+                if message["sender_id"] != self.agent_id:
+                    message_id = int(message["message_id"])
+                    if message_id not in self._collective_chat_message_ids:
+                        self._collective_chat_message_ids.add(message_id)
+                        self._collective_chat_knowledge.append({
+                            "message_id": message_id,
+                            "sender_id": message["sender_id"],
+                            "generation": message["generation"],
+                            "episode_id": message["episode_id"],
+                            "tick": message["tick"],
+                            "message_type": message_type,
+                            "payload": payload,
+                        })
+                        self.collective_communication_stats["messages_received"] += 1
+                continue
+            if message_type == "inactivity-warning":
                 self.collective_communication_stats["messages_received"] += 1
                 continue
             if message["message_type"] == "repeated-cell-warning":
@@ -851,13 +945,13 @@ class EpisodeRunner:
                     ),
                 )
                 if self.world_knowledge_memory is not None:
-                    self.publish_collective_message("green-discovery", {
-                        "cell": {"x": x, "y": y},
+                    self.send_collective_chat("area-discovery", {
+                        "area": {"x": x, "y": y},
+                        "classification": "green",
                         "discovery_tick": self.world.tick,
-                        "source": self.agent_id,
                         "lesson": "new-global-cell-discovery",
+                        "evidence": "individual-entered-previously-unknown-cell",
                     })
-                    self.collective_communication_stats["messages_sent"] += 1
 
     def report_wrong_path(
         self,
@@ -955,6 +1049,8 @@ class EpisodeRunner:
         world_knowledge_memory = self.world_knowledge_memory
         collective_communication_enabled = self.collective_communication_enabled
         collective_context_evidence = self._collective_context_evidence
+        collective_chat_knowledge = self._collective_chat_knowledge
+        collective_chat_message_ids = self._collective_chat_message_ids
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -986,6 +1082,8 @@ class EpisodeRunner:
         fresh.world_knowledge_memory = world_knowledge_memory
         fresh.collective_communication_enabled = collective_communication_enabled
         fresh._collective_context_evidence = collective_context_evidence
+        fresh._collective_chat_knowledge = collective_chat_knowledge
+        fresh._collective_chat_message_ids = collective_chat_message_ids
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
