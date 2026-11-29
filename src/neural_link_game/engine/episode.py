@@ -1,6 +1,7 @@
 """Execução headless de episódios de referência."""
 
 from dataclasses import dataclass
+from math import floor
 from typing import TYPE_CHECKING
 import hashlib
 import json
@@ -202,6 +203,36 @@ class EpisodeRunner:
         )
         self.world.finish_step()
         self.score_tracker.consume(self.world.recent_events, self.world)
+        # Entrar em uma célula ainda não registrada é uma descoberta espacial.
+        # A memória coletiva decide se ela é inédita para toda a população;
+        # somente a primeira vida recebe a recompensa de descoberta.
+        if self.discovery_classifier is not None and decision_context_id:
+            previous_cell = (floor(previous_position.x), floor(previous_position.y))
+            current_position = self.agent.transform.position
+            current_cell = (floor(current_position.x), floor(current_position.y))
+            if current_cell != previous_cell:
+                cell_x, cell_y = current_cell
+                self.report_discovery(
+                    f"spatial-cell:{cell_x}:{cell_y}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "spatial-cell-entered",
+                            "cell": {"x": cell_x, "y": cell_y},
+                            "previous_cell": {
+                                "x": previous_cell[0],
+                                "y": previous_cell[1],
+                            },
+                            "position": {
+                                "x": current_position.x,
+                                "y": current_position.y,
+                            },
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
         if self.discovery_classifier is not None and decision_context_id:
