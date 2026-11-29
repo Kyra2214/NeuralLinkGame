@@ -60,6 +60,7 @@ def _make_life(
     episode.episode_memory_repository = episode_memory
     episode.shared_episodic_memory = True
     episode.world_knowledge_memory = world_knowledge
+    episode.collective_communication_enabled = True
     episode.episodic_replay_policy = EpisodicReplayPolicy(
         maximum_state_distance=0.0,
         successful_episodes_only=False,
@@ -144,6 +145,7 @@ def main() -> int:
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
+    print("Comunicação coletiva ativa: experiências de cada passo são compartilhadas e consultadas nas decisões.")
 
     try:
         while winner is None:
