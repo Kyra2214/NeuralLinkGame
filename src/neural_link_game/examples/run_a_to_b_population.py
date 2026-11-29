@@ -117,6 +117,7 @@ def main() -> int:
 
     active: list[EpisodeRunner] = []
     completed_lives: list[dict[str, Any]] = []
+    lives_ended_count = 0
     next_serial = 0
     for _ in range(args.population_size):
         active.append(_make_life(
@@ -159,6 +160,7 @@ def main() -> int:
                     break
 
                 if episode.status != "running":
+                    lives_ended_count += 1
                     final_position = episode.agent.transform.position
                     remaining = hypot(GOAL.x - final_position.x, GOAL.y - final_position.y)
                     completed_lives.append({
@@ -170,6 +172,8 @@ def main() -> int:
                         "reason": episode.reason,
                         "distance_remaining": remaining,
                     })
+                    if len(completed_lives) > 100:
+                        completed_lives.pop(0)
                     replacement = _make_life(
                         phase=phase,
                         config=config,
@@ -215,7 +219,8 @@ def main() -> int:
         "population_size": args.population_size,
         "population_steps": population_steps,
         "lives_created": next_serial,
-        "lives_ended_before_victory": completed_lives,
+        "lives_ended_before_victory": lives_ended_count,
+        "recent_lives": completed_lives,
         "winner": winning_result,
         "stop_reason": stop_reason,
         "memory": {
@@ -229,7 +234,7 @@ def main() -> int:
         json.dumps(summary, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    print(f"Vidas encerradas antes da vitória: {len(completed_lives)}")
+    print(f"Vidas encerradas antes da vitória: {lives_ended_count}")
     print(f"Registro: {args.output}")
     print(f"Encerramento: {stop_reason}")
     return 0 if winner is not None else 1
