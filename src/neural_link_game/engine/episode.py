@@ -173,6 +173,8 @@ class EpisodeRunner:
         ] = {}
         self._collective_chat_knowledge: list[dict[str, Any]] = []
         self._collective_chat_message_ids: set[int] = set()
+        self.semantic_knowledge_memory: Any | None = None
+        self._interpreted_collective_knowledge: list[dict[str, Any]] = []
         self.collective_communication_stats = {
             "messages_sent": 0, "messages_received": 0, "actions_reused": 0
         }
@@ -778,6 +780,14 @@ class EpisodeRunner:
                             "message_type": message_type,
                             "payload": payload,
                         })
+                        if self.semantic_knowledge_memory is not None:
+                            interpreted = self.semantic_knowledge_memory.interpret(message)
+                            if interpreted is not None:
+                                self._interpreted_collective_knowledge.append({
+                                    "message_id": message_id,
+                                    "source": message["sender_id"],
+                                    **interpreted,
+                                })
                         self.collective_communication_stats["messages_received"] += 1
                 continue
             if message_type == "inactivity-warning":
@@ -1052,6 +1062,8 @@ class EpisodeRunner:
         collective_context_evidence = self._collective_context_evidence
         collective_chat_knowledge = self._collective_chat_knowledge
         collective_chat_message_ids = self._collective_chat_message_ids
+        semantic_knowledge_memory = self.semantic_knowledge_memory
+        interpreted_collective_knowledge = self._interpreted_collective_knowledge
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -1085,6 +1097,8 @@ class EpisodeRunner:
         fresh._collective_context_evidence = collective_context_evidence
         fresh._collective_chat_knowledge = collective_chat_knowledge
         fresh._collective_chat_message_ids = collective_chat_message_ids
+        fresh.semantic_knowledge_memory = semantic_knowledge_memory
+        fresh._interpreted_collective_knowledge = interpreted_collective_knowledge
         self.__dict__.update(fresh.__dict__)
 
     def result(self) -> EpisodeResult:
