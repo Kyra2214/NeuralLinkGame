@@ -363,7 +363,7 @@ class IndividualMemory:
                         f"learned-skill:{item['skill_key']}", "learned-skill",
                         item, {"tick": 0, "recorded_at": float(item["last_seen"]), **item},
                         str(item["status"]),
-                        stable_evidence_id=f"learned-skill:{individual_id}:{episode_id}:{item['skill_key']}",
+                        stable_evidence_id=f"learned-skill:{individual_id}:{item['skill_key']}",
                     )
             if "interpreted_semantic_evidence" in tables:
                 rows = db.execute("SELECT * FROM interpreted_semantic_evidence").fetchall()
@@ -734,7 +734,8 @@ class PopulationMemoryManager:
 
     def load_inheritance(
         self, *, parent_id: str | None, child_id: str,
-        child_memory: IndividualMemory,
+        child_memory: IndividualMemory, parent_generation: int = 0,
+        parent_episode_id: str = "live-inheritance-snapshot",
     ) -> tuple[InheritedKnowledge, ...]:
         """Carrega uma vez a herança consolidada e o snapshot local do pai vivo."""
         if child_id not in self._active or self._active[child_id] is not child_memory:
@@ -783,8 +784,8 @@ class PopulationMemoryManager:
         if parent_memory is not None:
             live_knowledge, live_evidence = parent_memory._export_for_consolidation(
                 individual_id=parent_id,
-                generation=0,
-                episode_id="live-inheritance-snapshot",
+                generation=parent_generation,
+                episode_id=parent_episode_id,
             )
             evidence_by_key: dict[str, list[dict[str, Any]]] = {}
             for evidence_item in live_evidence:
