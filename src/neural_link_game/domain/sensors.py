@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from math import cos, hypot, isfinite, radians, sin, sqrt
-from typing import Protocol
+from typing import Any, Protocol
 
 from neural_link_game.contracts import EntityId, WorldPort
 from neural_link_game.core.coordinates import Vector2
@@ -63,6 +63,77 @@ class SensorSuite:
                     )
                 values.append(float(value))
         return tuple(values)
+
+
+
+@dataclass(frozen=True, slots=True)
+class SemanticMemorySensor:
+    """Converte evidência semântica coletiva do contexto atual em três sinais neurais."""
+
+    memory: Any
+    context_sensors: tuple[Sensor, ...]
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "semantic_memory",
+            3,
+            "Confiança, resultado médio e tendência de resultados do contexto sensorial.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        context: list[float] = []
+        for sensor in self.context_sensors:
+            context.extend(sensor.read(world, observer_id))
+        return self.memory.features(tuple(context))
+
+
+@dataclass(frozen=True, slots=True)
+class LearnedSkillSensor:
+    """Expõe evidência de habilidade validada como contexto, sem impor a ação."""
+
+    memory: Any
+    context_sensors: tuple[Sensor, ...]
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "learned_skill",
+            3,
+            "Confiança e ação associada à habilidade validada mais forte; apenas sinais para decisão neural.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        context: list[float] = []
+        for sensor in self.context_sensors:
+            context.extend(sensor.read(world, observer_id))
+        skills = self.memory.query(tuple(context), limit=1)
+        if not skills:
+            return (0.0, 0.0, 0.0)
+        skill = skills[0]
+        action = skill["action"]
+        return (
+            max(0.0, min(1.0, float(skill["confidence"]))),
+            max(-1.0, min(1.0, float(action[0]))),
+            max(-1.0, min(1.0, float(action[1]))),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class CollectiveSemanticSensor:
+    """Entrega ao cérebro sinais agregados do conhecimento interpretado pela população."""
+
+    memory: Any
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "collective_semantic_knowledge", 4,
+            "Presença, proporção de sucessos/falhas e confiança das evidências semânticas coletivas.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        return self.memory.features()
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,6 +312,7 @@ class RaySensor:
     ray_count: int = 8
     max_distance: float = 6.0
     field_of_view_degrees: float = 360.0
+    ignored_entity_types: tuple[str, ...] = ()
 
     @property
     def descriptor(self) -> SensorDescriptor:
@@ -297,7 +369,11 @@ class RaySensor:
         """Resolve componentes e geometria estática uma vez para todos os raios."""
         targets: list[_RayTarget] = []
         for entity in world.entities:
-            if not entity.enabled or entity.entity_id == observer_id:
+            if (
+                not entity.enabled
+                or entity.entity_id == observer_id
+                or entity.entity_type in self.ignored_entity_types
+            ):
                 continue
             circle = entity.components.try_get(CircleCollider)
             rectangle = entity.components.try_get(RectangleCollider)

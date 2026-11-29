@@ -124,3 +124,55 @@ Se a validação ocorrer depois da seleção da geração, o registro histórico
 `MemoryRetentionPolicy` controla quais registros são considerados durante o replay, sem apagar ou alterar a memória coletiva/episódica persistida. Pode limitar idade em gerações, quantidade de registros recuperados por contexto e confiança mínima; para replay episódico, considera apenas episódios bem-sucedidos por padrão. A política é aplicada no caminho de consulta do EpisodeRunner e pode ser configurada pelo EvolutionCoordinator ou por cada variante do ResearchMatrixRunner.
 
 Essa política não implementa compactação nem esquecimento físico. Ela separa retenção para consulta de preservação histórica: evidências antigas continuam disponíveis para auditoria, exportação e políticas futuras.
+
+## Memória de aprendizagem consolidada no experimento A/B
+
+O executor `run_a_to_b_population` não persiste mais episódios completos, replay integral, snapshots ou relatórios periódicos de posição. O histórico de execução bruto não é a memória de aprendizado.
+
+`LearningMemoryRepository` mantém uma biblioteca compacta de padrões contexto-ação:
+- registra somente transições com recompensa ou consequência relevante;
+- não registra deslocamentos comuns sem resultado informativo;
+- uma falha isolada não cria um registro permanente;
+- uma falha só atualiza um padrão que já possua evidência positiva;
+- um padrão precisa de pelo menos três evidências positivas para ser validado;
+- padrões repetidamente refutados deixam de ser oferecidos como habilidades;
+- a consulta devolve apenas padrões validados no contexto sensorial atual.
+
+`LearnedSkillSensor` apresenta à rede neural três sinais: confiança da habilidade e os dois componentes da ação associada. Esses valores são contexto de entrada, não comandos. A rede de cada indivíduo continua escolhendo sua própria ação; nenhuma ação é copiada ou executada automaticamente.
+
+O banco `learned-skills.sqlite3` guarda estatísticas agregadas e proveniência dos indivíduos que contribuíram. A memória semântica também deixou de registrar transições com recompensa zero. O conhecimento coletivo de descobertas e do mundo permanece separado da biblioteca de habilidades.
+
+A memória episódica completa continua disponível como infraestrutura para outros experimentos que realmente precisem de replay ou auditoria, mas não é conectada ao executor A/B. O resumo de execução mantém métricas agregadas e eventos de linhagem, sem arquivo integral de movimentos.
+
+## Chat coletivo estruturado
+
+O EpisodeRunner oferece um canal de mensagens coletivo persistido em WorldKnowledgeMemory. Mensagens são append-only, identificadas por autor, geração, episódio, tick e destinatário. recipient_id=None transmite para toda a população; mensagens direcionadas só aparecem para o destinatário. Novas vidas consultam o mesmo histórico, portanto a morte do remetente não apaga suas descobertas.
+
+A API send_collective_chat() aceita mensagens estruturadas dos tipos:
+
+- area-discovery: área descoberta e classificação, como verde ou vermelha;
+- interaction-result: objeto/ferramenta, alvo, resultado e consequência;
+- object-property: propriedade descoberta de um objeto;
+- npc-dialogue: diálogo, pergunta ou resposta de NPC;
+- experience-note: experiência parcial, sucesso ou fracasso.
+
+A API collective_chat_history() consulta o histórico e collective_chat_knowledge expõe as mensagens recebidas pela vida atual. O executor A/B já publica automaticamente descobertas de novas células como mensagens area-discovery; eventos observados de coleta, abertura de portas e ativação de entidades são publicados como interaction-result.
+
+O chat compartilha fatos e evidências, não comandos de movimento nem ações para copiar. A ingestão mantém a proveniência e não descarta experiências por morte do autor. Tipos como object-property e npc-dialogue já fazem parte do protocolo para expansão do ambiente; dependem de produtores de eventos/interações próprios para serem gerados automaticamente.
+
+**Interpretação semântica estruturada**
+
+O módulo `SemanticKnowledgeMemory` recebe as mensagens coletivas e as converte em relações normalizadas com proveniência: sujeito, relação, alvo, resultado, contexto, consequências, autor, geração, episódio e tick. A tabela é append-only e deduplica pelo ID da mensagem, mantendo evidências de sucesso, fracasso e resultado parcial mesmo após a morte do autor.
+
+Exemplos de consulta contextual:
+- chave + porta 83 = tentativa de abrir a porta; isso não é generalizado para “chave funciona em madeira”;
+- graveto + porta 83 = falha registrada, sem virar habilidade bem-sucedida;
+- machado + destruição + material madeira = hipótese específica de que o machado pode destruir madeira;
+- machado + monstro = evidência separada, com dano parcial e morte preservados.
+
+`query_relation()` permite recuperar as evidências e `hypothesize_tool_material()` apresenta uma hipótese limitada ao material observado, com confiança, sucessos, falhas, parciais e proveniência. A ausência de evidência para pedra não herda automaticamente a conclusão sobre madeira.
+
+O novo `CollectiveSemanticSensor` acrescenta quatro entradas à rede neural: presença de conhecimento, proporção de sucessos, proporção de falhas e confiança média das evidências. O cérebro recebe esses sinais antes de escolher sua ação; o sistema não reproduz a ação do indivíduo que descobriu o fato. O snapshot serializa a dimensão do sensor sem copiar o banco semântico.
+
+**Limites desta etapa:** esses quatro sinais ainda são um resumo global da memória coletiva. A rede ainda não associa automaticamente cada entidade/material percebido no ambiente à consulta semântica correspondente, nem interpreta texto livre. A generalização contextual está disponível pela API, mas o elo entre percepção de objetos e recuperação contextual será uma próxima etapa. O protocolo aceita classificação verde/vermelha, mas o produtor automático atual ainda publica apenas novas células verdes. `npc-dialogue` é um tipo de mensagem disponível, não uma interação de NPC já ativa. Não se deve afirmar que o cérebro compreende linguagem ou que já resolve sozinho os exemplos completos da porta e do monstro.
+

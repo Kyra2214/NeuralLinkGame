@@ -152,6 +152,35 @@ class NeuralNetwork(BrainPort):
             biases=self.biases,
         )
 
+    def mutate(
+        self,
+        *,
+        seed: int,
+        mutation_rate: float = 0.08,
+        mutation_strength: float = 0.15,
+    ) -> "NeuralNetwork":
+        """Cria descendente independente com mutação gaussiana dos parâmetros."""
+        if not 0.0 <= mutation_rate <= 1.0:
+            raise ValueError("mutation_rate deve estar entre 0 e 1.")
+        if mutation_strength < 0.0 or not isfinite(mutation_strength):
+            raise ValueError("mutation_strength deve ser finita e não negativa.")
+        child = self.clone()
+        rng = random.Random(seed)
+        parameters = list(child.flatten_parameters())
+        changed = False
+        for index, value in enumerate(parameters):
+            if rng.random() < mutation_rate:
+                parameters[index] = value + rng.gauss(0.0, mutation_strength)
+                changed = True
+        # Garante diferença genética mesmo quando nenhum parâmetro foi sorteado.
+        if not changed and parameters:
+            index = rng.randrange(len(parameters))
+            parameters[index] += rng.gauss(0.0, mutation_strength or 0.01)
+        child.load_flat_parameters(parameters)
+        child.seed = seed
+        child._random = random.Random(seed)
+        return child
+
     def flatten_parameters(self) -> tuple[float, ...]:
         values = [
             weight

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
+from dataclasses import replace
 from math import hypot, floor
 from pathlib import Path
 from typing import Any
@@ -14,16 +16,56 @@ from typing import Any
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
-from neural_link_game.domain.sensors import SensorSuite
+from neural_link_game.domain.sensors import (
+    GoalVectorSensor, LearnedSkillSensor, ProximitySensor, RaySensor, SemanticMemorySensor, CollectiveSemanticSensor, SensorSuite,
+)
 from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.evolution.behavior_archive import BehaviorArchive
+from neural_link_game.evolution.curiosity import CuriosityArchive
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
+from neural_link_game.evolution.topology import EvolvableTopologyMutator, TopologyMutationConfig
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.collective_memory import CollectiveMemory
-from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
+from neural_link_game.memory.semantic_memory import SemanticMemory
+from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
+from neural_link_game.memory.population_memory import PopulationMemoryManager
 
 
 GOAL = Vector2(300.0, 200.0)
+SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
+
+
+def _expand_brain_inputs(
+    brain: NeuralNetwork, target_size: int, *, target_output_size: int | None = None,
+    seed: int = 0,
+) -> NeuralNetwork:
+    """Amplia entradas/saídas preservando os parâmetros herdados existentes."""
+    output_size = target_output_size or brain.output_size
+    if brain.input_size > target_size or brain.output_size > output_size:
+        raise ValueError("Cérebro herdado possui dimensões maiores que as exigidas pelo experimento.")
+    weights = [[list(neuron) for neuron in layer] for layer in brain.weights]
+    biases = [list(layer) for layer in brain.biases]
+    extra_inputs = target_size - brain.input_size
+    if extra_inputs:
+        for neuron_weights in weights[0]:
+            neuron_weights.extend([0.0] * extra_inputs)
+    extra_outputs = output_size - brain.output_size
+    if extra_outputs:
+        rng = random.Random(seed)
+        fan_in = len(weights[-1][0])
+        limit = (6.0 / (fan_in + output_size)) ** 0.5
+        for _ in range(extra_outputs):
+            weights[-1].append([rng.uniform(-limit, limit) for _ in range(fan_in)])
+            biases[-1].append(0.0)
+    config = NeuralNetworkConfig(
+        input_size=target_size, hidden_layers=brain.config.hidden_layers,
+        output_size=output_size, hidden_activation=brain.config.hidden_activation,
+        output_activation=brain.config.output_activation,
+    )
+    return NeuralNetwork(config, seed=seed or brain.seed, weights=weights, biases=biases)
 
 
 def _make_life(
@@ -33,132 +75,250 @@ def _make_life(
     serial: int,
     seed: int,
     collective_memory: CollectiveMemory,
-    episode_memory: EpisodeMemoryRepository,
     world_knowledge: WorldKnowledgeMemory,
+    semantic_memory: SemanticMemory,
+    learning_memory: LearningMemoryRepository,
+    semantic_knowledge: SemanticKnowledgeMemory,
     inherited_brain: NeuralNetwork | None = None,
     alpha_parent_id: str | None = None,
     generation: int = 0,
     birth_reason: str = "initial_population",
     parent_score: int | None = None,
+    mutation_strength: float = 0.15,
+    population_memory: PopulationMemoryManager | None = None,
+    parent_memory_id: str | None = None,
+    parent_memory_generation: int = 0,
+    parent_memory_episode_id: str = "live-inheritance-snapshot",
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
+    individual_memory = None
+    inherited_knowledge = ()
+    if population_memory is not None:
+        individual_memory = population_memory.acquire(individual_id)
+        inherited_knowledge = population_memory.load_inheritance(
+            parent_id=parent_memory_id, child_id=individual_id,
+            child_memory=individual_memory,
+            parent_generation=parent_memory_generation,
+            parent_episode_id=parent_memory_episode_id,
+        )
+        semantic_memory = SemanticMemory(
+            individual_memory.database_path, inherited_records=inherited_knowledge
+        )
+        learning_memory = LearningMemoryRepository(
+            individual_memory.database_path, inherited_records=inherited_knowledge
+        )
+        semantic_knowledge = SemanticKnowledgeMemory(
+            individual_memory.database_path,
+            table_name="interpreted_semantic_evidence",
+            inherited_records=inherited_knowledge,
+        )
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
-    sensor_size = episode.agent.get_component(SensorSuite).input_size
+    episode.spatial_chat_decision_enabled = population_memory is not None
+    sensor_suite = episode.agent.get_component(SensorSuite)
+    # O destino existe para o motor verificar a vitória, mas não entra nas observações.
+    sanitized_sensors = []
+    for sensor in sensor_suite.sensors:
+        if isinstance(sensor, GoalVectorSensor):
+            continue
+        if isinstance(sensor, RaySensor):
+            ignored = tuple(sorted(set(sensor.ignored_entity_types) | {"goal"}))
+            sensor = replace(sensor, ignored_entity_types=ignored)
+        if isinstance(sensor, ProximitySensor) and "goal" in sensor.target_types:
+            remaining_targets = tuple(
+                target for target in sensor.target_types if target != "goal"
+            )
+            if not remaining_targets:
+                continue
+            sensor = replace(sensor, target_types=remaining_targets)
+        sanitized_sensors.append(sensor)
+    base_sensors = tuple(sanitized_sensors)
+    sensor_size = sum(sensor.descriptor.output_size for sensor in base_sensors)
+    sensor_suite.sensors = base_sensors + (
+        SemanticMemorySensor(semantic_memory, base_sensors),
+        LearnedSkillSensor(learning_memory, base_sensors),
+        CollectiveSemanticSensor(semantic_knowledge),
+    )
+    neural_input_size = sensor_suite.input_size + (3 if episode.spatial_chat_decision_enabled else 0)
+    neural_output_size = episode.agent.action_size + (1 if episode.spatial_chat_decision_enabled else 0)
+    topology_operation = None
+    mutated_parameters = 0
     if inherited_brain is not None:
-        brain = inherited_brain.clone()
+        compatible_parent = _expand_brain_inputs(
+            inherited_brain, neural_input_size,
+            target_output_size=neural_output_size, seed=seed + serial,
+        )
+        parameter_result = ParameterMutation(
+            MutationConfig(
+                parameter_probability=0.08,
+                gaussian_sigma=max(0.01, mutation_strength),
+                ensure_at_least_one=True,
+            )
+        ).mutate(compatible_parent, seed=seed + serial)
+        mutated_parameters = parameter_result.mutated_parameters
+        topology_rng = random.Random(seed + serial + 1_000_003)
+        if topology_rng.random() < 0.10:
+            topology_result = EvolvableTopologyMutator(
+                TopologyMutationConfig(
+                    add_neuron_probability=0.08,
+                    remove_neuron_probability=0.02,
+                    prune_connection_probability=0.02,
+                    regrow_connection_probability=0.03,
+                    maximum_neurons_per_layer=48,
+                )
+            ).mutate(parameter_result.network, seed=seed + serial + 1_000_004)
+            brain = topology_result.network
+            topology_operation = topology_result.operation
+        else:
+            brain = parameter_result.network
     else:
         brain = NeuralNetwork(
             NeuralNetworkConfig(
-                input_size=sensor_size,
+                input_size=neural_input_size,
                 hidden_layers=(16, 12),
-                output_size=episode.agent.action_size,
+                output_size=neural_output_size,
             ),
             seed=seed + serial,
         )
     episode.attach_brain(brain, brain_id=brain_id, generation=generation)
     episode.recorder.set_metadata("alpha_parent_id", alpha_parent_id)
-    episode.recorder.set_metadata("lineage_inheritance", "exact_brain_clone" if alpha_parent_id else "new_random_lineage")
+    episode.recorder.set_metadata("lineage_inheritance", "mutated_brain" if alpha_parent_id else "new_random_lineage")
     episode.recorder.set_metadata("birth_reason", birth_reason)
     episode.recorder.set_metadata("parent_score_at_birth", parent_score)
+    episode.recorder.set_metadata("mutation_strength", mutation_strength if inherited_brain is not None else 0.0)
+    episode.recorder.set_metadata("topology_mutation", topology_operation)
+    episode.recorder.set_metadata("mutated_parameters", mutated_parameters)
+    episode.recorder.set_metadata("semantic_memory_features", [
+        "context_confidence", "mean_context_reward", "context_positive_rate"
+    ])
+    episode.recorder.set_metadata("collective_semantic_features", [
+        "knowledge_presence", "success_rate", "failure_rate", "evidence_confidence"
+    ])
     episode.recorder.set_metadata("generation", generation)
-    episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+    episode.semantic_memory = semantic_memory
+    episode.learning_memory = learning_memory
+    episode.semantic_knowledge_memory = semantic_knowledge
+    episode.individual_memory = individual_memory
+    episode.population_memory = population_memory
+    episode.inherited_knowledge = inherited_knowledge
+    episode.recorder.set_metadata("inherited_knowledge_records", len(inherited_knowledge))
+    episode.semantic_memory_base_size = sensor_size
+    episode.genetic_metadata = {
+        "topology_mutation": topology_operation,
+        "mutated_parameters": mutated_parameters,
+        "hidden_layers": list(brain.config.hidden_layers),
+    }
+    episode.life_policy = IndividualLifePolicy(max_steps=400, minimum_score=-30)
 
     # Todos os indivíduos consultam os mesmos bancos persistentes.
     episode.collective_memory = collective_memory
     episode.discovery_classifier = collective_memory.classify_and_record
     # Experiências são preservadas, mas não reproduzidas como comandos: cada cérebro decide.
     episode.memory_decision_policy = None
-    episode.episode_memory_repository = episode_memory
-    episode.shared_episodic_memory = True
     episode.world_knowledge_memory = world_knowledge
-    episode.collective_communication_enabled = True
-    # O histórico episódico continua compartilhado e salvo, sem impor ações antigas.
-    episode.episodic_replay_policy = None
-    episode.recorder.set_metadata("experiment", "EXP-001-a-to-b-five-active")
-    episode.recorder.set_metadata("life_serial", serial)
-    episode.recorder.set_metadata("memory_scope", "shared_all_lives")
-    episode.completion_handler = (
-        lambda current=episode, generation_number=generation: episode_memory.save_episode(
-            episode_id=current.episode_id,
-            individual_id=current.agent_id,
-            generation=generation_number,
-            phase_id=current.phase.phase_id,
-            phase_revision=current.phase.revision,
-            result=current.result(),
+    episode.spatial_map_id = f"{phase.phase_id}:revision:{phase.revision}"
+    spawn_cell = (floor(episode.spawn_position.x), floor(episode.spawn_position.y))
+    # O ponto de nascimento é conhecido pelo próprio indivíduo, mas não concede recompensa de descoberta.
+    episode._record_spatial_visit(spawn_cell, spawn_cell)
+    if population_memory is not None:
+        episode._collective_message_cursor = world_knowledge.latest_message_id(
+            map_id=f"{phase.phase_id}:revision:{phase.revision}"
         )
+    # No modo 2+X, o chat só é consultado no fechamento de cada ciclo global de 100 rodadas.
+    episode.collective_communication_enabled = population_memory is None
+    # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
+    episode.episodic_replay_policy = None
+    episode.recorder.set_metadata(
+        "experiment", "EXP-003-a-to-b-2plusx" if population_memory is not None
+        else "EXP-002-a-to-b-5000-rounds"
     )
+    episode.recorder.set_metadata("life_serial", serial)
+    episode.recorder.set_metadata("memory_scope", "consolidated_learning_only")
     return episode
 
 
 
 
-def _write_svg_map(
-    path: Path,
-    *,
-    passed_cells: set[tuple[int, int]],
-    green_cells: set[tuple[int, int]],
-    positions: list[dict[str, Any]],
-    show_objective_markers: bool,
-) -> None:
-    """Renderiza mapa diagnóstico; nunca é conectado aos sensores dos agentes."""
-    elements = ['<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 400 400">']
-    elements.append('<rect width="400" height="400" fill="#101820"/>')
-    for x, y in passed_cells:
-        elements.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#d64545" opacity="0.75"/>')
-    for x, y in green_cells:
-        elements.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#269b55"/>')
-    if show_objective_markers:
-        elements.append('<circle cx="0" cy="200" r="3" fill="#2878d0"/>')
-        elements.append('<circle cx="300" cy="200" r="3" fill="#2878d0"/>')
-        elements.append('<text x="5" y="195" fill="#ffffff" font-size="6">A</text>')
-        elements.append('<text x="305" y="195" fill="#ffffff" font-size="6">B</text>')
-    for item in positions:
-        x, y = item["position"]["x"], item["position"]["y"]
-        label = item["individual_id"].replace("&", "&amp;").replace("<", "&lt;")
-        elements.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2.5" fill="#f4d35e" stroke="#111111" stroke-width="0.5"/>')
-        elements.append(f'<text x="{x + 3:.3f}" y="{y - 3:.3f}" fill="#ffffff" font-size="5">{label}</text>')
-    elements.append("</svg>")
-    path.write_text("\n".join(elements), encoding="utf-8")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Cinco indivíduos tentam alcançar B; vidas renascem até a vitória."
+        description="Experimento A-B com população evolutiva, vidas de 400 passos e memória configurável."
     )
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--population-size", type=int, default=5)
     parser.add_argument(
+        "--memory-architecture", choices=("legacy", "2+x"), default="legacy",
+        help="legacy preserva os bancos atuais; 2+x usa dois bancos compartilhados e um por vida ativa.",
+    )
+    parser.add_argument(
         "--max-population-steps",
         type=int,
-        default=None,
-        help="Limite externo opcional; por padrão, o experimento só termina na vitória.",
+        default=5_000,
+        help="Limite de rodadas globais da população (padrão: 5.000).",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("artifacts/a-to-b-population-result.json"),
+        default=None,
     )
     parser.add_argument(
         "--memory-dir",
         type=Path,
-        default=Path("artifacts/a-to-b-memory"),
+        default=None,
     )
     args = parser.parse_args()
-    if args.population_size != 5:
-        parser.error("Este experimento está definido para exatamente cinco indivíduos ativos.")
+    if args.population_size < 1:
+        parser.error("--population-size deve ser positivo.")
+    if args.memory_architecture == "legacy" and args.population_size != 5:
+        parser.error("A arquitetura legacy está definida para exatamente cinco indivíduos ativos.")
+    if args.output is None:
+        args.output = Path(
+            "artifacts/exp-003-a-to-b-2plusx/result.json"
+            if args.memory_architecture == "2+x"
+            else "artifacts/exp-002-a-to-b-5000/result.json"
+        )
+    if args.memory_dir is None:
+        args.memory_dir = Path(
+            "artifacts/exp-003-a-to-b-2plusx/memory"
+            if args.memory_architecture == "2+x"
+            else "artifacts/exp-002-a-to-b-5000/memory"
+        )
     if args.max_population_steps is not None and args.max_population_steps < 1:
         parser.error("--max-population-steps deve ser positivo.")
 
+    log_path = args.output.parent / "individual-logs.jsonl"
+    if args.output.exists():
+        parser.error(f"Arquivo de resultado já existe; não será sobrescrito: {args.output}")
+    if log_path.exists():
+        parser.error(f"Log já existe; não será sobrescrito: {log_path}")
+    if args.memory_dir.exists() and any(args.memory_dir.iterdir()):
+        parser.error(f"Diretório de memória não está vazio; não será reutilizado: {args.memory_dir}")
     args.memory_dir.mkdir(parents=True, exist_ok=True)
-    collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
-    episode_memory = EpisodeMemoryRepository(args.memory_dir / "episodes.sqlite3")
-    world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
+    population_memory = (
+        PopulationMemoryManager(args.memory_dir)
+        if args.memory_architecture == "2+x" else None
+    )
+    if population_memory is not None:
+        collective_memory = CollectiveMemory(population_memory.heritage_path)
+        world_knowledge = WorldKnowledgeMemory(
+            population_memory.heritage_path,
+            chat_database_path=population_memory.chat_path,
+        )
+        semantic_memory = None
+        learning_memory = None
+        semantic_knowledge = None
+    else:
+        collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+        world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
+        semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
+        learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
+        semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
+    behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
+    curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
     phase = create_single_goal_400_phase()
     config = SimulationConfig(
         seed=args.seed,
         fixed_delta_seconds=1.0 / 60.0,
-        max_steps_per_episode=1_000,
+        max_steps_per_episode=400,
     )
 
     active: list[EpisodeRunner] = []
@@ -172,19 +332,17 @@ def main() -> int:
             serial=next_serial,
             seed=args.seed,
             collective_memory=collective_memory,
-            episode_memory=episode_memory,
             world_knowledge=world_knowledge,
+            semantic_memory=semantic_memory,
+            learning_memory=learning_memory,
+            semantic_knowledge=semantic_knowledge,
+            population_memory=population_memory,
         ))
         next_serial += 1
 
     population_steps = 0
+    last_discovery_round = 0
     winner: EpisodeRunner | None = None
-    map_dir = args.output.parent / "maps"
-    map_dir.mkdir(parents=True, exist_ok=True)
-    timeline_path = map_dir / "timeline.jsonl"
-    log_path = args.output.parent / "individual-logs.jsonl"
-    visited_cells: set[tuple[int, int]] = set()
-    green_cells: set[tuple[int, int]] = set()
     individual_passages: dict[str, set[tuple[int, int]]] = {}
     event_cursors: dict[str, int] = {}
     lineage_parent_by_id: dict[str, str | None] = {item.agent_id: None for item in active}
@@ -202,21 +360,34 @@ def main() -> int:
     last_report_passages: dict[str, set[tuple[int, int]]] = {}
     last_report_discoveries: dict[str, set[tuple[int, int]]] = {}
     individual_discoveries: dict[str, set[tuple[int, int]]] = {}
+    curiosity_scores: dict[str, float] = {}
+    curiosity_novel_states: dict[str, int] = {}
+    curiosity_novel_transitions: dict[str, int] = {}
     stop_reason = "victory"
-    print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
+    print(
+        f"EXPERIMENTO A-B | {args.population_size} INDIVÍDUOS ATIVOS | "
+        f"{args.max_population_steps} RODADAS GLOBAIS | MEMÓRIA {args.memory_architecture}"
+    )
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
     print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
-    print("Seleção: morte por -30 herda o cérebro do melhor sobrevivente da rodada; recém-nascidos não entram na seleção.")
+    print("Seleção: morte por -30 pode herdar Alfa ou representante do arquivo; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
-    print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
-    print("Memória episódica compartilhada entre todas as vidas.")
+    print("Vida: 400 passos ou pontuação -30. Renascimento automático em A.")
+    print("Memória episódica privada por indivíduo; arquivo completo reservado ao observatório.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
+    print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")
+    print("Interpretação coletiva: normaliza entidades, relações, tentativas e consequências; quatro sinais alimentam o cérebro.")
+    print("Curiosidade: novidade de estados e transições, compartilhada pela população e sem coordenadas.")
+    print("Topologia evolutiva: neurônios e conexões podem surgir, desaparecer, ser podados ou reativados.")
+    print("Arquivo comportamental: preserva cérebros úteis por padrão de exploração, sem fornecer mapas aos agentes.")
     print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
     print("Inatividade: 10 passos sem movimento e sem comando = -50.")
-    print("Mapa: A/B azuis apenas no mapa do observador; descobertas verdes; passagens vermelhas.")
-    print("Logs individuais e mapas são salvos a cada 100 rodadas.")
-    print("Comunicação coletiva ativa: experiências são compartilhadas como evidência; movimentos não são copiados.")
+    print("Relatórios tabulares e logs individuais são salvos a cada 100 rodadas.")
+    print("Destino oculto: sensores não recebem direção, distância ou coordenadas de B.")
+    print("Mapa: reconstruído somente a partir de células realmente alcançadas; herdeiros recebem o mapa da linhagem.")
+    print("Chat espacial: descobertas recebidas ficam pendentes; cada indivíduo pode incorporar ou ignorar.")
+    print("Observatório: mapa global completo; indivíduos consultam somente herança, descobertas próprias e chat aceito.")
 
     try:
         while winner is None:
@@ -237,6 +408,7 @@ def main() -> int:
                 ),
                 key=lambda candidate: (
                     candidate.score_tracker.score,
+                    curiosity_scores.get(candidate.agent_id, 0.0),
                     -candidate.world.tick,
                 ),
                 reverse=True,
@@ -248,9 +420,23 @@ def main() -> int:
                 observation = episode.observe()
                 action = episode.decide(observation)
                 episode.step(action)
+                if episode.experience.steps:
+                    transition = episode.experience.steps[-1]
+                    base_size = episode.semantic_memory_base_size or len(transition.observation)
+                    novelty = curiosity_archive.observe_transition(
+                        observation=transition.observation[:base_size],
+                        action=transition.action,
+                        next_observation=transition.next_observation[:base_size],
+                    )
+                    curiosity_scores[episode.agent_id] = (
+                        curiosity_scores.get(episode.agent_id, 0.0) + novelty.intrinsic_reward
+                    )
+                    if novelty.new_state:
+                        curiosity_novel_states[episode.agent_id] = curiosity_novel_states.get(episode.agent_id, 0) + 1
+                    if novelty.new_transition:
+                        curiosity_novel_transitions[episode.agent_id] = curiosity_novel_transitions.get(episode.agent_id, 0) + 1
                 position = episode.agent.transform.position
                 current_cell = (floor(position.x), floor(position.y))
-                visited_cells.add(current_cell)
                 individual_passages.setdefault(episode.agent_id, set()).add(current_cell)
                 cursor = event_cursors.get(episode.agent_id, 0)
                 new_events = episode.score_tracker.events[cursor:]
@@ -261,8 +447,8 @@ def main() -> int:
                         cell = consequence.get("cell", {})
                         if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
                             discovered_cell = (cell["x"], cell["y"])
-                            green_cells.add(discovered_cell)
                             individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
+                            last_discovery_round = population_steps
 
                 if episode.status == "success":
                     winner = episode
@@ -294,6 +480,25 @@ def main() -> int:
                         }, ensure_ascii=False) + "\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
+                    if (
+                        isinstance(episode.agent.brain, NeuralNetwork)
+                        and (
+                            individual_discoveries.get(episode.agent_id)
+                            or curiosity_scores.get(episode.agent_id, 0.0) > 0.0
+                        )
+                    ):
+                        final_position = episode.agent.transform.position
+                        behavior_archive.record(
+                            brain=episode.agent.brain,
+                            individual_id=episode.agent_id,
+                            position_x=final_position.x,
+                            position_y=final_position.y,
+                            score=episode.score_tracker.score,
+                            discoveries=len(individual_discoveries.get(episode.agent_id, set())),
+                            generation=episode.generation,
+                            curiosity_score=curiosity_scores.get(episode.agent_id, 0.0),
+                        )
+
                     alpha = None
                     if episode.reason == "score_floor":
                         # Usa somente indivíduos que já existiam no começo da rodada
@@ -305,31 +510,80 @@ def main() -> int:
                             ),
                             None,
                         )
-                    parent_record = lineage_records.get(alpha.agent_id, {}) if alpha is not None else {}
-                    child_generation = int(parent_record.get("generation", 0)) + 1 if alpha is not None else 0
+
+                    stagnant_rounds = population_steps - last_discovery_round
+                    mutation_strength = 0.30 if stagnant_rounds >= 500 else 0.15
+                    injection_rng = random.Random(args.seed + next_serial + population_steps)
+                    force_random_lineage = stagnant_rounds >= 500 and injection_rng.random() < 0.25
+
+                    parent_brain = alpha.agent.brain if alpha is not None else None
+                    parent_id = alpha.agent_id if alpha is not None else None
+                    parent_record = lineage_records.get(parent_id, {}) if parent_id else {}
+                    parent_generation = int(parent_record.get("generation", 0)) if parent_id else 0
                     parent_score = alpha.score_tracker.score if alpha is not None else None
-                    inheritance = "exact_brain_clone" if alpha is not None else "new_random_lineage"
+
+                    # O arquivo preserva padrões de deslocamento distintos, sem criar ou exibir mapas.
+                    # Uma fração dos nascimentos consulta esse arquivo, sem impor rota.
+                    use_archive_parent = (
+                        episode.reason == "score_floor"
+                        and not force_random_lineage
+                        and len(behavior_archive) > 0
+                        and injection_rng.random() < (0.30 if stagnant_rounds >= 500 else 0.15)
+                    )
+                    if use_archive_parent:
+                        archived = behavior_archive.sample_parent(seed=args.seed + next_serial + population_steps)
+                        if archived is not None:
+                            parent_brain, archive_parent = archived
+                            parent_id = archive_parent["individual_id"]
+                            parent_generation = int(archive_parent["generation"])
+                            parent_score = int(archive_parent["score"])
+                            parent_record = lineage_records.get(parent_id, {})
+
+                    if force_random_lineage:
+                        parent_brain = None
+                        parent_id = None
+                        parent_generation = 0
+                        parent_score = None
+
+                    child_generation = parent_generation + 1 if parent_id else 0
+                    inheritance = "mutated_brain" if parent_brain is not None else "new_random_lineage"
+                    if population_memory is not None:
+                        population_memory.consolidate_and_release(
+                            individual_id=episode.agent_id,
+                            generation=episode.generation,
+                            episode_id=episode.episode_id,
+                        )
+
                     replacement = _make_life(
                         phase=phase,
                         config=config,
                         serial=next_serial,
                         seed=args.seed,
                         collective_memory=collective_memory,
-                        episode_memory=episode_memory,
                         world_knowledge=world_knowledge,
-                        inherited_brain=alpha.agent.brain if alpha is not None else None,
-                        alpha_parent_id=alpha.agent_id if alpha is not None else None,
+                        semantic_memory=semantic_memory,
+                        learning_memory=learning_memory,
+                        semantic_knowledge=semantic_knowledge,
+                        population_memory=population_memory,
+                        parent_memory_id=parent_id,
+                        parent_memory_generation=alpha.generation if alpha is not None and alpha.agent_id == parent_id else parent_generation,
+                        parent_memory_episode_id=alpha.episode_id if alpha is not None and alpha.agent_id == parent_id else "live-inheritance-snapshot",
+                        inherited_brain=parent_brain,
+                        alpha_parent_id=parent_id,
                         generation=child_generation,
                         birth_reason=episode.reason or "unknown",
                         parent_score=parent_score,
+                        mutation_strength=mutation_strength,
                     )
-                    lineage_parent_by_id[replacement.agent_id] = alpha.agent_id if alpha is not None else None
+                    lineage_parent_by_id[replacement.agent_id] = parent_id
                     lineage_records[replacement.agent_id] = {
                         "generation": child_generation,
-                        "parent_id": alpha.agent_id if alpha is not None else None,
+                        "parent_id": parent_id,
                         "birth_reason": episode.reason or "unknown",
                         "inheritance": inheritance,
                         "parent_score": parent_score,
+                        "mutation_strength": mutation_strength,
+                        **replacement.genetic_metadata,
                     }
                     with log_path.open("a", encoding="utf-8") as stream:
                         stream.write(json.dumps({
@@ -339,10 +593,21 @@ def main() -> int:
                             **lineage_records[replacement.agent_id],
                         }, ensure_ascii=False) + "\n")
                     next_serial += 1
+                    curiosity_scores[replacement.agent_id] = 0.0
+                    curiosity_novel_states[replacement.agent_id] = 0
+                    curiosity_novel_transitions[replacement.agent_id] = 0
                     active[index] = replacement
 
             population_steps += 1
             if population_steps % 100 == 0:
+                if population_memory is not None:
+                    # Última oportunidade de leitura para todos os vivos antes de descartar o ciclo.
+                    for active_episode in active:
+                        if active_episode.status == "running":
+                            active_episode._ingest_collective_messages()
+                    world_knowledge.clear_messages(
+                        map_id=f"{phase.phase_id}:revision:{phase.revision}"
+                    )
                 steps = ", ".join(str(item.world.tick) for item in active)
                 scores = ", ".join(str(item.score_tracker.score) for item in active)
                 individuals = []
@@ -371,6 +636,13 @@ def main() -> int:
                         "birth_reason": lineage.get("birth_reason", "unknown"),
                         "inheritance": lineage.get("inheritance", "unknown"),
                         "parent_score": lineage.get("parent_score"),
+                        "mutation_strength": lineage.get("mutation_strength", 0.0),
+                        "topology_mutation": lineage.get("topology_mutation"),
+                        "mutated_parameters": lineage.get("mutated_parameters", 0),
+                        "hidden_layers": lineage.get("hidden_layers", list(item.agent.brain.config.hidden_layers)),
+                        "curiosity_score": curiosity_scores.get(item.agent_id, 0.0),
+                        "novel_states": curiosity_novel_states.get(item.agent_id, 0),
+                        "novel_transitions": curiosity_novel_transitions.get(item.agent_id, 0),
                         "discovered_cells_total": len(discovered),
                         "discovered_cells_since_report": len(discovered - previous_discovered),
                         "passed_cells_total": len(passed),
@@ -383,69 +655,22 @@ def main() -> int:
                     last_report_positions[item.agent_id] = current_position
                     last_report_passages[item.agent_id] = set(passed)
                     last_report_discoveries[item.agent_id] = set(discovered)
-                snapshot = {
-                    "population_round": population_steps,
-                    "lives_created": next_serial,
-                    "individuals": individuals,
-                    "observer_map": {
-                        "start_A": {"x": 0, "y": 200, "color": "blue"},
-                        "goal_B": {"x": 300, "y": 200, "color": "blue"},
-                        "green_discoveries": sorted([list(cell) for cell in green_cells]),
-                        "red_passages": sorted([list(cell) for cell in visited_cells]),
-                    },
-                    "individual_maps": {
-                        individual_id: {
-                            "passed_cells": sorted([list(cell) for cell in cells])
-                        } for individual_id, cells in individual_passages.items()
-                    },
-                }
-                with timeline_path.open("a", encoding="utf-8") as stream:
-                    stream.write(json.dumps(snapshot, ensure_ascii=False) + "\n")
-                (map_dir / "latest-observer-map.json").write_text(
-                    json.dumps(snapshot["observer_map"], ensure_ascii=False, indent=2), encoding="utf-8"
-                )
-                (map_dir / "latest-individual-maps.json").write_text(
-                    json.dumps(snapshot["individual_maps"], ensure_ascii=False, indent=2), encoding="utf-8"
-                )
-                _write_svg_map(
-                    map_dir / "latest-observer-map.svg",
-                    passed_cells=visited_cells,
-                    green_cells=green_cells,
-                    positions=individuals,
-                    show_objective_markers=True,
-                )
-                individual_svg_dir = map_dir / "individuals"
-                individual_svg_dir.mkdir(parents=True, exist_ok=True)
-                for individual_id, cells in individual_passages.items():
-                    current = next((item for item in individuals if item["individual_id"] == individual_id), None)
-                    _write_svg_map(
-                        individual_svg_dir / f"{individual_id}.svg",
-                        passed_cells=cells,
-                        green_cells=set(),
-                        positions=[current] if current is not None else [],
-                        show_objective_markers=False,
-                    )
-                with log_path.open("a", encoding="utf-8") as stream:
-                    for individual in individuals:
-                        stream.write(json.dumps({
-                            "population_round": population_steps,
-                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "generation", "birth_reason", "inheritance", "parent_score", "position", "score", "life_steps", "status", "discovered_cells_total", "discovered_cells_since_report", "passed_cells_total", "passed_cells_since_report", "distance_moved_since_report", "last_green_tick", "exploration_pressure")},
-                            "collective_messages_received": next(item.collective_communication_stats["messages_received"] for item in active if item.agent_id == individual["individual_id"]),
-                        }, ensure_ascii=False) + "\n")
+                curiosity_archive.flush()
                 print(f"\n{'=' * 150}")
                 print(
                     f"RODADA {population_steps} | vidas criadas: {next_serial} "
                     f"| encerradas: {lives_ended_count} | indivíduos ativos: {len(individuals)}"
                 )
                 headers = (
-                    "INDIVÍDUO", "GER.", "PASSOS", "PONTOS", "POSIÇÃO",
+                    "INDIVÍDUO", "GER.", "PASSOS", "PONTOS", "CURIOSIDADE", "POSIÇÃO",
                     "AÇÃO / EXPLORAÇÃO", "NASCIMENTO / HERANÇA",
                 )
                 rows = []
                 for individual in individuals:
                     parent_id = individual["lineage_parent_id"]
                     if parent_id:
-                        birth = f"Pai {parent_id[-6:]} | clone neural | pai: {individual['parent_score']:+d}"
+                        topology = individual.get("topology_mutation") or "sem alteração"
+                        birth = f"Pai {parent_id[-6:]} | σ={individual['mutation_strength']:.2f} | topologia: {topology}"
                     elif individual["birth_reason"] == "initial_population":
                         birth = "População inicial | aleatório"
                     else:
@@ -465,6 +690,7 @@ def main() -> int:
                         str(individual["generation"]),
                         str(individual["life_steps"]),
                         f"{individual['score']:+d}",
+                        f"{individual['curiosity_score']:.1f}",
                         f"({individual['position']['x']:.1f},{individual['position']['y']:.1f})",
                         activity,
                         birth,
@@ -481,6 +707,13 @@ def main() -> int:
     except KeyboardInterrupt:
         stop_reason = "interrupted"
 
+    curiosity_archive.flush()
+    if winner is not None and population_memory is not None:
+        population_memory.consolidate_and_release(
+            individual_id=winner.agent_id,
+            generation=winner.generation,
+            episode_id=winner.episode_id,
+        )
     if winner is not None:
         final_position = winner.agent.transform.position
         remaining = hypot(GOAL.x - final_position.x, GOAL.y - final_position.y)
@@ -500,27 +733,54 @@ def main() -> int:
         winning_result = None
 
     summary = {
-        "experiment": "EXP-001-a-to-b-five-active",
+        "experiment": "EXP-003-a-to-b-2plusx" if args.memory_architecture == "2+x" else "EXP-002-a-to-b-5000-rounds",
+        "memory_architecture": args.memory_architecture,
         "seed": args.seed,
         "population_size": args.population_size,
+        "max_population_steps": args.max_population_steps,
+        "life_max_steps": 400,
+        "minimum_score": -30,
+        "world": {"width": 400, "height": 400, "start": [0, 200], "goal": [300, 200]},
         "population_steps": population_steps,
         "lives_created": next_serial,
         "lives_ended_before_victory": lives_ended_count,
         "recent_lives": completed_lives,
         "winner": winning_result,
         "stop_reason": stop_reason,
-        "maps": {"timeline": str(timeline_path), "observer_latest": str(map_dir / "latest-observer-map.json"), "individual_latest": str(map_dir / "latest-individual-maps.json"), "observer_svg": str(map_dir / "latest-observer-map.svg"), "individual_svg_dir": str(map_dir / "individuals"), "logs": str(log_path)},
-        "memory": {
-            "collective_database": str(collective_memory.database_path),
-            "episodic_database": str(episode_memory.database_path),
-            "world_knowledge_database": str(world_knowledge.database_path),
-            "persisted_episodes": len(episode_memory.search(phase_id=phase.phase_id, limit=10000)),
+        "logs": str(log_path),
+        "memory": ({
+            "architecture": "2+x",
+            "heritage_database": str(population_memory.heritage_path),
+            "chat_database": str(population_memory.chat_path),
+            "individual_database_count": population_memory.database_count - 2,
+            "active_individual_databases": {
+                item.agent_id: str(population_memory._active[item.agent_id].database_path)
+                for item in active if item.agent_id in population_memory._active
+            },
+            "behavior_archive": str(behavior_archive.path),
+            "behavior_archive_entries": len(behavior_archive),
+            "curiosity": curiosity_archive.stats(),
             "communication_active_lives": {
                 "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
                 "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
             },
-        },
+        } if population_memory is not None else {
+            "architecture": "legacy",
+            "collective_database": str(collective_memory.database_path),
+            "world_knowledge_database": str(world_knowledge.database_path),
+            "behavior_archive": str(behavior_archive.path),
+            "behavior_archive_entries": len(behavior_archive),
+            "curiosity": curiosity_archive.stats(),
+            "semantic": semantic_memory.stats(),
+            "learned_skills": learning_memory.stats(),
+            "interpreted_semantic_knowledge": semantic_knowledge.stats(),
+            "communication_active_lives": {
+                "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
+                "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
+                "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
+            },
+        }),
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(

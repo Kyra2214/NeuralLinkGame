@@ -95,28 +95,44 @@ def test_invalid_empty_attributes_are_rejected(tmp_path):
         )
 
 
-def test_episode_runner_exposes_shared_cell_knowledge_to_a_heritor(tmp_path):
+def test_episode_runner_exposes_lineage_cell_knowledge_to_a_heritor(tmp_path):
     from neural_link_game.engine.episode import EpisodeRunner
     from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+    from neural_link_game.memory.population_memory import PopulationMemoryManager
 
-    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    population = PopulationMemoryManager(tmp_path / "population")
+    world = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
     phase = create_single_goal_400_phase()
+
+    predecessor_memory = population.acquire("I1")
     predecessor = EpisodeRunner(phase, individual_id="I1")
-    predecessor.world_knowledge_memory = memory
+    predecessor.world_knowledge_memory = world
+    predecessor.individual_memory = predecessor_memory
     predecessor.record_world_observation(
         cell_x=200,
         cell_y=0,
         attributes={"color": "green", "terrain": "grass"},
     )
 
+    population.consolidate_and_release(
+        individual_id="I1", generation=0, episode_id=predecessor.episode_id
+    )
+    heir_memory = population.acquire("I2")
+    inherited_knowledge = population.load_inheritance(
+        parent_id="I1", child_id="I2", child_memory=heir_memory
+    )
     heir = EpisodeRunner(phase, individual_id="I2")
-    heir.world_knowledge_memory = memory
+    heir.world_knowledge_memory = world
+    heir.individual_memory = heir_memory
+    heir.inherited_knowledge = inherited_knowledge
+
     inherited = heir.query_world_cell_knowledge(cell_x=200, cell_y=0)
 
     assert inherited is not None
-    assert inherited["attributes"]["color"]["value"] == "green"
-    assert inherited["attributes"]["color"]["individual_id"] == "I1"
-
+    assert inherited["source"] == "ancestral"
+    assert inherited["payload"]["attributes"]["color"] == "green"
+    assert inherited["payload"]["attributes"]["terrain"] == "grass"
+    assert inherited["evidence"][0]["individual_id"] == "I1"
 
 
 def test_cell_experience_records_result_direction_and_provenance(tmp_path):
@@ -165,29 +181,45 @@ def test_cell_keeps_positive_and_negative_experience_history(tmp_path):
     assert [item["individual_id"] for item in cell["experiences"]] == ["I1", "I2"]
 
 
-def test_heir_can_read_experience_but_does_not_receive_its_points(tmp_path):
+def test_heir_inherits_cell_experience_but_not_its_points(tmp_path):
     from neural_link_game.engine.episode import EpisodeRunner
     from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+    from neural_link_game.memory.population_memory import PopulationMemoryManager
 
-    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
-    predecessor = EpisodeRunner(
-        create_single_goal_400_phase(), individual_id="I1"
-    )
-    predecessor.world_knowledge_memory = memory
+    population = PopulationMemoryManager(tmp_path / "population")
+    world = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    phase = create_single_goal_400_phase()
+
+    predecessor_memory = population.acquire("I1")
+    predecessor = EpisodeRunner(phase, individual_id="I1")
+    predecessor.world_knowledge_memory = world
+    predecessor.individual_memory = predecessor_memory
     predecessor.record_world_observation(
         cell_x=100, cell_y=0, attributes={"terrain": "grass"},
         experience_delta=-2, entry_direction="north",
+        experience_note="A entrada pelo norte terminou em perda de pontos.",
     )
 
-    heir = EpisodeRunner(
-        create_single_goal_400_phase(), individual_id="I2"
+    population.consolidate_and_release(
+        individual_id="I1", generation=0, episode_id=predecessor.episode_id
     )
-    heir.world_knowledge_memory = memory
+    heir_memory = population.acquire("I2")
+    inherited_knowledge = population.load_inheritance(
+        parent_id="I1", child_id="I2", child_memory=heir_memory
+    )
+    heir = EpisodeRunner(phase, individual_id="I2")
+    heir.world_knowledge_memory = world
+    heir.individual_memory = heir_memory
+    heir.inherited_knowledge = inherited_knowledge
+
     inherited = heir.query_world_cell_knowledge(cell_x=100, cell_y=0)
 
-    assert inherited["experiences"][0]["experience_delta"] == -2
+    assert inherited is not None
+    assert inherited["payload"]["experience_delta"] == -2
+    assert inherited["payload"]["entry_direction"] == "north"
+    assert "perda de pontos" in inherited["payload"]["experience_note"]
+    assert inherited["evidence"][0]["individual_id"] == "I1"
     assert heir.score_tracker.score == 0
-
 
 
 def test_schema_v1_database_migrates_without_losing_observations(tmp_path):

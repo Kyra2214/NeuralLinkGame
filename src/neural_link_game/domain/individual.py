@@ -119,15 +119,20 @@ class ModularIndividual(WorldEntity):
         sensors = self.get_component(SensorSuite)
         return sensors.observe(world, self.entity_id)
 
-    def attach_brain(self, brain: BrainPort) -> None:
+    def attach_brain(
+        self, brain: BrainPort, *, additional_input_size: int = 0,
+        additional_output_size: int = 0,
+    ) -> None:
         sensors = self.get_component(SensorSuite)
-        if brain.input_size != sensors.input_size:
+        expected_input = sensors.input_size + additional_input_size
+        expected_output = self.action_size + additional_output_size
+        if brain.input_size != expected_input:
             raise ValueError(
-                f"Cérebro espera {brain.input_size} entradas, mas os sensores fornecem {sensors.input_size}."
+                f"Cérebro espera {brain.input_size} entradas, mas o contrato fornece {expected_input}."
             )
-        if brain.output_size != self.action_size:
+        if brain.output_size != expected_output:
             raise ValueError(
-                f"A interface {self.action_schema} exige {self.action_size} saídas; "
+                f"A interface {self.action_schema} exige {expected_output} saídas; "
                 f"o cérebro fornece {brain.output_size}."
             )
         self.brain = brain
