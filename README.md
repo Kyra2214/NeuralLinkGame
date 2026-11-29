@@ -115,3 +115,5 @@ Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md) e o [arquivo d
 ## Experimentos controlados
 
 - [EXP-001: Um indivíduo, uma regra, A até B](docs/experiments/EXP-001-single-agent-a-to-b.md)
+- [EXP-003: A → B com arquitetura 2+X](docs/EXP-003-A-TO-B-2PLUSX.md)
+- [EXP-004: A → B com arquitetura 2+X e 10 indivíduos](docs/EXP-004-A-TO-B-2PLUSX-10-INDIVIDUOS.md)
