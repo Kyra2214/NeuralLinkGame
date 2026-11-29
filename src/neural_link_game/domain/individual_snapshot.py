@@ -14,7 +14,7 @@ from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.sensors import (
     BodyDimensionsSensor, ContactSensor, GoalVectorSensor, ProximitySensor,
     RaySensor, SelfStateSensor, Sensor, SensorSuite, SensorDescriptor,
-    SemanticMemorySensor, LearnedSkillSensor,
+    SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSensor,
 )
 
 
@@ -217,6 +217,8 @@ def _sensor_to_dict(sensor: Sensor) -> dict[str, Any]:
         return {"type": "semantic_memory_features", "feature_count": sensor.descriptor.output_size}
     if isinstance(sensor, LearnedSkillSensor):
         return {"type": "learned_skill_features", "feature_count": sensor.descriptor.output_size}
+    if isinstance(sensor, CollectiveSemanticSensor):
+        return {"type": "collective_semantic_features", "feature_count": sensor.descriptor.output_size}
     if isinstance(sensor, SelfStateSensor): return {"type": "self_state", "max_speed": sensor.max_speed}
     if isinstance(sensor, RaySensor): return {"type": "rays", "ray_count": sensor.ray_count, "max_distance": sensor.max_distance, "field_of_view_degrees": sensor.field_of_view_degrees}
     if isinstance(sensor, ContactSensor): return {"type": "contact"}
@@ -228,7 +230,7 @@ def _sensor_to_dict(sensor: Sensor) -> dict[str, Any]:
 
 def _sensor_from_dict(data: dict[str, Any]) -> Sensor:
     sensor_type = data["type"]
-    if sensor_type in {"semantic_memory_features", "learned_skill_features"}:
+    if sensor_type in {"semantic_memory_features", "learned_skill_features", "collective_semantic_features"}:
         return _SnapshotMemoryFeatureSensor(sensor_type, int(data.get("feature_count", 3)))
     if sensor_type == "self_state": return SelfStateSensor(data.get("max_speed"))
     if sensor_type == "rays": return RaySensor(data.get("ray_count", 8), data.get("max_distance", 6.0), data.get("field_of_view_degrees", 360.0))
