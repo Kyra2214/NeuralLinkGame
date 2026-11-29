@@ -464,7 +464,7 @@ O aviso reportado é a depreciação do alias `_pytest.python.CallSpec2`, que de
 
 ### Correção aplicada
 
-O teste foi reescrito para alternar entre duas células usando ações reais de movimento do indivíduo. A célula de coordenada (1, 200) é visitada três vezes; a terceira entrada deve gerar exatamente um evento `cell.repeated` com delta -15. Nenhuma alteração na imutabilidade de `Transform2D` ou no motor de movimento foi necessária.
+O teste foi reescrito para alternar entre duas células usando ações reais de movimento do indivíduo. A célula de coordenada (1, 200) é visitada três vezes; a terceira entrada deve gerar exatamente um evento `cell.repeated` com delta -30. Nenhuma alteração na imutabilidade de `Transform2D` ou no motor de movimento foi necessária.
 
 **Commit da correção:** `0360ad1f36a8d01b13705b36a13c9b3448502974`.
 
@@ -506,3 +506,13 @@ O aviso exibido é a depreciação do alias `_pytest.python.CallSpec2`, importad
 ### Conclusão
 
 Os 10 testes direcionados passaram no Termux, sem falhas, em 1,28 segundo. O resultado confirma os contratos cobertos pelos testes de penalidade e compartilhamento de alerta. Não representa execução de CI nem valida ainda o comportamento emergente de uma população em uma execução longa.
+
+
+## 2026-11-29 - Suíte completa antes da integração de mapas e pressão adaptativa
+
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Data/hora do resultado recebido:** 2026-11-29 04:08:34Z.
+
+O usuário informou que a suíte completa passou após sincronizar a implementação da penalidade -30 e do alerta coletivo. A mensagem não incluiu a saída numérica do pytest; por isso, quantidade de testes, avisos e duração não são inferidos.
+
+**Importante:** esse resultado antecede a integração posterior de pressão por exploração, inatividade, seleção Alfa e mapas. Esses novos componentes ainda precisam ser testados localmente.
