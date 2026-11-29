@@ -689,7 +689,8 @@ def main() -> int:
         winning_result = None
 
     summary = {
-        "experiment": "EXP-002-a-to-b-5000-rounds",
+        "experiment": "EXP-003-a-to-b-2plusx" if args.memory_architecture == "2+x" else "EXP-002-a-to-b-5000-rounds",
+        "memory_architecture": args.memory_architecture,
         "seed": args.seed,
         "population_size": args.population_size,
         "max_population_steps": args.max_population_steps,
@@ -703,7 +704,25 @@ def main() -> int:
         "winner": winning_result,
         "stop_reason": stop_reason,
         "logs": str(log_path),
-        "memory": {
+        "memory": ({
+            "architecture": "2+x",
+            "heritage_database": str(population_memory.heritage_path),
+            "chat_database": str(population_memory.chat_path),
+            "individual_database_count": population_memory.database_count - 2,
+            "active_individual_databases": {
+                item.agent_id: str(population_memory._active[item.agent_id].database_path)
+                for item in active if item.agent_id in population_memory._active
+            },
+            "behavior_archive": str(behavior_archive.path),
+            "behavior_archive_entries": len(behavior_archive),
+            "curiosity": curiosity_archive.stats(),
+            "communication_active_lives": {
+                "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
+                "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
+                "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
+            },
+        } if population_memory is not None else {
+            "architecture": "legacy",
             "collective_database": str(collective_memory.database_path),
             "world_knowledge_database": str(world_knowledge.database_path),
             "behavior_archive": str(behavior_archive.path),
@@ -717,7 +736,7 @@ def main() -> int:
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
                 "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
             },
-        },
+        }),
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
