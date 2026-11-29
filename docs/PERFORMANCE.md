@@ -157,3 +157,15 @@ Os benchmarks são medições locais reportadas pelo usuário; diferenças peque
 1. Examinar a variação do RaySensor na fase alternative.
 2. Identificar oportunidades adicionais de reduzir custo de sensores sem alterar geometria, número de raios, alcance, FOV, ordem de colisão ou determinismo.
 3. Manter os quatro benchmarks e os testes de contrato como comparação obrigatória para cada otimização.
+
+
+## Segunda otimização estrutural do RaySensor - validação pendente
+
+**Commit de implementação:** `5fbffc774c509e49870798d355fd9032267b9136`  
+**Commit de teste:** `ecf84c3847e9a4fb52e4f59f3931639102510699`
+
+A preparação de alvos circulares agora calcula uma vez por observação o vetor entre a origem do raio e o centro do círculo, além do termo constante da equação de interseção. Os raios reutilizam esses valores e calculam apenas o produto escalar dependente da direção e a interseção resultante.
+
+A função geométrica original `_ray_circle` foi mantida. Foi acrescentado teste comparativo entre a nova rotina preparada e a rotina direta para acerto, tangência, ausência de colisão, origem dentro do círculo e círculo atrás do raio.
+
+**Ainda não há resultado de execução de testes ou benchmark para esta segunda otimização.** Após sincronizar `main`, validar os testes direcionados, a suíte completa e os quatro benchmarks sob a mesma carga.
