@@ -30,3 +30,10 @@ Criar uma memória espacial coletiva, persistente e separada da memória episód
 ## Princípio
 
 **O indivíduo herda o conhecimento do mundo, não uma obrigação de repetir o caminho de quem veio antes.**
+
+
+## Histórico de resultado por célula
+
+Cada registro também pode guardar o resultado daquela exploração: delta de experiência/pontuação (por exemplo, +2 por descoberta ou -2 quando não houve descoberta), direção de entrada e uma nota contextual. Esses valores descrevem o que aconteceu com o indivíduo que explorou a célula. Eles não são creditados automaticamente ao herdeiro.
+
+O herdeiro consulta as experiências e suas origens, compara resultados e decide por conta própria se vale a pena seguir, evitar ou testar novamente aquele caminho. Resultados positivos e negativos permanecem no histórico, inclusive quando observações posteriores divergem. A API mantém esses campos separados dos atributos ambientais e faz migração do banco v1 para v2 sem descartar registros anteriores.
