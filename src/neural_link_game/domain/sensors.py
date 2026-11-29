@@ -122,7 +122,8 @@ class GoalVectorSensor:
     def descriptor(self) -> SensorDescriptor:
         return SensorDescriptor("goal_vector", 3, "Direção relativa da chegada somente dentro do alcance.")
 
-    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+    def nearest_target(self, world: WorldPort, observer_id: EntityId):
+        """Chegada mais próxima, independentemente do alcance; ``None`` se não houver."""
         observer = world.get_entity(observer_id)
         goals = [
             entity for entity in world.entities
@@ -136,14 +137,20 @@ class GoalVectorSensor:
             )
         ]
         if not goals:
-            return (0.0, 0.0, 1.0)
-        nearest = min(
+            return None
+        return min(
             goals,
             key=lambda entity: hypot(
                 entity.transform.position.x - observer.transform.position.x,
                 entity.transform.position.y - observer.transform.position.y,
             ),
         )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        observer = world.get_entity(observer_id)
+        nearest = self.nearest_target(world, observer_id)
+        if nearest is None:
+            return (0.0, 0.0, 1.0)
         delta = nearest.transform.position - observer.transform.position
         distance = hypot(delta.x, delta.y)
         if distance > self.max_distance:
@@ -169,7 +176,8 @@ class ProximitySensor:
             "Distância normalizada e categoria do alvo mais próximo.",
         )
 
-    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+    def nearest_target(self, world: WorldPort, observer_id: EntityId):
+        """Alvo mais próximo entre os tipos configurados, ignorando o alcance."""
         observer = world.get_entity(observer_id)
         candidates = [
             entity for entity in world.entities
@@ -178,20 +186,43 @@ class ProximitySensor:
             and entity.entity_type in self.target_types
         ]
         if not candidates:
-            return (1.0, 0.0)
-        target = min(
+            return None
+        return min(
             candidates,
             key=lambda entity: hypot(
                 entity.transform.position.x - observer.transform.position.x,
                 entity.transform.position.y - observer.transform.position.y,
             ),
         )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        observer = world.get_entity(observer_id)
+        target = self.nearest_target(world, observer_id)
+        if target is None:
+            return (1.0, 0.0)
         delta = target.transform.position - observer.transform.position
         distance = hypot(delta.x, delta.y)
         if distance > self.max_distance:
             return (1.0, 0.0)
         code = _entity_category_code(target.entity_type)
         return (distance / max(self.max_distance, 1e-9), code / 6.0)
+
+
+@dataclass(frozen=True, slots=True)
+class RayHit:
+    """Resultado geométrico de um raio: segmento percorrido e categoria atingida."""
+
+    index: int
+    origin: Vector2
+    end: Vector2
+    distance: float
+    max_distance: float
+    category: int
+
+    @property
+    def hit(self) -> bool:
+        """Verdadeiro quando o raio terminou em um colisor/zona antes do alcance máximo."""
+        return self.category != 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,12 +239,13 @@ class RaySensor:
             "Cada raio retorna distância normalizada e categoria do primeiro colisor.",
         )
 
-    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+    def trace(self, world: WorldPort, observer_id: EntityId) -> tuple["RayHit", ...]:
+        """Geometria de cada raio; é a única fonte usada por ``read`` e pela depuração."""
         if self.ray_count < 1 or self.max_distance <= 0:
             raise ValueError("RaySensor requer ray_count e max_distance positivos.")
         observer = world.get_entity(observer_id)
         origin = observer.transform.position
-        outputs: list[float] = []
+        hits: list[RayHit] = []
         for index in range(self.ray_count):
             if self.ray_count == 1:
                 relative_angle = 0.0
@@ -225,9 +257,22 @@ class RaySensor:
             angle = observer.transform.rotation_radians + relative_angle
             direction = Vector2(cos(angle), sin(angle))
             hit_distance, category = self._cast(world, observer_id, origin, direction)
+            hits.append(RayHit(
+                index=index,
+                origin=origin,
+                end=origin + direction.scaled(hit_distance),
+                distance=hit_distance,
+                max_distance=self.max_distance,
+                category=category,
+            ))
+        return tuple(hits)
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        outputs: list[float] = []
+        for hit in self.trace(world, observer_id):
             outputs.extend((
-                max(0.0, min(1.0, hit_distance / self.max_distance)),
-                category / 6.0,
+                max(0.0, min(1.0, hit.distance / self.max_distance)),
+                hit.category / 6.0,
             ))
         return tuple(outputs)
 

@@ -8,7 +8,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 ## Visão do produto
 
-O NeuralLinkGame será composto por quatro grandes sistemas integrados:
+O NeuralLinkGame será composto por quatro grandes sistemas integrados (com Android como plataforma-alvo, Fase 24):
 
 1. **Editor de fases:** ferramenta visual para criar mundos, posicionar e girar elementos, configurar entidades, regras e objetivos.
 2. **Game Engine:** executa o mundo, a física, as colisões, os eventos e as regras da fase.
@@ -214,15 +214,15 @@ Permitir que cada entidade do cenário tenha função própria sem confundir sua
 - [~] Implementar guarda de região ou objeto.
 - [~] Implementar ativação por proximidade, contato ou evento.
 - [~] Implementar estados de entidades, como inativa, ativa, alerta, derrotada e concluída.
-- [ ] Permitir configurar parâmetros no editor.
-- [ ] Permitir visualizar rotas e áreas de percepção no editor.
+- [~] Permitir configurar parâmetros no editor. (painel de propriedades, editor de regras/sensores e rotas)
+- [~] Permitir visualizar rotas e áreas de percepção no editor. (overlays de rota e de alcance/campo de visão de inimigos)
 - [~] Garantir que entidades não controladas pela população usem regras próprias e reproduzíveis.
 
 **Exemplo de uso:** inimigo protege uma chave, outro patrulha um corredor, uma porta só abre após uma condição e a bola é o indivíduo neural que precisa resolver a fase.
 
 **Entrega:** entidades do cenário configuráveis com objetivos e comportamentos próprios.
 
-**Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados. Configuração visual avançada de rotas/áreas no editor e validação final permanecem pendentes.
+**Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados. O editor já permite desenhar/editar rotas, editar propriedades e regras e exibe rotas e alcance/campo de visão de inimigos selecionados (Fase 18); itens reconciliados para `[~]`. Edição de áreas de guarda e validação final permanecem pendentes.
 
 ## Fase 8: sistema de objetivos, eventos e lógica de fases
 
@@ -288,12 +288,12 @@ Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
 - [~] Normalizar valores de entrada.
 - [~] Distinguir informação observável de informação interna do motor.
 - [~] Permitir ativar/desativar sensores por configuração do indivíduo.
-- [ ] Criar visualização dos sensores no modo de depuração.
+- [~] Criar visualização dos sensores no modo de depuração.
 - [~] Registrar exatamente quais observações foram entregues ao cérebro.
 
 **Entrega:** conjunto de sensores configurável e documentado para o círculo inicial.
 
-**Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. Visualização de sensores no modo de depuração permanece pendente.
+**Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. A visualização de depuração (`rendering/sensor_debug.py`) reexecuta os sensores da `SensorSuite` e desenha raios (cor por categoria, tracejado quando nada é atingido), alvos de chegada/proximidade (linha tracejada quando fora do alcance, isto é, não entregue ao cérebro), círculos de alcance, indicador de contato e leitura numérica por sensor com offset no vetor; `RaySensor.trace` é a única fonte da geometria dos raios, usada também por `read`. Tecla S nos visualizadores neural e populacional (neste, somente o indivíduo selecionado). Escrita, sem execução ou validação visual; validação final pendente.
 
 ## Fase 11: cérebro neural autoral
 
@@ -309,18 +309,18 @@ Implementar o mecanismo neural do projeto sem delegar o cérebro a uma bibliotec
 - [x] Implementar estado interno, se necessário. (Decisão inicial: MLP feedforward sem recorrência.)
 - [~] Definir como o cérebro converte saídas em ações.
 - [~] Escolher e documentar o primeiro mecanismo de aprendizado.
-- [ ] Implementar o mecanismo matemático escolhido.
-- [ ] Implementar atualização dos parâmetros.
+- [~] Implementar o mecanismo matemático escolhido. (evolução de pesos: `ParameterMutation`, Fase 14)
+- [~] Implementar atualização dos parâmetros. (`load_flat_parameters` + mutação/reprodução, sem gradiente por decisão registrada)
 - [~] Implementar inicialização aleatória controlada.
 - [~] Implementar cópia, serialização e restauração da rede.
 - [~] Criar inspeção de neurônios, conexões, pesos e ativações.
-- [ ] Criar experimentos pequenos para validar cálculos.
-- [ ] Comparar resultados com cálculos de referência independentes.
+- [~] Criar experimentos pequenos para validar cálculos. (`tests/test_neural_reference_calculations.py`, cálculos manuais; não executado)
+- [~] Comparar resultados com cálculos de referência independentes. (referência matricial independente nos mesmos testes; não executado)
 - [~] Documentar limitações da primeira arquitetura.
 
 **Entrega:** cérebro próprio que recebe observações e produz ações, com parâmetros persistíveis.
 
-**Estado:** MLP autoral, propagação, ativações, Xavier, cópia, persistência e inspeção implementados. A atualização evolutiva dos parâmetros será integrada na Fase 14; experimentos numéricos e validações independentes permanecem pendentes.
+**Estado:** MLP autoral, propagação, ativações, Xavier, cópia, persistência e inspeção implementados. A atualização evolutiva dos parâmetros é feita por `ParameterMutation`/reprodução (Fase 14). Foram escritos experimentos numéricos com resultados calculados à mão e comparação com referência independente (`tests/test_neural_reference_calculations.py`), ainda não executados; validação final pendente.
 
 ## Fase 12: indivíduo neural e aprendizado individual
 
@@ -552,7 +552,7 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 - [~] Expor contadores da broad phase física (pares possíveis versus candidatos) e harness de benchmark para física/renderização; executar e comparar resultados somente na validação final.
 - [~] Otimizar colisões com sweep-and-prune por AABB antes da narrow phase.
 - [~] Adicionar orçamento configurável de passos de população, tempo de parede e workers; benchmark de execução em lote permanece pendente.
-- [~] Implementar limites operacionais de tempo, passos, paralelismo, tamanho da população, entidades por mundo e teto de memória residente amostrado por tick. Limite rígido de RAM imposto pelo sistema operacional permanece pendente.
+- [~] Implementar limites operacionais de tempo, passos, paralelismo, tamanho da população, entidades por mundo e teto de memória residente amostrado por tick. Limite rígido imposto pelo sistema operacional: `hard_memory_limit_bytes` (RLIMIT_AS no Linux, Job Object no Windows; macOS recusado), escrito e não validado.
 - [~] Salvamento automático de checkpoints nas fronteiras de cada geração via EvolutionCoordinator + FileGenerationCheckpointRepository.
 - [~] Recuperar simulação após encerramento inesperado a partir do checkpoint íntegro anterior via RunRecoveryJournal.
 - [~] Implementar scanner somente leitura para integridade sintática de JSON de fases, gerações, conhecimento e experimentos e verificador de artefatos binários por manifesto SHA-256.
@@ -564,7 +564,7 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 - [~] Registrar eventos de início, conclusão e falha de geração no diário durável de execução.
 - [~] Documentar requisitos provisórios de hardware e plano de benchmarks; medições reais continuam pendentes.
 
-**Estado:** scanner somente leitura para JSON, validação semântica de fases e auditoria estrutural/lógica de SQLite foram implementados. ProjectBackup usa manifesto/checksums, snapshot consistente de SQLite, limites configuráveis por arquivo e totais e rejeita entradas symlink no arquivo compactado. RunRecoveryJournal registra início/falha/conclusão, e EvolutionCoordinator retoma da fronteira íntegra, inclusive reconciliando crash entre salvar checkpoint e atualizar o diário. A física usa sweep-and-prune por AABB; ExecutionBudget limita passos, tempo, workers, tamanho da população, entidades por mundo e memória residente amostrada antes/depois de cada tick; a configuração é registrada e restaurada junto aos checkpoints. Se o teto é excedido, a geração parcial não é avaliada/reproduzida. Limite rígido do sistema operacional ainda não existe. Migrações explícitas não destrutivas cobrem checkpoint v1→v2 e snapshot individual v1→v2; a memória coletiva possui migração SQLite v1→v2. Harness de benchmark foi criado, mas não executado. Limite rígido de RAM, benchmark real e migrações para outros formatos continuam pendentes. O verificador binário por manifesto explícito já está implementado, com limites de quantidade/tamanho e detecção de symlinks, arquivos ausentes, divergência de tamanho e hash. Testes escritos, não executados.
+**Estado:** scanner somente leitura para JSON, validação semântica de fases e auditoria estrutural/lógica de SQLite foram implementados. ProjectBackup usa manifesto/checksums, snapshot consistente de SQLite, limites configuráveis por arquivo e totais e rejeita entradas symlink no arquivo compactado. RunRecoveryJournal registra início/falha/conclusão, e EvolutionCoordinator retoma da fronteira íntegra, inclusive reconciliando crash entre salvar checkpoint e atualizar o diário. A física usa sweep-and-prune por AABB; ExecutionBudget limita passos, tempo, workers, tamanho da população, entidades por mundo e memória residente amostrada antes/depois de cada tick. Se o teto é excedido, a geração parcial não é avaliada/reproduzida. O limite rígido do sistema operacional existe como `hard_memory_limit_bytes` (`core/hard_memory_limit.py`), com semântica diferente (espaço virtual/commit) e sem validação em execução. Migrações explícitas não destrutivas cobrem checkpoint v1→v2 e snapshot individual v1→v2; a memória coletiva possui migração SQLite v1→v2. Harness de benchmark foi criado, mas não executado. Benchmark real, validação do limite rígido nas plataformas e migrações para outros formatos continuam pendentes. O verificador binário por manifesto explícito já está implementado, com limites de quantidade/tamanho e detecção de symlinks, arquivos ausentes, divergência de tamanho e hash. Testes escritos, não executados.
 
 **Entrega:** sistema estável para execuções longas, com recuperação e preservação dos dados.
 
@@ -578,15 +578,15 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 - [~] Definir papéis por membro, codificar papel como vetor one-hot de entrada neural, preservar atribuições entre gerações/checkpoints e medir resultados por papel; especialização causal ainda depende de experimentos.
 - [~] Criar mutação topológica experimental integrada ao breeder: adicionar/remover neurônios e podar/reativar conexões, com preservação de caminhos até todas as saídas.
 - [~] Suportar indivíduos com topologias heterogêneas em avaliação, diversidade genética e checkpoints; a qualidade da métrica heurística e a estabilidade evolutiva ainda precisam de experimentos.
-- [~] Instrumentar avaliação descritiva por papel e permitir condicionamento one-hot da MLP; validador de contraste causal agora exige controle sem papéis, tratamento balanceado/randomizado e igualdade das demais configurações. Resultado causal ainda exige executar e analisar experimentos.
+- [~] Instrumentar avaliação descritiva por papel e permitir condicionamento one-hot da MLP; a avaliação causal de especialização exige executar e analisar experimentos.
 - [~] Criar ObservationMask determinística por membro/tick, com sensores fixos visíveis ou dropout probabilístico, aplicada dentro do EpisodeRunner e configurável por variante experimental.
 - [~] Permitir variantes com replay episódico e/ou memória coletiva persistente via factories isoladas por variante/seed; executar comparações ainda pendente.
-- [~] Manter memória episódica/coletiva entre gerações em protocolos controlados; política de retenção não destrutiva filtra replay por idade, confiança e quantidade por contexto. Consolidação virtual opcional agrega apenas duplicatas exatas e preserva IDs de origem; esquecimento é lógico, sem apagar dados.
+- [~] Manter memória episódica/coletiva entre gerações em protocolos controlados; política de retenção não destrutiva já filtra replay por idade, confiança e quantidade por contexto, sem apagar dados. Consolidação e esquecimento físico permanecem fora do escopo até política explícita e auditável.
 - [~] Criar SkillTransferMatrixEvaluator para medir compatibilidade de evidências e interfaces entre famílias de desafios; transferência efetiva de pesos/políticas não é automática.
 - [~] Criar ResearchMatrixRunner para comparar variantes com mesmos seeds, fase, população, gerações e execução sequencial; resultados só existem quando o usuário executar explicitamente o protocolo.
 - [~] Registrar resultados negativos, taxas de sucesso, scores, diversidade, assinaturas topológicas e limitações em JSON versionado; comparação pareada agora inclui bootstrap 95% e teste bilateral de permutação por inversão de sinais, sem correção múltipla; nenhum experimento foi executado.
 
-**Estado:** submódulo inicial de cooperação implementado em cooperation/team.py e cooperation/codec.py. A pesquisa de topologia agora inclui EvolvableTopologyMutator opcional no PopulationBreeder, com mutações determinísticas de neurônios/conexões e métricas/checkpoints capazes de carregar topologias heterogêneas. Bus limitado/thread-safe, quadro de objetivos com leases, papéis one-hot fixos ou randomizados por seed, codec neural e mutação topológica estão integrados opcionalmente ao ciclo evolutivo. PopulationFactory amplia a interface neural, PopulationBreeder preserva papéis/dimensões e PopulationRunner faz lockstep em duas fases; conclusões de objetivos compartilhados são confirmadas somente na fronteira do tick, evitando vazamento temporal. ObjectiveSystem usa claims e sincroniza conclusão entre episódios. ObservationMask, replay episódico/coletivo, política de retenção não destrutiva com consolidação virtual opcional de duplicatas exatas e matriz de compatibilidade entre famílias estão disponíveis para protocolos controlados. ResearchMatrixRunner registra resultados negativos/limitações. O desenho causal de especialização por papéis agora é validado antes da execução, com atribuição balanceada randomizada por seed e configuração pareada; resultado causal, validação empírica da retenção/consolidação e transferência efetiva ainda dependem de experimentos. A análise estatística pareada foi implementada (bootstrap 95% e permutação exata/Monte Carlo), mas nenhum experimento foi executado; resultados e interpretação permanecem pendentes. Nenhum teste/experimento foi executado.
+**Estado:** submódulo inicial de cooperação implementado em cooperation/team.py e cooperation/codec.py. A pesquisa de topologia agora inclui EvolvableTopologyMutator opcional no PopulationBreeder, com mutações determinísticas de neurônios/conexões e métricas/checkpoints capazes de carregar topologias heterogêneas. Bus limitado/thread-safe, quadro de objetivos com leases, papéis one-hot, codec neural e mutação topológica estão integrados opcionalmente ao ciclo evolutivo. PopulationFactory amplia a interface neural, PopulationBreeder preserva papéis/dimensões e PopulationRunner faz lockstep em duas fases; conclusões de objetivos compartilhados são confirmadas somente na fronteira do tick, evitando vazamento temporal. ObjectiveSystem usa claims e sincroniza conclusão entre episódios. ObservationMask, replay episódico/coletivo, política de retenção não destrutiva e matriz de compatibilidade entre famílias estão disponíveis para protocolos controlados. ResearchMatrixRunner registra resultados negativos/limitações. Especialização causal, validação empírica da política de retenção e transferência efetiva ainda dependem de experimentos. A análise estatística pareada foi implementada (bootstrap 95% e permutação exata/Monte Carlo), mas nenhum experimento foi executado; resultados e interpretação permanecem pendentes. Nenhum teste/experimento foi executado.
 
 **Entrega:** linha de pesquisa avançada baseada em experimentos reproduzíveis.
 
@@ -605,13 +605,41 @@ Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 - [~] Criar exportação de fase e experimento em pacote portátil. `PortableBundleManager` cria/importa/verifica ZIP versionado com manifesto, SHA-256, validação semântica de fases, validação dos manifestos de experimentos, caminhos seguros, limites de tamanho e recusa de sobrescrita. Inclui `generations/`, `knowledge/` e `checkpoints/` quando presentes; bancos SQLite são copiados por snapshot consistente e WALs auxiliares não são transportados separadamente. Bases configuradas fora dessas áreas podem ser transportadas por seleção explícita de arquivos via `--external-file NOME=CAMINHO`, mapeados para `knowledge/external/`; diretórios externos não são varridos automaticamente.
 - [x] Definir política de compatibilidade entre versões em `docs/DISTRIBUTION.md`: versão do bundle independente dos schemas internos, recusa de versões desconhecidas e migrações explícitas.
 - [x] Definir licença do próprio projeto após análise: MIT, registrada em `LICENSE`. A licença não altera as licenças das dependências.
-- [~] Verificar licenças de todas as dependências. Runtime usa biblioteca padrão; setuptools (build) é MIT e Tkinter/Tcl-Tk depende da distribuição Python/sistema. `scripts/create_sbom.py` gera SPDX 2.3 das declarações diretas e componentes externos conhecidos e possui modo `--include-installed` para inventariar versões, PURLs e licenças disponíveis das distribuições Python em um venv isolado de release. O inventário detectável de SO/arquitetura/SQLite/Tcl-Tk/bibliotecas nativas está disponível via `--include-platform`; confirmação manual de identidade/licença e avisos específicos da distribuição permanecem pendentes.
+- [~] Verificar licenças de todas as dependências. Runtime usa biblioteca padrão; setuptools (build) é MIT e Tkinter/Tcl-Tk depende da distribuição Python/sistema. `scripts/create_sbom.py` gera SPDX 2.3 das declarações diretas e componentes externos conhecidos e possui modo `--include-installed` para inventariar versões, PURLs e licenças disponíveis das distribuições Python em um venv isolado de release. O inventário de bibliotecas nativas por plataforma agora tem script (`scripts/inventory_native_libraries.py`), integração opcional ao SBOM (`--native-inventory`, licença NOASSERTION) e guia (`docs/NATIVE_LIBRARIES.md`); falta executá-lo em cada plataforma, listar bibliotecas em macOS e confirmar licenças/avisos.
 - [~] Preparar versão experimental distribuível. Pacote Python, entry points, CLI de validação e verificação de bundle estão definidos; `scripts/create_sbom.py` gera SBOM SPDX e `scripts/create_release_manifest.py` gera manifesto/checksums após o build. Artefatos wheel/sdist e publicação permanecem pendentes da validação final.
 - [x] Criar processo de atualização e migração. `update-check` planeja migrações sem alterar dados; `migrate` cria cópias de documentos selecionados em `.neural_link_game/migrations/`; backup completo inclui snapshot SQLite e `restore-backup` restaura em nova pasta sem sobrescrever. Atualização automática da aplicação não faz parte do fluxo experimental; migrações de dados são copy-on-write e reversíveis pela restauração do backup em uma nova pasta.
 
-**Estado:** a Fase 23 avançou com CLI unificado (`nlg`/`neural-link-game` para init, editor, laboratório, exemplos, galeria, validação de fase e operações de bundle), entry points instaláveis, inicializador não destrutivo de projeto, instalador idempotente de quatro fases demonstrativas, galeria somente leitura, documentação de usuário/extensões/distribuição, direção visual inicial e licença MIT. O pacote portátil NLGBundle preserva arquivos de fases, experimentos, gerações, conhecimento e checkpoints, registra tamanho e SHA-256, cria snapshots consistentes de SQLite, permite verificação sem extração, valida fases e manifestos, rejeita traversal, symlinks, entradas duplicadas, arquivos excessivos e colisões; importação não sobrescreve dados. Inventário detectável de plataforma já está incluído no SBOM; confirmação manual de identidade/licença dos componentes nativos, validação final, geração dos artefatos e eventual publicação permanecem pendentes. Arquivos externos individuais podem ser incluídos por seleção explícita para `knowledge/external/`, sem varredura automática de diretórios. O SBOM pode capturar as distribuições Python instaladas no ambiente virtual isolado de build, e o manifesto de release agora exige wheel, sdist e SBOM SPDX-2.3 com inventário de plataforma e do ambiente Python instalado. O fluxo de migração/backup/recuperação não destrutiva foi implementado como ferramenta explícita; atualização automática da aplicação permanece fora do escopo experimental. Testes foram escritos, mas não executados conforme a regra de validação final.
+**Estado:** a Fase 23 avançou com CLI unificado (`nlg`/`neural-link-game` para init, editor, laboratório, exemplos, galeria, validação de fase e operações de bundle), entry points instaláveis, inicializador não destrutivo de projeto, instalador idempotente de quatro fases demonstrativas, galeria somente leitura, documentação de usuário/extensões/distribuição, direção visual inicial e licença MIT. O pacote portátil NLGBundle preserva arquivos de fases, experimentos, gerações, conhecimento e checkpoints, registra tamanho e SHA-256, cria snapshots consistentes de SQLite, permite verificação sem extração, valida fases e manifestos, rejeita traversal, symlinks, entradas duplicadas, arquivos excessivos e colisões; importação não sobrescreve dados. Inventário de bibliotecas nativas: ferramenta escrita, execução por plataforma pendente. Validação final, artefatos de release e publicação permanecem pendentes. Arquivos externos individuais podem ser incluídos por seleção explícita para `knowledge/external/`, sem varredura automática de diretórios. O SBOM pode capturar as distribuições Python instaladas no ambiente virtual isolado de build, e o manifesto de release agora exige wheel, sdist e SBOM. O fluxo de migração/backup/recuperação não destrutiva foi implementado como ferramenta explícita; atualização automática da aplicação permanece fora do escopo experimental. Testes foram escritos, mas não executados conforme a regra de validação final.
 
 **Entrega:** versão utilizável por outras pessoas, com documentação e exemplos.
+
+---
+
+## Fase 24: Android (núcleo Python, interface Kotlin)
+
+### Objetivo
+Executar o laboratório no Android, preservando o núcleo autoral e permitindo evoluir a interface e os trechos críticos de desempenho sem reescrever o projeto. Decisão em `docs/decisions/ADR-012-android-hybrid.md`; resumo em `docs/ANDROID.md`.
+
+- [x] Registrar a decisão arquitetural (ADR-012) e o guia `docs/ANDROID.md`.
+- [~] Reconhecer `sys.platform == "android"` nos medidores de memória e na aplicação de `RLIMIT_AS` (escrito, não executado em Android).
+- [x] Garantir que nenhum módulo do núcleo importe Tkinter nem pacotes de interface; verificação estática em `scripts/check_core_boundaries.py` (AST), sem exceções declaradas. `phase_codec` foi movido para `persistence` (com reexport em `editor`), `WorldApplication` para `rendering/application.py`, o benchmark do renderer para `rendering/benchmarks.py` (`lab/benchmarks.py` ficou só com a física) e `lab` não reexporta mais o painel Tk. Escrito e conferido estaticamente; o teste automatizado correspondente fica para a validação final.
+- [~] Definir a fachada de serviço do núcleo (`service.CoreService`, API v1): experimentos (criar/retomar, uma geração por chamada, status, histórico, finalização), fases (galeria, leitura, validação, salvamento sem sobrescrita implícita) e bundles (exportar/verificar/importar em `exports/` e `inbox/`), com respostas JSON e erros estruturados. Pendem a ponte do editor por toque, pausa cooperativa dentro de uma geração e execução em Android.
+- [~] Criar o projeto Android (módulo Gradle) integrando o núcleo Python: `android/` com catálogo de versões, módulo `app`, Chaquopy 17.0.0 (MIT nos POMs; Python 3.13; ABIs arm64-v8a e x86_64), tarefa que exclui a interface desktop, `CoreBridge` e `service/android_entry.py`. Escrito sem compilar (sem Android SDK/Gradle aqui); versões do catálogo não confirmadas por build; faltam `gradle-wrapper.jar`/`gradlew`, confirmar a disponibilidade da Chaquopy 17.2 e o primeiro build.
+- [ ] Criar a interface Compose: biblioteca de fases, visualizador de episódio e de população, painel do laboratório.
+- [ ] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase.
+- [ ] Definir armazenamento no Android: diretório privado do app, importação/exportação de NLGBundle e backups pelo seletor de arquivos do sistema.
+- [ ] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema.
+- [ ] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget`.
+- [ ] Medir desempenho em dispositivos reais (propagação da MLP, raios, física, geração completa) e registrar os hotspots comprovados.
+- [ ] Portar para Kotlin, de forma autoral, somente os hotspots comprovados, mantendo a implementação Python como referência.
+- [ ] Criar testes de paridade numérica e determinismo por seed entre Python e Kotlin.
+- [ ] Gerar APK/AAB assinado por ABI e estender SBOM e inventário nativo para ABIs Android.
+- [ ] Verificar licenças de Kotlin, Jetpack/AndroidX, Chaquopy (ou alternativa) e demais componentes.
+- [ ] Validar em aparelho físico (com autorização), incluindo rotação, tamanhos de tela, acessibilidade e consumo de energia.
+
+**Estado:** foram escritos o projeto Gradle (sem build), a decisão, o guia, o reconhecimento de plataforma, a verificação de fronteira sem exceções e a fachada de serviço v1 com experimentos, fases e bundles (sem execução). O restante depende de ambiente Android, medições reais e validação final. Tkinter permanece como interface de desktop.
+
+**Entrega:** aplicativo Android capaz de criar/importar fases, executar e acompanhar evolução e retomar experimentos longos, com o núcleo reaproveitado.
 
 ---
 
@@ -662,5 +690,6 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 10. Editor avançado, objetivos compostos e entidades complexas.
 11. Curriculum, generalização e desafios avançados.
 12. Laboratório, robustez, novos corpos e distribuição.
+13. Android: núcleo Python, interface Kotlin, medições em aparelho e portabilidade de hotspots.
 
-**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 19, com diferentes níveis de integração e validação final pendente. Fase 20 permanece parcial: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência automática de pesos/políticas e validação permanecem pendentes. Fase 21 permanece parcial: scanner, backup verificado, recuperação, limites de execução, teto operacional de memória residente amostrado por tick, verificação de artefatos binários e sweep-and-prune foram escritos; quota rígida de RAM imposta pelo sistema operacional, benchmarks reais e migrações adicionais permanecem pendentes. Fase 22 possui infraestrutura integrada de cooperação, topologias, observação mascarada, replay e pesquisa; especialização causal, validação empírica da retenção e transferência efetiva dependem de experimentos. A análise pareada por seed inclui bootstrap de 95% e teste de permutação, sem alegação causal; nenhum experimento foi executado. Fase 23 possui CLI, exemplos, galeria, pacotes portáteis, seleção explícita de arquivos externos, backup/migração, identidade visual SVG, ícone PNG 32×32 embutido, licença, documentação e geradores SPDX/release. Permanecem pendentes validação final e preparação dos artefatos wheel/sdist/SBOM/manifesto. Um workflow manual de release foi adicionado, com publicação no GitHub Releases desativada por padrão e opt-in explícito. O SBOM agora oferece `--include-platform` para registrar SO, arquitetura, versões detectáveis de Python/SQLite/Tcl/Tk e bibliotecas nativas encontradas, mantendo `NOASSERTION` quando licença/identidade não são confirmadas. Nenhuma fase de implementação está declarada validada; testes, builds e experimentos continuam reservados à validação final.
+**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 19, com diferentes níveis de integração e validação final pendente. Fase 20 permanece parcial: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência automática de pesos/políticas e validação permanecem pendentes. Fase 21 permanece parcial: scanner, backup verificado, recuperação, limites de execução, teto operacional de memória residente amostrado por tick, verificação de artefatos binários e sweep-and-prune foram escritos; quota rígida de RAM imposta pelo sistema operacional, benchmarks reais e migrações adicionais permanecem pendentes. Fase 22 possui infraestrutura integrada de cooperação, topologias, observação mascarada, replay e pesquisa; especialização causal, validação empírica da retenção e transferência efetiva dependem de experimentos. A análise pareada por seed inclui bootstrap de 95% e teste de permutação, sem alegação causal; nenhum experimento foi executado. Fase 23 possui CLI, exemplos, galeria, pacotes portáteis, seleção explícita de arquivos externos, backup/migração, identidade visual SVG, ícone PNG 32×32 embutido, licença, documentação e geradores SPDX/release. Permanecem pendentes a execução do inventário de bibliotecas nativas por plataforma, validação final e preparação dos artefatos wheel/sdist/SBOM/manifesto. A Fase 24 (Android) foi planejada e só possui decisão, guia e reconhecimento de plataforma escritos. Primeira execução da suíte no Termux (Python 3.14.10, 2026-11-28): 160 passaram e 2 foram puladas, depois das correções CP-009 a CP-012 (ver CHANGELOG). Benchmark de física com 200 agentes parados: 27,7 ms por passo antes e 7,4 ms depois da otimização da fase estreita; escopo e limites em `docs/HARDWARE_REQUIREMENTS.md`. Nenhuma fase de implementação está declarada validada; build Gradle, benchmarks completos e experimentos continuam pendentes.

@@ -42,7 +42,7 @@ O projeto já possui um **editor visual de fases**, no qual é possível montar 
 - [~] Cooperação, topologias e pesquisa experimental (Fase 22).
 - [~] Distribuição e ecossistema de fases (Fase 23).
 
-**Situação em 2026-11-28:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está avançada: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, ícone PNG 32×32 embutido nas janelas Tk, documentação e licença MIT foram adicionados. A paleta compartilhada é aplicada pelo adaptador central de janelas Tk e pelos painéis/editor, incluindo execuções manuais, episódios neurais e widgets ttk secundários. Arquivos externos individuais podem ser incluídos explicitamente nos bundles por `--external-file NOME=CAMINHO`, sem varredura automática de diretórios. Permanecem pendentes o inventário de bibliotecas nativas por plataforma, a validação integral e a geração dos artefatos wheel/sdist, SBOM e manifesto de release. Os geradores SPDX 2.3 e de manifesto/checksums estão preparados para essa etapa. Testes, builds e benchmarks continuam reservados à validação final; nenhum resultado de execução é declarado nesta etapa.
+**Situação em 2026-11-28:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está avançada: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, ícone PNG 32×32 embutido nas janelas Tk, documentação e licença MIT foram adicionados. A paleta compartilhada é aplicada pelo adaptador central de janelas Tk e pelos painéis/editor, incluindo execuções manuais, episódios neurais e widgets ttk secundários. Arquivos externos individuais podem ser incluídos explicitamente nos bundles por `--external-file NOME=CAMINHO`, sem varredura automática de diretórios. Permanecem pendentes o inventário de bibliotecas nativas por plataforma, a validação integral e a geração dos artefatos wheel/sdist, SBOM e manifesto de release. Os geradores SPDX 2.3 e de manifesto/checksums estão preparados para essa etapa. Em 2026-11-28 a suíte Python foi executada no Termux (Python 3.14.10): 160 passaram e 2 foram puladas, após correções de portabilidade (`os.link`, `sys.platform == "android"`) e uma otimização da fase estreita da física (27,7 → 7,4 ms por passo em 200 agentes parados, aparelho do desenvolvedor). Build Gradle, benchmarks de rede neural/sensores/renderer e a validação experimental continuam pendentes.
 
 ## Documentação
 
@@ -100,6 +100,10 @@ As licenças das dependências e eventuais obrigações aplicáveis serão verif
 O primeiro protótipo não tentará jogar títulos comerciais. Ele usará um ambiente próprio, controlado e simples, permitindo observar e medir como os agentes aprendem.
 
 O objetivo de longo prazo é investigar até onde uma população de agentes com aprendizado próprio e memória coletiva consegue evoluir ao enfrentar tarefas variadas, sem receber soluções prontas.
+
+## Plataformas
+
+Desktop (Python, Tkinter) e Android (núcleo Python com interface Kotlin; Fase 24, em planejamento). Veja `docs/ANDROID.md`.
 
 ---
 

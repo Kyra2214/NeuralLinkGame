@@ -8,7 +8,7 @@ from typing import Any
 
 from neural_link_game.core.errors import PersistenceError
 from neural_link_game.domain.phase import PhaseDocument
-from neural_link_game.editor.phase_codec import decode_phase, encode_phase
+from neural_link_game.persistence.phase_codec import decode_phase, encode_phase
 
 
 _PHASE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,80}$")

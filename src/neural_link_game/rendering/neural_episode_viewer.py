@@ -54,6 +54,14 @@ class NeuralEpisodeViewer:
         self.window.bind_key("<Right>", self._step_once)
         self.window.bind_key("<r>", self._reset)
         self.window.bind_key("<R>", self._reset)
+        self.renderer.sensor_painter.show_readout = True
+        self.window.bind_key("<s>", self._toggle_sensors)
+        self.window.bind_key("<S>", self._toggle_sensors)
+
+    def _toggle_sensors(self, _event=None) -> None:
+        self.renderer.toggle_sensors()
+        self.renderer.render(self.episode.world)
+        self._draw_overlay()
 
     def run(self) -> None:
         self.renderer.render(self.episode.world)
@@ -116,7 +124,8 @@ class NeuralEpisodeViewer:
                 f"Concluiu: {'sim' if metrics.completed else 'não'}"
             ),
             f"Rede: {brain.layer_sizes[0]} → {' → '.join(map(str, brain.layer_sizes[1:]))}",
-            "SPACE: pausar/continuar | →: passo único (pausado) | R: reiniciar",
+            "SPACE: pausar/continuar | →: passo único (pausado) | R: reiniciar | "
+            f"S: sensores ({'ligados' if self.renderer.show_sensors else 'desligados'})",
         ]
         if self.episode.reason:
             lines.append(f"Motivo do encerramento: {self.episode.reason}")

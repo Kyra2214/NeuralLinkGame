@@ -11,7 +11,7 @@ from typing import Any, Callable
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity, PhaseLayer
 from neural_link_game.editor.model import PhaseEditorModel
-from neural_link_game.editor.phase_codec import encode_phase, PHASE_SCHEMA_VERSION
+from neural_link_game.persistence.phase_codec import encode_phase, PHASE_SCHEMA_VERSION
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 
 

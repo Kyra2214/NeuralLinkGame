@@ -47,7 +47,7 @@ O diário registra falhas e exceções da execução do lote. Falhas posteriores
 
 ## Orçamento e recuperação de execução
 
-ExecutionBudget permite limitar passos de população, tempo de parede, quantidade de workers e memória residente amostrada. O limite de memória é verificado antes/depois de cada tick; ao exceder, a geração parcial não é avaliada nem reproduzida. Os valores de ExecutionBudget e MemoryRetentionPolicy também são persistidos em evolution_settings no checkpoint e restaurados ao retomar uma geração. Ao atingir o limite antes de todos os episódios terminarem, o coordenador interrompe a geração com TimeoutError e não avalia nem reproduz uma população parcial. Com RunRecoveryJournal configurado, a falha fica registrada e a geração pode ser reiniciada a partir do checkpoint de fronteira. O teto de memória é operacional e amostrado, não uma quota rígida do kernel; alocações transitórias dentro de um tick podem ultrapassar o limite antes da verificação seguinte.
+ExecutionBudget permite limitar passos de população, tempo de parede, quantidade de workers e memória residente amostrada. O limite de memória é verificado antes/depois de cada tick; ao exceder, a geração parcial não é avaliada nem reproduzida. Ao atingir o limite antes de todos os episódios terminarem, o coordenador interrompe a geração com TimeoutError e não avalia nem reproduz uma população parcial. Com RunRecoveryJournal configurado, a falha fica registrada e a geração pode ser reiniciada a partir do checkpoint de fronteira. O teto de memória é operacional e amostrado, não uma quota rígida do kernel; alocações transitórias dentro de um tick podem ultrapassar o limite antes da verificação seguinte.
 
 ## Broad phase de colisões
 
@@ -65,10 +65,12 @@ Consultar [Requisitos de hardware](HARDWARE_REQUIREMENTS.md). Os perfis são pro
 
 ## Harness de benchmark
 
-O módulo neural_link_game.lab.benchmarks oferece cenários reproduzíveis para medir custo da física e emissão de comandos do renderer com populações sintéticas. O renderer usa canvas de contagem, portanto mede custo de preparação/emissão de comandos Python, não desempenho real de GPU ou compositor Tk. O comando deve ser executado somente na etapa final de validação, por exemplo:
+O módulo neural_link_game.lab.benchmarks (núcleo, sem interface) mede o custo da física com populações sintéticas; neural_link_game.rendering.benchmarks acrescenta a emissão de comandos do renderer. O renderer usa canvas de contagem, portanto mede custo de preparação/emissão de comandos Python, não desempenho real de GPU ou compositor Tk. O comando deve ser executado somente na etapa final de validação, por exemplo:
 
 ```bash
-python -m neural_link_game.lab.benchmarks --entities 100 --steps 300 --frames 30 --output benchmarks/baseline.json
+python -m neural_link_game.rendering.benchmarks --entities 100 --steps 300 --frames 30 --output benchmarks/baseline.json
+# somente física (também utilizável sem Tkinter, p. ex. no Android):
+python -m neural_link_game.lab.benchmarks --entities 100 --steps 300 --output benchmarks/physics.json
 ```
 
 Não há resultados publicados ainda.
@@ -112,3 +114,17 @@ nlg verify-binaries --project-dir ./meu-projeto
 ```
 
 Também é possível informar `--output` e `--manifest`. Os caminhos precisam permanecer dentro do projeto; links simbólicos, traversal, arquivos ausentes, tamanho divergente e SHA-256 divergente são recusados/reportados. Limites padrão: 512 MiB por arquivo, 2 GiB no total, 20.000 entradas e 2 MiB para o manifesto. O manifesto atesta consistência em relação aos hashes nele registrados; não é assinatura digital nem prova de origem/autenticidade.
+
+## Publicação sem sobrescrita (Android/Termux)
+
+Backups, pacotes portáteis, manifestos binários, importações e atualizações gravam em arquivo temporário e publicam com `persistence/atomic_publish.link_or_copy_no_overwrite`. Ele usa `os.link` quando existe (atômico). No Python do Termux (3.14.10) `os.link` não existe; nesse caso o destino é criado com `O_EXCL` e o conteúdo é copiado, sem nunca sobrescrever (`FileExistsError` se já existir) e removendo o destino parcial em caso de falha. Nesse caminho a publicação não é atômica como o link físico: uma interrupção pode deixar o temporário no disco, mas não um destino parcial publicado como válido por este código.
+
+## Benchmark de episódio completo
+
+`neural_link_game.lab.episode_benchmarks` mede o ciclo real de um indivíduo (sensores, rede neural e motor) sobre uma fase de referência, com um `EpisodeRunner` por indivíduo e uma rede de pesos aleatórios reproduzíveis decidindo a ação a cada passo:
+
+```bash
+python -m neural_link_game.lab.episode_benchmarks --individuals 20 --steps 300 --output ~/bench_episode.json
+```
+
+Opções: `--phase` (`simple`, `alternative`, `exploration`, `compound`), `--hidden` (camadas ocultas, padrão `16,12`), `--seed`, `--repeats` (rodadas sem instrumentação; usa a mediana) e `--episode-max-steps` (ao terminar, o episódio é reiniciado e o reinício é cronometrado à parte). O custo total por passo vem de passagens sem instrumentação; a divisão por etapa vem de uma passagem extra com cronômetros nos métodos do motor, e o relatório informa a razão entre as duas. Mede um indivíduo por vez, sequencialmente: não mede paralelismo, renderização, backup nem I/O de persistência. É núcleo puro e não depende de Tkinter.

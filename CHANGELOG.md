@@ -2,6 +2,83 @@
 
 ## [Unreleased] - 2026-11-28
 
+### Fase 10: visualização de sensores em depuração
+- Adicionado `rendering/sensor_debug.py`: `SensorDebugFrame` (raios, ligações a alvos, alcances, leituras por sensor, contato), `build_sensor_debug_frame`, `format_readout` e `SensorDebugPainter`.
+- `RaySensor.trace`/`RayHit` expõem a geometria dos raios e passam a ser a fonte única de `RaySensor.read`; `GoalVectorSensor` e `ProximitySensor` ganharam `nearest_target`, reutilizado por `read` e pela depuração (comportamento de leitura inalterado).
+- `TkWorldRenderer.show_sensors`/`toggle_sensors`; tecla S nos visualizadores neural e populacional.
+- Adicionado `tests/test_sensor_debug.py`; não executado (reservado à validação final).
+
+### Benchmark de episódio completo (CP-014)
+- Adicionado `lab/episode_benchmarks.py` (`python -m neural_link_game.lab.episode_benchmarks`): roda `EpisodeRunner` + `NeuralNetwork` sobre as fases de referência e divide o custo por passo em etapas (sensores, rede, física, cenário, objetivos, registro, pontuação, experiência etc.), com detalhe por tipo de sensor. Adicionado `tests/test_episode_benchmark.py`. Documentado em `docs/DATA_INTEGRITY_BACKUP.md`.
+- Primeira leitura (x86 Linux, Python 3.12, fase `simple`, rede 26→16→12→2; não é medição de aparelho): sensores ≈ 70–76% do custo por passo nas quatro fases, dos quais `RaySensor` ≈ 84–90%; `observe` é chamado 3× por passo (laço de decisão, início e fim de `EpisodeRunner.step`); rede neural ≈ 6%; física ≈ 10%. A confirmar no aparelho.
+
+### Documentação (CP-013)
+- Atualizados `README.md`, `docs/ROADMAP.md`, `docs/ANDROID.md` (notas de portabilidade do Termux), `docs/HARDWARE_REQUIREMENTS.md` (medições registradas), `docs/DATA_INTEGRITY_BACKUP.md` (publicação sem sobrescrita) e `docs/NATIVE_LIBRARIES.md` (execução no Termux). Sem mudança de código.
+
+### Desempenho da física (CP-012)
+- Perfil no Termux (200 entidades): `PhysicsSystem.update` percorria todos os pares O(n²) a cada passo e chamava `_pair_key` (`sorted` + tupla) em 19.900 pares por passo (~50% do tempo), mesmo sem candidatos do broadphase.
+- `engine/physics.py`: os laços da fase estreita passam a visitar só os candidatos (mapa de adjacência), na mesma ordem de antes; `_pair_key` sem `sorted`. Resultado idêntico ao anterior em comparação com 5 sementes × 80 passos (41.420 contatos, círculos, retângulos e paredes estáticas). No ambiente de teste do desenvolvimento: 5,5 → 1,5 ms por passo (200 entidades). Medir de novo no aparelho.
+
+### Inventário nativo no Android (CP-011)
+- No Termux (Python 3.14.10) `sys.platform` é `android`, então `scripts/inventory_native_libraries.py` gerou 0 arquivos e a limitação “não implementada”. Passa a usar `/proc/self/maps` também em `android`.
+
+### Compatibilidade Android/Termux (CP-010)
+- Primeira execução no Termux (Python 3.14.10): 21 falhas, todas por `os.link` inexistente (`AttributeError`) na publicação sem sobrescrita.
+- Adicionado `persistence/atomic_publish.py` (`link_or_copy_no_overwrite`): usa `os.link` quando existe; senão cria o destino com `O_EXCL` e copia, sem nunca sobrescrever. Usado em `persistence/backup.py`, `persistence/binary_integrity.py`, `distribution/portable.py` e `distribution/update.py`.
+- Adicionado `tests/test_atomic_publish.py`.
+
+### Correções encontradas na primeira execução da suíte (CP-009)
+- Primeira execução real dos testes (Python 3.12): 13 falhas e 1 erro de coleta; todas corrigidas. Resultado após as correções: 159 passaram.
+- `engine/scenario.py`: adicionadas `PickupEntityAction`, `DropCarriedAction`, `PushEntityAction` e `NeutralizeEntityAction`, importadas por `scenario_rules.py` mas nunca definidas (impedia importar o motor).
+- `evolution/breeding.py`: `cooperative_interface` nulo nos metadados quebrava a reprodução (`NoneType.get`); também afetava a retomada de experimentos.
+- `engine/objectives.py`: SURVIVE e AVOID devolviam `False` enquanto o tempo não se completava, o que contava como falha imediata; agora devolvem `None` (em andamento).
+- `engine/population_runner.py`: leitura tolerante de `shared_objective_board`.
+- `memory/decision.py`: a retenção episódica ordena por geração antes de `recorded_at`.
+- `distribution/portable.py`: assinatura SQLite com barra dupla (`\\x00` literal) recusava todo banco válido; checksum verificado antes do tamanho; `verify` passou a devolver `file_count` e `issues`.
+- `persistence/phase_gallery.py`: `PersistenceError` de JSON inválido agora é capturado (documento inválido aparece como entrada inválida).
+- `tests/test_project_initializer.py`: import de `ProjectUpdatePlanner`. Adicionado `tests/test_scenario_interaction_actions.py`.
+
+### Fase 24: projeto Gradle Android (CP-008)
+- Adicionado `android/` (Gradle Kotlin DSL): `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `gradle-wrapper.properties` e módulo `app` (Compose, `minSdk 24`, Chaquopy 17.0.0, Python 3.13, ABIs `arm64-v8a`/`x86_64` configuráveis por `-PnlgAbis`).
+- Tarefa `syncNlgPython` empacota o núcleo sem `editor/`, `rendering/` e o painel Tk.
+- `CoreBridge.kt` (JSON, fora da thread principal) e `service/android_entry.py` (uma `CoreService` por pasta de projeto); `MainActivity` mostra `api.info` como verificação de integração.
+- `docs/ANDROID.md`: seção do projeto Gradle com a avaliação do Chaquopy (licença MIT nos POMs do Central, versões e ABIs) e limitações. `.gitignore` ignora artefatos do Gradle.
+- Nada foi compilado nem executado; `gradle-wrapper.jar` e `gradlew` não foram gerados.
+
+### Fase 24: fronteira sem exceções e fachada completa (CP-007)
+- `WorldApplication` movida de `engine/application.py` para `rendering/application.py` (importadores no editor atualizados; `engine` deixa de depender de `rendering`).
+- `lab/benchmarks.py` passa a medir somente a física (sem interface); o custo de emissão de comandos do renderer foi para `rendering/benchmarks.py` (`python -m neural_link_game.rendering.benchmarks`). Documentação de benchmarks atualizada.
+- `neural_link_game.lab` deixou de reexportar `TkExperimentDashboard` (o `__getattr__` preguiçoso ainda contava como importação de interface pelo verificador); importar de `neural_link_game.lab.tk_dashboard`.
+- `scripts/check_core_boundaries.py`: `ALLOWED_CORE_TO_UI` vazio. Conferência estática (AST) executada ao final do submódulo: sem violações; nenhum teste foi executado.
+- `CoreService`: novos métodos `phases.gallery|get|validate|save` e `bundles.export|verify|import`; bundles trafegam por `exports/` e `inbox/` com nomes simples (sem caminhos), sem sobrescrita.
+- Testes adicionados em `tests/test_core_service.py` e `tests/test_core_boundaries.py`; não executados (reservados à validação final).
+
+### Fase 24: fronteira núcleo/interface e fachada de serviço
+- Adicionado `scripts/check_core_boundaries.py` (AST): núcleo sem Tkinter/`rendering`/`editor`; interface com Tkinter somente preguiçoso; exceções declaradas para `engine/application.py` e `lab/benchmarks.py`.
+- `phase_codec` movido para `persistence/phase_codec.py`; `editor/phase_codec.py` virou reexport de compatibilidade; `persistence` e `distribution` passam a importar do novo local.
+- `neural_link_game.lab` expõe `TkExperimentDashboard` sob demanda (`__getattr__`), sem importar a interface ao carregar o laboratório.
+- Adicionado `neural_link_game.service.CoreService` (API v1, JSON, uma geração por chamada, retomada por checkpoint, erros estruturados).
+- Adicionados `tests/test_core_service.py` e `tests/test_core_boundaries.py`; não executados.
+
+### Fase 24: Android (planejamento e compatibilidade de plataforma)
+- Roadmap ganhou a Fase 24 (Android) e o item 13 da ordem macro; criados `docs/ANDROID.md` e `docs/decisions/ADR-012-android-hybrid.md` (núcleo Python, interface Kotlin/Compose, hotspots em Kotlin somente após medição).
+- `memory_usage` e `hard_memory_limit` reconhecem `sys.platform == "android"`; testes adicionados, não executados.
+
+### Fase 23: inventário de bibliotecas nativas
+- Adicionado `scripts/inventory_native_libraries.py` (versões reportadas, módulos de extensão, bibliotecas mapeadas em Linux/Windows com SHA-256; limitação declarada em macOS) e `docs/NATIVE_LIBRARIES.md`.
+- `scripts/create_sbom.py` aceita `--native-inventory` (repetível) e registra bibliotecas como pacotes com checksum e licença NOASSERTION.
+- Adicionado `tests/test_native_inventory.py`; não executado. Nenhum inventário foi gerado ainda.
+
+### Fase 21: limite rígido de memória
+- Adicionado `core/hard_memory_limit.py` (RLIMIT_AS reversível no Linux; Job Object no Windows, irreversível; recusa explícita em macOS/outros) e `ExecutionBudget.hard_memory_limit_bytes`.
+- `PopulationRunner.run_batch` aplica/restaura o limite, converte `MemoryError` em `stop_reason="hard_memory_limit"` e registra o mecanismo no resumo; metadata do laboratório registra o limite.
+- Adicionado `tests/test_hard_memory_limit.py`; não executado. Caminho Windows sem execução em Windows.
+
+### Fases 7 e 11: reconciliação e experimentos numéricos
+- Itens de configuração/visualização de rotas e áreas de percepção da Fase 7 reconciliados com o editor existente (`[ ]` → `[~]`).
+- Itens da Fase 11 sobre mecanismo de aprendizado/atualização de parâmetros reconciliados com `ParameterMutation` (evolução de pesos).
+- Adicionado `tests/test_neural_reference_calculations.py` com cálculos manuais, referência independente para quatro ativações, limites Xavier, ida e volta de parâmetros e determinismo da mutação; não executado.
+
 ### Fase 22: validação de configuração de pesquisa
 - `ResearchVariantSettings` agora valida `memory_replay_maximum_state_distance` construindo a política correspondente, impedindo que uma configuração inválida passe silenciosamente para o runner.
 
@@ -23,16 +100,12 @@
 - Corrigida a localização dos metadados `classifiers` no `pyproject.toml`, movendo-os de `project.urls` para `project.classifiers`.
 - Corrigida documentação do README que ainda dizia não haver licença, embora `LICENSE` MIT já estivesse presente.
 - Pacotes portáteis aceitam arquivos externos selecionados explicitamente via API/CLI, mapeados para `knowledge/external/`; caminhos inseguros e colisões são rejeitados. Cobertura adicionada, ainda não executada.
-- SBOM SPDX agora pode inventariar as distribuições Python presentes no ambiente virtual isolado de release, incluindo versões, PURLs e expressões/licenças disponíveis, e registrar inventário detectável de SO/arquitetura/SQLite/Tcl-Tk/bibliotecas nativas via `--include-platform`, sem inventar licenças desconhecidas.
+- SBOM SPDX agora pode inventariar as distribuições Python presentes no ambiente virtual isolado de release, incluindo versões, PURLs e expressões/licenças disponíveis.
 - Adicionado `BinaryArtifactVerifier` e comandos `binary-manifest` / `verify-binaries` para inventário e verificação SHA-256 somente leitura de arquivos binários selecionados; sem reparo ou exclusão automática.
 - ResearchMatrixRunner agora calcula diferenças pareadas por seed, intervalo bootstrap percentil de 95% e teste bilateral de permutação por inversão de sinais (exato até 16 pares e Monte Carlo acima disso); amostras insuficientes são explicitadas e não há correção para múltiplas comparações. Nenhum experimento foi executado.
-- Adicionado validador de contraste causal de papéis: exige controle sem papéis, tratamento balanceado com randomização por seed e equivalência das demais configurações; a atribuição efetiva de cada seed é preservada no resultado. Nenhum resultado causal foi produzido.
-- A consolidação virtual exata de memórias agora propaga IDs de origem até o registro da decisão de replay, mantendo rastreabilidade da ação reaproveitada.
-- Adicionada `MemoryRetentionPolicy`, integrada ao EpisodeRunner/EvolutionCoordinator e configurável por variante de pesquisa; filtra replay por idade de geração, confiança e limite por contexto e oferece consolidação virtual opcional de duplicatas exatas, sempre preservando os IDs de origem e sem apagar registros persistidos.
-- ExecutionBudget ganhou `max_memory_bytes`; o PopulationRunner amostra RSS/Working Set antes e depois de cada tick e aborta a geração se o teto operacional for excedido. O limite não é uma quota rígida do kernel, e isso permanece documentado. Configurações de orçamento e retenção são persistidas/restauradas nos checkpoints. O teste do limite amostrado foi adicionado, ainda sem execução.
-- Manifesto de release exige pelo menos um wheel, um sdist e `SBOM.spdx.json` SPDX-2.3 com inventário de plataforma e ambiente Python instalado; diretórios de distribuição e destinos de SBOM com links simbólicos são recusados.
-- O inventário de plataforma do SBOM registra detalhes detectados no comentário SPDX, incluindo SO, arquitetura, versões e nomes de bibliotecas nativas; componentes não reconhecidos permanecem `NOASSERTION`.
-- Adicionado workflow manual de release: constrói wheel/sdist, SBOM e manifesto; publicação no GitHub Releases exige opt-in explícito.
+- Adicionada `MemoryRetentionPolicy`, integrada ao EpisodeRunner/EvolutionCoordinator e configurável por variante de pesquisa; filtra replay por idade de geração, confiança e limite por contexto sem apagar registros persistidos.
+- ExecutionBudget ganhou `max_memory_bytes`; o PopulationRunner amostra RSS/Working Set antes e depois de cada tick e aborta a geração se o teto operacional for excedido. O limite não é uma quota rígida do kernel, e isso permanece documentado. O teste do limite amostrado foi adicionado, ainda sem execução.
+- Manifesto de release exige pelo menos um wheel, um sdist e `SBOM.spdx.json`; diretórios de distribuição e destinos de SBOM com links simbólicos são recusados.
 - Ampliado o tema ttk para abas, grupos, seletores, barras de progresso, escalas, rolagem e separadores.
 - Corrigido o resumo final do roadmap, que estava desatualizado e contradizia o estado detalhado das Fases 20 a 23.
 - Atualizados README, changelog, roadmap e retomada para refletir o estado real do projeto em 2026-11-28, incluindo o ícone PNG 32×32 embutido nas janelas Tk e as pendências restantes de distribuição.

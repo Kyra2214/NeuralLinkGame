@@ -5,6 +5,10 @@ from time import monotonic
 from typing import Any
 
 from neural_link_game.core.execution_budget import ExecutionBudget
+from neural_link_game.core.hard_memory_limit import (
+    apply_hard_memory_limit,
+    release_hard_memory_limit,
+)
 from neural_link_game.core.memory_usage import process_resident_memory_bytes
 from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.domain.sensors import SensorSuite
@@ -46,9 +50,9 @@ class PopulationRunner:
     def step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
         active = self.population.active_members
         shared_boards = {
-            id(member.episode.shared_objective_board): member.episode.shared_objective_board
+            id(board): board
             for member in self.population.members
-            if member.episode.shared_objective_board is not None
+            if (board := getattr(member.episode, "shared_objective_board", None)) is not None
         }
         if len(shared_boards) > 1:
             raise ValueError("População contém quadros compartilhados diferentes.")
@@ -79,9 +83,9 @@ class PopulationRunner:
 
     def reset(self) -> None:
         boards = {
-            id(member.episode.shared_objective_board): member.episode.shared_objective_board
+            id(board): board
             for member in self.population.members
-            if member.episode.shared_objective_board is not None
+            if (board := getattr(member.episode, "shared_objective_board", None)) is not None
         }
         if len(boards) > 1:
             raise ValueError("População contém quadros de objetivos compartilhados diferentes.")
@@ -117,6 +121,9 @@ class PopulationRunner:
         population_steps = 0
         stop_reason = "all_finished"
         peak_memory_bytes: int | None = None
+        hard_handle = None
+        if budget is not None and budget.hard_memory_limit_bytes is not None:
+            hard_handle = apply_hard_memory_limit(budget.hard_memory_limit_bytes)
         try:
             while self.population.active_members:
                 if step_limit is not None and population_steps >= step_limit:
@@ -137,7 +144,13 @@ class PopulationRunner:
                     if memory_bytes > budget.max_memory_bytes:
                         stop_reason = "max_memory_bytes"
                         break
-                self.step_all(parallel=parallel)
+                try:
+                    self.step_all(parallel=parallel)
+                except MemoryError:
+                    if hard_handle is None:
+                        raise
+                    stop_reason = "hard_memory_limit"
+                    break
                 population_steps += 1
                 if budget is not None and budget.max_memory_bytes is not None:
                     memory_bytes = process_resident_memory_bytes()
@@ -148,13 +161,21 @@ class PopulationRunner:
                         stop_reason = "max_memory_bytes"
                         break
         finally:
-            self.close()
+            try:
+                self.close()
+            finally:
+                if hard_handle is not None:
+                    release_hard_memory_limit(hard_handle)
 
         summary = self.population.summary()
         summary["population_steps"] = population_steps
         summary["all_finished"] = not bool(self.population.active_members)
         summary["elapsed_seconds"] = monotonic() - started
         summary["peak_observed_memory_bytes"] = peak_memory_bytes
+        summary["hard_memory_limit"] = (
+            {"mechanism": hard_handle.mechanism, "limit_bytes": hard_handle.limit_bytes}
+            if hard_handle is not None else None
+        )
         summary["budget_exceeded"] = stop_reason != "all_finished"
         summary["stop_reason"] = stop_reason
         return summary
@@ -189,9 +210,9 @@ class PopulationRunner:
                 codec.publish_outputs(outputs, tick=member.episode.world.tick + 1)
 
         boards = {
-            id(member.episode.shared_objective_board): member.episode.shared_objective_board
+            id(board): board
             for member in active
-            if member.episode.shared_objective_board is not None
+            if (board := getattr(member.episode, "shared_objective_board", None)) is not None
         }
         board = next(iter(boards.values())) if boards else None
         active_ticks = {member.episode.world.tick for member, *_ in staged}

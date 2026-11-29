@@ -1,0 +1,159 @@
+{
+  "warning": "Resultados são medidos somente quando este comando for executado.",
+  "environment": {
+    "python": "3.14.10",
+    "implementation": "CPython",
+    "sys_platform": "android",
+    "machine": "aarch64",
+    "cpu_count": 8
+  },
+  "workload": {
+    "phase": "simple",
+    "individuals": 20,
+    "steps_per_individual": 300,
+    "repeats": 3,
+    "episode_max_steps": 10000,
+    "hidden_layers": [
+      16,
+      12
+    ],
+    "input_size": 26,
+    "output_size": 2,
+    "parameter_count": 662,
+    "fixed_delta_seconds": 0.016666666666666666
+  },
+  "result": {
+    "ms_per_agent_tick": 2.833805,
+    "ms_per_agent_tick_runs": [
+      2.780282,
+      2.833805,
+      2.849271
+    ],
+    "agent_ticks_per_second": 352.88,
+    "agents_per_60fps_frame_estimate": 5,
+    "episode_resets": 0,
+    "episode_reset_ms_mean": null,
+    "setup_seconds_for_all_individuals": 0.0377
+  },
+  "breakdown": {
+    "note": "Percentuais vêm de uma passagem com cronômetros nos métodos do motor; o custo dos próprios cronômetros está incluído.",
+    "instrumented_ms_per_agent_tick": 3.034877,
+    "instrumentation_overhead_ratio": 1.071,
+    "stages": [
+      {
+        "etapa": "sensores",
+        "chamadas_por_passo": 3.0,
+        "ms_por_passo": 2.342623,
+        "percentual": 77.19
+      },
+      {
+        "etapa": "fisica",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.279194,
+        "percentual": 9.2
+      },
+      {
+        "etapa": "rede_neural",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.190661,
+        "percentual": 6.28
+      },
+      {
+        "etapa": "objetivos",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.028117,
+        "percentual": 0.93
+      },
+      {
+        "etapa": "cenario",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.027383,
+        "percentual": 0.9
+      },
+      {
+        "etapa": "experiencia",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.018685,
+        "percentual": 0.62
+      },
+      {
+        "etapa": "mundo_eventos",
+        "chamadas_por_passo": 2.0,
+        "ms_por_passo": 0.01429,
+        "percentual": 0.47
+      },
+      {
+        "etapa": "contexto_memoria",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.013811,
+        "percentual": 0.46
+      },
+      {
+        "etapa": "registro_trace_rede",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.010677,
+        "percentual": 0.35
+      },
+      {
+        "etapa": "pontuacao",
+        "chamadas_por_passo": 2.0,
+        "ms_por_passo": 0.010349,
+        "percentual": 0.34
+      },
+      {
+        "etapa": "acao_do_corpo",
+        "chamadas_por_passo": 1.0,
+        "ms_por_passo": 0.008926,
+        "percentual": 0.29
+      },
+      {
+        "etapa": "registro_obs_acao",
+        "chamadas_por_passo": 2.0,
+        "ms_por_passo": 0.00681,
+        "percentual": 0.22
+      },
+      {
+        "etapa": "outros_nao_instrumentados",
+        "chamadas_por_passo": null,
+        "ms_por_passo": 0.083352,
+        "percentual": 2.75
+      }
+    ],
+    "sensor_detail": [
+      {
+        "sensor": "RaySensor",
+        "chamadas_por_passo": 3.0,
+        "ms_por_passo": 2.129658,
+        "percentual_dos_sensores": 90.91
+      },
+      {
+        "sensor": "GoalVectorSensor",
+        "chamadas_por_passo": 3.0,
+        "ms_por_passo": 0.046897,
+        "percentual_dos_sensores": 2.0
+      },
+      {
+        "sensor": "ProximitySensor",
+        "chamadas_por_passo": 3.0,
+        "ms_por_passo": 0.021222,
+        "percentual_dos_sensores": 0.91
+      },
+      {
+        "sensor": "SelfStateSensor",
+        "chamadas_por_passo": 3.0,
+        "ms_por_passo": 0.017201,
+        "percentual_dos_sensores": 0.73
+      },
+      {
+        "sensor": "ContactSensor",
+        "chamadas_por_passo": 3.0,
+        "ms_por_passo": 0.007299,
+        "percentual_dos_sensores": 0.31
+      }
+    ]
+  },
+  "memory": {
+    "rss_before_bytes": 30019584,
+    "rss_after_bytes": 111718400
+  }
+}

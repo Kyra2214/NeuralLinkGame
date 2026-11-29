@@ -7,7 +7,7 @@ from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
-from neural_link_game.engine.application import WorldApplication
+from neural_link_game.rendering.application import WorldApplication
 from neural_link_game.engine.physics import PhysicsSystem, WorldBounds
 from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.persistence.phase_repository import FilePhaseRepository

@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import tempfile
 from typing import Iterable
+from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
 _MANIFEST_KIND = "neural-link-game-binary-manifest"
@@ -109,7 +110,7 @@ class BinaryArtifactVerifier:
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.link(temporary, target)
+            link_or_copy_no_overwrite(temporary, target)
             temporary.unlink(missing_ok=True)
         except Exception:
             if temporary is not None:

@@ -8,17 +8,13 @@ separadamente antes da publicação de cada release.
 from __future__ import annotations
 
 import argparse
-import ctypes.util
 from datetime import datetime, timezone
 import hashlib
 import importlib.metadata
 import json
 import re
 import os
-import platform
 from pathlib import Path
-import sqlite3
-import sys
 import tempfile
 import tomllib
 from uuid import NAMESPACE_URL, uuid5
@@ -96,79 +92,51 @@ def _installed_distribution_packages() -> tuple[list[dict], list[dict]]:
     return packages, relationships
 
 
-def _platform_inventory_packages() -> tuple[list[dict], list[dict], dict]:
-    """Registra o runtime nativo detectável sem inferir licenças desconhecidas."""
-    try:
-        import tkinter
-        tcl_version = str(tkinter.Tcl().eval("info patchlevel"))
-        tk_version = str(getattr(tkinter, "TkVersion", "unknown"))
-    except Exception:
-        tcl_version = None
-        tk_version = None
+def _native_inventory_packages(inventory_paths: list[Path]) -> tuple[list[dict], list[dict]]:
+    """Converte inventários de ``inventory_native_libraries.py`` em pacotes SPDX.
 
-    library_names = (
-        "tcl8.7", "tcl8.6", "tk8.7", "tk8.6", "sqlite3",
-        "z", "bz2", "ssl", "crypto", "ffi", "readline", "ncursesw", "expat",
-    )
-    native_libraries = {}
-    for name in library_names:
-        try:
-            located = ctypes.util.find_library(name)
-        except (OSError, RuntimeError):
-            located = None
-        if located:
-            native_libraries[name] = located
+    A licença permanece NOASSERTION: o inventário lista arquivos, não licencia nada.
+    """
+    packages: list[dict] = []
+    relationships: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    counter = 0
+    for inventory_path in inventory_paths:
+        data = json.loads(Path(inventory_path).read_text(encoding="utf-8"))
+        if data.get("kind") != "native_library_inventory" or data.get("schema_version") != 1:
+            raise ValueError(f"Inventário nativo inválido ou de versão desconhecida: {inventory_path}")
+        system = str(data.get("platform", {}).get("system", "unknown"))
+        machine = str(data.get("platform", {}).get("machine", "unknown"))
+        for item in data.get("libraries", []):
+            name = item.get("name")
+            digest = item.get("sha256")
+            if not name or not digest or (name, digest) in seen:
+                continue
+            seen.add((name, digest))
+            spdx_id = f"SPDXRef-NativeLibrary{counter}"
+            counter += 1
+            package = _package(
+                spdx_id, name, "NOASSERTION", "NOASSERTION", "NOASSERTION",
+                f"Biblioteca nativa observada em {system}/{machine}; licença e versão exigem confirmação "
+                "manual (docs/NATIVE_LIBRARIES.md).",
+            )
+            package["checksums"] = [{"algorithm": "SHA256", "checksumValue": digest}]
+            packages.append(package)
+            relationships.append({
+                "spdxElementId": "SPDXRef-NeuralLinkGame",
+                "relationshipType": "DEPENDS_ON",
+                "relatedSpdxElement": spdx_id,
+            })
+    return packages, relationships
 
-    inventory = {
-        "operating_system": platform.system(),
-        "os_release": platform.release(),
-        "machine": platform.machine(),
-        "python_version": platform.python_version(),
-        "python_implementation": platform.python_implementation(),
-        "python_executable": Path(sys.executable).name,
-        "sqlite_version": sqlite3.sqlite_version,
-        "tcl_version": tcl_version,
-        "tk_version": tk_version,
-        "native_libraries": dict(sorted(native_libraries.items())),
-    }
 
-    packages: list[dict] = [
-        _package(
-            "SPDXRef-OperatingSystem",
-            platform.system() or "Unknown operating system",
-            platform.release() or "unknown",
-            "NOASSERTION",
-            "NOASSERTION",
-            "Sistema operacional detectado no ambiente de release; licença e pacotes nativos devem ser verificados na distribuição específica.",
-        )
-    ]
-    relationships = [{
-        "spdxElementId": "SPDXRef-DOCUMENT",
-        "relationshipType": "DESCRIBES",
-        "relatedSpdxElement": "SPDXRef-OperatingSystem",
-    }]
-
-    known = {"tcl8.7", "tcl8.6", "tk8.7", "tk8.6", "sqlite3"}
-    for index, (name, located) in enumerate(sorted(native_libraries.items())):
-        if name in known:
-            continue
-        package = _package(
-            f"SPDXRef-NativeRuntime{index}",
-            f"Native runtime library ({name})",
-            "version-not-reported",
-            "NOASSERTION",
-            "NOASSERTION",
-            f"ctypes.util.find_library detectou {located!r}; pode ser dependência transitiva do runtime Python. Identidade exata e licença precisam ser confirmadas no sistema de release.",
-        )
-        packages.append(package)
-        relationships.append({
-            "spdxElementId": "SPDXRef-DOCUMENT",
-            "relationshipType": "DESCRIBES",
-            "relatedSpdxElement": package["SPDXID"],
-        })
-    return packages, relationships, inventory
-
-\ndef create_sbom(root: Path, output: Path, *, include_installed: bool = False, include_platform: bool = False) -> dict:
+def create_sbom(
+    root: Path,
+    output: Path,
+    *,
+    include_installed: bool = False,
+    native_inventories: list[Path] | None = None,
+) -> dict:
     root = root.expanduser().resolve()
     pyproject_path = root / "pyproject.toml"
     pyproject_bytes = pyproject_path.read_bytes()
@@ -180,14 +148,6 @@ def _platform_inventory_packages() -> tuple[list[dict], list[dict], dict]:
     namespace_seed = f"{project_name}:{version}:{pyproject_digest}"
     installed_packages: list[dict] = []
     installed_relationships: list[dict] = []
-    platform_packages: list[dict] = []
-    platform_relationships: list[dict] = []
-    platform_inventory: dict | None = None
-    if include_platform:
-        platform_packages, platform_relationships, platform_inventory = _platform_inventory_packages()
-        namespace_seed += ":platform:" + hashlib.sha256(
-            json.dumps(platform_inventory, sort_keys=True).encode("utf-8")
-        ).hexdigest()
     if include_installed:
         installed_packages, installed_relationships = _installed_distribution_packages()
         environment_digest = hashlib.sha256(
@@ -284,31 +244,21 @@ def _platform_inventory_packages() -> tuple[list[dict], list[dict], dict]:
             "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
         })
 
-    if platform_inventory is not None:
-        packages[1]["versionInfo"] = platform_inventory["python_version"]
-        packages[1]["comment"] += (
-            f" Ambiente de release: {platform_inventory['python_implementation']} "
-            f"{platform_inventory['python_version']} ({platform_inventory['machine']})."
-        )
-        packages[2]["versionInfo"] = platform_inventory["tcl_version"] or "not-detected"
-        packages[2]["comment"] += f" Tk version detectada: {platform_inventory['tk_version'] or 'not-detected'}."
-        packages[3]["versionInfo"] = platform_inventory["sqlite_version"]
     packages.extend(installed_packages)
-    packages.extend(platform_packages)
     relationships.extend(installed_relationships)
-    relationships.extend(platform_relationships)
+    if native_inventories:
+        native_packages, native_relationships = _native_inventory_packages(
+            [Path(item) for item in native_inventories]
+        )
+        packages.extend(native_packages)
+        relationships.extend(native_relationships)
 
     sbom = {
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
         "name": f"{project_name}-{version}-" + (
-            "-".join(filter(None, (
-                "release" if include_installed or include_platform else "declared",
-                "build-environment" if include_installed else None,
-                "platform-inventory" if include_platform else None,
-                "dependencies" if not include_installed and not include_platform else None,
-            )))
+            "release-build-environment" if include_installed else "declared-dependencies"
         ),
         "documentNamespace": f"https://spdx.org/spdxdocs/{project_name}-{version}-{namespace_id}",
         "creationInfo": {
@@ -326,16 +276,6 @@ def _platform_inventory_packages() -> tuple[list[dict], list[dict], dict]:
                 if include_installed else
                 "Não inclui dependências transitivas do sistema operacional nem todas as "
                 "distribuições do ambiente efetivamente usado para construir um artefato."
-            )
-            + (
-                " Inclui informações detectáveis do SO, Python, SQLite, Tcl/Tk e bibliotecas "
-                "nativas encontradas pelo sistema; licenças desconhecidas permanecem NOASSERTION."
-                if include_platform else ""
-            )
-            + (
-                " Detalhes detectados: "
-                + json.dumps(platform_inventory, ensure_ascii=False, sort_keys=True)
-                if platform_inventory is not None else ""
             )
         ),
     }
@@ -372,8 +312,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Incluir distribuições instaladas no ambiente Python atual; use em venv isolado de release.",
     )
     parser.add_argument(
-        "--include-platform", action="store_true",
-        help="Incluir inventário detectável do SO e bibliotecas nativas do ambiente de release.",
+        "--native-inventory", type=Path, action="append", default=[],
+        help="Inventário JSON de bibliotecas nativas (scripts/inventory_native_libraries.py); repetível por plataforma.",
     )
     args = parser.parse_args(argv)
     root = args.root.expanduser().resolve()
@@ -381,11 +321,9 @@ def main(argv: list[str] | None = None) -> int:
     sbom = create_sbom(
         root, output,
         include_installed=args.include_installed,
-        include_platform=args.include_platform,
+        native_inventories=args.native_inventory,
     )
-    scope = "declarado" + (
-        " + ambiente instalado" if args.include_installed else ""
-    ) + (" + plataforma" if args.include_platform else "")
+    scope = "incluindo ambiente instalado" if args.include_installed else "declarado"
     print(f"SBOM SPDX 2.3 ({scope}) criado com {len(sbom['packages'])} componentes: {output}")
     return 0
 

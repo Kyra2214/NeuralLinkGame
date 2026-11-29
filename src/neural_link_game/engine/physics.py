@@ -83,16 +83,26 @@ class PhysicsSystem:
         collider_count = len(circles) + len(rectangles)
         self.last_possible_pairs = collider_count * (collider_count - 1) // 2
 
+        adjacency = self._adjacency(candidate_pairs)
+        circle_pos = {entity.entity_id: position for position, entity in enumerate(circles)}
+        rectangle_pos = {entity.entity_id: position for position, entity in enumerate(rectangles)}
+
         for index, first in enumerate(circles):
-            for second in circles[index + 1:]:
-                if self._pair_key(first, second) not in candidate_pairs:
-                    continue
+            neighbors = adjacency.get(first.entity_id, ())
+            # Mesma ordem do laço O(n²) original, visitando só os candidatos do broadphase.
+            for second_id in sorted(
+                (other for other in neighbors if circle_pos.get(other, -1) > index),
+                key=circle_pos.__getitem__,
+            ):
+                second = circles[circle_pos[second_id]]
                 contact = self._resolve_circle_circle(first, second)
                 if contact is not None:
                     contacts.append(contact)
-            for rectangle in rectangles:
-                if rectangle.entity_id == first.entity_id or self._pair_key(first, rectangle) not in candidate_pairs:
-                    continue
+            for rectangle_id in sorted(
+                (other for other in neighbors if other in rectangle_pos and other != first.entity_id),
+                key=rectangle_pos.__getitem__,
+            ):
+                rectangle = rectangles[rectangle_pos[rectangle_id]]
                 circle_body = first.components.try_get(PhysicsBody)
                 rectangle_body = rectangle.components.try_get(PhysicsBody)
                 if circle_body is not None and not circle_body.is_static and rectangle_body is not None and not rectangle_body.is_static:
@@ -108,15 +118,20 @@ class PhysicsSystem:
             first_body = first.components.try_get(PhysicsBody)
             if first_body is None or first_body.is_static:
                 continue
-            for circle_entity in circles:
-                if self._pair_key(first, circle_entity) not in candidate_pairs:
-                    continue
+            neighbors = adjacency.get(first.entity_id, ())
+            for circle_id in sorted(
+                (other for other in neighbors if other in circle_pos),
+                key=circle_pos.__getitem__,
+            ):
+                circle_entity = circles[circle_pos[circle_id]]
                 contact = self._resolve_rectangle_circle(first, circle_entity)
                 if contact is not None:
                     contacts.append(contact)
-            for second in rectangles:
-                if first.entity_id == second.entity_id or self._pair_key(first, second) not in candidate_pairs:
-                    continue
+            for second_id in sorted(
+                (other for other in neighbors if other in rectangle_pos and other != first.entity_id),
+                key=rectangle_pos.__getitem__,
+            ):
+                second = rectangles[rectangle_pos[second_id]]
                 second_body = second.components.try_get(PhysicsBody)
                 if second_body is not None and not second_body.is_static and first.entity_id > second.entity_id:
                     continue
@@ -170,7 +185,17 @@ class PhysicsSystem:
 
     @staticmethod
     def _pair_key(first, second) -> tuple[str, str]:
-        return tuple(sorted((first.entity_id, second.entity_id)))
+        first_id = first.entity_id
+        second_id = second.entity_id
+        return (first_id, second_id) if first_id <= second_id else (second_id, first_id)
+
+    @staticmethod
+    def _adjacency(pairs: set[tuple[str, str]]) -> dict[str, set[str]]:
+        adjacency: dict[str, set[str]] = {}
+        for first_id, second_id in pairs:
+            adjacency.setdefault(first_id, set()).add(second_id)
+            adjacency.setdefault(second_id, set()).add(first_id)
+        return adjacency
 
     def _build_candidate_pairs(self, circles, rectangles) -> set[tuple[str, str]]:
         """Sweep-and-prune por AABB; narrow phase permanece inalterada."""

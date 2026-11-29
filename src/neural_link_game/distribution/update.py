@@ -10,6 +10,7 @@ from typing import Any
 from neural_link_game import __version__
 from neural_link_game.persistence.backup import ProjectBackup
 from neural_link_game.persistence.migrations import DocumentMigrationError, migrate_document
+from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,7 +233,7 @@ class ProjectUpdateManager:
                     handle.write(data)
                     handle.flush()
                     os.fsync(handle.fileno())
-                os.link(temporary, destination)
+                link_or_copy_no_overwrite(temporary, destination)
                 temporary.unlink(missing_ok=True)
                 temporaries.remove(temporary)
                 written.append(destination)

@@ -83,7 +83,7 @@ A configuração central inicial é `ProjectConfig`, composta por `SimulationCon
 
 ## 9. Engine 2D: primeira implementação
 
-O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento FIFO de eventos, snapshots, relógio de passo fixo, runner e execução headless. `EpisodeRecorder` registra metadados de fase/semente/versão, eventos, observações e ações em envelope JSON versionado. O pacote `rendering` contém câmera, grade e janela Tkinter carregada sob demanda. A ligação visual inicial está em `WorldApplication` e `TkWorldRenderer`: desenha grade e marcadores de depuração para entidades habilitadas. Os marcadores não substituem os componentes visuais/geométricos da Fase 3.
+O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento FIFO de eventos, snapshots, relógio de passo fixo, runner e execução headless. `EpisodeRecorder` registra metadados de fase/semente/versão, eventos, observações e ações em envelope JSON versionado. O pacote `rendering` contém câmera, grade e janela Tkinter carregada sob demanda. A ligação visual inicial está em `rendering.application.WorldApplication` (movida de `engine` na Fase 24 para manter o núcleo sem interface) e `TkWorldRenderer`: desenha grade e marcadores de depuração para entidades habilitadas. Os marcadores não substituem os componentes visuais/geométricos da Fase 3.
 
 
 ## 10. Componentes e indivíduo modular

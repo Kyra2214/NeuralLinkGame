@@ -1,0 +1,64 @@
+# Android
+
+Resumo operacional da Fase 24. Decisão: `docs/decisions/ADR-012-android-hybrid.md`.
+
+## Estado
+A suíte Python foi executada no Termux (Python 3.14.10) em 2026-11-28: 160 passaram e 2 foram puladas (o motivo dos 2 skips não foi registrado). O projeto Gradle em `android/` não foi compilado nem executado em aparelho. Termux não é o runtime do app (o Chaquopy fixa o Python 3.13), apenas um ambiente de validação do núcleo. Escritos até agora: reconhecimento de `sys.platform == "android"` nos medidores de memória e na aplicação de `RLIMIT_AS`; verificação estática da fronteira núcleo/interface; fachada de serviço `neural_link_game.service.CoreService`.
+
+## Arquitetura alvo
+- **Núcleo (Python):** `domain`, `engine`, `evolution`, `persistence`, `lab`, `curriculum`, `cooperation`. Não pode importar Tkinter.
+- **Fachada de serviço:** API estável (iniciar/pausar/retomar experimento, ler estado e métricas, snapshots, importar/exportar bundles) com JSON como formato de troca.
+- **Interface (Kotlin/Compose):** biblioteca de fases, editor por toque, visualizador de episódio/população, laboratório.
+- **Hotspots (Kotlin, condicional):** somente após benchmark em aparelho real e com testes de paridade.
+
+## Restrições do Android
+- Processos em segundo plano são suspensos ou encerrados: usar serviço em primeiro plano e retomar do último checkpoint de geração.
+- O sistema pode encerrar o app por pressão de memória, independentemente de `ExecutionBudget`.
+- Armazenamento: diretório privado do app; importação/exportação de bundles pelo seletor de arquivos do sistema.
+- Energia e temperatura: perfis de execução com menos workers e orçamento menor.
+- Distribuição: APK/AAB assinado por ABI (por exemplo arm64-v8a), com SBOM e inventário nativo por ABI.
+
+## Pendências
+Ver Fase 24 em `docs/ROADMAP.md`.
+
+## Fachada de serviço (API v1)
+
+`CoreService(project_root).handle(method, params)` devolve `{"ok": true, "result": ...}` ou `{"ok": false, "error": {"type", "message"}}`; `handle_json(texto)` faz o mesmo com JSON, para pontes que só trocam strings (Chaquopy → Kotlin). Métodos: `api.info`, `phases.list|gallery|get|validate|save`, `bundles.export|verify|import`, `experiments.list|create|run_generation|status|history|resume|finish`.
+
+- `phases.save` valida o documento e recusa sobrescrever sem `overwrite=true`; `phases.get` devolve o mesmo JSON versionado do disco, que é o formato que o editor por toque deverá ler e gravar.
+- Bundles: a interface Android copia o arquivo escolhido no seletor do sistema para `<projeto>/inbox/` e chama `bundles.verify`/`bundles.import` (sem sobrescrita); `bundles.export` grava em `<projeto>/exports/` e a interface o copia para o destino escolhido. `file_name` aceita apenas um nome simples (sem caminhos, sem ponto inicial, sem link simbólico), de modo que a ponte não alcança arquivos fora dessas pastas.
+
+- Uma geração por chamada: o serviço em primeiro plano pode pausar entre gerações e, se o sistema encerrar o app, `experiments.resume` retoma do último checkpoint íntegro (diário de recuperação, depois último checkpoint válido).
+- Cada experimento guarda checkpoints e diário em `runs/<experiment_id>/`; ids são validados (sem `../`).
+- O orçamento (`budget`) aceita somente campos de `ExecutionBudget`.
+- Limitação: não há cancelamento no meio de uma geração; o `ExecutionBudget` limita passos e tempo.
+
+## Fronteira núcleo/interface
+
+`python scripts/check_core_boundaries.py` verifica por AST que o núcleo não importa Tkinter nem `rendering`/`editor`, e que a interface só importa Tkinter dentro de funções. Não há exceções declaradas: `WorldApplication` vive em `rendering/application.py`, o benchmark do renderer em `rendering/benchmarks.py` e o painel Tk em `lab/tk_dashboard.py` (importado explicitamente, nunca por `neural_link_game.lab`).
+
+## Projeto Gradle (`android/`)
+
+Estrutura: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` (catálogo de versões), `gradle/wrapper/gradle-wrapper.properties` e o módulo `app/` (Kotlin + Compose, `applicationId com.neurallinkgame.app`).
+
+**Chaquopy (avaliação).** Fontes consultadas em 2026-11-28: a licença declarada nos POMs do Maven Central é MIT; a versão 17.0.0 está publicada no Maven Central (30/11/2025) e suporta Python 3.10 a 3.14, APIs 24 ou superior e dispositivos com páginas de 16 KB (wheels antigos podem falhar; recomenda-se Python 3.13+). A página de versões da documentação já lista a 17.2 (Python 3.10 a 3.15, AGP 7.3 a 9.5), mas a presença da 17.2 no Maven Central **não foi confirmada**; por isso o projeto fixa a 17.0.0. Não foram verificadas as condições de uso da documentação além do campo de licença dos POMs, nem os componentes redistribuídos pelo runtime (a verificação de licenças permanece como item aberto do roadmap).
+
+**Decisões do projeto.**
+- Python embarcado 3.13 (`nlgPythonVersion`); o Python do computador de build precisa ter a mesma versão maior.menor (exigência do Chaquopy 17).
+- ABIs padrão `arm64-v8a` e `x86_64` (`nlgAbis`); 32-bit fora por padrão.
+- O núcleo não tem dependências de terceiros (`dependencies = []`), então não há bloco `pip`.
+- A tarefa `syncNlgPython` copia `src/` para `app/build/nlg-python` **sem** `editor/`, `rendering/` e o painel Tk, e é ligada a `preBuild`.
+- Ponte: `CoreBridge.kt` chama `neural_link_game.service.android_entry.handle_json(projeto, json)`; o projeto fica em `filesDir/nlg-project`. A `MainActivity` é só uma tela de integração (`api.info`), não a interface do laboratório.
+
+**Limitações.** Nada disso foi compilado: este ambiente não tem Android SDK, Gradle nem acesso à rede Gradle. As versões do catálogo (AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.9) são fixadas por conhecimento prévio e precisam ser confirmadas no primeiro build. `gradle-wrapper.jar` e os scripts `gradlew` não foram gerados; execute `gradle wrapper --gradle-version 8.9` em `android/` com Gradle instalado. Assinatura de release, serviço em primeiro plano e medições em aparelho continuam pendentes.
+
+## Notas de portabilidade (Termux, Python 3.14.10)
+
+Encontradas na primeira execução da suíte no Termux:
+
+- `os.link` não existe: a publicação sem sobrescrita usa `persistence/atomic_publish.py` (ver `docs/DATA_INTEGRITY_BACKUP.md`).
+- `sys.platform` é `android` (e não `linux`): o inventário de bibliotecas nativas lê `/proc/self/maps` também nesse caso.
+- `/tmp` não permite escrita para o usuário do Termux: gravar relatórios e benchmarks em `~` (ou `$TMPDIR`).
+- O plugin `anyio` do ambiente emite aviso de depreciação do pytest 9.2 (`CallSpec2`) e quebra com `-W error`; usar `-p no:anyio` se necessário. Não é do projeto.
+- `tkinter` não foi verificado no aparelho; o benchmark do renderer (`rendering.benchmarks`) depende dele e não foi executado.
+- Execução: `PYTHONPATH=src python -m pytest -q` (o `pyproject.toml` não configura `pythonpath`).
