@@ -233,6 +233,7 @@ class _RayTarget:
     geometry: object
     secondary: object
     category: int
+    constant: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,7 +256,7 @@ class RaySensor:
             raise ValueError("RaySensor requer ray_count e max_distance positivos.")
         observer = world.get_entity(observer_id)
         origin = observer.transform.position
-        targets = self._prepare_targets(world, observer_id)
+        targets = self._prepare_targets(world, observer_id, origin)
         hits: list[RayHit] = []
         for index in range(self.ray_count):
             if self.ray_count == 1:
@@ -291,6 +292,7 @@ class RaySensor:
         self,
         world: WorldPort,
         observer_id: EntityId,
+        origin: Vector2,
     ) -> tuple[_RayTarget, ...]:
         """Resolve componentes e geometria estática uma vez para todos os raios."""
         targets: list[_RayTarget] = []
@@ -301,22 +303,24 @@ class RaySensor:
             rectangle = entity.components.try_get(RectangleCollider)
             zone = entity.components.try_get(CircularZone)
             if circle is not None:
+                center = circle.world_center(entity.transform)
+                radius = circle.world_radius(entity.transform)
+                offset = origin - center
                 targets.append(_RayTarget(
-                    "circle",
-                    circle.world_center(entity.transform),
-                    circle.world_radius(entity.transform),
+                    "circle", offset, radius,
                     _entity_category_code(entity.entity_type),
+                    offset.x * offset.x + offset.y * offset.y - radius * radius,
                 ))
             elif zone is not None:
                 radius = zone.radius * max(
                     abs(entity.transform.scale.x),
                     abs(entity.transform.scale.y),
                 )
+                offset = origin - entity.transform.position
                 targets.append(_RayTarget(
-                    "circle",
-                    entity.transform.position,
-                    radius,
+                    "circle", offset, radius,
                     _entity_category_code(entity.entity_type),
+                    offset.x * offset.x + offset.y * offset.y - radius * radius,
                 ))
             elif rectangle is not None:
                 targets.append(_RayTarget(
@@ -336,7 +340,7 @@ class RaySensor:
     ) -> tuple[float, int]:
         """Compatibilidade para chamadas isoladas; trace prepara alvos uma só vez."""
         return self._cast_targets(
-            self._prepare_targets(world, observer_id), origin, direction
+            self._prepare_targets(world, observer_id, origin), origin, direction
         )
 
     def _cast_targets(
@@ -349,8 +353,8 @@ class RaySensor:
         category = 0
         for target in targets:
             if target.kind == "circle":
-                distance = self._ray_circle(
-                    origin, direction, target.geometry, target.secondary
+                distance = self._ray_circle_prepared(
+                    direction, target.geometry, target.secondary, target.constant
                 )
             else:
                 distance = self._ray_rectangle(
@@ -360,6 +364,25 @@ class RaySensor:
                 nearest = distance
                 category = target.category
         return nearest, category
+
+    def _ray_circle_prepared(
+        self,
+        direction: Vector2,
+        offset: Vector2,
+        radius: float,
+        constant: float,
+    ) -> float | None:
+        """Interseção com offset e termo constante pré-calculados por trace."""
+        b = offset.x * direction.x + offset.y * direction.y
+        discriminant = b * b - constant
+        if discriminant < 0:
+            return None
+        root = sqrt(discriminant)
+        first = -b - root
+        second = -b + root
+        if first >= 0:
+            return first
+        return second if second >= 0 else None
 
     def _ray_circle(
         self,
