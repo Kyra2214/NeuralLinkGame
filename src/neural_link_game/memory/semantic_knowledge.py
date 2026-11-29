@@ -84,6 +84,7 @@ class SemanticKnowledgeMemory:
         target = self._first(payload, "target_kind", "target_type", "object_kind", "target_id")
         outcome = self._first(payload, "result", "outcome", "status")
         effect = self._first(payload, "effect", "consequence", "property", "lesson")
+        result_text = None if outcome is None else str(outcome).lower()
         context = {
             key: payload[key] for key in (
                 "target_id", "target_material", "material", "target_kind",
