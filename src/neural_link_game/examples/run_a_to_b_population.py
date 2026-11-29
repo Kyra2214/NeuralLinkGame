@@ -29,7 +29,6 @@ from neural_link_game.examples.reference_maps import create_single_goal_400_phas
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.semantic_memory import SemanticMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
-from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
@@ -66,7 +65,6 @@ def _make_life(
     serial: int,
     seed: int,
     collective_memory: CollectiveMemory,
-    episode_memory: EpisodeMemoryRepository,
     world_knowledge: WorldKnowledgeMemory,
     semantic_memory: SemanticMemory,
     learning_memory: LearningMemoryRepository,
@@ -166,25 +164,13 @@ def _make_life(
     episode.discovery_classifier = collective_memory.classify_and_record
     # Experiências são preservadas, mas não reproduzidas como comandos: cada cérebro decide.
     episode.memory_decision_policy = None
-    episode.episode_memory_repository = episode_memory
-    episode.shared_episodic_memory = False
     episode.world_knowledge_memory = world_knowledge
     episode.collective_communication_enabled = True
-    # A memória episódica fica privada por indivíduo; o observatório consulta todas as vidas.
+    # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
     episode.recorder.set_metadata("experiment", "EXP-001-a-to-b-five-active")
     episode.recorder.set_metadata("life_serial", serial)
-    episode.recorder.set_metadata("memory_scope", "private_individual_with_observer_archive")
-    episode.completion_handler = (
-        lambda current=episode, generation_number=generation: episode_memory.save_episode(
-            episode_id=current.episode_id,
-            individual_id=current.agent_id,
-            generation=generation_number,
-            phase_id=current.phase.phase_id,
-            phase_revision=current.phase.revision,
-            result=current.result(),
-        )
-    )
+    episode.recorder.set_metadata("memory_scope", "consolidated_learning_only")
     return episode
 
 
@@ -220,7 +206,6 @@ def main() -> int:
 
     args.memory_dir.mkdir(parents=True, exist_ok=True)
     collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
-    episode_memory = EpisodeMemoryRepository(args.memory_dir / "episodes.sqlite3")
     world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
@@ -244,7 +229,6 @@ def main() -> int:
             serial=next_serial,
             seed=args.seed,
             collective_memory=collective_memory,
-            episode_memory=episode_memory,
             world_knowledge=world_knowledge,
             semantic_memory=semantic_memory,
             learning_memory=learning_memory,
@@ -459,7 +443,6 @@ def main() -> int:
                         serial=next_serial,
                         seed=args.seed,
                         collective_memory=collective_memory,
-                        episode_memory=episode_memory,
                         world_knowledge=world_knowledge,
                         semantic_memory=semantic_memory,
                         learning_memory=learning_memory,
@@ -542,13 +525,6 @@ def main() -> int:
                     last_report_positions[item.agent_id] = current_position
                     last_report_passages[item.agent_id] = set(passed)
                     last_report_discoveries[item.agent_id] = set(discovered)
-                with log_path.open("a", encoding="utf-8") as stream:
-                    for individual in individuals:
-                        stream.write(json.dumps({
-                            "population_round": population_steps,
-                            **{key: individual[key] for key in ("individual_id", "lineage_parent_id", "generation", "birth_reason", "inheritance", "parent_score", "mutation_strength", "topology_mutation", "mutated_parameters", "hidden_layers", "curiosity_score", "novel_states", "novel_transitions", "position", "score", "life_steps", "status", "discovered_cells_total", "discovered_cells_since_report", "passed_cells_total", "passed_cells_since_report", "distance_moved_since_report", "last_green_tick", "exploration_pressure")},
-                            "collective_messages_received": next(item.collective_communication_stats["messages_received"] for item in active if item.agent_id == individual["individual_id"]),
-                        }, ensure_ascii=False) + "\n")
                 curiosity_archive.flush()
                 print(f"\n{'=' * 150}")
                 print(
@@ -620,14 +596,6 @@ def main() -> int:
     else:
         winning_result = None
 
-    # Exportação integral reservada ao observador: inclui replay, eventos,
-    # observações e ações de todas as vidas. Agentes consultam apenas seu próprio ID.
-    observer_archive_path = args.memory_dir / "observer-episodes.json"
-    observer_archive_path.write_text(
-        episode_memory.export_json(),
-        encoding="utf-8",
-    )
-
     summary = {
         "experiment": "EXP-001-a-to-b-five-active",
         "seed": args.seed,
@@ -639,18 +607,14 @@ def main() -> int:
         "winner": winning_result,
         "stop_reason": stop_reason,
         "logs": str(log_path),
-        "observer_archive": str(observer_archive_path),
         "memory": {
             "collective_database": str(collective_memory.database_path),
-            "episodic_database": str(episode_memory.database_path),
-            "observer_archive": str(observer_archive_path),
             "world_knowledge_database": str(world_knowledge.database_path),
             "behavior_archive": str(behavior_archive.path),
             "behavior_archive_entries": len(behavior_archive),
             "curiosity": curiosity_archive.stats(),
             "semantic": semantic_memory.stats(),
             "learned_skills": learning_memory.stats(),
-            "persisted_episodes": len(episode_memory.search(phase_id=phase.phase_id, limit=10000)),
             "communication_active_lives": {
                 "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
