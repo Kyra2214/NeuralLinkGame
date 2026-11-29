@@ -233,3 +233,68 @@ def test_schema_v1_database_migrates_without_losing_observations(tmp_path):
     assert cell["attributes"]["color"]["value"] == "green"
     assert cell["history"][0]["individual_id"] == "I-old"
     assert cell["history"][0]["experience_delta"] is None
+
+
+def test_live_individuals_and_heirs_use_the_same_collective_conversation(tmp_path):
+    from neural_link_game.engine.episode import EpisodeRunner
+    from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    phase = create_single_goal_400_phase()
+    sender = EpisodeRunner(phase, individual_id="I1")
+    sender.world_knowledge_memory = memory
+    message_id = sender.publish_collective_message(
+        "cell-experience",
+        {
+            "cell": {"x": 198, "y": 0},
+            "result": 2,
+            "discovery": "Encontrou uma passagem útil.",
+            "direction": "east",
+        },
+    )
+
+    living_peer = EpisodeRunner(phase, individual_id="I2")
+    living_peer.world_knowledge_memory = memory
+    live_messages = living_peer.read_collective_messages()
+    assert len(live_messages) == 1
+    assert live_messages[0]["message_id"] == message_id
+    assert live_messages[0]["sender_id"] == "I1"
+    assert live_messages[0]["payload"]["result"] == 2
+
+    heir = EpisodeRunner(phase, individual_id="I3")
+    heir.world_knowledge_memory = memory
+    inherited_messages = heir.read_collective_messages()
+    assert inherited_messages == live_messages
+    assert heir.score_tracker.score == 0
+
+
+def test_collective_messages_support_broadcast_and_private_recipient(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    common = {
+        "map_id": "map", "sender_id": "I1", "generation": 0,
+        "episode_id": "e1", "tick": 10, "message_type": "warning",
+    }
+    memory.publish_message(**common, payload={"cell": 100}, recipient_id="I2")
+    memory.publish_message(**common, payload={"cell": 200})
+
+    assert [m["payload"]["cell"] for m in memory.read_messages(
+        map_id="map", reader_id="I2"
+    )] == [100, 200]
+    assert [m["payload"]["cell"] for m in memory.read_messages(
+        map_id="map", reader_id="I3"
+    )] == [200]
+
+
+def test_collective_message_cursor_reads_only_new_messages(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    common = {
+        "map_id": "map", "sender_id": "I1", "generation": 0,
+        "episode_id": "e1", "tick": 10, "message_type": "report",
+    }
+    first = memory.publish_message(**common, payload={"n": 1})
+    memory.publish_message(**common, payload={"n": 2})
+
+    messages = memory.read_messages(
+        map_id="map", reader_id="I2", after_message_id=first
+    )
+    assert [message["payload"]["n"] for message in messages] == [2]
