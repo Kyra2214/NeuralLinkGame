@@ -87,6 +87,22 @@ class WorldKnowledgeMemory:
                     );
                 CREATE INDEX IF NOT EXISTS idx_cell_observations_author
                     ON cell_observations(individual_id, generation, episode_id);
+                CREATE TABLE IF NOT EXISTS collective_messages (
+                    message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    map_id TEXT NOT NULL,
+                    sender_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    tick INTEGER NOT NULL,
+                    message_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    recipient_id TEXT,
+                    created_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_collective_messages_timeline
+                    ON collective_messages(map_id, message_id);
+                CREATE INDEX IF NOT EXISTS idx_collective_messages_recipient
+                    ON collective_messages(map_id, recipient_id, message_id);
                 """
             )
             row = connection.execute(
@@ -265,6 +281,98 @@ class WorldKnowledgeMemory:
                     }
             result["experiences"] = list(experience_groups.values())
         return result
+
+    def publish_message(
+        self,
+        *,
+        map_id: str,
+        sender_id: str,
+        generation: int,
+        episode_id: str,
+        tick: int,
+        message_type: str,
+        payload: dict[str, Any],
+        recipient_id: str | None = None,
+    ) -> int:
+        """Publica uma mensagem no mesmo histórico coletivo consultado por vivos e herdeiros.
+
+        recipient_id=None significa mensagem para toda a população. Mensagens são
+        append-only: a comunicação ao vivo e a herança histórica usam a mesma fonte.
+        """
+        for name, value in (
+            ("map_id", map_id), ("sender_id", sender_id),
+            ("episode_id", episode_id), ("message_type", message_type),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} deve ser texto não vazio.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick deve ser inteiro não negativo.")
+        if recipient_id is not None and (
+            not isinstance(recipient_id, str) or not recipient_id.strip()
+        ):
+            raise ValueError("recipient_id deve ser texto não vazio ou None.")
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("payload deve conter a informação da mensagem.")
+        encoded = _encode(payload)
+        with self._connection() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO collective_messages(
+                    map_id, sender_id, generation, episode_id, tick,
+                    message_type, payload_json, recipient_id, created_at
+                ) VALUES(?,?,?,?,?,?,?,?,?)
+                """,
+                (
+                    map_id, sender_id, generation, episode_id, tick,
+                    message_type, encoded, recipient_id, time.time(),
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def read_messages(
+        self,
+        *,
+        map_id: str,
+        reader_id: str,
+        after_message_id: int = 0,
+        limit: int = 100,
+    ) -> tuple[dict[str, Any], ...]:
+        """Lê mensagens dirigidas ao indivíduo e mensagens transmitidas à população.
+
+        A mesma consulta serve para comunicação entre vidas ativas e para herdeiros.
+        """
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        if not isinstance(reader_id, str) or not reader_id.strip():
+            raise ValueError("reader_id deve ser texto não vazio.")
+        if isinstance(after_message_id, bool) or not isinstance(after_message_id, int) or after_message_id < 0:
+            raise ValueError("after_message_id deve ser inteiro não negativo.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit deve ser inteiro positivo.")
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM collective_messages
+                WHERE map_id=? AND message_id>?
+                  AND (recipient_id IS NULL OR recipient_id=?)
+                ORDER BY message_id ASC LIMIT ?
+                """,
+                (map_id, after_message_id, reader_id, limit),
+            ).fetchall()
+        return tuple({
+            "message_id": row["message_id"],
+            "map_id": row["map_id"],
+            "sender_id": row["sender_id"],
+            "generation": row["generation"],
+            "episode_id": row["episode_id"],
+            "tick": row["tick"],
+            "message_type": row["message_type"],
+            "payload": json.loads(row["payload_json"]),
+            "recipient_id": row["recipient_id"],
+            "created_at": row["created_at"],
+        } for row in rows)
 
     def get_known_cells(
         self, *, map_id: str, layer_id: str = "default"
