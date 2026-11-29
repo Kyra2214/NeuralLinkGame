@@ -442,3 +442,32 @@ O comando exato e os arquivos de teste executados não foram incluídos na mensa
 ### Conclusão
 
 Foram reportados 25 testes aprovados, sem falhas, em 2,24 segundos. Esta é uma validação local informada pelo usuário. O aviso é de compatibilidade/depreciação de dependência e deve ser tratado na dependência ou plugin responsável, não confundido com falha da implementação do NeuralLinkGame.
+
+
+## 2026-11-29 - Teste local da penalidade por terceira entrada em célula
+
+**Executor:** execução local reportada pelo usuário no Termux; não é CI.  
+**Data/hora do resultado recebido:** 2026-11-29 04:03:32Z.
+
+### Resultado reportado antes da correção
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 8 |
+| Falhas | 1 |
+| Avisos | 1 |
+| Duração | 1,76 s |
+
+A falha ocorreu em `test_third_entry_into_same_cell_costs_fifteen_points`: o teste tentou atribuir diretamente a `episode.agent.transform.position`. Como `Transform2D` é um dataclass congelado, Python lançou `FrozenInstanceError`. O erro estava na preparação do teste, não demonstra falha na regra de pontuação.
+
+O aviso reportado é a depreciação do alias `_pytest.python.CallSpec2`, que deve ser substituído por `CallSpec` pela dependência/plugin responsável.
+
+### Correção aplicada
+
+O teste foi reescrito para alternar entre duas células usando ações reais de movimento do indivíduo. A célula de coordenada (1, 200) é visitada três vezes; a terceira entrada deve gerar exatamente um evento `cell.repeated` com delta -15. Nenhuma alteração na imutabilidade de `Transform2D` ou no motor de movimento foi necessária.
+
+**Commit da correção:** `0360ad1f36a8d01b13705b36a13c9b3448502974`.
+
+### Estado da validação
+
+A correção foi enviada para `main`, mas ainda aguarda nova execução local do teste pelo usuário. Não registrar a suíte como aprovada até receber o novo resultado.
