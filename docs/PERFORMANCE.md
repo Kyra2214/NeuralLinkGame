@@ -1,0 +1,59 @@
+# Desempenho e perfil de sensores
+
+## Objetivo
+
+Melhorar o custo por passo de simulação sem alterar a semântica da simulação. Otimizações não podem reduzir silenciosamente quantidade de raios, alcance, campo de visão, precisão geométrica, frequência de observação ou determinismo.
+
+## Baseline reportado em 2026-11-28
+
+Ambiente: Termux / Android, Python 3.14.10, aarch64. Execução reportada pelo usuário com:
+
+```bash
+python -m neural_link_game.lab.episode_benchmarks --individuals 20 --steps 300 --output ~/bench_episode.json
+```
+
+Resultados reportados:
+
+- Fase: `simple`
+- Rede: 26→16→12→2, 662 parâmetros
+- Custo mediano: 2,708 ms por passo de indivíduo
+- Vazão: 369,23 passos de indivíduo/s
+- Estimativa: 6 indivíduos por quadro a 60 fps
+- RaySensor: 2,1624 ms por passo, 90,42% do custo medido dentro dos sensores, 3 chamadas por passo
+- Sensores: 2,3916 ms por passo, 76,53% do custo instrumentado por passo
+- Física: 0,2872 ms por passo, 9,19%
+- Rede neural: 0,1940 ms por passo, 6,21%
+
+Os valores acima são uma medição histórica fornecida pelo usuário, não uma medição reproduzida neste commit.
+
+## Plano de investigação
+
+1. Reproduzir o benchmark nas quatro fases de referência: `simple`, `alternative`, `exploration` e `compound`.
+2. Registrar versão do Python, plataforma, carga, mediana, vazão e decomposição por sensor.
+3. Inspecionar o custo de `RaySensor.trace` e `RaySensor._cast`, incluindo a varredura de entidades e as transformações de retângulos.
+4. Criar testes de equivalência geométrica antes de qualquer refatoração.
+5. Otimizar preparação/reutilização de dados geométricos por observação, mantendo exatamente os mesmos alvos, categorias e distâncias.
+6. Comparar antes/depois nas mesmas condições. Rejeitar mudanças que alterem resultados geométricos, determinismo ou contratos.
+
+## Protocolo de benchmark no Termux
+
+Após sincronizar a branch principal, executar os comandos da seção de validação abaixo. Os JSONs são artefatos locais de comparação e podem ser anexados ao relatório de teste.
+
+## Critérios de aceitação
+
+- Suíte completa sem regressões.
+- Testes de sensores cobrindo círculos, zonas, retângulos, rotação/escala, origem dentro do colisor, empate e ausência de colisão.
+- Saídas de leitura e rastreamento preservadas para cenários determinísticos equivalentes.
+- Ganho medido em mais de uma fase, sem reduzir precisão ou carga de trabalho.
+- Relatório registra ambiente, comandos, resultados e commit testado.
+
+## Validação de referência
+
+```bash
+export PYTHONPATH=src
+python -m pytest -q
+python -m neural_link_game.lab.episode_benchmarks --phase simple --individuals 20 --steps 300 --output ~/bench_simple.json
+python -m neural_link_game.lab.episode_benchmarks --phase alternative --individuals 20 --steps 300 --output ~/bench_alternative.json
+python -m neural_link_game.lab.episode_benchmarks --phase exploration --individuals 20 --steps 300 --output ~/bench_exploration.json
+python -m neural_link_game.lab.episode_benchmarks --phase compound --individuals 20 --steps 300 --output ~/bench_compound.json
+```
