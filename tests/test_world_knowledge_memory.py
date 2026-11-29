@@ -93,3 +93,26 @@ def test_invalid_empty_attributes_are_rejected(tmp_path):
             map_id="map", cell_x=0, cell_y=0, attributes={},
             individual_id="I1", generation=0, episode_id="e1", tick=0,
         )
+
+
+def test_episode_runner_exposes_shared_cell_knowledge_to_a_heritor(tmp_path):
+    from neural_link_game.engine.episode import EpisodeRunner
+    from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    phase = create_single_goal_400_phase()
+    predecessor = EpisodeRunner(phase, individual_id="I1")
+    predecessor.world_knowledge_memory = memory
+    predecessor.record_world_observation(
+        cell_x=200,
+        cell_y=0,
+        attributes={"color": "green", "terrain": "grass"},
+    )
+
+    heir = EpisodeRunner(phase, individual_id="I2")
+    heir.world_knowledge_memory = memory
+    inherited = heir.query_world_cell_knowledge(cell_x=200, cell_y=0)
+
+    assert inherited is not None
+    assert inherited["attributes"]["color"]["value"] == "green"
+    assert inherited["attributes"]["color"]["individual_id"] == "I1"
