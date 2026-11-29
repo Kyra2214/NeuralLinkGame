@@ -106,3 +106,59 @@ def test_interpreter_ignores_nonsemantic_message_types(tmp_path):
     message["message_type"] = "movement-command"
     assert memory.interpret(message) is None
     assert memory.stats()["evidence"] == 0
+
+def test_episode_ingestion_interprets_message_before_next_brain_decision(tmp_path):
+    from neural_link_game.engine.episode import EpisodeRunner
+    from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+    from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+    shared_chat = WorldKnowledgeMemory(tmp_path / "chat.sqlite3")
+    semantic = SemanticKnowledgeMemory(tmp_path / "semantic.sqlite3")
+    sender = EpisodeRunner(create_single_goal_400_phase(), individual_id="sender")
+    sender.world_knowledge_memory = shared_chat
+    sender.send_collective_chat(
+        "interaction-result",
+        {"tool": "key", "target_id": "door-83", "target_material": "wood",
+         "result": "success", "effect": "door-opened"},
+    )
+
+    receiver = EpisodeRunner(create_single_goal_400_phase(), individual_id="receiver")
+    receiver.world_knowledge_memory = shared_chat
+    receiver.semantic_knowledge_memory = semantic
+    receiver.collective_communication_enabled = True
+    receiver._ingest_collective_messages()
+
+    assert receiver._interpreted_collective_knowledge[0]["subject"] == "key"
+    assert semantic.hypothesize_tool_material(tool="key", material="wood")["supported"]
+
+
+def test_collective_semantic_sensor_exposes_interpreted_evidence_to_brain(tmp_path):
+    from neural_link_game.domain.sensors import CollectiveSemanticSensor
+
+    memory = SemanticKnowledgeMemory(tmp_path / "semantic.sqlite3")
+    memory.interpret(_message(
+        1, "predecessor",
+        {"tool": "axe", "target_material": "wood", "effect": "destroyed"},
+    ))
+    sensor = CollectiveSemanticSensor(memory)
+
+    values = sensor.read(None, "newborn")
+
+    assert sensor.descriptor.output_size == 4
+    assert values == (0.05, 1.0, 0.0, 1.0)
+
+
+def test_collective_semantic_sensor_snapshot_keeps_four_inputs():
+    from neural_link_game.domain.individual_snapshot import _sensor_from_dict, _sensor_to_dict
+    from neural_link_game.domain.sensors import CollectiveSemanticSensor
+
+    class EmptyMemory:
+        def features(self):
+            return (0.0, 0.0, 0.0, 0.0)
+
+    original = CollectiveSemanticSensor(EmptyMemory())
+    serialized = _sensor_to_dict(original)
+    restored = _sensor_from_dict(serialized)
+
+    assert serialized["feature_count"] == 4
+    assert restored.descriptor.output_size == 4
