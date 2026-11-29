@@ -268,3 +268,8 @@ Nenhuma chegada a B foi informada até a rodada 5.100. Os dados são observacion
 I1 observa a célula (200, 0) e registra `color=green`. I1 morre. I2 nasce e consulta a mesma coordenada: recebe `green`, com I1 identificado como fonte. Se I2 encontrar `blue`, a visão atual passa a mostrar `blue`, mas o histórico mantém tanto o registro verde de I1 quanto o azul de I2.
 
 **Limitação explícita:** a fase A-B atual não contém células coloridas ou terreno variável. A infraestrutura de memória e consulta foi conectada e possui testes automatizados adicionados, mas ainda não foi executada localmente pelo usuário. A captura automática de observações depende do sensor/adaptador de cada ambiente; a conversão desse conhecimento simbólico em entradas utilizáveis pela rede neural é a próxima etapa. Não afirmar que os indivíduos já mudaram o comportamento por causa dessa memória.
+
+
+### Histórico de experiências por célula
+
+A memória espacial agora pode associar a cada observação um resultado de experiência (por exemplo, +2 por descoberta ou -2 por não descoberta), direção de entrada e nota contextual. O resultado fica ligado à vida que o produziu e é consultável pelos herdeiros, mas não é aplicado automaticamente à pontuação deles. O histórico mantém resultados positivos e negativos para que cada indivíduo avalie autonomamente se deve seguir, evitar ou reexaminar uma rota.
