@@ -109,3 +109,8 @@ Desktop (Python, Tkinter) e Android (núcleo Python com interface Kotlin; Fase 2
 ---
 
 Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md) e o [arquivo de retomada](RESUME_SESSION.md) para o estado detalhado.
+
+
+## Experimentos controlados
+
+- [EXP-001: Um indivíduo, uma regra, A até B](docs/experiments/EXP-001-single-agent-a-to-b.md)
