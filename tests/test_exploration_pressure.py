@@ -21,11 +21,12 @@ def test_each_100_step_cycle_records_last_green_distance_not_turn_end():
 
 def test_pressure_interval_is_half_the_mean_of_cycle_green_distances():
     tracker = ExplorationPressureTracker()
-    for tick, distance in ((89, 100), (189, 120), (289, 130)):
-        tracker.record_green(
-            tick=tick, cell=(int(distance), 200), distance_from_origin=distance
-        )
-        _run_to(tracker, tick - 99, tick + 11)
+    tracker.record_green(tick=89, cell=(100, 200), distance_from_origin=100)
+    _run_to(tracker, 1, 100)
+    tracker.record_green(tick=189, cell=(120, 200), distance_from_origin=120)
+    _run_to(tracker, 101, 200)
+    tracker.record_green(tick=289, cell=(130, 200), distance_from_origin=130)
+    _run_to(tracker, 201, 300)
     assert tracker.samples == [100.0, 120.0, 130.0]
     assert tracker.threshold == 58
 
