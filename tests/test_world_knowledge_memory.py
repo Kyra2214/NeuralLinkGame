@@ -1,0 +1,95 @@
+import pytest
+
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+
+def _record(memory, *, individual="I1", generation=0, tick=200, color="green"):
+    return memory.record_cell_observation(
+        map_id="fire-red:map-1",
+        cell_x=200,
+        cell_y=0,
+        attributes={"color": color, "terrain": "grass"},
+        individual_id=individual,
+        generation=generation,
+        episode_id=f"episode-{individual}",
+        tick=tick,
+        confidence=0.9,
+    )
+
+
+def test_heir_can_read_cell_observed_by_dead_predecessor(tmp_path):
+    database = tmp_path / "world.sqlite3"
+    first_life = WorldKnowledgeMemory(database)
+    _record(first_life, individual="I1")
+
+    heir_memory = WorldKnowledgeMemory(database)
+    cell = heir_memory.get_cell_knowledge(
+        map_id="fire-red:map-1", cell_x=200, cell_y=0
+    )
+
+    assert cell is not None
+    assert cell["attributes"]["color"]["value"] == "green"
+    assert cell["attributes"]["color"]["individual_id"] == "I1"
+    assert cell["attributes"]["color"]["generation"] == 0
+
+
+def test_new_observation_updates_current_view_without_erasing_history(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    _record(memory, individual="I1", color="green")
+    _record(memory, individual="I2", generation=1, tick=15, color="blue")
+
+    cell = memory.get_cell_knowledge(
+        map_id="fire-red:map-1", cell_x=200, cell_y=0
+    )
+
+    assert cell["attributes"]["color"]["value"] == "blue"
+    assert cell["attributes"]["color"]["individual_id"] == "I2"
+    color_history = [item for item in cell["history"] if item["attribute"] == "color"]
+    assert [item["value"] for item in color_history] == ["green", "blue"]
+    assert color_history[0]["individual_id"] == "I1"
+
+
+def test_world_knowledge_is_partitioned_by_map_and_layer(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    _record(memory)
+    assert memory.get_cell_knowledge(
+        map_id="another-map", cell_x=200, cell_y=0
+    ) is None
+    assert memory.get_cell_knowledge(
+        map_id="fire-red:map-1", layer_id="underground",
+        cell_x=200, cell_y=0,
+    ) is None
+
+
+def test_get_known_cells_lists_shared_environment_knowledge(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    _record(memory)
+    memory.record_cell_observation(
+        map_id="fire-red:map-1", cell_x=201, cell_y=0,
+        attributes={"color": "brown"}, individual_id="I2",
+        generation=1, episode_id="episode-I2", tick=12,
+    )
+    cells = memory.get_known_cells(map_id="fire-red:map-1")
+    assert [(cell["cell"]["x"], cell["cell"]["y"]) for cell in cells] == [
+        (200, 0), (201, 0)
+    ]
+
+
+@pytest.mark.parametrize("confidence", [-0.1, 1.1, float("nan")])
+def test_invalid_confidence_is_rejected(tmp_path, confidence):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    with pytest.raises(ValueError):
+        memory.record_cell_observation(
+            map_id="map", cell_x=0, cell_y=0, attributes={"color": "green"},
+            individual_id="I1", generation=0, episode_id="e1", tick=0,
+            confidence=confidence,
+        )
+
+
+def test_invalid_empty_attributes_are_rejected(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    with pytest.raises(ValueError):
+        memory.record_cell_observation(
+            map_id="map", cell_x=0, cell_y=0, attributes={},
+            individual_id="I1", generation=0, episode_id="e1", tick=0,
+        )
