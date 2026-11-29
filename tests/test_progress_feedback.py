@@ -81,7 +81,7 @@ def test_new_life_can_query_episode_saved_by_another_individual(tmp_path):
 
 
 
-def test_entering_new_spatial_cell_does_not_award_points_by_itself():
+def test_first_global_spatial_discovery_awards_two_points():
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="cell-explorer")
     episode.discovery_classifier = lambda *args, **kwargs: True
 
