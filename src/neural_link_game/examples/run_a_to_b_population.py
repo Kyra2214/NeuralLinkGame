@@ -194,7 +194,7 @@ def main() -> int:
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
-    print("Arquivo comportamental: preserva cérebros úteis por região explorada, sem fornecer mapas aos agentes.")
+    print("Arquivo comportamental: preserva cérebros úteis por padrão de exploração, sem fornecer mapas aos agentes.")
     print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
     print("Inatividade: 10 passos sem movimento e sem comando = -50.")
     print("Relatórios tabulares e logs individuais são salvos a cada 100 rodadas.")
@@ -314,7 +314,7 @@ def main() -> int:
                     parent_generation = int(parent_record.get("generation", 0)) if parent_id else 0
                     parent_score = alpha.score_tracker.score if alpha is not None else None
 
-                    # O arquivo preserva estratégias de regiões comportamentais distintas.
+                    # O arquivo preserva padrões de deslocamento distintos, sem criar ou exibir mapas.
                     # Uma fração dos nascimentos consulta esse arquivo, sem impor rota.
                     use_archive_parent = (
                         episode.reason == "score_floor"
