@@ -203,6 +203,10 @@ def _make_life(
     # Experiências são preservadas, mas não reproduzidas como comandos: cada cérebro decide.
     episode.memory_decision_policy = None
     episode.world_knowledge_memory = world_knowledge
+    episode.spatial_map_id = f"{phase.phase_id}:revision:{phase.revision}"
+    spawn_cell = (floor(episode.spawn_position.x), floor(episode.spawn_position.y))
+    # O ponto de nascimento é conhecido pelo próprio indivíduo, mas não concede recompensa de descoberta.
+    episode._record_spatial_visit(spawn_cell, spawn_cell)
     if population_memory is not None:
         episode._collective_message_cursor = world_knowledge.latest_message_id(
             map_id=f"{phase.phase_id}:revision:{phase.revision}"
@@ -368,7 +372,9 @@ def main() -> int:
     print("Inatividade: 10 passos sem movimento e sem comando = -50.")
     print("Relatórios tabulares e logs individuais são salvos a cada 100 rodadas.")
     print("Destino oculto: sensores não recebem direção, distância ou coordenadas de B.")
-    print("Memória coletiva: evidências de resultados são compartilhadas; ações e coordenadas não são transmitidas.")
+    print("Mapa: reconstruído somente a partir de células realmente alcançadas; herdeiros recebem o mapa da linhagem.")
+    print("Chat espacial: descobertas recebidas ficam pendentes; cada indivíduo pode incorporar ou ignorar.")
+    print("Observatório: mapa global completo; indivíduos consultam somente herança, descobertas próprias e chat aceito.")
 
     try:
         while winner is None:
