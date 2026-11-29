@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from neural_link_game.memory.population_memory import PopulationMemoryManager
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
 class PopulationMemoryTests(unittest.TestCase):
@@ -100,8 +101,13 @@ class PopulationMemoryTests(unittest.TestCase):
             manager.acquire("agent-a")
             manager.acquire("agent-b")
 
-            manager.chat.publish(
-                cycle_id=100,
+            chat = WorldKnowledgeMemory(
+                manager.heritage_path,
+                chat_database_path=manager.chat_path,
+            )
+            map_id = "test-map"
+            chat.publish_message(
+                map_id=map_id,
                 sender_id="agent-a",
                 generation=0,
                 episode_id="episode-a",
@@ -110,10 +116,16 @@ class PopulationMemoryTests(unittest.TestCase):
                 payload={"area": 84, "classification": "green"},
             )
 
-            self.assertEqual(len(manager.chat.read_cycle(cycle_id=100, reader_id="agent-b")), 1)
-            self.assertEqual(manager.chat.clear_cycle(100), 1)
-            self.assertEqual(manager.chat.read_cycle(cycle_id=100, reader_id="agent-a"), ())
-            self.assertEqual(manager.chat.read_cycle(cycle_id=100, reader_id="agent-b"), ())
+            self.assertEqual(
+                len(chat.read_messages(map_id=map_id, reader_id="agent-b")), 1
+            )
+            self.assertEqual(chat.clear_messages(map_id=map_id), 1)
+            self.assertEqual(
+                chat.read_messages(map_id=map_id, reader_id="agent-a"), ()
+            )
+            self.assertEqual(
+                chat.read_messages(map_id=map_id, reader_id="agent-b"), ()
+            )
 
             manager.consolidate_and_release(
                 individual_id="agent-a", generation=0, episode_id="episode-a"
