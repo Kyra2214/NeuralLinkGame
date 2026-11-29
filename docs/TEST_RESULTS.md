@@ -256,3 +256,48 @@ O usuário gerou os relatórios em `~/bench_simple_new.json`, `~/bench_alternati
 ### Conclusão
 
 Os testes direcionados e a suíte completa passaram sem falhas no Termux. Os benchmarks mostram redução do custo por passo nas quatro fases em comparação com a linha de base registrada em 2026-11-29. A medição é local e não representa execução de CI.
+
+
+## 2026-11-29 - Validação da segunda otimização do RaySensor
+
+**Implementação medida:** `5fbffc774c509e49870798d355fd9032267b9136` (pré-cálculo de invariantes da interseção circular).  
+**Teste comparativo:** `ecf84c3847e9a4fb52e4f59f3931639102510699`.  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10, pytest 9.2.0.  
+**Executor:** execução local reportada pelo usuário; não é CI.
+
+### Testes direcionados
+
+| Arquivo | Resultado | Duração |
+|---|---:|---:|
+| `tests/test_ray_sensor_geometry.py` | 11 passed, 0 failed | 0,19 s |
+| `tests/test_sensor_debug.py` | 7 passed, 0 failed | 0,21 s |
+
+A suíte geométrica inclui comparação da rotina de interseção circular preparada com a rotina direta em cinco situações: acerto, tangência, ausência de colisão, origem dentro do círculo e círculo atrás do raio. O relatório também informou 5 subtests aprovados nessa execução direcionada.
+
+### Suíte completa
+
+Comando reportado:
+
+```bash
+python -m pytest -q
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 182 |
+| Testes ignorados | 2 |
+| Falhas | 0 |
+| Subtests aprovados | 9 |
+| Avisos | 2 |
+| Duração | 9,67 s |
+
+Avisos:
+1. O plugin AnyIO importa `CallSpec2`, alias depreciado no pytest 9 e previsto para remoção no pytest 10.
+2. O teste `tests/test_project_integrity.py::ProjectIntegrityTests::test_backup_detects_tampered_archive_payload` cria intencionalmente uma entrada ZIP duplicada (`knowledge/facts.json`) para testar a detecção de adulteração.
+
+Os avisos não causaram falhas.
+
+### Conclusão funcional
+
+Os testes direcionados e a suíte completa passaram sem falhas no Termux. A equivalência da rotina preparada foi verificada pelos casos adicionados. Isso valida os contratos cobertos pelos testes, mas não prova por si só equivalência para todos os cenários geométricos possíveis.
+
