@@ -301,3 +301,55 @@ Os avisos não causaram falhas.
 
 Os testes direcionados e a suíte completa passaram sem falhas no Termux. A equivalência da rotina preparada foi verificada pelos casos adicionados. Isso valida os contratos cobertos pelos testes, mas não prova por si só equivalência para todos os cenários geométricos possíveis.
 
+
+
+## 2026-11-29 - Primeiro teste do experimento de um indivíduo A até B
+
+**Repositório/branch:** `Kyra2214/NeuralLinkGame`, `main`  
+**Ambiente:** Termux, Android aarch64, Python 3.14.10, pytest 9.2.0  
+**Executor:** execução local reportada pelo usuário; não é CI.  
+**Seed:** 7.
+
+### Teste direcionado
+
+Comando:
+
+```bash
+python -m pytest tests/test_single_goal_experiment.py -v
+```
+
+Resultado: **2 passed, 0 failed**, em 0,38 s.
+
+Aviso: plugin AnyIO importa o alias `CallSpec2`, depreciado e previsto para remoção no pytest 10. O aviso não causou falha.
+
+### Execução do cenário
+
+Comando:
+
+```bash
+python -m neural_link_game.examples.run_single_goal \
+  --seed 7 \
+  --max-steps 10000 \
+  --output artifacts/single-goal-a-to-b.json
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Status | timeout |
+| Motivo | step_limit |
+| Passos executados | 10.000 |
+| Posição inicial | (0,000; 200,000) |
+| Posição final | (399,500; 0,111) |
+| Ponto B | (300,000; 200,000) |
+| Distância restante | 223,284 |
+| Pontuação final | 0 |
+
+### Interpretação
+
+O indivíduo se deslocou pelo mapa e terminou próximo ao canto superior direito. Não alcançou B. A execução não reportou falha técnica: terminou pelo limite de 10.000 passos.
+
+O cérebro foi inicializado com pesos aleatórios e não houve treinamento/evolução dos pesos neste executor. Portanto, este resultado é uma linha de base de comportamento aleatório, não evidência de aprendizagem. O deslocamento observado confirma que o indivíduo não permaneceu parado, mas a distância restante mostra que essa exploração não o levou ao objetivo.
+
+### Conclusão
+
+Os dois testes específicos do cenário passaram. A primeira execução foi concluída até o limite configurado, com timeout e sem atingir o objetivo. A análise seguinte deve examinar a trajetória e os dados sensoriais antes de introduzir aprendizagem ou alterar a regra. Não foi reportada execução da suíte completa nem de CI nesta rodada.
