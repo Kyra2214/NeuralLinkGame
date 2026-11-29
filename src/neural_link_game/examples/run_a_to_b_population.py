@@ -36,20 +36,27 @@ def _make_life(
     collective_memory: CollectiveMemory,
     episode_memory: EpisodeMemoryRepository,
     world_knowledge: WorldKnowledgeMemory,
+    inherited_brain: NeuralNetwork | None = None,
+    alpha_parent_id: str | None = None,
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     sensor_size = episode.agent.get_component(SensorSuite).input_size
-    brain = NeuralNetwork(
-        NeuralNetworkConfig(
-            input_size=sensor_size,
-            hidden_layers=(16, 12),
-            output_size=episode.agent.action_size,
-        ),
-        seed=seed + serial,
-    )
+    if inherited_brain is not None:
+        brain = inherited_brain.clone()
+    else:
+        brain = NeuralNetwork(
+            NeuralNetworkConfig(
+                input_size=sensor_size,
+                hidden_layers=(16, 12),
+                output_size=episode.agent.action_size,
+            ),
+            seed=seed + serial,
+        )
     episode.attach_brain(brain, brain_id=brain_id, generation=serial)
+    episode.recorder.set_metadata("alpha_parent_id", alpha_parent_id)
+    episode.recorder.set_metadata("lineage_inheritance", "exact_brain_clone" if alpha_parent_id else "new_random_lineage")
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
 
     # Todos os indivíduos consultam os mesmos bancos persistentes.
@@ -149,7 +156,8 @@ def main() -> int:
     print("EXPERIMENTO A-B | 5 INDIVÍDUOS ATIVOS")
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
-    print("Repetição: terceira entrada do mesmo indivíduo na mesma célula = -30; alerta compartilhado com todas as gerações.")
+    print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
+    print("Seleção: morte por -30 gera herdeiro com cópia exata do cérebro do Alfa sobrevivente (maior score; desempate por menos passos).")
     print("A distância até B nunca altera a pontuação.")
     print("Vida: 1.000 passos ou pontuação -30. Renascimento automático em A.")
     print("Memória episódica compartilhada entre todas as vidas.")
@@ -208,6 +216,22 @@ def main() -> int:
                     })
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
+                    alpha = None
+                    if episode.reason == "score_floor":
+                        candidates = [
+                            candidate for candidate in active
+                            if candidate is not episode
+                            and candidate.status == "running"
+                            and isinstance(candidate.agent.brain, NeuralNetwork)
+                        ]
+                        if candidates:
+                            alpha = max(
+                                candidates,
+                                key=lambda candidate: (
+                                    candidate.score_tracker.score,
+                                    -candidate.world.tick,
+                                ),
+                            )
                     replacement = _make_life(
                         phase=phase,
                         config=config,
@@ -216,6 +240,8 @@ def main() -> int:
                         collective_memory=collective_memory,
                         episode_memory=episode_memory,
                         world_knowledge=world_knowledge,
+                        inherited_brain=alpha.agent.brain if alpha is not None else None,
+                        alpha_parent_id=alpha.agent_id if alpha is not None else None,
                     )
                     next_serial += 1
                     active[index] = replacement
