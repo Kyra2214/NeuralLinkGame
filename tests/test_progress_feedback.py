@@ -117,3 +117,28 @@ def test_new_life_can_query_episode_saved_by_another_individual(tmp_path):
     assert len(inherited) == 1
     assert inherited[0]["individual_id"] == "previous-life"
     assert inherited[0]["outcome"] == "failure"
+
+
+
+def test_population_experiment_disables_non_progress_score_events(tmp_path):
+    from neural_link_game.core.config import SimulationConfig
+    from neural_link_game.examples.run_a_to_b_population import _make_life
+    from neural_link_game.memory.collective_memory import CollectiveMemory
+
+    phase = create_single_goal_400_phase()
+    collective = CollectiveMemory(tmp_path / "collective.sqlite3")
+    episodes = EpisodeMemoryRepository(tmp_path / "episodes.sqlite3")
+    life = _make_life(
+        phase=phase,
+        config=SimulationConfig(seed=3, max_steps_per_episode=1_000),
+        serial=0,
+        seed=3,
+        collective_memory=collective,
+        episode_memory=episodes,
+    )
+
+    policy = life.score_tracker.policy
+    assert policy.new_discovery == 0
+    assert policy.known_discovery == 0
+    assert policy.wrong_path == 0
+    assert policy.death == 0
