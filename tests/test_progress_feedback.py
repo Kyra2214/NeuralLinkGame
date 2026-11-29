@@ -6,6 +6,7 @@ from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+from neural_link_game.evolution.exploration import ExplorationPressureTracker
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.decision import EpisodicReplayPolicy
@@ -101,6 +102,8 @@ def test_positive_score_does_not_extend_the_individual_life_past_1000_steps():
         individual_id="long-lived-high-score",
     )
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+    # Isola o limite de vida da pressão de exploração, testada separadamente.
+    episode.exploration_pressure = ExplorationPressureTracker(initial_grace_steps=1_000)
     # Pontuação positiva não compra passos extras nem reinicia o ciclo de vida.
     episode.score_tracker.score = 978
 
@@ -120,39 +123,7 @@ def test_positive_score_does_not_extend_the_individual_life_past_1000_steps():
     assert episode.reason == "step_limit"
 
 
-def test_live_collective_communication_changes_peer_action_from_shared_experience(tmp_path):
-    phase = create_single_goal_400_phase()
-    memory = __import__(
-        "neural_link_game.memory.world_knowledge",
-        fromlist=["WorldKnowledgeMemory"],
-    ).WorldKnowledgeMemory(tmp_path / "shared.sqlite3")
-
-    sender = EpisodeRunner(phase, individual_id="sender")
-    sender.world_knowledge_memory = memory
-    sender.collective_communication_enabled = True
-    sender.publish_collective_message(
-        "action-experience",
-        {
-            "cell": {"x": 0, "y": 200},
-            "action": [1.0, 0.0],
-            "reward": 2.0,
-            "next_cell": {"x": 1, "y": 200},
-            "score": 2,
-            "step": 1,
-        },
-    )
-
-    receiver = EpisodeRunner(phase, individual_id="receiver")
-    receiver.world_knowledge_memory = memory
-    receiver.collective_communication_enabled = True
-    receiver._ingest_collective_messages()
-
-    selected = receiver._select_communicated_action((0.0, 1.0))
-    assert selected == (1.0, 0.0)
-    assert receiver.collective_communication_stats["messages_received"] == 1
-
-
-def test_live_collective_communication_does_not_recommend_negative_experience(tmp_path):
+def test_live_collective_communication_shares_positive_evidence_without_actions(tmp_path):
     from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
     phase = create_single_goal_400_phase()
@@ -161,14 +132,13 @@ def test_live_collective_communication_does_not_recommend_negative_experience(tm
     sender.world_knowledge_memory = memory
     sender.collective_communication_enabled = True
     sender.publish_collective_message(
-        "action-experience",
+        "transition-evidence",
         {
-            "cell": {"x": 0, "y": 200},
-            "action": [0.0, 1.0],
-            "reward": -15.0,
-            "next_cell": {"x": 0, "y": 201},
-            "score": -15,
-            "step": 1,
+            "context_signature": "sensory-context-1",
+            "reward": 2.0,
+            "consequences": ["discovery.new"],
+            "outcome": "positive",
+            "evidence_scope": "observed_transition_without_action_or_coordinates",
         },
     )
 
@@ -177,9 +147,46 @@ def test_live_collective_communication_does_not_recommend_negative_experience(tm
     receiver.collective_communication_enabled = True
     receiver._ingest_collective_messages()
 
-    assert receiver._select_communicated_action((1.0, 0.0)) is None
-    assert receiver.score_tracker.score == 0
+    evidence = receiver._collective_context_evidence["sensory-context-1"]
+    assert evidence["reward_sum"] == 2.0
+    assert evidence["count"] == 1
+    assert evidence["consequences"] == {"discovery.new": 1}
+    assert receiver.collective_communication_stats["messages_received"] == 1
+    assert receiver.collective_communication_stats["actions_reused"] == 0
+    assert "action" not in evidence
 
+
+def test_live_collective_communication_keeps_negative_evidence_without_recommending_it(tmp_path):
+    from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+    phase = create_single_goal_400_phase()
+    memory = WorldKnowledgeMemory(tmp_path / "shared.sqlite3")
+    sender = EpisodeRunner(phase, individual_id="sender")
+    sender.world_knowledge_memory = memory
+    sender.collective_communication_enabled = True
+    sender.publish_collective_message(
+        "transition-evidence",
+        {
+            "context_signature": "sensory-context-2",
+            "reward": -15.0,
+            "consequences": ["collision.resolved"],
+            "outcome": "negative",
+            "evidence_scope": "observed_transition_without_action_or_coordinates",
+        },
+    )
+
+    receiver = EpisodeRunner(phase, individual_id="receiver")
+    receiver.world_knowledge_memory = memory
+    receiver.collective_communication_enabled = True
+    receiver._ingest_collective_messages()
+
+    evidence = receiver._collective_context_evidence["sensory-context-2"]
+    assert evidence["reward_sum"] == -15.0
+    assert evidence["count"] == 1
+    assert evidence["consequences"] == {"collision.resolved": 1}
+    assert receiver.collective_communication_stats["messages_received"] == 1
+    assert receiver.collective_communication_stats["actions_reused"] == 0
+    assert "action" not in evidence
 
 
 def test_known_spatial_cell_does_not_award_or_deduct_points():
