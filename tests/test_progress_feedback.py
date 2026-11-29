@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from neural_link_game.core.config import SimulationConfig
-from neural_link_game.core.coordinates import Vector2
+from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.domain.physics_body import PhysicsBody
@@ -254,7 +254,10 @@ def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
         individual_id="idle-agent",
     )
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
-    # Zera a velocidade inicial para testar dez passos realmente sem movimento.
+    # O ponto A fica na borda x=0; a física corrige o círculo para dentro
+    # do mapa no primeiro tick. Posiciona o agente em área livre para isolar
+    # exatamente dez passos sem movimento, sem contar essa correção de borda.
+    episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
     body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)
