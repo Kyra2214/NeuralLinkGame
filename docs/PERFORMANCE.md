@@ -260,3 +260,18 @@ A repetição ficou aproximadamente 11,6% abaixo do baseline e 10,7% abaixo da p
 A regressão anteriormente observada em `alternative` **não foi reproduzida**. A mediana de 1,403 ms e a faixa estreita das três rodadas indicam que a medição anterior de 2,003 ms foi provavelmente afetada por variabilidade do ambiente de execução. Isso não prova que toda a diferença seja ruído, mas impede classificar a segunda otimização como regressão confirmada nessa fase.
 
 O resultado repetido é favorável: custo total e custo do RaySensor ficaram abaixo do baseline e da primeira otimização. Manter a implementação por enquanto e comparar com as demais fases sob a mesma revisão e carga. Não alterar geometria, quantidade de raios, alcance, FOV ou determinismo.
+
+
+## Decisão de prioridade - 2026-11-29
+
+Após a repetição do benchmark `alternative` (1,403 ms/passo, mediana de três rodadas), a regressão medida anteriormente não foi reproduzida. A segunda otimização do RaySensor permanece mantida. **Novas micro-otimizações do RaySensor ficam pausadas temporariamente**: o desempenho atual é suficiente para avançar na arquitetura e não há gargalo comprovado que justifique sacrificar tempo de desenvolvimento funcional.
+
+A prioridade passa a ser aumentar a quantidade de experiência executada por segundo de tempo real:
+
+- controle explícito da velocidade de execução por quantidade de ticks lógicos;
+- passo temporal fixo preservado, sem aumentar o delta para "acelerar";
+- renderização desacoplada da frequência de simulação;
+- execução headless sem inicializar UI ou recursos gráficos;
+- medição de throughput, população simultânea, memória e impacto da renderização.
+
+O relógio fixo, o runner, o headless e a separação de pacotes já aparecem na implementação/documentação; não serão considerados concluídos apenas por existirem. O próximo trabalho é auditar sua integração e validar os contratos. Otimizações de sensores, física ou rede serão retomadas quando benchmarks de carga completa apontarem um limite concreto. Decisão detalhada: [ADR-013](decisions/ADR-013-simulation-speed-and-headless-execution.md).
