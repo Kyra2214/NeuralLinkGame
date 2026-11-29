@@ -299,9 +299,5 @@ def create_single_goal_400_phase() -> PhaseDocument:
             "experiment": "single-individual-a-to-b",
             "agent_body": {"type": "circle", "max_speed": 60.0},
             "rule": "Saia do ponto A e chegue ao ponto B.",
-            "initial_position": {"x": 0.0, "y": 200.0},
-            "goal_position": {"x": 300.0, "y": 200.0},
-            "distance_units": 300.0,
-            "nominal_units_per_tick_at_full_action": 1.0,
         },
     )
