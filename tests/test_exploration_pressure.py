@@ -8,13 +8,15 @@ def _run_to(tracker, start, end):
 
 def test_each_100_step_cycle_records_last_green_distance_not_turn_end():
     tracker = ExplorationPressureTracker()
+    _run_to(tracker, 1, 88)
     tracker.record_green(tick=89, cell=(89, 200), distance_from_origin=89)
-    _run_to(tracker, 1, 100)
+    _run_to(tracker, 89, 100)
     assert tracker.samples == [89]
 
+    _run_to(tracker, 101, 119)
     tracker.record_green(tick=120, cell=(120, 200), distance_from_origin=120)
     tracker.record_green(tick=130, cell=(130, 200), distance_from_origin=130)
-    _run_to(tracker, 101, 200)
+    _run_to(tracker, 130, 200)
     assert tracker.samples == [89, 130]
     assert tracker.threshold == 55
 
