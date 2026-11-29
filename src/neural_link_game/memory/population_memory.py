@@ -90,6 +90,14 @@ class IndividualMemory:
                     original_source_id TEXT NOT NULL,
                     inherited_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS inherited_snapshots (
+                    record_id TEXT PRIMARY KEY,
+                    knowledge_key TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    original_source_id TEXT NOT NULL,
+                    inherited_at REAL NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS local_knowledge (
                     knowledge_key TEXT PRIMARY KEY,
                     kind TEXT NOT NULL,
@@ -143,6 +151,43 @@ class IndividualMemory:
                 "SELECT record_id FROM inherited_refs ORDER BY record_id"
             ).fetchall()
         return tuple(str(row[0]) for row in rows)
+
+    def add_inherited_snapshot(
+        self, *, record_id: str, knowledge_key: str, kind: str,
+        payload: dict[str, Any], original_source_id: str,
+    ) -> None:
+        """Persiste fatos locais do pai ou agregados que diferem da herança canônica."""
+        with _transaction(self.database_path) as db:
+            db.execute(
+                """INSERT INTO inherited_snapshots(
+                    record_id, knowledge_key, kind, payload_json,
+                    original_source_id, inherited_at
+                ) VALUES(?,?,?,?,?,?)
+                ON CONFLICT(record_id) DO UPDATE SET
+                    knowledge_key=excluded.knowledge_key,
+                    kind=excluded.kind,
+                    payload_json=excluded.payload_json,
+                    original_source_id=excluded.original_source_id,
+                    inherited_at=excluded.inherited_at""",
+                (
+                    record_id, knowledge_key, kind, _json(payload),
+                    original_source_id, time.time(),
+                ),
+            )
+
+    def inherited_snapshot_records(self) -> tuple[dict[str, Any], ...]:
+        with sqlite3.connect(self.database_path) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                "SELECT * FROM inherited_snapshots ORDER BY knowledge_key"
+            ).fetchall()
+        return tuple({
+            "record_id": row["record_id"],
+            "knowledge_key": row["knowledge_key"],
+            "kind": row["kind"],
+            "payload": json.loads(row["payload_json"]),
+            "original_source_id": row["original_source_id"],
+        } for row in rows)
 
     def record_knowledge(
         self,
@@ -346,7 +391,7 @@ class IndividualMemory:
         """Limpa dados da vida em todos os módulos; mantém schema e identidade do slot."""
         with _transaction(self.database_path) as db:
             for table in (
-                "local_evidence", "local_knowledge", "inherited_refs",
+                "local_evidence", "local_knowledge", "inherited_refs", "inherited_snapshots",
                 "semantic_evidence", "semantic_contexts", "learned_skills",
                 "interpreted_semantic_evidence",
             ):
@@ -574,7 +619,8 @@ class PopulationMemoryManager:
                 counts = db.execute(
                     "SELECT (SELECT COUNT(*) FROM local_knowledge) + "
                     "(SELECT COUNT(*) FROM local_evidence) + "
-                    "(SELECT COUNT(*) FROM inherited_refs)"
+                    "(SELECT COUNT(*) FROM inherited_refs) + "
+                    "(SELECT COUNT(*) FROM inherited_snapshots)"
                 ).fetchone()[0]
             if int(counts) == 0:
                 reusable.append(str(slot_id))
@@ -740,6 +786,13 @@ class PopulationMemoryManager:
                 )
                 child_memory.add_inherited_reference(
                     record_id, original_source_id=source_id
+                )
+                child_memory.add_inherited_snapshot(
+                    record_id=record_id,
+                    knowledge_key=key,
+                    kind=item["kind"],
+                    payload=payload,
+                    original_source_id=source_id,
                 )
 
         return tuple(inherited_by_key[key] for key in sorted(inherited_by_key))
