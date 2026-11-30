@@ -219,7 +219,7 @@ private fun PhaseDetail(preview: PhasePreview, issues: List<PhaseIssue>, onClose
                             RoundedCornerShape(8.dp),
                         )
                         .clickable(onClickLabel = "Destacar no mapa") { selectedId = if (isSelected) null else entity.id }
-                        .semantics(mergeDescendants = true) { selected = isSelected }
+                        .semantics(mergeDescendants = true) { this.selected = isSelected }
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
