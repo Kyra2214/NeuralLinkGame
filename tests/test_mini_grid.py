@@ -1,6 +1,7 @@
 from math import isclose
 
 from neural_link_game.core.config import SimulationConfig
+from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
@@ -27,6 +28,7 @@ def test_mini_cell_center_converts_back_to_world_units():
 
 def test_episode_moves_one_mini_cell_per_tick():
     runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig())
+    runner.agent.transform = Transform2D(position=Vector2(10.0, 200.0))
     start = runner.agent.transform.position
     runner.step((1.0, 0.0))
     end = runner.agent.transform.position

@@ -105,7 +105,7 @@ class IndividualSpatialMap:
     def features(self, x: float, y: float) -> tuple[float, ...]:
         """20 valores em [0, 1]: posição (2), extensão em 8 direções, densidade em 8 setores,
         visitas à célula atual e tamanho do mapa."""
-        cell = (floor(x), floor(y))
+        cell = (floor(x + 1e-9), floor(y + 1e-9))
         values: list[float] = [
             min(max(x / self.world_width, 0.0), 1.0),
             min(max(y / self.world_height, 0.0), 1.0),

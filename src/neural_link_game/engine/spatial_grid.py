@@ -10,8 +10,8 @@ MINI_GRID_SUBDIVISIONS = 10
 def world_to_cell(x: float, y: float) -> tuple[int, int]:
     """Converte posição física do mundo para coordenadas inteiras da mini-grade."""
     return (
-        floor(float(x) * MINI_GRID_SUBDIVISIONS),
-        floor(float(y) * MINI_GRID_SUBDIVISIONS),
+        floor(float(x) * MINI_GRID_SUBDIVISIONS + 1e-9),
+        floor(float(y) * MINI_GRID_SUBDIVISIONS + 1e-9),
     )
 
 
