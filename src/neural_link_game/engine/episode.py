@@ -1,7 +1,7 @@
 """Execução headless de episódios de referência."""
 
 from dataclasses import dataclass
-from math import floor, hypot
+from math import hypot
 from typing import TYPE_CHECKING
 import hashlib
 import json
@@ -9,9 +9,13 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from neural_link_game.core.config import SimulationConfig
-from neural_link_game.core.coordinates import Vector2
+from neural_link_game.core.coordinates import Transform2D, Vector2
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.experience import ExperienceBuffer, ExperienceStep
 from neural_link_game.domain.individual_snapshot import IndividualSnapshot
+from neural_link_game.domain.movement import DirectionalMovement
+from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.scoring import ScoreTracker
 from neural_link_game.domain.objectives import (
     ObjectiveDefinition,
@@ -20,6 +24,11 @@ from neural_link_game.domain.objectives import (
 )
 from neural_link_game.contracts import BrainPort
 from neural_link_game.engine.controllers import Controller
+from neural_link_game.engine.spatial_grid import (
+    MINI_GRID_SUBDIVISIONS,
+    cell_center_world,
+    world_to_cell,
+)
 from neural_link_game.engine.individual_map import (
     MAP_FEATURE_COUNT,
     ORIGIN_CHAT,
@@ -98,11 +107,13 @@ class EpisodeRunner:
         self.world = self.loaded.world
         self.agent_id = self.loaded.agent_entity_id
         self.agent = self.world.get_entity(self.agent_id)
-        self.spawn_position = self.agent.transform.position
         self.brain_id: str | None = None
         self.generation = 0
         if not isinstance(self.agent, ModularIndividual):
             raise TypeError("O indivíduo carregado não implementa ModularIndividual.")
+        self._normalize_spawn_inside_world()
+        self.spawn_position = self.agent.transform.position
+        self._configure_mini_grid_movement()
 
         objective_graph = phase.objectives
         if not objective_graph.objectives:
@@ -215,7 +226,8 @@ class EpisodeRunner:
         self.spatial_chat_enriched_enabled = False
         self._viewed_offer_id: int | None = None
         self._individual_map = IndividualSpatialMap(
-            self.phase.world_width, self.phase.world_height
+            self.phase.world_width * MINI_GRID_SUBDIVISIONS,
+            self.phase.world_height * MINI_GRID_SUBDIVISIONS,
         )
         self._individual_map_seeded = False
         # Planejamento contextual (D8/D9): saída neural plan_mode, janela de 10 passos e penalidade por repetição.
@@ -224,12 +236,61 @@ class EpisodeRunner:
         self._planner: IndividualPlanner | None = None
         self.individual_memory: Any | None = None
         self.inherited_knowledge: tuple[Any, ...] = ()
-        self.spatial_map_id = f"{self.phase.phase_id}:revision:{self.phase.revision}"
+        self.spatial_map_id = (
+            f"{self.phase.phase_id}:revision:{self.phase.revision}"
+            f":grid:{MINI_GRID_SUBDIVISIONS}"
+        )
         self.semantic_knowledge_memory: Any | None = None
         self._interpreted_collective_knowledge: list[dict[str, Any]] = []
         self.collective_communication_stats = {
             "messages_sent": 0, "messages_received": 0, "actions_reused": 0
         }
+
+    def _normalize_spawn_inside_world(self) -> None:
+        """Evita que a correção de borda no primeiro tick conte como caminhada."""
+        transform = self.agent.transform
+        shift_x = 0.0
+        shift_y = 0.0
+        circle = self.agent.components.try_get(CircleCollider)
+        rectangle = self.agent.components.try_get(RectangleCollider)
+        if circle is not None:
+            center = circle.world_center(transform)
+            radius = circle.world_radius(transform)
+            if center.x - radius < 0.0:
+                shift_x = radius - center.x
+            elif center.x + radius > self.phase.world_width:
+                shift_x = self.phase.world_width - radius - center.x
+            if center.y - radius < 0.0:
+                shift_y = radius - center.y
+            elif center.y + radius > self.phase.world_height:
+                shift_y = self.phase.world_height - radius - center.y
+        elif rectangle is not None:
+            corners = rectangle.world_corners(transform)
+            min_x, max_x = min(p.x for p in corners), max(p.x for p in corners)
+            min_y, max_y = min(p.y for p in corners), max(p.y for p in corners)
+            if min_x < 0.0:
+                shift_x = -min_x
+            elif max_x > self.phase.world_width:
+                shift_x = self.phase.world_width - max_x
+            if min_y < 0.0:
+                shift_y = -min_y
+            elif max_y > self.phase.world_height:
+                shift_y = self.phase.world_height - max_y
+        if shift_x or shift_y:
+            self.agent.transform = Transform2D(
+                position=transform.position + Vector2(shift_x, shift_y),
+                rotation_radians=transform.rotation_radians,
+                scale=transform.scale,
+            )
+
+    def _configure_mini_grid_movement(self) -> None:
+        """Faz um tick percorrer uma unidade da grade fina, sem alterar a física do mundo."""
+        directional = self.agent.components.try_get(DirectionalMovement)
+        if directional is not None:
+            directional.max_speed /= MINI_GRID_SUBDIVISIONS
+        differential = self.agent.components.try_get(DifferentialDriveMovement)
+        if differential is not None:
+            differential.max_wheel_speed /= MINI_GRID_SUBDIVISIONS
 
     def observe(self) -> tuple[float, ...]:
         """Observação do tick, com no máximo uma leitura do chat e reaproveitada por ``step``."""
@@ -343,7 +404,10 @@ class EpisodeRunner:
     def _individual_map_features(self) -> tuple[float, ...]:
         self._ensure_individual_map_seeded()
         position = self.agent.transform.position
-        return self._individual_map.features(position.x, position.y)
+        return self._individual_map.features(
+            position.x * MINI_GRID_SUBDIVISIONS,
+            position.y * MINI_GRID_SUBDIVISIONS,
+        )
 
     def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
         if codec.member_id != self.agent_id:
@@ -415,9 +479,9 @@ class EpisodeRunner:
         )
         self.world.finish_step()
         self.score_tracker.consume(self.world.recent_events, self.world)
-        previous_cell = (floor(previous_position.x), floor(previous_position.y))
+        previous_cell = world_to_cell(previous_position.x, previous_position.y)
         current_position = self.agent.transform.position
-        current_cell = (floor(current_position.x), floor(current_position.y))
+        current_cell = world_to_cell(current_position.x, current_position.y)
         # Novidade para o indivíduo é medida antes de registrar a visita no mapa individual.
         planning_novel_cell = (
             self.contextual_planning_enabled
@@ -786,7 +850,7 @@ class EpisodeRunner:
 
     def _agent_cell(self) -> tuple[int, int]:
         position = self.agent.transform.position
-        return (floor(position.x), floor(position.y))
+        return world_to_cell(position.x, position.y)
 
     def _declare_plan(self, mode: str, action: tuple[float, ...]) -> None:
         """Declara (ou mantém) o plano da próxima ação, usando só o mapa individual."""
@@ -1021,7 +1085,7 @@ class EpisodeRunner:
         """Compartilha observação e resultado da experiência sem impor ação aos herdeiros."""
         if self.world_knowledge_memory is None:
             raise RuntimeError("A memória coletiva do mundo não está conectada.")
-        map_id = f"{self.phase.phase_id}:revision:{self.phase.revision}"
+        map_id = self.spatial_map_id
         observation_id = self.world_knowledge_memory.record_cell_observation(
             map_id=map_id,
             layer_id=layer_id,
@@ -1174,7 +1238,12 @@ class EpisodeRunner:
         position = self.agent.transform.position
         width = max(float(self.phase.world_width), 1.0)
         height = max(float(self.phase.world_height), 1.0)
-        return (1.0, (cell[0] - position.x) / width, (cell[1] - position.y) / height)
+        target_x, target_y = cell_center_world(cell)
+        return (
+            1.0,
+            (target_x - position.x) / width,
+            (target_y - position.y) / height,
+        )
 
     def _spatial_offer_context_features(self) -> tuple[float, ...]:
         """Contexto da oferta em vista, só com o mapa individual (nunca o mapa global)."""
@@ -1193,7 +1262,8 @@ class EpisodeRunner:
             return (0.0, 0.0, 0.0, age, pending_count)
         position = self.agent.transform.position
         diagonal = max(hypot(float(self.phase.world_width), float(self.phase.world_height)), 1.0)
-        distance = min(hypot(cell[0] - position.x, cell[1] - position.y) / diagonal, 1.0)
+        target_x, target_y = cell_center_world(cell)
+        distance = min(hypot(target_x - position.x, target_y - position.y) / diagonal, 1.0)
         individual_map = self.individual_map
         neighbors = [
             (cell[0] + dx, cell[1] + dy)
@@ -1730,7 +1800,8 @@ class EpisodeRunner:
                     tick=max(1, self.world.tick),
                     cell=(x, y),
                     distance_from_origin=hypot(
-                        x - self.spawn_position.x, y - self.spawn_position.y
+                        cell_center_world((x, y))[0] - self.spawn_position.x,
+                        cell_center_world((x, y))[1] - self.spawn_position.y,
                     ),
                 )
                 if self.world_knowledge_memory is not None:

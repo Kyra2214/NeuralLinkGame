@@ -5,6 +5,7 @@ import pytest
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.engine.individual_map import (
     ORIGIN_CHAT,
     ORIGIN_MEMORY,
@@ -40,6 +41,7 @@ def test_diagnostics_report_own_cells_and_penalties_by_kind():
     runner = _runner()
     runner.contextual_planning_enabled = True
     runner.penalty_regime = "contextual"
+    runner.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
     for _ in range(10):
         runner.step((0.0, 0.0))
     runner.step((1.0, 0.0))

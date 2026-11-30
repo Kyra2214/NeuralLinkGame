@@ -24,7 +24,7 @@ from neural_link_game.memory.population_memory import PopulationMemoryManager
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 PHASE = create_single_goal_400_phase()
-MAP_ID = f"{PHASE.phase_id}:revision:{PHASE.revision}"
+MAP_ID = f"{PHASE.phase_id}:revision:{PHASE.revision}:grid:10"
 
 
 class _Env:
