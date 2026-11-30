@@ -171,6 +171,17 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         refreshExperiments()
     }
 
+    fun deleteExperiment(id: String) = launchBusy(id) {
+        repository.deleteExperiment(id).onSuccess {
+            _state.update { current -> current.copy(
+                experiments = current.experiments.filterNot { it.id == id },
+                states = current.states - id, histories = current.histories - id,
+                learning = current.learning - id,
+                message = "Experimento $id excluído.",
+            ) }
+        }.onFailure(::fail)
+    }
+
     // ------------------------------------------------------------------ ao vivo
     private var liveJob: Job? = null
     private var chatCounter = 0L
