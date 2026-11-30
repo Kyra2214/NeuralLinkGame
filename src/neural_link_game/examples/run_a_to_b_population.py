@@ -21,6 +21,7 @@ from neural_link_game.domain.sensors import (
     GoalVectorSensor, LearnedSkillSensor, ProximitySensor, RaySensor, SemanticMemorySensor, CollectiveSemanticSensor, SensorSuite,
 )
 from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.engine.spatial_grid import world_to_cell
 from neural_link_game.evolution.behavior_archive import BehaviorArchive
 from neural_link_game.evolution.curiosity import CuriosityArchive
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
@@ -239,7 +240,7 @@ def _make_life(
     episode.memory_decision_policy = None
     episode.world_knowledge_memory = world_knowledge
     episode.spatial_map_id = f"{phase.phase_id}:revision:{phase.revision}:grid:10"
-    spawn_cell = (floor(episode.spawn_position.x), floor(episode.spawn_position.y))
+    spawn_cell = world_to_cell(episode.spawn_position.x, episode.spawn_position.y)
     # O ponto de nascimento é conhecido pelo próprio indivíduo, mas não concede recompensa de descoberta.
     episode._record_spatial_visit(spawn_cell, spawn_cell)
     if population_memory is not None:
