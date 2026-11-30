@@ -148,7 +148,10 @@ private fun ExperimentCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (active) {
-                    Button(onClick = { onRun(summary.id) }, enabled = !busy) { Text("Executar geração") }
+                    val started = (state?.generationsRun ?: 0) > 0 || cycle != null
+                    Button(onClick = { onRun(summary.id) }, enabled = !busy) {
+                        Text(if (started) "Executar geração" else "Iniciar")
+                    }
                     OutlinedButton(onClick = { onFinish(summary.id) }, enabled = !busy) { Text("Finalizar") }
                 } else {
                     Button(onClick = { onResume(summary.id) }, enabled = !busy) { Text("Retomar") }
@@ -226,6 +229,12 @@ private fun CreateDialog(
                 OutlinedTextField(
                     name, { name = it }, label = { Text("Nome (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
+                OutlinedTextField(
+                    size, { size = it }, label = { Text("Quantidade de indivíduos") }, singleLine = true, keyboardOptions = numbers,
+                    isError = sizeValue == null || sizeValue < 1,
+                    supportingText = { Text("Número de indivíduos da população; mínimo 1.") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Text("Fase", style = MaterialTheme.typography.labelLarge)
                 phases.forEach { phase ->
                     Row(
@@ -241,11 +250,6 @@ private fun CreateDialog(
                         }
                     }
                 }
-                OutlinedTextField(
-                    size, { size = it }, label = { Text("População") }, singleLine = true, keyboardOptions = numbers,
-                    isError = sizeValue == null || sizeValue < 1, supportingText = { Text("Inteiro, mínimo 1.") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 OutlinedTextField(
                     seed, { seed = it }, label = { Text("Semente") }, singleLine = true, keyboardOptions = numbers,
                     isError = seedValue == null, supportingText = { Text("Semente do sorteio inicial.") },
