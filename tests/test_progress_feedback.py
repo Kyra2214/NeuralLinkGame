@@ -202,8 +202,9 @@ def test_known_spatial_cell_does_not_award_or_deduct_points():
 def test_third_entry_into_same_cell_costs_thirty_points():
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="repeat-cell")
 
-    # Alterna entre duas células usando o movimento normal do indivíduo.
-    # A célula x=1 é visitada pela primeira, segunda e terceira vez.
+    # Alterna entre duas mini-células usando o movimento normal do indivíduo.
+    # A mini-célula x=101 é visitada pela primeira, segunda e terceira vez.
+    episode.agent.transform = Transform2D(position=Vector2(10.0, 200.0))
     for action in (
         (1.0, 0.0),
         (-1.0, 0.0),
@@ -223,7 +224,7 @@ def test_third_entry_into_same_cell_costs_thirty_points():
     assert len(penalties) == 1
     assert penalties[0].delta == -30
     assert penalties[0].details["visit_count"] == 3
-    assert penalties[0].details["cell"] == {"x": 1, "y": 200}
+    assert penalties[0].details["cell"] == {"x": 101, "y": 2000}
     assert episode.score_tracker.score == -30
 
 
@@ -235,6 +236,7 @@ def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
     memory = WorldKnowledgeMemory(tmp_path / "shared-warnings.sqlite3")
     sender = EpisodeRunner(phase, individual_id="repeat-sender")
     sender.world_knowledge_memory = memory
+    sender.agent.transform = Transform2D(position=Vector2(10.0, 200.0))
     sender.step((1.0, 0.0))
     sender.step((-1.0, 0.0))
     sender.step((1.0, 0.0))
@@ -246,7 +248,7 @@ def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
     receiver.world_knowledge_memory = memory
     receiver._ingest_collective_messages()
 
-    warnings = receiver._collective_cell_warnings[(1, 200)]
+    warnings = receiver._collective_cell_warnings[(101, 2000)]
     assert len(warnings) == 1
     assert warnings[0]["penalty"] == -30
     assert warnings[0]["visit_count"] == 3

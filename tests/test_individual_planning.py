@@ -7,6 +7,7 @@ import pytest
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.engine.individual_map import IndividualSpatialMap
+from neural_link_game.engine.spatial_grid import world_to_cell
 from neural_link_game.engine.individual_planning import (
     PLAN_MODE_EXPLORE,
     PLAN_MODE_FOLLOW_KNOWN,
@@ -51,7 +52,7 @@ def _advance(runner, steps):
             break
         runner.step(runner.decide(runner.observe()))
         position = runner.agent.transform.position
-        cells.append((floor(position.x), floor(position.y)))
+        cells.append(world_to_cell(position.x, position.y))
     return cells
 
 
@@ -162,7 +163,7 @@ def test_planner_uses_only_individual_map_not_global_sources():
     runner.collective_memory = None
     _advance(runner, 5)
     # A célula-alvo só vira "conhecida" pelo mapa individual da própria vida.
-    assert runner.individual_map.knows((2, 200))
+    assert runner.individual_map.knows((10, 2000))
 
 
 def test_step_without_decide_declares_free_plan_and_does_not_crash():

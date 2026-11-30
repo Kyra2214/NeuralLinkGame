@@ -23,6 +23,6 @@ def test_single_goal_phase_spawns_one_agent_with_one_unit_per_tick_max_speed():
     phase = create_single_goal_400_phase()
     runner = EpisodeRunner(phase, individual_id="test-single-agent")
 
-    assert runner.agent.transform.position == Vector2(0.0, 200.0)
+    assert runner.agent.transform.position == Vector2(0.5, 200.0)
     movement = runner.agent.get_component(DirectionalMovement)
-    assert movement.max_speed == 60.0
+    assert movement.max_speed == 6.0

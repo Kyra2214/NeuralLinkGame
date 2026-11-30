@@ -9,7 +9,9 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from neural_link_game.core.config import SimulationConfig
-from neural_link_game.core.coordinates import Vector2
+from neural_link_game.core.coordinates import Transform2D, Vector2
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.experience import ExperienceBuffer, ExperienceStep
 from neural_link_game.domain.individual_snapshot import IndividualSnapshot
 from neural_link_game.domain.movement import DirectionalMovement
@@ -105,11 +107,12 @@ class EpisodeRunner:
         self.world = self.loaded.world
         self.agent_id = self.loaded.agent_entity_id
         self.agent = self.world.get_entity(self.agent_id)
-        self.spawn_position = self.agent.transform.position
         self.brain_id: str | None = None
         self.generation = 0
         if not isinstance(self.agent, ModularIndividual):
             raise TypeError("O indivíduo carregado não implementa ModularIndividual.")
+        self._normalize_spawn_inside_world()
+        self.spawn_position = self.agent.transform.position
         self._configure_mini_grid_movement()
 
         objective_graph = phase.objectives
@@ -242,6 +245,43 @@ class EpisodeRunner:
         self.collective_communication_stats = {
             "messages_sent": 0, "messages_received": 0, "actions_reused": 0
         }
+
+    def _normalize_spawn_inside_world(self) -> None:
+        """Evita que a correção de borda no primeiro tick conte como caminhada."""
+        transform = self.agent.transform
+        shift_x = 0.0
+        shift_y = 0.0
+        circle = self.agent.components.try_get(CircleCollider)
+        rectangle = self.agent.components.try_get(RectangleCollider)
+        if circle is not None:
+            center = circle.world_center(transform)
+            radius = circle.world_radius(transform)
+            if center.x - radius < 0.0:
+                shift_x = radius - center.x
+            elif center.x + radius > self.phase.world_width:
+                shift_x = self.phase.world_width - radius - center.x
+            if center.y - radius < 0.0:
+                shift_y = radius - center.y
+            elif center.y + radius > self.phase.world_height:
+                shift_y = self.phase.world_height - radius - center.y
+        elif rectangle is not None:
+            corners = rectangle.world_corners(transform)
+            min_x, max_x = min(p.x for p in corners), max(p.x for p in corners)
+            min_y, max_y = min(p.y for p in corners), max(p.y for p in corners)
+            if min_x < 0.0:
+                shift_x = -min_x
+            elif max_x > self.phase.world_width:
+                shift_x = self.phase.world_width - max_x
+            if min_y < 0.0:
+                shift_y = -min_y
+            elif max_y > self.phase.world_height:
+                shift_y = self.phase.world_height - max_y
+        if shift_x or shift_y:
+            self.agent.transform = Transform2D(
+                position=transform.position + Vector2(shift_x, shift_y),
+                rotation_radians=transform.rotation_radians,
+                scale=transform.scale,
+            )
 
     def _configure_mini_grid_movement(self) -> None:
         """Faz um tick percorrer uma unidade da grade fina, sem alterar a física do mundo."""
