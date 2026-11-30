@@ -48,8 +48,28 @@ class PhysicsSystem:
         self.last_possible_pairs = 0
 
     def update(self, world: World, delta_seconds: float) -> None:
+        """Avança um tick em subpassos para impedir atravessar obstáculos."""
         if not isfinite(delta_seconds) or delta_seconds < 0:
             raise ValueError("delta_seconds deve ser finito e não negativo.")
+        entities = tuple(entity for entity in world.entities if entity.enabled)
+        max_displacement = 0.0
+        for entity in entities:
+            body = entity.components.try_get(PhysicsBody)
+            if body is None or body.is_static:
+                continue
+            speed = hypot(body.velocity.x, body.velocity.y)
+            acceleration = hypot(body.acceleration.x, body.acceleration.y)
+            max_displacement = max(max_displacement, speed * delta_seconds + acceleration * delta_seconds * delta_seconds)
+        # Subpassos de no máximo 0,2 célula mantêm a detecção de colisão no caminho.
+        substeps = max(1, int(max_displacement / 0.2) + (1 if max_displacement % 0.2 > 1e-12 else 0))
+        sub_delta = delta_seconds / substeps
+        all_contacts: list[Contact] = []
+        for _ in range(substeps):
+            self._update_substep(world, sub_delta)
+            all_contacts.extend(self.last_contacts)
+        self.last_contacts = tuple(all_contacts)
+
+    def _update_substep(self, world: World, delta_seconds: float) -> None:
         entities = tuple(entity for entity in world.entities if entity.enabled)
 
         for entity in entities:
