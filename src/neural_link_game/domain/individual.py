@@ -158,7 +158,11 @@ class ModularIndividual(WorldEntity):
         movement.apply_action(action)
         physics_body = self.components.try_get(PhysicsBody)
         if physics_body is not None:
-            physics_body.velocity = movement.direction.scaled(movement.max_speed)
+            # Converte distância por tick para velocidade temporal da física.
+            physics_body.velocity = (
+                movement.direction.scaled(movement.max_speed / delta_seconds)
+                if delta_seconds > 0 else Vector2()
+            )
         else:
             self.transform = movement.advance(self.transform, delta_seconds)
 
