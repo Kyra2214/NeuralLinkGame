@@ -171,6 +171,17 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         refreshExperiments()
     }
 
+    fun deleteExperiment(id: String) = launchBusy(id) {
+        repository.deleteExperiment(id).onSuccess {
+            _state.update { current -> current.copy(
+                experiments = current.experiments.filterNot { it.id == id },
+                states = current.states - id, histories = current.histories - id,
+                learning = current.learning - id,
+                message = "Experimento $id excluído.",
+            ) }
+        }.onFailure(::fail)
+    }
+
     // ------------------------------------------------------------------ ao vivo
     private var liveJob: Job? = null
     private var chatCounter = 0L
@@ -215,6 +226,8 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     fun toggleAuto() = _state.update { it.copy(live = it.live?.let { live -> live.copy(auto = !live.auto) }) }
 
     fun toggleShowAll() = _state.update { it.copy(live = it.live?.let { live -> live.copy(showAll = !live.showAll, version = live.version + 1) }) }
+
+    fun toggleShowExplored() = _state.update { it.copy(live = it.live?.let { live -> live.copy(showExplored = !live.showExplored, version = live.version + 1) }) }
 
     /** Avança exatamente uma rodada (com a animação pausada). */
     fun stepOnce() {

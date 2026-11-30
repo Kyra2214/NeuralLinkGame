@@ -112,6 +112,8 @@ data class LiveUi(
     val auto: Boolean = true,
     /** Mostra o mapa inteiro em vez de só o que os indivíduos já encontraram. */
     val showAll: Boolean = false,
+    /** Exibe ou oculta a camada visual das células já percorridas, sem alterar a simulação. */
+    val showExplored: Boolean = true,
     /** Resultado da geração que acabou de terminar (a tela oferece a próxima). */
     val finishedCycle: CycleSummary? = null,
 )

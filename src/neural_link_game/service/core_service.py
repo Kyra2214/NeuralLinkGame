@@ -105,6 +105,7 @@ class CoreService:
             "experiments.learning": self._experiments_learning,
             "experiments.resume": self._experiments_resume,
             "experiments.finish": self._experiments_finish,
+            "experiments.delete": self._experiments_delete,
         }
 
     # ------------------------------------------------------------------ entrada
@@ -472,6 +473,21 @@ class CoreService:
         session.coordinator.finish_experiment(status=status)
         del self._sessions[session.experiment_id]
         return {"experiment_id": session.experiment_id, "status": status, "active": False}
+
+    def _experiments_delete(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Exclui um experimento finalizado e seus arquivos exclusivos."""
+        experiment_id = _experiment_id(params)
+        if experiment_id in self._sessions:
+            raise ServiceError(
+                f"Finalize o experimento {experiment_id!r} antes de excluí-lo."
+            )
+        self._experiments.delete_experiment(experiment_id)
+        # Checkpoints, diário e memória coletiva também são exclusivos deste ID.
+        run_directory = self.project_root / "runs" / experiment_id
+        if run_directory.exists():
+            import shutil
+            shutil.rmtree(run_directory)
+        return {"experiment_id": experiment_id, "deleted": True}
 
     # ------------------------------------------------------------------ apoio
     def _build_coordinator(

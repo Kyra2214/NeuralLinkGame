@@ -71,8 +71,8 @@ private fun statusLabel(status: String): String = when (status) {
 fun LiveScreen(
     ui: LiveUi,
     onBack: () -> Unit, onTogglePlay: () -> Unit, onStep: () -> Unit,
-    onSpeed: (LiveSpeed) -> Unit, onToggleAll: () -> Unit, onDiscard: () -> Unit,
-    onToggleAuto: () -> Unit,
+    onSpeed: (LiveSpeed) -> Unit, onToggleAll: () -> Unit, onToggleExplored: () -> Unit,
+    onDiscard: () -> Unit, onToggleAuto: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     val colors = remember(ui.members.size) { memberColors(ui.members.size) }
@@ -91,9 +91,9 @@ fun LiveScreen(
                 Text("Carregando o mapa…", style = MaterialTheme.typography.bodyMedium)
                 return@Column
             }
-            Summary(ui)
+            Summary(ui, world)
             LiveMap(ui, world, colors)
-            Controls(ui, onTogglePlay, onStep, onSpeed, onToggleAll, onToggleAuto)
+            Controls(ui, onTogglePlay, onStep, onSpeed, onToggleAll, onToggleExplored, onToggleAuto)
             ui.finishedCycle?.let { FinishedCard(it, ui.members, onTogglePlay, onDiscard) }
             MemberRow(ui.members, colors)
             ChatPanel(ui.chat, ui.members, colors, Modifier.weight(1f))
@@ -102,7 +102,7 @@ fun LiveScreen(
 }
 
 @Composable
-private fun Summary(ui: LiveUi) {
+private fun Summary(ui: LiveUi, world: LiveWorld) {
     val arrived = ui.members.count { it.status == "success" }
     val out = ui.members.count { it.status != "running" && it.status != "success" }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,6 +110,7 @@ private fun Summary(ui: LiveUi) {
         StatTile("chegaram", arrived.toString(), Modifier.weight(1f))
         StatTile("fora", out.toString(), Modifier.weight(1f))
         StatTile("células novas", ui.totals.newCells.toString(), Modifier.weight(1f))
+        StatTile("exploradas", world.visits.size.toString(), Modifier.weight(1f))
     }
 }
 
@@ -148,7 +149,7 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
             color = android.graphics.Color.BLACK
         }
     }
-    val description = "Mapa ao vivo: ${ui.members.size} indivíduos, rodada ${ui.tick}, ${world.revealed.size} entidades encontradas."
+    val description = "Mapa ao vivo: ${ui.members.size} indivíduos, rodada ${ui.tick}, ${world.visits.size} células exploradas, ${world.revealed.size} entidades encontradas."
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(ratio).background(background, RoundedCornerShape(8.dp))
             .semantics { contentDescription = description },
@@ -166,11 +167,13 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
         }
         // Quadrados já pisados.
         val cellSize = Size(maxOf(sx, 2f), maxOf(sy, 2f))
-        world.visits.forEach { (key, count) ->
-            val col = LiveWorld.cellColumn(key)
-            val row = LiveWorld.cellRow(key)
-            val alpha = (0.18f + 0.1f * count).coerceAtMost(0.6f)
-            drawRect(walked.copy(alpha = alpha), Offset(col * sx, size.height - (row + 1) * sy), cellSize)
+        if (ui.showExplored) {
+            world.visits.forEach { (key, count) ->
+                val col = LiveWorld.cellColumn(key)
+                val row = LiveWorld.cellRow(key)
+                val alpha = (0.18f + 0.1f * count).coerceAtMost(0.6f)
+                drawRect(walked.copy(alpha = alpha), Offset(col * sx, size.height - (row + 1) * sy), cellSize)
+            }
         }
         // Entidades encontradas.
         val radius = (minOf(sx, sy) * 0.5f).coerceIn(3.dp.toPx(), 9.dp.toPx())
@@ -215,7 +218,8 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
 @Composable
 private fun Controls(
     ui: LiveUi, onTogglePlay: () -> Unit, onStep: () -> Unit,
-    onSpeed: (LiveSpeed) -> Unit, onToggleAll: () -> Unit, onToggleAuto: () -> Unit,
+    onSpeed: (LiveSpeed) -> Unit, onToggleAll: () -> Unit, onToggleExplored: () -> Unit,
+    onToggleAuto: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -227,6 +231,10 @@ private fun Controls(
                 Text("mapa completo", style = MaterialTheme.typography.labelMedium)
                 Switch(checked = ui.showAll, onCheckedChange = { onToggleAll() }, modifier = Modifier.padding(start = 6.dp))
             }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Switch(checked = ui.showExplored, onCheckedChange = { onToggleExplored() })
+            Text("Mostrar células exploradas", style = MaterialTheme.typography.labelMedium)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Switch(checked = ui.auto, onCheckedChange = { onToggleAuto() })

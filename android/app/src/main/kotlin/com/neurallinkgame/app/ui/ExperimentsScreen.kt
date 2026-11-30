@@ -61,10 +61,11 @@ fun ExperimentsScreen(
     onCreate: (id: String, phaseId: String, name: String, size: Int, seed: Int, steps: Int, chatDecision: Boolean,
         lifeMaxSteps: Int, lifeMinimumScore: Int) -> Unit,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
-    onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
+    onDelete: (String) -> Unit, onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var finishing by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     val hasValidPhase = phases.any { it.valid }
     ScreenContainer {
         LazyColumn(
@@ -92,7 +93,8 @@ fun ExperimentsScreen(
                 item { EmptyState("Nenhum experimento ainda", "Toque em “Novo” para escolher uma fase e iniciar a primeira geração.") }
             }
             items(experiments, key = { it.id }) { summary ->
-                ExperimentCard(summary, states[summary.id], summary.id in busy, onRun, onResume, { finishing = it }, onOpenLab, onLive)
+                ExperimentCard(summary, states[summary.id], summary.id in busy, onRun, onResume, { finishing = it },
+                    { deleting = it }, onOpenLab, onLive)
             }
         }
     }
@@ -104,6 +106,17 @@ fun ExperimentsScreen(
             creating = false
             onCreate(id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor)
         }
+    }
+    deleting?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Excluir experimento?") },
+            text = { Text("O experimento “$id” e somente os dados dele (histórico, episódios, cérebros, checkpoints e memória própria) serão apagados permanentemente. Os outros experimentos não serão alterados. Esta ação não pode ser desfeita.") },
+            confirmButton = {
+                TextButton(onClick = { deleting = null; onDelete(id) }) { Text("Excluir definitivamente") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+        )
     }
     finishing?.let { id ->
         AlertDialog(
@@ -119,8 +132,8 @@ fun ExperimentsScreen(
 @Composable
 private fun ExperimentCard(
     summary: ExperimentSummary, state: ExperimentState?, busy: Boolean,
-    onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit, onOpenLab: (String) -> Unit,
-    onLive: (String) -> Unit,
+    onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
+    onDelete: (String) -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
 ) {
     val active = state?.active == true
     val liveInProgress = state?.live == true
@@ -173,6 +186,7 @@ private fun ExperimentCard(
                     Button(onClick = { onResume(summary.id) }, enabled = !busy) { Text("Retomar") }
                 }
                 TextButton(onClick = { onOpenLab(summary.id) }) { Text("Laboratório") }
+                TextButton(onClick = { onDelete(summary.id) }, enabled = !busy) { Text("Excluir") }
             }
             if (active && !liveInProgress) {
                 TextButton(onClick = { onRun(summary.id) }, enabled = !busy) { Text("Geração rápida (sem animação)") }
