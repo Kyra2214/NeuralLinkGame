@@ -111,6 +111,10 @@ class ExperimentRepository:
                 "code_version": payload.get("metadata", {}).get("code_version"),
                 "knowledge_version": payload.get("metadata", {}).get("knowledge_version"),
                 "network_trace_count": len(payload.get("network_traces", [])),
+                # Diagnóstico da vida (origem das células, penalidades) e comunicação coletiva:
+                # alimentam os indicadores de aprendizado; ausentes em gerações antigas.
+                "diagnostics": payload.get("metadata", {}).get("individual_diagnostics"),
+                "collective_communication": dict(member.episode.collective_communication_stats),
                 "new_discoveries": len(new_discoveries),
                 "known_discoveries": len(known_discoveries),
                 "discoveries": new_discoveries + known_discoveries,

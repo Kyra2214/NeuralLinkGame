@@ -17,6 +17,7 @@ O módulo não importa código de interface.
 from __future__ import annotations
 
 from collections import deque
+from contextlib import nullcontext
 from time import monotonic
 from typing import Any
 
@@ -51,7 +52,11 @@ def wire_chat(population: Population, memory: WorldKnowledgeMemory) -> str:
         episode.world_knowledge_memory = memory
         episode.spatial_map_id = map_id
         episode.collective_publish_enabled = True
-        episode.collective_receive_mode = "off"
+        # Com a decisão por chat ligada o indivíduo precisa receber as ofertas para decidir;
+        # sem ela o chat só alimenta a tela (recebimento desligado).
+        episode.collective_receive_mode = (
+            "continuous" if episode.spatial_chat_decision_enabled else "off"
+        )
         episode._collective_message_cursor = cursor
         # O ponto de nascimento já é conhecido do indivíduo; não rende descoberta.
         spawn = episode.spawn_position
@@ -229,6 +234,10 @@ class LiveRun:
         return lines
 
     # ------------------------------------------------------------------ avanço
+    def _round_scope(self):
+        round_scope = getattr(self.memory, "round", None)
+        return round_scope() if callable(round_scope) else nullcontext()
+
     def advance(self, steps: int) -> dict[str, Any]:
         if self.finished:
             raise RuntimeError("A geração ao vivo já terminou.")
@@ -246,17 +255,19 @@ class LiveRun:
                 active = self.population.active_members
                 if not active:
                     break
-                self.runner.step_all()
-                self.ticks += 1
-                advanced += 1
-                for member in active:
-                    position = member.episode.agent.transform.position
-                    trails.setdefault(member.member_id, []).append(
-                        [round(position.x, 3), round(position.y, 3)]
-                    )
-                new_lines.extend(self._digest_events())
-                new_lines.extend(self._digest_status())
-                new_lines.extend(self._digest_chat_messages())
+                # Uma transação por rodada: passos dos indivíduos e leitura do chat juntos.
+                with self._round_scope():
+                    self.runner.step_all()
+                    self.ticks += 1
+                    advanced += 1
+                    for member in active:
+                        position = member.episode.agent.transform.position
+                        trails.setdefault(member.member_id, []).append(
+                            [round(position.x, 3), round(position.y, 3)]
+                        )
+                    new_lines.extend(self._digest_events())
+                    new_lines.extend(self._digest_status())
+                    new_lines.extend(self._digest_chat_messages())
             if not self.population.active_members:
                 self._finish(new_lines)
         except Exception as exc:
@@ -342,4 +353,9 @@ class LiveRun:
                 "interactions": self._interactions,
                 "active": len(self.population.active_members),
             },
+            "storage": self._storage_stats(),
         }
+
+    def _storage_stats(self) -> dict[str, Any] | None:
+        stats = getattr(self.memory, "stats", None)
+        return stats() if callable(stats) else None

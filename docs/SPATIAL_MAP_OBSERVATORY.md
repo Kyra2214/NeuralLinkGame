@@ -15,14 +15,14 @@ O mapa é uma ferramenta do pesquisador. O arquivo HTML é produzido a partir da
 
 A célula de nascimento também pode aparecer como observada: o registro do ponto inicial não concede os +2 pontos de descoberta. A pontuação continua sendo controlada pelo classificador global do experimento, não pelo observatório.
 
-## Gerar o mapa do EXP-005
+## Gerar o mapa
 
-Na raiz do repositório, depois de atualizar a branch:
+Na raiz do repositório:
 
 ```bash
 PYTHONPATH=src python -m neural_link_game.examples.render_spatial_map \
-  --database artifacts/exp-005-a-to-b-2plusx-lineage-chat/memory/heritage.sqlite3 \
-  --output artifacts/exp-005-a-to-b-2plusx-lineage-chat/spatial-map.html \
+  --database artifacts/<experiment-id>/memory/heritage.sqlite3 \
+  --output artifacts/<experiment-id>/spatial-map.html \
   --width 400 \
   --height 400
 ```

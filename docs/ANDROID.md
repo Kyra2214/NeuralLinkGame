@@ -3,7 +3,7 @@
 Resumo operacional da Fase 24. Decisão: `docs/decisions/ADR-012-android-hybrid.md`.
 
 ## Estado
-A suíte Python foi executada no Termux (Python 3.14.10) em 2026-11-28: 160 passaram e 2 foram puladas (o motivo dos 2 skips não foi registrado). O projeto Gradle em `android/` não foi compilado nem executado em aparelho. Termux não é o runtime do app (o Chaquopy fixa o Python 3.13), apenas um ambiente de validação do núcleo. Escritos até agora: reconhecimento de `sys.platform == "android"` nos medidores de memória e na aplicação de `RLIMIT_AS`; verificação estática da fronteira núcleo/interface; fachada de serviço `neural_link_game.service.CoreService`.
+A suíte Python passa em ambiente de desenvolvimento (380 aprovados, 2 ignorados; ver `docs/TEST_RESULTS.md`). O projeto Gradle em `android/` não foi compilado nem executado em aparelho. Termux não é o runtime do app (o Chaquopy fixa o Python 3.13), apenas um ambiente de validação do núcleo. Escritos até agora: reconhecimento de `sys.platform == "android"` nos medidores de memória e na aplicação de `RLIMIT_AS`; verificação estática da fronteira núcleo/interface; fachada de serviço `neural_link_game.service.CoreService`.
 
 ## Arquitetura alvo
 - **Núcleo (Python):** `domain`, `engine`, `evolution`, `persistence`, `lab`, `curriculum`, `cooperation`. Não contém código de interface.
@@ -54,7 +54,7 @@ Estrutura: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `grad
 
 ## Notas de portabilidade (Termux, Python 3.14.10)
 
-Encontradas na primeira execução da suíte no Termux:
+Ao validar o núcleo no Termux:
 
 - `os.link` não existe: a publicação sem sobrescrita usa `persistence/atomic_publish.py` (ver `docs/DATA_INTEGRITY_BACKUP.md`).
 - `sys.platform` é `android`: o inventário de bibliotecas nativas lê `/proc/self/maps` e os medidores de memória só funcionam nesse valor.
@@ -62,7 +62,7 @@ Encontradas na primeira execução da suíte no Termux:
 - O plugin `anyio` do ambiente emite aviso de depreciação do pytest 9.2 (`CallSpec2`) e quebra com `-W error`; usar `-p no:anyio` se necessário. Não é do projeto.
 - Execução: `PYTHONPATH=src python -m pytest -q` (o `pyproject.toml` não configura `pythonpath`).
 
-## Interface Compose (CP-033)
+## Interface Compose
 
 Escrita sem compilar (sem Android SDK/Gradle aqui). Camadas em `android/app/src/main/kotlin/com/neurallinkgame/app/`:
 `CoreBridge` (JSON) → `NlgRepository` (chamadas tipadas, erros do núcleo viram `CoreException`) → `NlgViewModel` (estado único `UiState`) → telas em `ui/`. `Models.kt` contém os parsers; as chaves lidas são cobertas por `tests/test_android_ui_contract.py`.
@@ -70,11 +70,14 @@ Escrita sem compilar (sem Android SDK/Gradle aqui). Camadas em `android/app/src/
 - **Fases:** galeria (inclui inválidas, com o erro), pré-visualização somente leitura das entidades sobre a área da fase e resultado de `phases.validate`.
 - **Experimentos:** lista, criação (id restrito a letras, números, `_` e `-`; fase, população, semente, passos), executar uma geração por toque, retomar, finalizar, painel da população e do último ciclo. A geração não pode ser cancelada no meio.
 - **Laboratório:** gráficos do histórico por geração (pontuação, taxas, diversidade, descobertas), somente leitura.
-- **Melhorias (CP-034):** tema da marca claro/escuro (`ui/NlgTheme.kt`), componentes comuns (`ui/Components.kt`), gráficos com eixos e traço tracejado, mapa da fase com grade/legenda/seleção por toque, barra de população, confirmação ao finalizar, validação de campos na criação, estado preservado na rotação e largura máxima em telas grandes. Informações nunca dependem só de cor (rótulo de texto ou traço). Ainda sem build: a compilação pode exigir ajustes de API do Compose.
-- **Editor de grade (CP-035):** `Nova fase` → tamanho da grade → editor (`ui/PhaseSetupScreen.kt`, `ui/PhaseEditorScreen.kt`, rascunho imutável em `editor/EditorDraft.kt`). A regra fica no núcleo (`service/grid_phase.py`, método `phases.create_from_grid`): a interface só envia nome, tamanho, A, B e blocos. Cada quadrado mede 1 unidade; toque coloca um bloco do tamanho configurado, arraste desenha um retângulo. O núcleo devolve `reachable=false` quando paredes/obstáculos fecham o caminho entre A e B (o app avisa, mas salva). Só cria fases novas.
+- **Melhorias:** tema da marca claro/escuro (`ui/NlgTheme.kt`), componentes comuns (`ui/Components.kt`), gráficos com eixos e traço tracejado, mapa da fase com grade/legenda/seleção por toque, barra de população, confirmação ao finalizar, validação de campos na criação, estado preservado na rotação e largura máxima em telas grandes. Informações nunca dependem só de cor (rótulo de texto ou traço). Ainda sem build: a compilação pode exigir ajustes de API do Compose.
+- **Editor de grade:** `Nova fase` → tamanho da grade → editor (`ui/PhaseSetupScreen.kt`, `ui/PhaseEditorScreen.kt`, rascunho imutável em `editor/EditorDraft.kt`). A regra fica no núcleo (`service/grid_phase.py`, método `phases.create_from_grid`): a interface só envia nome, tamanho, A, B e blocos. Cada quadrado mede 1 unidade; toque coloca um bloco do tamanho configurado, arraste desenha um retângulo. O núcleo devolve `reachable=false` quando paredes/obstáculos fecham o caminho entre A e B (o app avisa, mas salva). Só cria fases novas.
+- **Decisão por chat:** `experiments.create`/`resume` aceitam `chat_decision` (booleano, padrão `false`). Ligado, cada cérebro ganha 3 entradas e 1 saída ao final e o indivíduo passa a aceitar ou ignorar ofertas espaciais do chat. Cérebros e checkpoints antigos são ampliados na retomada, sem mudar o movimento. O diálogo “Novo experimento” tem o interruptor “Decisão por chat” (desligado por padrão) e o cartão mostra “Chat nas decisões” quando ligado; o status do serviço devolve `chat_decision`. O app não altera a opção de um experimento já criado.
+- **Indicadores de aprendizado:** `experiments.learning` devolve, por geração e por vida, exploração, repetições, perdas, progresso espacial, fim da vida, conhecimento herdado e descendentes × pais, mais um veredito de tendência (`improving`/`worsening`/`inconclusive`/`insufficient_data`). É somente leitura. O Laboratório o exibe abaixo dos gráficos (`ui/LearningSection.kt`): veredito, métricas do primeiro e do último terço, gráficos, canais de conhecimento e filhos × pais; carrega ao abrir o Laboratório e em “Atualizar”.
+- **Política de vida:** `experiments.create` aceita `life_policy` (`max_steps`, `minimum_score`); o serviço aplica a `IndividualLifePolicy` do núcleo a todos os indivíduos de cada geração, grava-a no manifesto e a relê em `experiments.resume`. Sem o parâmetro valem os padrões do núcleo. O diálogo “Novo experimento” envia os dois campos (valores iniciais iguais aos padrões do núcleo) e o cartão exibe a política em uso; o status do serviço devolve `life_policy`.
 - **Fora desta etapa:** visualizador de episódio (trajetória/reprodução) não existe porque a fachada v1 não expõe episódios; exige um método novo no serviço. Editor por toque, importação/exportação pelo seletor do sistema e serviço em primeiro plano continuam pendentes. Trabalho longo hoje roda no `viewModelScope`: se o app for encerrado, retomar por `experiments.resume`.
 
-## Visão ao vivo (CP-036)
+## Visão ao vivo
 
 - Fluxo: “Iniciar” (ou “Continuar”) no cartão do experimento abre `LiveScreen`. O `NlgViewModel` chama `experiments.live_step` em laço (1 rodada por chamada nas velocidades Lento e 1 rodada; 5 e 25 nas rápidas), aplica cada quadro no `LiveWorld` (trilhas, quadrados pisados, entidades encontradas) e acrescenta as linhas do chat.
 - Pausar não cancela a chamada em andamento: o quadro precisa ser aplicado para a trilha não ter buracos. Sair da tela mantém a geração no núcleo; ao voltar, `experiments.live_frame` devolve as trilhas completas e o chat recente.

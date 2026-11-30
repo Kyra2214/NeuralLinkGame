@@ -99,8 +99,6 @@ Antes de ativar em um experimento:
 4. Integrar a penalidade ao `ScoreTracker` por evento auditável.
 5. Manter o recurso opt-in e testar em um experimento novo, com banco e memória zerados.
 
-Nenhuma mudança foi feita na branch ou configuração do EXP-004 em execução.
-
 ## Mapa parcial disponível ao planejador
 
 O planejador deve consultar somente `EpisodeRunner.spatial_map_knowledge`. Esse mapa combina o legado espacial dos ancestrais, as células alcançadas pelo próprio indivíduo e as mensagens de descoberta que ele decidiu aceitar. Mensagens `area-discovery` recebidas ficam pendentes até uma decisão explícita por `accept_collective_map_message(message_id)` ou `ignore_collective_map_message(message_id)`.

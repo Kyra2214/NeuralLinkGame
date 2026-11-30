@@ -108,6 +108,39 @@ class Population:
         }
 
 
+def enable_spatial_chat_decision(population: Population, *, seed: int = 0) -> bool:
+    """Liga a decisão por chat numa população existente (ex.: retomada de checkpoint antigo).
+
+    Cada cérebro ganha 3 entradas com peso zero e 1 saída nova ao final; as decisões
+    de movimento permanecem idênticas. Idempotente: devolve ``False`` se já estava ligada.
+    """
+    from neural_link_game.evolution.brain_upgrade import expand_brain
+
+    if any(member.episode.spatial_chat_decision_enabled for member in population.members):
+        if not all(member.episode.spatial_chat_decision_enabled for member in population.members):
+            raise ValueError("População com decisão por chat parcialmente ligada.")
+        population.metadata.setdefault("neural_interface", {})["chat_decision"] = True
+        return False
+    if population.metadata.get("cooperative_interface"):
+        raise ValueError("Decisão por chat espacial não é compatível com a interface cooperativa.")
+    for index, member in enumerate(population.members):
+        episode = member.episode
+        old_brain = member.brain
+        episode.spatial_chat_decision_enabled = True
+        sensors = episode.agent.get_component(SensorSuite)
+        upgraded = expand_brain(
+            old_brain,
+            sensors.input_size + episode.extra_input_size,
+            target_output_size=episode.agent.action_size + episode.extra_output_size,
+            seed=seed + index + 1,
+        )
+        episode.attach_brain(upgraded, brain_id=member.brain_id, generation=member.generation)
+    interface = dict(population.metadata.get("neural_interface") or {})
+    interface["chat_decision"] = True
+    population.metadata["neural_interface"] = interface
+    return True
+
+
 class PopulationFactory:
     REFERENCE_SIZE = 10
 
@@ -126,7 +159,14 @@ class PopulationFactory:
         shared_objective_board: SharedObjectiveBoard | None = None,
         cooperative_role_vocabulary: tuple[str, ...] = (),
         cooperative_role_ids: tuple[str, ...] = (),
+        spatial_chat_decision: bool = False,
     ) -> Population:
+        if not isinstance(spatial_chat_decision, bool):
+            raise ValueError("spatial_chat_decision deve ser booleano.")
+        if spatial_chat_decision and (cooperative_message_payload_size or cooperative_role_vocabulary):
+            raise ValueError(
+                "A decisão por chat espacial ainda não é compatível com a interface cooperativa."
+            )
         if (
             isinstance(population_size, bool)
             or not isinstance(population_size, int)
@@ -180,21 +220,29 @@ class PopulationFactory:
                 raise ValueError(
                     f"Não foi possível reservar a identidade {member_id!r} para o indivíduo."
                 )
+            # Decisão do chat: +3 entradas e +1 saída, sempre ao final (ver EpisodeRunner.extra_*).
+            episode.spatial_chat_decision_enabled = spatial_chat_decision
             sensor_suite = episode.agent.get_component(SensorSuite)
             if resolved_brain_config is None:
                 resolved_brain_config = NeuralNetworkConfig(
                     input_size=sensor_suite.input_size + (
                         cooperative_max_messages * (1 + cooperative_message_payload_size)
                         if cooperative_message_payload_size else 0
-                    ) + len(cooperative_role_vocabulary),
+                    ) + len(cooperative_role_vocabulary) + episode.extra_input_size,
                     hidden_layers=(16, 12),
-                    output_size=episode.agent.action_size + cooperative_message_payload_size,
+                    output_size=(
+                        episode.agent.action_size + cooperative_message_payload_size
+                        + episode.extra_output_size
+                    ),
                 )
             expected_input_size = sensor_suite.input_size + (
                 cooperative_max_messages * (1 + cooperative_message_payload_size)
                 if cooperative_message_payload_size else 0
-            ) + len(cooperative_role_vocabulary)
-            expected_output_size = episode.agent.action_size + cooperative_message_payload_size
+            ) + len(cooperative_role_vocabulary) + episode.extra_input_size
+            expected_output_size = (
+                episode.agent.action_size + cooperative_message_payload_size
+                + episode.extra_output_size
+            )
             if resolved_brain_config.input_size != expected_input_size:
                 raise ValueError(
                     f"Configuração neural espera {resolved_brain_config.input_size} entradas, "
@@ -240,6 +288,7 @@ class PopulationFactory:
                     "input_size": sensor_suite.input_size,
                     "output_size": episode.agent.action_size,
                     "action_schema": episode.agent.action_schema,
+                    "chat_decision": spatial_chat_decision,
                 },
                 "shared_objectives": (
                     list(shared_objective_board.objectives)

@@ -8,6 +8,7 @@ import hashlib
 import json
 import sqlite3
 from contextlib import contextmanager
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,9 @@ class CollectiveMemory:
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        # A instância é compartilhada pelos workers da população; serializar a
+        # transação completa evita BEGIN IMMEDIATE concorrente no mesmo SQLite.
+        self._lock = threading.RLock()
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -56,15 +60,16 @@ class CollectiveMemory:
 
     @contextmanager
     def _connection(self):
-        connection = self._connect()
-        try:
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+        with self._lock:
+            connection = self._connect()
+            try:
+                yield connection
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+            finally:
+                connection.close()
 
     def _initialize(self) -> None:
         with self._connection() as connection:

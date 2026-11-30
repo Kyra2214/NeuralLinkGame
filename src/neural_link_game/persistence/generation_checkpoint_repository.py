@@ -168,6 +168,10 @@ class FileGenerationCheckpointRepository:
             if not isinstance(metadata, dict) or "seed" not in metadata:
                 raise ValueError("Metadados do checkpoint não contêm seed.")
             first_brain = NeuralNetwork.from_dict(members_data[0]["brain"])
+            # Checkpoints anteriores à decisão por chat não têm a chave: valem como desligada.
+            chat_decision = bool(
+                (metadata.get("neural_interface") or {}).get("chat_decision", False)
+            )
             simulation_data = document["simulation_config"]
             simulation_config = SimulationConfig(**simulation_data)
             population = PopulationFactory().create(
@@ -193,6 +197,7 @@ class FileGenerationCheckpointRepository:
                     if (metadata.get("cooperative_interface") or {}).get("role_vocabulary")
                     else ()
                 ),
+                spatial_chat_decision=chat_decision,
             )
             by_id = {member.member_id: member for member in population.members}
             if set(saved_member_ids) != set(by_id):

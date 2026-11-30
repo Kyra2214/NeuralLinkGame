@@ -2,7 +2,7 @@
 
 ## Estado da implementação
 
-A arquitetura 2+X está conectada ao executor A/B como modo opt-in, separado do experimento EXP-002 legado.
+A arquitetura 2+X está conectada ao executor A/B como modo opt-in; o modo legado continua padrão.
 
 A regra é:
 - um banco compartilhado de herança: `heritage.sqlite3`;
@@ -84,14 +84,14 @@ PYTHONPATH=src python -u -m neural_link_game.examples.run_a_to_b_population --me
 ```
 
 Os caminhos padrão desse modo são:
-- resultado: `artifacts/exp-003-a-to-b-2plusx/result.json`;
-- memória: `artifacts/exp-003-a-to-b-2plusx/memory/`.
+- resultado: `artifacts/a-to-b-2plusx/result.json`;
+- memória: `artifacts/a-to-b-2plusx/memory/`.
 
 O tamanho da população pode ser definido com `--population-size X`. A execução continua usando vidas de 400 passos, limite de pontuação -30 e até 5.000 rodadas globais por padrão. O destino continua oculto dos sensores e das decisões.
 
 ## Validação pendente
 
-A integração foi conectada no código, mas ainda precisa passar pela validação automatizada e por uma execução experimental isolada. Não iniciar sobre diretórios de artefatos existentes. A primeira validação deve usar o diretório EXP-003 vazio e conferir:
+A integração foi conectada no código, mas ainda precisa passar pela validação automatizada e por uma execução experimental isolada. Não iniciar sobre diretórios de artefatos existentes. A primeira validação deve usar um diretório de artefatos vazio e conferir:
 1. criação de exatamente dois bancos compartilhados e X bancos individuais;
 2. leitura de herança no nascimento e ausência de leituras do banco de herança pelos sensores durante a vida;
 3. persistência local de descobertas, resultados, habilidades e mensagens interpretadas;

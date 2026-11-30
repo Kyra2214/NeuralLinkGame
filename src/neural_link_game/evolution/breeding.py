@@ -65,6 +65,9 @@ class PopulationBreeder:
         phase = population.members[0].episode.phase
         brain_config = parents[0].brain.config
         cooperative = population.metadata.get("cooperative_interface") or {}
+        chat_decision = bool(
+            (population.metadata.get("neural_interface") or {}).get("chat_decision", False)
+        )
         next_population = PopulationFactory().create(
             phase,
             population_size=size,
@@ -82,6 +85,7 @@ class PopulationBreeder:
                 if cooperative.get("role_vocabulary")
                 else ()
             ),
+            spatial_chat_decision=chat_decision,
         )
 
         rng = random.Random(seed)

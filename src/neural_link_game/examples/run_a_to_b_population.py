@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import sys
 from dataclasses import replace
 from math import hypot, floor
 from pathlib import Path
@@ -29,9 +30,12 @@ from neural_link_game.examples.reference_maps import create_single_goal_400_phas
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.semantic_memory import SemanticMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
-from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.memory.world_knowledge import (
+    DEFAULT_MESSAGE_TTL_ROUNDS, WorldKnowledgeMemory,
+)
 from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
 from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
+from neural_link_game.evolution.brain_upgrade import expand_brain
 from neural_link_game.memory.population_memory import PopulationMemoryManager
 
 
@@ -45,29 +49,9 @@ def _expand_brain_inputs(
     seed: int = 0,
 ) -> NeuralNetwork:
     """Amplia entradas/saídas preservando os parâmetros herdados existentes."""
-    output_size = target_output_size or brain.output_size
-    if brain.input_size > target_size or brain.output_size > output_size:
-        raise ValueError("Cérebro herdado possui dimensões maiores que as exigidas pelo experimento.")
-    weights = [[list(neuron) for neuron in layer] for layer in brain.weights]
-    biases = [list(layer) for layer in brain.biases]
-    extra_inputs = target_size - brain.input_size
-    if extra_inputs:
-        for neuron_weights in weights[0]:
-            neuron_weights.extend([0.0] * extra_inputs)
-    extra_outputs = output_size - brain.output_size
-    if extra_outputs:
-        rng = random.Random(seed)
-        fan_in = len(weights[-1][0])
-        limit = (6.0 / (fan_in + output_size)) ** 0.5
-        for _ in range(extra_outputs):
-            weights[-1].append([rng.uniform(-limit, limit) for _ in range(fan_in)])
-            biases[-1].append(0.0)
-    config = NeuralNetworkConfig(
-        input_size=target_size, hidden_layers=brain.config.hidden_layers,
-        output_size=output_size, hidden_activation=brain.config.hidden_activation,
-        output_activation=brain.config.output_activation,
+    return expand_brain(
+        brain, target_size, target_output_size=target_output_size, seed=seed
     )
-    return NeuralNetwork(config, seed=seed or brain.seed, weights=weights, biases=biases)
 
 
 def _archive_collective_chat(
@@ -274,7 +258,10 @@ def _make_life(
     # No modo 2+X, o chat só é consultado no fechamento de cada ciclo global de 100 rodadas.
     # 2+X: publica durante a vida e recebe em lote no fechamento do ciclo; legacy: publica e recebe a cada decisão.
     episode.collective_publish_enabled = True
-    episode.collective_receive_mode = "batch" if population_memory is not None else "continuous"
+    # O chat vive poucas rodadas (TTL do WorldKnowledgeMemory): ler só no fechamento do ciclo
+    # perderia tudo. No 2+X a evidência recebida segue como sobreposição somente leitura.
+    episode.collective_receive_mode = "continuous"
+    episode.collective_evidence_overlay = population_memory is not None
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
     episode.recorder.set_metadata(
@@ -381,7 +368,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.memory_architecture == "2+x" else None
     )
     if population_memory is not None:
-        collective_memory = CollectiveMemory(population_memory.heritage_path)
+        # A memória coletiva tem transações concorrentes dos workers; mantê-la
+        # em arquivo próprio evita competir com as transações de herança da
+        # PopulationMemoryManager no mesmo SQLite.
+        collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
         world_knowledge = WorldKnowledgeMemory(
             population_memory.heritage_path,
             chat_database_path=population_memory.chat_path,
@@ -398,6 +388,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     experience_deposit = (
         CollectiveExperienceDeposit(population_memory.root / "experience-deposit.sqlite3")
         if population_memory is not None else None
+    )
+    # Ciclo de vida do chat: a mensagem dura TTL rodadas e é arquivada antes de ser apagada.
+    world_knowledge.configure_message_lifecycle(
+        ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
+        archiver=(
+            (lambda map_id, messages: experience_deposit.archive(map_id, messages))
+            if experience_deposit is not None else None
+        ),
     )
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
@@ -491,6 +489,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print("Chat espacial: descobertas recebidas ficam pendentes; cada indivíduo pode incorporar ou ignorar.")
     print("Observatório: mapa global completo; indivíduos consultam somente herança, descobertas próprias e chat aceito.")
 
+    round_scope = None
     try:
         while winner is None:
             if (
@@ -499,6 +498,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             ):
                 stop_reason = "max_population_steps"
                 break
+
+            # Uma rodada = uma volta do laço: grava numa transação e expira o chat (TTL).
+            if round_scope is not None:
+                round_scope.__exit__(None, None, None)
+            round_scope = world_knowledge.round()
+            round_scope.__enter__()
 
             # Congela os candidatos a Alfa no início da rodada. Uma vida criada
             # durante esta rodada jamais poderá ser escolhida como pai nesta mesma rodada.
@@ -713,15 +718,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             population_steps += 1
             if population_steps % 100 == 0:
-                if population_memory is not None:
-                    cycle_map_id = f"{phase.phase_id}:revision:{phase.revision}"
-                    # Ordem do ciclo: arquivar → vivos processam em lote → apagar o chat.
-                    _archive_collective_chat(experience_deposit, world_knowledge, cycle_map_id)
-                    for active_episode in active:
-                        if active_episode.status == "running":
-                            active_episode._ingest_collective_messages()
-                    world_knowledge.clear_messages(
-                        map_id=f"{phase.phase_id}:revision:{phase.revision}"
+                # O chat já expira sozinho por rodada (arquivando antes de apagar); aqui só
+                # se garante que nada fique sem arquivo no relatório periódico.
+                if experience_deposit is not None:
+                    _archive_collective_chat(
+                        experience_deposit, world_knowledge,
+                        f"{phase.phase_id}:revision:{phase.revision}",
                     )
                 steps = ", ".join(str(item.world.tick) for item in active)
                 scores = ", ".join(str(item.score_tracker.score) for item in active)
@@ -821,6 +823,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"{'=' * 150}\n")
     except KeyboardInterrupt:
         stop_reason = "interrupted"
+    finally:
+        if round_scope is not None:
+            round_scope.__exit__(*sys.exc_info())
 
     curiosity_archive.flush()
     if winner is not None and population_memory is not None:

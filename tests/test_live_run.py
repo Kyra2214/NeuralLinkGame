@@ -44,7 +44,10 @@ def test_one_round_per_call_and_batch_of_rounds(tmp_path):
     assert all(len(points) == 1 for points in second["trails"].values())
     batch = _step(service, 5)
     assert batch["tick"] == 7 and batch["advanced"] == 5
-    assert all(len(points) == 5 for points in batch["trails"].values())
+    # A política de vida (CP-038) pode encerrar um indivíduo pelo piso de pontuação no meio
+    # do lote: quem seguiu vivo avança 5 pontos; quem terminou, menos (e ao menos 1).
+    lengths = [len(points) for points in batch["trails"].values()]
+    assert max(lengths) == 5 and all(1 <= n <= 5 for n in lengths)
 
 
 def test_generation_finishes_and_next_call_starts_the_next_one(tmp_path):

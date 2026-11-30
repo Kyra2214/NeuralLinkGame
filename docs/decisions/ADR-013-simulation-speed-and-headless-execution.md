@@ -62,25 +62,3 @@ O projeto já prevê relógio de passo fixo, runner, pausa/avanço de passo, sep
 ## Consequências
 
 O foco imediato sai da micro-otimização isolada do RaySensor e passa para a capacidade de executar mais experiência útil por unidade de tempo real. O desempenho continua sendo medido, mas a otimização passa a ser orientada por gargalos observados em cargas completas.
-
-
-## Auditoria inicial do código existente - 2026-11-29
-
-Arquivos inspecionados na branch `main`:
-
-- `engine/clock.py`: `SimulationClock` já mantém `fixed_delta_seconds` e acumulador, mas limita a atualização a `max_steps_per_frame` (padrão 8). Não há fator de velocidade configurável.
-- `engine/runner.py`: `SimulationRunner` já oferece start, pause, resume, stop, avanço por frame e passo único. Não expõe controle de velocidade nem orçamento variável de ticks por ciclo.
-- `engine/headless.py`: `run_headless` executa quantidade fixa de passos por `step_once`, sem importar interface. É um caminho simples de execução offline, não um controlador de velocidade em tempo real.
-- `engine/population_runner.py`: `PopulationRunner.step_all` avança a população em lockstep, com ordem estável ou pool de threads; `run_batch` executa até a população terminar ou um orçamento ser atingido. Não oferece ainda uma sessão contínua pausável com velocidade ajustável.
-
-### Lacunas confirmadas pela leitura do código
-
-1. Falta uma API explícita de velocidade que controle quantos ticks fixos são processados por unidade de tempo real.
-2. O limite de 8 passos por frame pode impedir acompanhar velocidades altas e acumular atraso; simplesmente multiplicar o delta seria semanticamente incorreto.
-3. O caminho headless existe e não depende da UI, mas é orientado a quantidade fixa de passos, não a sessões controláveis.
-4. A população possui execução em lote e lockstep, mas ainda precisa de uma abstração de sessão/controle para pausar, retomar, limitar ticks por ciclo e reportar throughput continuamente.
-5. A renderização está em pacote separado, porém o adaptador visual ainda desenha em todo callback; falta desacoplar explicitamente a frequência de apresentação da frequência lógica.
-
-### Próxima unidade de implementação
-
-Começar pelo relógio/runner de mundo isolado, adicionando controle explícito de velocidade e orçamento de ticks sem alterar `fixed_delta_seconds`. Criar testes determinísticos comparando estados após o mesmo número de ticks em velocidades diferentes. Depois aplicar o mesmo contrato ao runner populacional e, por fim, desacoplar a frequência visual. O modo headless e os limites de execução devem continuar funcionando.

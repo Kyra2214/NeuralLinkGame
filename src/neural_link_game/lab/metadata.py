@@ -38,6 +38,9 @@ class ExperimentMetadataBuilder:
                 "revision": phase.revision,
                 "sha256": hashlib.sha256(phase_json.encode("utf-8")).hexdigest(),
             },
+            "chat_decision": bool(
+                (population.metadata.get("neural_interface") or {}).get("chat_decision", False)
+            ),
             "population": {
                 "population_id": population.population_id,
                 "generation": population.generation,
@@ -85,6 +88,13 @@ class ExperimentMetadataBuilder:
                     "hard_memory_limit_bytes": coordinator.execution_budget.hard_memory_limit_bytes,
                 }
                 if coordinator.execution_budget is not None else None
+            ),
+            "life_policy": (
+                {
+                    "max_steps": coordinator.life_policy.max_steps,
+                    "minimum_score": coordinator.life_policy.minimum_score,
+                }
+                if getattr(coordinator, "life_policy", None) is not None else None
             ),
             "memory": {
                 "replay_enabled": coordinator.memory_replay_enabled,

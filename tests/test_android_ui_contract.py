@@ -159,3 +159,114 @@ def test_kotlin_models_and_screens_for_the_live_view_exist():
     for method in ("experiments.live_step", "experiments.live_frame", "experiments.live_abort"):
         assert method in repository
     assert (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "LiveScreen.kt").is_file()
+
+
+# --- Tela de configuração e indicadores de aprendizado (CP-042) ---
+
+_KOTLIN = _ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app"
+
+
+def _experiment(tmp_path, **extra):
+    service = CoreService(tmp_path / "project")
+    phase = create_single_goal_400_phase()
+    assert service.handle("phases.save", {"document": encode_phase(phase)})["ok"]
+    params = {
+        "experiment_id": "contrato", "phase_id": phase.phase_id,
+        "population_size": 3, "seed": 1, "max_steps_per_episode": 20, **extra,
+    }
+    created = service.handle("experiments.create", params)
+    assert created["ok"], created
+    return service, created["result"]
+
+
+def test_status_reports_chat_decision_for_active_and_finished_experiments(tmp_path):
+    service, created = _experiment(tmp_path, chat_decision=True)
+    assert created["chat_decision"] is True
+    assert service.handle("experiments.status", {"experiment_id": "contrato"})["result"]["chat_decision"] is True
+    assert service.handle("experiments.finish", {"experiment_id": "contrato"})["ok"]
+    stopped = service.handle("experiments.status", {"experiment_id": "contrato"})["result"]
+    assert stopped["active"] is False and stopped["chat_decision"] is True
+
+
+def test_chat_decision_defaults_to_off_when_the_ui_does_not_send_it(tmp_path):
+    _, created = _experiment(tmp_path)
+    assert created["chat_decision"] is False
+
+
+def test_learning_response_has_the_keys_read_by_parse_learning(tmp_path):
+    service, _ = _experiment(tmp_path)
+    # Sem gerações: o veredito é `insufficient_data` e o app precisa conseguir ler a resposta.
+    empty = service.handle("experiments.learning", {"experiment_id": "contrato"})["result"]
+    assert {"experiment_id", "goal_known", "generations", "offspring_vs_parents", "knowledge_channels", "trend"} <= set(empty)
+    assert {"verdict", "generations_analyzed", "minimum_generations", "caveat"} <= set(empty["trend"])
+    for _ in range(3):
+        assert service.handle("experiments.run_generation", {"experiment_id": "contrato"})["ok"]
+    report = service.handle("experiments.learning", {"experiment_id": "contrato"})["result"]
+    assert len(report["generations"]) == 3
+    for key in (
+        "generation", "population_size", "mean_score", "mean_progress", "best_progress", "mean_distinct_cells",
+        "mean_exploration_efficiency", "mean_repeat_rate", "success_rate", "floor_rate", "step_limit_rate",
+    ):
+        assert key in report["generations"][0], key
+    assert {"inherited_cells", "chat_cells", "messages_received", "actions_reused", "active"} <= set(report["knowledge_channels"])
+    trend = report["trend"]
+    assert {"verdict", "generations_analyzed", "improved_metrics", "worsened_metrics", "metrics", "caveat"} <= set(trend)
+    for metric in trend["metrics"].values():
+        assert {"early", "late", "delta", "relative", "direction"} <= set(metric)
+    for comparison in report["offspring_vs_parents"]:
+        assert {
+            "generation", "children_compared", "mean_score_delta", "mean_distinct_cells_delta",
+            "mean_progress_delta", "share_scoring_above_parents",
+        } <= set(comparison)
+
+
+def test_kotlin_trend_labels_match_the_core_metrics():
+    from neural_link_game.lab.learning_analysis import HIGHER_IS_BETTER
+
+    source = (_KOTLIN / "ui" / "LearningSection.kt").read_text(encoding="utf-8")
+    labelled = set(re.findall(r'MetricLabel\("(\w+)"', source))
+    assert labelled == set(HIGHER_IS_BETTER)
+
+
+def test_kotlin_configuration_screen_exposes_chat_decision_and_learning():
+    repository = (_KOTLIN / "NlgRepository.kt").read_text(encoding="utf-8")
+    assert '"experiments.learning"' in repository and '"chat_decision"' in repository
+    experiments = (_KOTLIN / "ui" / "ExperimentsScreen.kt").read_text(encoding="utf-8")
+    assert 'Text("Decisão por chat"' in experiments
+    assert "chatDecision: Boolean" in experiments
+    models = (_KOTLIN / "Models.kt").read_text(encoding="utf-8")
+    for name in ("class LearningReport", "fun parseLearning", "chat_decision"):
+        assert name in models
+    lab = (_KOTLIN / "ui" / "LabScreen.kt").read_text(encoding="utf-8")
+    assert "LearningSection(" in lab
+
+
+# --- Política de vida na tela de criação (CP-043) ---
+
+def test_status_reports_the_life_policy_for_active_and_finished_experiments(tmp_path):
+    service, created = _experiment(tmp_path, life_policy={"max_steps": 77, "minimum_score": -5})
+    assert created["life_policy"] == {"max_steps": 77, "minimum_score": -5}
+    assert service.handle("experiments.finish", {"experiment_id": "contrato"})["ok"]
+    stopped = service.handle("experiments.status", {"experiment_id": "contrato"})["result"]
+    assert stopped["life_policy"] == {"max_steps": 77, "minimum_score": -5}
+
+
+def test_status_life_policy_is_the_core_default_when_the_ui_sends_none(tmp_path):
+    from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+
+    _, created = _experiment(tmp_path)
+    default = IndividualLifePolicy()
+    assert created["life_policy"] == {"max_steps": default.max_steps, "minimum_score": default.minimum_score}
+
+
+def test_kotlin_life_policy_defaults_match_the_core():
+    from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+
+    source = (_KOTLIN / "ui" / "ExperimentsScreen.kt").read_text(encoding="utf-8")
+    default = IndividualLifePolicy()
+    assert f"DEFAULT_LIFE_MAX_STEPS = {default.max_steps}" in source
+    assert f"DEFAULT_LIFE_MINIMUM_SCORE = {default.minimum_score}" in source
+    assert 'label = { Text("Passos por vida") }' in source and 'label = { Text("Piso de pontuação") }' in source
+    repository = (_KOTLIN / "NlgRepository.kt").read_text(encoding="utf-8")
+    assert '"life_policy"' in repository and '"max_steps"' in repository and '"minimum_score"' in repository
+    assert "class LifePolicyInfo" in (_KOTLIN / "Models.kt").read_text(encoding="utf-8")

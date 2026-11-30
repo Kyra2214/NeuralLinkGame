@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,11 +50,16 @@ import com.neurallinkgame.app.PopulationInfo
 
 private val IdPattern = Regex("[A-Za-z0-9_-]+")
 
+// Valores iniciais dos campos; espelham `IndividualLifePolicy` do núcleo (conferido por teste de paridade).
+private const val DEFAULT_LIFE_MAX_STEPS = 1000
+private const val DEFAULT_LIFE_MINIMUM_SCORE = -30
+
 @Composable
 fun ExperimentsScreen(
     experiments: List<ExperimentSummary>, states: Map<String, ExperimentState>, busy: Set<String>,
     phases: List<PhaseEntry>,
-    onCreate: (id: String, phaseId: String, name: String, size: Int, seed: Int, steps: Int) -> Unit,
+    onCreate: (id: String, phaseId: String, name: String, size: Int, seed: Int, steps: Int, chatDecision: Boolean,
+        lifeMaxSteps: Int, lifeMinimumScore: Int) -> Unit,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
     onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
 ) {
@@ -93,9 +100,9 @@ fun ExperimentsScreen(
         CreateDialog(
             phases = phases.filter { it.valid }, existingIds = experiments.map { it.id }.toSet(),
             onDismiss = { creating = false },
-        ) { id, phase, name, size, seed, steps ->
+        ) { id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor ->
             creating = false
-            onCreate(id, phase, name, size, seed, steps)
+            onCreate(id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor)
         }
     }
     finishing?.let { id ->
@@ -129,6 +136,13 @@ private fun ExperimentCard(
                 "${summary.id} · geração ${state?.generation ?: summary.latestGeneration}",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (state?.chatDecision == true) StatusPill("Chat nas decisões", NlgTheme.colors.info)
+            state?.lifePolicy?.let {
+                Text(
+                    "Vida: até ${it.maxSteps} passos; encerra com pontuação abaixo de ${it.minimumScore}.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             state?.population?.takeIf { active }?.let { PopulationBar(it) }
             cycle?.let {
                 Text("Última geração concluída: ${it.generation}", style = MaterialTheme.typography.labelMedium)
@@ -201,7 +215,7 @@ private fun PopulationBar(population: PopulationInfo) {
 @Composable
 private fun CreateDialog(
     phases: List<PhaseEntry>, existingIds: Set<String>, onDismiss: () -> Unit,
-    onConfirm: (String, String, String, Int, Int, Int) -> Unit,
+    onConfirm: (String, String, String, Int, Int, Int, Boolean, Int, Int) -> Unit,
 ) {
     var id by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
@@ -209,6 +223,9 @@ private fun CreateDialog(
     var size by rememberSaveable { mutableStateOf("10") }
     var seed by rememberSaveable { mutableStateOf("0") }
     var steps by rememberSaveable { mutableStateOf("10000") }
+    var chatDecision by rememberSaveable { mutableStateOf(false) }
+    var lifeSteps by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MAX_STEPS.toString()) }
+    var lifeFloor by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MINIMUM_SCORE.toString()) }
     val cleanId = id.trim()
     val idError = when {
         cleanId.isEmpty() -> null // ainda não digitou: sem erro, só botão desabilitado
@@ -219,8 +236,11 @@ private fun CreateDialog(
     val sizeValue = size.toIntOrNull()
     val seedValue = seed.toIntOrNull()
     val stepsValue = steps.toIntOrNull()
+    val lifeStepsValue = lifeSteps.trim().toIntOrNull()
+    val lifeFloorValue = lifeFloor.trim().toIntOrNull()
     val valid = cleanId.isNotEmpty() && idError == null && phaseId.isNotBlank() &&
-        sizeValue != null && sizeValue >= 1 && seedValue != null && stepsValue != null && stepsValue >= 1
+        sizeValue != null && sizeValue >= 1 && seedValue != null && stepsValue != null && stepsValue >= 1 &&
+        lifeStepsValue != null && lifeStepsValue >= 1 && lifeFloorValue != null
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -265,11 +285,47 @@ private fun CreateDialog(
                     isError = stepsValue == null || stepsValue < 1, supportingText = { Text("Inteiro, mínimo 1.") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // O rótulo e o texto de apoio ficam dentro da área tocável; o estado também é lido por extenso.
+                Row(
+                    Modifier.fillMaxWidth()
+                        .toggleable(value = chatDecision, role = Role.Switch, onValueChange = { chatDecision = it })
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Decisão por chat", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            if (chatDecision) {
+                                "Ligada: cada indivíduo aceita ou ignora ofertas do chat espacial. A rede ganha 3 entradas e 1 saída."
+                            } else {
+                                "Desligada: o chat não influencia as decisões. Não pode ser alterada pelo app depois de criado."
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = chatDecision, onCheckedChange = null)
+                }
+                Text("Vida do indivíduo", style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(
+                    lifeSteps, { lifeSteps = it }, label = { Text("Passos por vida") }, singleLine = true, keyboardOptions = numbers,
+                    isError = lifeStepsValue == null || lifeStepsValue < 1,
+                    supportingText = { Text("A vida termina neste limite. Vale o menor entre ele e os passos por episódio.") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                // Teclado de texto: o numérico de alguns aparelhos não tem o sinal de menos.
+                OutlinedTextField(
+                    lifeFloor, { lifeFloor = it }, label = { Text("Piso de pontuação") }, singleLine = true,
+                    isError = lifeFloorValue == null,
+                    supportingText = { Text("A vida termina quando a pontuação fica abaixo deste valor. Inteiro, normalmente negativo.") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = {
             TextButton(enabled = valid, onClick = {
-                onConfirm(cleanId, phaseId, name.trim(), sizeValue!!, seedValue!!, stepsValue!!)
+                onConfirm(cleanId, phaseId, name.trim(), sizeValue!!, seedValue!!, stepsValue!!, chatDecision,
+                    lifeStepsValue!!, lifeFloorValue!!)
             }) { Text("Criar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },

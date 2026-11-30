@@ -1,6 +1,7 @@
 """Execução lockstep e em lote de indivíduos isolados."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from time import monotonic
 from typing import Any
 
@@ -47,7 +48,26 @@ class PopulationRunner:
         self.max_workers = min(max_workers or min(population.size, 4), population.size)
         self._executor: ThreadPoolExecutor | None = None
 
+    def _round_memories(self) -> tuple[Any, ...]:
+        """Memórias compartilhadas que agrupam as gravações da rodada numa transação."""
+        memories: dict[int, Any] = {}
+        for member in self.population.members:
+            memory = getattr(member.episode, "world_knowledge_memory", None)
+            if memory is not None and callable(getattr(memory, "round", None)):
+                memories[id(memory)] = memory
+        return tuple(memories.values())
+
     def step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
+        """Avança uma rodada; as gravações na memória coletiva viram uma transação só."""
+        memories = self._round_memories()
+        if not memories:
+            return self._step_all(parallel=parallel)
+        with ExitStack() as stack:
+            for memory in memories:
+                stack.enter_context(memory.round())
+            return self._step_all(parallel=parallel)
+
+    def _step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
         active = self.population.active_members
         shared_boards = {
             id(board): board

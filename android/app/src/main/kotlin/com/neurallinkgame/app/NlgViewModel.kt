@@ -28,6 +28,7 @@ data class UiState(
     val experiments: List<ExperimentSummary> = emptyList(),
     val states: Map<String, ExperimentState> = emptyMap(),
     val histories: Map<String, History> = emptyMap(),
+    val learning: Map<String, LearningReport> = emptyMap(),
     val busy: Set<String> = emptySet(),
     /** Tela ao vivo aberta (mapa + chat dos agentes); `null` quando fechada. */
     val live: LiveUi? = null,
@@ -127,15 +128,26 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
             .onFailure(::fail)
     }
 
+    fun loadLearning(id: String) = viewModelScope.launch {
+        repository.learning(id).onSuccess { report -> _state.update { it.copy(learning = it.learning + (id to report)) } }
+            .onFailure(::fail)
+    }
+
     private fun launchBusy(id: String, block: suspend () -> Unit) = viewModelScope.launch {
         if (id in _state.value.busy) return@launch
         _state.update { it.copy(busy = it.busy + id) }
         try { block() } finally { _state.update { it.copy(busy = it.busy - id) } }
     }
 
-    fun create(id: String, phaseId: String, name: String, populationSize: Int, seed: Int, maxSteps: Int) =
+    fun create(
+        id: String, phaseId: String, name: String, populationSize: Int, seed: Int, maxSteps: Int,
+        chatDecision: Boolean, lifeMaxSteps: Int, lifeMinimumScore: Int,
+    ) =
         launchBusy(id) {
-            repository.create(id, phaseId, name.ifBlank { id }, populationSize, seed, maxSteps)
+            repository.create(
+                id, phaseId, name.ifBlank { id }, populationSize, seed, maxSteps, chatDecision,
+                lifeMaxSteps, lifeMinimumScore,
+            )
                 .onSuccess { status -> _state.update { it.copy(states = it.states + (id to status)) } }
                 .onFailure(::fail)
             refreshExperiments()

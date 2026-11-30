@@ -28,11 +28,18 @@ from neural_link_game.distribution.portable import PortableBundleManager
 from neural_link_game.domain.phase_validation import PhaseValidator
 from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
-from neural_link_game.evolution.population import Population, PopulationFactory
+from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+from neural_link_game.evolution.population import (
+    Population, PopulationFactory, enable_spatial_chat_decision,
+)
+from neural_link_game.lab.learning_analysis import analyze_experiment, goal_position
 from neural_link_game.lab.repository import ExperimentRepository
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.decision import MemoryRetentionPolicy
-from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
+from neural_link_game.memory.world_knowledge import (
+    DEFAULT_MESSAGE_TTL_ROUNDS, WorldKnowledgeMemory,
+)
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
@@ -95,6 +102,7 @@ class CoreService:
             "experiments.live_abort": self._experiments_live_abort,
             "experiments.status": self._experiments_status,
             "experiments.history": self._experiments_history,
+            "experiments.learning": self._experiments_learning,
             "experiments.resume": self._experiments_resume,
             "experiments.finish": self._experiments_finish,
         }
@@ -282,12 +290,14 @@ class CoreService:
         coordinator = self._build_coordinator(
             experiment_id, params.get("budget"),
             params.get("memory_retention_policy"),
+            _life_policy_from_dict(params.get("life_policy")),
         )
         population = PopulationFactory().create(
             phase,
             population_size=population_size,
             seed=seed,
             simulation_config=SimulationConfig(seed=seed, max_steps_per_episode=max_steps),
+            spatial_chat_decision=_optional_bool(params, "chat_decision", False),
         )
         coordinator.start_experiment(
             self._experiments, experiment_id, name, population, notes=notes
@@ -375,15 +385,35 @@ class CoreService:
         if session is not None:
             return self._describe(session)
         manifest = self._experiments.read_manifest(experiment_id)
+        metadata = manifest.get("metadata", {})
         return {
             "experiment_id": experiment_id,
             "active": False,
             "status": manifest.get("status", "unknown"),
             "latest_generation": manifest.get("latest_generation", 0),
+            "chat_decision": bool(
+                isinstance(metadata, dict) and metadata.get("chat_decision", False)
+            ),
+            "life_policy": metadata.get("life_policy") if isinstance(metadata, dict) else None,
         }
 
     def _experiments_history(self, params: dict[str, Any]) -> dict[str, Any]:
         return self._experiments.history(_experiment_id(params))
+
+    def _experiments_learning(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Indicadores de aprendizado entre gerações (somente leitura, sobre o que já foi gravado)."""
+        experiment_id = _experiment_id(params)
+        manifest = self._experiments.read_manifest(experiment_id)
+        metadata = manifest.get("metadata", {})
+        phase_info = metadata.get("phase", {}) if isinstance(metadata, dict) else {}
+        phase_id = phase_info.get("phase_id") if isinstance(phase_info, dict) else None
+        goal = None
+        if phase_id:
+            try:
+                goal = goal_position(self._phases.load(phase_id))
+            except Exception:  # fase removida ou ilegível: segue sem o progresso espacial
+                goal = None
+        return analyze_experiment(self._experiments, experiment_id, goal)
 
     def _experiments_resume(self, params: dict[str, Any]) -> dict[str, Any]:
         """Reativa um experimento persistido a partir do último ponto íntegro."""
@@ -413,7 +443,8 @@ class CoreService:
             memory_info = {}
         retention_data = memory_info.get("retention_policy")
         coordinator = self._build_coordinator(
-            experiment_id, budget_data, retention_data
+            experiment_id, budget_data, retention_data,
+            _life_policy_from_dict(metadata.get("life_policy")),
         )
         coordinator.experiment_repository = self._experiments
         coordinator.experiment_id = experiment_id
@@ -421,6 +452,13 @@ class CoreService:
             population = coordinator.restore_interrupted_run(phase)
         except RuntimeError:
             population = self._restore_latest_checkpoint(coordinator, phase)
+        # Parâmetro explícito vence o manifesto. Checkpoints antigos (cérebros sem as entradas
+        # do chat) são ampliados aqui, de forma determinística, sem mudar o movimento.
+        wants_chat = _optional_bool(
+            params, "chat_decision", bool(metadata.get("chat_decision", False))
+        )
+        if wants_chat:
+            enable_spatial_chat_decision(population, seed=seed)
         session = self._new_session(experiment_id, phase_id, seed, population, coordinator)
         self._sessions[experiment_id] = session
         return self._describe(session)
@@ -439,6 +477,7 @@ class CoreService:
     def _build_coordinator(
         self, experiment_id: str, budget_data: Any,
         retention_data: Any = None,
+        life_policy: IndividualLifePolicy | None = None,
     ) -> EvolutionCoordinator:
         # Cada experimento tem checkpoints e diário próprios em runs/<id>/, evitando
         # colisão entre ids como "generation-0001" de experimentos diferentes.
@@ -453,6 +492,8 @@ class CoreService:
             # vez; a repetição de ações lembradas fica desligada: cada cérebro decide sozinho.
             collective_memory=CollectiveMemory(run_root / "collective.sqlite3"),
             memory_replay_enabled=False,
+            # Política de vida do núcleo: sem ela os indivíduos só terminam no limite de passos.
+            life_policy=life_policy if life_policy is not None else IndividualLifePolicy(),
         )
 
     def _new_session(
@@ -461,19 +502,33 @@ class CoreService:
     ) -> _Session:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
+        world_knowledge = WorldKnowledgeMemory(run_root / "world-knowledge.sqlite3")
+        # Regra do chat: a mensagem dura poucas rodadas e é arquivada no depósito durável do
+        # experimento antes de ser apagada. Assim a informação de quem a publicou chega ao
+        # banco geral mesmo que nenhum outro indivíduo a tenha lido.
+        deposit = CollectiveExperienceDeposit(run_root / "experience-deposit.sqlite3")
+        world_knowledge.configure_message_lifecycle(
+            ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
+            archiver=lambda map_id, messages: deposit.archive(map_id, messages),
+        )
         return _Session(
             experiment_id, phase_id, seed, population, coordinator,
-            world_knowledge=WorldKnowledgeMemory(run_root / "world-knowledge.sqlite3"),
+            world_knowledge=world_knowledge,
         )
 
     def _recover_population(self, session: _Session, cause: BaseException | None) -> None:
         """Volta a população ao início da geração interrompida (a metade andada não vale)."""
         phase = self._phases.load(session.phase_id)
+        had_chat = any(
+            member.episode.spatial_chat_decision_enabled for member in session.population.members
+        )
         try:
             try:
                 session.population = session.coordinator.restore_interrupted_run(phase)
             except RuntimeError:
                 session.population = self._restore_latest_checkpoint(session.coordinator, phase)
+            if had_chat:
+                enable_spatial_chat_decision(session.population, seed=session.base_seed)
         except Exception as exc:
             motivo = f" (causa original: {cause})" if cause is not None else ""
             raise ServiceError(f"Não foi possível restaurar a geração: {exc}{motivo}") from exc
@@ -510,6 +565,11 @@ class CoreService:
             "generation": session.population.generation,
             "generations_run": session.generations_run,
             "live": session.live is not None,
+            "chat_decision": any(
+                member.episode.spatial_chat_decision_enabled
+                for member in session.population.members
+            ),
+            "life_policy": _life_policy_to_dict(session.coordinator.life_policy),
             "population_size": session.population.size,
             "last_cycle": session.last_cycle,
             "population": {key: summary[key] for key in (
@@ -547,6 +607,30 @@ def _budget_from_dict(data: Any) -> ExecutionBudget | None:
     if unknown:
         raise ServiceError(f"Campos desconhecidos em budget: {unknown}.")
     return ExecutionBudget(**data)
+
+
+_LIFE_POLICY_FIELDS = frozenset(item.name for item in fields(IndividualLifePolicy))
+
+
+def _life_policy_to_dict(policy: IndividualLifePolicy | None) -> dict[str, int] | None:
+    if policy is None:
+        return None
+    return {"max_steps": policy.max_steps, "minimum_score": policy.minimum_score}
+
+
+def _life_policy_from_dict(data: Any) -> IndividualLifePolicy:
+    """Política de vida do núcleo; ausente = padrões do núcleo (nunca uma segunda política)."""
+    if data is None:
+        return IndividualLifePolicy()
+    if not isinstance(data, dict):
+        raise ServiceError("life_policy deve ser um objeto.")
+    unknown = sorted(set(data) - _LIFE_POLICY_FIELDS)
+    if unknown:
+        raise ServiceError(f"Campos desconhecidos em life_policy: {unknown}.")
+    try:
+        return IndividualLifePolicy(**data)
+    except (TypeError, ValueError) as exc:
+        raise ServiceError(f"life_policy inválida: {exc}") from exc
 
 
 def _retention_from_dict(data: Any) -> MemoryRetentionPolicy | None:

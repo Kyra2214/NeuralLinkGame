@@ -78,10 +78,11 @@ def _walk(life, steps):
 
 
 # 1 ----------------------------------------------------------------------------------------------
-def test_life_in_2plusx_publishes_evidence_and_receives_in_batch(tmp_path):
+def test_life_in_2plusx_publishes_evidence_and_receives_each_round(tmp_path):
     env = _Env(tmp_path)
     life = env.life(0)
-    assert life.collective_publish_enabled and life.collective_receive_mode == "batch"
+    assert life.collective_publish_enabled and life.collective_receive_mode == "continuous"
+    assert life.collective_evidence_overlay
     _walk(life, 40)
     types = {message["message_type"] for message in env.messages()}
     assert "transition-evidence" in types
@@ -180,7 +181,12 @@ def test_brain_inputs_and_output_follow_the_individual_map_not_the_global_one(tm
     assert first[:-20] == second[:-20]
     assert first[-20:] != second[-20:]
     assert out_first != out_second
-    assert life.world_knowledge_memory.mock_calls == []
+    # CP046 consulta o histórico de chat para comunicação contínua; o sensor
+    # individual, porém, não pode consultar o mapa espacial global.
+    assert not any(
+        call[0] in {"get_cell_knowledge", "query_cell_knowledge", "query_world_cell"}
+        for call in life.world_knowledge_memory.mock_calls
+    )
 
 
 # 9 ----------------------------------------------------------------------------------------------

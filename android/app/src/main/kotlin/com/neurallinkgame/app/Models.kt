@@ -35,12 +35,19 @@ data class CycleSummary(
     val diversity: Double, val stagnant: Boolean, val stopReason: String?, val budgetExceeded: Boolean,
 )
 
+/** Política de vida do núcleo: limite de passos por vida e piso de pontuação. */
+data class LifePolicyInfo(val maxSteps: Int, val minimumScore: Int)
+
 data class ExperimentState(
     val id: String, val phaseId: String?, val active: Boolean, val generation: Int,
     val generationsRun: Int, val population: PopulationInfo?, val lastCycle: CycleSummary?,
     val status: String?,
     /** Há uma geração ao vivo em andamento no núcleo (pode ser retomada na tela ao vivo). */
     val live: Boolean = false,
+    /** Decisão por chat ligada (3 entradas e 1 saída a mais na rede); vem do núcleo, não do app. */
+    val chatDecision: Boolean = false,
+    /** Política de vida em uso; `null` em experimentos antigos, que usam os padrões do núcleo ao retomar. */
+    val lifePolicy: LifePolicyInfo? = null,
 )
 
 data class History(
@@ -148,6 +155,10 @@ fun parseExperimentState(result: JSONObject): ExperimentState {
         lastCycle = cycle,
         status = result.optStringOrNull("status"),
         live = result.optBoolean("live", false),
+        chatDecision = result.optBoolean("chat_decision", false),
+        lifePolicy = result.optJSONObject("life_policy")?.let {
+            LifePolicyInfo(it.optInt("max_steps"), it.optInt("minimum_score"))
+        },
     )
 }
 
@@ -161,6 +172,103 @@ fun parseHistory(result: JSONObject): History = History(
     newDiscoveries = result.optJSONArray("new_discoveries").floats(),
     knownDiscoveries = result.optJSONArray("known_discoveries").floats(),
 )
+
+// ---------------------------------------------------------------------------------------------
+// Indicadores de aprendizado (`experiments.learning`, somente leitura)
+// ---------------------------------------------------------------------------------------------
+
+/** Agregado de uma geração; `null` quando o núcleo não tem o dado (ex.: fase sem alvo). */
+data class LearningGeneration(
+    val generation: Int, val populationSize: Int,
+    val meanScore: Double?, val meanProgress: Double?, val bestProgress: Double?,
+    val meanDistinctCells: Double?, val meanExplorationEfficiency: Double?, val meanRepeatRate: Double?,
+    val successRate: Double, val floorRate: Double, val stepLimitRate: Double,
+)
+
+/** Primeiro terço contra último terço da série de uma métrica; `direction`: improved, worsened ou unchanged. */
+data class TrendMetric(
+    val key: String, val early: Double, val late: Double, val delta: Double, val relative: Double,
+    val direction: String,
+)
+
+/** `verdict`: improving, worsening, inconclusive ou insufficient_data. */
+data class LearningTrend(
+    val verdict: String, val generationsAnalyzed: Int, val minimumGenerations: Int,
+    val improvedMetrics: Int, val worsenedMetrics: Int, val metrics: List<TrendMetric>, val caveat: String,
+)
+
+data class KnowledgeChannels(
+    val inheritedCells: Int, val chatCells: Int, val messagesReceived: Int, val actionsReused: Int,
+    val active: Boolean,
+)
+
+/** Filhos de uma geração contra a média dos pais da anterior. */
+data class OffspringComparison(
+    val generation: Int, val childrenCompared: Int, val meanScoreDelta: Double,
+    val meanDistinctCellsDelta: Double, val meanProgressDelta: Double?, val shareAboveParents: Double,
+)
+
+data class LearningReport(
+    val experimentId: String, val goalKnown: Boolean, val generations: List<LearningGeneration>,
+    val offspring: List<OffspringComparison>, val channels: KnowledgeChannels, val trend: LearningTrend,
+)
+
+private fun JSONObject.optDoubleOrNull(key: String): Double? =
+    if (!has(key) || isNull(key)) null else getDouble(key)
+
+fun parseLearning(result: JSONObject): LearningReport {
+    val generationsJson = result.optJSONArray("generations") ?: JSONArray()
+    val generations = List(generationsJson.length()) {
+        val item = generationsJson.getJSONObject(it)
+        LearningGeneration(
+            generation = item.getInt("generation"), populationSize = item.optInt("population_size"),
+            meanScore = item.optDoubleOrNull("mean_score"),
+            meanProgress = item.optDoubleOrNull("mean_progress"), bestProgress = item.optDoubleOrNull("best_progress"),
+            meanDistinctCells = item.optDoubleOrNull("mean_distinct_cells"),
+            meanExplorationEfficiency = item.optDoubleOrNull("mean_exploration_efficiency"),
+            meanRepeatRate = item.optDoubleOrNull("mean_repeat_rate"),
+            successRate = item.optDouble("success_rate", 0.0), floorRate = item.optDouble("floor_rate", 0.0),
+            stepLimitRate = item.optDouble("step_limit_rate", 0.0),
+        )
+    }
+    val offspringJson = result.optJSONArray("offspring_vs_parents") ?: JSONArray()
+    val offspring = List(offspringJson.length()) {
+        val item = offspringJson.getJSONObject(it)
+        OffspringComparison(
+            generation = item.getInt("generation"), childrenCompared = item.optInt("children_compared"),
+            meanScoreDelta = item.optDouble("mean_score_delta"),
+            meanDistinctCellsDelta = item.optDouble("mean_distinct_cells_delta"),
+            meanProgressDelta = item.optDoubleOrNull("mean_progress_delta"),
+            shareAboveParents = item.optDouble("share_scoring_above_parents"),
+        )
+    }
+    val channelsJson = result.optJSONObject("knowledge_channels")
+    val channels = KnowledgeChannels(
+        inheritedCells = channelsJson?.optInt("inherited_cells") ?: 0, chatCells = channelsJson?.optInt("chat_cells") ?: 0,
+        messagesReceived = channelsJson?.optInt("messages_received") ?: 0,
+        actionsReused = channelsJson?.optInt("actions_reused") ?: 0, active = channelsJson?.optBoolean("active") ?: false,
+    )
+    val trendJson = result.getJSONObject("trend")
+    val metricsJson = trendJson.optJSONObject("metrics")
+    val metrics = if (metricsJson == null) emptyList() else metricsJson.keys().asSequence().map { key ->
+        val item = metricsJson.getJSONObject(key)
+        TrendMetric(
+            key, item.optDouble("early"), item.optDouble("late"), item.optDouble("delta"),
+            item.optDouble("relative"), item.optString("direction", "unchanged"),
+        )
+    }.toList()
+    return LearningReport(
+        experimentId = result.getString("experiment_id"), goalKnown = result.optBoolean("goal_known", false),
+        generations = generations, offspring = offspring, channels = channels,
+        trend = LearningTrend(
+            verdict = trendJson.optString("verdict", "insufficient_data"),
+            generationsAnalyzed = trendJson.optInt("generations_analyzed"),
+            minimumGenerations = trendJson.optInt("minimum_generations", 3),
+            improvedMetrics = trendJson.optInt("improved_metrics"), worsenedMetrics = trendJson.optInt("worsened_metrics"),
+            metrics = metrics, caveat = trendJson.optString("caveat"),
+        ),
+    )
+}
 
 // ---------------------------------------------------------------------------------------------
 // Geração ao vivo (`experiments.live_step` / `experiments.live_frame`)

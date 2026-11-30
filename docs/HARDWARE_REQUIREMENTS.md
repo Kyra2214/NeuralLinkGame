@@ -28,12 +28,11 @@ Esses valores são orientação inicial. Não usar esta seção como especifica�
 
 ## Medições registradas
 
-Aparelho do desenvolvedor (modelo não registrado), Termux, Python 3.14.10, 2026-11-28. Comando: `python -m neural_link_game.lab.benchmarks --entities 200 --steps 300`.
+Aparelho do desenvolvedor (modelo não registrado), Termux, Python 3.14.10. Comando: `python -m neural_link_game.lab.benchmarks --entities 200 --steps 300`.
 
 | Versão | Tempo por passo (física) |
 | --- | --- |
-| Antes da CP-012 (laço O(n²) na fase estreita) | 27,7 ms (8,30 s em 300 passos) |
-| Depois da CP-012 (somente candidatos do broadphase) | 7,4 ms (2,22 s em 300 passos) |
+| Fase estreita só com candidatos do broadphase | 7,4 ms (2,22 s em 300 passos) |
 
 Escopo e limites: 200 agentes circulares parados, em grade com espaçamento de 3,0 e raio de colisão de 0,45; sem paredes, retângulos, limites do mundo ou zonas; 0 pares candidatos de 19.900 possíveis no último passo, portanto sem resolução de contatos. Mede só `PhysicsSystem.update`: não inclui rede neural, sensores, objetivos, memória, evolução nem renderização. Uma execução por versão, sem controle de temperatura ou de carga do aparelho. Serve para comparar versões do código, não como desempenho de jogo.
 

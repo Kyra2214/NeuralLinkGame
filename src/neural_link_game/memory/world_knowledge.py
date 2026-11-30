@@ -4,16 +4,23 @@ Cada observação é append-only e preserva origem, geração, episódio e insta
 A visão atual de uma célula é derivada do histórico, nunca substitui o histórico.
 """
 
+import bisect
 import json
 import math
 import sqlite3
+import threading
 import time
+import weakref
+from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterator
 
 
 _SCHEMA_VERSION = 2
+
+# Mensagens do chat vivem poucas rodadas: publicada na rodada r, some no fim da rodada r+TTL.
+DEFAULT_MESSAGE_TTL_ROUNDS = 2
 
 
 def _encode(value: Any) -> str:
@@ -23,13 +30,57 @@ def _encode(value: Any) -> str:
     )
 
 
+_SYNCHRONOUS_MODES = ("OFF", "NORMAL", "FULL", "EXTRA")
+_COUNTERS = (
+    "connections_opened", "reads", "writes", "rows_written",
+    "transactions", "rollbacks",
+)
+_SECONDS = ("db_seconds", "commit_seconds")
+
+
+class _Handles:
+    """Conexões abertas, separadas do objeto para poderem ser fechadas na coleta de lixo."""
+
+    def __init__(self) -> None:
+        self.connections: dict[str, sqlite3.Connection] = {}
+        self.begun: set[str] = set()
+
+    def close_all(self) -> None:
+        for connection in list(self.connections.values()):
+            try:
+                connection.close()
+            except sqlite3.Error:  # fechamento de melhor esforço
+                pass
+        self.connections.clear()
+        self.begun.clear()
+
+
 class WorldKnowledgeMemory:
-    """Armazena fatos observados sobre células e mantém histórico de contradições."""
+    """Armazena fatos observados sobre células e mantém histórico de contradições.
+
+    Armazenamento: por padrão, uma conexão persistente por arquivo, ``synchronous=NORMAL``
+    (em WAL, um desligamento abrupto do aparelho pode perder as últimas transações
+    confirmadas, mas nunca corrompe o banco) e uma transação por rodada: dentro de
+    ``round()`` as gravações ficam numa única transação confirmada ao sair. Fora de uma
+    rodada, cada operação continua confirmada na hora. ``persistent_connection=False``
+    restaura o modo anterior (uma conexão por operação, ``synchronous=FULL``, sem
+    transação por rodada) e existe para medir a diferença no mesmo código.
+    """
 
     def __init__(
         self, database_path: str | Path, *,
         chat_database_path: str | Path | None = None,
+        persistent_connection: bool = True,
+        synchronous: str | None = None,
     ) -> None:
+        if not isinstance(persistent_connection, bool):
+            raise ValueError("persistent_connection deve ser booleano.")
+        if synchronous is None:
+            synchronous = "NORMAL" if persistent_connection else "FULL"
+        if not isinstance(synchronous, str) or synchronous.upper() not in _SYNCHRONOUS_MODES:
+            raise ValueError(f"synchronous deve ser um de {_SYNCHRONOUS_MODES}.")
+        self.persistent_connection = persistent_connection
+        self.synchronous = synchronous.upper()
         self.database_path = Path(database_path).expanduser().resolve()
         self.chat_database_path = (
             Path(chat_database_path).expanduser().resolve()
@@ -37,42 +88,292 @@ class WorldKnowledgeMemory:
         )
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.chat_database_path.parent.mkdir(parents=True, exist_ok=True)
+        # O bloqueio protege cada operação (não a rodada inteira): as threads do executor
+        # chamam a memória enquanto a thread que abriu a rodada espera por elas.
+        self._lock = threading.RLock()
+        self._handles = _Handles()
+        self._finalizer = weakref.finalize(self, self._handles.close_all)
+        self._round_depth = 0
+        self._totals: dict[str, float] = {name: 0 for name in _COUNTERS}
+        self._totals.update({name: 0.0 for name in _SECONDS})
+        self._rounds = {"count": 0, "operations": 0, "transactions": 0,
+                        "db_seconds": 0.0, "commit_seconds": 0.0, "max_db_seconds": 0.0}
+        self._round_start: dict[str, float] = {}
+        self._last_round: dict[str, float] = {}
+        # Chat da rodada: uma consulta ao banco serve a todos os indivíduos (V3) e as
+        # mensagens de evidência são gravadas em lote no fim da rodada (V4).
+        self._chat_cache: dict[str, dict[str, Any]] = {}
+        self._pending_chat: list[tuple[Any, ...]] = []
+        self._chat_stats = {"cache_loads": 0, "cache_hits": 0, "buffered": 0, "flushed": 0,
+                            "expired": 0, "archived": 0}
+        # Ciclo de vida da mensagem (TTL por rodada). Desligado por padrão: quem quer o
+        # comportamento chama ``configure_message_lifecycle``. O TTL conta rodadas, não o
+        # ``tick`` da mensagem, porque o tick é o da vida de cada indivíduo (reinicia a cada
+        # nascimento) e não serve de relógio comum.
+        self._message_ttl_rounds: int | None = None
+        self._message_archiver: Callable[[str, tuple[dict[str, Any], ...]], Any] | None = None
+        self._round_marks: dict[str, deque[int]] = {}
         self._initialize()
         if self.chat_database_path != self.database_path:
             self._initialize_chat_database()
 
-    def _connect(self) -> sqlite3.Connection:
+    # ------------------------------------------------------------------ conexões
+    def _kind_path(self, kind: str) -> Path:
+        return self.chat_database_path if kind == "chat" else self.database_path
+
+    def _handle_key(self, kind: str) -> str:
+        # Com um único arquivo, o chat e o conhecimento compartilham a mesma conexão: duas
+        # conexões gravando no mesmo arquivo dentro de uma rodada travariam uma à outra.
+        return "chat" if kind == "chat" and self.chat_database_path != self.database_path else "main"
+
+    def _open(self, kind: str) -> sqlite3.Connection:
         connection = sqlite3.connect(
-            self.database_path, timeout=30.0, isolation_level="IMMEDIATE"
+            self._kind_path(kind), timeout=30.0, isolation_level=None,
+            check_same_thread=False,
         )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout = 30000")
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute(f"PRAGMA synchronous = {self.synchronous}")
+        self._totals["connections_opened"] += 1
         return connection
 
     @contextmanager
-    def _connection(self):
-        connection = self._connect()
-        try:
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+    def _acquire(self, kind: str) -> Iterator[tuple[sqlite3.Connection, str]]:
+        key = self._handle_key(kind)
+        if not self.persistent_connection:
+            connection = self._open(kind)
+            try:
+                yield connection, key
+            finally:
+                connection.close()
+            return
+        connection = self._handles.connections.get(key)
+        if connection is None:
+            connection = self._handles.connections[key] = self._open(kind)
+        yield connection, key
 
-    def _chat_connection(self):
-        connection = sqlite3.connect(
-            self.chat_database_path, timeout=30.0, isolation_level="IMMEDIATE"
-        )
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA busy_timeout = 30000")
-        connection.execute("PRAGMA foreign_keys = ON")
-        return connection
+    def _begin(self, connection: sqlite3.Connection, key: str) -> None:
+        connection.execute("BEGIN IMMEDIATE")
+        self._handles.begun.add(key)
+
+    @contextmanager
+    def _read(self, kind: str = "main") -> Iterator[sqlite3.Connection]:
+        """Leitura: sem transação própria; dentro de uma rodada enxerga as gravações dela."""
+        with self._lock, self._acquire(kind) as (connection, _key):
+            started = time.perf_counter()
+            self._totals["reads"] += 1
+            try:
+                yield connection
+            finally:
+                self._totals["db_seconds"] += time.perf_counter() - started
+
+    @contextmanager
+    def _write(self, kind: str = "main") -> Iterator[sqlite3.Connection]:
+        """Gravação atômica: confirma na hora ou, dentro de uma rodada, no fim dela."""
+        with self._lock, self._acquire(kind) as (connection, key):
+            started = time.perf_counter()
+            self._totals["writes"] += 1
+            in_round = self._round_depth > 0 and self.persistent_connection
+            try:
+                if in_round:
+                    if key not in self._handles.begun:
+                        self._begin(connection, key)
+                    connection.execute("SAVEPOINT nlg_operation")
+                    try:
+                        yield connection
+                    except BaseException:
+                        connection.execute("ROLLBACK TO nlg_operation")
+                        connection.execute("RELEASE nlg_operation")
+                        self._totals["rollbacks"] += 1
+                        raise
+                    connection.execute("RELEASE nlg_operation")
+                else:
+                    self._begin(connection, key)
+                    try:
+                        yield connection
+                    except BaseException:
+                        connection.execute("ROLLBACK")
+                        self._handles.begun.discard(key)
+                        self._totals["rollbacks"] += 1
+                        raise
+                    commit_started = time.perf_counter()
+                    connection.execute("COMMIT")
+                    self._handles.begun.discard(key)
+                    self._totals["transactions"] += 1
+                    self._totals["commit_seconds"] += time.perf_counter() - commit_started
+            finally:
+                self._totals["db_seconds"] += time.perf_counter() - started
+
+    @contextmanager
+    def _raw(self, kind: str = "main") -> Iterator[sqlite3.Connection]:
+        """Acesso sem transação gerida (criação do esquema, PRAGMAs que exigem autocommit)."""
+        with self._lock, self._acquire(kind) as (connection, _key):
+            yield connection
+
+    # ------------------------------------------------------------------ rodada
+    @contextmanager
+    def round(self) -> Iterator["WorldKnowledgeMemory"]:
+        """Agrupa as gravações de uma rodada numa única transação por arquivo.
+
+        Reentrante: só a rodada mais externa confirma. Se o bloco levanta exceção, as
+        gravações da rodada são desfeitas (a geração interrompida não vale). No modo sem
+        conexão persistente a rodada é apenas contada e cada operação confirma na hora.
+        """
+        with self._lock:
+            if self._round_depth == 0:
+                self._round_start = {
+                    name: float(value) for name, value in self._totals.items()
+                }
+            self._round_depth += 1
+        try:
+            yield self
+        except BaseException:
+            self._leave_round(failed=True)
+            raise
+        else:
+            self._leave_round(failed=False)
+
+    def _leave_round(self, *, failed: bool) -> None:
+        flush_error: BaseException | None = None
+        with self._lock:
+            if self._round_depth == 1:
+                if failed:
+                    self._pending_chat.clear()
+                else:
+                    try:
+                        self._flush_pending_chat()
+                        self._expire_messages()
+                    except BaseException as exc:  # a rodada inteira é desfeita
+                        flush_error = exc
+                        failed = True
+                        self._pending_chat.clear()
+            self._round_depth -= 1
+            if self._round_depth > 0:
+                return
+            self._chat_cache.clear()
+            error: BaseException | None = None
+            for key in sorted(self._handles.begun):
+                connection = self._handles.connections.get(key)
+                if connection is None:
+                    continue
+                try:
+                    if failed or error is not None:
+                        connection.execute("ROLLBACK")
+                        self._totals["rollbacks"] += 1
+                    else:
+                        started = time.perf_counter()
+                        connection.execute("COMMIT")
+                        elapsed = time.perf_counter() - started
+                        self._totals["transactions"] += 1
+                        self._totals["commit_seconds"] += elapsed
+                        self._totals["db_seconds"] += elapsed
+                except sqlite3.Error as exc:
+                    try:
+                        connection.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                    self._totals["rollbacks"] += 1
+                    error = exc
+            self._handles.begun.clear()
+            self._record_round()
+            if flush_error is not None:
+                raise flush_error
+            if error is not None and not failed:
+                raise error
+
+    def _record_round(self) -> None:
+        delta = {
+            name: float(self._totals[name]) - self._round_start.get(name, 0.0)
+            for name in self._totals
+        }
+        operations = int(delta["reads"] + delta["writes"])
+        self._last_round = {
+            "operations": operations,
+            "rows_written": int(delta["rows_written"]),
+            "transactions": int(delta["transactions"]),
+            "connections_opened": int(delta["connections_opened"]),
+            "db_seconds": round(delta["db_seconds"], 6),
+            "commit_seconds": round(delta["commit_seconds"], 6),
+        }
+        self._rounds["count"] += 1
+        self._rounds["operations"] += operations
+        self._rounds["transactions"] += int(delta["transactions"])
+        self._rounds["db_seconds"] += delta["db_seconds"]
+        self._rounds["commit_seconds"] += delta["commit_seconds"]
+        self._rounds["max_db_seconds"] = max(self._rounds["max_db_seconds"], delta["db_seconds"])
+
+    # ------------------------------------------------------------------ medição
+    def stats(self) -> dict[str, Any]:
+        """Contadores de tempo e de operações (JSON puro): total, por rodada e última rodada."""
+        with self._lock:
+            count = int(self._rounds["count"])
+            totals = {
+                name: (round(value, 6) if name in _SECONDS else int(value))
+                for name, value in self._totals.items()
+            }
+            per_round = {
+                "rounds": count,
+                "operations": int(self._rounds["operations"]),
+                "transactions": int(self._rounds["transactions"]),
+                "db_seconds": round(self._rounds["db_seconds"], 6),
+                "commit_seconds": round(self._rounds["commit_seconds"], 6),
+                "max_db_seconds": round(self._rounds["max_db_seconds"], 6),
+                "avg_db_ms": round(1000.0 * self._rounds["db_seconds"] / count, 4) if count else None,
+                "avg_operations": round(self._rounds["operations"] / count, 3) if count else None,
+                "avg_transactions": round(self._rounds["transactions"] / count, 3) if count else None,
+            }
+            return {
+                "persistent_connection": self.persistent_connection,
+                "synchronous": self.synchronous,
+                "round_open": self._round_depth > 0,
+                "totals": totals,
+                "rounds": per_round,
+                "last_round": dict(self._last_round),
+                "chat": dict(self._chat_stats),
+            }
+
+    def reset_stats(self) -> None:
+        with self._lock:
+            for name in _COUNTERS:
+                self._totals[name] = 0
+            for name in _SECONDS:
+                self._totals[name] = 0.0
+            self._rounds = {"count": 0, "operations": 0, "transactions": 0,
+                            "db_seconds": 0.0, "commit_seconds": 0.0, "max_db_seconds": 0.0}
+            self._last_round = {}
+            self._round_start = {}
+            self._chat_stats = {k: 0 for k in self._chat_stats}
+
+    # ------------------------------------------------------------------ ciclo de vida
+    def close(self) -> None:
+        """Confirma o que estiver pendente e fecha as conexões; o objeto reabre sob demanda."""
+        with self._lock:
+            if self._pending_chat:
+                try:
+                    self._flush_pending_chat()
+                except sqlite3.Error:
+                    self._pending_chat.clear()
+            self._chat_cache.clear()
+            for key in sorted(self._handles.begun):
+                connection = self._handles.connections.get(key)
+                if connection is not None:
+                    try:
+                        connection.execute("COMMIT")
+                        self._totals["transactions"] += 1
+                    except sqlite3.Error:
+                        pass
+            self._round_depth = 0
+            self._handles.close_all()
+
+    def __enter__(self) -> "WorldKnowledgeMemory":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
 
     def _initialize_chat_database(self) -> None:
-        with self._chat_connection() as connection:
+        with self._raw("chat") as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS world_knowledge_metadata (
@@ -96,7 +397,7 @@ class WorldKnowledgeMemory:
         """Retorna o cursor atual para que recém-nascidos não recebam mensagens antigas."""
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
-        with self._chat_connection() as connection:
+        with self._read("chat") as connection:
             row = connection.execute(
                 "SELECT COALESCE(MAX(message_id), 0) FROM collective_messages WHERE map_id=?",
                 (map_id,),
@@ -109,7 +410,7 @@ class WorldKnowledgeMemory:
         """Lê todas as mensagens do mapa (inclusive dirigidas), para arquivamento antes da limpeza."""
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
-        with self._chat_connection() as connection:
+        with self._read("chat") as connection:
             rows = connection.execute(
                 "SELECT * FROM collective_messages WHERE map_id=? AND message_id>? "
                 "ORDER BY message_id ASC LIMIT ?",
@@ -123,18 +424,85 @@ class WorldKnowledgeMemory:
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
         } for row in rows)
 
+    # ------------------------------------------------------------------ ciclo de vida
+    def configure_message_lifecycle(
+        self, *, ttl_rounds: int | None = DEFAULT_MESSAGE_TTL_ROUNDS,
+        archiver: Callable[[str, tuple[dict[str, Any], ...]], Any] | None = None,
+    ) -> None:
+        """Liga (ou desliga, com ``None``) a expiração das mensagens do chat por rodada.
+
+        Uma mensagem fica legível nas ``ttl_rounds`` rodadas seguintes à sua publicação e é
+        apagada no fim da última delas, dentro da transação da rodada. Antes de apagar, o
+        ``archiver(map_id, mensagens)`` recebe o que vai sair, para que a informação chegue
+        ao banco geral mesmo que ninguém a tenha lido. Se o arquivamento falha, a rodada
+        inteira é desfeita e nada é apagado. Os ids nunca reiniciam; cada leitor usa cursor.
+        """
+        if ttl_rounds is not None and (
+            isinstance(ttl_rounds, bool) or not isinstance(ttl_rounds, int) or ttl_rounds < 1
+        ):
+            raise ValueError("ttl_rounds deve ser inteiro positivo ou None.")
+        if archiver is not None and not callable(archiver):
+            raise ValueError("archiver deve ser chamável ou None.")
+        with self._lock:
+            self._message_ttl_rounds = ttl_rounds
+            self._message_archiver = archiver
+            # Reinicia a contagem para a nova configuração, mas mantém os mapas
+            # que já tinham mensagens. Assim, a primeira rodada após a
+            # configuração também marca o histórico existente e o TTL não fica
+            # silenciosamente desabilitado até uma nova publicação.
+            self._round_marks = {
+                map_id: deque() for map_id in self._round_marks
+            } if ttl_rounds is not None else {}
+
+    @property
+    def message_ttl_rounds(self) -> int | None:
+        return self._message_ttl_rounds
+
+    def _track_map(self, map_id: str) -> None:
+        if self._message_ttl_rounds is not None and map_id not in self._round_marks:
+            self._round_marks[map_id] = deque()
+
+    def _expire_messages(self) -> None:
+        """Fim de rodada: marca o último id de cada mapa e apaga o que passou do TTL."""
+        ttl = self._message_ttl_rounds
+        if ttl is None:
+            return
+        for map_id, marks in self._round_marks.items():
+            marks.append(self.latest_message_id(map_id=map_id))
+            if len(marks) <= ttl:
+                continue
+            horizon = marks.popleft()  # último id da rodada que acaba de completar o TTL
+            if horizon <= 0:
+                continue
+            doomed = self.read_all_messages(map_id=map_id, after_message_id=0, limit=1_000_000)
+            doomed = tuple(m for m in doomed if int(m["message_id"]) <= horizon)
+            if not doomed:
+                continue
+            if self._message_archiver is not None:
+                self._message_archiver(map_id, doomed)
+                self._chat_stats["archived"] += len(doomed)
+            with self._write("chat") as connection:
+                cursor = connection.execute(
+                    "DELETE FROM collective_messages WHERE map_id=? AND message_id<=?",
+                    (map_id, horizon),
+                )
+                self._chat_stats["expired"] += int(cursor.rowcount)
+            self._chat_cache.pop(map_id, None)
+
     def clear_messages(self, *, map_id: str) -> int:
         """Descarta mensagens do ciclo já processado; IDs nunca são reiniciados."""
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
-        with self._chat_connection() as connection:
+        with self._lock:
+            self._chat_cache.pop(map_id, None)
+        with self._write("chat") as connection:
             cursor = connection.execute(
                 "DELETE FROM collective_messages WHERE map_id=?", (map_id,)
             )
             return int(cursor.rowcount)
 
     def _initialize(self) -> None:
-        with self._connection() as connection:
+        with self._raw() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(
                 """
@@ -186,40 +554,46 @@ class WorldKnowledgeMemory:
                     ON collective_messages(map_id, recipient_id, message_id);
                 """
             )
-            row = connection.execute(
-                "SELECT value FROM world_knowledge_metadata WHERE key='schema_version'"
-            ).fetchone()
-            if row is None:
-                connection.execute(
-                    "INSERT INTO world_knowledge_metadata(key,value) VALUES('schema_version',?)",
-                    (str(_SCHEMA_VERSION),),
-                )
-            else:
-                current_version = int(row["value"])
-                if current_version == 1:
-                    columns = {
-                        item["name"] for item in connection.execute(
-                            "PRAGMA table_info(cell_observations)"
-                        ).fetchall()
-                    }
-                    if "experience_delta" not in columns:
-                        connection.execute(
-                            "ALTER TABLE cell_observations ADD COLUMN experience_delta INTEGER"
-                        )
-                    if "entry_direction" not in columns:
-                        connection.execute(
-                            "ALTER TABLE cell_observations ADD COLUMN entry_direction TEXT"
-                        )
-                    if "experience_note" not in columns:
-                        connection.execute(
-                            "ALTER TABLE cell_observations ADD COLUMN experience_note TEXT"
-                        )
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                row = connection.execute(
+                    "SELECT value FROM world_knowledge_metadata WHERE key='schema_version'"
+                ).fetchone()
+                if row is None:
                     connection.execute(
-                        "UPDATE world_knowledge_metadata SET value=? WHERE key='schema_version'",
+                        "INSERT INTO world_knowledge_metadata(key,value) VALUES('schema_version',?)",
                         (str(_SCHEMA_VERSION),),
                     )
-                elif current_version != _SCHEMA_VERSION:
-                    raise ValueError("Versão do banco de conhecimento espacial não suportada.")
+                else:
+                    current_version = int(row["value"])
+                    if current_version == 1:
+                        columns = {
+                            item["name"] for item in connection.execute(
+                                "PRAGMA table_info(cell_observations)"
+                            ).fetchall()
+                        }
+                        if "experience_delta" not in columns:
+                            connection.execute(
+                                "ALTER TABLE cell_observations ADD COLUMN experience_delta INTEGER"
+                            )
+                        if "entry_direction" not in columns:
+                            connection.execute(
+                                "ALTER TABLE cell_observations ADD COLUMN entry_direction TEXT"
+                            )
+                        if "experience_note" not in columns:
+                            connection.execute(
+                                "ALTER TABLE cell_observations ADD COLUMN experience_note TEXT"
+                            )
+                        connection.execute(
+                            "UPDATE world_knowledge_metadata SET value=? WHERE key='schema_version'",
+                            (str(_SCHEMA_VERSION),),
+                        )
+                    elif current_version != _SCHEMA_VERSION:
+                        raise ValueError("Versão do banco de conhecimento espacial não suportada.")
+            except BaseException:
+                connection.execute("ROLLBACK")
+                raise
+            connection.execute("COMMIT")
 
     def record_cell_observation(
         self,
@@ -278,8 +652,7 @@ class WorldKnowledgeMemory:
             f"{map_id}:{layer_id}:{cell_x}:{cell_y}:"
             f"{individual_id}:{episode_id}:{tick}:{now:.9f}"
         )
-        with self._connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        with self._write() as connection:
             connection.executemany(
                 """
                 INSERT INTO cell_observations(
@@ -298,6 +671,7 @@ class WorldKnowledgeMemory:
                     for key, value in encoded.items()
                 ],
             )
+            self._totals["rows_written"] += len(encoded)
             return len(encoded)
 
     def get_cell_knowledge(
@@ -310,7 +684,7 @@ class WorldKnowledgeMemory:
         include_history: bool = True,
     ) -> dict[str, Any] | None:
         """Retorna o fato mais recente por atributo e, opcionalmente, todas as evidências."""
-        with self._connection() as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 """
                 SELECT * FROM cell_observations
@@ -363,6 +737,40 @@ class WorldKnowledgeMemory:
             result["experiences"] = list(experience_groups.values())
         return result
 
+    @staticmethod
+    def _validate_message(
+        map_id: Any, sender_id: Any, generation: Any, episode_id: Any, tick: Any,
+        message_type: Any, payload: Any, recipient_id: Any,
+    ) -> str:
+        for name, value in (
+            ("map_id", map_id), ("sender_id", sender_id),
+            ("episode_id", episode_id), ("message_type", message_type),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} deve ser texto não vazio.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick deve ser inteiro não negativo.")
+        if recipient_id is not None and (
+            not isinstance(recipient_id, str) or not recipient_id.strip()
+        ):
+            raise ValueError("recipient_id deve ser texto não vazio ou None.")
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("payload deve conter a informação da mensagem.")
+        return _encode(payload)
+
+    _INSERT_MESSAGE = (
+        "INSERT INTO collective_messages(map_id, sender_id, generation, episode_id, tick, "
+        "message_type, payload_json, recipient_id, created_at) VALUES(?,?,?,?,?,?,?,?,?)"
+    )
+
+    def _cache_append(self, map_id: str, message_id: int, row: tuple[Any, ...]) -> None:
+        entry = self._chat_cache.get(map_id)
+        if entry is not None and (not entry["ids"] or message_id > entry["ids"][-1]):
+            entry["ids"].append(message_id)
+            entry["rows"].append((message_id,) + row)
+
     def publish_message(
         self,
         *,
@@ -380,37 +788,105 @@ class WorldKnowledgeMemory:
         recipient_id=None significa mensagem para toda a população. Mensagens são
         append-only: a comunicação ao vivo e a herança histórica usam a mesma fonte.
         """
-        for name, value in (
-            ("map_id", map_id), ("sender_id", sender_id),
-            ("episode_id", episode_id), ("message_type", message_type),
-        ):
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{name} deve ser texto não vazio.")
-        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
-            raise ValueError("generation deve ser inteiro não negativo.")
-        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
-            raise ValueError("tick deve ser inteiro não negativo.")
-        if recipient_id is not None and (
-            not isinstance(recipient_id, str) or not recipient_id.strip()
-        ):
-            raise ValueError("recipient_id deve ser texto não vazio ou None.")
-        if not isinstance(payload, dict) or not payload:
-            raise ValueError("payload deve conter a informação da mensagem.")
-        encoded = _encode(payload)
-        with self._chat_connection() as connection:
-            cursor = connection.execute(
-                """
-                INSERT INTO collective_messages(
-                    map_id, sender_id, generation, episode_id, tick,
-                    message_type, payload_json, recipient_id, created_at
-                ) VALUES(?,?,?,?,?,?,?,?,?)
-                """,
-                (
-                    map_id, sender_id, generation, episode_id, tick,
-                    message_type, encoded, recipient_id, time.time(),
-                ),
+        encoded = self._validate_message(
+            map_id, sender_id, generation, episode_id, tick, message_type, payload,
+            recipient_id,
+        )
+        row = (map_id, sender_id, generation, episode_id, tick, message_type, encoded,
+               recipient_id, time.time())
+        with self._lock:
+            with self._write("chat") as connection:
+                cursor = connection.execute(self._INSERT_MESSAGE, row)
+                message_id = int(cursor.lastrowid)
+            self._cache_append(map_id, message_id, row)
+            self._track_map(map_id)
+            return message_id
+
+    def queue_message(
+        self,
+        *,
+        map_id: str,
+        sender_id: str,
+        generation: int,
+        episode_id: str,
+        tick: int,
+        message_type: str,
+        payload: dict[str, Any],
+        recipient_id: str | None = None,
+    ) -> int:
+        """Como ``publish_message``, mas dentro de uma rodada grava em lote ao sair dela.
+
+        Devolve o id quando grava na hora (fora de rodada ou sem conexão persistente) e 0
+        quando a mensagem ficou na fila: ela só aparece para os leitores na rodada seguinte.
+        """
+        with self._lock:
+            if self._round_depth == 0 or not self.persistent_connection:
+                return self.publish_message(
+                    map_id=map_id, sender_id=sender_id, generation=generation,
+                    episode_id=episode_id, tick=tick, message_type=message_type,
+                    payload=payload, recipient_id=recipient_id,
+                )
+            encoded = self._validate_message(
+                map_id, sender_id, generation, episode_id, tick, message_type, payload,
+                recipient_id,
             )
-            return int(cursor.lastrowid)
+            self._pending_chat.append((map_id, sender_id, generation, episode_id, tick,
+                                       message_type, encoded, recipient_id, time.time()))
+            self._chat_stats["buffered"] += 1
+            self._track_map(map_id)
+            return 0
+
+    def _flush_pending_chat(self) -> None:
+        with self._lock:
+            if not self._pending_chat:
+                return
+            pending = list(self._pending_chat)
+            self._pending_chat.clear()
+            with self._write("chat") as connection:
+                ids = [int(connection.execute(self._INSERT_MESSAGE, row).lastrowid)
+                       for row in pending]
+            for message_id, row in zip(ids, pending):
+                self._cache_append(row[0], message_id, row)
+            self._chat_stats["flushed"] += len(pending)
+
+    @staticmethod
+    def _message_from_tuple(row: tuple[Any, ...]) -> dict[str, Any]:
+        return {
+            "message_id": row[0], "map_id": row[1], "sender_id": row[2],
+            "generation": row[3], "episode_id": row[4], "tick": row[5],
+            "message_type": row[6], "payload": json.loads(row[7]),
+            "recipient_id": row[8], "created_at": row[9],
+        }
+
+    def _read_messages_cached(
+        self, map_id: str, reader_id: str, after_message_id: int, limit: int
+    ) -> tuple[dict[str, Any], ...]:
+        """Uma consulta por rodada serve todos os leitores; cada um recebe cópias próprias."""
+        with self._lock:
+            entry = self._chat_cache.get(map_id)
+            if entry is None or after_message_id < entry["floor"]:
+                with self._read("chat") as connection:
+                    rows = connection.execute(
+                        "SELECT * FROM collective_messages WHERE map_id=? AND message_id>? "
+                        "ORDER BY message_id ASC", (map_id, after_message_id),
+                    ).fetchall()
+                tuples = [(r["message_id"], r["map_id"], r["sender_id"], r["generation"],
+                           r["episode_id"], r["tick"], r["message_type"], r["payload_json"],
+                           r["recipient_id"], r["created_at"]) for r in rows]
+                entry = {"floor": after_message_id, "ids": [t[0] for t in tuples],
+                         "rows": tuples}
+                self._chat_cache[map_id] = entry
+                self._chat_stats["cache_loads"] += 1
+            else:
+                self._chat_stats["cache_hits"] += 1
+            start = bisect.bisect_right(entry["ids"], after_message_id)
+            selected: list[dict[str, Any]] = []
+            for row in entry["rows"][start:]:
+                if row[8] is None or row[8] == reader_id:
+                    selected.append(self._message_from_tuple(row))
+                    if len(selected) >= limit:
+                        break
+            return tuple(selected)
 
     def read_messages(
         self,
@@ -432,7 +908,10 @@ class WorldKnowledgeMemory:
             raise ValueError("after_message_id deve ser inteiro não negativo.")
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
             raise ValueError("limit deve ser inteiro positivo.")
-        with self._chat_connection() as connection:
+        with self._lock:
+            if self._round_depth > 0 and self.persistent_connection:
+                return self._read_messages_cached(map_id, reader_id, after_message_id, limit)
+        with self._read("chat") as connection:
             rows = connection.execute(
                 """
                 SELECT * FROM collective_messages
@@ -455,11 +934,38 @@ class WorldKnowledgeMemory:
             "created_at": row["created_at"],
         } for row in rows)
 
+    def read_recent_messages(
+        self, *, map_id: str, reader_id: str, limit: int = 100
+    ) -> tuple[dict[str, Any], ...]:
+        """As ``limit`` mensagens mais recentes visíveis ao leitor, devolvidas em ordem crescente."""
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        if not isinstance(reader_id, str) or not reader_id.strip():
+            raise ValueError("reader_id deve ser texto não vazio.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit deve ser inteiro positivo.")
+        with self._read("chat") as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM collective_messages
+                WHERE map_id=? AND (recipient_id IS NULL OR recipient_id=?)
+                ORDER BY message_id DESC LIMIT ?
+                """,
+                (map_id, reader_id, limit),
+            ).fetchall()
+        return tuple({
+            "message_id": row["message_id"], "map_id": row["map_id"],
+            "sender_id": row["sender_id"], "generation": row["generation"],
+            "episode_id": row["episode_id"], "tick": row["tick"],
+            "message_type": row["message_type"], "payload": json.loads(row["payload_json"]),
+            "recipient_id": row["recipient_id"], "created_at": row["created_at"],
+        } for row in reversed(rows))
+
     def get_known_cells(
         self, *, map_id: str, layer_id: str = "default"
     ) -> tuple[dict[str, Any], ...]:
         """Lista células conhecidas com sua visão atual derivada do histórico."""
-        with self._connection() as connection:
+        with self._read() as connection:
             coordinates = connection.execute(
                 """
                 SELECT DISTINCT cell_x, cell_y FROM cell_observations

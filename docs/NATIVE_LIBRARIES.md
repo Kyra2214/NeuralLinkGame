@@ -34,7 +34,3 @@ A tabela lista o que o CPython costuma trazer. Ela é uma expectativa de trabalh
 - Executar o inventário em cada ABI do app e anexar os JSON à release.
 - Confirmar licenças e avisos de cada biblioteca observada e dos componentes redistribuídos pelo Chaquopy.
 - Nenhum inventário do APK foi executado até agora; o script e a integração com o SBOM foram apenas escritos.
-
-## Execução no Termux
-
-Em 2026-11-28 o inventário foi executado no Termux (Python 3.14.10, `sys.platform == "android"`) com `python scripts/inventory_native_libraries.py --output ~/native_inventory_termux.json`. A primeira execução gerou 0 arquivos porque a plataforma `android` não era reconhecida; após a CP-011 a limitação deixou de ser reportada (`None`). Versões de licença das bibliotecas listadas não foram verificadas. O inventário do APK com Chaquopy (Python 3.13) ainda não foi feito.

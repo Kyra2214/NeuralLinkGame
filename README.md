@@ -42,11 +42,9 @@ O app é **Android**: o núcleo (Python) roda embarcado e a interface (Kotlin/Co
 - [~] Cooperação, topologias e pesquisa experimental (Fase 22).
 - [~] Distribuição e ecossistema de fases (Fase 23).
 
-**Situação em 2026-11-28:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está avançada: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, documentação e licença MIT foram adicionados. Arquivos externos individuais podem ser incluídos explicitamente nos bundles por `--external-file NOME=CAMINHO`, sem varredura automática de diretórios. Permanecem pendentes o inventário de bibliotecas nativas por ABI Android, a validação integral e a geração do APK/AAB assinado, SBOM e manifesto de release. Os geradores SPDX 2.3 e de manifesto/checksums estão preparados para essa etapa. Em 2026-11-28 a suíte Python foi executada no Termux (Python 3.14.10): 160 passaram e 2 foram puladas, após correções de portabilidade (`os.link`, `sys.platform == "android"`) e uma otimização da fase estreita da física (27,7 → 7,4 ms por passo em 200 agentes parados, aparelho do desenvolvedor). Build Gradle, benchmarks de rede neural/sensores e a validação experimental continuam pendentes.
 
 ## Documentação
 
-- [Consolidação pré-EXP-005](docs/CONSOLIDACAO-PRE-EXP005.md): decisões, código, testes e pendências.
 - [Especificação funcional e técnica](docs/FOUNDATION_SPEC.md)
 - [Arquitetura inicial](docs/ARCHITECTURE.md)
 - [Catálogo de elementos](docs/ELEMENT_CATALOG.md)
@@ -113,11 +111,8 @@ Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md) e o [arquivo d
 
 ## Experimentos controlados
 
-> Regra do projeto: experimentos existem só nestes documentos, nunca no código (ver `docs/ARCHITECTURE.md`).
+> Regra do projeto: experimentos existem só em documentos, nunca no código (ver `docs/ARCHITECTURE.md`).
 
-- [EXP-001: Um indivíduo, uma regra, A até B](docs/experiments/EXP-001-single-agent-a-to-b.md)
-- [EXP-003: A → B com arquitetura 2+X](docs/EXP-003-A-TO-B-2PLUSX.md)
-- [EXP-004: A → B com arquitetura 2+X e 10 indivíduos](docs/EXP-004-A-TO-B-2PLUSX-10-INDIVIDUOS.md)
 
 
 ## Observatório do mapa espacial

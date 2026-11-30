@@ -2,7 +2,7 @@
 
 ## Estado
 
-Implementação inicial na branch `feature/lineage-spatial-map-chat-choice`. O EXP-004 em execução permanece intocado: nenhuma alteração foi feita em sua branch, banco ou configuração.
+Implementação inicial, opt-in.
 
 ## Mapa emergente
 
@@ -56,4 +56,4 @@ A escolha é autônoma, não obrigatória. A rede não recebe o mapa global do o
 
 1. Conectar o mapa parcial ao planejador de 10 turnos, permitindo que intenções usem apenas destinos e caminhos conhecidos pelo indivíduo.
 2. Criar visualização do mapa global do pesquisador separada da visão parcial de cada indivíduo.
-3. Validar o fluxo em um experimento novo, com memória vazia e isolamento total. Não reutilizar dados do EXP-003 ou EXP-004.
+3. Validar o fluxo em um experimento novo, com memória vazia e isolamento total. Não reutilizar dados de execuções anteriores.

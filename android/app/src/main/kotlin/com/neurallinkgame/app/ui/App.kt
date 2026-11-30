@@ -99,7 +99,9 @@ fun NlgApp(viewModel: NlgViewModel) {
                     Tab.Lab -> LabScreen(
                         experiments = state.experiments, selected = labSelection,
                         history = labSelection?.let { state.histories[it] },
-                        onSelect = { labSelection = it }, onLoad = { viewModel.loadHistory(it) },
+                        learning = labSelection?.let { state.learning[it] },
+                        onSelect = { labSelection = it },
+                        onLoad = { viewModel.loadHistory(it); viewModel.loadLearning(it) },
                     )
                 }
             }

@@ -21,6 +21,7 @@ from neural_link_game.evolution.evaluation import (
     measure_population_diversity,
 )
 from neural_link_game.evolution.genealogy import GenealogyGraph
+from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.evolution.diversity import DiversityPolicy, DiversityPreserver
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.population import Population
@@ -72,7 +73,13 @@ class EvolutionCoordinator:
         topology_mutation_config: TopologyMutationConfig | None = None,
         shared_objective_board: SharedObjectiveBoard | None = None,
         cooperative_role_vocabulary: tuple[str, ...] = (),
+        life_policy: IndividualLifePolicy | None = None,
     ) -> None:
+        if life_policy is not None and not isinstance(life_policy, IndividualLifePolicy):
+            raise TypeError("life_policy deve ser IndividualLifePolicy.")
+        # Política de vida do núcleo (piso de pontuação e limite de passos por vida),
+        # aplicada a todo indivíduo de cada geração em begin_generation.
+        self.life_policy = life_policy
         self.evaluator = PopulationEvaluator()
         self.selection = SelectionOperator(selection_policy)
         self.breeder = PopulationBreeder(
@@ -355,6 +362,12 @@ class EvolutionCoordinator:
         for member in population.members:
             member.episode.recorder.set_metadata("knowledge_version", knowledge_version)
             member.episode.recorder.set_metadata("experiment_seed", seed)
+            if self.life_policy is not None:
+                member.episode.life_policy = self.life_policy
+                member.episode.recorder.set_metadata("life_policy", {
+                    "max_steps": self.life_policy.max_steps,
+                    "minimum_score": self.life_policy.minimum_score,
+                })
             member.episode.recorder.set_metadata("population_id", population.population_id)
             if self.collective_memory is not None:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record

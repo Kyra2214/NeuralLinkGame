@@ -22,13 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.neurallinkgame.app.ExperimentSummary
 import com.neurallinkgame.app.History
+import com.neurallinkgame.app.LearningReport
 
 private fun List<Float>.lastFinite(): Float? = lastOrNull { !it.isNaN() && !it.isInfinite() }
 
 /** Painel do laboratório: histórico por geração do experimento escolhido (somente leitura). */
 @Composable
 fun LabScreen(
-    experiments: List<ExperimentSummary>, selected: String?, history: History?,
+    experiments: List<ExperimentSummary>, selected: String?, history: History?, learning: LearningReport?,
     onSelect: (String) -> Unit, onLoad: (String) -> Unit,
 ) {
     // Sem escolha prévia, abre o primeiro experimento em vez de exigir um toque extra.
@@ -80,6 +81,7 @@ fun LabScreen(
                     )
                     LineChart("Diversidade genética", listOf(Series("distância média", history.diversity, colors[3])), gens)
                     LineChart("Descobertas", listOf(Series("novas", history.newDiscoveries, colors[1]), Series("conhecidas", history.knownDiscoveries, colors[2])), gens)
+                    LearningSection(learning)
                 }
             }
         }

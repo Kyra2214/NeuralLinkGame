@@ -112,12 +112,6 @@ Separar a lógica do ambiente da renderização pode permitir executar muitos ep
 9. Qual será o formato de arquivo das fases e como versionar elementos e regras do editor?
 10. Como o editor representará objetivos compostos e dependências entre entidades?
 
-## Registro de alterações
-
-- 2026-11-28: documento inicial criado com princípios confirmados, propostas e perguntas em aberto.
-- 2026-11-28: definida a composição modular do indivíduo, a origem local (0, 0), o círculo e seu colisor como configuração inicial, e o editor visual de fases com entidades configuráveis.
-
-
 ## Processo de decisões arquiteturais
 
 Decisões técnicas relevantes serão registradas como ADRs em `docs/decisions/ADR-NNN-titulo.md`, com contexto, estado, alternativas, decisão, consequências, riscos e impactos em dados persistidos. Estados possíveis: proposta, aceita, substituída ou rejeitada. Uma proposta não é tratada como decisão aprovada. A especificação de perfis, vocabulário, critérios de aceite e persistência está em `docs/FOUNDATION_SPEC.md`.
