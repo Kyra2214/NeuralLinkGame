@@ -133,7 +133,7 @@ class ModularIndividual(WorldEntity):
         if brain.output_size != expected_output:
             raise ValueError(
                 f"A interface {self.action_schema} exige {expected_output} saídas; "
-                f"o cérebro fornece {expected_output}."
+                f"o cérebro fornece {brain.output_size}."
             )
         self.brain = brain
 
