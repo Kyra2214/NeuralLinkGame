@@ -87,7 +87,8 @@ fun NlgApp(viewModel: NlgViewModel) {
                         if (live != null) LiveScreen(
                             ui = live, onBack = viewModel::closeLive, onTogglePlay = viewModel::togglePlay,
                             onStep = viewModel::stepOnce, onSpeed = viewModel::setSpeed,
-                            onToggleAll = viewModel::toggleShowAll, onDiscard = viewModel::discardLiveGeneration,
+                            onToggleAll = viewModel::toggleShowAll, onToggleExplored = viewModel::toggleShowExplored,
+                            onDiscard = viewModel::discardLiveGeneration,
                             onToggleAuto = viewModel::toggleAuto,
                         ) else ExperimentsScreen(
                             experiments = state.experiments, states = state.states, busy = state.busy, phases = state.phases,
