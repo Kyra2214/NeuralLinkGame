@@ -84,6 +84,52 @@ class CoreServiceTests(unittest.TestCase):
         self.assertFalse(status["result"]["active"])
         self.assertEqual(status["result"]["status"], "completed")
 
+
+    def test_delete_experiment_removes_only_its_own_documents(self):
+        for experiment_id in ("exp-apagar", "exp-preservar"):
+            created = self.service.handle("experiments.create", {
+                "experiment_id": experiment_id,
+                "phase_id": self.phase.phase_id,
+                "population_size": 2,
+                "seed": 7,
+                "max_steps_per_episode": 10,
+            })
+            self.assertTrue(created["ok"], created)
+            finished = self.service.handle("experiments.finish", {
+                "experiment_id": experiment_id,
+            })
+            self.assertTrue(finished["ok"], finished)
+
+        deleted = self.service.handle("experiments.delete", {
+            "experiment_id": "exp-apagar",
+        })
+        self.assertTrue(deleted["ok"], deleted)
+        self.assertFalse((self.root / "experiments" / "exp-apagar").exists())
+        self.assertFalse((self.root / "runs" / "exp-apagar").exists())
+        self.assertTrue((self.root / "experiments" / "exp-preservar" / "manifest.json").is_file())
+        self.assertTrue((self.root / "runs" / "exp-preservar").is_dir())
+        listed = self.service.handle("experiments.list")
+        self.assertEqual(
+            [item["experiment_id"] for item in listed["result"]["experiments"]],
+            ["exp-preservar"],
+        )
+
+    def test_active_experiment_cannot_be_deleted(self):
+        created = self.service.handle("experiments.create", {
+            "experiment_id": "exp-ativo",
+            "phase_id": self.phase.phase_id,
+            "population_size": 2,
+            "seed": 9,
+            "max_steps_per_episode": 10,
+        })
+        self.assertTrue(created["ok"], created)
+        deleted = self.service.handle("experiments.delete", {
+            "experiment_id": "exp-ativo",
+        })
+        self.assertFalse(deleted["ok"])
+        self.assertTrue((self.root / "experiments" / "exp-ativo" / "manifest.json").is_file())
+
+
     def test_resume_from_new_service_instance(self):
         self.service.handle("experiments.create", {
             "experiment_id": "exp-resume", "phase_id": self.phase.phase_id,
