@@ -1650,7 +1650,7 @@ class EpisodeRunner:
             if deferred else None
         ) or self.world_knowledge_memory.publish_message
         return send(
-            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+            map_id=self.spatial_map_id,
             sender_id=self.agent_id,
             generation=self.generation,
             episode_id=self.episode_id,
@@ -1670,7 +1670,7 @@ class EpisodeRunner:
         if self.world_knowledge_memory is None:
             return ()
         return self.world_knowledge_memory.read_messages(
-            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+            map_id=self.spatial_map_id,
             reader_id=self.agent_id,
             after_message_id=after_message_id,
             limit=limit,
@@ -1681,7 +1681,7 @@ class EpisodeRunner:
         if self.world_knowledge_memory is None:
             return ()
         return self.world_knowledge_memory.read_recent_messages(
-            map_id=f"{self.phase.phase_id}:revision:{self.phase.revision}",
+            map_id=self.spatial_map_id,
             reader_id=self.agent_id,
             limit=limit,
         )
