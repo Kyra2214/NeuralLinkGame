@@ -72,4 +72,8 @@ class NlgRepository(private val bridge: CoreBridge) {
 
     suspend fun finish(id: String) =
         request("experiments.finish", JSONObject().put("experiment_id", id)).map { Unit }
+
+    /** Remove apenas o experimento selecionado e os dados exclusivos dele. */
+    suspend fun deleteExperiment(id: String) =
+        request("experiments.delete", JSONObject().put("experiment_id", id)).map { Unit }
 }
