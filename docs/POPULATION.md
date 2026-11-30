@@ -23,25 +23,13 @@ Todos os membros recebem a mesma fase, revisão, configuração temporal e seed 
 
 A execução paralela por threads é opcional. A simulação lockstep sequencial é o caminho determinístico de referência; threads não compartilham o estado dos mundos.
 
-## Visualização
+## Estados
 
-`PopulationViewer` cria uma grade de painéis, um por indivíduo, e avança todos em lockstep. Mostra status, tick, score, passos, distância, colisões, histórico e geração. Clicar em um painel seleciona/destaca aquele indivíduo. Os estados ativo, concluído, falhou, morto, timeout e eliminado são distinguidos no modelo/contadores.
-
-Teclas:
-- SPACE: pausar/continuar;
-- seta direita: avançar um passo quando pausado;
-- R: reiniciar os episódios mantendo os cérebros atuais.
+Os estados ativo, concluído, falhou, morto, timeout e eliminado são distinguidos no modelo/contadores. O visualizador de população será implementado na interface Kotlin/Compose (Fase 24).
 
 ## Uso
 
-Abrir uma população visual a partir de uma fase salva:
-
-```bash
-python -m neural_link_game.rendering.population_cli \
-  --project-dir . --phase-id ID_DA_FASE --population-size 10 --seed 0
-```
-
-Adicionar `--parallel` para avançar episódios em threads.
+`--parallel`/`parallel` avança episódios em threads.
 
 Execução headless por código:
 

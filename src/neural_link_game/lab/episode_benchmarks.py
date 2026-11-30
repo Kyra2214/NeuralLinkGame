@@ -9,7 +9,7 @@ sobre uma fase de referência do projeto. O tempo total vem de uma passagem sem
 instrumentação; a divisão por etapa vem de uma segunda passagem com cronômetros nos
 métodos do motor (que acrescenta custo próprio, informado no relatório).
 
-O benchmark é núcleo puro: não importa Tkinter nem ``rendering``.
+O benchmark é núcleo puro, sem dependência de interface.
 """
 
 from __future__ import annotations

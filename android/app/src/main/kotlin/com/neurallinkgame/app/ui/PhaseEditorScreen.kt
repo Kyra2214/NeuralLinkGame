@@ -1,0 +1,372 @@
+package com.neurallinkgame.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.neurallinkgame.app.editor.BlockType
+import com.neurallinkgame.app.editor.Cell
+import com.neurallinkgame.app.editor.EditResult
+import com.neurallinkgame.app.editor.EditorDraft
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/** Ferramentas do editor. `Mover` arrasta e dá zoom com pinça; as demais editam a grade. */
+private enum class Tool(val label: String) {
+    Move("✋ Mover"), Start("A  Partida"), Goal("B  Chegada"),
+    Wall("Parede"), Obstacle("Obstáculo"), Hazard("Perigo"), Erase("Borracha"),
+}
+
+private fun Tool.blockType(): BlockType? = when (this) {
+    Tool.Wall -> BlockType.Wall
+    Tool.Obstacle -> BlockType.Obstacle
+    Tool.Hazard -> BlockType.Hazard
+    else -> null
+}
+
+@Composable
+fun PhaseEditorScreen(
+    draft: EditorDraft, canUndo: Boolean, saving: Boolean,
+    onEdit: ((EditorDraft) -> EditResult) -> String?, onNotify: (String) -> Unit,
+    onUndo: () -> Unit, onSave: () -> Unit, onExit: () -> Unit,
+) {
+    // Fluxo guiado: começa colocando A, depois B, depois blocos.
+    var tool by rememberSaveable { mutableStateOf(Tool.Start) }
+    var widthText by rememberSaveable { mutableStateOf("1") }
+    var heightText by rememberSaveable { mutableStateOf("1") }
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
+    var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
+    val dirty = draft.start != null || draft.goal != null || draft.blocks.isNotEmpty()
+    fun requestExit() {
+        if (dirty) confirmExit = true else onExit()
+    }
+    BackHandler(onBack = { requestExit() })
+
+    fun report(error: String?) { if (error != null) onNotify(error) }
+
+    val tapCell: (Cell) -> Unit = { cell ->
+        val blockType = tool.blockType()
+        when {
+            tool == Tool.Start -> {
+                val error = onEdit { it.setPoint(true, cell) }
+                report(error)
+                if (error == null && draft.goal == null) tool = Tool.Goal
+            }
+            tool == Tool.Goal -> {
+                val error = onEdit { it.setPoint(false, cell) }
+                report(error)
+                if (error == null) tool = Tool.Wall
+            }
+            blockType != null -> {
+                val w = widthText.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                val h = heightText.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                report(onEdit { it.addSized(blockType, cell, w, h) })
+            }
+            tool == Tool.Erase -> onEdit { EditResult(it.erase(cell)) }
+        }
+    }
+    val dragRect: (Cell, Cell) -> Unit = { from, to ->
+        when (val blockType = tool.blockType()) {
+            null -> if (tool == Tool.Start) tapCell(to) else if (tool == Tool.Goal) tapCell(to)
+            else -> report(onEdit { it.addBlock(blockType, from, to) })
+        }
+    }
+    val eraseCell: (Cell) -> Unit = { cell -> onEdit { EditResult(it.erase(cell)) } }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { requestExit() }) { Text("← Sair") }
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(draft.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text("${draft.cols} × ${draft.rows}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = onSave, enabled = draft.isReady && !saving) { Text(if (saving) "Salvando…" else "Salvar") }
+        }
+        if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(
+            when {
+                draft.start == null -> "1) Toque no quadrado de partida (A)."
+                draft.goal == null -> "2) Toque no quadrado de chegada (B)."
+                else -> "3) Coloque paredes e obstáculos para forçar o desvio. Salve quando terminar."
+            },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            GridCanvas(
+                draft = draft, move = tool == Tool.Move, tool = tool, zoomCommand = zoomCommand,
+                onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect, onEraseCell = eraseCell,
+            )
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(Tool.values().toList()) { item ->
+                FilterChip(selected = tool == item, onClick = { tool = item }, label = { Text(item.label) })
+            }
+        }
+        if (tool.blockType() != null) {
+            val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    widthText, { widthText = it.filter(Char::isDigit).take(4) }, label = { Text("Largura") },
+                    singleLine = true, keyboardOptions = numbers, modifier = Modifier.width(100.dp),
+                )
+                Text("×")
+                OutlinedTextField(
+                    heightText, { heightText = it.filter(Char::isDigit).take(4) }, label = { Text("Altura") },
+                    singleLine = true, keyboardOptions = numbers, modifier = Modifier.width(100.dp),
+                )
+                Text(
+                    "Toque = bloco desse tamanho. Arraste = retângulo livre.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "A: ${draft.start?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · B: ${draft.goal?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · ${draft.blocks.size} blocos",
+                style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onUndo, enabled = canUndo) { Text("Desfazer") }
+            TextButton(onClick = { zoomCommand = ZoomCommand.Out }) { Text("Zoom −") }
+            TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") }
+            TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") }
+        }
+    }
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("Descartar a fase?") },
+            text = { Text("O que você desenhou ainda não foi salvo e será perdido.") },
+            confirmButton = { TextButton(onClick = { confirmExit = false; onExit() }) { Text("Descartar") } },
+            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Continuar editando") } },
+        )
+    }
+}
+
+private enum class ZoomCommand { In, Out, Fit }
+
+private const val MIN_LINE_SPACING_PX = 14f
+private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
+
+/**
+ * Grade com zoom e deslocamento. Quadrados em coordenadas de grade (`col`, `row`), pixels = offset + índice × escala.
+ * Linhas finas só aparecem quando há espaço (a cada 1, 5, 10… quadrados), para grades grandes continuarem legíveis.
+ */
+@Composable
+private fun GridCanvas(
+    draft: EditorDraft, move: Boolean, tool: Tool, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
+    onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit, onEraseCell: (Cell) -> Unit,
+) {
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var dragFrom by remember { mutableStateOf<Cell?>(null) }
+    var dragTo by remember { mutableStateOf<Cell?>(null) }
+    val measurer = rememberTextMeasurer()
+
+    val fitScale = if (viewport.width > 0 && viewport.height > 0) {
+        min(viewport.width.toFloat() / draft.cols, viewport.height.toFloat() / draft.rows) * 0.98f
+    } else 1f
+    val minScale = fitScale * 0.5f
+    val maxScale = max(120f, fitScale * 4f)
+
+    fun fit() {
+        scale = fitScale
+        offset = Offset((viewport.width - draft.cols * fitScale) / 2f, (viewport.height - draft.rows * fitScale) / 2f)
+    }
+
+    fun zoomAround(center: Offset, factor: Float) {
+        val next = (scale * factor).coerceIn(minScale, maxScale)
+        val world = (center - offset) / scale
+        offset = center - world * next
+        scale = next
+    }
+
+    LaunchedEffect(viewport, draft.cols, draft.rows) { if (viewport.width > 0) fit() }
+    LaunchedEffect(zoomCommand) {
+        when (zoomCommand) {
+            ZoomCommand.Fit -> fit()
+            ZoomCommand.In -> zoomAround(Offset(viewport.width / 2f, viewport.height / 2f), 1.5f)
+            ZoomCommand.Out -> zoomAround(Offset(viewport.width / 2f, viewport.height / 2f), 1f / 1.5f)
+            null -> return@LaunchedEffect
+        }
+        onZoomHandled()
+    }
+
+    fun cellAt(point: Offset) = Cell(floor((point.x - offset.x) / scale).toInt(), floor((point.y - offset.y) / scale).toInt())
+
+    val currentTap by rememberUpdatedState(onTap)
+    val currentDragRect by rememberUpdatedState(onDragRect)
+    val currentErase by rememberUpdatedState(onEraseCell)
+
+    val surface = MaterialTheme.colorScheme.surfaceContainerLowest
+    val gridLine = MaterialTheme.colorScheme.outlineVariant
+    val border = MaterialTheme.colorScheme.outline
+    val nlg = NlgTheme.colors
+    val description = "Grade ${draft.cols} por ${draft.rows}. ${draft.blocks.size} blocos."
+
+    Canvas(
+        Modifier.fillMaxSize()
+            .semantics { contentDescription = description }
+            .onSizeChanged { viewport = it }
+            .pointerInput(move) {
+                if (move) detectTransformGestures { centroid, pan, zoom, _ ->
+                    zoomAround(centroid, zoom)
+                    offset += pan
+                }
+            }
+            .pointerInput(move) {
+                if (!move) detectTapGestures { currentTap(cellAt(it)) }
+            }
+            .pointerInput(move, tool) {
+                if (!move) {
+                    var lastErased: Cell? = null
+                    detectDragGestures(
+                        onDragStart = { point ->
+                            val cell = cellAt(point)
+                            dragFrom = cell; dragTo = cell; lastErased = null
+                            if (tool == Tool.Erase) { currentErase(cell); lastErased = cell }
+                        },
+                        onDrag = { change, _ ->
+                            val cell = cellAt(change.position)
+                            dragTo = cell
+                            if (tool == Tool.Erase && cell != lastErased) { currentErase(cell); lastErased = cell }
+                        },
+                        onDragEnd = {
+                            val from = dragFrom
+                            val to = dragTo
+                            if (from != null && to != null && tool != Tool.Erase) currentDragRect(from, to)
+                            dragFrom = null; dragTo = null
+                        },
+                        onDragCancel = { dragFrom = null; dragTo = null },
+                    )
+                }
+            },
+    ) {
+        val gridSize = Size(draft.cols * scale, draft.rows * scale)
+        drawRect(surface, topLeft = offset, size = gridSize)
+
+        // Linhas: só onde cabem (espaçamento mínimo em pixels), sempre dentro da janela visível.
+        val step = LineSteps.firstOrNull { it * scale >= MIN_LINE_SPACING_PX } ?: LineSteps.last()
+        val top = max(offset.y, 0f)
+        val bottom = min(offset.y + gridSize.height, size.height)
+        val left = max(offset.x, 0f)
+        val right = min(offset.x + gridSize.width, size.width)
+        val firstCol = max(0, floor(-offset.x / scale).toInt())
+        val lastCol = min(draft.cols, ceil((size.width - offset.x) / scale).toInt())
+        val firstRow = max(0, floor(-offset.y / scale).toInt())
+        val lastRow = min(draft.rows, ceil((size.height - offset.y) / scale).toInt())
+        var col = ceil(firstCol / step.toFloat()).toInt() * step
+        while (col <= lastCol) {
+            val x = offset.x + col * scale
+            drawLine(gridLine, Offset(x, top), Offset(x, bottom), strokeWidth = 1f)
+            col += step
+        }
+        var row = ceil(firstRow / step.toFloat()).toInt() * step
+        while (row <= lastRow) {
+            val y = offset.y + row * scale
+            drawLine(gridLine, Offset(left, y), Offset(right, y), strokeWidth = 1f)
+            row += step
+        }
+
+        fun blockColor(type: BlockType): Color = when (type) {
+            BlockType.Wall -> Color(0xFF7D8794)
+            BlockType.Obstacle -> Color(0xFF8A6D4B)
+            BlockType.Hazard -> nlg.series[4]
+        }
+
+        draft.blocks.forEach { block ->
+            val topLeft = Offset(offset.x + block.col * scale, offset.y + block.row * scale)
+            val blockSize = Size(block.w * scale, block.h * scale)
+            if (topLeft.x > size.width || topLeft.y > size.height || topLeft.x + blockSize.width < 0f || topLeft.y + blockSize.height < 0f) return@forEach
+            if (block.type == BlockType.Hazard) {
+                val radius = max(0.5f, min(block.w, block.h) / 2f) * scale
+                drawCircle(blockColor(block.type).copy(alpha = 0.6f), radius, topLeft + Offset(blockSize.width / 2f, blockSize.height / 2f))
+                drawCircle(blockColor(block.type), radius, topLeft + Offset(blockSize.width / 2f, blockSize.height / 2f), style = Stroke(2f))
+            } else {
+                drawRect(blockColor(block.type), topLeft, blockSize)
+                if (scale >= 6f) drawRect(Color.Black.copy(alpha = 0.35f), topLeft, blockSize, style = Stroke(1f))
+            }
+        }
+
+        // Pré-visualização do retângulo sendo arrastado.
+        val previewFrom = dragFrom
+        val previewTo = dragTo
+        val previewType = tool.blockType()
+        if (previewFrom != null && previewTo != null && previewType != null) {
+            val c0 = min(previewFrom.col, previewTo.col).coerceIn(0, draft.cols - 1)
+            val c1 = max(previewFrom.col, previewTo.col).coerceIn(0, draft.cols - 1)
+            val r0 = min(previewFrom.row, previewTo.row).coerceIn(0, draft.rows - 1)
+            val r1 = max(previewFrom.row, previewTo.row).coerceIn(0, draft.rows - 1)
+            val topLeft = Offset(offset.x + c0 * scale, offset.y + r0 * scale)
+            val previewSize = Size((c1 - c0 + 1) * scale, (r1 - r0 + 1) * scale)
+            drawRect(blockColor(previewType).copy(alpha = 0.45f), topLeft, previewSize)
+            drawRect(border, topLeft, previewSize, style = Stroke(3f))
+            val label = measurer.measure("${c1 - c0 + 1}×${r1 - r0 + 1}", TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            drawRect(Color.Black.copy(alpha = 0.6f), topLeft, Size(label.size.width + 12f, label.size.height + 6f))
+            drawText(label, topLeft = topLeft + Offset(6f, 3f))
+        }
+
+        fun marker(cell: Cell?, color: Color, letter: String) {
+            if (cell == null) return
+            val center = Offset(offset.x + (cell.col + 0.5f) * scale, offset.y + (cell.row + 0.5f) * scale)
+            val radius = max(scale * 0.42f, 11f)
+            drawCircle(color, radius, center)
+            drawCircle(Color.White, radius, center, style = Stroke(2.5f))
+            val glyph = measurer.measure(letter, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            drawText(glyph, topLeft = center - Offset(glyph.size.width / 2f, glyph.size.height / 2f))
+        }
+        marker(draft.start, nlg.info, "A")
+        marker(draft.goal, nlg.success, "B")
+
+        drawRect(border, offset, gridSize, style = Stroke(2f))
+    }
+}

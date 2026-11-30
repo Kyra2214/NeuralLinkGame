@@ -44,15 +44,13 @@ Cada geração contém:
 
 O registro do episódio inclui seed, passo temporal fixo, limite de passos, ID/revisão da fase, fingerprint SHA-256 do conteúdo, versão do código, versão da memória coletiva, indivíduo, cérebro, geração e configuração da rede. A gravação de ativações neurais por tick aumenta o volume dos arquivos.
 
+## Diagnóstico individual (vida)
+
+`EpisodeRunner.individual_diagnostics()` devolve, somente para leitura, o que esta vida sabe e sofreu: células conhecidas por origem (`memory`: herança e memória própria; `chat`: oferta coletiva aceita; `own`: visitada nesta vida; vale a origem da primeira informação), células visitadas, ofertas espaciais pendentes, penalidades por tipo (contagem e total), regime de penalidades e resumo do planejamento. O resultado vai para o metadata `individual_diagnostics` do registro do episódio e para `life_ended`/`recent_lives` do executor. Não consulta nem altera o mapa global, a memória coletiva ou o cérebro; a visualização da população e o observatório do mapa espacial permanecem inalterados.
+
 ## Painel
 
-A partir da raiz do projeto:
-
-```bash
-python -m neural_link_game.lab --project-dir .
-```
-
-O painel mostra experimentos, geração/população, métricas individuais, histórico de score/conclusão, descobertas e origens, comparação entre experimentos, inspeção de episódios/pesos, exportação JSON/CSV e reprodução de episódio.
+O painel do laboratório será implementado na interface Android (Fase 24) sobre `ExperimentDashboard` e `ExperimentRepository`, que fornecem experimentos, geração/população, métricas individuais, histórico de score/conclusão, descobertas e origens, comparação entre experimentos, inspeção de episódios/pesos, exportação JSON/CSV e reprodução de episódio.
 
 ## Reprodução determinística
 
@@ -71,7 +69,7 @@ Não há compactação automática nem exclusão automática de dados brutos. O 
 
 ## Limites
 
-- O painel histórico atual plota melhor score e taxa de conclusão; demais séries ficam disponíveis na API para novas visualizações.
+- O histórico expõe melhor score e taxa de conclusão; demais séries ficam disponíveis na API para novas visualizações.
 - A comparação mostra metadados e séries lado a lado em relatório estruturado, sem análise estatística inferencial.
 - A reprodução é determinística por ações gravadas, seed e versão exata da fase; divergências de versão de código podem alterar a física, e são registradas no artefato.
-- A gravação e o painel ainda não foram executados ou validados. Testes/builds/validação continuam reservados para o final do roadmap.
+- A gravação ainda não foi executada ou validados. Testes/builds/validação continuam reservados para o final do roadmap.

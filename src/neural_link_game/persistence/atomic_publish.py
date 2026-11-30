@@ -1,4 +1,4 @@
-"""Publicação de arquivo sem sobrescrever, portável entre plataformas."""
+"""Publicação de arquivo sem sobrescrever, compatível com o Python do Android e do Termux."""
 
 from __future__ import annotations
 

@@ -55,5 +55,5 @@ O runner mantém a fase e a configuração/semente do episódio. `reset()` recri
 - Descobertas podem ser reportadas por API explícita, mas ainda não são detectadas, deduplicadas nem validadas por um sistema de conhecimento.
 - O evento `path.wrong` precisa ser produzido por regra explícita; colisões não o substituem.
 - Comparação está disponível como estrutura de domínio, mas ainda não tem visualização.
-- O visualizador individual está em `rendering/neural_episode_viewer.py`; a entrada CLI está em `rendering/neural_episode_cli.py`.
+- O visualizador de episódio será implementado na interface Kotlin/Compose (Fase 24).
 - Testes e validação foram reservados para a etapa final, conforme a instrução de execução.

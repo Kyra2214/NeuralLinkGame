@@ -11,7 +11,7 @@ PHASE_SCHEMA_VERSION = 1
 
 def encode_phase(phase: PhaseDocument) -> str:
     if phase.schema_version != PHASE_SCHEMA_VERSION:
-        raise ValueError("Versão de fase incompatível com este editor.")
+        raise ValueError("Versão de fase incompatível com esta versão do app.")
     return encode_document("phase", PHASE_SCHEMA_VERSION, phase.to_dict())
 
 

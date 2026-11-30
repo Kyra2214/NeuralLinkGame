@@ -20,6 +20,16 @@ from neural_link_game.domain.objectives import (
 )
 from neural_link_game.contracts import BrainPort
 from neural_link_game.engine.controllers import Controller
+from neural_link_game.engine.individual_map import (
+    MAP_FEATURE_COUNT,
+    ORIGIN_CHAT,
+    IndividualSpatialMap,
+)
+from neural_link_game.engine.individual_planning import (
+    IndividualPlanner,
+    decode_plan_mode,
+    produced_information,
+)
 from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.physics import PhysicsSystem, WorldBounds
@@ -35,6 +45,15 @@ if TYPE_CHECKING:
 from neural_link_game.domain.observation import ObservationMask
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy, LifeEndReason
 from neural_link_game.evolution.exploration import ExplorationPressureTracker
+
+# Entradas finais de contexto da oferta espacial: distância, célula já conhecida, fração de vizinhos
+# desconhecidos, idade da oferta e quantidade de ofertas pendentes.
+COLLECTIVE_RECEIVE_MODES = ("off", "continuous", "batch")
+OFFER_CONTEXT_FEATURE_COUNT = 5
+OFFER_AGE_NORMALIZATION_TICKS = 400
+OFFER_PENDING_SATURATION = 5
+
+PENALTY_REGIMES = ("legacy", "contextual")
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,7 +185,13 @@ class EpisodeRunner:
         self._stationary_penalty_applied = False
         self.shared_episodic_memory = False
         self.world_knowledge_memory: Any | None = None
-        self.collective_communication_enabled = False
+        self.collective_publish_enabled = False
+        self.collective_receive_mode = "off"
+        # Linha de base do depósito durável carregada no nascimento (agregados e eventos, sem a própria linhagem).
+        self.collective_baseline: dict[str, Any] | None = None
+        # Remetentes cuja experiência já chega por herança (pai e ancestrais): fora do overlay coletivo.
+        self.collective_excluded_senders: tuple[str, ...] = ()
+        self._penalty_regime = "legacy"
         self._collective_message_cursor = 0
         self._collective_context_evidence: dict[
             str, dict[str, Any]
@@ -177,6 +202,19 @@ class EpisodeRunner:
         self._pending_collective_map_messages: dict[int, dict[str, Any]] = {}
         self._resolved_collective_map_message_ids: set[int] = set()
         self.spatial_chat_decision_enabled = False
+        # Sensor de mapa individual: 20 entradas derivadas somente do mapa conhecido por esta vida.
+        self.individual_map_sensor_enabled = False
+        # Decisão enriquecida sobre ofertas espaciais: 5 entradas finais e escolha sobre a oferta em vista.
+        self.spatial_chat_enriched_enabled = False
+        self._viewed_offer_id: int | None = None
+        self._individual_map = IndividualSpatialMap(
+            self.phase.world_width, self.phase.world_height
+        )
+        self._individual_map_seeded = False
+        # Planejamento contextual (D8/D9): saída neural plan_mode, janela de 10 passos e penalidade por repetição.
+        self.contextual_planning_enabled = False
+        self.planning_penalty = -1
+        self._planner: IndividualPlanner | None = None
         self.individual_memory: Any | None = None
         self.inherited_knowledge: tuple[Any, ...] = ()
         self.spatial_map_id = f"{self.phase.phase_id}:revision:{self.phase.revision}"
@@ -189,7 +227,7 @@ class EpisodeRunner:
     def observe(self) -> tuple[float, ...]:
         # Ingesta antes da leitura dos sensores: o cérebro já recebe a evidência
         # recém-chegada na observação que será usada nesta decisão.
-        if self.collective_communication_enabled:
+        if self.collective_receive_mode == "continuous":
             self._ingest_collective_messages()
         values = self.agent.observe(self.world)
         if self.observation_mask is not None:
@@ -200,9 +238,66 @@ class EpisodeRunner:
             values = self.cooperative_codec.encode_observation(
                 values, tick=self.world.tick
             )
+        # Ordem fixa: sensores, decisão do chat (3), mapa individual (20). Novas entradas ficam
+        # sempre ao final para que a expansão de cérebros herdados preserve o significado.
         if self.spatial_chat_decision_enabled:
             values = tuple(values) + self._spatial_chat_decision_features()
+        if self.individual_map_sensor_enabled:
+            values = tuple(values) + self._individual_map_features()
+        if self._enriched_offer_enabled:
+            values = tuple(values) + self._spatial_offer_context_features()
         return tuple(values)
+
+    @property
+    def _enriched_offer_enabled(self) -> bool:
+        return self.spatial_chat_decision_enabled and self.spatial_chat_enriched_enabled
+
+    @property
+    def extra_input_size(self) -> int:
+        """Entradas neurais adicionais além dos sensores: mapa individual e decisão do chat."""
+        return (
+            (MAP_FEATURE_COUNT if self.individual_map_sensor_enabled else 0)
+            + (3 if self.spatial_chat_decision_enabled else 0)
+            + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
+        )
+
+    @property
+    def extra_output_size(self) -> int:
+        """Saídas neurais adicionais além da ação: decisão do chat e modo de plano, nessa ordem."""
+        return (1 if self.spatial_chat_decision_enabled else 0) + (
+            1 if self.contextual_planning_enabled else 0
+        )
+
+    @property
+    def individual_map(self) -> IndividualSpatialMap:
+        """Mapa individual (somente leitura por convenção); semeado sob demanda."""
+        self._ensure_individual_map_seeded()
+        return self._individual_map
+
+    def _ensure_individual_map_seeded(self) -> None:
+        """Carrega herança, memória própria e chat aceito uma única vez; depois é incremental."""
+        if self._individual_map_seeded:
+            return
+        self._individual_map_seeded = True
+        map_id = getattr(self, "spatial_map_id", None)
+        for record in self.spatial_map_knowledge:
+            payload = record.get("payload", {})
+            if not isinstance(payload, dict):
+                continue
+            if map_id is not None and payload.get("map_id") not in (None, map_id):
+                continue
+            cell = payload.get("cell")
+            if not isinstance(cell, dict):
+                continue
+            x, y = cell.get("x"), cell.get("y")
+            if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+                continue
+            self._individual_map.add_known((x, y))
+
+    def _individual_map_features(self) -> tuple[float, ...]:
+        self._ensure_individual_map_seeded()
+        position = self.agent.transform.position
+        return self._individual_map.features(position.x, position.y)
 
     def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
         if codec.member_id != self.agent_id:
@@ -212,6 +307,38 @@ class EpisodeRunner:
         if codec.action_size != self.agent.action_size:
             raise ValueError("Codec cooperativo possui dimensão de ação incompatível.")
         self.cooperative_codec = codec
+
+    @property
+    def penalty_regime(self) -> str:
+        """Regime de penalidades: ``legacy`` (regras originais) ou ``contextual`` (sem -30, -50 e pressão)."""
+        return self._penalty_regime
+
+    @penalty_regime.setter
+    def penalty_regime(self, value: str) -> None:
+        if value not in PENALTY_REGIMES:
+            raise ValueError(f"penalty_regime deve ser um de {PENALTY_REGIMES}.")
+        self._penalty_regime = value
+
+    @property
+    def collective_communication_enabled(self) -> bool:
+        """Atalho legado: publica e recebe de forma contínua."""
+        return self.collective_publish_enabled and self.collective_receive_mode == "continuous"
+
+    @collective_communication_enabled.setter
+    def collective_communication_enabled(self, value: bool) -> None:
+        self.collective_publish_enabled = bool(value)
+        self.collective_receive_mode = "continuous" if value else "off"
+
+    @property
+    def collective_receive_mode(self) -> str:
+        """Recebimento do chat: ``off``, ``continuous`` (a cada decisão) ou ``batch`` (só no fechamento do ciclo)."""
+        return self._collective_receive_mode
+
+    @collective_receive_mode.setter
+    def collective_receive_mode(self, value: str) -> None:
+        if value not in COLLECTIVE_RECEIVE_MODES:
+            raise ValueError(f"collective_receive_mode deve ser um de {COLLECTIVE_RECEIVE_MODES}.")
+        self._collective_receive_mode = value
 
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
@@ -245,6 +372,12 @@ class EpisodeRunner:
         previous_cell = (floor(previous_position.x), floor(previous_position.y))
         current_position = self.agent.transform.position
         current_cell = (floor(current_position.x), floor(current_position.y))
+        # Novidade para o indivíduo é medida antes de registrar a visita no mapa individual.
+        planning_novel_cell = (
+            self.contextual_planning_enabled
+            and current_cell != previous_cell
+            and not self.individual_map.knows(current_cell)
+        )
         if current_cell != previous_cell:
             visit_count = self._cell_entry_counts.get(current_cell, 0) + 1
             self._cell_entry_counts[current_cell] = visit_count
@@ -267,7 +400,13 @@ class EpisodeRunner:
                     },
                 )
             # Terceira entrada na mesma célula: -30, com alerta coletivo.
-            if visit_count == 3 and current_cell not in self._penalized_repeat_cells:
+            # No regime contextual não há penalidade nem aviso por terceira
+            # entrada na mesma célula: a repetição improdutiva segue a D9.
+            if (
+                self._penalty_regime == "legacy"
+                and visit_count == 3
+                and current_cell not in self._penalized_repeat_cells
+            ):
                 self.score_tracker.apply_repeated_cell_penalty(
                     cell_x=current_cell[0],
                     cell_y=current_cell[1],
@@ -291,6 +430,10 @@ class EpisodeRunner:
                         },
                     )
                     self.collective_communication_stats["messages_sent"] += 1
+        if self.contextual_planning_enabled:
+            self._assess_planning(
+                action, previous_cell, current_cell, planning_novel_cell
+            )
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
         if self.discovery_classifier is not None and decision_context_id:
@@ -386,7 +529,11 @@ class EpisodeRunner:
         else:
             self._stationary_steps = 0
             self._stationary_penalty_applied = False
-        if self._stationary_steps >= 10 and not self._stationary_penalty_applied:
+        if (
+            self._penalty_regime == "legacy"
+            and self._stationary_steps >= 10
+            and not self._stationary_penalty_applied
+        ):
             self.score_tracker.apply_penalty(
                 kind="inactivity.penalty", delta=-50, tick=self.world.tick,
                 details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_action"},
@@ -398,7 +545,11 @@ class EpisodeRunner:
                     "lesson": "inactivity-without-action-causes-elimination",
                 })
                 self.collective_communication_stats["messages_sent"] += 1
-        for delta in self.exploration_pressure.advance(tick=self.world.tick):
+        pressure_deltas = (
+            self.exploration_pressure.advance(tick=self.world.tick)
+            if self._penalty_regime == "legacy" else ()
+        )
+        for delta in pressure_deltas:
             self.score_tracker.apply_penalty(
                 kind="exploration.pressure", delta=delta, tick=self.world.tick,
                 details=self.exploration_pressure.to_dict(),
@@ -468,15 +619,19 @@ class EpisodeRunner:
                 individual_id=self.agent_id,
                 consequences=learning_effects,
             )
-        if self.collective_communication_enabled and self.world_knowledge_memory is not None:
+        if self.collective_publish_enabled and self.world_knowledge_memory is not None:
             # Compartilha evidência do resultado, nunca coordenadas ou comandos.
+            # No regime contextual só entram consequências relevantes (D5): sem discovery.known
+            # nem consequências de penalidades antigas.
+            relevant_events = {
+                "collision.resolved", "discovery.new", "item.collected",
+                "door.opened", "entity.activated",
+            }
+            if self._penalty_regime == "legacy":
+                relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
             consequence_kinds = sorted({
                 event.name for event in self.world.recent_events
-                if event.name in {
-                    "collision.resolved", "discovery.new", "discovery.known",
-                    "item.collected", "door.opened", "entity.activated",
-                    "inactivity.penalty", "exploration.pressure",
-                }
+                if event.name in relevant_events
             })
             if reward != 0.0 or consequence_kinds:
                 base_size = self.semantic_memory_base_size or len(observation)
@@ -549,11 +704,102 @@ class EpisodeRunner:
             self._finish()
         return not done
 
+    def _planner_for(self, cell: tuple[int, int]) -> IndividualPlanner:
+        if self._planner is None:
+            self._planner = IndividualPlanner(cell, penalty=self.planning_penalty)
+        return self._planner
+
+    def _agent_cell(self) -> tuple[int, int]:
+        position = self.agent.transform.position
+        return (floor(position.x), floor(position.y))
+
+    def _declare_plan(self, mode: str, action: tuple[float, ...]) -> None:
+        """Declara (ou mantém) o plano da próxima ação, usando só o mapa individual."""
+        cell = self._agent_cell()
+        self._planner_for(cell).declare(
+            tick_before=self.world.tick,
+            cell=cell,
+            action=action,
+            mode=mode,
+            individual_map=self.individual_map,
+        )
+
+    def _assess_planning(
+        self,
+        action: tuple[float, ...],
+        previous_cell: tuple[int, int],
+        current_cell: tuple[int, int],
+        novel_cell: bool,
+    ) -> None:
+        planner = self._planner_for(previous_cell)
+        tick_before = self.world.tick - 1
+        if not planner.is_ready_for(tick_before):
+            # Passo sem decisão neural (controlador externo): plano livre, sem alvo.
+            planner.declare(
+                tick_before=tick_before,
+                cell=previous_cell,
+                action=action,
+                mode="free",
+                individual_map=self.individual_map,
+            )
+        result = planner.assess(
+            tick=self.world.tick,
+            cell_before=previous_cell,
+            cell_after=current_cell,
+            action=tuple(action),
+            novel_for_individual=novel_cell,
+            produced_new_information=produced_information(
+                self.world.recent_events, self.agent_id
+            ),
+            individual_map=self.individual_map,
+        )
+        if result.penalty_delta:
+            self.score_tracker.apply_penalty(
+                kind="aimless_repetition",
+                delta=result.penalty_delta,
+                tick=self.world.tick,
+                details={
+                    "plan_id": result.plan_id,
+                    "reason": result.reason,
+                    "window": planner.planning.penalty_window,
+                },
+            )
+
+    def individual_diagnostics(self) -> dict[str, Any]:
+        """Diagnóstico somente leitura desta vida: mapa por origem e penalidades.
+
+        Complementa a visualização da população sem consultar nem alterar o mapa
+        global, a memória coletiva ou o cérebro.
+        """
+        spatial = self.individual_map
+        penalties: dict[str, dict[str, int]] = {}
+        for event in self.score_tracker.events:
+            if event.delta < 0:
+                entry = penalties.setdefault(event.kind, {"count": 0, "total": 0})
+                entry["count"] += 1
+                entry["total"] += event.delta
+        return {
+            "known_cells": len(spatial),
+            "known_cells_by_origin": spatial.origin_counts(),
+            "visited_cells": spatial.visited_cells(),
+            "pending_map_offers": len(self._pending_collective_map_messages),
+            "penalties_by_kind": penalties,
+            "penalty_regime": self._penalty_regime,
+            "planning": self.planning_summary,
+        }
+
+    @property
+    def planning_summary(self) -> dict[str, Any] | None:
+        """Resumo do planejamento desta vida; ``None`` se o recurso está desligado."""
+        if not self.contextual_planning_enabled:
+            return None
+        return self._planner_for(self._agent_cell()).summary()
+
     def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]:
         """Consulta memória validada e episódica antes de recorrer ao cérebro."""
         if self.agent.brain is None:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
-        if self.collective_communication_enabled:
+        if self.collective_receive_mode == "continuous":
             # Atualiza o conhecimento recebido antes da próxima decisão neural.
             self._ingest_collective_messages()
         if hasattr(self.agent.brain, "forward_with_trace"):
@@ -566,11 +812,19 @@ class EpisodeRunner:
             neural_outputs = trace.outputs
         else:
             neural_outputs = self.agent.brain.decide(observation)
-        if self.spatial_chat_decision_enabled:
-            if len(neural_outputs) != self.agent.action_size + 1:
-                raise RuntimeError("Cérebro espacial precisa de uma saída extra para decidir sobre o chat.")
-            self._resolve_spatial_chat_choice(neural_outputs[-1])
+        if self.extra_output_size:
+            if len(neural_outputs) != self.agent.action_size + self.extra_output_size:
+                raise RuntimeError(
+                    "Cérebro precisa de uma saída extra para cada decisão adicional "
+                    "(chat espacial e modo de plano)."
+                )
+            extra = self.agent.action_size
+            if self.spatial_chat_decision_enabled:
+                self._resolve_spatial_chat_choice(neural_outputs[extra])
+                extra += 1
             neural_action = tuple(neural_outputs[:self.agent.action_size])
+            if self.contextual_planning_enabled:
+                self._declare_plan(decode_plan_mode(neural_outputs[extra]), neural_action)
         else:
             neural_action = tuple(neural_outputs)
         self.last_memory_decision = None
@@ -774,6 +1028,7 @@ class EpisodeRunner:
     ) -> None:
         """Registra apenas células realmente alcançadas pelo indivíduo, sem mapa pré-carregado."""
         x, y = current_cell
+        self._individual_map.record_visit(current_cell)
         previous = {"x": previous_cell[0], "y": previous_cell[1]}
         map_id = getattr(self, "spatial_map_id", f"{self.phase.phase_id}:revision:{self.phase.revision}")
         if self.world_knowledge_memory is not None:
@@ -815,29 +1070,77 @@ class EpisodeRunner:
                 },
             )
 
+    @staticmethod
+    def _offer_cell(message: dict[str, Any]) -> tuple[int, int] | None:
+        payload = message.get("payload", {})
+        area = payload.get("area", {}) if isinstance(payload, dict) else {}
+        if not isinstance(area, dict):
+            return None
+        x, y = area.get("x"), area.get("y")
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+            return None
+        return (x, y)
+
     def _spatial_chat_decision_features(self) -> tuple[float, float, float]:
         """Codifica somente a primeira mensagem espacial pendente para a decisão neural."""
         pending = self.pending_collective_map_messages()
         if not pending:
+            self._viewed_offer_id = None
             return (0.0, 0.0, 0.0)
-        payload = pending[0].get("payload", {})
-        area = payload.get("area", {}) if isinstance(payload, dict) else {}
-        if not isinstance(area, dict):
-            return (1.0, 0.0, 0.0)
-        x, y = area.get("x"), area.get("y")
-        if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+        self._viewed_offer_id = int(pending[0]["message_id"])
+        cell = self._offer_cell(pending[0])
+        if cell is None:
             return (1.0, 0.0, 0.0)
         position = self.agent.transform.position
         width = max(float(self.phase.world_width), 1.0)
         height = max(float(self.phase.world_height), 1.0)
-        return (1.0, (x - position.x) / width, (y - position.y) / height)
+        return (1.0, (cell[0] - position.x) / width, (cell[1] - position.y) / height)
+
+    def _spatial_offer_context_features(self) -> tuple[float, ...]:
+        """Contexto da oferta em vista, só com o mapa individual (nunca o mapa global)."""
+        pending = self._pending_collective_map_messages
+        offer = pending.get(self._viewed_offer_id) if self._viewed_offer_id is not None else None
+        pending_count = min(len(pending), OFFER_PENDING_SATURATION) / OFFER_PENDING_SATURATION
+        if offer is None:
+            return (0.0, 0.0, 0.0, 0.0, pending_count)
+        cell = self._offer_cell(offer)
+        age = min(
+            max(self.world.tick - int(offer.get("tick", self.world.tick)), 0)
+            / OFFER_AGE_NORMALIZATION_TICKS,
+            1.0,
+        )
+        if cell is None:
+            return (0.0, 0.0, 0.0, age, pending_count)
+        position = self.agent.transform.position
+        diagonal = max(hypot(float(self.phase.world_width), float(self.phase.world_height)), 1.0)
+        distance = min(hypot(cell[0] - position.x, cell[1] - position.y) / diagonal, 1.0)
+        individual_map = self.individual_map
+        neighbors = [
+            (cell[0] + dx, cell[1] + dy)
+            for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)
+        ]
+        unknown = sum(1 for neighbor in neighbors if not individual_map.knows(neighbor)) / len(neighbors)
+        return (
+            distance,
+            1.0 if individual_map.knows(cell) else 0.0,
+            unknown,
+            age,
+            pending_count,
+        )
 
     def _resolve_spatial_chat_choice(self, choice_value: float) -> None:
         """A terceira saída neural escolhe aceitar (>0) ou ignorar (<=0) uma mensagem."""
         pending = self.pending_collective_map_messages()
         if not pending:
             return
-        message = pending[0]
+        if self._enriched_offer_enabled:
+            # A decisão vale para a oferta que estava em vista quando a rede decidiu.
+            viewed = [item for item in pending if int(item["message_id"]) == self._viewed_offer_id]
+            if not viewed:
+                return
+            message = viewed[0]
+        else:
+            message = pending[0]
         message_id = int(message["message_id"])
         accepted = float(choice_value) > 0.0
         if accepted:
@@ -902,6 +1205,7 @@ class EpisodeRunner:
         self._collective_chat_knowledge.append(message)
         self._resolved_collective_map_message_ids.add(message_id)
         del self._pending_collective_map_messages[message_id]
+        self._individual_map.add_known((x, y), ORIGIN_CHAT)
         return True
 
     def ignore_collective_map_message(self, message_id: int) -> bool:
@@ -1111,6 +1415,18 @@ class EpisodeRunner:
                 evidence["consequences"][consequence] = (
                     evidence["consequences"].get(consequence, 0) + 1
                 )
+            if self.collective_receive_mode == "batch" and self.semantic_memory is not None:
+                # 2+X: evidência recebida vira sobreposição somente leitura (sem gravar na memória
+                # individual); a própria experiência e a da linhagem já estão contadas.
+                sender = message["sender_id"]
+                if sender != self.agent_id and sender not in self.collective_excluded_senders:
+                    self.semantic_memory.add_collective_overlay(
+                        context_signature, count=1, reward_sum=float(reward),
+                        positive_count=1 if float(reward) > 0 else 0,
+                        negative_count=1 if float(reward) < 0 else 0,
+                    )
+                self.collective_communication_stats["messages_received"] += 1
+                continue
             individual_memory = getattr(self, "individual_memory", None)
             if individual_memory is not None:
                 individual_memory.record_knowledge(
@@ -1283,7 +1599,10 @@ class EpisodeRunner:
             x, y = cell.get("x"), cell.get("y")
             if isinstance(x, int) and isinstance(y, int):
                 self.exploration_pressure.record_green(
-                    tick=self.world.tick,
+                    # Uma descoberta pode ser registrada durante a
+                    # inicialização, antes do primeiro tick do mundo. O
+                    # tracker usa a convenção de ticks positivos.
+                    tick=max(1, self.world.tick),
                     cell=(x, y),
                     distance_from_origin=hypot(
                         x - self.spawn_position.x, y - self.spawn_position.y
@@ -1342,8 +1661,8 @@ class EpisodeRunner:
             raise ValueError("generation deve ser um inteiro não negativo.")
         self.agent.attach_brain(
             brain,
-            additional_input_size=3 if self.spatial_chat_decision_enabled else 0,
-            additional_output_size=1 if self.spatial_chat_decision_enabled else 0,
+            additional_input_size=self.extra_input_size,
+            additional_output_size=self.extra_output_size,
         )
         self.brain_id = brain_id
         self.generation = generation
@@ -1401,7 +1720,11 @@ class EpisodeRunner:
         progress_feedback_target = self.progress_feedback_target
         shared_episodic_memory = self.shared_episodic_memory
         world_knowledge_memory = self.world_knowledge_memory
-        collective_communication_enabled = self.collective_communication_enabled
+        collective_publish_enabled = self.collective_publish_enabled
+        collective_receive_mode = self.collective_receive_mode
+        collective_baseline = self.collective_baseline
+        collective_excluded_senders = self.collective_excluded_senders
+        penalty_regime = self._penalty_regime
         collective_context_evidence = self._collective_context_evidence
         collective_chat_knowledge = self._collective_chat_knowledge
         collective_chat_message_ids = self._collective_chat_message_ids
@@ -1412,6 +1735,12 @@ class EpisodeRunner:
         spatial_map_id = getattr(self, "spatial_map_id", f"{self.phase.phase_id}:revision:{self.phase.revision}")
         semantic_knowledge_memory = self.semantic_knowledge_memory
         interpreted_collective_knowledge = self._interpreted_collective_knowledge
+        individual_map_sensor_enabled = self.individual_map_sensor_enabled
+        contextual_planning_enabled = self.contextual_planning_enabled
+        planning_penalty = self.planning_penalty
+        spatial_chat_enriched_enabled = self.spatial_chat_enriched_enabled
+        individual_map = self._individual_map
+        individual_map_seeded = self._individual_map_seeded
         if not self._finished:
             self.recorder.detach()
         fresh = EpisodeRunner(
@@ -1424,6 +1753,13 @@ class EpisodeRunner:
         if semantic_memory is not None:
             fresh_suite = fresh.agent.get_component(SensorSuite)
             fresh_suite.sensors = self.agent.get_component(SensorSuite).sensors
+        fresh.spatial_chat_decision_enabled = self.spatial_chat_decision_enabled
+        fresh.individual_map_sensor_enabled = individual_map_sensor_enabled
+        fresh.contextual_planning_enabled = contextual_planning_enabled
+        fresh.planning_penalty = planning_penalty
+        fresh.spatial_chat_enriched_enabled = spatial_chat_enriched_enabled
+        fresh._individual_map = individual_map
+        fresh._individual_map_seeded = individual_map_seeded
         if brain is not None:
             fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
         fresh.discovery_classifier = discovery_classifier
@@ -1441,7 +1777,11 @@ class EpisodeRunner:
         fresh.progress_feedback_target = progress_feedback_target
         fresh.shared_episodic_memory = shared_episodic_memory
         fresh.world_knowledge_memory = world_knowledge_memory
-        fresh.collective_communication_enabled = collective_communication_enabled
+        fresh.collective_publish_enabled = collective_publish_enabled
+        fresh.collective_receive_mode = collective_receive_mode
+        fresh.collective_baseline = collective_baseline
+        fresh.collective_excluded_senders = collective_excluded_senders
+        fresh._penalty_regime = penalty_regime
         fresh._collective_context_evidence = collective_context_evidence
         fresh._collective_chat_knowledge = collective_chat_knowledge
         fresh._collective_chat_message_ids = collective_chat_message_ids
@@ -1489,6 +1829,9 @@ class EpisodeRunner:
             score=self.score_tracker.score,
         ).to_dict()
         self.recorder.record_individual_states(final=final_state)
+        if self.contextual_planning_enabled:
+            self.recorder.set_metadata("contextual_planning", self.planning_summary)
+        self.recorder.set_metadata("individual_diagnostics", self.individual_diagnostics())
         self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
         self._finished = True
         if self.completion_handler is not None:

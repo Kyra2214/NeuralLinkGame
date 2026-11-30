@@ -1,0 +1,308 @@
+"""Testes de integração do pacote 8: vidas reais criadas por ``_make_life`` em modo 2+X.
+
+Cada teste cita o número da linha correspondente na matriz da seção 4 do plano de consolidação.
+Os itens 4, 7 e 8 foram adicionados no CP-031.
+"""
+from math import floor
+from dataclasses import replace
+from unittest.mock import MagicMock
+
+import pytest
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.core.coordinates import Vector2
+from neural_link_game.domain.sensors import GoalVectorSensor, RaySensor, SensorSuite
+from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+from neural_link_game.examples.run_a_to_b_population import (
+    _archive_collective_chat,
+    _make_life,
+    main,
+)
+from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
+from neural_link_game.memory.population_memory import PopulationMemoryManager
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+PHASE = create_single_goal_400_phase()
+MAP_ID = f"{PHASE.phase_id}:revision:{PHASE.revision}"
+
+
+class _Env:
+    """Bancos compartilhados do 2+X em um diretório temporário."""
+
+    def __init__(self, root, *, phase=PHASE):
+        self.phase = phase
+        self.population_memory = PopulationMemoryManager(root / "memory")
+        self.collective_memory = CollectiveMemory(self.population_memory.heritage_path)
+        self.world_knowledge = WorldKnowledgeMemory(
+            self.population_memory.heritage_path,
+            chat_database_path=self.population_memory.chat_path,
+        )
+        self.deposit = CollectiveExperienceDeposit(
+            self.population_memory.root / "experience-deposit.sqlite3"
+        )
+        self.config = SimulationConfig(seed=7, max_steps_per_episode=400)
+
+    def life(self, serial, **overrides):
+        options = dict(
+            phase=self.phase, config=self.config, serial=serial, seed=7,
+            collective_memory=self.collective_memory, world_knowledge=self.world_knowledge,
+            semantic_memory=None, learning_memory=None, semantic_knowledge=None,
+            population_memory=self.population_memory, experience_deposit=self.deposit,
+            experiment_id="integration-check",
+        )
+        options.update(overrides)
+        return _make_life(**options)
+
+    def messages(self):
+        return self.world_knowledge.read_all_messages(map_id=MAP_ID)
+
+
+def _discovery(life, x, y):
+    life.report_discovery(
+        f"spatial-cell:{MAP_ID}:{x}:{y}",
+        context_id="integration-context",
+        metadata={
+            "state": [0.0],
+            "action": [1.0],
+            "consequence": {"cell": {"x": x, "y": y}, "previous_cell": {"x": x - 1, "y": y}},
+        },
+    )
+
+
+def _walk(life, steps):
+    for _ in range(steps):
+        if life.status != "running":
+            break
+        life.step((1.0, 0.0))
+
+
+# 1 ----------------------------------------------------------------------------------------------
+def test_life_in_2plusx_publishes_evidence_and_receives_in_batch(tmp_path):
+    env = _Env(tmp_path)
+    life = env.life(0)
+    assert life.collective_publish_enabled and life.collective_receive_mode == "batch"
+    _walk(life, 40)
+    types = {message["message_type"] for message in env.messages()}
+    assert "transition-evidence" in types
+    assert all(message["sender_id"] == life.agent_id for message in env.messages())
+
+
+# 2 ----------------------------------------------------------------------------------------------
+def test_newborn_without_parent_sees_experience_of_a_dead_life(tmp_path):
+    env = _Env(tmp_path)
+    dead = env.life(0)
+    _walk(dead, 40)
+    _archive_collective_chat(env.deposit, env.world_knowledge, MAP_ID)
+    env.world_knowledge.clear_messages(map_id=MAP_ID)  # ciclo fechado: o chat é apagado
+    assert env.messages() == ()
+    newborn = env.life(1)
+    contexts = newborn.collective_baseline["contexts"]
+    assert contexts, "o recém-nascido deveria herdar a linha de base do depósito"
+    assert newborn.collective_excluded_senders == ()
+
+
+# 3 ----------------------------------------------------------------------------------------------
+def test_spatial_offers_do_not_enter_the_deposit_or_the_newborn_map(tmp_path):
+    env = _Env(tmp_path)
+    explorer = env.life(0)
+    _discovery(explorer, 5, 200)
+    published = [m for m in env.messages() if m["message_type"] == "area-discovery"]
+    assert len(published) == 1
+    _archive_collective_chat(env.deposit, env.world_knowledge, MAP_ID)
+    baseline = env.deposit.baseline(MAP_ID)
+    assert all(event["message_type"] != "area-discovery" for event in baseline["events"])
+    newborn = env.life(1)
+    assert not newborn.individual_map.knows((5, 200))
+
+
+# 4 ----------------------------------------------------------------------------------------------
+def test_child_knows_cells_of_the_whole_lineage(tmp_path):
+    env = _Env(tmp_path)
+    grandparent = env.life(0)
+    for x in (3, 4):
+        grandparent._record_spatial_visit((x - 1, 200), (x, 200))
+    env.population_memory.consolidate_and_release(
+        individual_id=grandparent.agent_id, generation=grandparent.generation,
+        episode_id=grandparent.episode_id,
+    )
+    parent = env.life(
+        1, parent_memory_id=grandparent.agent_id, parent_memory_generation=grandparent.generation,
+        parent_memory_episode_id=grandparent.episode_id, alpha_parent_id=grandparent.agent_id,
+        generation=1,
+    )
+    parent._record_spatial_visit((4, 200), (5, 200))
+    env.population_memory.consolidate_and_release(
+        individual_id=parent.agent_id, generation=parent.generation, episode_id=parent.episode_id,
+    )
+    child = env.life(
+        2, parent_memory_id=parent.agent_id, parent_memory_generation=parent.generation,
+        parent_memory_episode_id=parent.episode_id, alpha_parent_id=parent.agent_id,
+        generation=2,
+    )
+    for cell in ((3, 200), (4, 200), (5, 200)):
+        assert child.individual_map.knows(cell), cell
+    assert not child.individual_map.knows((50, 50))
+
+
+# 5 ----------------------------------------------------------------------------------------------
+def test_accept_enters_the_map_and_ignore_leaves_it_intact(tmp_path):
+    env = _Env(tmp_path)
+    receiver = env.life(1)
+    offer = {
+        "message_id": 11, "sender_id": "outro", "generation": 0, "episode_id": "e", "tick": 3,
+        "message_type": "area-discovery", "payload": {"area": {"x": 9, "y": 9}},
+    }
+    other = dict(offer, message_id=12, payload={"area": {"x": 8, "y": 8}})
+    receiver._pending_collective_map_messages[11] = offer
+    receiver._pending_collective_map_messages[12] = other
+    before = receiver.individual_map.origin_counts()
+    assert receiver.ignore_collective_map_message(12) is True
+    assert receiver.individual_map.origin_counts() == before
+    assert not receiver.individual_map.knows((8, 8))
+    assert receiver.accept_collective_map_message(11) is True
+    assert receiver.individual_map.knows((9, 9))
+    assert any(
+        record["payload"]["cell"] == {"x": 9, "y": 9} for record in receiver.spatial_map_knowledge
+    )
+
+
+# 6 ----------------------------------------------------------------------------------------------
+def test_brain_inputs_and_output_follow_the_individual_map_not_the_global_one(tmp_path):
+    env = _Env(tmp_path)
+    life = env.life(0, individual_map_sensor=True)
+    life.world_knowledge_memory = MagicMock()
+    first = life.observe()
+    out_first = life.agent.brain.forward(first)
+    life.individual_map.add_known_many([(x, 200) for x in range(1, 9)])
+    second = life.observe()
+    out_second = life.agent.brain.forward(second)
+    assert first[:-20] == second[:-20]
+    assert first[-20:] != second[-20:]
+    assert out_first != out_second
+    assert life.world_knowledge_memory.mock_calls == []
+
+
+# 9 ----------------------------------------------------------------------------------------------
+def test_hidden_goal_position_never_reaches_the_neural_inputs(tmp_path):
+    moved_entities = [
+        replace(entity, transform=replace(entity.transform, position=Vector2(120.0, 60.0)))
+        if entity.entity_id == "goal" else entity
+        for entity in PHASE.entities
+    ]
+    moved_phase = replace(PHASE, entities=moved_entities)
+    base = _Env(tmp_path / "a").life(0)
+    moved = _Env(tmp_path / "b", phase=moved_phase).life(0)
+    assert base.observe() == moved.observe()
+    suite = base.agent.get_component(SensorSuite)
+    assert not any(isinstance(sensor, GoalVectorSensor) for sensor in suite.sensors)
+    for sensor in suite.sensors:
+        if isinstance(sensor, RaySensor):
+            assert "goal" in sensor.ignored_entity_types
+
+
+# 10 ---------------------------------------------------------------------------------------------
+def test_new_discovery_scores_only_for_the_first_individual_globally(tmp_path):
+    env = _Env(tmp_path)
+    first, second = env.life(0), env.life(1)
+    before_first, before_second = first.score_tracker.score, second.score_tracker.score
+    _discovery(first, 20, 200)
+    _discovery(second, 20, 200)
+    assert first.score_tracker.score - before_first == 2
+    assert second.score_tracker.score - before_second == 0
+
+
+class _ScriptedBrain:
+    def __init__(self, input_size, output_size, script):
+        self.input_size = input_size
+        self.output_size = output_size
+        self._script = script
+        self._tick = 0
+
+    def decide(self, observation):
+        self._tick += 1
+        return self._script(self._tick)
+
+
+def _scripted_life(env, serial, script):
+    life = env.life(serial, contextual_planning=True, penalty_regime="contextual")
+    life.attach_brain(
+        _ScriptedBrain(len(life.observe()), life.agent.action_size + life.extra_output_size, script),
+        brain_id=life.brain_id, generation=life.generation,
+    )
+    return life
+
+
+def _advance(life, steps):
+    cells = []
+    for _ in range(steps):
+        if life.status != "running":
+            break
+        life.step(life.decide(life.observe()))
+        position = life.agent.transform.position
+        cells.append((floor(position.x), floor(position.y)))
+    return cells
+
+
+def _aimless(life):
+    return [event for event in life.score_tracker.events if event.kind == "aimless_repetition"]
+
+
+# 7 ----------------------------------------------------------------------------------------------
+def test_real_life_declares_plans_every_ten_steps_and_replanning_is_free(tmp_path):
+    env = _Env(tmp_path)
+    life = _scripted_life(env, 0, lambda t: (1.0, 0.0, 0.0, -1.0))
+    _advance(life, 30)
+    summary = life.planning_summary
+    assert summary["plans_declared"] >= 3
+    assert summary["penalties"] == 0
+    switching = _scripted_life(env, 1, lambda t: (1.0, 0.0, 0.0, -1.0 if t < 5 else 0.9))
+    _advance(switching, 12)
+    assert switching.planning_summary["replans"] >= 1
+    assert switching.planning_summary["penalties"] == 0
+
+
+# 8 ----------------------------------------------------------------------------------------------
+def test_contextual_penalty_only_after_ten_repetitive_steps(tmp_path):
+    env = _Env(tmp_path)
+    life = _scripted_life(env, 0, lambda t: (0.0, 0.0, 0.0, 0.0))
+    _advance(life, 9)
+    assert _aimless(life) == []
+    _advance(life, 1)
+    events = _aimless(life)
+    assert len(events) == 1 and events[0].delta == -1
+    assert life.individual_diagnostics()["penalties_by_kind"]["aimless_repetition"] == {
+        "count": 1, "total": -1,
+    }
+
+
+def test_contextual_penalty_spares_exploration_return_and_cells_known_only_to_others(tmp_path):
+    env = _Env(tmp_path)
+    pioneer = _scripted_life(env, 0, lambda t: (1.0, 0.0, 0.0, -1.0))
+    _advance(pioneer, 30)
+    assert _aimless(pioneer) == []
+    # Região já descoberta por outro: continua nova para o indivíduo, logo sem penalidade.
+    follower = _scripted_life(env, 1, lambda t: (1.0, 0.0, 0.0, -1.0))
+    _advance(follower, 30)
+    assert _aimless(follower) == []
+    # Ida e volta pelo próprio caminho conhecido, para verificar: retorno não é repetição inútil.
+    returner = _scripted_life(
+        env, 2, lambda t: (1.0, 0.0, 0.0, -1.0) if t <= 12 else (-1.0, 0.0, 0.0, 0.9),
+    )
+    _advance(returner, 24)
+    assert _aimless(returner) == []
+
+
+# smoke ------------------------------------------------------------------------------------------
+def test_runner_smoke_with_three_individuals_and_hundred_rounds(tmp_path):
+    output = tmp_path / "out" / "result.json"
+    code = main([
+        "--memory-architecture", "2+x", "--population-size", "3",
+        "--max-population-steps", "100", "--seed", "7",
+        "--experiment-id", "integration-check",
+        "--individual-map-sensor", "--contextual-planning", "--penalty-regime", "contextual",
+        "--output", str(output), "--memory-dir", str(tmp_path / "mem"),
+    ])
+    assert code in (0, 1)  # 0: alguém venceu; 1: sem vencedor nas rodadas do smoke
+    assert output.exists()
+    assert (output.parent / "individual-logs.jsonl").exists()

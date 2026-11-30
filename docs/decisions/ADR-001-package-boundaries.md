@@ -9,7 +9,7 @@ O projeto precisa permitir evolução independente do editor visual, motor 2D, c
 
 ## Decisão
 
-Adotar pacotes separados para `core`, `domain`, `engine`, `rendering`, `editor`, `neural`, `evolution` e `persistence`, com contratos explícitos em `contracts.py`. A camada `core` contém utilitários sem dependência de interface gráfica ou de bibliotecas neurais.
+Adotar pacotes separados para `core`, `domain`, `engine`, `neural`, `evolution` e `persistence`, com contratos explícitos em `contracts.py`. (Os pacotes de interface `rendering` e `editor` foram removidos na Fase 24: a interface é Kotlin/Compose.) A camada `core` contém utilitários sem dependência de interface gráfica ou de bibliotecas neurais.
 
 O cérebro comunica-se por observações e ações abstratas. Entidades do cenário usam comportamentos próprios e não são indivíduos da população por padrão.
 

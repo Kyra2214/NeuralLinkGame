@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Inventário de bibliotecas nativas carregadas pelo Python da plataforma atual.
+"""Inventário de bibliotecas nativas carregadas pelo Python do aparelho Android.
 
-Deve ser executado em cada plataforma de release (Linux, Windows, macOS), no mesmo
-Python usado para construir/distribuir. O resultado é um JSON versionado com versões
-reportadas pelos módulos da biblioteca padrão e, quando a plataforma permite, os
+Deve ser executado em cada ABI Android de release (por exemplo arm64-v8a), no mesmo
+Python embarcado no app (ou no Termux, como ambiente de validação do núcleo). O resultado é um JSON versionado com versões
+reportadas pelos módulos da biblioteca padrão e, quando o aparelho permite, os
 arquivos de bibliotecas nativas realmente mapeados no processo, com tamanho e SHA-256.
 
 O inventário não declara licenças: ele apenas lista o que existe. A confirmação das
@@ -26,7 +26,7 @@ SCHEMA_VERSION = 1
 
 # Módulos de extensão cujas bibliotecas nativas interessam à distribuição.
 _PROBE_MODULES = (
-    "_tkinter", "_sqlite3", "_ssl", "_hashlib", "_ctypes", "zlib", "_bz2",
+    "_sqlite3", "_ssl", "_hashlib", "_ctypes", "zlib", "_bz2",
     "_lzma", "pyexpat", "_decimal", "_uuid", "readline",
 )
 
@@ -52,14 +52,6 @@ def _reported_versions() -> dict[str, str | None]:
     probe("openssl", "ssl", "OPENSSL_VERSION")
     probe("zlib", "zlib", "ZLIB_VERSION")
     probe("expat", "pyexpat", "EXPAT_VERSION")
-    try:
-        import tkinter
-        interpreter = tkinter.Tcl()
-        versions["tcl"] = str(interpreter.eval("info patchlevel"))
-        versions["tk_compiled"] = str(tkinter.TkVersion)
-    except Exception:
-        versions["tcl"] = None
-        versions["tk_compiled"] = None
     return versions
 
 
@@ -76,7 +68,7 @@ def _probe_modules() -> dict[str, str | None]:
     return found
 
 
-def _linux_mapped_libraries() -> list[Path]:
+def _mapped_libraries() -> list[Path]:
     paths: set[Path] = set()
     try:
         lines = Path("/proc/self/maps").read_text(encoding="utf-8", errors="replace").splitlines()
@@ -92,49 +84,14 @@ def _linux_mapped_libraries() -> list[Path]:
     return sorted(paths)
 
 
-def _windows_loaded_modules() -> list[Path]:
-    import ctypes
-    from ctypes import wintypes
-
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    psapi = ctypes.WinDLL("Psapi.dll", use_last_error=True)
-    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
-    psapi.EnumProcessModules.argtypes = (
-        wintypes.HANDLE, ctypes.POINTER(wintypes.HMODULE), wintypes.DWORD,
-        ctypes.POINTER(wintypes.DWORD),
-    )
-    psapi.EnumProcessModules.restype = wintypes.BOOL
-    psapi.GetModuleFileNameExW.argtypes = (
-        wintypes.HANDLE, wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD,
-    )
-    psapi.GetModuleFileNameExW.restype = wintypes.DWORD
-    process = kernel32.GetCurrentProcess()
-    capacity = 2048
-    modules = (wintypes.HMODULE * capacity)()
-    needed = wintypes.DWORD()
-    if not psapi.EnumProcessModules(
-        process, modules, ctypes.sizeof(modules), ctypes.byref(needed)
-    ):
-        return []
-    count = min(capacity, needed.value // ctypes.sizeof(wintypes.HMODULE))
-    paths: set[Path] = set()
-    buffer = ctypes.create_unicode_buffer(32768)
-    for index in range(count):
-        if psapi.GetModuleFileNameExW(process, modules[index], buffer, len(buffer)):
-            paths.add(Path(buffer.value))
-    return sorted(paths)
-
-
 def _loaded_native_files() -> tuple[list[Path], str | None]:
     """Retorna (arquivos, limitação). Limitação não nula descreve o que não foi coberto."""
-    if sys.platform.startswith(("linux", "android")):
-        # Python 3.13+ no Android/Termux reporta sys.platform == "android"; /proc/self/maps existe.
-        return _linux_mapped_libraries(), None
-    if sys.platform == "win32":
-        return _windows_loaded_modules(), None
+    if sys.platform == "android":
+        # /proc/self/maps existe no Android (app e Termux).
+        return _mapped_libraries(), None
     return [], (
         f"Listagem de bibliotecas mapeadas não implementada em {sys.platform!r}; "
-        "registrar manualmente (por exemplo com otool -L nos módulos de extensão)."
+        "executar no Android ou no Termux."
     )
 
 
@@ -170,7 +127,7 @@ def build_inventory() -> dict:
         "limitations": [item for item in (
             limitation,
             "Lista somente o que foi carregado após importar os módulos sondados; "
-            "bibliotecas carregadas sob demanda (plugins Tcl, codecs opcionais) podem faltar.",
+            "bibliotecas carregadas sob demanda (codecs opcionais) podem faltar.",
             "Não afirma licenças; confirmar em docs/NATIVE_LIBRARIES.md.",
         ) if item],
     }

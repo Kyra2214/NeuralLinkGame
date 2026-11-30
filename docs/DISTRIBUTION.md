@@ -2,18 +2,18 @@
 
 ## Identidade e versão
 
-Nome do produto: **NeuralLinkGame**. A versão atual do pacote Python é obtida de `neural_link_game.__version__`. A linha de distribuição é experimental e não promete compatibilidade binária entre versões.
+Nome do produto: **NeuralLinkGame**. A versão atual do núcleo Python é obtida de `neural_link_game.__version__`. O artefato distribuível é o APK/AAB Android. A linha de distribuição é experimental e não promete compatibilidade binária entre versões.
 
 ## Instalação
 
-A distribuição inicial é feita a partir do código-fonte:
+No Android o núcleo é empacotado no APK pelo Gradle (`android/`). Para validar o núcleo no Termux a partir do código-fonte:
 
 ```bash
 python -m pip install .
 neural-link-game init --project-dir ./meu-projeto --examples
 ```
 
-O pacote registra os comandos `nlg`, `neural-link-game`, `neural-link-game-editor`, `neural-link-game-lab` e `neural-link-game-examples`. A CLI também oferece `gallery`, `validate-phase` e `bundle verify`. Consulte [Guia do usuário](USER_GUIDE.md).
+O pacote registra os comandos `nlg`, `neural-link-game` e `neural-link-game-examples`. A CLI também oferece `gallery`, `validate-phase` e `bundle verify`. Consulte [Guia do usuário](USER_GUIDE.md).
 
 ## Pacote portátil NLGBundle
 
@@ -57,18 +57,16 @@ A importação nunca sobrescreve dados. Em caso de conflito, o operador deve esc
 
 ## Política de release experimental
 
-O projeto já inclui `scripts/create_release_manifest.py`, que não compila o código. Depois de concluir a validação final, o fluxo de release será:
+O projeto já inclui `scripts/create_release_manifest.py`, que não compila o código. Depois de concluir a validação final, o fluxo de release será (o APK/AAB assinado é gerado pelo Gradle e copiado para `dist/`):
 
 ```bash
-python -m venv .venv-release
-# Ative .venv-release no sistema operacional utilizado para o release.
-python -m pip install --upgrade pip build "setuptools>=68"
-python -m build --no-isolation
+cd android && gradle assembleRelease bundleRelease   # APK/AAB assinado (pendente: wrapper e assinatura)
+cd .. && mkdir -p dist && cp android/app/build/outputs/**/*.apk android/app/build/outputs/**/*.aab dist/
 python scripts/create_sbom.py --include-installed
 python scripts/create_release_manifest.py
 ```
 
-O ambiente deve ser novo e isolado, contendo somente as ferramentas necessárias ao build. O uso de `--no-isolation` faz o build utilizar exatamente esse ambiente, que é então inventariado pelo SBOM. O gerador SPDX 2.3 inclui dependências declaradas, componentes opcionais conhecidos e as distribuições Python instaladas no venv, com versões e referências PURL quando disponíveis. Componentes Tcl/Tk e bibliotecas nativas do sistema operacional continuam exigindo inventário específico por plataforma. O script de release lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para wheels, sdists e o SBOM existente. Não execute esse fluxo antes das duas auditorias e da validação final.
+O ambiente de build deve ser novo e isolado, contendo somente as ferramentas necessárias. O gerador SPDX 2.3 inclui dependências declaradas, componentes conhecidos e as distribuições Python instaladas no ambiente, com versões e referências PURL quando disponíveis. Bibliotecas nativas continuam exigindo inventário por ABI Android (`docs/NATIVE_LIBRARIES.md`). O script de release lê nome/versão de `pyproject.toml`, registra o commit Git quando disponível e gera `dist/release-manifest.json` e `dist/SHA256SUMS.txt` para o APK/AAB e o SBOM existente; recusa o release se faltar o pacote Android ou o SBOM. Não execute esse fluxo antes das duas auditorias e da validação final.
 
 - Não publicar como estável até concluir as duas auditorias e a validação final do roadmap.
 - Cada release deve registrar versão, commit, requisitos, dependências e limitações conhecidas.
@@ -78,4 +76,4 @@ O ambiente deve ser novo e isolado, contendo somente as ferramentas necessárias
 
 ## Licença
 
-O código original do NeuralLinkGame é distribuído sob a licença MIT, conforme o arquivo [LICENSE](../LICENSE). As dependências mantêm suas próprias licenças e avisos. A licença do projeto não substitui os termos de Tcl/Tk, Python ou ferramentas de build instaladas no sistema.
+O código original do NeuralLinkGame é distribuído sob a licença MIT, conforme o arquivo [LICENSE](../LICENSE). As dependências mantêm suas próprias licenças e avisos. A licença do projeto não substitui os termos do Python embarcado (Chaquopy) ou das ferramentas de build.

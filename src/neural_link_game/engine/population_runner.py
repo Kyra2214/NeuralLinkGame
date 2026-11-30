@@ -139,7 +139,7 @@ class PopulationRunner:
                 if budget is not None and budget.max_memory_bytes is not None:
                     memory_bytes = process_resident_memory_bytes()
                     if memory_bytes is None:
-                        raise RuntimeError("Medição de memória do processo indisponível nesta plataforma.")
+                        raise RuntimeError("Medição de memória do processo indisponível neste aparelho.")
                     peak_memory_bytes = max(peak_memory_bytes or 0, memory_bytes)
                     if memory_bytes > budget.max_memory_bytes:
                         stop_reason = "max_memory_bytes"
@@ -155,7 +155,7 @@ class PopulationRunner:
                 if budget is not None and budget.max_memory_bytes is not None:
                     memory_bytes = process_resident_memory_bytes()
                     if memory_bytes is None:
-                        raise RuntimeError("Medição de memória do processo indisponível nesta plataforma.")
+                        raise RuntimeError("Medição de memória do processo indisponível neste aparelho.")
                     peak_memory_bytes = max(peak_memory_bytes or 0, memory_bytes)
                     if memory_bytes > budget.max_memory_bytes:
                         stop_reason = "max_memory_bytes"

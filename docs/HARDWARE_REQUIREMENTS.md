@@ -5,16 +5,15 @@
 - Python 3.11 ou superior, conforme pyproject.toml.
 - Dependências externas obrigatórias: nenhuma na configuração atual do pacote.
 - SQLite é fornecido pela biblioteca padrão do Python.
-- Renderização/editor usam as dependências opcionais documentadas pelos módulos correspondentes.
 
 ## Perfil mínimo provisório para desenvolvimento
 
 Os valores abaixo são recomendações conservadoras para abrir o projeto, editar fases e executar experimentos pequenos. Não são requisitos medidos nem promessa de desempenho:
 
-- CPU x86-64 ou ARM64 moderna, com 2 núcleos disponíveis.
+- CPU ARM64 moderna, com 2 núcleos disponíveis.
 - 4 GB de RAM disponíveis para o sistema e aplicação.
-- 1 GB de espaço livre para código, ambiente virtual e pequenos artefatos.
-- Sistema operacional com suporte ao Python 3.11: Windows, Linux ou macOS.
+- 1 GB de espaço livre para o app e pequenos artefatos.
+- Android 7.0 (API 24) ou superior, com ABI arm64-v8a ou x86_64 (Chaquopy 17).
 
 ## Perfil recomendado provisório para laboratório
 
@@ -22,7 +21,7 @@ Para populações maiores, traces neurais por tick e experimentos longos:
 
 - 4 ou mais núcleos disponíveis.
 - 8 a 16 GB de RAM.
-- SSD com espaço dimensionado pela retenção dos episódios e snapshots.
+- Armazenamento com espaço dimensionado pela retenção dos episódios e snapshots.
 - Armazenamento separado para backups.
 
 Esses valores são orientação inicial. Não usar esta seção como especificação de produção. Existe uma única medição de física em aparelho Android (ver "Medições registradas"); não há ainda benchmarks de RAM, renderização, rede neural, sensores nem volume de dados.
@@ -40,13 +39,13 @@ Escopo e limites: 200 agentes circulares parados, em grade com espaçamento de 3
 
 ## Limites e controle
 
-ExecutionBudget permite configurar max_population_steps, max_wall_seconds, max_workers, max_population_size, max_entities_per_world e max_memory_bytes por execução. O limite de memória é amostrado antes e depois de cada tick da população: Linux consulta RSS em /proc, Windows consulta Working Set e macOS usa o pico de RSS reportado pelo sistema. Ao exceder, a geração parcial não é avaliada nem reproduzida. Esse mecanismo é um teto operacional amostrado, não um limite rígido do sistema operacional: alocações transitórias dentro de um tick podem ultrapassar o valor antes da próxima amostragem. Plataformas sem medidor suportado recusam executar com max_memory_bytes configurado.
+ExecutionBudget permite configurar max_population_steps, max_wall_seconds, max_workers, max_population_size, max_entities_per_world e max_memory_bytes por execução. O limite de memória é amostrado antes e depois de cada tick da população: o RSS é lido de /proc (kernel do Android). Ao exceder, a geração parcial não é avaliada nem reproduzida. Esse mecanismo é um teto operacional amostrado, não um limite rígido do sistema operacional: alocações transitórias dentro de um tick podem ultrapassar o valor antes da próxima amostragem. Ambientes sem medidor suportado recusam executar com max_memory_bytes configurado.
 
-`hard_memory_limit_bytes` aplica um limite rígido pelo sistema operacional (`core/hard_memory_limit.py`), complementar ao teto amostrado: no Linux usa `RLIMIT_AS`, que limita o espaço de endereçamento **virtual** (não o RSS), exige valor acima da memória virtual atual do processo e é restaurado ao fim da execução; no Windows usa Job Object com `JOB_OBJECT_LIMIT_PROCESS_MEMORY` (memória commit), que não pode ser removido do processo atual; em macOS e demais plataformas a aplicação é recusada com `HardMemoryLimitUnavailable`. Alocações recusadas chegam como `MemoryError`; o `PopulationRunner` encerra a geração com `stop_reason="hard_memory_limit"`, sem avaliá-la nem reproduzi-la. Por limitar espaço virtual, o valor deve ter folga (threads, mmaps, bibliotecas). O caminho Windows foi escrito sem execução em Windows e a efetividade em Linux/Windows não foi medida. Os dados brutos não são removidos por política automática; o usuário mantém controle sobre retenção e backup.
+`hard_memory_limit_bytes` aplica um limite rígido pelo sistema operacional (`core/hard_memory_limit.py`), complementar ao teto amostrado: no Android usa `RLIMIT_AS`, que limita o espaço de endereçamento **virtual** (não o RSS), exige valor acima da memória virtual atual do processo e é restaurado ao fim da execução; fora do Android a aplicação é recusada com `HardMemoryLimitUnavailable`. Alocações recusadas chegam como `MemoryError`; o `PopulationRunner` encerra a geração com `stop_reason="hard_memory_limit"`, sem avaliá-la nem reproduzi-la. Por limitar espaço virtual, o valor deve ter folga (threads, mmaps, bibliotecas). A efetividade em aparelho Android não foi medida. O sistema também pode encerrar o app por pressão de memória, independentemente deste limite. Os dados brutos não são removidos por política automática; o usuário mantém controle sobre retenção e backup.
 
 ## Plano de medição
 
-A validação final deverá repetir a medição acima com agentes em movimento e executar neural_link_game.rendering.benchmarks (física + renderer) e neural_link_game.lab.benchmarks (somente física) e registrar:
+A validação final deverá repetir a medição acima com agentes em movimento e executar neural_link_game.lab.benchmarks (física) e neural_link_game.lab.episode_benchmarks (episódio completo) em aparelho Android e registrar:
 - CPU, RAM máxima e tempo por geração em populações pequenas, médias e grandes (`neural_link_game.lab.episode_benchmarks` mede sensores + rede neural + motor por indivíduo; resultados em aparelho ainda não registrados);
 - custo da broad phase e quantidade de pares candidatos;
 - custo de renderização por quantidade de entidades;

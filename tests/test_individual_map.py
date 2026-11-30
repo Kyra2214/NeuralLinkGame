@@ -1,0 +1,127 @@
+"""Testes do mapa individual e do sensor de mapa (D6)."""
+import pytest
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.engine.individual_map import MAP_FEATURE_COUNT, IndividualSpatialMap
+from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+
+def test_features_have_fixed_size_and_range():
+    spatial = IndividualSpatialMap(20.0, 20.0)
+    spatial.record_visit((5, 5))
+    values = spatial.features(5.5, 5.5)
+    assert len(values) == MAP_FEATURE_COUNT == 20
+    assert all(0.0 <= value <= 1.0 for value in values)
+
+
+def test_extent_counts_contiguous_known_cells_per_direction():
+    spatial = IndividualSpatialMap(20.0, 20.0, extent_limit=8)
+    spatial.record_visit((5, 5))
+    spatial.add_known_many([(6, 5), (7, 5), (8, 5), (5, 7)])
+    values = spatial.features(5.5, 5.5)
+    east, north = values[2], values[4]
+    assert east == pytest.approx(3 / 8)
+    assert north == 0.0  # (5, 6) é desconhecida; (5, 7) não é contígua
+
+
+def test_visits_only_count_own_entries_and_saturate():
+    spatial = IndividualSpatialMap(10.0, 10.0)
+    spatial.add_known((1, 1))
+    assert spatial.visits((1, 1)) == 0
+    for _ in range(25):
+        spatial.record_visit((1, 1))
+    assert spatial.features(1.5, 1.5)[18] == 1.0
+
+
+def test_map_size_feature_grows_with_known_cells():
+    spatial = IndividualSpatialMap(10.0, 10.0)
+    before = spatial.features(0.5, 0.5)[19]
+    spatial.add_known_many([(x, 0) for x in range(1, 6)])
+    assert spatial.features(0.5, 0.5)[19] > before
+
+
+def test_invalid_dimensions_are_rejected():
+    with pytest.raises(ValueError):
+        IndividualSpatialMap(0.0, 10.0)
+
+
+def _runner(sensor: bool) -> EpisodeRunner:
+    runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig())
+    runner.individual_map_sensor_enabled = sensor
+    return runner
+
+
+def test_observation_size_follows_extra_input_size():
+    base = len(_runner(False).observe())
+    runner = _runner(True)
+    assert runner.extra_input_size == 20
+    assert len(runner.observe()) == base + 20
+
+
+def test_sensor_disabled_keeps_legacy_observation():
+    assert _runner(False).extra_input_size == 0
+
+
+def test_own_visit_updates_map_without_sql():
+    runner = _runner(True)
+    runner._record_spatial_visit((2, 2), (3, 2))
+    assert runner.individual_map.knows((3, 2))
+    assert runner.individual_map.visits((3, 2)) == 1
+
+
+def test_reset_preserves_individual_map_and_flag():
+    runner = _runner(True)
+    runner._record_spatial_visit((2, 2), (3, 2))
+    runner.reset()
+    assert runner.individual_map_sensor_enabled
+    assert runner.individual_map.knows((3, 2))
+
+
+# ---- D7: decisão enriquecida sobre ofertas espaciais -------------------------------------------
+def _offer(message_id: int, x: int, y: int, tick: int = 0) -> dict:
+    return {
+        "message_id": message_id, "sender_id": "outro", "generation": 0, "episode_id": "e",
+        "tick": tick, "message_type": "area-discovery", "payload": {"area": {"x": x, "y": y}},
+    }
+
+
+def _chat_runner(enriched: bool) -> EpisodeRunner:
+    runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig())
+    runner.spatial_chat_decision_enabled = True
+    runner.spatial_chat_enriched_enabled = enriched
+    return runner
+
+
+def test_enriched_offer_adds_five_inputs_at_the_end():
+    plain, enriched = _chat_runner(False), _chat_runner(True)
+    assert enriched.extra_input_size == plain.extra_input_size + 5
+    assert len(enriched.observe()) == len(plain.observe()) + 5
+
+
+def test_offer_context_uses_only_individual_map():
+    runner = _chat_runner(True)
+    runner._pending_collective_map_messages[7] = _offer(7, 4, 4)
+    runner.observe()
+    distance, known, unknown, age, pending = runner._spatial_offer_context_features()
+    assert known == 0.0 and unknown == 1.0 and pending == pytest.approx(1 / 5)
+    runner.individual_map.add_known((4, 4))
+    assert runner._spatial_offer_context_features()[1] == 1.0
+    assert 0.0 <= distance <= 1.0 and age == 0.0
+
+
+def test_choice_applies_to_the_offer_in_view():
+    runner = _chat_runner(True)
+    runner.individual_memory = None
+    runner._pending_collective_map_messages[1] = _offer(1, 3, 3)
+    runner.observe()  # oferta 1 em vista
+    runner._pending_collective_map_messages[0] = _offer(0, 9, 9)  # chega depois, id menor
+    runner._resolve_spatial_chat_choice(-1.0)  # ignorar
+    assert 1 not in runner._pending_collective_map_messages
+    assert 0 in runner._pending_collective_map_messages
+
+
+def test_reset_preserves_enriched_flag():
+    runner = _chat_runner(True)
+    runner.reset()
+    assert runner.spatial_chat_enriched_enabled and runner.spatial_chat_decision_enabled

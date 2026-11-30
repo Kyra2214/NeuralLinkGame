@@ -2,7 +2,7 @@
 """Gera manifesto e checksums para artefatos de release já construídos.
 
 Este script não compila o projeto. Ele deve ser executado somente depois da
-validação final e da geração de wheel/sdist.
+validação final e da geração do APK/AAB assinado do app Android.
 """
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def create_release_manifest(root: Path, dist_dir: Path) -> dict:
             raise ValueError(f"Artefato não pode ser link simbólico: {path}")
         if not path.is_file():
             continue
-        if not (path.name.endswith(".whl") or path.name.endswith(".tar.gz") or path.name == "SBOM.spdx.json"):
+        if not (path.name.endswith((".apk", ".aab")) or path.name == "SBOM.spdx.json"):
             continue
         artifacts.append({
             "file": path.name,
@@ -87,10 +87,8 @@ def create_release_manifest(root: Path, dist_dir: Path) -> dict:
         })
     artifact_names = {item["file"] for item in artifacts}
     missing = []
-    if not any(name.endswith(".whl") for name in artifact_names):
-        missing.append("wheel (.whl)")
-    if not any(name.endswith(".tar.gz") for name in artifact_names):
-        missing.append("source distribution (.tar.gz)")
+    if not any(name.endswith((".apk", ".aab")) for name in artifact_names):
+        missing.append("pacote Android (.apk ou .aab)")
     if "SBOM.spdx.json" not in artifact_names:
         missing.append("SBOM.spdx.json")
     if missing:

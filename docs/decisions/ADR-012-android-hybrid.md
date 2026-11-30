@@ -3,13 +3,13 @@
 **Status:** aceita em 2026-11-28 (direção; validação técnica pendente)
 
 ## Contexto
-A rede neural e o laboratório devem funcionar no Android. O núcleo (domínio, motor, evolução, memória, persistência) é Python de biblioteca padrão e já está separado por interfaces (`WorldPort`, `BrainPort`, `Sensor`). A interface atual usa Tkinter, indisponível no Android. O GIL limita o paralelismo de populações em Python no celular.
+A rede neural e o laboratório devem funcionar no Android. O núcleo (domínio, motor, evolução, memória, persistência) é Python de biblioteca padrão e já está separado por interfaces (`WorldPort`, `BrainPort`, `Sensor`). O GIL limita o paralelismo de populações em Python no celular.
 
 ## Decisão
 1. Manter o núcleo em Python e executá-lo no Android (Chaquopy a avaliar, incluindo licença atual).
 2. Construir a interface móvel em Kotlin/Jetpack Compose, falando com o núcleo por uma fachada de serviço estável com dados serializáveis.
 3. Medir em dispositivos reais antes de portar qualquer trecho. Só os hotspots comprovados (propagação da MLP, raios, broad phase) serão reimplementados em Kotlin, de forma autoral, com paridade numérica contra a implementação Python de referência.
-4. Tkinter permanece como interface de desktop; o núcleo não pode depender dele.
+4. O app é exclusivamente Android; o núcleo não contém código de interface.
 
 ## Consequências
 - Nova Fase 24 no roadmap.

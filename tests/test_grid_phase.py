@@ -1,0 +1,97 @@
+"""Editor por toque: montagem de fase a partir da grade (``phases.create_from_grid``)."""
+import json
+
+import pytest
+
+from neural_link_game.service.core_service import CoreService
+from neural_link_game.service.grid_phase import GridBlock, GridCell, path_exists, slugify, unique_phase_id
+
+
+def _draft(**overrides):
+    draft = {
+        "name": "Minha fase", "cols": 10, "rows": 10,
+        "start": {"col": 0, "row": 5}, "goal": {"col": 9, "row": 5}, "blocks": [],
+    }
+    draft.update(overrides)
+    return draft
+
+
+def _create(tmp_path, **overrides):
+    return CoreService(tmp_path / "project").handle("phases.create_from_grid", _draft(**overrides))
+
+
+def test_creates_a_valid_phase_with_a_and_b_at_cell_centers(tmp_path):
+    service = CoreService(tmp_path / "project")
+    response = service.handle("phases.create_from_grid", _draft())
+    assert response["ok"], response
+    assert response["result"]["phase_id"] == "minha-fase"
+    assert response["result"]["reachable"] is True
+    payload = json.loads(service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"])["payload"]
+    assert payload["size"]["width_cells"] == 10 and payload["size"]["height_cells"] == 10
+    entities = {item["entity_id"]: item for item in payload["entities"]}
+    # linha 5 de 10 (de cima para baixo): y do mundo = 10 - 5.5 = 4.5
+    assert entities["start"]["transform"]["position"] == {"x": 0.5, "y": 4.5}
+    assert entities["goal"]["transform"]["position"] == {"x": 9.5, "y": 4.5}
+    assert service.handle("phases.validate", {"phase_id": "minha-fase"})["result"]["valid"] is True
+
+
+def test_blocks_become_rect_entities_and_the_big_wall_fits_a_400_grid(tmp_path):
+    blocks = [
+        {"type": "wall", "col": 100, "row": 100, "w": 230, "h": 30},
+        {"type": "obstacle", "col": 10, "row": 10, "w": 2, "h": 3},
+    ]
+    service = CoreService(tmp_path / "project")
+    response = service.handle("phases.create_from_grid", _draft(
+        name="Grande", cols=400, rows=400, start={"col": 0, "row": 200}, goal={"col": 399, "row": 200}, blocks=blocks,
+    ))
+    assert response["ok"], response
+    payload = json.loads(service.handle("phases.get", {"phase_id": "grande"})["result"]["document"])["payload"]
+    wall = next(item for item in payload["entities"] if item["entity_type"] == "wall")
+    assert wall["properties"]["width"] == 230.0 and wall["properties"]["height"] == 30.0
+    assert wall["transform"]["position"] == {"x": 215.0, "y": 400 - 115.0}
+    assert response["result"]["reachable"] is True  # dá para contornar a parede
+
+
+def test_a_full_wall_makes_b_unreachable_but_still_saves(tmp_path):
+    wall = {"type": "wall", "col": 5, "row": 0, "w": 1, "h": 10}
+    response = _create(tmp_path, blocks=[wall])
+    assert response["ok"] and response["result"]["reachable"] is False
+
+
+def test_damage_zone_does_not_block_the_path():
+    assert path_exists(3, 1, GridCell(0, 0), GridCell(2, 0), [GridBlock("damage_zone", 1, 0, 1, 1)])
+    assert not path_exists(3, 1, GridCell(0, 0), GridCell(2, 0), [GridBlock("wall", 1, 0, 1, 1)])
+
+
+@pytest.mark.parametrize("overrides, text", [
+    ({"name": "  "}, "nome"),
+    ({"cols": 0}, "entre 1 e"),
+    ({"rows": 1001}, "entre 1 e"),
+    ({"start": {"col": 10, "row": 0}}, "fora da grade"),
+    ({"goal": {"col": 0, "row": 5}}, "mesmo quadrado"),
+    ({"blocks": [{"type": "wall", "col": 9, "row": 9, "w": 2, "h": 1}]}, "limites"),
+    ({"blocks": [{"type": "lava", "col": 1, "row": 1, "w": 1, "h": 1}]}, "desconhecido"),
+    ({"blocks": [{"type": "wall", "col": 0, "row": 5, "w": 1, "h": 1}]}, "cobre"),
+    ({"blocks": [{"type": "wall", "col": 1, "row": 1, "w": 0, "h": 1}]}, "ao menos 1"),
+    ({"cols": True}, "inteiro"),
+])
+def test_invalid_drafts_are_rejected_with_a_portuguese_message(tmp_path, overrides, text):
+    response = _create(tmp_path, **overrides)
+    assert response["ok"] is False
+    assert text in response["error"]["message"]
+
+
+def test_same_name_gets_a_new_id_and_never_overwrites(tmp_path):
+    service = CoreService(tmp_path / "project")
+    first = service.handle("phases.create_from_grid", _draft())["result"]["phase_id"]
+    second = service.handle("phases.create_from_grid", _draft())["result"]["phase_id"]
+    assert (first, second) == ("minha-fase", "minha-fase-2")
+    clash = service.handle("phases.create_from_grid", _draft(phase_id="minha-fase"))
+    assert clash["ok"] is False and "já existe" in clash["error"]["message"]
+    assert service.handle("phases.create_from_grid", _draft(phase_id="minha-fase", overwrite=True))["ok"]
+
+
+def test_slug_and_unique_id():
+    assert slugify("Fase Única: A → B!") == "fase-unica-a-b"
+    assert slugify("???") == "fase"
+    assert unique_phase_id("a", ["a", "a-2"]) == "a-3"

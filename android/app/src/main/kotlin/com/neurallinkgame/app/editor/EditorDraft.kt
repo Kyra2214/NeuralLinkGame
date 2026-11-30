@@ -1,0 +1,96 @@
+package com.neurallinkgame.app.editor
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Quadrado da grade: `col` cresce para a direita e `row` para baixo (linha 0 = topo). */
+data class Cell(val col: Int, val row: Int)
+
+/** Itens que o usuário pode colocar na grade. O `wire` é o tipo aceito pelo núcleo (`grid_phase.py`). */
+enum class BlockType(val wire: String, val label: String, val blocksPath: Boolean) {
+    Wall("wall", "Parede", true),
+    Obstacle("obstacle", "Obstáculo", true),
+    Hazard("damage_zone", "Perigo", false),
+}
+
+/** Retângulo de quadrados: [w] × [h] a partir de ([col], [row]). */
+data class GridBlock(val type: BlockType, val col: Int, val row: Int, val w: Int, val h: Int) {
+    fun covers(cell: Cell): Boolean = cell.col in col until col + w && cell.row in row until row + h
+}
+
+/** Resultado de uma edição: o rascunho (inalterado se houve erro) e a mensagem de recusa, se houver. */
+data class EditResult(val draft: EditorDraft, val error: String? = null)
+
+/**
+ * Rascunho de fase em grade. Imutável: cada edição devolve um novo rascunho.
+ * As regras definitivas são validadas de novo pelo núcleo ao salvar.
+ */
+data class EditorDraft(
+    val name: String,
+    val cols: Int,
+    val rows: Int,
+    val start: Cell? = null,
+    val goal: Cell? = null,
+    val blocks: List<GridBlock> = emptyList(),
+) {
+    fun contains(cell: Cell): Boolean = cell.col in 0 until cols && cell.row in 0 until rows
+
+    fun setPoint(isStart: Boolean, cell: Cell): EditResult {
+        if (!contains(cell)) return EditResult(this, "Fora da grade.")
+        val other = if (isStart) goal else start
+        if (cell == other) return EditResult(this, "A e B não podem ocupar o mesmo quadrado.")
+        if (blocks.any { it.covers(cell) }) return EditResult(this, "Há um bloco neste quadrado; apague-o antes.")
+        return EditResult(if (isStart) copy(start = cell) else copy(goal = cell))
+    }
+
+    /** Coloca um retângulo entre dois quadrados (qualquer ordem), cortado nos limites da grade. */
+    fun addBlock(type: BlockType, a: Cell, b: Cell): EditResult {
+        val c0 = minOf(a.col, b.col).coerceIn(0, cols - 1)
+        val c1 = maxOf(a.col, b.col).coerceIn(0, cols - 1)
+        val r0 = minOf(a.row, b.row).coerceIn(0, rows - 1)
+        val r1 = maxOf(a.row, b.row).coerceIn(0, rows - 1)
+        val block = GridBlock(type, c0, r0, c1 - c0 + 1, r1 - r0 + 1)
+        if ((start != null && block.covers(start)) || (goal != null && block.covers(goal))) {
+            return EditResult(this, "O bloco cobriria o ponto A ou B.")
+        }
+        if (block in blocks) return EditResult(this)
+        if (blocks.size >= MAX_BLOCKS) return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
+        return EditResult(copy(blocks = blocks + block))
+    }
+
+    /** Bloco de tamanho fixo ancorado no canto superior esquerdo [anchor]; corta na borda da grade. */
+    fun addSized(type: BlockType, anchor: Cell, w: Int, h: Int): EditResult =
+        addBlock(type, anchor, Cell(anchor.col + w.coerceAtLeast(1) - 1, anchor.row + h.coerceAtLeast(1) - 1))
+
+    /** Apaga A/B se estiverem no quadrado; senão, o bloco mais recente que o cobre. */
+    fun erase(cell: Cell): EditorDraft = when {
+        start == cell -> copy(start = null)
+        goal == cell -> copy(goal = null)
+        else -> blocks.indexOfLast { it.covers(cell) }.let { index ->
+            if (index < 0) this else copy(blocks = blocks.filterIndexed { i, _ -> i != index })
+        }
+    }
+
+    val isReady: Boolean get() = start != null && goal != null && name.isNotBlank()
+
+    /** Corpo de `phases.create_from_grid`; só chamar com [isReady]. */
+    fun toParams(): JSONObject = JSONObject()
+        .put("name", name.trim()).put("cols", cols).put("rows", rows)
+        .put("start", JSONObject().put("col", start!!.col).put("row", start.row))
+        .put("goal", JSONObject().put("col", goal!!.col).put("row", goal.row))
+        .put(
+            "blocks",
+            JSONArray().also { array ->
+                blocks.forEach {
+                    array.put(JSONObject().put("type", it.type.wire).put("col", it.col).put("row", it.row).put("w", it.w).put("h", it.h))
+                }
+            },
+        )
+
+    companion object {
+        const val MAX_SIDE = 1000
+        const val MAX_BLOCKS = 5000
+        /** Tamanhos oferecidos no menu inicial (quadrados por lado). */
+        val PRESETS = listOf(10, 20, 50, 100, 400)
+    }
+}

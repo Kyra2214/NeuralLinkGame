@@ -11,7 +11,7 @@ Contrato (``API_VERSION`` 1):
 - O estado em memória é descartável: tudo o que importa é persistido (experimentos,
   checkpoints e diário de recuperação).
 
-O módulo não importa Tkinter nem nenhum código de renderização.
+O módulo não importa código de interface.
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ from neural_link_game.persistence.phase_codec import decode_phase, encode_phase
 from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.persistence.run_recovery import RunRecoveryJournal
+from neural_link_game.service.grid_phase import build_grid_phase
 
 API_VERSION = 1
 
@@ -74,6 +75,7 @@ class CoreService:
             "phases.get": self._phases_get,
             "phases.validate": self._phases_validate,
             "phases.save": self._phases_save,
+            "phases.create_from_grid": self._phases_create_from_grid,
             "bundles.export": self._bundles_export,
             "bundles.verify": self._bundles_verify,
             "bundles.import": self._bundles_import,
@@ -179,6 +181,29 @@ class CoreService:
             )
         self._phases.save(phase)
         return {"phase_id": phase.phase_id, "revision": phase.revision, "saved": True}
+
+    def _phases_create_from_grid(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Cria e salva uma fase a partir do rascunho da grade (editor por toque).
+
+        ``params``: ``name``, ``cols``, ``rows``, ``start``/``goal`` (``{"col","row"}``),
+        ``blocks`` (``{"type","col","row","w","h"}``), ``phase_id`` opcional e ``overwrite``.
+        Sem ``phase_id``, o identificador nasce do nome e nunca sobrescreve outra fase.
+        ``reachable`` informa se há caminho livre entre A e B (aviso, não impede salvar).
+        """
+        existing = self._phases.list_phase_ids()
+        phase, reachable = build_grid_phase(params, existing)
+        result = PhaseValidator().validate(phase)
+        if not result.is_valid:
+            raise ServiceError("Fase inválida: " + "; ".join(issue.message for issue in result.errors))
+        if phase.phase_id in existing and not _optional_bool(params, "overwrite", False):
+            raise ServiceError(
+                f"A fase {phase.phase_id!r} já existe; use overwrite=true para substituí-la."
+            )
+        self._phases.save(phase)
+        return {
+            "phase_id": phase.phase_id, "revision": phase.revision, "saved": True,
+            "entity_count": len(phase.entities), "reachable": reachable,
+        }
 
     def _bundles_export(self, params: dict[str, Any]) -> dict[str, Any]:
         """Exporta um NLGBundle para ``exports/<nome>.nlgbundle`` dentro do projeto.

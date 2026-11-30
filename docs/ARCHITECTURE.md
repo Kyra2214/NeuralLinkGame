@@ -4,8 +4,8 @@
 
 ## 1. Princípios
 
-- Domínio e simulação não dependem de renderização.
-- Editor descreve fases; engine executa fases.
+- Domínio e simulação não dependem de interface.
+- O editor (Kotlin, no app Android) descreve fases; engine executa fases.
 - Entidades do cenário e indivíduos neurais são categorias distintas.
 - O cérebro recebe observações e devolve ações por interfaces, sem acessar corpo ou colisor diretamente.
 - Aprendizado individual, evolução populacional e memória coletiva são subsistemas separados.
@@ -19,21 +19,21 @@ src/neural_link_game/
 ├── core/          # configuração, coordenadas, erros, aleatoriedade e logging
 ├── domain/        # modelos e regras puras do domínio
 ├── engine/        # mundo, ciclo de vida, tempo e física
-├── rendering/     # apresentação e adaptadores gráficos
-├── editor/        # autoria visual de fases
 ├── neural/        # cérebro neural autoral
 ├── evolution/     # população, avaliação e evolução
 ├── memory/        # memória coletiva e consulta contextual
 ├── persistence/   # formatos versionados e armazenamento
+├── service/       # fachada JSON para a interface Kotlin
 └── contracts.py   # contratos entre subsistemas
 ```
+
+A interface (Kotlin/Compose) vive em `android/`, fora do pacote Python.
 
 A estrutura define fronteiras, não declara que os módulos vazios já tenham comportamento implementado.
 
 ## 3. Contratos atuais
 
 - `WorldPort`: acesso mínimo a transformações e eventos do mundo.
-- `LevelEditorPort`: operações de autoria sem acoplar o editor à implementação interna da engine.
 - `ObservationSource`: fornece observações explicitamente expostas ao indivíduo.
 - `ActionReceiver`: recebe ações abstratas e um delta temporal.
 - `BrainPort`: converte observações em ações; não recebe referências ao corpo.
@@ -62,7 +62,7 @@ O determinismo completo também depende de ordem estável de atualização, aus�
 
 ## 6. Configuração e persistência
 
-`encode_document` e `decode_document` implementam um envelope JSON UTF-8 com `kind`, `schema_version` e `payload`. A camada específica de fase definirá seu schema antes da implementação do editor/salvamento.
+`encode_document` e `decode_document` implementam um envelope JSON UTF-8 com `kind`, `schema_version` e `payload`. A camada específica de fase definirá seu schema antes da implementação do salvamento.
 
 JSON é o formato portátil de fases e configurações. SQLite permanece a opção prevista para histórico relacional de experimentos e memória coletiva, a ser introduzida nas fases próprias.
 
@@ -71,11 +71,11 @@ JSON é o formato portátil de fases e configurações. SQLite permanece a opç�
 - Runtime: somente biblioteca padrão do Python nesta fundação.
 - Build: setuptools como backend de empacotamento.
 - Nenhuma biblioteca gráfica, matemática ou neural externa foi adicionada.
-- A escolha de biblioteca gráfica será feita antes da implementação da janela/editor, com licença e dependências documentadas.
+- A interface usa Kotlin/Compose (módulo `android/`), com licenças e dependências documentadas.
 
 ## 8. Limitações atuais
 
-Ainda não existem mundo executável, loop, entidades concretas, componentes, física, editor, cérebro, população ou armazenamento em disco. Os contratos e utilitários desta fundação não devem ser confundidos com essas funcionalidades.
+Ainda não existem mundo executável, loop, entidades concretas, componentes, física, cérebro, população ou armazenamento em disco. Os contratos e utilitários desta fundação não devem ser confundidos com essas funcionalidades.
 
 
 A configuração central inicial é `ProjectConfig`, composta por `SimulationConfig`. A política de dependências e o registro de licenças estão em `docs/DEPENDENCIES.md`.
@@ -83,7 +83,7 @@ A configuração central inicial é `ProjectConfig`, composta por `SimulationCon
 
 ## 9. Engine 2D: primeira implementação
 
-O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento FIFO de eventos, snapshots, relógio de passo fixo, runner e execução headless. `EpisodeRecorder` registra metadados de fase/semente/versão, eventos, observações e ações em envelope JSON versionado. O pacote `rendering` contém câmera, grade e janela Tkinter carregada sob demanda. A ligação visual inicial está em `rendering.application.WorldApplication` (movida de `engine` na Fase 24 para manter o núcleo sem interface) e `TkWorldRenderer`: desenha grade e marcadores de depuração para entidades habilitadas. Os marcadores não substituem os componentes visuais/geométricos da Fase 3.
+O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento FIFO de eventos, snapshots, relógio de passo fixo, runner e execução headless. `EpisodeRecorder` registra metadados de fase/semente/versão, eventos, observações e ações em envelope JSON versionado.
 
 
 ## 10. Componentes e indivíduo modular
@@ -96,14 +96,14 @@ O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento
 A física é um sistema do motor, não parte do corpo visual. `PhysicsBody` contém propriedades dinâmicas; `CircleCollider` e `RectangleCollider` definem geometria independente. `PhysicsSystem` recebe o mundo e o delta fixo, integra corpos e emite eventos. Zonas circulares emitem eventos de perigo e objetivo. Limitações e cenários reservados estão em `docs/PHYSICS.md` e ADR-003.
 
 
-## 12. Fases e persistência do editor
+## 12. Fases e persistência
 
-O modelo `PhaseDocument` define camadas e entidades com IDs estáveis, Transform e propriedades. O schema JSON versionado está em `docs/PHASE_FORMAT.md`; `FilePhaseRepository` salva atomicamente em `phases/<phase_id>.json`. `PhaseEditorModel` concentra operações de edição e undo/redo, mantendo a UI separada do domínio.
+O modelo `PhaseDocument` define camadas e entidades com IDs estáveis, Transform e propriedades. O schema JSON versionado está em `docs/PHASE_FORMAT.md`; `FilePhaseRepository` salva atomicamente em `phases/<phase_id>.json`.
 
 
 ## 13. Catálogo e carregamento de fases
 
-O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py`, `domain/phase_validation.py`). O editor apenas os consome. `PhaseLoader` converte a fase em entidades e componentes de runtime. Estados de itens, portas, teletransportadores, armadilhas e rotas já podem ser representados; comportamentos ativos serão adicionados nos subsistemas de entidades e objetivos.
+O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py`, `domain/phase_validation.py`). A interface apenas os consome. `PhaseLoader` converte a fase em entidades e componentes de runtime. Estados de itens, portas, teletransportadores, armadilhas e rotas já podem ser representados; comportamentos ativos serão adicionados nos subsistemas de entidades e objetivos.
 
 
 ## 14. Entidades de cenário
@@ -136,19 +136,14 @@ Sensores vivem no domínio e implementam um contrato de saída fixa. `SensorSuit
 O episódio integra percepção, inferência neural, ação, eventos e consequências. `ScoreTracker` separa score de métricas; colisões não implicam erro semântico. `ExperienceBuffer` registra transições. Snapshots inicial/final e repositório versionado permitem inspecionar e restaurar o estado individual. Ver `docs/INDIVIDUAL_LEARNING.md`.
 
 
-## Visualização de episódio neural
-
-`NeuralEpisodeViewer` usa a janela e renderer 2D existentes para executar um cérebro conectado em tempo real. Inclui pausa/continuação, passo único, reinício e overlay com score e métricas. A visualização não altera a lógica do episódio.
-
-
 ## População
 
-`PopulationFactory` cria indivíduos com mundos e cérebros isolados, IDs e seeds determinísticas. `PopulationRunner` avança episódios em lockstep, em lote headless ou com pool de threads opcional. `PopulationViewer` apresenta todos os indivíduos em painéis e permite selecionar um deles. Detalhes em `docs/POPULATION.md`.
+`PopulationFactory` cria indivíduos com mundos e cérebros isolados, IDs e seeds determinísticas. `PopulationRunner` avança episódios em lockstep, em lote headless ou com pool de threads opcional. Detalhes em `docs/POPULATION.md`.
 
 
 ## 20. População e execução
 
-A população contém membros com mundos e cérebros independentes, seeds controladas, identidade/linhagem/histórico e estados de execução separados. O runner suporta lockstep, lote headless e pool de threads limitado. O visualizador usa painéis individuais e permite seleção por clique. Ver `docs/POPULATION.md`.
+A população contém membros com mundos e cérebros independentes, seeds controladas, identidade/linhagem/histórico e estados de execução separados. O runner suporta lockstep, lote headless e pool de threads limitado. Ver `docs/POPULATION.md`.
 
 
 ## 21. Evolução entre gerações
@@ -193,3 +188,7 @@ A morte não exige copiar ou transferir a memória: a nova vida acessa o mesmo b
 ## 25. Comunicação coletiva ativa no ciclo de decisão
 
 `EpisodeRunner.collective_communication_enabled` ativa o ciclo de publicação, recepção e uso de experiências. Após cada ação, o indivíduo publica `action-experience` contendo célula de origem, ação, recompensa do passo, célula seguinte e pontuação. Antes da próxima decisão, ingere mensagens posteriores ao seu cursor e agrega recompensa por célula e ação. Uma ação com média positiva pode ser reutilizada quando o indivíduo estiver na mesma célula; sem evidência positiva, o cérebro neural decide normalmente. Mensagens negativas também são preservadas e entram na média, sem impor proibição de rota. O experimento A-B habilita o recurso por padrão. O loop de população é sequencial, portanto a comunicação ocorre durante o mesmo ciclo de simulação, mas não em paralelo. Isso implementa comunicação comportamental básica, não treinamento de pesos neurais ou herança genética.
+
+## Regra inviolável: código e documentação não se misturam
+
+Experimentos existem apenas em documentos (`docs/`, `README.md`, `CHANGELOG.md`, `RESUME_SESSION.md`). Nada de experimento entra no código: sem identificadores numerados, perfis, configurações, IDs ou diretórios fixos de experimento em `src/`, `tests/`, `scripts/` ou `android/`. Um experimento novo é iniciado pelo usuário, informando o que for preciso por argumentos genéricos (por exemplo `--experiment-id`), e herda nada de outro. A regra é verificada por `scripts/check_code_docs_separation.py` (estático) e por `tests/test_code_docs_separation.py`. Nenhuma alteração pode contorná-la ou relaxá-la sem pedido explícito do usuário.

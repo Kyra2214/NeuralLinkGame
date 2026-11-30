@@ -3,7 +3,7 @@
 ## Nome e produtos
 
 - **NeuralLinkGame**: nome do projeto e do motor.
-- **NeuralLinkGame Studio**: editor e autoria de fases.
+- **NeuralLinkGame Studio**: editor de fases por toque (Android).
 - **NeuralLinkGame Lab**: treinamento, evolução, memória e análise de experimentos.
 - **NLG CLI**: ferramenta de linha de comando; executável `nlg`.
 

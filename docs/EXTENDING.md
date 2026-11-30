@@ -6,7 +6,6 @@ Este documento descreve os pontos de extensão existentes no NeuralLinkGame. A A
 
 - `domain/`: modelos e regras puras do domínio, sem dependência de UI.
 - `engine/`: ciclo de simulação, sistemas, episódios e coordenação.
-- `editor/`: autoria, validação, biblioteca e serialização de fases.
 - `neural/`: inferência e estruturas da rede neural autoral.
 - `evolution/`: população, seleção, reprodução e mutação.
 - `memory/`: memória episódica e conhecimento coletivo.
@@ -15,7 +14,7 @@ Este documento descreve os pontos de extensão existentes no NeuralLinkGame. A A
 - `cooperation/`: mensagens, papéis e objetivos compartilhados.
 - `distribution/`: pacotes portáteis e fluxo de transporte.
 
-Mantenha dependências apontando para dentro das camadas. O domínio não deve importar Tkinter, renderizadores ou componentes de interface.
+Mantenha dependências apontando para dentro das camadas. O núcleo Python não deve importar componentes de interface; a interface é Kotlin/Compose e usa `service.CoreService`.
 
 ## Adicionar uma entidade de cenário
 
