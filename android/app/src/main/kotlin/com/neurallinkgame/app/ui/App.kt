@@ -93,7 +93,8 @@ fun NlgApp(viewModel: NlgViewModel) {
                         ) else ExperimentsScreen(
                             experiments = state.experiments, states = state.states, busy = state.busy, phases = state.phases,
                             onCreate = viewModel::create, onRun = viewModel::runGeneration, onResume = viewModel::resume,
-                            onFinish = viewModel::finish, onRefresh = viewModel::refreshExperiments,
+                            onFinish = viewModel::finish, onDelete = viewModel::deleteExperiment,
+                            onRefresh = viewModel::refreshExperiments,
                             onOpenLab = { labSelection = it; tab = Tab.Lab }, onLive = viewModel::openLive,
                         )
                     }
