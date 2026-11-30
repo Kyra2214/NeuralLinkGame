@@ -85,6 +85,13 @@ def test_ui_sources_follow_the_project_language_rule():
             assert marker not in text, f"{source.name}: {marker}"
 
 
+def test_experiment_screen_exposes_population_and_explicit_start_action():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "ExperimentsScreen.kt").read_text(encoding="utf-8")
+    assert 'else "Iniciar"' in screen
+    assert 'label = { Text("Quantidade de indivíduos") }' in screen
+    assert 'onCreate: (id: String, phaseId: String, name: String, size: Int' in screen
+
+
 # --- Editor de grade (CP-035) ---
 
 def test_grid_save_response_has_the_keys_read_by_the_ui(tmp_path):
