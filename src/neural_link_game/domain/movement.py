@@ -9,6 +9,7 @@ from neural_link_game.core.coordinates import Transform2D, Vector2
 
 @dataclass(slots=True)
 class DirectionalMovement:
+    # Distância máxima percorrida por decisão/tick, em unidades de célula.
     max_speed: float = 1.0
     direction: Vector2 = Vector2()
     entity_id: EntityId | None = field(default=None, init=False)
@@ -31,14 +32,17 @@ class DirectionalMovement:
         if not isfinite(x) or not isfinite(y):
             raise ValueError("A ação deve conter valores finitos.")
         magnitude = hypot(x, y)
-        if magnitude > 1.0:
+        if magnitude > 1e-12:
             x, y = x / magnitude, y / magnitude
+        else:
+            x, y = 0.0, 0.0
         self.direction = Vector2(x, y)
 
     def advance(self, transform: Transform2D, delta_seconds: float) -> Transform2D:
         if not isfinite(delta_seconds) or delta_seconds < 0:
             raise ValueError("delta_seconds deve ser finito e não negativo.")
-        displacement = self.direction.scaled(self.max_speed * delta_seconds)
+        # Uma direção não nula percorre max_speed unidades por decisão/tick.
+        displacement = self.direction.scaled(self.max_speed)
         return Transform2D(
             position=transform.position + displacement,
             rotation_radians=transform.rotation_radians,
