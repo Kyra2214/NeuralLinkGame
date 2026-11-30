@@ -220,6 +220,38 @@ class EvolutionCoordinator:
         parallel: bool = False,
         checkpoint_id: str | None = None,
     ) -> EvolutionCycleResult:
+        """Executa a geração inteira de uma vez (preparar → rodar em lote → finalizar)."""
+        self.begin_generation(population, seed=seed, checkpoint_id=checkpoint_id)
+        try:
+            runner = self.create_runner(population)
+            execution_summary = runner.run_batch(
+                parallel=parallel,
+                budget=self.execution_budget,
+            )
+            if not execution_summary["all_finished"] or execution_summary.get("budget_exceeded", False):
+                raise TimeoutError(
+                    "Limite de execução atingido antes do fim da geração; "
+                    "a geração parcial não será avaliada nem reproduzida."
+                )
+        except Exception as exc:
+            self.fail_generation(population, exc)
+            raise
+        return self.complete_generation(
+            population, execution_summary, seed=seed, checkpoint_id=checkpoint_id
+        )
+
+    def begin_generation(
+        self,
+        population: Population,
+        *,
+        seed: int,
+        checkpoint_id: str | None = None,
+    ) -> None:
+        """Prepara a geração: valida limites, grava checkpoint de entrada, abre o diário e liga a memória.
+
+        Pode ser seguida de ``run_generation``-like manual: ``create_runner``, passos
+        (``PopulationRunner.step_all``) e ``complete_generation``.
+        """
         if self.execution_budget is not None:
             if (
                 self.execution_budget.max_population_size is not None
@@ -349,28 +381,30 @@ class EvolutionCoordinator:
                         result=member.episode.result(),
                     )
                 )
-        try:
-            runner = PopulationRunner(
-                population,
-                max_workers=(
-                    self.execution_budget.max_workers
-                    if self.execution_budget is not None else None
-                ),
-                cooperative_codecs=self._build_cooperative_codecs(population),
-            )
-            execution_summary = runner.run_batch(
-                parallel=parallel,
-                budget=self.execution_budget,
-            )
-            if not execution_summary["all_finished"] or execution_summary.get("budget_exceeded", False):
-                raise TimeoutError(
-                    "Limite de execução atingido antes do fim da geração; "
-                    "a geração parcial não será avaliada nem reproduzida."
-                )
-        except Exception as exc:
-            if self.recovery_journal is not None:
-                self.recovery_journal.record_failure(population.generation, exc)
-            raise
+
+    def create_runner(self, population: Population) -> PopulationRunner:
+        return PopulationRunner(
+            population,
+            max_workers=(
+                self.execution_budget.max_workers
+                if self.execution_budget is not None else None
+            ),
+            cooperative_codecs=self._build_cooperative_codecs(population),
+        )
+
+    def fail_generation(self, population: Population, exc: BaseException) -> None:
+        if self.recovery_journal is not None:
+            self.recovery_journal.record_failure(population.generation, exc)
+
+    def complete_generation(
+        self,
+        population: Population,
+        execution_summary: dict[str, Any],
+        *,
+        seed: int,
+        checkpoint_id: str | None = None,
+    ) -> EvolutionCycleResult:
+        """Avalia, seleciona, reproduz e persiste uma geração cujos episódios já terminaram."""
         self.apply_pending_discovery_rewards(population)
         evaluation = self.evaluator.evaluate(population)
         diversity = measure_population_diversity(population)

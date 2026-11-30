@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import com.neurallinkgame.app.editor.EditorDraft
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +29,8 @@ data class UiState(
     val states: Map<String, ExperimentState> = emptyMap(),
     val histories: Map<String, History> = emptyMap(),
     val busy: Set<String> = emptySet(),
+    /** Tela ao vivo aberta (mapa + chat dos agentes); `null` quando fechada. */
+    val live: LiveUi? = null,
     val message: String? = null,
 )
 
@@ -154,7 +159,148 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         refreshExperiments()
     }
 
-    private companion object { const val HISTORY_LIMIT = 100 }
+    // ------------------------------------------------------------------ ao vivo
+    private var liveJob: Job? = null
+    private var chatCounter = 0L
+
+    /** Abre a tela ao vivo do experimento (ativo) e começa a rodar rodada a rodada. */
+    fun openLive(id: String) {
+        if (_state.value.live != null) return
+        val state = _state.value.states[id]
+        val phaseId = state?.phaseId
+        if (state == null || phaseId == null || !state.active) {
+            notify("Retome o experimento antes de iniciar.")
+            return
+        }
+        val name = _state.value.experiments.firstOrNull { it.id == id }?.name ?: id
+        _state.update { it.copy(live = LiveUi(experimentId = id, name = name)) }
+        viewModelScope.launch {
+            val preview = repository.phasePreview(phaseId).getOrElse { error ->
+                fail(error); _state.update { it.copy(live = null) }; return@launch
+            }
+            val world = LiveWorld(preview)
+            _state.update { it.copy(live = it.live?.copy(world = world, loading = false)) }
+            // Se já havia uma geração em andamento, retoma o desenho de onde parou.
+            repository.liveFrame(id).onSuccess { frame -> if (frame.live) applyFrame(frame) }.onFailure(::fail)
+            setPlaying(true)
+        }
+    }
+
+    /** Fecha a tela; a geração em andamento continua guardada no núcleo e pode ser retomada. */
+    fun closeLive() {
+        liveJob?.cancel()
+        _state.update { it.copy(live = null) }
+        refreshExperiments()
+    }
+
+    fun togglePlay() {
+        val live = _state.value.live ?: return
+        setPlaying(!live.playing)
+    }
+
+    fun setSpeed(speed: LiveSpeed) = _state.update { it.copy(live = it.live?.copy(speed = speed)) }
+
+    fun toggleAuto() = _state.update { it.copy(live = it.live?.let { live -> live.copy(auto = !live.auto) }) }
+
+    fun toggleShowAll() = _state.update { it.copy(live = it.live?.let { live -> live.copy(showAll = !live.showAll, version = live.version + 1) }) }
+
+    /** Avança exatamente uma rodada (com a animação pausada). */
+    fun stepOnce() {
+        val live = _state.value.live ?: return
+        if (live.playing || live.loading || live.world == null) return
+        viewModelScope.launch { doStep(live.experimentId, 1) }
+    }
+
+    /** Descarta a geração em andamento e volta ao começo dela. */
+    fun discardLiveGeneration() {
+        val live = _state.value.live ?: return
+        liveJob?.cancel()
+        viewModelScope.launch {
+            repository.liveAbort(live.experimentId).onFailure(::fail)
+            live.world?.reset()
+            _state.update { current ->
+                current.copy(live = current.live?.let { l ->
+                    l.copy(
+                        playing = false, loading = false, members = emptyList(), tick = 0,
+                        totals = LiveTotals(0, 0, 0), finishedCycle = null, version = l.version + 1,
+                    )
+                })
+            }
+            loadStatus(live.experimentId)
+            notify("Geração descartada; toque em ▶ para recomeçar.")
+        }
+    }
+
+    private fun setPlaying(playing: Boolean) {
+        _state.update { current ->
+            current.copy(live = current.live?.let { l ->
+                l.copy(playing = playing, finishedCycle = if (playing) null else l.finishedCycle)
+            })
+        }
+        // Pausar não cancela: uma chamada em andamento precisa terminar e ter o quadro aplicado,
+        // senão o trecho andado pelos indivíduos some do desenho. O laço sai sozinho.
+        if (playing) startLoop()
+    }
+
+    private fun startLoop() {
+        val previous = liveJob
+        liveJob = viewModelScope.launch {
+            previous?.join()
+            while (isActive) {
+                val live = _state.value.live ?: break
+                if (!live.playing || live.world == null) break
+                if (!doStep(live.experimentId, live.speed.ticks)) break
+                val after = _state.value.live ?: break
+                if (!after.playing) break
+                if (after.finishedCycle != null) {
+                    if (!after.auto) { setPlaying(false); break }
+                    delay(AUTO_PAUSE_MS) // deixa ver o resultado antes da próxima geração
+                } else {
+                    delay(after.speed.delayMs)
+                }
+            }
+        }
+    }
+
+    /** Pede `ticks` rodadas ao núcleo e aplica o quadro; em erro, pausa e avisa. */
+    private suspend fun doStep(id: String, ticks: Int): Boolean {
+        _state.update { it.copy(live = it.live?.copy(loading = true)) }
+        val result = repository.liveStep(id, ticks)
+        result.onSuccess { applyFrame(it) }.onFailure { error ->
+            fail(error)
+            _state.update { it.copy(live = it.live?.copy(playing = false)) }
+        }
+        _state.update { it.copy(live = it.live?.copy(loading = false)) }
+        return result.isSuccess
+    }
+
+    private fun applyFrame(frame: LiveFrame) {
+        _state.update { current ->
+            val live = current.live ?: return@update current
+            val world = live.world ?: return@update current
+            if (frame.started) world.reset()
+            world.apply(frame)
+            val entries = frame.chat.map { ChatEntry(++chatCounter, it) }
+            val chat = (if (frame.full) entries else live.chat + entries).takeLast(CHAT_LIMIT)
+            val finished = if (frame.finished) frame.cycle else null
+            current.copy(
+                states = frame.status?.let { current.states + (live.experimentId to it) } ?: current.states,
+                live = live.copy(
+                    version = live.version + 1, members = frame.members, generation = frame.generation,
+                    tick = frame.tick, totals = frame.totals, chat = chat,
+                    // Em modo automático segue tocando; senão para ao fim da geração.
+                    playing = live.playing && (!frame.finished || live.auto), finishedCycle = finished,
+                ),
+            )
+        }
+        if (frame.finished) _state.value.live?.experimentId?.let { loadHistory(it) }
+    }
+
+    private companion object {
+        const val HISTORY_LIMIT = 100
+        const val CHAT_LIMIT = 300
+        const val AUTO_PAUSE_MS = 1500L
+    }
 
     class Factory(private val repository: NlgRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

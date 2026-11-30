@@ -46,6 +46,19 @@ class NlgRepository(private val bridge: CoreBridge) {
     suspend fun runGeneration(id: String) =
         request("experiments.run_generation", JSONObject().put("experiment_id", id)).mapCatching(::parseExperimentState)
 
+    /** Avança a geração ao vivo `steps` rodadas (1 = rodada a rodada) e devolve o quadro. */
+    suspend fun liveStep(id: String, steps: Int) =
+        request("experiments.live_step", JSONObject().put("experiment_id", id).put("steps", steps))
+            .mapCatching(::parseLiveFrame)
+
+    /** Quadro completo da geração ao vivo em andamento (`live = false` se não houver). */
+    suspend fun liveFrame(id: String) =
+        request("experiments.live_frame", JSONObject().put("experiment_id", id)).mapCatching(::parseLiveFrame)
+
+    /** Descarta a geração ao vivo e volta ao início dela. */
+    suspend fun liveAbort(id: String) =
+        request("experiments.live_abort", JSONObject().put("experiment_id", id)).map { Unit }
+
     suspend fun resume(id: String) =
         request("experiments.resume", JSONObject().put("experiment_id", id)).mapCatching(::parseExperimentState)
 

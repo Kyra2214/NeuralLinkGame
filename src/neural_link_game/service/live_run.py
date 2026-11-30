@@ -1,0 +1,345 @@
+"""Geração ao vivo: avança a população por rodadas (ticks) e descreve cada quadro para a interface.
+
+Diferente de ``EvolutionCoordinator.run_generation`` (que roda tudo de uma vez), aqui a
+interface pede ``advance(n)`` e recebe, a cada chamada:
+
+- a posição, o estado e a pontuação de cada indivíduo;
+- o trecho percorrido nessa chamada (para desenhar a trilha);
+- as linhas do chat, **somente com informação relevante** (descobertas inéditas, itens,
+  portas, alertas, chegada, morte, fim de vida e de geração).
+
+Quando o último indivíduo termina, a geração é finalizada (avaliação, seleção,
+reprodução, checkpoint) e o resultado do ciclo acompanha o quadro.
+
+O módulo não importa código de interface.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from time import monotonic
+from typing import Any
+
+from neural_link_game.engine.events import WorldEvent
+from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
+from neural_link_game.evolution.population import Population, PopulationMember
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+CHAT_BUFFER = 300
+FRAME_CHAT_LIMIT = 60
+FULL_TRAIL_LIMIT = 1500
+# Mensagens de descoberta de células são agregadas: aviso na 1ª, na 5ª e a cada 10.
+_CELL_MILESTONES = frozenset({1, 5})
+
+_FAILURE_TEXT = {
+    "score_floor": "pontuação mínima atingida; vida encerrada",
+    "objective_or_agent_failure": "falhou no objetivo",
+}
+
+
+def label_for(index: int) -> str:
+    return f"#{index + 1}"
+
+
+def wire_chat(population: Population, memory: WorldKnowledgeMemory) -> str:
+    """Liga o canal de chat coletivo aos indivíduos da geração; devolve o ``map_id``."""
+    phase = population.members[0].episode.phase
+    map_id = f"{phase.phase_id}:revision:{phase.revision}"
+    cursor = memory.latest_message_id(map_id=map_id)
+    for member in population.members:
+        episode = member.episode
+        episode.world_knowledge_memory = memory
+        episode.spatial_map_id = map_id
+        episode.collective_publish_enabled = True
+        episode.collective_receive_mode = "off"
+        episode._collective_message_cursor = cursor
+        # O ponto de nascimento já é conhecido do indivíduo; não rende descoberta.
+        spawn = episode.spawn_position
+        cell = (int(spawn.x // 1), int(spawn.y // 1))
+        episode._record_spatial_visit(cell, cell)
+    return map_id
+
+
+class LiveRun:
+    """Uma geração em andamento, avançada rodada a rodada."""
+
+    def __init__(
+        self,
+        coordinator: EvolutionCoordinator,
+        population: Population,
+        memory: WorldKnowledgeMemory,
+        *,
+        seed: int,
+    ) -> None:
+        self.coordinator = coordinator
+        self.population = population
+        self.seed = seed
+        self.generation = population.generation
+        self.ticks = 0
+        self.finished = False
+        self.cycle: EvolutionCycleResult | None = None
+        self._started = monotonic()
+        self._seq = 0
+        self._chat: deque[dict[str, Any]] = deque(maxlen=CHAT_BUFFER)
+        self._pending: list[tuple[str, WorldEvent]] = []
+        self._handlers: list[tuple[Any, Any]] = []
+        self._labels = {
+            member.member_id: label_for(index) for index, member in enumerate(population.members)
+        }
+        self._new_cells = {member.member_id: 0 for member in population.members}
+        self._last_status = {member.member_id: member.status for member in population.members}
+        self._interactions = 0
+        self.memory = memory
+        self.map_id = ""
+        self._chat_cursor = 0
+
+        coordinator.begin_generation(population, seed=seed)
+        try:
+            self.map_id = wire_chat(population, memory)
+            self._chat_cursor = memory.latest_message_id(map_id=self.map_id)
+            self._attach_collectors()
+            self.runner = coordinator.create_runner(population)
+        except Exception as exc:
+            coordinator.fail_generation(population, exc)
+            self._detach_collectors()
+            raise
+        self._say(
+            None, "sistema",
+            f"Geração {self.generation} começou com {population.size} indivíduo(s).",
+        )
+
+    # ------------------------------------------------------------------ eventos
+    def _attach_collectors(self) -> None:
+        for member in self.population.members:
+            member_id = member.member_id
+
+            def collect(event: WorldEvent, member_id: str = member_id) -> None:
+                self._pending.append((member_id, event))
+
+            bus = member.episode.world.events
+            bus.subscribe("*", collect)
+            self._handlers.append((bus, collect))
+
+    def _detach_collectors(self) -> None:
+        for bus, handler in self._handlers:
+            bus.unsubscribe("*", handler)
+        self._handlers.clear()
+
+    # ------------------------------------------------------------------ chat
+    def _say(self, member_id: str | None, kind: str, text: str, *, tick: int | None = None) -> dict[str, Any]:
+        self._seq += 1
+        line = {
+            "seq": self._seq,
+            "tick": self.ticks if tick is None else tick,
+            "who": self._labels.get(member_id, "sistema") if member_id else "sistema",
+            "member_id": member_id,
+            "kind": kind,
+            "text": text,
+        }
+        self._chat.append(line)
+        return line
+
+    def _digest_events(self) -> list[dict[str, Any]]:
+        lines: list[dict[str, Any]] = []
+        pending, self._pending = self._pending, []
+        for member_id, event in pending:
+            payload = event.payload
+            if payload.get("individual_id") not in (None, member_id) and event.name.startswith("discovery."):
+                continue
+            if event.name == "discovery.new" and payload.get("individual_id") == member_id:
+                discovery_id = str(payload.get("discovery_id", ""))
+                kind, _, rest = discovery_id.partition(":")
+                if kind == "spatial-cell":
+                    count = self._new_cells[member_id] = self._new_cells[member_id] + 1
+                    if count in _CELL_MILESTONES or count % 10 == 0:
+                        lines.append(self._say(
+                            member_id, "descoberta",
+                            f"{count} célula(s) inédita(s) mapeada(s) por mim; avisei a todos.",
+                            tick=event.tick,
+                        ))
+                    continue
+                target = rest.rsplit(":", 1)[-1] if rest else discovery_id
+                text = {
+                    "item-collected": f"Peguei o item “{target}”. Ninguém tinha feito isso antes.",
+                    "door-opened": f"Abri a porta “{target}”. Descoberta inédita.",
+                    "entity-activated": f"Ativei “{target}”. Descoberta inédita.",
+                    "objective-completion": f"Objetivo “{target}” cumprido pela primeira vez.",
+                    "phase-solution": "Encontrei a solução da fase!",
+                }.get(kind)
+                if text is not None:
+                    self._interactions += 1
+                    lines.append(self._say(member_id, "descoberta", text, tick=event.tick))
+            elif event.name == "entity.died" and payload.get("entity_id") == member_id:
+                lines.append(self._say(member_id, "morte", "Morri.", tick=event.tick))
+        return lines
+
+    def _digest_status(self) -> list[dict[str, Any]]:
+        lines: list[dict[str, Any]] = []
+        for member in self.population.members:
+            member_id = member.member_id
+            status = member.status
+            if status == self._last_status[member_id]:
+                continue
+            self._last_status[member_id] = status
+            episode = member.episode
+            score = episode.score_tracker.score
+            tick = episode.world.tick
+            if status == "success":
+                text = f"Cheguei ao destino em {tick} rodadas (pontuação {score})."
+                lines.append(self._say(member_id, "chegada", text, tick=tick))
+            elif status == "timeout":
+                lines.append(self._say(
+                    member_id, "fim", f"Tempo esgotado após {tick} rodadas (pontuação {score}).", tick=tick,
+                ))
+            elif status in {"failure", "dead"}:
+                reason = _FAILURE_TEXT.get(episode.reason or "", "vida encerrada")
+                lines.append(self._say(
+                    member_id, "fim", f"Fora da corrida: {reason} (pontuação {score}).", tick=tick,
+                ))
+        return lines
+
+    def _digest_chat_messages(self) -> list[dict[str, Any]]:
+        """Alertas que os indivíduos publicam no canal coletivo (só os que mudam o comportamento)."""
+        lines: list[dict[str, Any]] = []
+        messages = self.memory.read_all_messages(
+            map_id=self.map_id, after_message_id=self._chat_cursor, limit=500
+        )
+        for message in messages:
+            self._chat_cursor = max(self._chat_cursor, int(message["message_id"]))
+            sender = message["sender_id"]
+            if sender not in self._labels:
+                continue
+            payload = message["payload"]
+            kind = message["message_type"]
+            if kind == "repeated-cell-warning":
+                cell = payload.get("cell", {})
+                lines.append(self._say(
+                    sender, "alerta",
+                    f"Alerta a todos: 3ª vez na célula ({cell.get('x')}, {cell.get('y')}); "
+                    f"{payload.get('penalty')} pts. Não insistam aqui.",
+                    tick=int(message["tick"]),
+                ))
+            elif kind == "inactivity-warning":
+                lines.append(self._say(
+                    sender, "alerta",
+                    f"Alerta a todos: parado {payload.get('stationary_steps')} rodadas; "
+                    f"{payload.get('penalty')} pts. Fiquem em movimento.",
+                    tick=int(message["tick"]),
+                ))
+        return lines
+
+    # ------------------------------------------------------------------ avanço
+    def advance(self, steps: int) -> dict[str, Any]:
+        if self.finished:
+            raise RuntimeError("A geração ao vivo já terminou.")
+        trails: dict[str, list[list[float]]] = {}
+        new_lines: list[dict[str, Any]] = []
+        advanced = 0
+        if self.ticks == 0:
+            # Primeiro quadro: o trecho começa no ponto de partida de cada indivíduo.
+            for member in self.population.members:
+                start = member.episode.trajectory[0]
+                trails[member.member_id] = [[round(start.x, 3), round(start.y, 3)]]
+            new_lines.extend(list(self._chat))
+        try:
+            for _ in range(steps):
+                active = self.population.active_members
+                if not active:
+                    break
+                self.runner.step_all()
+                self.ticks += 1
+                advanced += 1
+                for member in active:
+                    position = member.episode.agent.transform.position
+                    trails.setdefault(member.member_id, []).append(
+                        [round(position.x, 3), round(position.y, 3)]
+                    )
+                new_lines.extend(self._digest_events())
+                new_lines.extend(self._digest_status())
+                new_lines.extend(self._digest_chat_messages())
+            if not self.population.active_members:
+                self._finish(new_lines)
+        except Exception as exc:
+            self.coordinator.fail_generation(self.population, exc)
+            self.abort()
+            raise
+        return self._frame(trails=trails, chat=new_lines, advanced=advanced, full=False)
+
+    def _finish(self, new_lines: list[dict[str, Any]]) -> None:
+        summary = self.population.summary()
+        summary.update({
+            "population_steps": self.ticks,
+            "all_finished": True,
+            "elapsed_seconds": monotonic() - self._started,
+            "peak_observed_memory_bytes": None,
+            "hard_memory_limit": None,
+            "budget_exceeded": False,
+            "stop_reason": "all_finished",
+        })
+        self._detach_collectors()
+        self.runner.close()
+        self.cycle = self.coordinator.complete_generation(
+            self.population, summary, seed=self.seed
+        )
+        report = self.cycle.report
+        arrived = sum(member.status == "success" for member in self.population.members)
+        new_lines.append(self._say(
+            None, "sistema",
+            f"Geração {self.generation} concluída: {arrived}/{self.population.size} chegaram; "
+            f"melhor pontuação {report.best_score:.0f}. Próxima geração pronta.",
+        ))
+        self.finished = True
+
+    def abort(self) -> None:
+        self._detach_collectors()
+        try:
+            self.runner.close()
+        except Exception:  # fechamento de melhor esforço
+            pass
+        self.finished = True
+
+    # ------------------------------------------------------------------ descrição
+    def snapshot(self) -> dict[str, Any]:
+        """Quadro completo (trilhas inteiras e chat recente) para retomar a tela."""
+        trails: dict[str, list[list[float]]] = {}
+        for member in self.population.members:
+            points = member.episode.trajectory[-FULL_TRAIL_LIMIT:]
+            trails[member.member_id] = [[round(p.x, 3), round(p.y, 3)] for p in points]
+        return self._frame(
+            trails=trails, chat=list(self._chat)[-FRAME_CHAT_LIMIT:], advanced=0, full=True
+        )
+
+    def _member_view(self, index: int, member: PopulationMember) -> dict[str, Any]:
+        position = member.episode.agent.transform.position
+        episode = member.episode
+        return {
+            "id": member.member_id,
+            "label": label_for(index),
+            "x": round(position.x, 3),
+            "y": round(position.y, 3),
+            "status": member.status,
+            "score": episode.score_tracker.score,
+            "known_cells": len(episode.individual_map),
+            "steps": episode.world.tick,
+        }
+
+    def _frame(
+        self, *, trails: dict[str, list[list[float]]], chat: list[dict[str, Any]],
+        advanced: int, full: bool,
+    ) -> dict[str, Any]:
+        members = [self._member_view(i, m) for i, m in enumerate(self.population.members)]
+        return {
+            "generation": self.generation,
+            "tick": self.ticks,
+            "advanced": advanced,
+            "full": full,
+            "generation_finished": self.finished,
+            "members": members,
+            "trails": trails,
+            "chat": chat[-FRAME_CHAT_LIMIT:],
+            "totals": {
+                "new_cells": sum(self._new_cells.values()),
+                "interactions": self._interactions,
+                "active": len(self.population.active_members),
+            },
+        }

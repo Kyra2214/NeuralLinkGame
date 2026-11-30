@@ -119,3 +119,43 @@ def test_kotlin_draft_limits_match_the_core():
     source = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
     assert f"MAX_SIDE = {grid_phase.MAX_GRID_SIDE}" in source
     assert f"MAX_BLOCKS = {grid_phase.MAX_BLOCKS}" in source
+
+
+# --- Visão ao vivo (CP-036): chaves lidas por `parseLiveFrame` em Models.kt ---
+
+def test_live_frame_has_the_keys_read_by_the_ui(tmp_path):
+    service = CoreService(tmp_path / "project")
+    phase = create_single_goal_400_phase()
+    assert service.handle("phases.save", {"document": encode_phase(phase)})["ok"]
+    assert service.handle("experiments.create", {
+        "experiment_id": "contrato", "phase_id": phase.phase_id,
+        "population_size": 2, "seed": 1, "max_steps_per_episode": 20,
+    })["ok"]
+    frame = service.handle("experiments.live_step", {"experiment_id": "contrato", "steps": 2})["result"]
+    for key in (
+        "generation", "tick", "advanced", "full", "started", "generation_finished",
+        "members", "trails", "chat", "totals", "status",
+    ):
+        assert key in frame
+    for key in ("id", "label", "x", "y", "status", "score", "known_cells", "steps"):
+        assert key in frame["members"][0]
+    assert {"new_cells", "interactions", "active"} <= set(frame["totals"])
+    assert {"seq", "tick", "who", "member_id", "kind", "text"} <= set(frame["chat"][0])
+    assert frame["status"]["live"] is True and {"experiment_id", "phase_id", "active", "population"} <= set(frame["status"])
+    point = next(iter(frame["trails"].values()))[0]
+    assert len(point) == 2
+    # sem geração em andamento, `live_frame` responde `live = false` e o status
+    finished = service.handle("experiments.live_step", {"experiment_id": "contrato", "steps": 500})["result"]
+    assert finished["generation_finished"] is True and "cycle" in finished
+    idle = service.handle("experiments.live_frame", {"experiment_id": "contrato"})["result"]
+    assert idle["live"] is False and "status" in idle
+
+
+def test_kotlin_models_and_screens_for_the_live_view_exist():
+    models = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "Models.kt").read_text(encoding="utf-8")
+    for name in ("class LiveFrame", "fun parseLiveFrame", "class ChatLine", "class LiveMember"):
+        assert name in models
+    repository = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "NlgRepository.kt").read_text(encoding="utf-8")
+    for method in ("experiments.live_step", "experiments.live_frame", "experiments.live_abort"):
+        assert method in repository
+    assert (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "LiveScreen.kt").is_file()

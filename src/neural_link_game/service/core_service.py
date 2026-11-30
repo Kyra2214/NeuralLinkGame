@@ -30,7 +30,9 @@ from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.population import Population, PopulationFactory
 from neural_link_game.lab.repository import ExperimentRepository
+from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.decision import MemoryRetentionPolicy
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
@@ -39,8 +41,12 @@ from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.persistence.run_recovery import RunRecoveryJournal
 from neural_link_game.service.grid_phase import build_grid_phase
+from neural_link_game.service.live_run import LiveRun
 
 API_VERSION = 1
+
+# Máximo de rodadas por chamada ao vivo (a interface pede 1 por vez ou alguns lotes pequenos).
+MAX_LIVE_STEPS = 500
 
 _BUDGET_FIELDS = frozenset(item.name for item in fields(ExecutionBudget))
 
@@ -56,8 +62,10 @@ class _Session:
     base_seed: int
     population: Population
     coordinator: EvolutionCoordinator
+    world_knowledge: WorldKnowledgeMemory | None = None
     generations_run: int = 0
     last_cycle: dict[str, Any] | None = None
+    live: LiveRun | None = None
 
 
 class CoreService:
@@ -82,6 +90,9 @@ class CoreService:
             "experiments.list": self._experiments_list,
             "experiments.create": self._experiments_create,
             "experiments.run_generation": self._experiments_run_generation,
+            "experiments.live_step": self._experiments_live_step,
+            "experiments.live_frame": self._experiments_live_frame,
+            "experiments.live_abort": self._experiments_live_abort,
             "experiments.status": self._experiments_status,
             "experiments.history": self._experiments_history,
             "experiments.resume": self._experiments_resume,
@@ -281,12 +292,17 @@ class CoreService:
         coordinator.start_experiment(
             self._experiments, experiment_id, name, population, notes=notes
         )
-        session = _Session(experiment_id, phase_id, seed, population, coordinator)
+        session = self._new_session(experiment_id, phase_id, seed, population, coordinator)
         self._sessions[experiment_id] = session
         return self._describe(session)
 
     def _experiments_run_generation(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._session(params)
+        if session.live is not None:
+            raise ServiceError(
+                "Há uma geração ao vivo em andamento; conclua-a ou descarte-a "
+                "(experiments.live_abort) antes de usar a execução rápida."
+            )
         cycle = session.coordinator.run_generation(
             session.population,
             seed=session.base_seed + session.population.generation,
@@ -297,6 +313,61 @@ class CoreService:
         description = self._describe(session)
         description["cycle"] = session.last_cycle
         return description
+
+    def _experiments_live_step(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Avança a geração ao vivo ``steps`` rodadas (padrão 1) e devolve o quadro.
+
+        A primeira chamada de cada geração a inicia (``started=true``). Quando o último
+        indivíduo termina, a geração é finalizada e o quadro traz ``cycle`` e
+        ``generation_finished=true``; a chamada seguinte começa a próxima geração.
+        """
+        session = self._session(params)
+        steps = min(_optional_int(params, "steps", 1, minimum=1), MAX_LIVE_STEPS)
+        started = False
+        if session.live is None:
+            if session.world_knowledge is None:
+                raise ServiceError("Chat coletivo indisponível para este experimento.")
+            session.live = LiveRun(
+                session.coordinator, session.population, session.world_knowledge,
+                seed=session.base_seed + session.population.generation,
+            )
+            started = True
+        live = session.live
+        try:
+            frame = live.advance(steps)
+        except Exception as exc:
+            session.live = None
+            self._recover_population(session, exc)
+            raise
+        frame["started"] = started
+        if live.finished and live.cycle is not None:
+            cycle = live.cycle
+            session.population = cycle.next_population
+            session.generations_run += 1
+            session.last_cycle = _cycle_to_dict(cycle)
+            session.live = None
+            frame["cycle"] = session.last_cycle
+        frame["status"] = self._describe(session)
+        return frame
+
+    def _experiments_live_frame(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Quadro completo da geração ao vivo em andamento (para retomar a tela); ``live=false`` se não há."""
+        session = self._session(params)
+        if session.live is None:
+            return {"live": False, "status": self._describe(session)}
+        frame = session.live.snapshot()
+        frame.update({"live": True, "started": False, "status": self._describe(session)})
+        return frame
+
+    def _experiments_live_abort(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Descarta a geração ao vivo e volta ao início dela (último checkpoint íntegro)."""
+        session = self._session(params)
+        if session.live is None:
+            return {"experiment_id": session.experiment_id, "aborted": False}
+        session.live.abort()
+        session.live = None
+        self._recover_population(session, None)
+        return {"experiment_id": session.experiment_id, "aborted": True, **self._describe(session)}
 
     def _experiments_status(self, params: dict[str, Any]) -> dict[str, Any]:
         experiment_id = _experiment_id(params)
@@ -350,13 +421,16 @@ class CoreService:
             population = coordinator.restore_interrupted_run(phase)
         except RuntimeError:
             population = self._restore_latest_checkpoint(coordinator, phase)
-        session = _Session(experiment_id, phase_id, seed, population, coordinator)
+        session = self._new_session(experiment_id, phase_id, seed, population, coordinator)
         self._sessions[experiment_id] = session
         return self._describe(session)
 
     def _experiments_finish(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._session(params)
         status = _optional_str(params, "status", "completed")
+        if session.live is not None:
+            session.live.abort()
+            session.live = None
         session.coordinator.finish_experiment(status=status)
         del self._sessions[session.experiment_id]
         return {"experiment_id": session.experiment_id, "status": status, "active": False}
@@ -369,12 +443,40 @@ class CoreService:
         # Cada experimento tem checkpoints e diário próprios em runs/<id>/, evitando
         # colisão entre ids como "generation-0001" de experimentos diferentes.
         run_root = self.project_root / "runs" / experiment_id
+        run_root.mkdir(parents=True, exist_ok=True)
         return EvolutionCoordinator(
             checkpoint_repository=FileGenerationCheckpointRepository(run_root),
             recovery_journal=RunRecoveryJournal(run_root, run_id=experiment_id),
             execution_budget=_budget_from_dict(budget_data),
             memory_retention_policy=_retention_from_dict(retention_data),
+            # A memória coletiva classifica descobertas (célula, item, porta…) e as pontua uma
+            # vez; a repetição de ações lembradas fica desligada: cada cérebro decide sozinho.
+            collective_memory=CollectiveMemory(run_root / "collective.sqlite3"),
+            memory_replay_enabled=False,
         )
+
+    def _new_session(
+        self, experiment_id: str, phase_id: str, seed: int,
+        population: Population, coordinator: EvolutionCoordinator,
+    ) -> _Session:
+        run_root = self.project_root / "runs" / experiment_id
+        run_root.mkdir(parents=True, exist_ok=True)
+        return _Session(
+            experiment_id, phase_id, seed, population, coordinator,
+            world_knowledge=WorldKnowledgeMemory(run_root / "world-knowledge.sqlite3"),
+        )
+
+    def _recover_population(self, session: _Session, cause: BaseException | None) -> None:
+        """Volta a população ao início da geração interrompida (a metade andada não vale)."""
+        phase = self._phases.load(session.phase_id)
+        try:
+            try:
+                session.population = session.coordinator.restore_interrupted_run(phase)
+            except RuntimeError:
+                session.population = self._restore_latest_checkpoint(session.coordinator, phase)
+        except Exception as exc:
+            motivo = f" (causa original: {cause})" if cause is not None else ""
+            raise ServiceError(f"Não foi possível restaurar a geração: {exc}{motivo}") from exc
 
     @staticmethod
     def _restore_latest_checkpoint(coordinator: EvolutionCoordinator, phase) -> Population:
@@ -407,6 +509,7 @@ class CoreService:
             "active": True,
             "generation": session.population.generation,
             "generations_run": session.generations_run,
+            "live": session.live is not None,
             "population_size": session.population.size,
             "last_cycle": session.last_cycle,
             "population": {key: summary[key] for key in (

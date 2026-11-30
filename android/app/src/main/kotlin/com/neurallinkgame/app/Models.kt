@@ -39,6 +39,8 @@ data class ExperimentState(
     val id: String, val phaseId: String?, val active: Boolean, val generation: Int,
     val generationsRun: Int, val population: PopulationInfo?, val lastCycle: CycleSummary?,
     val status: String?,
+    /** Há uma geração ao vivo em andamento no núcleo (pode ser retomada na tela ao vivo). */
+    val live: Boolean = false,
 )
 
 data class History(
@@ -145,6 +147,7 @@ fun parseExperimentState(result: JSONObject): ExperimentState {
         population = population,
         lastCycle = cycle,
         status = result.optStringOrNull("status"),
+        live = result.optBoolean("live", false),
     )
 }
 
@@ -158,3 +161,80 @@ fun parseHistory(result: JSONObject): History = History(
     newDiscoveries = result.optJSONArray("new_discoveries").floats(),
     knownDiscoveries = result.optJSONArray("known_discoveries").floats(),
 )
+
+// ---------------------------------------------------------------------------------------------
+// Geração ao vivo (`experiments.live_step` / `experiments.live_frame`)
+// ---------------------------------------------------------------------------------------------
+
+/** Ponto no mundo da fase (X para a direita, Y para cima). */
+data class Pt(val x: Float, val y: Float)
+
+data class LiveMember(
+    val id: String, val label: String, val x: Float, val y: Float,
+    val status: String, val score: Int, val knownCells: Int, val steps: Int,
+)
+
+/** Linha do chat dos agentes; `kind`: sistema, descoberta, alerta, chegada, fim ou morte. */
+data class ChatLine(val seq: Int, val tick: Int, val who: String, val memberId: String?, val kind: String, val text: String)
+
+data class LiveTotals(val newCells: Int, val interactions: Int, val active: Int)
+
+data class LiveFrame(
+    /** Falso quando não há geração em andamento (resposta de `live_frame`). */
+    val live: Boolean,
+    val generation: Int, val tick: Int, val advanced: Int,
+    /** Verdadeiro quando as trilhas são completas (retomada), falso quando são só o trecho novo. */
+    val full: Boolean,
+    val started: Boolean, val finished: Boolean,
+    val members: List<LiveMember>, val trails: Map<String, List<Pt>>, val chat: List<ChatLine>,
+    val totals: LiveTotals, val cycle: CycleSummary?, val status: ExperimentState?,
+)
+
+fun parseLiveFrame(result: JSONObject): LiveFrame {
+    val live = result.optBoolean("live", true)
+    val status = result.optJSONObject("status")?.let(::parseExperimentState)
+    if (!live) {
+        return LiveFrame(
+            false, status?.generation ?: 0, 0, 0, true, false, false, emptyList(), emptyMap(), emptyList(),
+            LiveTotals(0, 0, 0), null, status,
+        )
+    }
+    val membersJson = result.getJSONArray("members")
+    val members = List(membersJson.length()) {
+        val item = membersJson.getJSONObject(it)
+        LiveMember(
+            item.getString("id"), item.optString("label", "#${it + 1}"),
+            item.optDouble("x").toFloat(), item.optDouble("y").toFloat(),
+            item.optString("status", "running"), item.optInt("score"),
+            item.optInt("known_cells"), item.optInt("steps"),
+        )
+    }
+    val trailsJson = result.optJSONObject("trails")
+    val trails = HashMap<String, List<Pt>>()
+    trailsJson?.keys()?.forEach { key ->
+        val array = trailsJson.getJSONArray(key)
+        trails[key] = List(array.length()) {
+            val point = array.getJSONArray(it)
+            Pt(point.getDouble(0).toFloat(), point.getDouble(1).toFloat())
+        }
+    }
+    val chatJson = result.optJSONArray("chat") ?: JSONArray()
+    val chat = List(chatJson.length()) {
+        val item = chatJson.getJSONObject(it)
+        ChatLine(
+            item.getInt("seq"), item.optInt("tick"), item.optString("who", "sistema"),
+            item.optStringOrNull("member_id"), item.optString("kind", "sistema"), item.optString("text"),
+        )
+    }
+    val totals = result.optJSONObject("totals")?.let {
+        LiveTotals(it.optInt("new_cells"), it.optInt("interactions"), it.optInt("active"))
+    } ?: LiveTotals(0, 0, 0)
+    return LiveFrame(
+        live = true,
+        generation = result.optInt("generation"), tick = result.optInt("tick"), advanced = result.optInt("advanced"),
+        full = result.optBoolean("full"), started = result.optBoolean("started"),
+        finished = result.optBoolean("generation_finished"),
+        members = members, trails = trails, chat = chat, totals = totals,
+        cycle = result.optJSONObject("cycle")?.let(::parseCycle), status = status,
+    )
+}

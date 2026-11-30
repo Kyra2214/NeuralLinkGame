@@ -46,7 +46,7 @@ fun NlgApp(viewModel: NlgViewModel) {
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 // Durante a edição da grade a barra some para dar espaço ao mapa; "Sair" volta às abas.
-                if (state.draft == null) NavigationBar {
+                if (state.draft == null && state.live == null) NavigationBar {
                     Tab.values().forEach { item ->
                         NavigationBarItem(
                             selected = tab == item, onClick = { tab = item },
@@ -82,12 +82,20 @@ fun NlgApp(viewModel: NlgViewModel) {
                             onNew = viewModel::openSetup,
                         )
                     }
-                    Tab.Experiments -> ExperimentsScreen(
-                        experiments = state.experiments, states = state.states, busy = state.busy, phases = state.phases,
-                        onCreate = viewModel::create, onRun = viewModel::runGeneration, onResume = viewModel::resume,
-                        onFinish = viewModel::finish, onRefresh = viewModel::refreshExperiments,
-                        onOpenLab = { labSelection = it; tab = Tab.Lab },
-                    )
+                    Tab.Experiments -> {
+                        val live = state.live
+                        if (live != null) LiveScreen(
+                            ui = live, onBack = viewModel::closeLive, onTogglePlay = viewModel::togglePlay,
+                            onStep = viewModel::stepOnce, onSpeed = viewModel::setSpeed,
+                            onToggleAll = viewModel::toggleShowAll, onDiscard = viewModel::discardLiveGeneration,
+                            onToggleAuto = viewModel::toggleAuto,
+                        ) else ExperimentsScreen(
+                            experiments = state.experiments, states = state.states, busy = state.busy, phases = state.phases,
+                            onCreate = viewModel::create, onRun = viewModel::runGeneration, onResume = viewModel::resume,
+                            onFinish = viewModel::finish, onRefresh = viewModel::refreshExperiments,
+                            onOpenLab = { labSelection = it; tab = Tab.Lab }, onLive = viewModel::openLive,
+                        )
+                    }
                     Tab.Lab -> LabScreen(
                         experiments = state.experiments, selected = labSelection,
                         history = labSelection?.let { state.histories[it] },

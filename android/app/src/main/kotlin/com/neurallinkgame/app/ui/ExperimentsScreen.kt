@@ -54,7 +54,7 @@ fun ExperimentsScreen(
     phases: List<PhaseEntry>,
     onCreate: (id: String, phaseId: String, name: String, size: Int, seed: Int, steps: Int) -> Unit,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
-    onRefresh: () -> Unit, onOpenLab: (String) -> Unit,
+    onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var finishing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -85,7 +85,7 @@ fun ExperimentsScreen(
                 item { EmptyState("Nenhum experimento ainda", "Toque em “Novo” para escolher uma fase e iniciar a primeira geração.") }
             }
             items(experiments, key = { it.id }) { summary ->
-                ExperimentCard(summary, states[summary.id], summary.id in busy, onRun, onResume, { finishing = it }, onOpenLab)
+                ExperimentCard(summary, states[summary.id], summary.id in busy, onRun, onResume, { finishing = it }, onOpenLab, onLive)
             }
         }
     }
@@ -113,8 +113,10 @@ fun ExperimentsScreen(
 private fun ExperimentCard(
     summary: ExperimentSummary, state: ExperimentState?, busy: Boolean,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit, onOpenLab: (String) -> Unit,
+    onLive: (String) -> Unit,
 ) {
     val active = state?.active == true
+    val liveInProgress = state?.live == true
     val cycle = state?.lastCycle
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -148,15 +150,18 @@ private fun ExperimentCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (active) {
-                    val started = (state?.generationsRun ?: 0) > 0 || cycle != null
-                    Button(onClick = { onRun(summary.id) }, enabled = !busy) {
-                        Text(if (started) "Executar geração" else "Iniciar")
+                    // "Iniciar" abre a visão ao vivo: indivíduos andando rodada a rodada, mapa e chat.
+                    Button(onClick = { onLive(summary.id) }, enabled = !busy) {
+                        Text(if (liveInProgress) "Continuar" else "Iniciar")
                     }
                     OutlinedButton(onClick = { onFinish(summary.id) }, enabled = !busy) { Text("Finalizar") }
                 } else {
                     Button(onClick = { onResume(summary.id) }, enabled = !busy) { Text("Retomar") }
                 }
                 TextButton(onClick = { onOpenLab(summary.id) }) { Text("Laboratório") }
+            }
+            if (active && !liveInProgress) {
+                TextButton(onClick = { onRun(summary.id) }, enabled = !busy) { Text("Geração rápida (sem animação)") }
             }
         }
     }
