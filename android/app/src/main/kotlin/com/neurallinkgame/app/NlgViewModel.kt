@@ -216,6 +216,8 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
 
     fun toggleShowAll() = _state.update { it.copy(live = it.live?.let { live -> live.copy(showAll = !live.showAll, version = live.version + 1) }) }
 
+    fun toggleShowExplored() = _state.update { it.copy(live = it.live?.let { live -> live.copy(showExplored = !live.showExplored, version = live.version + 1) }) }
+
     /** Avança exatamente uma rodada (com a animação pausada). */
     fun stepOnce() {
         val live = _state.value.live ?: return
