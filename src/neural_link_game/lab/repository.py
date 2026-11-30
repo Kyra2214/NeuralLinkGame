@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import tempfile
 from typing import Any
 
@@ -229,6 +230,19 @@ class ExperimentRepository:
                 "metadata": manifest.get("metadata", {}),
             })
         return tuple(results)
+
+    def delete_experiment(self, experiment_id: str) -> None:
+        """Remove somente o diretório documental do experimento informado."""
+        self._validate_id(experiment_id)
+        directory = self.root / experiment_id
+        manifest_path = directory / "manifest.json"
+        if not manifest_path.is_file():
+            raise FileNotFoundError(f"Experimento {experiment_id!r} não encontrado.")
+        # Validar o manifesto antes de remover evita apagar diretórios arbitrários ou corrompidos.
+        manifest = self._read_manifest(experiment_id)
+        if manifest.get("experiment_id") != experiment_id:
+            raise ValueError("O identificador do manifesto não corresponde ao diretório.")
+        shutil.rmtree(directory)
 
     def read_manifest(self, experiment_id: str) -> dict[str, Any]:
         return self._read_manifest(experiment_id)
