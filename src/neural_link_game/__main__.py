@@ -47,13 +47,11 @@ def _build_parser() -> argparse.ArgumentParser:
     backup_restore.add_argument("--project-dir", type=Path, required=True)
     backup_restore.add_argument("--source", type=Path, required=True)
 
-    for name, description in (
-        ("editor", "Abrir o editor visual e a galeria local de fases."),
-        ("lab", "Abrir o painel de experimentos."),
-        ("examples", "Instalar o conjunto de fases demonstrativas."),
-    ):
-        command = commands.add_parser(name, help=description, description=description)
-        command.add_argument("--project-dir", type=Path, default=Path.cwd())
+    examples = commands.add_parser(
+        "examples", help="Instalar o conjunto de fases demonstrativas.",
+        description="Instalar o conjunto de fases demonstrativas.",
+    )
+    examples.add_argument("--project-dir", type=Path, default=Path.cwd())
 
     validate = commands.add_parser("validate-phase", help="Validar um documento de fase.")
     validate.add_argument("file", type=Path)
@@ -154,17 +152,6 @@ def main(argv: list[str] | None = None) -> int:
             print(path)
         return 0
 
-    if args.command == "editor":
-        from neural_link_game.editor.tk_editor import TkPhaseEditor
-        from neural_link_game.persistence.phase_repository import FilePhaseRepository
-        TkPhaseEditor(FilePhaseRepository(args.project_dir)).run()
-        return 0
-
-    if args.command == "lab":
-        from neural_link_game.lab.tk_dashboard import TkExperimentDashboard
-        TkExperimentDashboard(args.project_dir).run()
-        return 0
-
     if args.command == "examples":
         from neural_link_game.examples.__main__ import export_examples
         written = export_examples(args.project_dir)
@@ -177,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "validate-phase":
         from neural_link_game.domain.phase_validation import PhaseValidator
-        from neural_link_game.editor.phase_codec import decode_phase
+        from neural_link_game.persistence.phase_codec import decode_phase
         phase = decode_phase(args.file.read_text(encoding="utf-8"))
         result = PhaseValidator().validate(phase)
         print(json.dumps({

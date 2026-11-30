@@ -3,7 +3,6 @@
 Execute explicitamente apenas na fase de validação/benchmark:
 python -m neural_link_game.lab.benchmarks --entities 100 --steps 300
 
-O custo de emissão de comandos do renderer fica em ``neural_link_game.rendering.benchmarks``.
 """
 import argparse
 from dataclasses import asdict, dataclass

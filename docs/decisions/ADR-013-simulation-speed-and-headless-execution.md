@@ -34,7 +34,7 @@ O projeto já prevê relógio de passo fixo, runner, pausa/avanço de passo, sep
 ## Plano de trabalho
 
 1. Auditar o relógio, runner, pausa, passo único e limites de execução já existentes.
-2. Auditar a separação entre engine e rendering e os pontos que ainda importam UI no caminho de execução.
+2. Auditar a separação entre engine e interface e os pontos que ainda importam UI no caminho de execução.
 3. Confirmar que o modo headless não inicializa recursos gráficos.
 4. Definir controle explícito de velocidade como orçamento de ticks por ciclo de coordenação, preservando o passo fixo.
 5. Definir política de renderização desacoplada, incluindo descarte de quadros visuais atrasados sem descartar ticks.
@@ -70,9 +70,8 @@ Arquivos inspecionados na branch `main`:
 
 - `engine/clock.py`: `SimulationClock` já mantém `fixed_delta_seconds` e acumulador, mas limita a atualização a `max_steps_per_frame` (padrão 8). Não há fator de velocidade configurável.
 - `engine/runner.py`: `SimulationRunner` já oferece start, pause, resume, stop, avanço por frame e passo único. Não expõe controle de velocidade nem orçamento variável de ticks por ciclo.
-- `engine/headless.py`: `run_headless` executa quantidade fixa de passos por `step_once`, sem importar rendering. É um caminho simples de execução offline, não um controlador de velocidade em tempo real.
+- `engine/headless.py`: `run_headless` executa quantidade fixa de passos por `step_once`, sem importar interface. É um caminho simples de execução offline, não um controlador de velocidade em tempo real.
 - `engine/population_runner.py`: `PopulationRunner.step_all` avança a população em lockstep, com ordem estável ou pool de threads; `run_batch` executa até a população terminar ou um orçamento ser atingido. Não oferece ainda uma sessão contínua pausável com velocidade ajustável.
-- `rendering/application.py`: a janela chama `advance_frame` e renderiza o mundo em cada callback visual. A frequência de desenho ainda não possui configuração independente explícita.
 
 ### Lacunas confirmadas pela leitura do código
 

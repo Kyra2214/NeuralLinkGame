@@ -26,6 +26,8 @@ class SemanticMemory:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._cache: dict[str, dict[str, float | int]] = {}
         self._inherited_contexts: dict[str, dict[str, float | int]] = {}
+        # Sobreposição coletiva somente leitura (2+X): vive em memória, nunca é gravada neste banco.
+        self._collective_overlay: dict[str, dict[str, float | int]] = {}
         for record in inherited_records:
             kind = record.kind if hasattr(record, "kind") else record.get("kind")
             payload = record.payload if hasattr(record, "payload") else record.get("payload", {})
@@ -105,6 +107,12 @@ class SemanticMemory:
             reward_sum += float(row["reward_sum"])
             positive_count += int(row["positive_count"])
             negative_count += int(row["negative_count"])
+        overlay = self._collective_overlay.get(key)
+        if overlay is not None:
+            count += int(overlay["evidence_count"])
+            reward_sum += float(overlay["reward_sum"])
+            positive_count += int(overlay["positive_count"])
+            negative_count += int(overlay["negative_count"])
         mean_reward = reward_sum / max(1, count)
         positive_rate = (positive_count - negative_count) / max(1, count)
         confidence = min(1.0, math.log1p(count) / math.log1p(25))
@@ -114,6 +122,40 @@ class SemanticMemory:
         }
         self._cache[key] = summary
         return dict(summary)
+
+    def add_collective_overlay(
+        self, context_hash: str, *, count: int, reward_sum: float,
+        positive_count: int, negative_count: int,
+    ) -> None:
+        """Soma evidência coletiva recebida, somente leitura: não grava no banco individual,
+        portanto não é herdada nem consolidada como se fosse experiência própria."""
+        if not isinstance(context_hash, str) or not context_hash:
+            raise ValueError("context_hash deve ser texto não vazio.")
+        entry = self._collective_overlay.setdefault(context_hash, {
+            "evidence_count": 0, "reward_sum": 0.0, "positive_count": 0, "negative_count": 0,
+        })
+        entry["evidence_count"] += int(count)
+        entry["reward_sum"] += float(reward_sum)
+        entry["positive_count"] += int(positive_count)
+        entry["negative_count"] += int(negative_count)
+        self._cache.pop(context_hash, None)
+
+    def load_collective_baseline(self, contexts: Iterable[dict[str, Any]]) -> int:
+        """Carrega a linha de base do depósito (agregados por contexto e desfecho)."""
+        loaded = 0
+        for row in contexts:
+            signature = row.get("context_signature")
+            if not isinstance(signature, str) or not signature:
+                continue
+            outcome = row.get("outcome")
+            count = int(row.get("count", 0))
+            self.add_collective_overlay(
+                signature, count=count, reward_sum=float(row.get("reward_sum", 0.0)),
+                positive_count=count if outcome == "positive" else 0,
+                negative_count=count if outcome == "negative" else 0,
+            )
+            loaded += count
+        return loaded
 
     def features(self, observation: Iterable[float]) -> tuple[float, float, float]:
         """Retorna três sinais normalizados para a entrada neural."""

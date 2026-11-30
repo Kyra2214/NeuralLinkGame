@@ -103,6 +103,26 @@ class WorldKnowledgeMemory:
             ).fetchone()
         return int(row[0])
 
+    def read_all_messages(
+        self, *, map_id: str, after_message_id: int = 0, limit: int = 100_000
+    ) -> tuple[dict[str, Any], ...]:
+        """Lê todas as mensagens do mapa (inclusive dirigidas), para arquivamento antes da limpeza."""
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        with self._chat_connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM collective_messages WHERE map_id=? AND message_id>? "
+                "ORDER BY message_id ASC LIMIT ?",
+                (map_id, int(after_message_id), int(limit)),
+            ).fetchall()
+        return tuple({
+            "message_id": row["message_id"], "map_id": row["map_id"],
+            "sender_id": row["sender_id"], "generation": row["generation"],
+            "episode_id": row["episode_id"], "tick": row["tick"],
+            "message_type": row["message_type"], "payload": json.loads(row["payload_json"]),
+            "recipient_id": row["recipient_id"], "created_at": row["created_at"],
+        } for row in rows)
+
     def clear_messages(self, *, map_id: str) -> int:
         """Descarta mensagens do ciclo já processado; IDs nunca são reiniciados."""
         if not isinstance(map_id, str) or not map_id.strip():

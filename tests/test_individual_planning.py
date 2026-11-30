@@ -1,0 +1,195 @@
+"""Testes do planejamento individual integrado ao EpisodeRunner (D8/D9)."""
+import json
+from math import floor
+
+import pytest
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.engine.individual_map import IndividualSpatialMap
+from neural_link_game.engine.individual_planning import (
+    PLAN_MODE_EXPLORE,
+    PLAN_MODE_FOLLOW_KNOWN,
+    PLAN_MODE_FREE,
+    IndividualPlanner,
+    decode_plan_mode,
+    target_cell,
+)
+from neural_link_game.evolution.planning import TargetKnowledge
+from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+
+class _ScriptedBrain:
+    def __init__(self, input_size, output_size, script):
+        self.input_size = input_size
+        self.output_size = output_size
+        self._script = script
+        self._tick = 0
+
+    def decide(self, observation):
+        self._tick += 1
+        return self._script(self._tick)
+
+
+def _runner(script, *, contextual=True, chat=False):
+    runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig(), individual_id="plan-life")
+    runner.contextual_planning_enabled = True
+    runner.spatial_chat_decision_enabled = chat
+    if contextual:
+        runner.penalty_regime = "contextual"
+    brain = _ScriptedBrain(
+        len(runner.observe()), runner.agent.action_size + runner.extra_output_size, script
+    )
+    runner.attach_brain(brain)
+    return runner
+
+
+def _advance(runner, steps):
+    cells = []
+    for _ in range(steps):
+        if runner.status != "running":
+            break
+        runner.step(runner.decide(runner.observe()))
+        position = runner.agent.transform.position
+        cells.append((floor(position.x), floor(position.y)))
+    return cells
+
+
+def test_plan_mode_bands():
+    assert decode_plan_mode(-1.0) == PLAN_MODE_EXPLORE
+    assert decode_plan_mode(-0.34) == PLAN_MODE_EXPLORE
+    assert decode_plan_mode(0.0) == PLAN_MODE_FREE
+    assert decode_plan_mode(0.34) == PLAN_MODE_FOLLOW_KNOWN
+    with pytest.raises(ValueError):
+        decode_plan_mode(float("nan"))
+
+
+def test_extra_output_size_counts_chat_and_plan_mode():
+    runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig(), individual_id="sizes")
+    assert runner.extra_output_size == 0
+    runner.contextual_planning_enabled = True
+    assert runner.extra_output_size == 1
+    runner.spatial_chat_decision_enabled = True
+    assert runner.extra_output_size == 2
+
+
+def test_brain_with_wrong_output_count_is_rejected():
+    runner = _runner(lambda t: (0.0, 0.0, 0.0))
+    runner.agent.brain = _ScriptedBrain(0, 0, lambda t: (0.0, 0.0))
+    with pytest.raises(RuntimeError):
+        runner.decide(runner.observe())
+
+
+def test_target_follows_action_direction_without_command_gives_none():
+    assert target_cell((5, 5), (1.0, 0.0)) == (8, 5)
+    assert target_cell((5, 5), (0.0, -1.0)) == (5, 2)
+    assert target_cell((5, 5), (0.0, 0.0)) is None
+
+
+def test_exploring_unknown_cells_is_never_penalized():
+    runner = _runner(lambda t: (1.0, 0.0, -1.0))
+    cells = _advance(runner, 40)
+    assert len(set(cells)) > 10
+    summary = runner.planning_summary
+    assert summary["penalties"] == 0
+    assert summary["plans_by_mode"] == {PLAN_MODE_EXPLORE: summary["plans_declared"]}
+    assert runner.score_tracker.score == 0
+
+
+def test_penalty_minus_one_only_after_ten_proven_repetitions():
+    runner = _runner(lambda t: (0.0, 0.0, 0.0))
+    _advance(runner, 9)
+    assert runner.planning_summary["penalties"] == 0
+    assert runner.score_tracker.score == 0
+    _advance(runner, 1)
+    assert runner.planning_summary["penalties"] == 1
+    assert runner.planning_summary["penalty_ticks"] == [10]
+    assert runner.score_tracker.score == -1
+    event = runner.score_tracker.events[-1]
+    assert event.kind == "aimless_repetition" and event.delta == -1
+
+
+def test_changing_mode_mid_window_is_free_and_does_not_reset_streak_by_itself():
+    modes = {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.9}
+    runner = _runner(lambda t: (0.0, 0.0, modes.get(t, 0.9)))
+    _advance(runner, 9)
+    summary = runner.planning_summary
+    assert summary["plans_by_mode"][PLAN_MODE_FREE] == 1
+    assert summary["plans_by_mode"][PLAN_MODE_FOLLOW_KNOWN] == 1
+    assert summary["replans"] == 1
+    assert summary["penalties"] == 0
+    _advance(runner, 1)
+    assert runner.planning_summary["penalties"] == 1  # trocar o plano não apagou a sequência
+
+
+def test_known_path_revisit_with_evidence_is_not_a_loop():
+    planner = IndividualPlanner((0, 0))
+    spatial = IndividualSpatialMap(20.0, 20.0)
+    spatial.add_known_many([(1, 0), (2, 0), (3, 0)])
+    assert planner.declare(
+        tick_before=0, cell=(0, 0), action=(1.0, 0.0), mode=PLAN_MODE_FOLLOW_KNOWN,
+        individual_map=spatial,
+    )
+    plan = planner.planning.current_plan
+    assert plan.target_knowledge == TargetKnowledge.KNOWN and plan.has_known_basis
+    result = planner.assess(
+        tick=1, cell_before=(0, 0), cell_after=(1, 0), action=(1.0, 0.0),
+        novel_for_individual=False, produced_new_information=False, individual_map=spatial,
+    )
+    assert result.purposeful and result.reason == "known_target_with_evidence"
+
+
+def test_explore_toward_known_cell_gets_no_credit_as_exploration():
+    planner = IndividualPlanner((0, 0))
+    spatial = IndividualSpatialMap(20.0, 20.0)
+    spatial.add_known_many([(1, 0), (2, 0), (3, 0)])
+    planner.declare(
+        tick_before=0, cell=(0, 0), action=(1.0, 0.0), mode=PLAN_MODE_EXPLORE,
+        individual_map=spatial,
+    )
+    assert planner.planning.current_plan.target_knowledge == TargetKnowledge.KNOWN
+    assert not planner.planning.current_plan.has_known_basis
+    result = planner.assess(
+        tick=1, cell_before=(0, 0), cell_after=(1, 0), action=(1.0, 0.0),
+        novel_for_individual=False, produced_new_information=False, individual_map=spatial,
+    )
+    assert not result.purposeful
+
+
+def test_planner_uses_only_individual_map_not_global_sources():
+    runner = _runner(lambda t: (1.0, 0.0, -1.0))
+    runner.world_knowledge_memory = None
+    runner.collective_memory = None
+    _advance(runner, 5)
+    # A célula-alvo só vira "conhecida" pelo mapa individual da própria vida.
+    assert runner.individual_map.knows((2, 200))
+
+
+def test_step_without_decide_declares_free_plan_and_does_not_crash():
+    runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig(), individual_id="manual")
+    runner.contextual_planning_enabled = True
+    for _ in range(3):
+        runner.step((1.0, 0.0))
+    # O plano livre vale pela janela de 10 passos: uma única declaração cobre os 3.
+    assert runner.planning_summary["plans_by_mode"] == {PLAN_MODE_FREE: 1}
+
+
+def test_summary_is_recorded_in_life_log_and_reset_keeps_flags():
+    runner = _runner(lambda t: (1.0, 0.0, -1.0))
+    runner.planning_penalty = -1
+    _advance(runner, 3)
+    runner._finish()
+    record = runner.recorder.to_dict()
+    assert record["metadata"]["contextual_planning"]["plans_declared"] >= 1
+    assert json.loads(runner.recorder.to_json())
+    runner.reset()
+    assert runner.contextual_planning_enabled and runner.planning_penalty == -1
+    assert runner.extra_output_size == 1
+
+
+def test_disabled_by_default_and_has_no_summary():
+    runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig(), individual_id="off")
+    assert not runner.contextual_planning_enabled
+    assert runner.planning_summary is None
+    runner.step((0.0, 0.0))
+    assert runner.score_tracker.score == 0

@@ -5,7 +5,7 @@
 - **Nome do projeto:** NeuralLinkGame.
 - **Nome curto:** NLG, apenas em nomes técnicos e identificadores compactos.
 - **Descrição:** laboratório autoral de aprendizado neural e evolução artificial por meio de jogos.
-- **Ferramentas:** NeuralLinkGame Editor, NeuralLinkGame Lab e NeuralLinkGame CLI.
+- **Ferramentas:** NeuralLinkGame Studio (editor de fases por toque), NeuralLinkGame Lab e NeuralLinkGame CLI (Termux/validação do núcleo).
 
 O nome do produto permanece estável. A identidade gráfica abaixo é a direção visual inicial, não uma alegação de que todos os componentes da interface já foram redesenhados.
 
@@ -31,7 +31,7 @@ A paleta é uma referência para a evolução da UI. Cores de estado devem mante
 
 A proposta de símbolo é uma malha de nós conectados formando um percurso que converge para um ponto de objetivo. O símbolo deve funcionar em monocromia e em tamanhos pequenos. O wordmark usa o texto **NeuralLinkGame**, sem abreviações no cabeçalho principal.
 
-O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e é incluído como package data. Um ícone PNG 32×32 embutido no tema compartilhado é aplicado às janelas Tk sem adicionar dependências externas. Os tokens da paleta estão centralizados em `rendering/tk_theme.py` e aplicados ao editor, laboratório, galeria, janelas de simulação, visualizador populacional e principais diálogos. O tema compartilhado também cobre abas, grupos, seletores, barras de progresso, escalas, rolagem e separadores ttk. Refinamento visual final permanece pendente.
+O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e é incluído como package data. Os tokens da paleta deverão ser aplicados no tema Compose do app Android (ainda não implementado). Refinamento visual final permanece pendente.
 
 ## Tipografia e interface
 
@@ -39,7 +39,7 @@ O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e �
 - Reservar fontes monoespaçadas para IDs, seeds, métricas, logs e dados técnicos.
 - Priorizar hierarquia, alinhamento e densidade legível em painéis de laboratório.
 - Usar animações apenas quando explicarem estado ou movimento do sistema.
-- Manter controles operacionais previsíveis e acessíveis por teclado quando possível.
+- Manter controles operacionais previsíveis, com alvos de toque adequados e compatíveis com os recursos de acessibilidade do Android.
 
 ## Tom da documentação
 

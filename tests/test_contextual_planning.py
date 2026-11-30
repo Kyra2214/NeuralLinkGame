@@ -15,15 +15,78 @@ def test_unknown_target_allows_crossing_known_red_cells_without_penalty():
         target_knowledge=TargetKnowledge.UNKNOWN,
     ))
 
+    # D9: atravessar células conhecidas não é repetição comprovada.
     for tick in range(1, 11):
+        result = planner.assess(ActionAssessment(
+            tick=tick,
+            consistent_with_plan=True,
+        ))
+        assert result.penalty_delta == 0
+        assert result.purposeful
+        assert result.reason == "exploring_unknown_target"
+
+
+def test_unknown_target_loop_is_not_purposeful_and_is_penalized_after_ten():
+    planner = ContextualPlanning()
+    planner.declare_plan(PlanIntent(
+        purpose="circle while claiming to explore unknown",
+        declared_at_step=0,
+        target_ref="cell:5",
+        target_knowledge=TargetKnowledge.UNKNOWN,
+    ))
+
+    for tick in range(1, 10):
         result = planner.assess(ActionAssessment(
             tick=tick,
             consistent_with_plan=True,
             repeated_known_unproductive_behavior=True,
         ))
+        assert not result.purposeful
         assert result.penalty_delta == 0
-        assert result.purposeful
-        assert result.reason == "exploring_unknown_target"
+
+    result = planner.assess(ActionAssessment(
+        tick=10,
+        consistent_with_plan=True,
+        repeated_known_unproductive_behavior=True,
+    ))
+    assert result.penalty_delta == -1
+    assert result.reason == "penalty_for_aimless_repetition"
+
+
+def test_neutral_action_resets_the_streak_requiring_ten_consecutive_repetitions():
+    planner = ContextualPlanning()
+    planner.declare_plan(PlanIntent(
+        purpose="go to an already known area",
+        declared_at_step=0,
+        target_ref="cell:5",
+        target_knowledge=TargetKnowledge.KNOWN,
+    ))
+    for tick in range(1, 10):
+        planner.assess(ActionAssessment(
+            tick=tick,
+            repeated_known_unproductive_behavior=True,
+        ))
+    neutral = planner.assess(ActionAssessment(tick=10))
+    assert neutral.reason == "insufficient_evidence_no_penalty"
+    assert neutral.unproductive_streak == 0
+
+    planner.declare_plan(PlanIntent(
+        purpose="go to an already known area",
+        declared_at_step=10,
+        target_ref="cell:5",
+        target_knowledge=TargetKnowledge.KNOWN,
+    ))
+    for tick in range(11, 20):
+        result = planner.assess(ActionAssessment(
+            tick=tick,
+            repeated_known_unproductive_behavior=True,
+        ))
+        assert result.penalty_delta == 0
+    result = planner.assess(ActionAssessment(
+        tick=20,
+        repeated_known_unproductive_behavior=True,
+    ))
+    assert result.penalty_delta == -1
 
 
 def test_known_target_without_evidence_is_penalized_only_after_ten_aimless_turns():

@@ -174,12 +174,7 @@ def create_sbom(
         _package(
             "SPDXRef-Python", "Python", ">=3.11", "PSF-2.0",
             "https://www.python.org/downloads/",
-            "Runtime externo fornecido pelo ambiente do usuário.",
-        ),
-        _package(
-            "SPDXRef-TclTk", "Tcl/Tk", "system-provided", "TCL",
-            "https://www.tcl.tk/",
-            "Componente opcional exigido pelas interfaces Tkinter; versão depende do sistema.",
+            "Runtime Python embarcado no app Android (Chaquopy).",
         ),
         _package(
             "SPDXRef-SQLite", "SQLite", "stdlib/system-provided", "blessing",
@@ -203,11 +198,6 @@ def create_sbom(
             "spdxElementId": "SPDXRef-NeuralLinkGame",
             "relationshipType": "DEPENDS_ON",
             "relatedSpdxElement": "SPDXRef-SQLite",
-        },
-        {
-            "spdxElementId": "SPDXRef-TclTk",
-            "relationshipType": "OPTIONAL_COMPONENT_OF",
-            "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
         },
     ]
 
@@ -272,7 +262,7 @@ def create_sbom(
             + (
                 "Inclui as distribuições instaladas no ambiente Python atual; use somente "
                 "em um ambiente virtual isolado e dedicado à release. Componentes do SO "
-                "continuam exigindo inventário específico da plataforma."
+                "continuam exigindo inventário específico da ABI Android."
                 if include_installed else
                 "Não inclui dependências transitivas do sistema operacional nem todas as "
                 "distribuições do ambiente efetivamente usado para construir um artefato."
@@ -309,11 +299,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=Path("dist/SBOM.spdx.json"))
     parser.add_argument(
         "--include-installed", action="store_true",
-        help="Incluir distribuições instaladas no ambiente Python atual; use em venv isolado de release.",
+        help="Incluir distribuições instaladas no ambiente Python atual; use em ambiente Python isolado de release.",
     )
     parser.add_argument(
         "--native-inventory", type=Path, action="append", default=[],
-        help="Inventário JSON de bibliotecas nativas (scripts/inventory_native_libraries.py); repetível por plataforma.",
+        help="Inventário JSON de bibliotecas nativas (scripts/inventory_native_libraries.py); repetível por ABI Android.",
     )
     args = parser.parse_args(argv)
     root = args.root.expanduser().resolve()

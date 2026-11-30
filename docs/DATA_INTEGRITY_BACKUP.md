@@ -65,11 +65,10 @@ Consultar [Requisitos de hardware](HARDWARE_REQUIREMENTS.md). Os perfis são pro
 
 ## Harness de benchmark
 
-O módulo neural_link_game.lab.benchmarks (núcleo, sem interface) mede o custo da física com populações sintéticas; neural_link_game.rendering.benchmarks acrescenta a emissão de comandos do renderer. O renderer usa canvas de contagem, portanto mede custo de preparação/emissão de comandos Python, não desempenho real de GPU ou compositor Tk. O comando deve ser executado somente na etapa final de validação, por exemplo:
+O módulo neural_link_game.lab.benchmarks (núcleo, sem interface) mede o custo da física com populações sintéticas. O comando deve ser executado somente na etapa final de validação, por exemplo:
 
 ```bash
-python -m neural_link_game.rendering.benchmarks --entities 100 --steps 300 --frames 30 --output benchmarks/baseline.json
-# somente física (também utilizável sem Tkinter, p. ex. no Android):
+# física (núcleo):
 python -m neural_link_game.lab.benchmarks --entities 100 --steps 300 --output benchmarks/physics.json
 ```
 
@@ -127,4 +126,4 @@ Backups, pacotes portáteis, manifestos binários, importações e atualizaçõe
 python -m neural_link_game.lab.episode_benchmarks --individuals 20 --steps 300 --output ~/bench_episode.json
 ```
 
-Opções: `--phase` (`simple`, `alternative`, `exploration`, `compound`), `--hidden` (camadas ocultas, padrão `16,12`), `--seed`, `--repeats` (rodadas sem instrumentação; usa a mediana) e `--episode-max-steps` (ao terminar, o episódio é reiniciado e o reinício é cronometrado à parte). O custo total por passo vem de passagens sem instrumentação; a divisão por etapa vem de uma passagem extra com cronômetros nos métodos do motor, e o relatório informa a razão entre as duas. Mede um indivíduo por vez, sequencialmente: não mede paralelismo, renderização, backup nem I/O de persistência. É núcleo puro e não depende de Tkinter.
+Opções: `--phase` (`simple`, `alternative`, `exploration`, `compound`), `--hidden` (camadas ocultas, padrão `16,12`), `--seed`, `--repeats` (rodadas sem instrumentação; usa a mediana) e `--episode-max-steps` (ao terminar, o episódio é reiniciado e o reinício é cronometrado à parte). O custo total por passo vem de passagens sem instrumentação; a divisão por etapa vem de uma passagem extra com cronômetros nos métodos do motor, e o relatório informa a razão entre as duas. Mede um indivíduo por vez, sequencialmente: não mede paralelismo, backup nem I/O de persistência. É núcleo puro, sem dependência de interface.

@@ -53,7 +53,7 @@ class CoreServiceTests(unittest.TestCase):
 
     def test_create_run_one_generation_and_finish(self):
         created = self.service.handle("experiments.create", {
-            "experiment_id": "exp-1",
+            "experiment_id": "execucao-a",
             "phase_id": self.phase.phase_id,
             "population_size": 4,
             "seed": 3,
@@ -62,11 +62,11 @@ class CoreServiceTests(unittest.TestCase):
         self.assertTrue(created["ok"], created)
         self.assertEqual(created["result"]["generation"], 0)
         duplicate = self.service.handle("experiments.create", {
-            "experiment_id": "exp-1", "phase_id": self.phase.phase_id,
+            "experiment_id": "execucao-a", "phase_id": self.phase.phase_id,
         })
         self.assertFalse(duplicate["ok"])
 
-        ran = self.service.handle("experiments.run_generation", {"experiment_id": "exp-1"})
+        ran = self.service.handle("experiments.run_generation", {"experiment_id": "execucao-a"})
         self.assertTrue(ran["ok"], ran)
         self.assertEqual(ran["result"]["generation"], 1)
         self.assertEqual(ran["result"]["generations_run"], 1)
@@ -74,13 +74,13 @@ class CoreServiceTests(unittest.TestCase):
         self.assertEqual(cycle["population_size"], 4)
         json.dumps(ran)  # tudo precisa ser serializável
 
-        history = self.service.handle("experiments.history", {"experiment_id": "exp-1"})
+        history = self.service.handle("experiments.history", {"experiment_id": "execucao-a"})
         self.assertTrue(history["ok"], history)
         self.assertEqual(len(history["result"]["generations"]), 1)
 
-        finished = self.service.handle("experiments.finish", {"experiment_id": "exp-1"})
+        finished = self.service.handle("experiments.finish", {"experiment_id": "execucao-a"})
         self.assertTrue(finished["ok"], finished)
-        status = self.service.handle("experiments.status", {"experiment_id": "exp-1"})
+        status = self.service.handle("experiments.status", {"experiment_id": "execucao-a"})
         self.assertFalse(status["result"]["active"])
         self.assertEqual(status["result"]["status"], "completed")
 

@@ -11,7 +11,7 @@ import random
 from dataclasses import replace
 from math import hypot, floor
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Vector2
@@ -31,10 +31,12 @@ from neural_link_game.memory.semantic_memory import SemanticMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
+from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.memory.population_memory import PopulationMemoryManager
 
 
 GOAL = Vector2(300.0, 200.0)
+DEFAULT_ID_BY_ARCHITECTURE = {"legacy": "a-to-b-legacy", "2+x": "a-to-b-2plusx"}
 SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 
 
@@ -68,6 +70,28 @@ def _expand_brain_inputs(
     return NeuralNetwork(config, seed=seed or brain.seed, weights=weights, biases=biases)
 
 
+def _archive_collective_chat(
+    deposit: CollectiveExperienceDeposit, world_knowledge: WorldKnowledgeMemory, map_id: str
+) -> int:
+    """Arquiva no depósito durável tudo o que o chat tem e ainda não foi arquivado (idempotente)."""
+    after = deposit.last_archived_id(map_id)
+    return deposit.archive(
+        map_id, world_knowledge.read_all_messages(map_id=map_id, after_message_id=after)
+    )
+
+
+def _lineage_sender_ids(
+    parent_id: str | None, parent_by_id: dict[str, str | None]
+) -> tuple[str, ...]:
+    """Pai e ancestrais: suas experiências já chegam por herança e não entram como linha de base."""
+    chain: list[str] = []
+    current = parent_id
+    while current is not None and current not in chain:
+        chain.append(current)
+        current = parent_by_id.get(current)
+    return tuple(chain)
+
+
 def _make_life(
     *,
     phase,
@@ -88,7 +112,14 @@ def _make_life(
     population_memory: PopulationMemoryManager | None = None,
     parent_memory_id: str | None = None,
     parent_memory_generation: int = 0,
+    experiment_id: str | None = None,
+    penalty_regime: str = "legacy",
     parent_memory_episode_id: str = "live-inheritance-snapshot",
+    individual_map_sensor: bool = False,
+    enriched_chat_decision: bool = False,
+    contextual_planning: bool = False,
+    experience_deposit: CollectiveExperienceDeposit | None = None,
+    lineage_sender_ids: tuple[str, ...] = (),
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
@@ -115,6 +146,9 @@ def _make_life(
         )
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     episode.spatial_chat_decision_enabled = population_memory is not None
+    episode.individual_map_sensor_enabled = individual_map_sensor
+    episode.spatial_chat_enriched_enabled = enriched_chat_decision
+    episode.contextual_planning_enabled = contextual_planning
     sensor_suite = episode.agent.get_component(SensorSuite)
     # O destino existe para o motor verificar a vitória, mas não entra nas observações.
     sanitized_sensors = []
@@ -139,8 +173,8 @@ def _make_life(
         LearnedSkillSensor(learning_memory, base_sensors),
         CollectiveSemanticSensor(semantic_knowledge),
     )
-    neural_input_size = sensor_suite.input_size + (3 if episode.spatial_chat_decision_enabled else 0)
-    neural_output_size = episode.agent.action_size + (1 if episode.spatial_chat_decision_enabled else 0)
+    neural_input_size = sensor_suite.input_size + episode.extra_input_size
+    neural_output_size = episode.agent.action_size + episode.extra_output_size
     topology_operation = None
     mutated_parameters = 0
     if inherited_brain is not None:
@@ -195,6 +229,9 @@ def _make_life(
         "knowledge_presence", "success_rate", "failure_rate", "evidence_confidence"
     ])
     episode.recorder.set_metadata("generation", generation)
+    episode.recorder.set_metadata("individual_map_sensor", individual_map_sensor)
+    episode.recorder.set_metadata("enriched_chat_decision", enriched_chat_decision)
+    episode.recorder.set_metadata("contextual_planning_enabled", contextual_planning)
     episode.semantic_memory = semantic_memory
     episode.learning_memory = learning_memory
     episode.semantic_knowledge_memory = semantic_knowledge
@@ -209,6 +246,7 @@ def _make_life(
         "hidden_layers": list(brain.config.hidden_layers),
     }
     episode.life_policy = IndividualLifePolicy(max_steps=400, minimum_score=-30)
+    episode.penalty_regime = penalty_regime
 
     # Todos os indivíduos consultam os mesmos bancos persistentes.
     episode.collective_memory = collective_memory
@@ -221,16 +259,30 @@ def _make_life(
     # O ponto de nascimento é conhecido pelo próprio indivíduo, mas não concede recompensa de descoberta.
     episode._record_spatial_visit(spawn_cell, spawn_cell)
     if population_memory is not None:
-        episode._collective_message_cursor = world_knowledge.latest_message_id(
-            map_id=f"{phase.phase_id}:revision:{phase.revision}"
-        )
+        birth_map_id = f"{phase.phase_id}:revision:{phase.revision}"
+        if experience_deposit is not None:
+            # Arquivar antes de posicionar o cursor: nada do que já foi dito se perde e o chat
+            # em andamento não é relido; a linha de base vem do depósito, sem a própria linhagem.
+            _archive_collective_chat(experience_deposit, world_knowledge, birth_map_id)
+            episode.collective_baseline = experience_deposit.baseline(
+                birth_map_id, exclude_senders=lineage_sender_ids
+            )
+            episode.collective_excluded_senders = lineage_sender_ids
+            # Overlay somente leitura: o recém-nascido enxerga o que a população já viveu.
+            semantic_memory.load_collective_baseline(episode.collective_baseline["contexts"])
+        episode._collective_message_cursor = world_knowledge.latest_message_id(map_id=birth_map_id)
     # No modo 2+X, o chat só é consultado no fechamento de cada ciclo global de 100 rodadas.
-    episode.collective_communication_enabled = population_memory is None
+    # 2+X: publica durante a vida e recebe em lote no fechamento do ciclo; legacy: publica e recebe a cada decisão.
+    episode.collective_publish_enabled = True
+    episode.collective_receive_mode = "batch" if population_memory is not None else "continuous"
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
     episode.recorder.set_metadata(
-        "experiment", "EXP-003-a-to-b-2plusx" if population_memory is not None
-        else "EXP-002-a-to-b-5000-rounds"
+        "experiment",
+        experiment_id if experiment_id is not None else (
+            DEFAULT_ID_BY_ARCHITECTURE["2+x"] if population_memory is not None
+            else DEFAULT_ID_BY_ARCHITECTURE["legacy"]
+        ),
     )
     episode.recorder.set_metadata("life_serial", serial)
     episode.recorder.set_metadata("memory_scope", "consolidated_learning_only")
@@ -239,21 +291,42 @@ def _make_life(
 
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Experimento A-B com população evolutiva, vidas de 400 passos e memória configurável."
     )
-    parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--population-size", type=int, default=5)
+    parser.add_argument("--seed", type=int, default=None, help="Semente (padrão: 7).")
+    parser.add_argument("--population-size", type=int, default=None, help="Indivíduos ativos (padrão: 5).")
     parser.add_argument(
-        "--memory-architecture", choices=("legacy", "2+x"), default="legacy",
-        help="legacy preserva os bancos atuais; 2+x usa dois bancos compartilhados e um por vida ativa.",
+        "--memory-architecture", choices=("legacy", "2+x"), default=None,
+        help="legacy (padrão) preserva os bancos atuais; 2+x usa dois bancos compartilhados e um por vida ativa.",
     )
     parser.add_argument(
         "--max-population-steps",
         type=int,
-        default=5_000,
+        default=None,
         help="Limite de rodadas globais da população (padrão: 5.000).",
+    )
+    parser.add_argument(
+        "--penalty-regime", choices=("legacy", "contextual"), default=None,
+        help="legacy (padrão) preserva -30 de repetição, -50 de inatividade e pressão de exploração; contextual os desliga.",
+    )
+    parser.add_argument(
+        "--individual-map-sensor", action="store_true", default=False,
+        help="Acrescenta 20 entradas neurais derivadas só do mapa individual (muda o tamanho da rede).",
+    )
+    parser.add_argument(
+        "--enriched-chat-decision", action="store_true", default=False,
+        help="Acrescenta 5 entradas de contexto à decisão sobre ofertas espaciais (exige memória 2+X).",
+    )
+    parser.add_argument(
+        "--contextual-planning", action="store_true", default=False,
+        help="Acrescenta a saída neural plan_mode, plano de 10 passos e penalidade -1 por repetição comprovada (muda o tamanho da rede).",
+    )
+    parser.add_argument(
+        "--experiment-id",
+        default=None,
+        help="Identificador do experimento gravado em metadados, resumo e diretórios padrão.",
     )
     parser.add_argument(
         "--output",
@@ -265,23 +338,31 @@ def main() -> int:
         type=Path,
         default=None,
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.seed is None:
+        args.seed = 7
+    if args.memory_architecture is None:
+        args.memory_architecture = "legacy"
+    if args.population_size is None:
+        args.population_size = 5
+    if args.max_population_steps is None:
+        args.max_population_steps = 5_000
+    if args.penalty_regime is None:
+        args.penalty_regime = "legacy"
+    if args.experiment_id is None:
+        args.experiment_id = DEFAULT_ID_BY_ARCHITECTURE[args.memory_architecture]
+    experiment_id = args.experiment_id
     if args.population_size < 1:
         parser.error("--population-size deve ser positivo.")
     if args.memory_architecture == "legacy" and args.population_size != 5:
         parser.error("A arquitetura legacy está definida para exatamente cinco indivíduos ativos.")
+    if args.enriched_chat_decision and args.memory_architecture == "legacy":
+        parser.error("--enriched-chat-decision exige a arquitetura de memória 2+X.")
+    default_root = f"artifacts/{args.experiment_id.lower()}"
     if args.output is None:
-        args.output = Path(
-            "artifacts/exp-003-a-to-b-2plusx/result.json"
-            if args.memory_architecture == "2+x"
-            else "artifacts/exp-002-a-to-b-5000/result.json"
-        )
+        args.output = Path(default_root) / "result.json"
     if args.memory_dir is None:
-        args.memory_dir = Path(
-            "artifacts/exp-003-a-to-b-2plusx/memory"
-            if args.memory_architecture == "2+x"
-            else "artifacts/exp-002-a-to-b-5000/memory"
-        )
+        args.memory_dir = Path(default_root) / "memory"
     if args.max_population_steps is not None and args.max_population_steps < 1:
         parser.error("--max-population-steps deve ser positivo.")
 
@@ -290,6 +371,8 @@ def main() -> int:
         parser.error(f"Arquivo de resultado já existe; não será sobrescrito: {args.output}")
     if log_path.exists():
         parser.error(f"Log já existe; não será sobrescrito: {log_path}")
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.touch()
     if args.memory_dir.exists() and any(args.memory_dir.iterdir()):
         parser.error(f"Diretório de memória não está vazio; não será reutilizado: {args.memory_dir}")
     args.memory_dir.mkdir(parents=True, exist_ok=True)
@@ -312,6 +395,10 @@ def main() -> int:
         semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
         learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
         semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
+    experience_deposit = (
+        CollectiveExperienceDeposit(population_memory.root / "experience-deposit.sqlite3")
+        if population_memory is not None else None
+    )
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
     phase = create_single_goal_400_phase()
@@ -337,6 +424,12 @@ def main() -> int:
             learning_memory=learning_memory,
             semantic_knowledge=semantic_knowledge,
             population_memory=population_memory,
+            experiment_id=experiment_id,
+            penalty_regime=args.penalty_regime,
+            individual_map_sensor=args.individual_map_sensor,
+            enriched_chat_decision=args.enriched_chat_decision,
+            contextual_planning=args.contextual_planning,
+            experience_deposit=experience_deposit,
         ))
         next_serial += 1
 
@@ -368,9 +461,15 @@ def main() -> int:
         f"EXPERIMENTO A-B | {args.population_size} INDIVÍDUOS ATIVOS | "
         f"{args.max_population_steps} RODADAS GLOBAIS | MEMÓRIA {args.memory_architecture}"
     )
+    print(f"Experimento: {experiment_id}")
     print("Regra única: sair de A e chegar a B.")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
-    print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
+    contextual = args.penalty_regime == "contextual"
+    print(f"Regime de penalidades: {args.penalty_regime}.")
+    if contextual:
+        print("Repetição: sem -30 por célula; repetição improdutiva comprovada (D9) = -1 a cada 10 consecutivas.")
+    else:
+        print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
     print("Seleção: morte por -30 pode herdar Alfa ou representante do arquivo; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
     print("Vida: 400 passos ou pontuação -30. Renascimento automático em A.")
@@ -381,8 +480,11 @@ def main() -> int:
     print("Curiosidade: novidade de estados e transições, compartilhada pela população e sem coordenadas.")
     print("Topologia evolutiva: neurônios e conexões podem surgir, desaparecer, ser podados ou reativados.")
     print("Arquivo comportamental: preserva cérebros úteis por padrão de exploração, sem fornecer mapas aos agentes.")
-    print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
-    print("Inatividade: 10 passos sem movimento e sem comando = -50.")
+    if contextual:
+        print("Pressão de exploração e penalidade de inatividade (-50) desligadas neste regime.")
+    else:
+        print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
+        print("Inatividade: 10 passos sem movimento e sem comando = -50.")
     print("Relatórios tabulares e logs individuais são salvos a cada 100 rodadas.")
     print("Destino oculto: sensores não recebem direção, distância ou coordenadas de B.")
     print("Mapa: reconstruído somente a partir de células realmente alcançadas; herdeiros recebem o mapa da linhagem.")
@@ -466,6 +568,8 @@ def main() -> int:
                         "status": episode.status,
                         "reason": episode.reason,
                         "distance_remaining": remaining,
+                        "planning": episode.planning_summary,
+                        "diagnostics": episode.individual_diagnostics(),
                     })
                     with log_path.open("a", encoding="utf-8") as stream:
                         stream.write(json.dumps({
@@ -477,6 +581,8 @@ def main() -> int:
                             "status": episode.status,
                             "reason": episode.reason,
                             "lineage_parent_id": lineage_parent_by_id.get(episode.agent_id),
+                            "planning": episode.planning_summary,
+                            "diagnostics": episode.individual_diagnostics(),
                         }, ensure_ascii=False) + "\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
@@ -574,6 +680,13 @@ def main() -> int:
                         birth_reason=episode.reason or "unknown",
                         parent_score=parent_score,
                         mutation_strength=mutation_strength,
+                        experiment_id=experiment_id,
+                        penalty_regime=args.penalty_regime,
+                        individual_map_sensor=args.individual_map_sensor,
+                        enriched_chat_decision=args.enriched_chat_decision,
+                        contextual_planning=args.contextual_planning,
+                        experience_deposit=experience_deposit,
+                        lineage_sender_ids=_lineage_sender_ids(parent_id, lineage_parent_by_id),
                     )
                     lineage_parent_by_id[replacement.agent_id] = parent_id
                     lineage_records[replacement.agent_id] = {
@@ -601,7 +714,9 @@ def main() -> int:
             population_steps += 1
             if population_steps % 100 == 0:
                 if population_memory is not None:
-                    # Última oportunidade de leitura para todos os vivos antes de descartar o ciclo.
+                    cycle_map_id = f"{phase.phase_id}:revision:{phase.revision}"
+                    # Ordem do ciclo: arquivar → vivos processam em lote → apagar o chat.
+                    _archive_collective_chat(experience_deposit, world_knowledge, cycle_map_id)
                     for active_episode in active:
                         if active_episode.status == "running":
                             active_episode._ingest_collective_messages()
@@ -733,7 +848,11 @@ def main() -> int:
         winning_result = None
 
     summary = {
-        "experiment": "EXP-003-a-to-b-2plusx" if args.memory_architecture == "2+x" else "EXP-002-a-to-b-5000-rounds",
+        "experiment": experiment_id,
+        "penalty_regime": args.penalty_regime,
+        "individual_map_sensor": args.individual_map_sensor,
+        "enriched_chat_decision": args.enriched_chat_decision,
+        "contextual_planning": args.contextual_planning,
         "memory_architecture": args.memory_architecture,
         "seed": args.seed,
         "population_size": args.population_size,

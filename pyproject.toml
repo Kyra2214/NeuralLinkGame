@@ -17,7 +17,7 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
-  "Operating System :: OS Independent",
+  "Operating System :: Android",
   "License :: OSI Approved :: MIT License",
   "Topic :: Games/Entertainment :: Simulation",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
@@ -30,8 +30,6 @@ Issues = "https://github.com/Kyra2214/NeuralLinkGame/issues"
 [project.scripts]
 nlg = "neural_link_game.__main__:main"
 neural-link-game = "neural_link_game.__main__:main"
-neural-link-game-editor = "neural_link_game.editor.__main__:main"
-neural-link-game-lab = "neural_link_game.lab.__main__:main"
 neural-link-game-examples = "neural_link_game.examples.__main__:main"
 
 [tool.setuptools]

@@ -112,9 +112,18 @@ class ContextualPlanning:
     """Gerencia intenções, replanejamento livre e penalidade por repetição sem propósito.
 
     A penalidade só é elegível quando o avaliador ambiental confirma repetição
-    de comportamento conhecido e improdutivo. Falta de descoberta, por si só,
-    nunca é suficiente. A penalidade padrão é -1 após dez ações consecutivas
-    inelegíveis; o valor pode ser configurado pelo experimento.
+    de comportamento conhecido e improdutivo (decisão D9, ver
+    ``evolution/repetition.py``). Falta de descoberta, por si só, nunca é
+    suficiente. A penalidade padrão é -1 após dez ações consecutivas
+    comprovadamente repetitivas; o valor pode ser configurado pelo experimento.
+
+    Regras de sequência (D9):
+
+    - ação com propósito zera a sequência;
+    - ação neutra ou obstruída (sem prova de repetição) também zera, de modo
+      que são exigidas dez repetições comprovadas *consecutivas*;
+    - explorar destino desconhecido só conta como propósito se a ação não for
+      laço (``repeated_known_unproductive_behavior`` falso).
     """
 
     penalty_per_unproductive_window: int = -1
@@ -125,6 +134,7 @@ class ContextualPlanning:
     unproductive_streak: int = 0
     total_penalties: int = 0
     history: list[PlanEvaluation] = field(default_factory=list)
+    _replanned_at_step: int | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if isinstance(self.penalty_per_unproductive_window, bool) or not isinstance(self.penalty_per_unproductive_window, int) or self.penalty_per_unproductive_window >= 0:
@@ -146,6 +156,8 @@ class ContextualPlanning:
             raise TypeError("plan deve ser PlanIntent.")
         if self.current_plan is not None and plan.declared_at_step < self.current_plan.declared_at_step:
             raise ValueError("um novo plano não pode começar antes do plano atual.")
+        if self.current_plan is not None:
+            self._replanned_at_step = plan.declared_at_step
         self.plan_id += 1
         self.current_plan = plan
         self.actions_in_plan = 0
@@ -172,9 +184,13 @@ class ContextualPlanning:
             if assessment.current_target_knowledge is not None
             else plan.target_knowledge
         )
+        replanned_action = self._replanned_at_step == assessment.tick - 1
+        self._replanned_at_step = None
+        # D9: explorar um destino desconhecido só vale se a ação não for laço.
         unknown_route = (
             target_knowledge == TargetKnowledge.UNKNOWN
             and assessment.consistent_with_plan
+            and not assessment.repeated_known_unproductive_behavior
         )
         known_destination_with_reason = (
             target_knowledge == TargetKnowledge.KNOWN
@@ -182,6 +198,7 @@ class ContextualPlanning:
             and assessment.consistent_with_plan
         )
         purposeful = any((
+            replanned_action,
             unknown_route,
             known_destination_with_reason,
             assessment.entered_unknown_area,
@@ -193,8 +210,19 @@ class ContextualPlanning:
         reason = "contextual_action"
         penalty_delta = 0
         if purposeful:
-            self.unproductive_streak = 0
-            if unknown_route:
+            # Declarar uma nova intenção torna a troca de plano intencional,
+            # mas a declaração sozinha não apaga repetições já comprovadas.
+            if replanned_action and assessment.repeated_known_unproductive_behavior:
+                self.unproductive_streak += 1
+                if self.unproductive_streak >= self.penalty_window:
+                    penalty_delta = self.penalty_per_unproductive_window
+                    self.total_penalties += 1
+                    self.unproductive_streak = 0
+            elif not replanned_action:
+                self.unproductive_streak = 0
+            if replanned_action:
+                reason = "penalty_for_aimless_repetition" if penalty_delta else "replanned_context"
+            elif unknown_route:
                 reason = "exploring_unknown_target"
             elif assessment.responded_to_observed_threat:
                 reason = "responding_to_observed_threat"
@@ -213,7 +241,10 @@ class ContextualPlanning:
                 self.unproductive_streak = 0
                 reason = "penalty_for_aimless_repetition"
         else:
-            # Uma ação neutra/obstruída não prova exploração a esmo.
+            # D9: uma ação neutra/obstruída não prova exploração a esmo e
+            # interrompe a sequência: só dez repetições comprovadas
+            # consecutivas são penalizadas.
+            self.unproductive_streak = 0
             reason = "insufficient_evidence_no_penalty"
 
         self.actions_in_plan += 1

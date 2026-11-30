@@ -76,10 +76,10 @@ def test_binary_verifier_rejects_symlinked_artifact(tmp_path):
         BinaryArtifactVerifier(root).build_manifest(("linked.bin",))
 
 
-def test_binary_manifest_normalizes_windows_relative_separators(tmp_path):
+def test_binary_manifest_normalizes_backslash_separators(tmp_path):
     root = tmp_path / "project"
     (root / "assets").mkdir(parents=True)
-    (root / "assets" / "sample.bin").write_bytes(b"windows-path")
+    (root / "assets" / "sample.bin").write_bytes(b"backslash-path")
 
     manifest = BinaryArtifactVerifier(root).build_manifest((r"assets\sample.bin",))
 

@@ -1,17 +1,13 @@
 # Guia do usuário
 
-Este guia apresenta o fluxo mínimo para instalar o NeuralLinkGame, abrir as ferramentas e trabalhar com fases e experimentos. O projeto ainda é uma versão experimental: recursos avançados podem estar implementados sem validação empírica final.
+Este guia apresenta o fluxo mínimo da linha de comando do núcleo (usada no Termux e na validação do app Android) para trabalhar com fases e experimentos. A interface do app é Kotlin/Compose e fala com o núcleo pela fachada de serviço (`docs/ANDROID.md`). O projeto ainda é uma versão experimental: recursos avançados podem estar implementados sem validação empírica final.
 
 ## Requisitos
 
-- Python 3.11 ou superior.
-- Sistema operacional com suporte a Python.
-- Tkinter para abrir o editor visual e o painel do laboratório.
+- Android com Termux (Python 3.11 ou superior) para a linha de comando; o app embarca o Python 3.13 via Chaquopy.
 - Espaço em disco para fases, experimentos, checkpoints e pacotes exportados.
 
-No Linux, algumas distribuições empacotam Tkinter separadamente. Instale o pacote Tcl/Tk correspondente à sua distribuição se o Python informar que o módulo `tkinter` não está disponível.
-
-## Instalação a partir do repositório
+## Instalação no Termux a partir do repositório
 
 Na pasta raiz do projeto:
 
@@ -25,7 +21,7 @@ Para instalação editável durante desenvolvimento:
 python -m pip install -e .
 ```
 
-A instalação declara os comandos de terminal do projeto. O backend de build é setuptools; as ferramentas gráficas usam Tkinter da biblioteca padrão do Python.
+A instalação declara os comandos de terminal do projeto. O backend de build é setuptools.
 
 ## Primeiro projeto
 
@@ -37,7 +33,7 @@ neural-link-game init --project-dir ./meu-projeto --examples
 
 O comando cria as pastas de fases, experimentos, checkpoints, conhecimento, templates e prefabs, além dos metadados locais do projeto. Ele preserva metadados existentes e não sobrescreve fases de exemplo. Para criar somente a estrutura, remova `--examples`. O comando `neural-link-game examples --project-dir ./meu-projeto` também pode ser usado depois para adicionar as fases.
 
-Confira as fases pela galeria em modo somente leitura:
+Confira as fases em modo somente leitura:
 
 ```bash
 neural-link-game gallery --project-dir ./meu-projeto
@@ -49,19 +45,7 @@ Valide um documento específico:
 neural-link-game validate-phase ./meu-projeto/phases/reference-simple-route.json
 ```
 
-Abra o editor:
-
-```bash
-neural-link-game editor --project-dir ./meu-projeto
-```
-
-A galeria visual também está disponível pelo botão **Biblioteca** no editor. Ela permite visualizar miniaturas, consultar metadados, organizar fases e importar/exportar documentos individuais. O comando `gallery` apenas lista e valida os documentos, sem modificá-los.
-
-Abra o laboratório de experimentos:
-
-```bash
-neural-link-game lab --project-dir ./meu-projeto
-```
+O comando `gallery` apenas lista e valida os documentos, sem modificá-los.
 
 ## Pacotes portáteis
 
@@ -134,8 +118,6 @@ O backup inclui fases, experimentos, checkpoints, gerações, conhecimento, pref
 | `neural-link-game gallery` | Lista fases locais sem modificá-las |
 | `neural-link-game validate-phase` | Valida um documento de fase |
 | `neural-link-game bundle verify` | Verifica um pacote sem importá-lo |
-| `neural-link-game editor` | Abre o editor visual |
-| `neural-link-game lab` | Abre o painel de experimentos |
 | `neural-link-game examples` | Instala fases demonstrativas |
 | `neural-link-game bundle export` | Cria pacote portátil |
 | `neural-link-game bundle import` | Importa pacote portátil |
@@ -156,6 +138,6 @@ Todos os comandos que operam sobre um projeto aceitam `--project-dir`. O padrão
 ## Limitações conhecidas da versão experimental
 
 - A estabilidade de aprendizado, especialização cooperativa e transferência entre corpos depende de experimentos ainda não executados.
-- A galeria e as ferramentas visuais dependem de Tkinter disponível no sistema.
+- O editor por toque e a interface de laboratório (Kotlin/Compose) ainda não existem; ver Fase 24 no roadmap.
 - O formato de pacote portátil está na versão 1; futuras versões poderão exigir migrações explícitas.
 - Não há promessa de compatibilidade binária entre versões experimentais.

@@ -29,16 +29,10 @@ O sistema emite `objective.started`, `objective.completed`, `objective.failed`, 
 
 ## Teste sem população neural
 
-`PhaseLoader.load(..., spawn_individual=True)` cria um indivíduo circular sem cérebro no primeiro ponto inicial. `ManualPhaseTester` permite controlá-lo pelas setas e observar estados dos objetivos.
-
-```bash
-python -m neural_link_game.editor.manual_tester --project-dir . --phase-id ID_DA_FASE
-```
-
-Também existe `ManualPhaseSession` para conduzir a fase por código, sem população neural.
+`PhaseLoader.load(..., spawn_individual=True)` cria um indivíduo circular sem cérebro no primeiro ponto inicial. `ManualPhaseSession` conduz a fase por código, sem população neural; o teste manual por toque será parte da interface Android (Fase 24).
 
 ## Limites
 
 - Transporte é verificado por posição do item e destino; inventário/arrastar objetos será aprofundado nas fases de interação.
 - Objetivos de eliminação dependem do estado de entidade derrotada emitido pelo sistema de cenário.
-- Não há editor visual de nós para objetivos ainda; o painel atual edita o grafo JSON.
+- Não há editor visual de nós para objetivos ainda; o grafo é um documento JSON na fase.

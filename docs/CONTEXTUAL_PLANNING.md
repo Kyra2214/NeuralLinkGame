@@ -2,9 +2,33 @@
 
 ## Estado
 
-Primeira implementação isolada na branch `feature/contextual-planning-10-turns`.
-O componente ainda não está conectado ao loop de execução dos experimentos.
-Essa separação é intencional: o EXP-004 em andamento não pode ser alterado.
+`evolution/planning.py` e `evolution/repetition.py` são módulos puros. O pacote 6 os liga ao
+`EpisodeRunner` por `engine/individual_planning.py`, de forma opt-in
+(`EpisodeRunner.contextual_planning_enabled`, padrão desligado; executor: `--contextual-planning`).
+Escrito e coberto por `tests/test_individual_planning.py`; nenhum experimento foi executado.
+
+## Integração ao episódio (pacote 6)
+
+- **Saída `plan_mode`:** uma saída neural extra, depois da decisão do chat espacial quando esta existe
+  (`extra_output_size`). Faixas da saída `tanh`: [-1, -1/3) explorar; [-1/3, 1/3] livre; (1/3, 1] seguir
+  caminho conhecido/verificar. Ligar o recurso muda o tamanho da rede.
+- **Alvo:** célula a 3 passos na direção da ação do cérebro (sem comando de movimento, não há alvo).
+  O estado do alvo (conhecido/desconhecido) vem só do mapa individual da vida. Evidência de destino
+  conhecido só existe no modo `seguir caminho conhecido` com alvo conhecido.
+- **Janela e replanejamento:** plano de 10 passos; novo plano quando a janela acaba, o modo muda ou o alvo
+  é alcançado. Trocar de plano é livre e não zera a sequência improdutiva.
+- **Avaliação por passo:** `RepetitionTracker` (D9) + `ContextualPlanning`, com o conhecimento do momento.
+  A novidade da célula é medida antes de a visita entrar no mapa. Informação nova: item coletado, porta
+  aberta ou entidade ativada pelo próprio indivíduo.
+- **Penalidade:** `-1` após 10 repetições comprovadas consecutivas, aplicada por `ScoreTracker.apply_penalty`
+  com o evento auditável `aimless_repetition`. Independe do `penalty_regime`; para evitar somar com as
+  regras antigas, use o regime `contextual`.
+- **Registro de fim de vida:** `planning_summary` (planos por modo, replanejamentos, motivos das avaliações,
+  penalidades e ticks) vai para o metadata `contextual_planning` do registro do episódio e para os
+  registros `life_ended`/`recent_lives` do executor.
+- **Limitações:** `served_known_need` e `responded_to_observed_threat` ainda não são produzidos (ficam
+  falsos); a ação executada pode diferir da neural quando uma memória reproduz outra ação, mas o plano
+  usa a direção da decisão neural.
 
 ## Princípios
 
@@ -34,6 +58,20 @@ Assim, atravessar células conhecidas/vermelhas para alcançar uma região desco
 A penalidade exige evidência explícita de repetição de comportamento conhecido e improdutivo. Ausência de descoberta, ausência de recompensa ou uma ação isolada sem progresso não bastam.
 
 A implementação inicial aplica `-1` após dez ações consecutivas marcadas como repetição conhecida sem propósito. O valor é configurável pelo experimento. Uma ação contextualizada interrompe a sequência. A penalidade não é aplicada por simples mudança de plano.
+
+### Repetição comprovada (decisão D9)
+
+`evolution/repetition.py` define o que o avaliador pode marcar como `repeated_known_unproductive_behavior`. É repetitiva a ação que **não** traz célula inédita para o próprio indivíduo, **não** produz informação nova, **não** é coerente com plano de destino conhecido e, ao mesmo tempo:
+
+- (a) o indivíduo ficou parado sem comando de movimento; ou
+- (b) reentrou em uma célula ocupada nos últimos 10 passos (passos parados ocupam a janela).
+
+Classificações sem prova de repetição:
+
+- comando de movimento sem mudança de célula (obstruído);
+- deslocamento para célula já conhecida fora da janela de 10 passos (neutro).
+
+Ação neutra ou obstruída **zera** a sequência, então são exigidas 10 repetições comprovadas consecutivas para aplicar `-1`. Explorar destino desconhecido só vale como propósito se a ação não for laço: `build_action_assessment` torna `consistent_with_plan` falso em laço, e o `ContextualPlanning` também ignora a rota desconhecida quando a repetição é marcada. Atravessar células conhecidas rumo a uma região desconhecida continua sem penalidade.
 
 ## Contrato de integração
 

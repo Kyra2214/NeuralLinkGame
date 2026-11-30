@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo da janela antes do Compose desenhar; segue a paleta da marca (docs/BRAND_IDENTITY.md). -->
+    <style name="Theme.NeuralLinkGame" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F6F8FA</item>
+    </style>
+</resources>

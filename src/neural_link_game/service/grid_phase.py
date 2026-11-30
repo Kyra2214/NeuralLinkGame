@@ -1,0 +1,203 @@
+"""Montagem de fases a partir de uma grade de quadrados (usada pelo editor por toque).
+
+A interface só envia o rascunho (tamanho da grade, ponto A, ponto B e blocos); a regra
+(limites, colisão com A/B, conversão para entidades, alcançabilidade) vive aqui, no núcleo.
+
+Convenções:
+- cada quadrado da grade mede 1 × 1 unidade do mundo;
+- ``col`` cresce para a direita e ``row`` cresce para baixo (``row`` 0 é a linha de cima);
+- o mundo tem Y para cima, então ``y = linhas - (row + altura / 2)``.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections import deque
+from dataclasses import dataclass
+from typing import Any, Iterable
+
+from neural_link_game.core.coordinates import Transform2D, Vector2
+from neural_link_game.domain.objectives import ObjectiveDefinition, ObjectiveGraph, ObjectiveKind
+from neural_link_game.domain.phase import PhaseDocument, PhaseEntity, PhaseLayer
+
+MAX_GRID_SIDE = 1000
+MAX_BLOCKS = 5000
+
+# tipo do bloco -> (cor de prévia, bloqueia a passagem)
+BLOCK_TYPES: dict[str, tuple[str, bool]] = {
+    "wall": ("#7d8794", True),
+    "obstacle": ("#8a6d4b", True),
+    "damage_zone": ("#a94343", False),
+}
+
+
+class GridPhaseError(ValueError):
+    """Rascunho de grade inválido (mensagem em português, pronta para a interface)."""
+
+
+@dataclass(frozen=True, slots=True)
+class GridCell:
+    col: int
+    row: int
+
+
+@dataclass(frozen=True, slots=True)
+class GridBlock:
+    block_type: str
+    col: int
+    row: int
+    width: int
+    height: int
+
+    def covers(self, cell: GridCell) -> bool:
+        return (
+            self.col <= cell.col < self.col + self.width
+            and self.row <= cell.row < self.row + self.height
+        )
+
+
+def _int(value: Any, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise GridPhaseError(f"{label} deve ser um número inteiro.")
+    return value
+
+
+def _cell(data: Any, label: str, cols: int, rows: int) -> GridCell:
+    if not isinstance(data, dict):
+        raise GridPhaseError(f"{label} é obrigatório.")
+    cell = GridCell(_int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"))
+    if not (0 <= cell.col < cols and 0 <= cell.row < rows):
+        raise GridPhaseError(f"{label} está fora da grade {cols}×{rows}.")
+    return cell
+
+
+def _block(data: Any, index: int, cols: int, rows: int) -> GridBlock:
+    label = f"Bloco {index + 1}"
+    if not isinstance(data, dict):
+        raise GridPhaseError(f"{label} inválido.")
+    block_type = data.get("type")
+    if block_type not in BLOCK_TYPES:
+        raise GridPhaseError(f"{label}: tipo desconhecido {block_type!r}.")
+    block = GridBlock(
+        block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
+        _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
+    )
+    if block.width < 1 or block.height < 1:
+        raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
+    if (
+        block.col < 0 or block.row < 0
+        or block.col + block.width > cols or block.row + block.height > rows
+    ):
+        raise GridPhaseError(f"{label} passa dos limites da grade {cols}×{rows}.")
+    return block
+
+
+def slugify(name: str) -> str:
+    """Identificador seguro para arquivo (``[A-Za-z0-9_-]``) a partir do nome."""
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii").lower()
+    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return text[:60].strip("-") or "fase"
+
+
+def unique_phase_id(name: str, existing: Iterable[str]) -> str:
+    taken = set(existing)
+    base = slugify(name)
+    candidate, counter = base, 2
+    while candidate in taken:
+        candidate = f"{base}-{counter}"
+        counter += 1
+    return candidate
+
+
+def path_exists(cols: int, rows: int, start: GridCell, goal: GridCell, blocks: Iterable[GridBlock]) -> bool:
+    """Há caminho livre (4 vizinhos) entre A e B, considerando só blocos que bloqueiam?"""
+    blocked = [bytearray(cols) for _ in range(rows)]
+    for block in blocks:
+        if not BLOCK_TYPES[block.block_type][1]:
+            continue
+        fill = b"\x01" * block.width
+        for row in range(block.row, block.row + block.height):
+            blocked[row][block.col:block.col + block.width] = fill
+    if blocked[start.row][start.col] or blocked[goal.row][goal.col]:
+        return False
+    seen = [bytearray(cols) for _ in range(rows)]
+    seen[start.row][start.col] = 1
+    queue = deque([(start.col, start.row)])
+    while queue:
+        col, row = queue.popleft()
+        if (col, row) == (goal.col, goal.row):
+            return True
+        for next_col, next_row in ((col + 1, row), (col - 1, row), (col, row + 1), (col, row - 1)):
+            if 0 <= next_col < cols and 0 <= next_row < rows and not seen[next_row][next_col] \
+                    and not blocked[next_row][next_col]:
+                seen[next_row][next_col] = 1
+                queue.append((next_col, next_row))
+    return False
+
+
+def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) -> tuple[PhaseDocument, bool]:
+    """Converte o rascunho da grade em ``PhaseDocument``. Devolve ``(fase, ha_caminho_entre_A_e_B)``."""
+    name = params.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise GridPhaseError("Dê um nome à fase.")
+    cols = _int(params.get("cols"), "Colunas")
+    rows = _int(params.get("rows"), "Linhas")
+    if not (1 <= cols <= MAX_GRID_SIDE and 1 <= rows <= MAX_GRID_SIDE):
+        raise GridPhaseError(f"A grade deve ter entre 1 e {MAX_GRID_SIDE} quadrados por lado.")
+    start = _cell(params.get("start"), "Ponto A (partida)", cols, rows)
+    goal = _cell(params.get("goal"), "Ponto B (chegada)", cols, rows)
+    if start == goal:
+        raise GridPhaseError("Os pontos A e B não podem ocupar o mesmo quadrado.")
+    raw_blocks = params.get("blocks", [])
+    if not isinstance(raw_blocks, list):
+        raise GridPhaseError("blocks deve ser uma lista.")
+    if len(raw_blocks) > MAX_BLOCKS:
+        raise GridPhaseError(f"Máximo de {MAX_BLOCKS} blocos por fase.")
+    blocks = [_block(item, index, cols, rows) for index, item in enumerate(raw_blocks)]
+    for index, block in enumerate(blocks):
+        if block.covers(start) or block.covers(goal):
+            raise GridPhaseError(f"Bloco {index + 1} cobre o ponto A ou o ponto B.")
+
+    requested_id = params.get("phase_id")
+    phase_id = requested_id if isinstance(requested_id, str) and requested_id else unique_phase_id(
+        name, existing_phase_ids
+    )
+
+    def center(col: float, row: float) -> Vector2:
+        return Vector2(col, rows - row)
+
+    entities = [
+        PhaseEntity("start", "start", Transform2D(position=center(start.col + 0.5, start.row + 0.5)),
+                    properties={"radius": 0.3, "color": "#4389c5"}),
+        PhaseEntity("goal", "goal", Transform2D(position=center(goal.col + 0.5, goal.row + 0.5)),
+                    properties={"radius": 0.45, "color": "#48a878"}),
+    ]
+    for index, block in enumerate(blocks, start=1):
+        position = center(block.col + block.width / 2, block.row + block.height / 2)
+        color = BLOCK_TYPES[block.block_type][0]
+        if block.block_type == "damage_zone":
+            properties: dict[str, Any] = {
+                "radius": max(0.5, min(block.width, block.height) / 2), "damage": 1.0, "color": color,
+            }
+        else:
+            properties = {
+                "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
+            }
+        entities.append(PhaseEntity(
+            f"block-{index:04d}", block.block_type, Transform2D(position=position), properties=properties,
+        ))
+
+    objectives = ObjectiveGraph(objectives=[
+        ObjectiveDefinition(
+            objective_id="reach-point-b", kind=ObjectiveKind.REACH, target_entity_id="goal",
+            description="Saia do ponto A e chegue ao ponto B.",
+        )
+    ])
+    phase = PhaseDocument(
+        phase_id=phase_id, name=name.strip(), width_cells=cols, height_cells=rows,
+        cell_width=1.0, cell_height=1.0,
+        layers=[PhaseLayer("default", "Default")], entities=entities, objectives=objectives,
+        metadata={"origin": "grid-editor", "grid": {"cols": cols, "rows": rows}},
+    )
+    return phase, path_exists(cols, rows, start, goal, blocks)

@@ -37,17 +37,18 @@ android {
     buildFeatures { compose = true }
 }
 
-// Núcleo Python: copia somente o que não é interface desktop (sem Tkinter) para o APK.
+// Núcleo Python: copia o pacote Python (somente núcleo, sem interface) para o APK.
 // A fronteira é garantida por scripts/check_core_boundaries.py.
 val nlgPythonStaging = layout.buildDirectory.dir("nlg-python")
 val syncNlgPython by tasks.registering(Sync::class) {
     from(rootProject.projectDir.resolve("../src"))
     into(nlgPythonStaging)
     exclude("**/__pycache__/**", "**/*.pyc", "**/*.egg-info/**")
-    exclude("neural_link_game/editor/**", "neural_link_game/rendering/**")
-    exclude("neural_link_game/lab/tk_dashboard.py", "neural_link_game/lab/__main__.py")
 }
 tasks.named("preBuild") { dependsOn(syncNlgPython) }
+tasks.matching { it.name.endsWith("PythonSources") }.configureEach {
+    dependsOn(syncNlgPython)
+}
 
 chaquopy {
     defaultConfig {
@@ -66,6 +67,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.coroutines.android)
 }

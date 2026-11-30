@@ -35,7 +35,7 @@ def test_sbom_can_inventory_installed_release_distributions(tmp_path):
     assert all(package.get("externalRefs") for package in installed)
 
 
-def test_release_manifest_requires_wheel_sdist_and_sbom(tmp_path):
+def test_release_manifest_requires_android_package_and_sbom(tmp_path):
     repository = Path(__file__).resolve().parents[1]
     namespace = runpy.run_path(str(repository / "scripts" / "create_release_manifest.py"))
     root = tmp_path / "project"
@@ -43,15 +43,14 @@ def test_release_manifest_requires_wheel_sdist_and_sbom(tmp_path):
     (root / "pyproject.toml").write_text('[project]\nname = "neural-link-game"\nversion = "0.1.0"\n', encoding="utf-8")
     dist = root / "dist"
     dist.mkdir()
-    (dist / "neural_link_game-0.1.0-py3-none-any.whl").write_bytes(b"wheel")
-    (dist / "neural_link_game-0.1.0.tar.gz").write_bytes(b"sdist")
+    (dist / "neural-link-game-0.1.0.apk").write_bytes(b"apk")
 
     import pytest
     with pytest.raises(ValueError, match="SBOM.spdx.json"):
         namespace["create_release_manifest"](root, dist)
 
 
-def test_release_manifest_contains_sbom_and_both_python_artifacts(tmp_path):
+def test_release_manifest_contains_sbom_and_android_package(tmp_path):
     repository = Path(__file__).resolve().parents[1]
     namespace = runpy.run_path(str(repository / "scripts" / "create_release_manifest.py"))
     root = tmp_path / "project"
@@ -60,8 +59,7 @@ def test_release_manifest_contains_sbom_and_both_python_artifacts(tmp_path):
     dist = root / "dist"
     dist.mkdir()
     for name in (
-        "neural_link_game-0.1.0-py3-none-any.whl",
-        "neural_link_game-0.1.0.tar.gz",
+        "neural-link-game-0.1.0.apk",
         "SBOM.spdx.json",
     ):
         (dist / name).write_bytes(name.encode("utf-8"))
@@ -69,8 +67,7 @@ def test_release_manifest_contains_sbom_and_both_python_artifacts(tmp_path):
     manifest = namespace["create_release_manifest"](root, dist)
 
     assert {item["file"] for item in manifest["artifacts"]} == {
-        "neural_link_game-0.1.0-py3-none-any.whl",
-        "neural_link_game-0.1.0.tar.gz",
+        "neural-link-game-0.1.0.apk",
         "SBOM.spdx.json",
     }
     assert (dist / "release-manifest.json").is_file()

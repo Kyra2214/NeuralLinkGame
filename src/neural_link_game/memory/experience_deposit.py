@@ -1,0 +1,140 @@
+"""Depósito durável de experiências coletivas (2+X).
+
+Recebe mensagens do chat antes de qualquer limpeza e as guarda de forma idempotente
+(cursor persistido por mapa). Transições são agregadas por remetente, contexto e desfecho
+(não cada movimento); eventos discretos são guardados um a um. Ofertas espaciais e avisos de
+penalidade nunca entram. Banco SQLite próprio, separado do banco de herança.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any, Iterable
+
+EXCLUDED_MESSAGE_TYPES = frozenset({
+    "area-discovery", "repeated-cell-warning", "inactivity-warning",
+})
+AGGREGATED_MESSAGE_TYPE = "transition-evidence"
+
+
+class CollectiveExperienceDeposit:
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path).expanduser().resolve()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.execute("PRAGMA journal_mode = WAL")
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS archive_cursor (
+                    map_id TEXT PRIMARY KEY, last_message_id INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS context_aggregates (
+                    map_id TEXT NOT NULL, sender_id TEXT NOT NULL,
+                    context_signature TEXT NOT NULL, outcome TEXT NOT NULL,
+                    count INTEGER NOT NULL, reward_sum REAL NOT NULL,
+                    PRIMARY KEY(map_id, sender_id, context_signature, outcome)
+                );
+                CREATE TABLE IF NOT EXISTS discrete_events (
+                    map_id TEXT NOT NULL, message_id INTEGER NOT NULL,
+                    sender_id TEXT NOT NULL, generation INTEGER NOT NULL,
+                    tick INTEGER NOT NULL, message_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL, archived_at REAL NOT NULL,
+                    PRIMARY KEY(map_id, message_id)
+                );
+            """)
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=30.0)
+        db.row_factory = sqlite3.Row
+        return db
+
+    def last_archived_id(self, map_id: str) -> int:
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT last_message_id FROM archive_cursor WHERE map_id=?", (map_id,)
+            ).fetchone()
+        return int(row["last_message_id"]) if row else 0
+
+    def archive(self, map_id: str, messages: Iterable[dict[str, Any]]) -> int:
+        """Arquiva mensagens novas (id acima do cursor) numa única transação; devolve quantas
+        foram retidas. Repetir a chamada com as mesmas mensagens não duplica nada."""
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        retained = 0
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT last_message_id FROM archive_cursor WHERE map_id=?", (map_id,)
+            ).fetchone()
+            cursor = int(row["last_message_id"]) if row else 0
+            highest = cursor
+            for message in sorted(messages, key=lambda item: int(item["message_id"])):
+                message_id = int(message["message_id"])
+                if message_id <= cursor:
+                    continue
+                highest = max(highest, message_id)
+                message_type = message["message_type"]
+                if message_type in EXCLUDED_MESSAGE_TYPES:
+                    continue
+                if message.get("recipient_id") is not None:
+                    continue  # mensagens dirigidas não são experiência coletiva
+                payload = message["payload"] if isinstance(message["payload"], dict) else {}
+                if message_type == AGGREGATED_MESSAGE_TYPE:
+                    db.execute(
+                        """INSERT INTO context_aggregates
+                           (map_id, sender_id, context_signature, outcome, count, reward_sum)
+                           VALUES (?,?,?,?,1,?)
+                           ON CONFLICT(map_id, sender_id, context_signature, outcome)
+                           DO UPDATE SET count=count+1, reward_sum=reward_sum+excluded.reward_sum""",
+                        (map_id, message["sender_id"], str(payload.get("context_signature") or ""),
+                         str(payload.get("outcome") or "neutral"), float(payload.get("reward", 0.0))),
+                    )
+                else:
+                    db.execute(
+                        """INSERT OR IGNORE INTO discrete_events
+                           (map_id, message_id, sender_id, generation, tick, message_type,
+                            payload_json, archived_at) VALUES (?,?,?,?,?,?,?,?)""",
+                        (map_id, message_id, message["sender_id"], int(message["generation"]),
+                         int(message["tick"]), message_type,
+                         json.dumps(payload, ensure_ascii=False, sort_keys=True), time.time()),
+                    )
+                retained += 1
+            if highest > cursor:
+                db.execute(
+                    """INSERT INTO archive_cursor(map_id, last_message_id) VALUES (?,?)
+                       ON CONFLICT(map_id) DO UPDATE SET last_message_id=excluded.last_message_id""",
+                    (map_id, highest),
+                )
+        return retained
+
+    def baseline(
+        self, map_id: str, *, exclude_senders: Iterable[str] = ()
+    ) -> dict[str, Any]:
+        """Linha de base para um recém-nascido: agregados por contexto e eventos discretos,
+        sem os remetentes excluídos (por exemplo, a própria linhagem)."""
+        excluded = tuple(sorted(set(exclude_senders)))
+        marks = ",".join("?" for _ in excluded)
+        clause = f" AND sender_id NOT IN ({marks})" if excluded else ""
+        with self._connect() as db:
+            aggregates = db.execute(
+                f"""SELECT context_signature, outcome, SUM(count) AS count, SUM(reward_sum) AS reward_sum
+                    FROM context_aggregates WHERE map_id=?{clause}
+                    GROUP BY context_signature, outcome ORDER BY context_signature, outcome""",
+                (map_id, *excluded),
+            ).fetchall()
+            events = db.execute(
+                f"""SELECT message_id, sender_id, generation, tick, message_type, payload_json
+                    FROM discrete_events WHERE map_id=?{clause} ORDER BY message_id""",
+                (map_id, *excluded),
+            ).fetchall()
+        return {
+            "contexts": tuple({
+                "context_signature": row["context_signature"], "outcome": row["outcome"],
+                "count": int(row["count"]), "reward_sum": float(row["reward_sum"]),
+            } for row in aggregates),
+            "events": tuple({
+                "message_id": row["message_id"], "sender_id": row["sender_id"],
+                "generation": row["generation"], "tick": row["tick"],
+                "message_type": row["message_type"], "payload": json.loads(row["payload_json"]),
+            } for row in events),
+        }

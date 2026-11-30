@@ -74,7 +74,7 @@ Criar uma base modular em que editor, motor, cérebro e persistência possam evo
 ### Objetivo
 Criar o mundo independente da inteligência que irá controlá-lo.
 
-- [~] Implementar janela e loop principal.
+- [ ] Janela de simulação: será da interface Android (Fase 24).
 - [~] Implementar mundo 2D e sistema de coordenadas X/Y.
 - [~] Implementar tempo de simulação e atualização por passos.
 - [~] Separar simulação lógica da renderização.
@@ -89,7 +89,7 @@ Criar o mundo independente da inteligência que irá controlá-lo.
 
 **Entrega:** mundo 2D funcional que pode ser executado visualmente ou em simulação acelerada.
 
-**Estado:** implementação-base escrita em `engine/` e `rendering/`: entidades, mundo, eventos, relógio de passo fixo, runner, modo headless, gravação de episódios, câmera, grade e adaptador de janela Tkinter. A integração completa e a validação permanecem pendentes para a etapa final.
+**Estado:** implementação-base escrita em `engine/`: entidades, mundo, eventos, relógio de passo fixo, runner, modo headless, gravação de episódios, câmera e grade lógica. A integração completa e a validação permanecem pendentes para a etapa final.
 
 ## Fase 3: sistema de componentes e indivíduo modular
 
@@ -146,19 +146,19 @@ Dar consistência física ao ambiente e às interações.
 ### Objetivo
 Permitir criar uma fase simples visualmente, sem escrever código.
 
-- [~] Criar tela principal do editor.
-- [~] Criar área de trabalho com grade.
-- [~] Implementar zoom e movimentação da câmera.
-- [~] Implementar seleção de células e objetos.
-- [~] Implementar posicionamento de elementos.
-- [~] Implementar mover, duplicar e excluir elementos.
-- [~] Implementar rotação de elementos em ângulos definidos.
-- [~] Implementar encaixe na grade e posicionamento livre quando aplicável.
-- [~] Implementar seleção múltipla.
-- [~] Implementar copiar e colar elementos.
-- [~] Implementar desfazer e refazer.
-- [~] Implementar painel de propriedades do elemento selecionado.
-- [~] Implementar camadas visuais e bloqueio/ocultação de camadas.
+- [ ] Criar tela principal do editor.
+- [ ] Criar área de edição com grade.
+- [ ] Implementar zoom e movimentação da câmera.
+- [ ] Implementar seleção de células e objetos.
+- [ ] Implementar posicionamento de elementos.
+- [ ] Implementar mover, duplicar e excluir elementos.
+- [ ] Implementar rotação de elementos em ângulos definidos.
+- [ ] Implementar encaixe na grade e posicionamento livre quando aplicável.
+- [ ] Implementar seleção múltipla.
+- [ ] Implementar copiar e colar elementos.
+- [ ] Implementar desfazer e refazer.
+- [ ] Implementar painel de propriedades do elemento selecionado.
+- [ ] Implementar camadas visuais e bloqueio/ocultação de camadas.
 - [~] Implementar salvar fase.
 - [~] Implementar abrir fase.
 - [~] Implementar validação de fase antes de executar.
@@ -167,7 +167,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 
 **Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
 
-**Estado:** modelo de fase, schema JSON versionado, repositório atômico, modelo de edição e interface Tkinter inicial escritos. Todas as ferramentas listadas possuem implementação de origem; integração com biblioteca completa, execução de fase no editor e validação final permanecem pendentes.
+**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. A interface de edição será o editor por toque do app Android (Fase 24). Validação final pendente.
 
 ## Fase 6: biblioteca de elementos e entidades do cenário
 
@@ -222,7 +222,7 @@ Permitir que cada entidade do cenário tenha função própria sem confundir sua
 
 **Entrega:** entidades do cenário configuráveis com objetivos e comportamentos próprios.
 
-**Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados. O editor já permite desenhar/editar rotas, editar propriedades e regras e exibe rotas e alcance/campo de visão de inimigos selecionados (Fase 18); itens reconciliados para `[~]`. Edição de áreas de guarda e validação final permanecem pendentes.
+**Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados no núcleo. A edição visual de rotas, propriedades e regras será feita no editor por toque (Fase 24). Validação final pendente.
 
 ## Fase 8: sistema de objetivos, eventos e lógica de fases
 
@@ -288,12 +288,12 @@ Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
 - [~] Normalizar valores de entrada.
 - [~] Distinguir informação observável de informação interna do motor.
 - [~] Permitir ativar/desativar sensores por configuração do indivíduo.
-- [~] Criar visualização dos sensores no modo de depuração.
+- [ ] Criar visualização dos sensores no modo de depuração (interface Android, Fase 24).
 - [~] Registrar exatamente quais observações foram entregues ao cérebro.
 
 **Entrega:** conjunto de sensores configurável e documentado para o círculo inicial.
 
-**Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. A visualização de depuração (`rendering/sensor_debug.py`) reexecuta os sensores da `SensorSuite` e desenha raios (cor por categoria, tracejado quando nada é atingido), alvos de chegada/proximidade (linha tracejada quando fora do alcance, isto é, não entregue ao cérebro), círculos de alcance, indicador de contato e leitura numérica por sensor com offset no vetor; `RaySensor.trace` é a única fonte da geometria dos raios, usada também por `read`. Tecla S nos visualizadores neural e populacional (neste, somente o indivíduo selecionado). Escrita, sem execução ou validação visual; validação final pendente.
+**Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. `RaySensor.trace` é a única fonte da geometria dos raios, usada também por `read`, e `nearest_target` expõe o alvo escolhido, para a futura visualização de depuração. Escrita, sem execução; validação final pendente.
 
 ## Fase 11: cérebro neural autoral
 
@@ -340,11 +340,11 @@ Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experi�
 - [~] Permitir repetir episódios com a mesma fase e semente.
 - [~] Comparar o indivíduo antes e depois do aprendizado.
 - [~] Salvar e carregar o estado do indivíduo.
-- [~] Criar visualização de uma execução individual.
+- [ ] Criar visualização de uma execução individual (interface Android, Fase 24).
 
 **Entrega:** um círculo com cérebro próprio aprende e seus resultados podem ser analisados.
 
-**Estado:** ciclo neural, episódios, observações/ações, score tracker, métricas, trace de experiência e captura/restauração do estado individual implementados em código. Eventos de descoberta e erro precisam de produtores/validação do sistema de conhecimento; comparação pré/pós está disponível como estrutura, mas falta integrá-la ao fluxo de laboratório. Visualização individual implementada com janela Tkinter, execução em tempo real, pausa, passo único, reinício e overlay de métricas; validação final permanece pendente. Nenhum teste ou build executado.
+**Estado:** ciclo neural, episódios, observações/ações, score tracker, métricas, trace de experiência e captura/restauração do estado individual implementados em código. Eventos de descoberta e erro precisam de produtores/validação do sistema de conhecimento; comparação pré/pós está disponível como estrutura, mas falta integrá-la ao fluxo de laboratório. A visualização individual será feita na interface Android (Fase 24); validação final permanece pendente. Nenhum teste ou build executado.
 
 ## Fase 13: população e execução paralela
 
@@ -355,7 +355,7 @@ Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáve
 - [~] Começar com população de referência de 10 indivíduos.
 - [~] Criar cérebro independente para cada indivíduo.
 - [~] Definir sementes e condições comparáveis entre indivíduos.
-- [~] Executar indivíduos simultaneamente na visualização.
+- [ ] Executar indivíduos simultaneamente na visualização (interface Android, Fase 24).
 - [~] Permitir executar simulações em lote sem renderização.
 - [~] Implementar isolamento de estado entre indivíduos.
 - [~] Registrar identidade, linhagem e histórico individual.
@@ -365,7 +365,7 @@ Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáve
 
 **Entrega:** população observável, configurável e executável em lote.
 
-**Estado:** fábrica de população com dez indivíduos por padrão, cérebros independentes e seeds determinísticas; mundos/episódios isolados; runner lockstep, lote headless e opção de threads; identidade, geração, pais e histórico; visualizador em grade com seleção individual e contadores. A eliminação já possui estado de domínio, mas o mecanismo de seleção pertence à Fase 14. Persistência/checkpoints de população e validação final permanecem pendentes.
+**Estado:** fábrica de população com dez indivíduos por padrão, cérebros independentes e seeds determinísticas; mundos/episódios isolados; runner lockstep, lote headless e opção de threads; identidade, geração, pais e histórico. A eliminação já possui estado de domínio, mas o mecanismo de seleção pertence à Fase 14. Persistência/checkpoints de população e validação final permanecem pendentes.
 
 ## Fase 14: avaliação, seleção e evolução
 
@@ -473,27 +473,27 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 ### Objetivo
 Transformar o editor em uma ferramenta completa para construir, testar e organizar cenários.
 
-- [~] Criar hierarquia/lista de entidades da fase.
-- [~] Criar painel de camadas.
-- [~] Criar painel de propriedades contextual.
-- [~] Criar ferramenta de seleção, alinhamento e distribuição.
-- [~] Criar grupos e prefabs/modelos reutilizáveis.
-- [~] Criar duplicação e rotação de grupos.
-- [~] Criar ferramentas de desenho de caminhos e paredes.
-- [~] Criar edição de rotas de patrulha visualmente.
-- [~] Criar edição de sensores e áreas de percepção de entidades.
-- [~] Criar edição visual de gatilhos e conexões entre eventos.
-- [~] Criar ferramenta de teste da fase dentro do editor.
-- [~] Permitir pausar, reiniciar e inspecionar entidades durante o teste.
+- [ ] Criar hierarquia/lista de entidades da fase.
+- [ ] Criar painel de camadas.
+- [ ] Criar painel de propriedades contextual.
+- [ ] Criar ferramenta de seleção, alinhamento e distribuição.
+- [ ] Criar grupos e prefabs/modelos reutilizáveis.
+- [ ] Criar duplicação e rotação de grupos.
+- [ ] Criar ferramentas de desenho de caminhos e paredes.
+- [ ] Criar edição de rotas de patrulha visualmente.
+- [ ] Criar edição de sensores e áreas de percepção de entidades.
+- [ ] Criar edição visual de gatilhos e conexões entre eventos.
+- [ ] Criar ferramenta de teste da fase dentro do editor.
+- [ ] Permitir pausar, reiniciar e inspecionar entidades durante o teste.
 - [~] Exibir erros de configuração e referências quebradas.
 - [~] Criar templates de fases.
 - [~] Criar miniaturas e metadados das fases.
 - [~] Criar organização por projetos, pastas e categorias.
 - [~] Criar importação/exportação de fases.
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
-- [~] Criar documentação e ajuda contextual do editor.
+- [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** adicionados hierarquia de entidades, alinhamento/distribuição, desenho de paredes/caminhos e rotas de patrulha, overlays de sensores e conexões de regras, editor de sensores/regras, teste manual em janela filha, biblioteca com miniaturas e metadados, organização por pasta/categoria/tags, importação/exportação, prefabs, templates e registry de migrações. O grafo de objetivos e propriedades JSON permanecem como editores estruturados, não como canvas de nós. A compatibilidade real com schemas antigos depende de migrações concretas quando versões anteriores forem definidas. Nenhum fluxo foi executado ou validado; os itens permanecem parciais até a etapa final.
+**Estado:** permanecem no núcleo templates, prefabs, metadados, organização por pastas/categorias, importação/exportação versionada e registry de migrações. As ferramentas visuais de edição serão refeitas por toque no app Android (Fase 24). Nenhum fluxo foi executado ou validado.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
@@ -510,17 +510,17 @@ Tornar o aprendizado compreensível, comparável, reproduzível e auditável.
 - [~] Mostrar erros, colisões e mortes.
 - [~] Mostrar descobertas novas e reutilizadas.
 - [~] Mostrar trajetórias percorridas.
-- [~] Mostrar sensores e observações.
-- [~] Mostrar entradas, saídas e ativações neurais.
-- [~] Mostrar pesos e mudanças entre gerações.
-- [~] Mostrar memória coletiva e origem das descobertas.
-- [~] Permitir comparar experimentos com configurações diferentes.
-- [~] Criar gráficos históricos de evolução.
-- [~] Permitir exportar relatórios e dados brutos.
-- [~] Permitir reproduzir episódios por seed e revisão exata da fase.
-- [~] Registrar parâmetros, versão do código e versão do conhecimento.
+- [ ] Mostrar sensores e observações.
+- [ ] Mostrar entradas, saídas e ativações neurais.
+- [ ] Mostrar pesos e mudanças entre gerações.
+- [ ] Mostrar memória coletiva e origem das descobertas.
+- [ ] Permitir comparar experimentos com configurações diferentes.
+- [ ] Criar gráficos históricos de evolução.
+- [ ] Permitir exportar relatórios e dados brutos.
+- [ ] Permitir reproduzir episódios por seed e revisão exata da fase.
+- [ ] Registrar parâmetros, versão do código e versão do conhecimento.
 
-**Estado:** criado o pacote `lab` com repositório de experimentos, metadata reprodutível, gravação por geração, métricas individuais, trajetórias, registros brutos, traces neurais por tick, snapshots de pesos, deltas entre descendentes/progenitores, snapshots da memória coletiva, comparação, séries históricas, exportação JSON/CSV e replay por ações/seed/fingerprint da fase. Há painel Tk com gráfico histórico, inspeção individual, descobertas, comparação e replay. Os módulos estão escritos e integrados ao coordenador, mas não foram executados; todos os itens seguem parciais até a validação final.
+**Estado:** criado o pacote `lab` com repositório de experimentos, metadata reprodutível, gravação por geração, métricas individuais, trajetórias, registros brutos, traces neurais por tick, snapshots de pesos, deltas entre descendentes/progenitores, snapshots da memória coletiva, comparação, séries históricas, exportação JSON/CSV e replay por ações/seed/fingerprint da fase. O painel do laboratório será feito na interface Android (Fase 24). Os módulos estão escritos e integrados ao coordenador, mas não foram executados; todos os itens seguem parciais até a validação final.
 
 **Entrega:** laboratório que explica o comportamento e a evolução da rede neural.
 
@@ -552,7 +552,7 @@ Preparar o laboratório para experimentos longos e projetos de fases maiores.
 - [~] Expor contadores da broad phase física (pares possíveis versus candidatos) e harness de benchmark para física/renderização; executar e comparar resultados somente na validação final.
 - [~] Otimizar colisões com sweep-and-prune por AABB antes da narrow phase.
 - [~] Adicionar orçamento configurável de passos de população, tempo de parede e workers; benchmark de execução em lote permanece pendente.
-- [~] Implementar limites operacionais de tempo, passos, paralelismo, tamanho da população, entidades por mundo e teto de memória residente amostrado por tick. Limite rígido imposto pelo sistema operacional: `hard_memory_limit_bytes` (RLIMIT_AS no Linux, Job Object no Windows; macOS recusado), escrito e não validado.
+- [~] Implementar limites operacionais de tempo, passos, paralelismo, tamanho da população, entidades por mundo e teto de memória residente amostrado por tick. Limite rígido imposto pelo sistema operacional: `hard_memory_limit_bytes` (RLIMIT_AS no Android; ambientes sem o mecanismo são recusados), escrito e não validado.
 - [~] Salvamento automático de checkpoints nas fronteiras de cada geração via EvolutionCoordinator + FileGenerationCheckpointRepository.
 - [~] Recuperar simulação após encerramento inesperado a partir do checkpoint íntegro anterior via RunRecoveryJournal.
 - [~] Implementar scanner somente leitura para integridade sintática de JSON de fases, gerações, conhecimento e experimentos e verificador de artefatos binários por manifesto SHA-256.
@@ -595,21 +595,21 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 ### Objetivo
 Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 
-- [x] Definir identidade visual e nome das ferramentas. Nome NeuralLinkGame, nomes das ferramentas, direção visual/paleta, símbolo vetorial SVG `src/neural_link_game/assets/brand.svg` e ícone PNG 32×32 embutido para as janelas Tk estão definidos em `docs/BRAND.md`; tokens compartilhados foram aplicados ao editor, laboratório, galeria, janelas de simulação, visualizador populacional e widgets ttk secundários.
-- [x] Criar fluxo de instalação e inicialização. `pyproject.toml` declara entry points, incluindo `nlg`; instalação via pip, CLI e `ProjectInitializer` não destrutivo estão documentados. Wheels, sdist e instaladores por sistema operacional pertencem à preparação de release.
+- [x] Definir identidade visual e nome das ferramentas. Nome NeuralLinkGame, nomes das ferramentas, direção visual/paleta e símbolo vetorial SVG `src/neural_link_game/assets/brand.svg` estão definidos em `docs/BRAND.md`; a aplicação no tema Compose está pendente.
+- [x] Criar fluxo de inicialização. `pyproject.toml` declara entry points, incluindo `nlg` (uso no Termux/validação do núcleo); CLI e `ProjectInitializer` não destrutivo estão documentados. O APK/AAB pertence à preparação de release.
 - [x] Criar pacote de exemplo com fases demonstrativas. `python -m neural_link_game.examples` ou `neural-link-game examples` instala quatro mapas de referência sem sobrescrever arquivos existentes.
 - [x] Criar documentação de usuário em `docs/USER_GUIDE.md`.
 - [x] Criar documentação técnica para extensões em `docs/EXTENDING.md`.
 - [x] Criar exemplos de entidades e componentes. Quatro mapas demonstrativos exercitam paredes, obstáculos, zonas de dano, itens/chaves, portas condicionais, inimigos, caixas transportáveis, regras e grafos de objetivos.
-- [x] Criar galeria local de fases. Biblioteca visual do editor apresenta miniaturas, metadados, organização e importação/exportação; `PhaseGallery` e o comando `gallery` adicionam listagem/validação somente leitura.
+- [x] Criar galeria local de fases. `PhaseGallery` e o comando `gallery` adicionam listagem/validação somente leitura; a galeria visual será feita na interface Android.
 - [~] Criar exportação de fase e experimento em pacote portátil. `PortableBundleManager` cria/importa/verifica ZIP versionado com manifesto, SHA-256, validação semântica de fases, validação dos manifestos de experimentos, caminhos seguros, limites de tamanho e recusa de sobrescrita. Inclui `generations/`, `knowledge/` e `checkpoints/` quando presentes; bancos SQLite são copiados por snapshot consistente e WALs auxiliares não são transportados separadamente. Bases configuradas fora dessas áreas podem ser transportadas por seleção explícita de arquivos via `--external-file NOME=CAMINHO`, mapeados para `knowledge/external/`; diretórios externos não são varridos automaticamente.
 - [x] Definir política de compatibilidade entre versões em `docs/DISTRIBUTION.md`: versão do bundle independente dos schemas internos, recusa de versões desconhecidas e migrações explícitas.
 - [x] Definir licença do próprio projeto após análise: MIT, registrada em `LICENSE`. A licença não altera as licenças das dependências.
-- [~] Verificar licenças de todas as dependências. Runtime usa biblioteca padrão; setuptools (build) é MIT e Tkinter/Tcl-Tk depende da distribuição Python/sistema. `scripts/create_sbom.py` gera SPDX 2.3 das declarações diretas e componentes externos conhecidos e possui modo `--include-installed` para inventariar versões, PURLs e licenças disponíveis das distribuições Python em um venv isolado de release. O inventário de bibliotecas nativas por plataforma agora tem script (`scripts/inventory_native_libraries.py`), integração opcional ao SBOM (`--native-inventory`, licença NOASSERTION) e guia (`docs/NATIVE_LIBRARIES.md`); falta executá-lo em cada plataforma, listar bibliotecas em macOS e confirmar licenças/avisos.
-- [~] Preparar versão experimental distribuível. Pacote Python, entry points, CLI de validação e verificação de bundle estão definidos; `scripts/create_sbom.py` gera SBOM SPDX e `scripts/create_release_manifest.py` gera manifesto/checksums após o build. Artefatos wheel/sdist e publicação permanecem pendentes da validação final.
+- [~] Verificar licenças de todas as dependências. Runtime usa biblioteca padrão; setuptools (build) é MIT; o Python embarcado vem do Chaquopy. `scripts/create_sbom.py` gera SPDX 2.3 das declarações diretas e componentes externos conhecidos e possui modo `--include-installed` para inventariar versões, PURLs e licenças disponíveis das distribuições Python no ambiente de build. O inventário de bibliotecas nativas por ABI Android agora tem script (`scripts/inventory_native_libraries.py`), integração opcional ao SBOM (`--native-inventory`, licença NOASSERTION) e guia (`docs/NATIVE_LIBRARIES.md`); falta executá-lo em cada ABI e confirmar licenças/avisos.
+- [~] Preparar versão experimental distribuível. Núcleo Python, entry points, CLI de validação e verificação de bundle estão definidos; `scripts/create_sbom.py` gera SBOM SPDX e `scripts/create_release_manifest.py` gera manifesto/checksums após o build. APK/AAB assinado e publicação permanecem pendentes da validação final.
 - [x] Criar processo de atualização e migração. `update-check` planeja migrações sem alterar dados; `migrate` cria cópias de documentos selecionados em `.neural_link_game/migrations/`; backup completo inclui snapshot SQLite e `restore-backup` restaura em nova pasta sem sobrescrever. Atualização automática da aplicação não faz parte do fluxo experimental; migrações de dados são copy-on-write e reversíveis pela restauração do backup em uma nova pasta.
 
-**Estado:** a Fase 23 avançou com CLI unificado (`nlg`/`neural-link-game` para init, editor, laboratório, exemplos, galeria, validação de fase e operações de bundle), entry points instaláveis, inicializador não destrutivo de projeto, instalador idempotente de quatro fases demonstrativas, galeria somente leitura, documentação de usuário/extensões/distribuição, direção visual inicial e licença MIT. O pacote portátil NLGBundle preserva arquivos de fases, experimentos, gerações, conhecimento e checkpoints, registra tamanho e SHA-256, cria snapshots consistentes de SQLite, permite verificação sem extração, valida fases e manifestos, rejeita traversal, symlinks, entradas duplicadas, arquivos excessivos e colisões; importação não sobrescreve dados. Inventário de bibliotecas nativas: ferramenta escrita, execução por plataforma pendente. Validação final, artefatos de release e publicação permanecem pendentes. Arquivos externos individuais podem ser incluídos por seleção explícita para `knowledge/external/`, sem varredura automática de diretórios. O SBOM pode capturar as distribuições Python instaladas no ambiente virtual isolado de build, e o manifesto de release agora exige wheel, sdist e SBOM. O fluxo de migração/backup/recuperação não destrutiva foi implementado como ferramenta explícita; atualização automática da aplicação permanece fora do escopo experimental. Testes foram escritos, mas não executados conforme a regra de validação final.
+**Estado:** a Fase 23 avançou com CLI unificado (`nlg`/`neural-link-game` para init, exemplos, galeria, validação de fase e operações de bundle), entry points instaláveis, inicializador não destrutivo de projeto, instalador idempotente de quatro fases demonstrativas, galeria somente leitura, documentação de usuário/extensões/distribuição, direção visual inicial e licença MIT. O pacote portátil NLGBundle preserva arquivos de fases, experimentos, gerações, conhecimento e checkpoints, registra tamanho e SHA-256, cria snapshots consistentes de SQLite, permite verificação sem extração, valida fases e manifestos, rejeita traversal, symlinks, entradas duplicadas, arquivos excessivos e colisões; importação não sobrescreve dados. Inventário de bibliotecas nativas: ferramenta escrita, execução por ABI pendente. Validação final, artefatos de release e publicação permanecem pendentes. Arquivos externos individuais podem ser incluídos por seleção explícita para `knowledge/external/`, sem varredura automática de diretórios. O SBOM pode capturar as distribuições Python instaladas no ambiente virtual isolado de build, e o manifesto de release agora exige pacote Android (APK/AAB) e SBOM. O fluxo de migração/backup/recuperação não destrutiva foi implementado como ferramenta explícita; atualização automática da aplicação permanece fora do escopo experimental. Testes foram escritos, mas não executados conforme a regra de validação final.
 
 **Entrega:** versão utilizável por outras pessoas, com documentação e exemplos.
 
@@ -622,11 +622,11 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 
 - [x] Registrar a decisão arquitetural (ADR-012) e o guia `docs/ANDROID.md`.
 - [~] Reconhecer `sys.platform == "android"` nos medidores de memória e na aplicação de `RLIMIT_AS` (escrito, não executado em Android).
-- [x] Garantir que nenhum módulo do núcleo importe Tkinter nem pacotes de interface; verificação estática em `scripts/check_core_boundaries.py` (AST), sem exceções declaradas. `phase_codec` foi movido para `persistence` (com reexport em `editor`), `WorldApplication` para `rendering/application.py`, o benchmark do renderer para `rendering/benchmarks.py` (`lab/benchmarks.py` ficou só com a física) e `lab` não reexporta mais o painel Tk. Escrito e conferido estaticamente; o teste automatizado correspondente fica para a validação final.
+- [x] Garantir que não existam pacotes de interface no núcleo; verificação estática em `scripts/check_core_boundaries.py` (AST), sem exceções declaradas. `phase_codec` vive em `persistence`. Os pacotes `rendering` e `editor` foram removidos (CP-026).
 - [~] Definir a fachada de serviço do núcleo (`service.CoreService`, API v1): experimentos (criar/retomar, uma geração por chamada, status, histórico, finalização), fases (galeria, leitura, validação, salvamento sem sobrescrita implícita) e bundles (exportar/verificar/importar em `exports/` e `inbox/`), com respostas JSON e erros estruturados. Pendem a ponte do editor por toque, pausa cooperativa dentro de uma geração e execução em Android.
-- [~] Criar o projeto Android (módulo Gradle) integrando o núcleo Python: `android/` com catálogo de versões, módulo `app`, Chaquopy 17.0.0 (MIT nos POMs; Python 3.13; ABIs arm64-v8a e x86_64), tarefa que exclui a interface desktop, `CoreBridge` e `service/android_entry.py`. Escrito sem compilar (sem Android SDK/Gradle aqui); versões do catálogo não confirmadas por build; faltam `gradle-wrapper.jar`/`gradlew`, confirmar a disponibilidade da Chaquopy 17.2 e o primeiro build.
-- [ ] Criar a interface Compose: biblioteca de fases, visualizador de episódio e de população, painel do laboratório.
-- [ ] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase.
+- [~] Criar o projeto Android (módulo Gradle) integrando o núcleo Python: `android/` com catálogo de versões, módulo `app`, Chaquopy 17.0.0 (MIT nos POMs; Python 3.13; ABIs arm64-v8a e x86_64), tarefa `syncNlgPython`, `CoreBridge` e `service/android_entry.py`. Escrito sem compilar (sem Android SDK/Gradle aqui); versões do catálogo não confirmadas por build; faltam `gradle-wrapper.jar`/`gradlew`, confirmar a disponibilidade da Chaquopy 17.2 e o primeiro build.
+- [~] Criar a interface Compose: biblioteca de fases, painel de população/experimentos e painel do laboratório escritos (CP-033, sem build); falta o visualizador de episódio, que exige método novo na fachada de serviço. Refinamento visual e de acessibilidade escrito no CP-034 (tema claro/escuro, gráficos, seleção no mapa), também sem build.
+- [~] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase. CP-035: editor de grade (tamanho, A, B, paredes/obstáculos/perigos, zoom, desfazer) via `phases.create_from_grid`; faltam edição de fases existentes, mais elementos, rotação e seleção múltipla.
 - [ ] Definir armazenamento no Android: diretório privado do app, importação/exportação de NLGBundle e backups pelo seletor de arquivos do sistema.
 - [ ] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema.
 - [ ] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget`.
@@ -637,7 +637,7 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [ ] Verificar licenças de Kotlin, Jetpack/AndroidX, Chaquopy (ou alternativa) e demais componentes.
 - [ ] Validar em aparelho físico (com autorização), incluindo rotação, tamanhos de tela, acessibilidade e consumo de energia.
 
-**Estado:** foram escritos o projeto Gradle (sem build), a decisão, o guia, o reconhecimento de plataforma, a verificação de fronteira sem exceções e a fachada de serviço v1 com experimentos, fases e bundles (sem execução). O restante depende de ambiente Android, medições reais e validação final. Tkinter permanece como interface de desktop.
+**Estado:** foram escritos o projeto Gradle (sem build), a decisão, o guia, o reconhecimento de plataforma, a verificação de fronteira sem exceções e a fachada de serviço v1 com experimentos, fases e bundles (sem execução). O restante depende de ambiente Android, medições reais e validação final.
 
 **Entrega:** aplicativo Android capaz de criar/importar fases, executar e acompanhar evolução e retomar experimentos longos, com o núcleo reaproveitado.
 
@@ -692,4 +692,4 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 12. Laboratório, robustez, novos corpos e distribuição.
 13. Android: núcleo Python, interface Kotlin, medições em aparelho e portabilidade de hotspots.
 
-**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 19, com diferentes níveis de integração e validação final pendente. Fase 20 permanece parcial: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência automática de pesos/políticas e validação permanecem pendentes. Fase 21 permanece parcial: scanner, backup verificado, recuperação, limites de execução, teto operacional de memória residente amostrado por tick, verificação de artefatos binários e sweep-and-prune foram escritos; quota rígida de RAM imposta pelo sistema operacional, benchmarks reais e migrações adicionais permanecem pendentes. Fase 22 possui infraestrutura integrada de cooperação, topologias, observação mascarada, replay e pesquisa; especialização causal, validação empírica da retenção e transferência efetiva dependem de experimentos. A análise pareada por seed inclui bootstrap de 95% e teste de permutação, sem alegação causal; nenhum experimento foi executado. Fase 23 possui CLI, exemplos, galeria, pacotes portáteis, seleção explícita de arquivos externos, backup/migração, identidade visual SVG, ícone PNG 32×32 embutido, licença, documentação e geradores SPDX/release. Permanecem pendentes a execução do inventário de bibliotecas nativas por plataforma, validação final e preparação dos artefatos wheel/sdist/SBOM/manifesto. A Fase 24 (Android) foi planejada e só possui decisão, guia e reconhecimento de plataforma escritos. Primeira execução da suíte no Termux (Python 3.14.10, 2026-11-28): 160 passaram e 2 foram puladas, depois das correções CP-009 a CP-012 (ver CHANGELOG). Benchmark de física com 200 agentes parados: 27,7 ms por passo antes e 7,4 ms depois da otimização da fase estreita; escopo e limites em `docs/HARDWARE_REQUIREMENTS.md`. Nenhuma fase de implementação está declarada validada; build Gradle, benchmarks completos e experimentos continuam pendentes.
+**Estado atual em 2026-11-28:** Fase 0 documental concluída. Há implementação escrita nas Fases 1 a 19, com diferentes níveis de integração e validação final pendente. Fase 20 permanece parcial: corpo retangular experimental, ação diferencial, sensores próprios, compatibilidade neural, persistência e colisões mistas foram escritos; transferência automática de pesos/políticas e validação permanecem pendentes. Fase 21 permanece parcial: scanner, backup verificado, recuperação, limites de execução, teto operacional de memória residente amostrado por tick, verificação de artefatos binários e sweep-and-prune foram escritos; quota rígida de RAM imposta pelo sistema operacional, benchmarks reais e migrações adicionais permanecem pendentes. Fase 22 possui infraestrutura integrada de cooperação, topologias, observação mascarada, replay e pesquisa; especialização causal, validação empírica da retenção e transferência efetiva dependem de experimentos. A análise pareada por seed inclui bootstrap de 95% e teste de permutação, sem alegação causal; nenhum experimento foi executado. Fase 23 possui CLI, exemplos, galeria, pacotes portáteis, seleção explícita de arquivos externos, backup/migração, identidade visual SVG licença, documentação e geradores SPDX/release. Permanecem pendentes a execução do inventário de bibliotecas nativas por ABI, validação final e preparação dos APK/AAB, SBOM e manifesto. A Fase 24 (Android) foi planejada e só possui decisão, guia e reconhecimento de plataforma escritos. Primeira execução da suíte no Termux (Python 3.14.10, 2026-11-28): 160 passaram e 2 foram puladas, depois das correções CP-009 a CP-012 (ver CHANGELOG). Benchmark de física com 200 agentes parados: 27,7 ms por passo antes e 7,4 ms depois da otimização da fase estreita; escopo e limites em `docs/HARDWARE_REQUIREMENTS.md`. Nenhuma fase de implementação está declarada validada; build Gradle, benchmarks completos e experimentos continuam pendentes.

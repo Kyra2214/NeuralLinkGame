@@ -29,7 +29,7 @@ Os valores acima são uma medição histórica fornecida pelo usuário, não uma
 ## Plano de investigação
 
 1. Reproduzir o benchmark nas quatro fases de referência: `simple`, `alternative`, `exploration` e `compound`.
-2. Registrar versão do Python, plataforma, carga, mediana, vazão e decomposição por sensor.
+2. Registrar versão do Python, aparelho/ABI, carga, mediana, vazão e decomposição por sensor.
 3. Inspecionar o custo de `RaySensor.trace` e `RaySensor._cast`, incluindo a varredura de entidades e as transformações de retângulos.
 4. Criar testes de equivalência geométrica antes de qualquer refatoração.
 5. Otimizar preparação/reutilização de dados geométricos por observação, mantendo exatamente os mesmos alvos, categorias e distâncias.

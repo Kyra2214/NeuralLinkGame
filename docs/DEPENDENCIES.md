@@ -7,7 +7,6 @@ Nenhuma dependência externa de runtime Python foi adicionada. O código utiliza
 | Componente | Uso | Origem/licença |
 |---|---|---|
 | Python 3.11+ e biblioteca padrão | Runtime, JSON, ZIP, SQLite, concorrência, arquivos e utilitários | Python Software Foundation License 2.0; verificar avisos da distribuição utilizada |
-| Tkinter | Editor visual e painéis | Wrapper incluído em distribuições Python; requer Tcl/Tk, cuja licença e avisos acompanham a distribuição do sistema |
 | SQLite | Persistência local | Biblioteca SQLite em domínio público; a distribuição Python pode incluir avisos de terceiros adicionais |
 
 ## Build e empacotamento
@@ -20,7 +19,7 @@ O projeto não copia nem incorpora código-fonte do setuptools. A ferramenta é 
 
 ## Interfaces gráficas e ciência de dados
 
-Pygame, NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A escolha será feita antes da implementação dos respectivos subsistemas, após avaliar manutenção, compatibilidade, licença e obrigações de distribuição.
+NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A escolha será feita antes da implementação dos respectivos subsistemas, após avaliar manutenção, compatibilidade, licença e obrigações de distribuição.
 
 ## Política
 
@@ -31,20 +30,20 @@ Pygame, NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A e
 - O código original do NeuralLinkGame é distribuído sob MIT, conforme `LICENSE`; avisos das dependências permanecem separados.
 
 
-## Interface gráfica
+## Interface
 
-Tkinter é utilizado como módulo opcional da biblioteca padrão para o editor e painéis gráficos. Não é uma dependência pip/runtime declarada; algumas distribuições Linux exigem instalar o pacote Tcl/Tk do sistema. A interface é carregada sob demanda.
+A interface é Kotlin/Compose (módulo `android/`), fora do pacote Python. O núcleo Python não contém código de interface (`scripts/check_core_boundaries.py`). Dependências Gradle/AndroidX e o runtime Chaquopy devem ser inventariados na release.
 
 
 ## Inventário para a distribuição atual
 
 - Runtime Python: sem dependências pip externas declaradas.
-- Interface: Tkinter/Tcl-Tk opcional, conforme disponibilidade do sistema.
+- Interface: Kotlin/Compose (Android), fora do pacote Python.
 - Build: setuptools, licença MIT.
-- NumPy, Pygame, Matplotlib e frameworks neurais: não declarados nem necessários ao runtime atual.
-- Dependências de sistema, intérprete Python e Tcl/Tk são fornecidas pelo ambiente de instalação, não copiadas para o pacote NeuralLinkGame.
+- NumPy, Matplotlib e frameworks neurais: não declarados nem necessários ao runtime atual.
+- O intérprete Python é embarcado no app pelo Chaquopy; não é copiado para o pacote NeuralLinkGame.
 
-Antes de gerar instaladores por plataforma, registrar versões exatas do Python, Tcl/Tk e setuptools usados na construção, preservar seus avisos de licença e gerar uma lista de componentes de software (SBOM). O inventário desta etapa cobre o que o repositório declara diretamente; não substitui a verificação dos pacotes da distribuição operacional. A ferramenta opcional `build`, usada apenas para gerar wheel/sdist no release final, e suas dependências transitivas devem ser registradas no SBOM do ambiente de release.
+Antes de gerar o APK/AAB, registrar versões exatas do Python embarcado, do Chaquopy e do setuptools usados na construção, preservar seus avisos de licença e gerar uma lista de componentes de software (SBOM). O inventário desta etapa cobre o que o repositório declara diretamente; não substitui a verificação dos pacotes da distribuição operacional. As ferramentas de build e suas dependências transitivas devem ser registradas no SBOM do ambiente de release.
 
 
 ## SBOM declarado
@@ -53,12 +52,12 @@ O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências
 
 ```bash
 python scripts/create_sbom.py
-# somente dentro do venv isolado de release:
+# somente em ambiente Python isolado de release:
 python scripts/create_sbom.py --include-installed
 ```
 
-A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto (MIT), Python (PSF-2.0), Tcl/Tk opcional (TCL), SQLite (blessing) e o backend setuptools (MIT). O modo `--include-installed` deve ser usado somente dentro de um ambiente virtual limpo e dedicado à release, construindo com `python -m build --no-isolation` nesse mesmo ambiente. Ele inventaria todas as distribuições Python presentes nesse ambiente, sem afirmar que cada uma é dependência direta do aplicativo. O gerador continua sem descobrir componentes do sistema operacional, Tcl/Tk ou bibliotecas nativas instaladas fora do Python; esses itens precisam ser registrados por plataforma.
+A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto (MIT), Python (PSF-2.0), SQLite (blessing) e o backend setuptools (MIT). O modo `--include-installed` deve ser usado somente dentro de um ambiente virtual limpo e dedicado à release. Ele inventaria todas as distribuições Python presentes nesse ambiente, sem afirmar que cada uma é dependência direta do aplicativo. O gerador continua sem descobrir componentes do sistema ou bibliotecas nativas instaladas fora do Python; esses itens precisam ser registrados por ABI Android.
 
 ## Bibliotecas nativas
 
-O inventário por plataforma é gerado por `scripts/inventory_native_libraries.py` e pode ser incorporado ao SBOM com `--native-inventory`. Detalhes, componentes esperados e pendências em `docs/NATIVE_LIBRARIES.md`.
+O inventário por ABI é gerado por `scripts/inventory_native_libraries.py` e pode ser incorporado ao SBOM com `--native-inventory`. Detalhes, componentes esperados e pendências em `docs/NATIVE_LIBRARIES.md`.

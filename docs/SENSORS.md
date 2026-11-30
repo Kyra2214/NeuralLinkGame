@@ -34,12 +34,4 @@ Novos sensores implementam o protocolo `Sensor`, definem um descriptor de dimens
 
 ## Depuração visual
 
-`rendering/sensor_debug.py` constrói um `SensorDebugFrame` por indivíduo a partir dos próprios sensores da `SensorSuite` (somente leitura) e `SensorDebugPainter` o projeta no Canvas:
-
-- raios: segmento até o primeiro colisor/zona, cor pela categoria (sólido, inimigo, chegada, chave, perigo, outro); tracejado quando nada foi atingido dentro do alcance;
-- `goal_vector` e `proximity_*`: seta até o alvo escolhido pelo sensor; tracejada e cinza quando o alvo está fora do alcance, ou seja, o cérebro não recebeu essa informação;
-- círculos pontilhados com o alcance dos sensores de chegada e proximidade;
-- anel vermelho quando o sensor de contato está ativo;
-- leitura numérica por sensor com o intervalo `[início:fim]` no vetor de observação (visualizador neural).
-
-Tecla **S** nos visualizadores `NeuralEpisodeViewer` e `PopulationViewer` (neste, apenas o indivíduo selecionado). Programaticamente: `TkWorldRenderer.show_sensors`.
+A geometria dos raios vem de `RaySensor.trace` (fonte única de `RaySensor.read`), e `GoalVectorSensor`/`ProximitySensor` expõem `nearest_target`. A visualização de depuração será implementada na interface Android (Fase 24) sobre essa geometria, para que raios, alvos e alcances nunca divirjam do que foi entregue ao cérebro.

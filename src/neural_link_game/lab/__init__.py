@@ -1,7 +1,4 @@
-"""Laboratório de experimentos, observabilidade e reprodução (núcleo, sem interface).
-
-O painel Tk fica em ``neural_link_game.lab.tk_dashboard`` e deve ser importado explicitamente.
-"""
+"""Laboratório de experimentos, observabilidade e reprodução (núcleo, sem interface)."""
 
 from neural_link_game.lab.dashboard import ExperimentDashboard
 from neural_link_game.lab.metadata import ExperimentMetadataBuilder

@@ -14,13 +14,13 @@ A proposta combina três ideias centrais:
 
 O projeto começa com um ambiente mínimo: uma bola precisa encontrar a linha de chegada em um percurso desconhecido. Depois, os desafios evoluem para mapas variáveis, armadilhas, obstáculos, inimigos, teletransportes, enigmas, objetos manipuláveis e objetivos de longo prazo.
 
-O projeto já possui um **editor visual de fases**, no qual é possível montar cenários em uma grade, posicionar e girar elementos e configurar entidades, regras e objetivos sem alterar o código do cérebro neural.
+O app é **Android**: o núcleo (Python) roda embarcado e a interface (Kotlin/Compose) fala com ele por uma fachada de serviço em JSON. As fases são documentos JSON versionados, que o editor por toque (em desenvolvimento, Fase 24) monta sobre uma grade, sem alterar o código do cérebro neural.
 
 ## Princípios
 
 1. **Implementação autoral:** o núcleo neural, o aprendizado, a evolução, a memória e a lógica dos experimentos serão desenvolvidos neste projeto.
 2. **Sem copiar implementações:** projetos e artigos externos podem ser estudados como referências conceituais, mas não serão usados para copiar ou adaptar código.
-3. **Bibliotecas auxiliares não são o cérebro:** ferramentas gerais podem apoiar matemática, renderização e visualização, mas não substituirão os mecanismos centrais que queremos construir.
+3. **Bibliotecas auxiliares não são o cérebro:** ferramentas gerais podem apoiar matemática e visualização, mas não substituirão os mecanismos centrais que queremos construir.
 4. **Conhecimento não morre com o indivíduo:** uma descoberta válida permanece registrada mesmo que seu autor tenha desempenho ruim ou seja eliminado.
 5. **Progressão gradual:** cada etapa acrescenta capacidades e mantém verificações das habilidades anteriores.
 6. **Experimentos reproduzíveis:** sementes aleatórias, parâmetros, gerações, resultados e versões de conhecimento deverão ser registrados.
@@ -31,24 +31,24 @@ O projeto já possui um **editor visual de fases**, no qual é possível montar 
 ## Estado atual
 
 - [x] Especificação funcional e técnica inicial.
-- [~] Fundamentos Python, motor 2D, componentes, física e editor visual.
+- [~] Fundamentos Python, motor 2D, componentes, física e formato de fases.
 - [~] Ambiente de referência, sensores, cérebro neural e execução individual.
 - [~] População, avaliação, seleção, mutação, genealogia e checkpoints.
 - [~] Memória episódica individual e memória coletiva contextual.
 - [~] Curriculum, generalização e desafios avançados (Fases 16 e 17).
-- [~] Editor avançado e laboratório de experimentos (Fases 18 e 19).
+- [~] Biblioteca de fases e laboratório de experimentos (Fases 18 e 19).
 - [~] Novos corpos, sensores e capacidades (Fase 20).
 - [~] Robustez, desempenho e segurança dos dados (Fase 21).
 - [~] Cooperação, topologias e pesquisa experimental (Fase 22).
 - [~] Distribuição e ecossistema de fases (Fase 23).
 
-**Situação em 2026-11-28:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está avançada: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, ícone PNG 32×32 embutido nas janelas Tk, documentação e licença MIT foram adicionados. A paleta compartilhada é aplicada pelo adaptador central de janelas Tk e pelos painéis/editor, incluindo execuções manuais, episódios neurais e widgets ttk secundários. Arquivos externos individuais podem ser incluídos explicitamente nos bundles por `--external-file NOME=CAMINHO`, sem varredura automática de diretórios. Permanecem pendentes o inventário de bibliotecas nativas por plataforma, a validação integral e a geração dos artefatos wheel/sdist, SBOM e manifesto de release. Os geradores SPDX 2.3 e de manifesto/checksums estão preparados para essa etapa. Em 2026-11-28 a suíte Python foi executada no Termux (Python 3.14.10): 160 passaram e 2 foram puladas, após correções de portabilidade (`os.link`, `sys.platform == "android"`) e uma otimização da fase estreita da física (27,7 → 7,4 ms por passo em 200 agentes parados, aparelho do desenvolvedor). Build Gradle, benchmarks de rede neural/sensores/renderer e a validação experimental continuam pendentes.
+**Situação em 2026-11-28:** as Fases 20 a 22 possuem implementações e integrações escritas, mas ainda dependem de validação experimental. A Fase 23 está avançada: CLI instalável, inicialização de projetos, quatro mapas demonstrativos, galeria/validação, pacotes portáteis com snapshots SQLite, backup e migração não destrutivos, identidade visual SVG, documentação e licença MIT foram adicionados. Arquivos externos individuais podem ser incluídos explicitamente nos bundles por `--external-file NOME=CAMINHO`, sem varredura automática de diretórios. Permanecem pendentes o inventário de bibliotecas nativas por ABI Android, a validação integral e a geração do APK/AAB assinado, SBOM e manifesto de release. Os geradores SPDX 2.3 e de manifesto/checksums estão preparados para essa etapa. Em 2026-11-28 a suíte Python foi executada no Termux (Python 3.14.10): 160 passaram e 2 foram puladas, após correções de portabilidade (`os.link`, `sys.platform == "android"`) e uma otimização da fase estreita da física (27,7 → 7,4 ms por passo em 200 agentes parados, aparelho do desenvolvedor). Build Gradle, benchmarks de rede neural/sensores e a validação experimental continuam pendentes.
 
 ## Documentação
 
+- [Consolidação pré-EXP-005](docs/CONSOLIDACAO-PRE-EXP005.md): decisões, código, testes e pendências.
 - [Especificação funcional e técnica](docs/FOUNDATION_SPEC.md)
 - [Arquitetura inicial](docs/ARCHITECTURE.md)
-- [Editor visual](docs/EDITOR.md)
 - [Catálogo de elementos](docs/ELEMENT_CATALOG.md)
 - [Entidades do cenário](docs/SCENARIO_ENTITIES.md)
 - [Objetivos e lógica de fases](docs/OBJECTIVES.md)
@@ -85,7 +85,6 @@ O projeto já possui um **editor visual de fases**, no qual é possível montar 
 
 - Python como linguagem principal.
 - NumPy como possível apoio para operações numéricas.
-- Pygame como possível apoio para o ambiente visual.
 - SQLite (biblioteca padrão do Python) para experiências individuais e descobertas coletivas.
 - Matplotlib ou ferramenta equivalente para gráficos e métricas.
 
@@ -105,7 +104,7 @@ O objetivo de longo prazo é investigar até onde uma população de agentes com
 
 ## Plataformas
 
-Desktop (Python, Tkinter) e Android (núcleo Python com interface Kotlin; Fase 24, em planejamento). Veja `docs/ANDROID.md`.
+Android: núcleo Python (Chaquopy) com interface Kotlin/Compose (Fase 24, em desenvolvimento). Veja `docs/ANDROID.md`.
 
 ---
 
@@ -113,6 +112,8 @@ Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md) e o [arquivo d
 
 
 ## Experimentos controlados
+
+> Regra do projeto: experimentos existem só nestes documentos, nunca no código (ver `docs/ARCHITECTURE.md`).
 
 - [EXP-001: Um indivíduo, uma regra, A até B](docs/experiments/EXP-001-single-agent-a-to-b.md)
 - [EXP-003: A → B com arquitetura 2+X](docs/EXP-003-A-TO-B-2PLUSX.md)
@@ -125,8 +126,8 @@ Gere uma visualização HTML somente leitura das células observadas, trajetóri
 
 ```bash
 PYTHONPATH=src python -m neural_link_game.examples.render_spatial_map \
-  --database artifacts/exp-005-a-to-b-2plusx-lineage-chat/memory/heritage.sqlite3 \
-  --output artifacts/exp-005-a-to-b-2plusx-lineage-chat/spatial-map.html
+  --database artifacts/<experimento>/memory/heritage.sqlite3 \
+  --output artifacts/<experimento>/spatial-map.html
 ```
 
 O observatório é exclusivo do pesquisador e não fornece o mapa global aos cérebros. Consulte [a documentação do observatório](docs/SPATIAL_MAP_OBSERVATORY.md) para filtros, interpretação e atualização.

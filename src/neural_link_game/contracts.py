@@ -1,6 +1,6 @@
 """Contratos entre os subsistemas do NeuralLinkGame.
 
-Os protocolos evitam que editor, motor, indivíduo, cenário e cérebro
+Os protocolos evitam que motor, indivíduo, cenário e cérebro
 dependam das implementações concretas uns dos outros.
 """
 
@@ -76,19 +76,6 @@ class WorldPort(Protocol):
     def set_transform(self, entity_id: EntityId, transform: Transform2D) -> None: ...
 
     def emit_event(self, event_name: str, payload: EventPayload) -> None: ...
-
-
-@runtime_checkable
-class LevelEditorPort(Protocol):
-    """Contrato pelo qual o editor solicita operações ao domínio da fase."""
-
-    def create_entity(self, entity_type: str, position: Vector2) -> EntityId: ...
-
-    def move_entity(self, entity_id: EntityId, position: Vector2) -> None: ...
-
-    def rotate_entity(self, entity_id: EntityId, radians: float) -> None: ...
-
-    def remove_entity(self, entity_id: EntityId) -> None: ...
 
 
 @runtime_checkable

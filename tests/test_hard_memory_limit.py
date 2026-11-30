@@ -30,7 +30,7 @@ class HardMemoryLimitValidationTests(unittest.TestCase):
                 apply_hard_memory_limit(invalid)
 
     def test_unsupported_platform_is_refused_explicitly(self):
-        with patch("neural_link_game.core.hard_memory_limit.sys.platform", "darwin"):
+        with patch("neural_link_game.core.hard_memory_limit.sys.platform", "unsupported"):
             self.assertIsNone(hard_memory_limit_mechanism())
             with self.assertRaises(HardMemoryLimitUnavailable):
                 apply_hard_memory_limit(2**30)
@@ -44,12 +44,12 @@ class HardMemoryLimitValidationTests(unittest.TestCase):
             self.assertEqual(hard_memory_limit_mechanism(), "rlimit_as")
 
     def test_irreversible_handle_is_not_restored(self):
-        handle = HardMemoryLimitHandle("job_object_process_memory", 2**30, False, None)
+        handle = HardMemoryLimitHandle("rlimit_as", 2**30, False, None)
         self.assertFalse(release_hard_memory_limit(handle))
 
 
-@unittest.skipUnless(sys.platform.startswith("linux"), "RLIMIT_AS requer Linux")
-class LinuxRlimitTests(unittest.TestCase):
+@unittest.skipUnless(sys.platform == "android", "RLIMIT_AS é aplicado somente no Android")
+class RlimitTests(unittest.TestCase):
     def test_limit_is_applied_and_restored(self):
         import resource
 

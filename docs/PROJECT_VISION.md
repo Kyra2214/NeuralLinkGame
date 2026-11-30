@@ -66,7 +66,7 @@ O primeiro protótipo não precisa implementar esses corpos adicionais. A arquit
 
 ## 4. Editor visual de fases
 
-O NeuralLinkGame terá um editor visual próprio para construir fases em uma área de trabalho baseada em grade.
+O NeuralLinkGame terá um editor visual próprio para construir fases em uma área de edição baseada em grade, operada por toque no Android.
 
 O usuário poderá posicionar, configurar, girar e organizar elementos, como em um editor de mapas de jogos 2D.
 

@@ -31,18 +31,18 @@ def test_sbom_merges_native_inventory_without_asserting_license(tmp_path):
     inventory = {
         "kind": "native_library_inventory",
         "schema_version": 1,
-        "platform": {"system": "Linux", "machine": "x86_64"},
+        "platform": {"system": "Android", "machine": "aarch64"},
         "libraries": [
-            {"name": "libtcl8.6.so", "path": "/usr/lib/libtcl8.6.so", "sha256": "a" * 64},
-            {"name": "libtcl8.6.so", "path": "/other/libtcl8.6.so", "sha256": "a" * 64},
-            {"name": "libz.so.1", "path": "/usr/lib/libz.so.1", "sha256": "b" * 64},
+            {"name": "libsqlite3.so", "path": "/system/lib64/libsqlite3.so", "sha256": "a" * 64},
+            {"name": "libsqlite3.so", "path": "/other/libsqlite3.so", "sha256": "a" * 64},
+            {"name": "libz.so.1", "path": "/system/lib64/libz.so.1", "sha256": "b" * 64},
         ],
     }
     path = tmp_path / "native.json"
     path.write_text(json.dumps(inventory), encoding="utf-8")
     sbom = sbom_ns["create_sbom"](root, tmp_path / "SBOM.json", native_inventories=[path])
     native = [p for p in sbom["packages"] if p["SPDXID"].startswith("SPDXRef-NativeLibrary")]
-    assert sorted(p["name"] for p in native) == ["libtcl8.6.so", "libz.so.1"]
+    assert sorted(p["name"] for p in native) == ["libsqlite3.so", "libz.so.1"]
     assert all(p["licenseDeclared"] == "NOASSERTION" for p in native)
     assert all(p["checksums"][0]["algorithm"] == "SHA256" for p in native)
 
