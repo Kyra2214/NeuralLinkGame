@@ -11,7 +11,9 @@ from neural_link_game.engine.world import World
 
 def test_directional_action_moves_one_cell_per_tick_at_any_angle():
     world = World()
-    individual = ModularIndividual.create_circle("one-cell")
+    # O mapa usa unidades de célula; 60 unidades/s em um tick de 1/60 s
+    # representa exatamente um quadrado percorrido.
+    individual = ModularIndividual.create_circle("one-cell", max_speed=60.0)
     world.add_entity(individual)
     individual.act((3.0, 4.0), 1.0 / 60.0)
     PhysicsSystem().update(world, 1.0 / 60.0)
@@ -21,7 +23,7 @@ def test_directional_action_moves_one_cell_per_tick_at_any_angle():
 
 def test_zero_direction_keeps_individual_stationary():
     world = World()
-    individual = ModularIndividual.create_circle("stationary")
+    individual = ModularIndividual.create_circle("stationary", max_speed=60.0)
     world.add_entity(individual)
     individual.act((0.0, 0.0), 1.0 / 60.0)
     PhysicsSystem().update(world, 1.0 / 60.0)
@@ -32,7 +34,7 @@ def test_one_cell_tick_does_not_tunnel_through_wall():
     world = World()
     individual = ModularIndividual.create_circle(
         "blocked", transform=Transform2D(position=Vector2(0.5, 1.5)),
-        collider_radius=0.25,
+        collider_radius=0.25, max_speed=60.0,
     )
     wall = WorldEntity(
         entity_id="wall", entity_type="wall",
