@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from neural_link_game.contracts import BrainPort, WorldPort
-from neural_link_game.core.coordinates import Transform2D
+from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.body_profile import BodyProfile
 from neural_link_game.domain.rectangle_body import RectangleVisual
@@ -133,7 +133,7 @@ class ModularIndividual(WorldEntity):
         if brain.output_size != expected_output:
             raise ValueError(
                 f"A interface {self.action_schema} exige {expected_output} saídas; "
-                f"o cérebro fornece {brain.output_size}."
+                f"o cérebro fornece {expected_output}."
             )
         self.brain = brain
 
@@ -158,11 +158,9 @@ class ModularIndividual(WorldEntity):
         movement.apply_action(action)
         physics_body = self.components.try_get(PhysicsBody)
         if physics_body is not None:
-            # Converte distância por tick para velocidade temporal da física.
-            physics_body.velocity = (
-                movement.direction.scaled(movement.max_speed / delta_seconds)
-                if delta_seconds > 0 else Vector2()
-            )
+            # PhysicsSystem integra velocidade * delta_seconds. Não dividir pelo
+            # delta aqui: isso multiplicaria o deslocamento por 60 em um tick de 1/60 s.
+            physics_body.velocity = movement.direction.scaled(movement.max_speed)
         else:
             self.transform = movement.advance(self.transform, delta_seconds)
 
