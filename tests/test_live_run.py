@@ -84,7 +84,11 @@ def test_descendants_receive_neural_actions_and_move_after_generation_zero(tmp_p
         assert all(member["last_action_magnitude"] is not None for member in diagnostics)
         assert all(isfinite(value) for member in diagnostics for value in member["neural_action"])
         assert all(isfinite(value) for member in diagnostics for value in member["last_action"])
-        assert any(
+        # O serviço padrão não injeta ações da memória: a decisão aplicada deve ser neural.
+        assert all(member["memory_action_source"] is None for member in diagnostics)
+        # Não basta um descendente mover: cada indivíduo deve converter sua decisão
+        # em deslocamento físico nesta fase aberta, nas gerações 1, 2 e 3.
+        assert all(
             member["last_action_magnitude"] > 1e-8
             and member["last_displacement"] is not None
             and sum(value * value for value in member["last_displacement"]) > 1e-12
