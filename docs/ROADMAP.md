@@ -13,7 +13,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 - Android expõe ferramentas de chave, porta, teletransportador e caixa na paleta e persiste suas propriedades específicas em metadata.grid_editor.
 - Serviço phases.create_from_grid converte chave para coletável, porta para barreira com estado, caixa para objeto empurrável/carregável e teletransportadores para pares com referências recíprocas. Pares incompletos são rejeitados.
-- Navegação considera porta/caixa sólidos e chave/teletransportador circulares não bloqueantes; raios de chave e teletransportador seguem o catálogo (0,2 e 0,4).
+- Navegação considera porta/caixa sólidos e chave/teletransportador circulares não bloqueantes; raios de chave e teletransportador seguem o catálogo (0,2 e 0,4). A/B podem compartilhar célula com elementos não bloqueantes.
 - Regressões Python e Android escritas, NÃO executadas. Integração/build/validação final pendentes.
 - Limitação atual: teletransportadores são emparelhados em ordem de criação; escolha de par por ID e propriedades avançadas de armadilha/zona de dano continuam pendentes.
 
