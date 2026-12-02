@@ -89,6 +89,8 @@ fun PhaseEditorScreen(
     var widthText by rememberSaveable { mutableStateOf("1") }
     var heightText by rememberSaveable { mutableStateOf("1") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
+    var showLayerDialog by rememberSaveable { mutableStateOf(false) }
+    var newLayerName by rememberSaveable { mutableStateOf("") }
     var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
     val dirty = draft.start != null || draft.goal != null || draft.blocks.isNotEmpty()
     fun requestExit() {
@@ -102,7 +104,9 @@ fun PhaseEditorScreen(
         val blockType = tool.blockType()
         when {
             tool == Tool.Select -> {
-                val hit = draft.blocks.indexOfLast { it.covers(cell) }
+                val hit = draft.blocks.indexOfLast {
+                    it.covers(cell) && draft.isVisible(it) && !draft.isLocked(it)
+                }
                 val nextSelection = when {
                     hit < 0 -> emptyList()
                     hit in selectedBlockIndices -> selectedBlockIndices - hit
@@ -140,7 +144,9 @@ fun PhaseEditorScreen(
             null -> when (tool) {
                 Tool.Start, Tool.Goal -> tapCell(to)
                 Tool.Select -> {
-                    val hit = draft.blocks.indexOfLast { it.covers(from) }
+                    val hit = draft.blocks.indexOfLast {
+                    it.covers(from) && draft.isVisible(it) && !draft.isLocked(it)
+                }
                     val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
                     if (hit in selected && selected.isNotEmpty()) {
                         report(onEdit { it.moveBlocks(selected.toSet(), to.col - from.col, to.row - from.row) })
@@ -182,6 +188,34 @@ fun PhaseEditorScreen(
             items(Tool.values().toList()) { item ->
                 FilterChip(selected = tool == item, onClick = { tool = item }, label = { Text(item.label) })
             }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Camadas", style = MaterialTheme.typography.labelLarge)
+            LazyRow(
+                Modifier.weight(1f).padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(draft.layers.sortedBy { it.order }) { layer ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        FilterChip(
+                            selected = draft.activeLayerId == layer.id,
+                            onClick = { report(onEdit { it.setActiveLayer(layer.id) }) },
+                            label = { Text(layer.name, maxLines = 1) },
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            TextButton(
+                                onClick = { report(onEdit { it.updateLayer(layer.id, visible = !layer.visible) }) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            ) { Text(if (layer.visible) "Ocultar" else "Mostrar") }
+                            TextButton(
+                                onClick = { report(onEdit { it.updateLayer(layer.id, locked = !layer.locked) }) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            ) { Text(if (layer.locked) "Desbloquear" else "Bloquear") }
+                        }
+                    }
+                }
+            }
+            TextButton(onClick = { newLayerName = ""; showLayerDialog = true }) { Text("+") }
         }
         val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
         if (tool == Tool.Select && (selectedIndices.isNotEmpty() || clipboard.isNotEmpty())) {
@@ -307,6 +341,30 @@ fun PhaseEditorScreen(
             TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") }
             TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") }
         }
+    }
+    if (showLayerDialog) {
+        AlertDialog(
+            onDismissRequest = { showLayerDialog = false },
+            title = { Text("Nova camada") },
+            text = {
+                OutlinedTextField(
+                    value = newLayerName,
+                    onValueChange = { newLayerName = it.take(40) },
+                    label = { Text("Nome da camada") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = newLayerName.trim()
+                    if (name.isNotEmpty()) {
+                        report(onEdit { it.addLayer(name) })
+                        showLayerDialog = false
+                    } else onNotify("Informe um nome para a camada.")
+                }) { Text("Criar") }
+            },
+            dismissButton = { TextButton(onClick = { showLayerDialog = false }) { Text("Cancelar") } },
+        )
     }
     if (confirmExit) {
         AlertDialog(
@@ -453,6 +511,7 @@ private fun GridCanvas(
         }
 
         draft.blocks.forEachIndexed { index, block ->
+            if (!draft.isVisible(block)) return@forEachIndexed
             val center = Offset(
                 offset.x + (block.col + block.footprintWidth / 2f) * scale,
                 offset.y + (block.row + block.footprintHeight / 2f) * scale,
