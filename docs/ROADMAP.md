@@ -9,6 +9,15 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
+## CP-075: execução Android em primeiro plano e retomada por checkpoint
+
+- Serviço Android `ExperimentForegroundService` declarado como foreground service `specialUse`, com notificação persistente, ação para parar após a geração atual e restauração do identificador em caso de recriação do processo.
+- A tela de Experimentos oferece **Segundo plano** para iniciar a execução sem manter a Activity visível.
+- O serviço consulta o estado no núcleo; reativa sessões inativas com `experiments.resume`; avança gerações rápidas com `experiments.run_generation` ou continua uma geração ao vivo por `experiments.live_step` em lotes, sem exigir renderização.
+- O núcleo grava checkpoint de entrada e diário de recuperação antes da geração e persiste a próxima população ao concluir. Se o processo for encerrado durante a geração, a retomada recomeça da última fronteira íntegra; a geração parcial não é declarada concluída.
+- A ação de parar solicita encerramento após a geração em curso; o pedido é persistido para sobreviver a recriação do processo.
+- **Status:** integração Kotlin/Manifest/UI escrita; sem build, testes, teste em dispositivo ou validação de política de distribuição. A etapa permanece `[~]` até validação final.
+
 ## CP-074: armazenamento Android e pacotes portáteis
 
 - A pasta privada do projeto continua em `filesDir/nlg-project`; a ponte Kotlin transfere arquivos somente por URIs concedidas pelo Storage Access Framework.
@@ -708,7 +717,7 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Ciclo de vida da mensagem e histórico do chat (CP-046, escrito, não executado): C3 (remetente guarda antes de publicar; descoberta do serviço ao vivo chega ao banco geral pelo classificador), C1 (TTL de 2 rodadas com arquivamento antes de apagar, no serviço e no exemplo 2+X), C2 (2+X em `continuous` com sobreposição somente leitura) e C4 (histórico devolve as mensagens mais recentes). Pendente: executar `tests/test_message_lifecycle.py`, medir (M1) e conferir o efeito do recebimento por rodada no 2+X.
 - [~] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase. CP-035: editor de grade (tamanho, A, B, paredes/obstáculos/perigos, zoom, desfazer) via `phases.create_from_grid`. CP-049: seleção visual de blocos, movimentação por arraste, duplicação e exclusão. CP-050: rotação de 90° integrada ao transform físico e à ocupação da grade. CP-051: seleção múltipla e operações em grupo. CP-052: copiar/colar de conjuntos com validação. CP-053: painel contextual de propriedades para tipo/dimensões dos blocos. Faltam edição abrangente de fases existentes, mais elementos, ângulos arbitrários, propriedades avançadas e camadas. Testes escritos, sem build/execução.
 - [~] Definir armazenamento no Android: diretório privado do app já é usado; importação/exportação de NLGBundle pelo seletor de arquivos do sistema implementadas em CP-074; build e validação em aparelho pendentes.
-- [ ] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema.
+- [~] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema (CP-075: serviço, notificação e ação Segundo plano escritos; validação final pendente).
 - [ ] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget`.
 - [ ] Medir desempenho em dispositivos reais (propagação da MLP, raios, física, geração completa) e registrar os hotspots comprovados.
 - [ ] Portar para Kotlin, de forma autoral, somente os hotspots comprovados, mantendo a implementação Python como referência.
