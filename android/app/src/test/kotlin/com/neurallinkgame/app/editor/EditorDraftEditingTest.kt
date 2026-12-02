@@ -305,3 +305,37 @@ class EditorDraftEditingTest {
         assertNotNull(paste.error)
         assertEquals(1, hidden.blocks.size)
     }
+
+
+    @Test
+    fun setPointMovesExistingStartOrGoalWithoutDuplicatingMarkers() {
+        val original = draft()
+        val movedStart = original.setPoint(true, Cell(1, 2))
+        val movedGoal = movedStart.draft.setPoint(false, Cell(8, 7))
+
+        assertNull(movedStart.error)
+        assertNull(movedGoal.error)
+        assertEquals(Cell(1, 2), movedGoal.draft.start)
+        assertEquals(Cell(8, 7), movedGoal.draft.goal)
+    }
+
+    @Test
+    fun movingPointRejectsOtherMarkerBlocksAndGridBoundary() {
+        val original = draft()
+        assertNotNull(original.setPoint(true, original.goal!!).error)
+        assertNotNull(original.setPoint(true, Cell(-1, 0)).error)
+        val blocked = original.copy(
+            blocks = original.blocks + GridBlock(BlockType.Wall, 3, 3, 1, 1),
+        )
+        assertNotNull(blocked.setPoint(false, Cell(3, 3)).error)
+    }
+
+    @Test
+    fun erasingSelectedPointRemovesOnlyThatMarker() {
+        val original = draft()
+        val erased = original.erase(original.start!!)
+
+        assertNull(erased.start)
+        assertEquals(original.goal, erased.goal)
+        assertEquals(original.blocks, erased.blocks)
+    }
