@@ -43,7 +43,7 @@ class ExperimentForegroundService : Service() {
             ACTION_STOP -> {
                 stopAfterGeneration = true
                 updateNotification("Parada solicitada. A geração atual será concluída.")
-                return START_NOT_STICKY
+                return START_STICKY
             }
             ACTION_START, null -> {
                 val id = intent?.getStringExtra(EXTRA_EXPERIMENT_ID)
@@ -69,8 +69,10 @@ class ExperimentForegroundService : Service() {
     private suspend fun runExperiment(experimentId: String, startId: Int) {
         try {
             val params = JSONObject().put("experiment_id", experimentId)
-            val current = checkedCall("experiments.status", params)
-            if (!current.optBoolean("active")) checkedCall("experiments.resume", params)
+            var current = checkedCall("experiments.status", params)
+            if (!current.optBoolean("active")) {
+                current = checkedCall("experiments.resume", params)
+            }
 
             var generation = current.optInt("generation", 0)
             updateNotification("Preparando experimento $experimentId…")
