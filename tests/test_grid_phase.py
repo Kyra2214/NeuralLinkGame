@@ -219,3 +219,33 @@ def test_grid_editor_persists_arbitrary_rotation_in_world_transform(tmp_path):
     assert wall["transform"]["rotation_radians"] == pytest.approx(0.6544984694978736)
     assert wall["properties"]["width"] == 2.0
     assert wall["properties"]["height"] == 1.0
+
+
+def test_continuous_block_offsets_change_world_position(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{
+            "type": "wall", "col": 4, "row": 4, "w": 1, "h": 1,
+            "offset_x": 0.25, "offset_y": -0.25,
+        }],
+    )
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )["payload"]
+    wall = next(item for item in payload["entities"] if item["entity_type"] == "wall")
+    assert wall["transform"]["position"] == {"x": 4.75, "y": 5.75}
+
+
+def test_continuous_block_offsets_are_bounded_and_finite(tmp_path):
+    for value in (0.5, -0.5001, float("nan"), float("inf"), True):
+        response = _create(
+            tmp_path,
+            blocks=[{
+                "type": "wall", "col": 4, "row": 4, "w": 1, "h": 1,
+                "offset_x": value,
+            }],
+        )
+        assert response["ok"] is False
+        assert "deslocamento X" in response["error"]["message"]
