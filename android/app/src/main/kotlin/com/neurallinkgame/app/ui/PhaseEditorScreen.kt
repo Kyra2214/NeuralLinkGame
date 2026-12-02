@@ -93,6 +93,7 @@ fun PhaseEditorScreen(
     var pasteCount by remember { mutableStateOf(0) }
     var widthText by rememberSaveable { mutableStateOf("1") }
     var heightText by rememberSaveable { mutableStateOf("1") }
+    var rotationText by rememberSaveable { mutableStateOf("0") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var newLayerName by rememberSaveable { mutableStateOf("") }
@@ -303,7 +304,10 @@ fun PhaseEditorScreen(
                     )
                     if (selected != null) {
                         TextButton(onClick = {
-                            report(onEdit { it.rotateBlock(selectedIndices.single()) })
+                            val nextAngle = (selected.rotationDegrees + 90.0) % 360.0
+                            val error = onEdit { it.rotateBlock(selectedIndices.single()) }
+                            report(error)
+                            if (error == null) rotationText = nextAngle.toString()
                         }) { Text("Girar 90°") }
                     }
                     if (selectedIndices.isNotEmpty()) {
@@ -364,12 +368,21 @@ fun PhaseEditorScreen(
                         heightText, { heightText = it.filter(Char::isDigit).take(4) },
                         label = { Text("Altura") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(100.dp),
+                        modifier = Modifier.width(90.dp),
+                    )
+                    OutlinedTextField(
+                        rotationText, { rotationText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                        label = { Text("Ângulo °") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.width(90.dp),
                     )
                     Button(onClick = {
                         val width = widthText.toIntOrNull() ?: selected.w
                         val height = heightText.toIntOrNull() ?: selected.h
-                        report(onEdit { it.updateBlock(index, selectedBlockType, width, height) })
+                        val angle = rotationText.replace(',', '.').toDoubleOrNull() ?: selected.rotationDegrees
+                        val error = onEdit { it.updateBlock(index, selectedBlockType, width, height, angle) }
+                        report(error)
+                        if (error == null) rotationText = angle.toString()
                     }) { Text("Aplicar") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
