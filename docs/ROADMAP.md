@@ -146,17 +146,17 @@ Dar consistência física ao ambiente e às interações.
 ### Objetivo
 Permitir criar uma fase simples visualmente, sem escrever código.
 
-- [ ] Criar tela principal do editor.
-- [ ] Criar área de edição com grade.
-- [ ] Implementar zoom e movimentação da câmera.
-- [ ] Implementar seleção de células e objetos.
-- [ ] Implementar posicionamento de elementos.
-- [ ] Implementar mover, duplicar e excluir elementos.
+- [~] Criar tela principal do editor (Compose `PhaseEditorScreen`, integração escrita; build/validação pendentes).
+- [~] Criar área de edição com grade (editor por toque, A/B, paredes, obstáculos e perigos).
+- [~] Implementar zoom e movimentação da câmera (pinça, pan, zoom +/− e ajustar).
+- [~] Implementar seleção de células e objetos (seleção de blocos implementada; seleção de células como operação independente ainda pendente).
+- [~] Implementar posicionamento de elementos (pontos A/B e blocos por toque/arraste).
+- [~] Implementar mover, duplicar e excluir elementos (blocos selecionados; demais tipos e operações ainda pendentes).
 - [ ] Implementar rotação de elementos em ângulos definidos.
-- [ ] Implementar encaixe na grade e posicionamento livre quando aplicável.
+- [~] Implementar encaixe na grade e posicionamento livre quando aplicável (grade discreta implementada; posicionamento livre pendente).
 - [ ] Implementar seleção múltipla.
 - [ ] Implementar copiar e colar elementos.
-- [ ] Implementar desfazer e refazer.
+- [~] Implementar desfazer e refazer (desfazer implementado; refazer pendente).
 - [ ] Implementar painel de propriedades do elemento selecionado.
 - [ ] Implementar camadas visuais e bloqueio/ocultação de camadas.
 - [~] Implementar salvar fase.
@@ -167,7 +167,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 
 **Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
 
-**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. A interface de edição será o editor por toque do app Android (Fase 24). Validação final pendente.
+**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. O app Android já contém a tela Compose do editor por toque com grade, zoom/pan, criação de A/B e blocos, desfazer, e agora seleção, movimentação, duplicação e exclusão de blocos. Permanecem pendentes rotação, seleção múltipla, copiar/colar, painel de propriedades completo, camadas, edição abrangente de fases existentes e refazer. Testes unitários foram escritos, mas não executados; build e validação final pendentes.
 
 ## Fase 6: biblioteca de elementos e entidades do cenário
 
