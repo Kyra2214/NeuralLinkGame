@@ -71,7 +71,7 @@ private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Po
 private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
     Floor("Piso"), Path("Caminho"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
-    Hazard("Perigo"), Erase("Borracha"),
+    Trap("Armadilha"), Hazard("Perigo"), SafeZone("Zona segura"), Erase("Borracha"),
 }
 
 private fun Tool.blockType(): BlockType? = when (this) {
@@ -80,7 +80,9 @@ private fun Tool.blockType(): BlockType? = when (this) {
     Tool.Wall -> BlockType.Wall
     Tool.Obstacle -> BlockType.Obstacle
     Tool.Platform -> BlockType.Platform
+    Tool.Trap -> BlockType.Trap
     Tool.Hazard -> BlockType.Hazard
+    Tool.SafeZone -> BlockType.SafeZone
     else -> null
 }
 
@@ -520,7 +522,9 @@ fun PhaseEditorScreen(
                                 "wall" -> Tool.Wall
                                 "obstacle" -> Tool.Obstacle
                                 "platform" -> Tool.Platform
+                                "trap" -> Tool.Trap
                                 "damage_zone" -> Tool.Hazard
+                                "safe_zone" -> Tool.SafeZone
                                 else -> null
                             }
                             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -762,7 +766,9 @@ private fun GridCanvas(
             BlockType.Wall -> Color(0xFF7D8794)
             BlockType.Obstacle -> Color(0xFF8A6D4B)
             BlockType.Platform -> Color(0xFF647D83)
+            BlockType.Trap -> Color(0xFFBD594E)
             BlockType.Hazard -> nlg.series[4]
+            BlockType.SafeZone -> Color(0xFF438B70)
         }
 
         draft.blocks.forEachIndexed { index, block ->
@@ -778,7 +784,7 @@ private fun GridCanvas(
             val boundsRight = boundsLeft + block.footprintWidth * scale
             val boundsBottom = boundsTop + block.footprintHeight * scale
             if (boundsLeft > size.width || boundsTop > size.height || boundsRight < 0f || boundsBottom < 0f) return@forEachIndexed
-            if (block.type == BlockType.Hazard) {
+            if (block.type.circular) {
                 val radius = max(0.5f, min(block.w, block.h) / 2f) * scale
                 drawCircle(blockColor(block.type).copy(alpha = 0.6f), radius, center)
                 drawCircle(blockColor(block.type), radius, center, style = Stroke(2f))
@@ -791,7 +797,7 @@ private fun GridCanvas(
                     }
                 }
             }
-            if (block.type == BlockType.Hazard && index in selectedBlockIndices) {
+            if (block.type.circular && index in selectedBlockIndices) {
                 drawCircle(Color(0xFF35C6F4), radius = max(0.5f, min(block.w, block.h) / 2f) * scale,
                     center = center, style = Stroke(3f))
             }
