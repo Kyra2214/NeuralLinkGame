@@ -95,3 +95,46 @@ def test_slug_and_unique_id():
     assert slugify("Fase Única: A → B!") == "fase-unica-a-b"
     assert slugify("???") == "fase"
     assert unique_phase_id("a", ["a", "a-2"]) == "a-3"
+
+
+def test_rotated_grid_block_uses_rotated_footprint_for_pathfinding():
+    block = GridBlock("wall", 1, 0, 2, 1, rotation_degrees=90)
+
+    assert block.footprint_width == 1
+    assert block.footprint_height == 2
+    assert block.covers(GridCell(1, 1))
+    assert not block.covers(GridCell(2, 0))
+    assert not path_exists(3, 2, GridCell(0, 0), GridCell(2, 0), [block])
+
+
+def test_create_from_grid_persists_block_rotation_in_world_transform(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{
+            "type": "wall", "col": 4, "row": 4, "w": 2, "h": 1,
+            "rotation_degrees": 90,
+        }],
+    )
+
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )["payload"]
+    wall = next(item for item in payload["entities"] if item["entity_type"] == "wall")
+    assert wall["transform"]["rotation_radians"] == pytest.approx(1.5707963267948966)
+    assert wall["properties"]["width"] == 2.0
+    assert wall["properties"]["height"] == 1.0
+
+
+def test_grid_editor_rejects_unsupported_rotation_angles(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{
+            "type": "wall", "col": 4, "row": 4, "w": 2, "h": 1,
+            "rotation_degrees": 45,
+        }],
+    )
+
+    assert response["ok"] is False
+    assert "0, 90, 180 ou 270" in response["error"]["message"]
