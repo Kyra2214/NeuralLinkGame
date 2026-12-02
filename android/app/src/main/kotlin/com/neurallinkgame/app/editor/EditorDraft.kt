@@ -11,13 +11,17 @@ import kotlin.math.sin
 data class Cell(val col: Int, val row: Int)
 
 /** Itens que o usuário pode colocar na grade. O `wire` é o tipo aceito pelo núcleo (`grid_phase.py`). */
-enum class BlockType(val wire: String, val label: String, val blocksPath: Boolean) {
+enum class BlockType(
+    val wire: String, val label: String, val blocksPath: Boolean, val circular: Boolean = false,
+) {
     Floor("floor", "Piso", false),
     Path("path", "Caminho", false),
     Wall("wall", "Parede", true),
     Obstacle("obstacle", "Obstáculo", true),
     Platform("platform", "Plataforma", true),
-    Hazard("damage_zone", "Perigo", false),
+    Trap("trap", "Armadilha", false, true),
+    Hazard("damage_zone", "Perigo", false, true),
+    SafeZone("safe_zone", "Zona segura", false, true),
 }
 
 /** Retângulo de quadrados: [w] × [h] a partir de ([col], [row]). */
@@ -42,8 +46,20 @@ data class GridBlock(
     val footprintHeight: Int get() =
         ceil(abs(w * sin(radians)) + abs(h * cos(radians)) - 1e-9).toInt().coerceAtLeast(1)
 
-    /** Interseção precisa entre o retângulo rotacionado e uma célula quadrada. */
+    /** Interseção da forma com a célula; círculos usam distância ao quadrado mais próximo. */
     fun covers(cell: Cell): Boolean {
+        val centerX = col + footprintWidth / 2.0 + offsetX
+        val centerY = row + footprintHeight / 2.0 + offsetY
+        if (type.circular) {
+            val radius = maxOf(0.5, minOf(w, h) / 2.0)
+            val dx = (centerX - (cell.col + 0.5)).coerceAtLeast(0.0).let {
+                if (centerX < cell.col) cell.col - centerX else it
+            }
+            val dy = (centerY - (cell.row + 0.5)).coerceAtLeast(0.0).let {
+                if (centerY < cell.row) cell.row - centerY else it
+            }
+            return dx * dx + dy * dy < radius * radius - 1e-9
+        }
         val angle = rotationDegrees % 90.0
         if ((angle < 1e-9 || 90.0 - angle < 1e-9) && abs(offsetX) < 1e-9 && abs(offsetY) < 1e-9) {
             return cell.col in col until col + footprintWidth &&
