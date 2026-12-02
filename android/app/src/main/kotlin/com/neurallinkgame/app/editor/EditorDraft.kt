@@ -227,6 +227,40 @@ data class EditorDraft(
         return EditResult(copy(blocks = blocks.filterIndexed { index, _ -> index !in indices }))
     }
 
+    /** Cola uma cópia do conjunto capturado, preservando a disposição e a rotação. */
+    fun pasteBlocks(copied: List<GridBlock>, deltaCol: Int = 1, deltaRow: Int = 1): EditResult {
+        if (copied.isEmpty()) return EditResult(this, "A área de transferência está vazia.")
+        val pasted = copied.map { it.copy(col = it.col + deltaCol, row = it.row + deltaRow) }
+        if (blocks.size + pasted.size > MAX_BLOCKS) {
+            return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
+        }
+        if (pasted.any {
+                it.col < 0 || it.row < 0 ||
+                    it.col + it.footprintWidth > cols || it.row + it.footprintHeight > rows
+            }) {
+            return EditResult(this, "A cópia ultrapassaria os limites da grade.")
+        }
+        if (pasted.any { block ->
+                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
+            }) {
+            return EditResult(this, "A cópia cobriria o ponto A ou B.")
+        }
+        fun overlaps(first: GridBlock, second: GridBlock): Boolean =
+            (first.col until first.col + first.footprintWidth).any { col ->
+                (first.row until first.row + first.footprintHeight).any { row ->
+                    second.covers(Cell(col, row))
+                }
+            }
+        if (pasted.indices.any { i ->
+                (i + 1 until pasted.size).any { j -> overlaps(pasted[i], pasted[j]) }
+            } || pasted.any { block -> blocks.any { overlaps(block, it) } }) {
+            return EditResult(this, "Não há espaço livre para colar o conjunto.")
+        }
+        return EditResult(copy(blocks = blocks + pasted))
+    }
+
+
+
     fun removeBlock(index: Int): EditResult {
         if (index !in blocks.indices) return EditResult(this, "Selecione um bloco válido.")
         return EditResult(copy(blocks = blocks.filterIndexed { i, _ -> i != index }))
