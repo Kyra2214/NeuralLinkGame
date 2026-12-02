@@ -47,6 +47,7 @@ import com.neurallinkgame.app.ExperimentState
 import com.neurallinkgame.app.ExperimentSummary
 import com.neurallinkgame.app.PhaseEntry
 import com.neurallinkgame.app.PopulationInfo
+import com.neurallinkgame.app.MobileResourceProfile
 
 private val IdPattern = Regex("[A-Za-z0-9_-]+")
 
@@ -59,7 +60,7 @@ fun ExperimentsScreen(
     experiments: List<ExperimentSummary>, states: Map<String, ExperimentState>, busy: Set<String>,
     phases: List<PhaseEntry>,
     onCreate: (id: String, phaseId: String, name: String, size: Int, seed: Int, steps: Int, chatDecision: Boolean,
-        lifeMaxSteps: Int, lifeMinimumScore: Int) -> Unit,
+        lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String) -> Unit,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
     onDelete: (String) -> Unit, onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
     onBackgroundRun: (String) -> Unit,
@@ -103,9 +104,9 @@ fun ExperimentsScreen(
         CreateDialog(
             phases = phases.filter { it.valid }, existingIds = experiments.map { it.id }.toSet(),
             onDismiss = { creating = false },
-        ) { id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor ->
+        ) { id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor, resourceProfile ->
             creating = false
-            onCreate(id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor)
+            onCreate(id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor, resourceProfile)
         }
     }
     deleting?.let { id ->
@@ -234,7 +235,7 @@ private fun PopulationBar(population: PopulationInfo) {
 @Composable
 private fun CreateDialog(
     phases: List<PhaseEntry>, existingIds: Set<String>, onDismiss: () -> Unit,
-    onConfirm: (String, String, String, Int, Int, Int, Boolean, Int, Int) -> Unit,
+    onConfirm: (String, String, String, Int, Int, Int, Boolean, Int, Int, String) -> Unit,
 ) {
     var id by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
@@ -245,6 +246,8 @@ private fun CreateDialog(
     var chatDecision by rememberSaveable { mutableStateOf(false) }
     var lifeSteps by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MAX_STEPS.toString()) }
     var lifeFloor by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MINIMUM_SCORE.toString()) }
+    var resourceProfile by rememberSaveable { mutableStateOf(MobileResourceProfile.BALANCED.id) }
+    val selectedProfile = MobileResourceProfile.fromId(resourceProfile)
     val cleanId = id.trim()
     val idError = when {
         cleanId.isEmpty() -> null // ainda não digitou: sem erro, só botão desabilitado
@@ -258,7 +261,8 @@ private fun CreateDialog(
     val lifeStepsValue = lifeSteps.trim().toIntOrNull()
     val lifeFloorValue = lifeFloor.trim().toIntOrNull()
     val valid = cleanId.isNotEmpty() && idError == null && phaseId.isNotBlank() &&
-        sizeValue != null && sizeValue >= 1 && seedValue != null && stepsValue != null && stepsValue >= 1 &&
+        sizeValue != null && sizeValue >= 1 && sizeValue <= selectedProfile.maxPopulationSize &&
+        seedValue != null && stepsValue != null && stepsValue >= 1 &&
         lifeStepsValue != null && lifeStepsValue >= 1 && lifeFloorValue != null
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
     AlertDialog(
@@ -275,10 +279,26 @@ private fun CreateDialog(
                 )
                 OutlinedTextField(
                     size, { size = it }, label = { Text("Quantidade de indivíduos") }, singleLine = true, keyboardOptions = numbers,
-                    isError = sizeValue == null || sizeValue < 1,
-                    supportingText = { Text("Número de indivíduos da população; mínimo 1.") },
+                    isError = sizeValue == null || sizeValue < 1 || sizeValue > selectedProfile.maxPopulationSize,
+                    supportingText = { Text("Mínimo 1; máximo ${selectedProfile.maxPopulationSize} no perfil ${selectedProfile.label}.") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Text("Perfil de recursos móveis", style = MaterialTheme.typography.labelLarge)
+                MobileResourceProfile.entries.forEach { profile ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(selected = profile.id == resourceProfile, role = Role.RadioButton, onClick = { resourceProfile = profile.id })
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = profile.id == resourceProfile, onClick = null)
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text("${profile.label} · até ${profile.maxPopulationSize} indivíduos", style = MaterialTheme.typography.bodyMedium)
+                            Text(profile.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Text("O modo de economia de energia e a temperatura podem reduzir automaticamente um nível. O limite de memória é calculado com a memória do aparelho no início.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Fase", style = MaterialTheme.typography.labelLarge)
                 phases.forEach { phase ->
                     Row(
@@ -344,7 +364,7 @@ private fun CreateDialog(
         confirmButton = {
             TextButton(enabled = valid, onClick = {
                 onConfirm(cleanId, phaseId, name.trim(), sizeValue!!, seedValue!!, stepsValue!!, chatDecision,
-                    lifeStepsValue!!, lifeFloorValue!!)
+                    lifeStepsValue!!, lifeFloorValue!!, resourceProfile)
             }) { Text("Criar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
