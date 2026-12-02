@@ -62,6 +62,7 @@ fun ExperimentsScreen(
         lifeMaxSteps: Int, lifeMinimumScore: Int) -> Unit,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
     onDelete: (String) -> Unit, onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
+    onBackgroundRun: (String) -> Unit,
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var finishing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -94,7 +95,7 @@ fun ExperimentsScreen(
             }
             items(experiments, key = { it.id }) { summary ->
                 ExperimentCard(summary, states[summary.id], summary.id in busy, onRun, onResume, { finishing = it },
-                    { deleting = it }, onOpenLab, onLive)
+                    { deleting = it }, onOpenLab, onLive, onBackgroundRun)
             }
         }
     }
@@ -134,6 +135,7 @@ private fun ExperimentCard(
     summary: ExperimentSummary, state: ExperimentState?, busy: Boolean,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
     onDelete: (String) -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
+    onBackgroundRun: (String) -> Unit,
 ) {
     val active = state?.active == true
     val liveInProgress = state?.live == true
@@ -182,6 +184,9 @@ private fun ExperimentCard(
                         Text(if (liveInProgress) "Continuar" else "Iniciar")
                     }
                     OutlinedButton(onClick = { onFinish(summary.id) }, enabled = !busy) { Text("Finalizar") }
+                    OutlinedButton(onClick = { onBackgroundRun(summary.id) }, enabled = !busy) {
+                        Text("Segundo plano")
+                    }
                 } else {
                     Button(onClick = { onResume(summary.id) }, enabled = !busy) { Text("Retomar") }
                 }
