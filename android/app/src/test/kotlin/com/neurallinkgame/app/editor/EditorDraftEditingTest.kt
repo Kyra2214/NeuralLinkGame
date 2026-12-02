@@ -686,3 +686,29 @@ class CircularElementGeometryTest {
         org.junit.Assert.assertEquals(0.0, updated.draft.blocks.single().rotationDegrees, 0.000001)
     }
 }
+
+
+class InteractiveElementDraftPersistenceTest {
+    @org.junit.Test fun keyDoorTeleporterAndCratePropertiesSurviveDraftRoundTrip() {
+        val source = EditorDraft(
+            name = "Interações", cols = 20, rows = 20,
+            start = Cell(0, 0), goal = Cell(19, 19),
+            blocks = listOf(
+                GridBlock(BlockType.Key, 2, 2, 1, 1, keyId = "cofre"),
+                GridBlock(BlockType.Door, 5, 2, 1, 2, keyId = "cofre", doorOpen = false),
+                GridBlock(BlockType.Teleporter, 8, 2, 1, 1, dangerous = true, cooldownSteps = 3),
+                GridBlock(BlockType.Teleporter, 15, 15, 1, 1),
+                GridBlock(BlockType.Crate, 10, 10, 1, 1, autoPickup = true, maximumImpulse = 7.5),
+            ),
+        )
+        val restored = EditorDraft.fromParams(source.toParams())
+        org.junit.Assert.assertEquals(source, restored)
+    }
+
+    @org.junit.Test fun keyAndTeleporterAreCircularButDoorAndCrateRemainSolid() {
+        org.junit.Assert.assertTrue(GridBlock(BlockType.Key, 2, 2, 1, 1).type.circular)
+        org.junit.Assert.assertTrue(GridBlock(BlockType.Teleporter, 4, 4, 1, 1).type.circular)
+        org.junit.Assert.assertTrue(BlockType.Door.blocksPath)
+        org.junit.Assert.assertTrue(BlockType.Crate.blocksPath)
+    }
+}
