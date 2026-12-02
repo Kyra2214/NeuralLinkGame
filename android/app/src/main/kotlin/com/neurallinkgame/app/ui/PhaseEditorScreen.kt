@@ -787,7 +787,7 @@ private fun GridCanvas(
             val boundsBottom = boundsTop + block.footprintHeight * scale
             if (boundsLeft > size.width || boundsTop > size.height || boundsRight < 0f || boundsBottom < 0f) return@forEachIndexed
             if (block.type.circular) {
-                val radius = max(0.5f, min(block.w, block.h) / 2f) * scale
+                val radius = block.radius.toFloat() * scale
                 drawCircle(blockColor(block.type).copy(alpha = 0.6f), radius, center)
                 drawCircle(blockColor(block.type), radius, center, style = Stroke(2f))
             } else {
@@ -800,7 +800,7 @@ private fun GridCanvas(
                 }
             }
             if (block.type.circular && index in selectedBlockIndices) {
-                drawCircle(Color(0xFF35C6F4), radius = max(0.5f, min(block.w, block.h) / 2f) * scale,
+                drawCircle(Color(0xFF35C6F4), radius = block.radius.toFloat() * scale,
                     center = center, style = Stroke(3f))
             }
         }
