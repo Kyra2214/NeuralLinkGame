@@ -2,9 +2,17 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-060)
+**Atualizado em:** 2026-12-02 (CP-061)
 **Branch autorizada:** main  
-**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. Último checkpoint de implementação: CP-060 em progresso; commits de código: `627fbb4`, `db6c9aa`, `8ab0e3e`, `6f9ff34`, `06a7042`, `166dd58`, `b85981a`. CP-059 registrou auditoria; CP-060 adicionou offsets contínuos básicos, ainda incompletos.
+**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 permanece em progresso no editor Android. CP-061 iniciou auditoria do comportamento das gerações descendentes; commits: `97460e5` (telemetria por episódio), `7026db9` (quadro ao vivo), `4c6e3f8` e `d965e7e` (regressão geração 0→1). A causa da imobilidade ainda não foi isolada nem corrigida. Testes NÃO executados.
+
+## Auditoria prioritária: descendentes imóveis (CP-061)
+
+- Sintoma reportado: indivíduos das gerações posteriores à 0 nascem, permanecem parados e morrem.
+- Auditoria estática: `PopulationBreeder.breed()` cria nova população, clona cérebros de elites e muta os demais; chama `child_member.episode.attach_brain(...)` para cada filho. `PopulationRunner` executa `observe()` → `decide()` → `step()` em cada membro ativo. `LiveRun` usa o mesmo runner após iniciar cada geração.
+- A causa ainda não foi provada. Hipóteses a discriminar: saída neural próxima de zero, ação válida bloqueada pela física, observação/configuração diferente entre gerações ou estado herdado incompleto.
+- CP-061 adicionou `EpisodeRunner.last_action`/`last_displacement` e expõe ação, magnitude, deslocamento e `stationary_steps` no quadro ao vivo. Teste de regressão conclui a geração 0 e inicia a 1, exigindo ações finitas e ao menos um deslocamento. NÃO executado.
+- Próximo passo obrigatório: rastrear a primeira decisão da geração 1 até a posição física; corrigir a causa encontrada e ampliar a regressão para gerações 2 e 3. Não introduzir movimento forçado ou direção fixa.
 
 ## Estado real do roadmap
 
