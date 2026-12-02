@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
+from neural_link_game.memory.world_knowledge import _sanitize_collective_payload
+
 EXCLUDED_MESSAGE_TYPES = frozenset({
     "area-discovery", "repeated-cell-warning", "inactivity-warning",
 })
@@ -78,7 +80,10 @@ class CollectiveExperienceDeposit:
                     continue
                 if message.get("recipient_id") is not None:
                     continue  # mensagens dirigidas não são experiência coletiva
-                payload = message["payload"] if isinstance(message["payload"], dict) else {}
+                payload = (
+                    _sanitize_collective_payload(message["payload"])
+                    if isinstance(message["payload"], dict) else {}
+                )
                 if message_type == AGGREGATED_MESSAGE_TYPE:
                     db.execute(
                         """INSERT INTO context_aggregates
@@ -135,6 +140,7 @@ class CollectiveExperienceDeposit:
             "events": tuple({
                 "message_id": row["message_id"], "sender_id": row["sender_id"],
                 "generation": row["generation"], "tick": row["tick"],
-                "message_type": row["message_type"], "payload": json.loads(row["payload_json"]),
+                "message_type": row["message_type"],
+                "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             } for row in events),
         }
