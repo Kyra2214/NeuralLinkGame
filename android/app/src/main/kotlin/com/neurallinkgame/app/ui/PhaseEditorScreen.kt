@@ -437,9 +437,12 @@ fun PhaseEditorScreen(
                         val error = onEdit {
                             it.updateBlock(
                                 index, selectedBlockType, width, height, angle, offsetX, offsetY,
-                                keyId = keyIdText.trim(), doorOpen = selected.doorOpen,
-                                dangerous = selected.dangerous, cooldownSteps = cooldown,
-                                autoPickup = selected.autoPickup, maximumImpulse = impulse,
+                                keyId = keyIdText.trim(),
+                                doorOpen = if (selectedBlockType == BlockType.Door) selected.doorOpen else null,
+                                dangerous = if (selectedBlockType == BlockType.Teleporter) selected.dangerous else null,
+                                cooldownSteps = if (selectedBlockType == BlockType.Teleporter) cooldown else null,
+                                autoPickup = if (selectedBlockType == BlockType.Crate) selected.autoPickup else null,
+                                maximumImpulse = if (selectedBlockType == BlockType.Crate) impulse else null,
                             )
                         }
                         report(error)
@@ -479,14 +482,14 @@ fun PhaseEditorScreen(
                         if (error == null) rotationText = "0"
                     }, enabled = selected.rotationDegrees != 0.0) { Text("Zerar ângulo") }
                 }
-                when (selected.type) {
+                when (selectedBlockType) {
                     BlockType.Key, BlockType.Door -> {
                         OutlinedTextField(
                             keyIdText, { keyIdText = it.take(64) },
                             label = { Text("ID da chave exigida/emitida") }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        if (selected.type == BlockType.Door) {
+                        if (selectedBlockType == BlockType.Door) {
                             FilterChip(
                                 selected = selected.doorOpen,
                                 onClick = { report(onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, doorOpen = !selected.doorOpen) }) },
