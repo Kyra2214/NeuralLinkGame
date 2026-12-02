@@ -339,7 +339,7 @@ fun PhaseEditorScreen(
                         else "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
                     )
-                    if (selected != null) {
+                    if (selected != null && !selected.type.circular) {
                         TextButton(onClick = {
                             val nextAngle = (selected.rotationDegrees + 90.0) % 360.0
                             val error = onEdit { it.rotateBlock(selectedIndices.single()) }
@@ -407,12 +407,14 @@ fun PhaseEditorScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(90.dp),
                     )
-                    OutlinedTextField(
-                        rotationText, { rotationText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                        label = { Text("Ângulo °") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.width(90.dp),
-                    )
+                    if (!selected.type.circular) {
+                        OutlinedTextField(
+                            rotationText, { rotationText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                            label = { Text("Ângulo °") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.width(90.dp),
+                        )
+                    }
                     Button(onClick = {
                         val width = widthText.toIntOrNull() ?: selected.w
                         val height = heightText.toIntOrNull() ?: selected.h
