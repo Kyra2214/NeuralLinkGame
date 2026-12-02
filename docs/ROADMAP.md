@@ -191,8 +191,8 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar paredes.
 - [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
 - [~] Implementar obstáculos móveis.
-- [~] Implementar armadilhas.
-- [~] Implementar zonas de dano e zonas seguras.
+- [~] Implementar armadilhas (CP-065: `trap` circular já pode ser inserida, selecionada, renderizada e persistida; usa raio padrão de 0,5 e `TrapState` no loader. Ainda faltam edição específica de gatilho/dano e demais propriedades).
+- [~] Implementar zonas de dano e zonas seguras (CP-065: `damage_zone` e `safe_zone` têm hit-test circular, raios padrão de 0,75, persistência e conversão para `CircularZone`; propriedades específicas ainda pendentes).
 - [~] Implementar ponto inicial do indivíduo.
 - [~] Implementar linha/área de chegada.
 - [~] Implementar portas abertas e fechadas.
