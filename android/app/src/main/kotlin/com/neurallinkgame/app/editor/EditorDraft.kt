@@ -213,7 +213,8 @@ data class EditorDraft(
         if (others.any { other ->
                 (rotated.col until rotated.col + rotated.footprintWidth).any { col ->
                     (rotated.row until rotated.row + rotated.footprintHeight).any { row ->
-                        other.covers(Cell(col, row))
+                        val cell = Cell(col, row)
+                        rotated.covers(cell) && other.covers(cell)
                     }
                 }
             }) {
