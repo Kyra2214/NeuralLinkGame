@@ -421,6 +421,12 @@ data class EditorDraft(
         rotationDegrees: Double? = null,
         offsetX: Double? = null,
         offsetY: Double? = null,
+        keyId: String? = null,
+        doorOpen: Boolean? = null,
+        dangerous: Boolean? = null,
+        cooldownSteps: Int? = null,
+        autoPickup: Boolean? = null,
+        maximumImpulse: Double? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -437,7 +443,18 @@ data class EditorDraft(
             !nextY.isFinite() || nextY < -0.5 || nextY >= 0.5) {
             return EditResult(this, "O deslocamento deve ficar entre -0,5 e menos de 0,5 célula.")
         }
-        val updated = block.copy(type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY)
+        val updated = block.copy(
+            type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY,
+            keyId = keyId ?: block.keyId,
+            doorOpen = doorOpen ?: block.doorOpen,
+            dangerous = dangerous ?: block.dangerous,
+            cooldownSteps = cooldownSteps ?: block.cooldownSteps,
+            autoPickup = autoPickup ?: block.autoPickup,
+            maximumImpulse = maximumImpulse ?: block.maximumImpulse,
+        )
+        if (type == BlockType.Key && updated.keyId.isBlank()) {
+            return EditResult(this, "A chave precisa de um identificador.")
+        }
         val radians = Math.toRadians(angle)
         val halfX = (width * abs(cos(radians)) + height * abs(sin(radians))) / 2.0
         val halfY = (width * abs(sin(radians)) + height * abs(cos(radians))) / 2.0
