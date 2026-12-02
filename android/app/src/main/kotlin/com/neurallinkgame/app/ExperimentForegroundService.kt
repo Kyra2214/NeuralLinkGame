@@ -76,6 +76,7 @@ class ExperimentForegroundService : Service() {
                 acquireCpuWakeLock()
                 if (runJob?.isActive != true) {
                     activeExperimentId = id
+                    broadcastRunState(id, true)
                     runJob = scope.launch { runExperiment(id, startId) }
                 }
                 return START_STICKY
@@ -121,6 +122,7 @@ class ExperimentForegroundService : Service() {
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().remove(KEY_EXPERIMENT_ID).putBoolean(KEY_STOP_REQUESTED, false).apply()
+            broadcastRunState(experimentId, false)
             activeExperimentId = null
             releaseCpuWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -188,6 +190,14 @@ class ExperimentForegroundService : Service() {
             .build()
     }
 
+    private fun broadcastRunState(experimentId: String, running: Boolean) {
+        sendBroadcast(
+            Intent(ACTION_STATE_CHANGED).setPackage(packageName)
+                .putExtra(EXTRA_EXPERIMENT_ID, experimentId)
+                .putExtra(EXTRA_RUNNING, running),
+        )
+    }
+
     private fun updateNotification(message: String) {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
     }
@@ -203,7 +213,9 @@ class ExperimentForegroundService : Service() {
     companion object {
         const val ACTION_START = "com.neurallinkgame.app.action.START_BACKGROUND"
         const val ACTION_STOP = "com.neurallinkgame.app.action.STOP_BACKGROUND"
+        const val ACTION_STATE_CHANGED = "com.neurallinkgame.app.action.BACKGROUND_STATE_CHANGED"
         const val EXTRA_EXPERIMENT_ID = "experiment_id"
+        const val EXTRA_RUNNING = "running"
         private const val CHANNEL_ID = "nlg_experiments"
         private const val NOTIFICATION_ID = 7401
         private const val MAX_LIVE_STEPS = 500
@@ -223,5 +235,8 @@ class ExperimentForegroundService : Service() {
         fun stop(context: Context) {
             context.startService(Intent(context, ExperimentForegroundService::class.java).apply { action = ACTION_STOP })
         }
+
+        fun currentExperimentId(context: Context): String? =
+            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY_EXPERIMENT_ID, null)
     }
 }
