@@ -86,5 +86,8 @@ class CoreBridge(context: Context) {
             exported
         }
 
+    fun mobileExecutionBudget(profileId: String): JSONObject =
+        MobileResourceProfiles.toExecutionBudget(appContext, profileId)
+
     private fun contextResolver() = appContext.contentResolver
 }
