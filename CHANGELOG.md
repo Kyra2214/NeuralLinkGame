@@ -2,6 +2,14 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: painel contextual de propriedades (CP-053, parcial)
+- A ferramenta Selecionar agora exibe propriedades do bloco único selecionado: tipo (parede, obstáculo ou perigo), largura, altura, posição e rotação.
+- `EditorDraft.updateBlock()` aplica alterações de tipo/dimensões somente se a forma rotacionada permanecer dentro da grade, não cobrir A/B e não sobrepor outros blocos.
+- Testes JUnit adicionados para edição válida e recusa de dimensões conflitantes. NÃO executados; build Android não executado.
+- Propriedades avançadas de cada tipo e painel completo de entidades permanecem pendentes.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: copiar e colar conjuntos de blocos (CP-052, parcial)
 - Adicionada área de transferência local ao editor. “Copiar” captura todos os blocos selecionados; “Colar” recria o conjunto preservando tipo, dimensões, rotação e posições relativas, com deslocamento incremental para permitir colagens sucessivas.
 - `EditorDraft.pasteBlocks()` recusa cópias fora da grade, sobre A/B, sobre blocos existentes ou acima do limite máximo, sem alterar o rascunho em caso de erro.
