@@ -399,6 +399,15 @@ class LiveRun:
             ),
             "stationary_cause": stationary_cause,
             "inactivity_penalty_applied": episode._stationary_penalty_applied,
+            "penalty_regime": episode._penalty_regime,
+            "life_policy": (
+                {
+                    "max_steps": episode.life_policy.max_steps,
+                    "minimum_score": episode.life_policy.minimum_score,
+                }
+                if episode.life_policy is not None else None
+            ),
+            "episode_reason": episode.reason,
             "observation_norm": (
                 round(episode.last_observation_norm, 6)
                 if episode.last_observation_norm is not None else None
