@@ -552,3 +552,24 @@ class PersistedGridDraftRoundTripTest {
         org.junit.Assert.assertTrue(params.getBoolean("overwrite"))
     }
 }
+
+
+class SavedPhaseEditorMetadataParsingTest {
+    @org.junit.Test fun phaseDocumentRestoresCanonicalGridMetadata() {
+        val source = EditorDraft(
+            name = "Persistida", cols = 10, rows = 10,
+            start = Cell(0, 1), goal = Cell(9, 8),
+            blocks = listOf(GridBlock(BlockType.Hazard, 3, 4, 2, 3, offsetX = 0.2, offsetY = -0.3)),
+            phaseId = "persistida", overwriteExisting = true,
+        )
+        val payload = org.json.JSONObject()
+            .put("phase_id", "persistida")
+            .put("metadata", org.json.JSONObject().put("grid_editor", source.toParams()))
+        val result = org.json.JSONObject().put(
+            "document",
+            org.json.JSONObject().put("payload", payload).toString(),
+        )
+        val restored = com.neurallinkgame.app.parsePhaseDraft(result)
+        org.junit.Assert.assertEquals(source, restored)
+    }
+}
