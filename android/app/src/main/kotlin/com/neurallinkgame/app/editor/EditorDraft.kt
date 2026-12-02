@@ -261,6 +261,35 @@ data class EditorDraft(
 
 
 
+    /** Atualiza tipo e dimensões de um bloco sem invalidar a fase. */
+    fun updateBlock(index: Int, type: BlockType, width: Int, height: Int): EditResult {
+        val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
+        if (width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) {
+            return EditResult(this, "Largura e altura devem ficar entre 1 e $MAX_SIDE.")
+        }
+        val updated = block.copy(type = type, w = width, h = height)
+        if (updated.col < 0 || updated.row < 0 ||
+            updated.col + updated.footprintWidth > cols ||
+            updated.row + updated.footprintHeight > rows
+        ) {
+            return EditResult(this, "As dimensões ultrapassariam os limites da grade.")
+        }
+        if ((start != null && updated.covers(start)) || (goal != null && updated.covers(goal))) {
+            return EditResult(this, "O bloco não pode cobrir A ou B.")
+        }
+        val others = blocks.filterIndexed { i, _ -> i != index }
+        if (others.any { other ->
+                (updated.col until updated.col + updated.footprintWidth).any { col ->
+                    (updated.row until updated.row + updated.footprintHeight).any { row ->
+                        other.covers(Cell(col, row))
+                    }
+                }
+            }) {
+            return EditResult(this, "As dimensões sobreporiam outro bloco.")
+        }
+        return EditResult(copy(blocks = blocks.mapIndexed { i, item -> if (i == index) updated else item }))
+    }
+
     fun removeBlock(index: Int): EditResult {
         if (index !in blocks.indices) return EditResult(this, "Selecione um bloco válido.")
         return EditResult(copy(blocks = blocks.filterIndexed { i, _ -> i != index }))
