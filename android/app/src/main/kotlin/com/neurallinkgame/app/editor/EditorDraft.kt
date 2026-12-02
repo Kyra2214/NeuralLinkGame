@@ -440,6 +440,7 @@ data class EditorDraft(
     /** Corpo de `phases.create_from_grid`; só chamar com [isReady]. */
     fun toParams(): JSONObject = JSONObject()
         .put("name", name.trim()).put("cols", cols).put("rows", rows)
+        .put("active_layer_id", activeLayerId)
         .put("start", JSONObject().put("col", start!!.col).put("row", start.row))
         .put("goal", JSONObject().put("col", goal!!.col).put("row", goal.row))
         .put(
@@ -464,6 +465,58 @@ data class EditorDraft(
         )
 
     companion object {
+        /** Reconstrói um rascunho persistido em metadata.grid_editor, mantendo todos os detalhes editáveis. */
+        fun fromParams(params: JSONObject): EditorDraft {
+            val cols = params.getInt("cols")
+            val rows = params.getInt("rows")
+            fun readCell(key: String): Cell {
+                val cell = params.getJSONObject(key)
+                return Cell(cell.getInt("col"), cell.getInt("row"))
+            }
+            val layerArray = params.optJSONArray("layers") ?: JSONArray()
+            val layers = if (layerArray.length() == 0) {
+                listOf(EditorLayer("default", "Principal"))
+            } else List(layerArray.length()) { index ->
+                val item = layerArray.getJSONObject(index)
+                EditorLayer(
+                    id = item.getString("layer_id"),
+                    name = item.getString("name"),
+                    order = item.optInt("order", index),
+                    visible = item.optBoolean("visible", true),
+                    locked = item.optBoolean("locked", false),
+                )
+            }
+            val blockArray = params.optJSONArray("blocks") ?: JSONArray()
+            val blocks = List(blockArray.length()) { index ->
+                val item = blockArray.getJSONObject(index)
+                val type = BlockType.values().firstOrNull { it.wire == item.getString("type") }
+                    ?: throw IllegalArgumentException("Tipo de bloco desconhecido: ${item.getString("type")}")
+                GridBlock(
+                    type = type,
+                    col = item.getInt("col"),
+                    row = item.getInt("row"),
+                    w = item.getInt("w"),
+                    h = item.getInt("h"),
+                    rotationDegrees = item.optDouble("rotation_degrees", 0.0),
+                    layerId = item.optString("layer_id", "default"),
+                    offsetX = item.optDouble("offset_x", 0.0),
+                    offsetY = item.optDouble("offset_y", 0.0),
+                )
+            }
+            val activeLayer = params.optString("active_layer_id", "default")
+            require(layers.any { it.id == activeLayer }) { "Camada ativa inexistente no rascunho salvo." }
+            return EditorDraft(
+                name = params.getString("name"),
+                cols = cols,
+                rows = rows,
+                start = readCell("start"),
+                goal = readCell("goal"),
+                blocks = blocks,
+                layers = layers,
+                activeLayerId = activeLayer,
+            )
+        }
+
         const val MAX_SIDE = 1000
         const val MAX_BLOCKS = 5000
         /** Tamanhos oferecidos no menu inicial (quadrados por lado). */
