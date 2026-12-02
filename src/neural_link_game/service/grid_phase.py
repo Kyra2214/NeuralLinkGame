@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from math import radians
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Iterable
@@ -49,11 +50,20 @@ class GridBlock:
     row: int
     width: int
     height: int
+    rotation_degrees: int = 0
+
+    @property
+    def footprint_width(self) -> int:
+        return self.height if self.rotation_degrees % 180 == 90 else self.width
+
+    @property
+    def footprint_height(self) -> int:
+        return self.width if self.rotation_degrees % 180 == 90 else self.height
 
     def covers(self, cell: GridCell) -> bool:
         return (
-            self.col <= cell.col < self.col + self.width
-            and self.row <= cell.row < self.row + self.height
+            self.col <= cell.col < self.col + self.footprint_width
+            and self.row <= cell.row < self.row + self.footprint_height
         )
 
 
@@ -79,15 +89,20 @@ def _block(data: Any, index: int, cols: int, rows: int) -> GridBlock:
     block_type = data.get("type")
     if block_type not in BLOCK_TYPES:
         raise GridPhaseError(f"{label}: tipo desconhecido {block_type!r}.")
+    rotation = _int(data.get("rotation_degrees", 0), f"{label}: rotação")
+    if rotation not in {0, 90, 180, 270}:
+        raise GridPhaseError(f"{label}: rotação deve ser 0, 90, 180 ou 270 graus.")
     block = GridBlock(
         block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
         _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
+        rotation,
     )
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
     if (
         block.col < 0 or block.row < 0
-        or block.col + block.width > cols or block.row + block.height > rows
+        or block.col + block.footprint_width > cols
+        or block.row + block.footprint_height > rows
     ):
         raise GridPhaseError(f"{label} passa dos limites da grade {cols}×{rows}.")
     return block
@@ -116,8 +131,8 @@ def path_exists(cols: int, rows: int, start: GridCell, goal: GridCell, blocks: I
     for block in blocks:
         if not BLOCK_TYPES[block.block_type][1]:
             continue
-        fill = b"\x01" * block.width
-        for row in range(block.row, block.row + block.height):
+        fill = b"\x01" * block.footprint_width
+        for row in range(block.row, block.row + block.footprint_height):
             blocked[row][block.col:block.col + block.width] = fill
     if blocked[start.row][start.col] or blocked[goal.row][goal.col]:
         return False
@@ -174,7 +189,10 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                     properties={"radius": 0.45, "color": "#48a878"}),
     ]
     for index, block in enumerate(blocks, start=1):
-        position = center(block.col + block.width / 2, block.row + block.height / 2)
+        position = center(
+            block.col + block.footprint_width / 2,
+            block.row + block.footprint_height / 2,
+        )
         color = BLOCK_TYPES[block.block_type][0]
         if block.block_type == "damage_zone":
             properties: dict[str, Any] = {
@@ -185,7 +203,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                 "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
             }
         entities.append(PhaseEntity(
-            f"block-{index:04d}", block.block_type, Transform2D(position=position), properties=properties,
+            f"block-{index:04d}", block.block_type, Transform2D(position=position, rotation_radians=radians(block.rotation_degrees)), properties=properties,
         ))
 
     objectives = ObjectiveGraph(objectives=[
