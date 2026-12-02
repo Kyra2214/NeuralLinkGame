@@ -18,7 +18,7 @@ Permitir que o usuário envie um experimento ativo para segundo plano, acompanhe
 - Declarado no manifesto como serviço não exportado, `stopWithTask=false` e tipo `specialUse`.
 - Criado canal de notificação de baixa importância, notificação persistente e ação **Parar após geração**.
 - A execução começa por uma ação explícita do usuário na tela de Experimentos.
-- O ID do experimento e o pedido de parada são persistidos em SharedPreferences para que um serviço recriado com intent nula consiga identificar a execução e honrar a parada pendente.
+- O ID, o PID do processo e o pedido de parada são persistidos em SharedPreferences. Uma recriação sticky registra o novo PID e recupera a execução; se o usuário fizer force-stop e abrir um novo processo, a Activity ignora o ID antigo para não mostrar uma execução fantasma.
 - Uma solicitação para iniciar outro ID enquanto um trabalho está ativo não substitui a sessão em andamento.
 
 ### Orquestração com o núcleo
