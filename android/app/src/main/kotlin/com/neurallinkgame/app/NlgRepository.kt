@@ -1,5 +1,6 @@
 package com.neurallinkgame.app
 
+import android.net.Uri
 import org.json.JSONObject
 
 /** API tipada sobre a ponte JSON. Cada método devolve `Result`: erros do núcleo viram `CoreException`. */
@@ -94,6 +95,12 @@ class NlgRepository(private val bridge: CoreBridge) {
     /** Importa um pacote previamente verificado, recusando colisões de arquivos. */
     suspend fun importBundle(fileName: String) =
         request("bundles.import", JSONObject().put("file_name", fileName))
+
+    /** Transfere e importa um bundle selecionado pelo Storage Access Framework. */
+    suspend fun importBundle(source: Uri) = bridge.importBundle(source)
+
+    /** Exporta o projeto para o destino selecionado pelo Storage Access Framework. */
+    suspend fun exportBundle(destination: Uri) = bridge.exportBundle(destination)
 
     /** Remove apenas o experimento selecionado e os dados exclusivos dele. */
     suspend fun deleteExperiment(id: String) =
