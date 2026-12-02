@@ -403,3 +403,42 @@ class ContinuousBlockOffsetEditingTest {
         org.junit.Assert.assertEquals(0.0, result.draft.blocks.single().offsetX, 0.000001)
     }
 }
+
+
+class ContinuousGeometryMovementRegressionTest {
+    @org.junit.Test fun movingOffsetBlockDetectsCollisionBeyondIntegerFootprint() {
+        val original = EditorDraft(
+            name = "Offset collision", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 2, 2, 1, 1, offsetX = 0.49),
+                GridBlock(BlockType.Obstacle, 3, 2, 1, 1),
+            ),
+        )
+        val result = original.moveBlock(0, 0, 0)
+        org.junit.Assert.assertNotNull(result.error)
+        org.junit.Assert.assertEquals(original.blocks, result.draft.blocks)
+    }
+
+    @org.junit.Test fun movingOffsetBlockCannotCrossWorldBoundary() {
+        val original = EditorDraft(
+            name = "Offset boundary", cols = 10, rows = 10,
+            start = Cell(5, 5), goal = Cell(9, 9),
+            blocks = listOf(GridBlock(BlockType.Wall, 0, 2, 1, 1, offsetX = -0.49)),
+        )
+        val result = original.moveBlock(0, -1, 0)
+        org.junit.Assert.assertNotNull(result.error)
+        org.junit.Assert.assertEquals(original.blocks, result.draft.blocks)
+    }
+
+    @org.junit.Test fun creatingOffsetBlockRejectsIntersectionOutsideIntegerFootprint() {
+        val original = EditorDraft(
+            name = "Offset creation", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            blocks = listOf(GridBlock(BlockType.Wall, 2, 2, 1, 1, offsetX = 0.49)),
+        )
+        val result = original.addSized(BlockType.Obstacle, Cell(3, 2), 1, 1)
+        org.junit.Assert.assertNotNull(result.error)
+        org.junit.Assert.assertEquals(1, result.draft.blocks.size)
+    }
+}
