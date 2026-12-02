@@ -2,6 +2,15 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: histórico de refazer (CP-055, parcial)
+- O histórico do rascunho foi extraído para `DraftHistory`, com pilhas simétricas de undo/redo e limite de 100 snapshots por trilha.
+- Desfazer move o estado atual para a pilha de refazer; refazer restaura o snapshot seguinte e repõe o estado anterior na pilha de desfazer.
+- Uma nova edição depois de desfazer limpa a trilha de refazer, evitando reaplicar alterações de um ramo abandonado.
+- Os botões “Desfazer” e “Refazer” refletem a disponibilidade das respectivas pilhas no editor.
+- Testes unitários Kotlin adicionados para ciclo undo/redo, ramificação, histórico vazio e limite. NÃO executados; build Android não executado.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: camadas visuais, visibilidade e bloqueio (CP-054, parcial)
 - O editor permite criar e selecionar camadas, alternar visibilidade e bloquear/desbloquear edição.
 - Blocos recebem `layer_id`; camadas e propriedades `visible`/`locked` são enviadas pelo editor e persistidas pelo `grid_phase.py` no `PhaseDocument.layers` existente.
