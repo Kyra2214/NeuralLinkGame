@@ -357,6 +357,14 @@ class LiveRun:
                 list(episode.last_neural_action)
                 if episode.last_neural_action is not None else None
             ),
+            "memory_action_source": (
+                episode.last_memory_decision.get("source")
+                if episode.last_memory_decision is not None else None
+            ),
+            "memory_action_record_id": (
+                episode.last_memory_decision.get("record_id")
+                if episode.last_memory_decision is not None else None
+            ),
             "last_action": list(episode.last_action) if episode.last_action is not None else None,
             "last_action_magnitude": (
                 round(sum(value * value for value in episode.last_action) ** 0.5, 6)
