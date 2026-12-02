@@ -16,6 +16,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - O corpo circular normaliza qualquer vetor de ação acima de 1e-12 para direção unitária. Logo, saída pequena não significa movimento lento. O contador legacy só considera inatividade quando a ação física tem norma ≤1e-4 e o deslocamento ≤1e-6 por dez passos.
 - O serviço do aplicativo configura `memory_replay_enabled=False`; memória coletiva também não substitui a ação neural. Replay não é suspeito principal no fluxo Android padrão.
 - Sensores padrão incluem estado próprio, raios, contato, objetivo e proximidade. Com orientação zero, o seno/cosseno do estado próprio inclui cos=1; a observação inicial padrão não é toda zero, embora uma saída nula ainda seja possível conforme os parâmetros da rede.
+- `PhysicsSystem` integra velocidade por `delta_seconds` em subpassos de até 0,2 unidade; colisões corrigem posição e removem a componente de velocidade contra a superfície. `EpisodeRunner.reset()` cria estado físico novo, reconecta o mesmo cérebro e preserva políticas/configurações necessárias. Nenhum defeito estático de reset ou integração foi encontrado.
 - A telemetria existente já expõe norma da observação, saída neural, origem de replay, ação aplicada, magnitude, deslocamento, contador de inatividade, contatos, velocidade e motivo terminal. Nenhuma alteração executável foi necessária nesta etapa.
 - **Status:** auditoria estática documental concluída; causa raiz dos descendentes imóveis ainda não confirmada por execução. Sem testes, build, benchmark ou simulação.
 
