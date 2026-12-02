@@ -27,8 +27,11 @@ MAX_BLOCKS = 5000
 
 # tipo do bloco -> (cor de prévia, bloqueia a passagem)
 BLOCK_TYPES: dict[str, tuple[str, bool]] = {
+    "floor": ("#39434f", False),
+    "path": ("#596675", False),
     "wall": ("#7d8794", True),
     "obstacle": ("#8a6d4b", True),
+    "platform": ("#647d83", True),
     "damage_zone": ("#a94343", False),
 }
 
@@ -249,8 +252,15 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         raise GridPhaseError(f"Máximo de {MAX_BLOCKS} blocos por fase.")
     blocks = [_block(item, index, cols, rows, known_layers) for index, item in enumerate(raw_blocks)]
     for index, block in enumerate(blocks):
-        if block.covers(start) or block.covers(goal):
+        if BLOCK_TYPES[block.block_type][1] and (block.covers(start) or block.covers(goal)):
             raise GridPhaseError(f"Bloco {index + 1} cobre o ponto A ou o ponto B.")
+        if BLOCK_TYPES[block.block_type][1]:
+            for other_index, other in enumerate(blocks[:index]):
+                if BLOCK_TYPES[other.block_type][1] and any(
+                    block.covers(GridCell(col, row)) and other.covers(GridCell(col, row))
+                    for col in range(cols) for row in range(rows)
+                ):
+                    raise GridPhaseError(f"Blocos {other_index + 1} e {index + 1} se sobrepõem.")
 
     requested_id = params.get("phase_id")
     phase_id = requested_id if isinstance(requested_id, str) and requested_id else unique_phase_id(
