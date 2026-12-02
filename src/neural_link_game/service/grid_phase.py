@@ -51,6 +51,7 @@ class GridBlock:
     width: int
     height: int
     rotation_degrees: int = 0
+    layer_id: str = "default"
 
     @property
     def footprint_width(self) -> int:
@@ -82,7 +83,7 @@ def _cell(data: Any, label: str, cols: int, rows: int) -> GridCell:
     return cell
 
 
-def _block(data: Any, index: int, cols: int, rows: int) -> GridBlock:
+def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) -> GridBlock:
     label = f"Bloco {index + 1}"
     if not isinstance(data, dict):
         raise GridPhaseError(f"{label} inválido.")
@@ -90,12 +91,15 @@ def _block(data: Any, index: int, cols: int, rows: int) -> GridBlock:
     if block_type not in BLOCK_TYPES:
         raise GridPhaseError(f"{label}: tipo desconhecido {block_type!r}.")
     rotation = _int(data.get("rotation_degrees", 0), f"{label}: rotação")
+    layer_id = data.get("layer_id", "default")
+    if not isinstance(layer_id, str) or layer_id not in known_layers:
+        raise GridPhaseError(f"{label}: camada inexistente ou inválida.")
     if rotation not in {0, 90, 180, 270}:
         raise GridPhaseError(f"{label}: rotação deve ser 0, 90, 180 ou 270 graus.")
     block = GridBlock(
         block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
         _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
-        rotation,
+        rotation, layer_id,
     )
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
@@ -164,12 +168,41 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
     goal = _cell(params.get("goal"), "Ponto B (chegada)", cols, rows)
     if start == goal:
         raise GridPhaseError("Os pontos A e B não podem ocupar o mesmo quadrado.")
+    raw_layers = params.get("layers")
+    if raw_layers is None:
+        layers = [PhaseLayer("default", "Principal", order=0)]
+    else:
+        if not isinstance(raw_layers, list) or not raw_layers:
+            raise GridPhaseError("layers deve ser uma lista não vazia.")
+        layers = []
+        for index, item in enumerate(raw_layers):
+            if not isinstance(item, dict):
+                raise GridPhaseError(f"Camada {index + 1} inválida.")
+            layer_id, layer_name = item.get("layer_id"), item.get("name")
+            order = item.get("order", index)
+            visible, locked = item.get("visible", True), item.get("locked", False)
+            if not isinstance(layer_id, str) or not layer_id.strip():
+                raise GridPhaseError(f"Camada {index + 1}: layer_id inválido.")
+            if not isinstance(layer_name, str) or not layer_name.strip():
+                raise GridPhaseError(f"Camada {index + 1}: nome inválido.")
+            if isinstance(order, bool) or not isinstance(order, int):
+                raise GridPhaseError(f"Camada {index + 1}: order deve ser inteiro.")
+            if not isinstance(visible, bool) or not isinstance(locked, bool):
+                raise GridPhaseError(f"Camada {index + 1}: visible e locked devem ser booleanos.")
+            layers.append(PhaseLayer(layer_id, layer_name, order, visible, locked))
+        if len({layer.layer_id for layer in layers}) != len(layers):
+            raise GridPhaseError("Existem IDs de camada duplicados.")
+    known_layers = {layer.layer_id for layer in layers}
+    if "default" not in known_layers:
+        layers.append(PhaseLayer("default", "Principal", order=len(layers)))
+        known_layers.add("default")
+
     raw_blocks = params.get("blocks", [])
     if not isinstance(raw_blocks, list):
         raise GridPhaseError("blocks deve ser uma lista.")
     if len(raw_blocks) > MAX_BLOCKS:
         raise GridPhaseError(f"Máximo de {MAX_BLOCKS} blocos por fase.")
-    blocks = [_block(item, index, cols, rows) for index, item in enumerate(raw_blocks)]
+    blocks = [_block(item, index, cols, rows, known_layers) for index, item in enumerate(raw_blocks)]
     for index, block in enumerate(blocks):
         if block.covers(start) or block.covers(goal):
             raise GridPhaseError(f"Bloco {index + 1} cobre o ponto A ou o ponto B.")
@@ -203,7 +236,9 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                 "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
             }
         entities.append(PhaseEntity(
-            f"block-{index:04d}", block.block_type, Transform2D(position=position, rotation_radians=radians(block.rotation_degrees)), properties=properties,
+            f"block-{index:04d}", block.block_type,
+            Transform2D(position=position, rotation_radians=radians(block.rotation_degrees)),
+            layer_id=block.layer_id, properties=properties,
         ))
 
     objectives = ObjectiveGraph(objectives=[
@@ -215,7 +250,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
     phase = PhaseDocument(
         phase_id=phase_id, name=name.strip(), width_cells=cols, height_cells=rows,
         cell_width=1.0, cell_height=1.0,
-        layers=[PhaseLayer("default", "Default")], entities=entities, objectives=objectives,
+        layers=layers, entities=entities, objectives=objectives,
         metadata={"origin": "grid-editor", "grid": {"cols": cols, "rows": rows}},
     )
     return phase, path_exists(cols, rows, start, goal, blocks)
