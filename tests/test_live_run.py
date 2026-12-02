@@ -73,8 +73,12 @@ def test_descendants_receive_neural_actions_and_move_after_generation_zero(tmp_p
     assert len(diagnostics) == 3
     # Toda vida descendente precisa produzir uma ação finita; ao menos uma deve
     # converter a decisão em deslocamento físico no primeiro tick.
+    assert all(member["neural_action"] is not None for member in diagnostics)
+    assert all(member["observation_norm"] is not None for member in diagnostics)
+    assert all(isfinite(member["observation_norm"]) for member in diagnostics)
     assert all(member["last_action"] is not None for member in diagnostics)
     assert all(member["last_action_magnitude"] is not None for member in diagnostics)
+    assert all(isfinite(value) for member in diagnostics for value in member["neural_action"])
     assert all(isfinite(value) for member in diagnostics for value in member["last_action"])
     assert any(member["last_action_magnitude"] > 1e-8 for member in diagnostics)
     assert any(
