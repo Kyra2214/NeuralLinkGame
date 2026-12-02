@@ -2,6 +2,13 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Evolução: diagnóstico de decisão e movimento dos descendentes (CP-061, parcial)
+- `EpisodeRunner` mantém a última ação física e o deslocamento efetivamente produzido em cada tick.
+- O quadro ao vivo expõe ação, magnitude, deslocamento e contador de imobilidade por indivíduo, separando cérebro silencioso de ação bloqueada pela física.
+- Adicionado teste de regressão que conclui a geração 0, inicia a geração 1 e verifica decisões finitas e deslocamento entre descendentes.
+- A auditoria confirmou que `PopulationBreeder` clona/muta e conecta os cérebros e que `PopulationRunner` executa observação, decisão e passo nas gerações seguintes. A causa da imobilidade ainda não foi isolada nem corrigida.
+- Testes adicionados, NÃO executados. Nenhuma simulação, build ou benchmark executado.
+
 ### Editor Android: base de posicionamento contínuo (CP-060, parcial)
 - `GridBlock` agora carrega `offsetX`/`offsetY` contínuos em unidades de célula, normalizados em `[-0.5, 0.5)`; valores antigos continuam equivalentes a zero.
 - O editor expõe os dois deslocamentos nas propriedades do bloco, aplica validação finita/intervalar e desenha o centro com os offsets.
