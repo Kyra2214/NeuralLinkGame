@@ -94,6 +94,8 @@ fun PhaseEditorScreen(
     var widthText by rememberSaveable { mutableStateOf("1") }
     var heightText by rememberSaveable { mutableStateOf("1") }
     var rotationText by rememberSaveable { mutableStateOf("0") }
+    var offsetXText by rememberSaveable { mutableStateOf("0") }
+    var offsetYText by rememberSaveable { mutableStateOf("0") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var newLayerName by rememberSaveable { mutableStateOf("") }
@@ -138,6 +140,8 @@ fun PhaseEditorScreen(
                         selectedBlockType = selected.type
                         widthText = selected.w.toString()
                         heightText = selected.h.toString()
+                        offsetXText = selected.offsetX.toString()
+                        offsetYText = selected.offsetY.toString()
                     }
                 } else {
                     selectedBlockIndices = emptyList()
@@ -380,10 +384,26 @@ fun PhaseEditorScreen(
                         val width = widthText.toIntOrNull() ?: selected.w
                         val height = heightText.toIntOrNull() ?: selected.h
                         val angle = rotationText.replace(',', '.').toDoubleOrNull() ?: selected.rotationDegrees
-                        val error = onEdit { it.updateBlock(index, selectedBlockType, width, height, angle) }
+                        val offsetX = offsetXText.replace(',', '.').toDoubleOrNull() ?: selected.offsetX
+                        val offsetY = offsetYText.replace(',', '.').toDoubleOrNull() ?: selected.offsetY
+                        val error = onEdit { it.updateBlock(index, selectedBlockType, width, height, angle, offsetX, offsetY) }
                         report(error)
                         if (error == null) rotationText = angle.toString()
                     }) { Text("Aplicar") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        offsetXText, { offsetXText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' || ch == '-' }.take(8) },
+                        label = { Text("Desloc. X") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        offsetYText, { offsetYText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' || ch == '-' }.take(8) },
+                        label = { Text("Desloc. Y") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
