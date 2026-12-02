@@ -19,6 +19,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { NlgApp(viewModel) }
+        setContent { NlgApp(viewModel, onBackgroundRun = { id -> ExperimentForegroundService.start(this, id) }) }
     }
 }
