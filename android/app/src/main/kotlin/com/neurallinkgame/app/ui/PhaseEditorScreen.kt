@@ -83,6 +83,7 @@ fun PhaseEditorScreen(
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
     var selectedBlockIndices by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var selectedBlockType by rememberSaveable { mutableStateOf(BlockType.Wall) }
     var clipboard by remember { mutableStateOf(emptyList<GridBlock>()) }
     var pasteCount by remember { mutableStateOf(0) }
     var widthText by rememberSaveable { mutableStateOf("1") }
@@ -102,10 +103,17 @@ fun PhaseEditorScreen(
         when {
             tool == Tool.Select -> {
                 val hit = draft.blocks.indexOfLast { it.covers(cell) }
-                selectedBlockIndices = when {
+                val nextSelection = when {
                     hit < 0 -> emptyList()
                     hit in selectedBlockIndices -> selectedBlockIndices - hit
                     else -> selectedBlockIndices + hit
+                }
+                selectedBlockIndices = nextSelection
+                nextSelection.singleOrNull()?.let { index ->
+                    val selected = draft.blocks[index]
+                    selectedBlockType = selected.type
+                    widthText = selected.w.toString()
+                    heightText = selected.h.toString()
                 }
                 if (hit < 0) onNotify("Nenhum bloco nesse quadrado.")
             }
@@ -227,6 +235,47 @@ fun PhaseEditorScreen(
                         }
                     }, enabled = clipboard.isNotEmpty()) { Text("Colar") }
                 }
+            }
+        }
+        if (tool == Tool.Select && selectedIndices.size == 1) {
+            val index = selectedIndices.single()
+            val selected = draft.blocks[index]
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Propriedades do bloco", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        widthText, { widthText = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Largura") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(100.dp),
+                    )
+                    Text("×")
+                    OutlinedTextField(
+                        heightText, { heightText = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Altura") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(100.dp),
+                    )
+                    Button(onClick = {
+                        val width = widthText.toIntOrNull() ?: selected.w
+                        val height = heightText.toIntOrNull() ?: selected.h
+                        report(onEdit { it.updateBlock(index, selectedBlockType, width, height) })
+                    }) { Text("Aplicar") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BlockType.values().forEach { type ->
+                        FilterChip(
+                            selected = selectedBlockType == type,
+                            onClick = { selectedBlockType = type },
+                            label = { Text(type.label) },
+                        )
+                    }
+                }
+                Text(
+                    "Posição: ${selected.col + 1}, ${selected.row + 1} · Rotação: ${selected.rotationDegrees}°",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (tool.blockType() != null) {
