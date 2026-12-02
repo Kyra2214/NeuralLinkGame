@@ -52,6 +52,7 @@ Permitir que o usuário preserve e transporte fases, experimentos, gerações, c
 - `f361aa82` adiciona ações ao ViewModel.
 - `10981163` cria a tela Dados.
 - `45fb2966` integra a aba à navegação Compose.
+- `78e55000` normaliza os resultados da ponte SAF como `Result<JSONObject>` na camada de repositório.
 - `0b4f4b67`, `b0eb151b`, `848b2680`, `90d03471` atualizam documentação e retomada.
 
 ## Limites e validação
