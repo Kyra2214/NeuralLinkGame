@@ -43,11 +43,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.neurallinkgame.app.ExperimentState
 import com.neurallinkgame.app.ExperimentSummary
 import com.neurallinkgame.app.PhaseEntry
 import com.neurallinkgame.app.PopulationInfo
 import com.neurallinkgame.app.MobileResourceProfile
+import com.neurallinkgame.app.MobileResourceProfiles
 
 private val IdPattern = Regex("[A-Za-z0-9_-]+")
 
@@ -247,7 +249,7 @@ private fun CreateDialog(
     var lifeSteps by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MAX_STEPS.toString()) }
     var lifeFloor by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MINIMUM_SCORE.toString()) }
     var resourceProfile by rememberSaveable { mutableStateOf(MobileResourceProfile.BALANCED.id) }
-    val selectedProfile = MobileResourceProfile.fromId(resourceProfile)
+    val selectedProfile = MobileResourceProfiles.effectiveProfile(LocalContext.current, resourceProfile)
     val cleanId = id.trim()
     val idError = when {
         cleanId.isEmpty() -> null // ainda não digitou: sem erro, só botão desabilitado
