@@ -301,6 +301,9 @@ private fun CreateDialog(
                     }
                 }
                 Text("O modo de economia de energia e a temperatura podem reduzir automaticamente um nível. O limite de memória é calculado com a memória do aparelho no início.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (selectedProfile.id != resourceProfile) {
+                    Text("Perfil efetivo agora: ${selectedProfile.label}, ajustado para energia/temperatura.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                }
                 Text("Fase", style = MaterialTheme.typography.labelLarge)
                 phases.forEach { phase ->
                     Row(
