@@ -2,15 +2,16 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-11-30 (CP-046)
+**Atualizado em:** 2026-12-02 (CP-047)
 **Branch autorizada:** main  
-**Trabalho atual:** ZIPs sequenciais fora do GitHub; o último commit verificado no GitHub (`10ff74aa8f535024fde396915b7c6ec77e403716`) é anterior aos checkpoints deste ciclo.
+**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. Último commit publicado deste checkpoint: `abd8e429803680a49c6cef27faf81bcfc2e9d2b3`.
 
 ## Estado real do roadmap
 
-- Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 23.
+- Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 24.
 - Fase 0: especificação documental concluída.
 - Fases 1 a 19: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes. Fases 16 a 19 possuem subsistemas escritos/conectados, sem validação de execução.
+- Fase 15: parcial. CP-047 isolou a consulta episódica por indivíduo, tornou a consulta coletiva não diretiva e removeu vetores de ação/coordenadas da comunicação entregue aos agentes. O acervo completo de evidências continua preservado para auditoria. O replay coletivo foi desligado; replay episódico consulta somente a própria vida. A terceira melhoria pendente é ampliar o Observatório para registrar observações, ações, eventos e resultados completos de cada vida.
 - Fase 20: parcial. BodyProfile, corpo retangular experimental, RectangleCollider, ação diferencial, sensor de dimensões, adaptação da interface neural, snapshots schema 2 e colisões mistas estão escritos. SkillTransferRegistry avalia elegibilidade entre perfis, sem transferência automática de pesos/políticas. Novos corpos permanecem fora do escopo até validação dos fundamentos.
 - Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução e recuperação por checkpoint de fronteira foram implementados. Sweep-and-prune AABB, ExecutionBudget e BinaryArtifactVerifier com manifesto SHA-256 para arquivos binários selecionados estão escritos. `ExecutionBudget.max_memory_bytes` amostra RSS/Working Set antes e depois de cada tick e aborta a geração se o teto operacional for excedido; isso não é uma quota rígida do kernel. Benchmarks reais, quota rígida de RAM imposta pelo sistema operacional e migrações adicionais continuam pendentes.
 - Fase 22: implementação integrada em código. Comunicação limitada/TTL, quadro de objetivos compartilhados com leases e commit na fronteira do tick, papéis one-hot, codec neural, lockstep de duas fases, mutação topológica, topologias heterogêneas, ObservationMask, replay/memória controlada, SkillTransferMatrixEvaluator, RoleSpecializationEvaluator e ResearchMatrixRunner estão escritos. ResearchMatrixRunner inclui análise pareada por seed com bootstrap 95% e permutação exata/Monte Carlo; sem correção múltipla e sem alegação causal. MemoryRetentionPolicy filtra consultas por idade, confiança e limite por contexto sem apagar histórico. Os parâmetros de distância máxima de estado do replay agora também são validados na configuração da variante. Especialização causal, consolidação/esquecimento físico, validação empírica da retenção e transferência efetiva dependem de experimentos/decisões. Nenhum experimento foi executado.
@@ -19,8 +20,9 @@
 - Percentual global: não calculado. Há módulos parciais e nenhuma validação final.
 - Testes: a suíte Python foi executada no CP-041 (394 aprovados, 2 ignorados, 0 falhas, por um executor substituto do pytest; ver `docs/TEST_RESULTS.md`). Nenhuma validação em aparelho Android foi reportada.
 
-## Checkpoints do ciclo atual (trabalho fora do GitHub: ZIP sequencial)
+## Checkpoints do ciclo atual (commits diretamente no GitHub)
 
+- CP-047 (2026-12-02, commits encadeados na `main`): memória episódica privada; `query_for_agent()` filtra estados, observações brutas, ações, vetores e dados espaciais; replay coletivo desativado; mensagens coletivas sanitizadas na escrita e leitura, inclusive registros antigos; `area-discovery` substituída por `experience-note` sem coordenadas; depósito coletivo sanitiza eventos arquivados e herança. Testes adicionados em `tests/test_collective_memory_boundaries.py`, NÃO executados. Arquivos: `memory/world_knowledge.py`, `memory/collective_memory.py`, `memory/experience_deposit.py`, `engine/episode.py`, `evolution/coordinator.py`, docs e testes. Último commit CP-047: `abd8e429803680a49c6cef27faf81bcfc2e9d2b3`. Próximo: Observatório com histórico completo de cada vida.
 - CP-046 (2026-11-30, um ZIP): M3 e M4 de `docs/CORRECOES_CHAT_E_TURNOS.md`. C3 (remetente guarda antes de publicar; no serviço ao vivo a descoberta já vai ao banco geral pelo classificador), C1 (TTL de 2 rodadas com arquivamento antes de apagar: `configure_message_lifecycle`, ligado no serviço e no exemplo 2+X; conta rodadas, não o `tick` por vida), C2 (2+X em `continuous`, flag `collective_evidence_overlay` mantém a sobreposição somente leitura) e C4 (`read_recent_messages`). Testes escritos e NÃO executados: `tests/test_message_lifecycle.py`; ajustado `tests/test_integration_consolidation.py`. Separação código/documentação verificada. Próximo: M1 (medição antes/depois, V5 só após medir) e validação final; arquivos tocados: `memory/world_knowledge.py`, `engine/episode.py`, `service/core_service.py`, `examples/run_a_to_b_population.py`.
 
 - CP-044/CP-045 (2026-11-30, um ZIP): V1 a V4 do `CORRECOES_CHAT_E_TURNOS.md` (observação reaproveitada, uma leitura do chat por tick, uma consulta por rodada, evidência em lote). Testes escritos e NÃO executados: `tests/test_turn_cost.py`, `tests/test_chat_round_cache.py`. Próximo (feito no CP-046): C3, C1+C2, C4; resta V5 após medição.
@@ -36,15 +38,9 @@
 
 ## Próxima ação
 
-Plano de seis pontos. Estado por ponto:
-
-- **5, política de vida:** núcleo e serviço escritos (CP-038); piso de pontuação provado em execução no serviço Python (CP-040). Tela escrita no app (CP-043, sem build); falta provar em aparelho.
-- **1, indicadores:** núcleo escrito (CP-039) e tela escrita no Laboratório (CP-042, sem build). Falta compilar, ver em aparelho e calibrar o limiar de 5% com dados reais.
-- **2, chat nas decisões:** núcleo e serviço escritos, com compatibilidade para cérebros e checkpoints antigos (CP-040); interruptor no diálogo de criação escrito (CP-042, sem build). Falta compilar e medir se melhora algo em execução real.
-- **4, SQLite:** código escrito e testado no serviço Python (CP-041): conexão persistente, `synchronous=NORMAL`, uma transação por rodada, contadores de tempo e de operações. Falta a medição em aparelho Android (`python -m neural_link_game.lab.storage_benchmark --directory <pasta do app>`) e ler o campo `storage` do quadro ao vivo numa execução real.
-- **3, CI/APK:** exige autorização para executar o workflow.
-- **Causa do -1478:** continua hipótese; precisa do registro de eventos desse indivíduo.
-- **Tela de configuração:** expõe `chat_decision` e consome `experiments.learning` (CP-042, sem build). Expõe também `life_policy` (`max_steps`, `minimum_score`, CP-043, sem build).
+1. **CP-048, Observatório de vidas:** auditar a persistência atual de episódios, eventos, observações e ações; definir um registro durável por vida que sobreviva à reutilização dos bancos individuais; ampliar o gerador HTML com filtros por indivíduo/geração/episódio e linha do tempo de observações, ações, eventos e resultados. Preservar o mapa espacial global e manter o observatório somente leitura.
+2. Depois do CP-048, retornar ao Roadmap na próxima pendência executável em ordem. Não executar testes, builds ou benchmarks até a validação final.
+3. Percentual global continua não calculado; não declarar conclusão enquanto houver itens [ ], [~], validação final ou dependências físicas pendentes.
 
 ## Regras permanentes de desenvolvimento
 
