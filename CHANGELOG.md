@@ -2,6 +2,15 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Auditoria do posicionamento livre no editor Android (CP-059, análise)
+- Confirmado que `EditorDraft.GridBlock` e `GridCell` usam coordenadas inteiras; `PhaseEditorScreen` converte o toque em célula por `floor()` e desenha o bloco a partir do footprint inteiro.
+- `EditorDraft.toParams()` serializa `col` e `row` inteiros. `grid_phase._block()` rejeita coordenadas não inteiras, e `build_grid_phase()` deriva a posição física do centro do footprint, sem consumir offset livre.
+- O modelo geral `PhaseDocument`/`Transform2D` aceita posição contínua, mas essa capacidade ainda não atravessa o fluxo do editor em grade.
+- Decisão: não implementar um deslocamento apenas visual. O recurso exige mudanças coerentes em serialização, modelo Kotlin/Python, geometria/limites/colisões, hit-testing, renderização, pathfinding, clipboard, edição em grupo, undo/redo e salvamento/reabertura.
+- Nenhum teste, build ou benchmark foi executado.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: rotação arbitrária de blocos (CP-058, parcial)
 - O campo “Ângulo °” aceita valores decimais de 0° até menos de 360°; o modelo Kotlin e o núcleo Python já representam e validam ângulos arbitrários.
 - A interseção entre bloco rotacionado e células, o footprint, a validação de sobreposição, o pathfinding e o `Transform2D.rotation_radians` preservam a orientação no mundo.
