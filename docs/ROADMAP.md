@@ -7,7 +7,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
-> Relatório consolidado: [Auditoria técnica CP-060 a CP-069](audits/AUDIT_CP060_CP069_2026-12-02.md).
+> Relatório consolidado: [Auditoria técnica CP-060 a CP-070](audits/AUDIT_CP060_CP070_2026-12-02.md).
 
 ## CP-069: auditoria estática da saída neural até a ação física
 
@@ -20,6 +20,15 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - A telemetria existente já expõe norma da observação, saída neural, origem de replay, ação aplicada, magnitude, deslocamento, contador de inatividade, contatos, velocidade e motivo terminal. Nenhuma alteração executável foi necessária nesta etapa.
 - A regressão `test_descendants_receive_neural_actions_and_move_after_generation_zero` foi fortalecida para exigir deslocamento de cada indivíduo nas gerações 1, 2 e 3 (não apenas um membro) e ausência de replay no caminho padrão. Escrita, NÃO executada.
 - **Status:** auditoria estática documental concluída; causa raiz dos descendentes imóveis ainda não confirmada por execução. Sem testes, build, benchmark ou simulação.
+
+
+## CP-070: auditoria de causas de morte e penalidades
+
+- A terceira entrada na mesma célula aplica -30 no regime `legacy`; com o piso padrão -30, pode encerrar uma vida no mesmo tick conforme o saldo anterior.
+- Sem descoberta própria, a pressão de exploração começa a cobrar no tick 150 e aplica -10 por intervalo padrão de 50 passos; pode somar-se a outras penalidades até o piso.
+- Armadilhas podem reduzir a saúde até zero e teletransportadores perigosos podem emitir `entity.died` diretamente. A falha do objetivo encerra a vida independentemente do piso de pontuação.
+- O motivo terminal distingue `objective_or_agent_failure`, `score_floor` e `step_limit`. A auditoria final deverá cruzar esse motivo com os eventos do episódio; não inferir causa apenas pelo saldo final.
+- **Status:** inspeção estática/documental; sem alteração de regras e sem execução.
 
 ## CP-067: diagnóstico explícito de imobilidade e penalidade
 
