@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from math import radians
+from math import ceil, cos, isfinite, radians, sin
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Iterable
@@ -50,21 +50,39 @@ class GridBlock:
     row: int
     width: int
     height: int
-    rotation_degrees: int = 0
+    rotation_degrees: float = 0.0
     layer_id: str = "default"
 
     @property
     def footprint_width(self) -> int:
-        return self.height if self.rotation_degrees % 180 == 90 else self.width
+        angle = radians(self.rotation_degrees)
+        return max(1, ceil(abs(self.width * cos(angle)) + abs(self.height * sin(angle)) - 1e-9))
 
     @property
     def footprint_height(self) -> int:
-        return self.width if self.rotation_degrees % 180 == 90 else self.height
+        angle = radians(self.rotation_degrees)
+        return max(1, ceil(abs(self.width * sin(angle)) + abs(self.height * cos(angle)) - 1e-9))
 
     def covers(self, cell: GridCell) -> bool:
+        angle = radians(self.rotation_degrees)
+        quarter_turn = self.rotation_degrees % 90.0
+        if quarter_turn < 1e-9 or 90.0 - quarter_turn < 1e-9:
+            return (
+                self.col <= cell.col < self.col + self.footprint_width
+                and self.row <= cell.row < self.row + self.footprint_height
+            )
+        cosine, sine = cos(angle), sin(angle)
+        dx = cell.col + 0.5 - (self.col + self.footprint_width / 2.0)
+        dy = cell.row + 0.5 - (self.row + self.footprint_height / 2.0)
+        half_width, half_height, cell_half = self.width / 2.0, self.height / 2.0, 0.5
+        epsilon = 1e-9
         return (
-            self.col <= cell.col < self.col + self.footprint_width
-            and self.row <= cell.row < self.row + self.footprint_height
+            abs(dx) < cell_half + half_width * abs(cosine) + half_height * abs(sine) - epsilon
+            and abs(dy) < cell_half + half_width * abs(sine) + half_height * abs(cosine) - epsilon
+            and abs(dx * cosine + dy * sine)
+            < half_width + cell_half * (abs(cosine) + abs(sine)) - epsilon
+            and abs(-dx * sine + dy * cosine)
+            < half_height + cell_half * (abs(sine) + abs(cosine)) - epsilon
         )
 
 
@@ -72,6 +90,14 @@ def _int(value: Any, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise GridPhaseError(f"{label} deve ser um número inteiro.")
     return value
+
+
+def _rotation(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+        raise GridPhaseError(f"{label} deve ser um número finito.")
+    if not 0 <= value < 360:
+        raise GridPhaseError(f"{label} deve ficar entre 0 e menos de 360 graus.")
+    return float(value)
 
 
 def _cell(data: Any, label: str, cols: int, rows: int) -> GridCell:
@@ -90,12 +116,10 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     block_type = data.get("type")
     if block_type not in BLOCK_TYPES:
         raise GridPhaseError(f"{label}: tipo desconhecido {block_type!r}.")
-    rotation = _int(data.get("rotation_degrees", 0), f"{label}: rotação")
+    rotation = _rotation(data.get("rotation_degrees", 0), f"{label}: rotação")
     layer_id = data.get("layer_id", "default")
     if not isinstance(layer_id, str) or layer_id not in known_layers:
         raise GridPhaseError(f"{label}: camada inexistente ou inválida.")
-    if rotation not in {0, 90, 180, 270}:
-        raise GridPhaseError(f"{label}: rotação deve ser 0, 90, 180 ou 270 graus.")
     block = GridBlock(
         block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
         _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
@@ -135,9 +159,15 @@ def path_exists(cols: int, rows: int, start: GridCell, goal: GridCell, blocks: I
     for block in blocks:
         if not BLOCK_TYPES[block.block_type][1]:
             continue
-        fill = b"\x01" * block.footprint_width
-        for row in range(block.row, block.row + block.footprint_height):
-            blocked[row][block.col:block.col + block.footprint_width] = fill
+        if block.rotation_degrees % 90.0 < 1e-9 or 90.0 - (block.rotation_degrees % 90.0) < 1e-9:
+            fill = b"\x01" * block.footprint_width
+            for row in range(block.row, block.row + block.footprint_height):
+                blocked[row][block.col:block.col + block.footprint_width] = fill
+        else:
+            for row in range(block.row, block.row + block.footprint_height):
+                for col in range(block.col, block.col + block.footprint_width):
+                    if block.covers(GridCell(col, row)):
+                        blocked[row][col] = 1
     if blocked[start.row][start.col] or blocked[goal.row][goal.col]:
         return False
     seen = [bytearray(cols) for _ in range(rows)]
