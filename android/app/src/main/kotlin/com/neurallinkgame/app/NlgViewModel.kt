@@ -70,6 +70,24 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         _state.update { it.copy(openingPhase = null) }
     }
 
+    fun editPhase(phaseId: String) = viewModelScope.launch {
+        if (_state.value.openingPhase != null || _state.value.draft != null) return@launch
+        _state.update { it.copy(openingPhase = phaseId) }
+        repository.phaseDraft(phaseId)
+            .onSuccess { draft ->
+                _state.update {
+                    it.copy(
+                        draft = draft,
+                        draftHistory = DraftHistory(),
+                        preview = null,
+                        previewIssues = emptyList(),
+                    )
+                }
+            }
+            .onFailure(::fail)
+        _state.update { it.copy(openingPhase = null) }
+    }
+
     fun openSetup() = _state.update { it.copy(settingUp = true) }
 
     fun cancelSetup() = _state.update { it.copy(settingUp = false) }
