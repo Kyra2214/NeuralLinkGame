@@ -1,9 +1,13 @@
 from types import SimpleNamespace
+import json
+import sqlite3
+import time
 
 import pytest
 
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 
@@ -132,3 +136,57 @@ def test_episodic_query_remains_private_even_with_legacy_shared_flag(tmp_path):
     episodes = EpisodeRunner.query_episodic_memory(runner)
 
     assert [item["individual_id"] for item in episodes] == ["agent-a"]
+
+
+
+def test_legacy_chat_rows_are_sanitized_when_read(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    with sqlite3.connect(memory.database_path) as db:
+        db.execute(
+            """INSERT INTO collective_messages(
+                map_id, sender_id, generation, episode_id, tick, message_type,
+                payload_json, recipient_id, created_at
+            ) VALUES(?,?,?,?,?,?,?,?,?)""",
+            (
+                "map", "old-agent", 1, "old-episode", 4, "experience-note",
+                json.dumps({
+                    "result": "positive",
+                    "action": {"vector": [1.0, 0.0]},
+                    "position": {"x": 5, "y": 8},
+                    "evidence": {"event": "door.opened"},
+                }),
+                None, time.time(),
+            ),
+        )
+
+    messages = memory.read_messages(
+        map_id="map", reader_id="new-agent", after_message_id=0
+    )
+
+    assert messages[0]["payload"] == {
+        "result": "positive", "evidence": {"event": "door.opened"}
+    }
+
+
+def test_experience_deposit_sanitizes_archived_and_inherited_events(tmp_path):
+    deposit = CollectiveExperienceDeposit(tmp_path / "deposit.sqlite3")
+    deposit.archive("map", [{
+        "message_id": 1,
+        "sender_id": "agent-a",
+        "generation": 1,
+        "tick": 8,
+        "message_type": "interaction-result",
+        "recipient_id": None,
+        "payload": {
+            "result": "success",
+            "action": {"vector": [0.0, 1.0]},
+            "coordinates": {"x": 4, "y": 9},
+            "consequence": {"event": "door.opened"},
+        },
+    }])
+
+    baseline = deposit.baseline("map")
+
+    assert baseline["events"][0]["payload"] == {
+        "result": "success", "consequence": {"event": "door.opened"}
+    }
