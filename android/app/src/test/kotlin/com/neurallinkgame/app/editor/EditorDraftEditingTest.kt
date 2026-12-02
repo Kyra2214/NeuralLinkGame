@@ -726,3 +726,16 @@ class InteractiveElementDraftPersistenceTest {
     }
 
 }
+
+
+class NonBlockingInteractionPlacementTest {
+    @org.junit.Test fun startAndGoalCanShareCellsWithKeysAndTeleporters() {
+        val draft = EditorDraft(name = "Marcadores", cols = 10, rows = 10)
+            .addBlock(BlockType.Key, Cell(0, 0), Cell(0, 0)).draft
+            .addBlock(BlockType.Teleporter, Cell(9, 9), Cell(9, 9)).draft
+        val start = draft.setPoint(true, Cell(0, 0))
+        org.junit.Assert.assertNull(start.error)
+        val goal = start.draft.setPoint(false, Cell(9, 9))
+        org.junit.Assert.assertNull(goal.error)
+    }
+}
