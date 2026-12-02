@@ -161,7 +161,7 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
         seen.add(key)
         spdx_id = f"SPDXRef-AndroidGradle{counter}"
         counter += 1
-        resolved = version not in {"", "NOASSERTION"}
+        resolved = version not in {"", "NOASSERTION"} and not version.startswith("BOM-managed")
         coordinate = f"pkg:maven/{group}/{artifact}" + (f"@{version}" if resolved else "")
         download = (
             f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{artifact}/{version}/"
@@ -241,7 +241,7 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
     wrapper_path = root / "android" / "gradle" / "wrapper" / "gradle-wrapper.properties"
     if wrapper_path.exists():
         wrapper_text = wrapper_path.read_text(encoding="utf-8")
-        match = re.search(r"gradle-([0-9.]+)-(?:bin|all)\\.zip", wrapper_text)
+        match = re.search(r"gradle-([0-9.]+)-(?:bin|all)\.zip", wrapper_text)
         if match:
             version = match.group(1)
             add_component(
@@ -378,9 +378,12 @@ def create_sbom(
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": f"{project_name}-{version}-" + (
-            "release-build-environment" if include_installed else "declared-dependencies"
-        ),
+        "name": f"{project_name}-{version}-" + "-".join(
+            item for item, enabled in (
+                ("android-gradle", android_gradle),
+                ("release-build-environment", include_installed),
+            ) if enabled
+        ) if (android_gradle or include_installed) else f"{project_name}-{version}-declared-dependencies",
         "documentNamespace": f"https://spdx.org/spdxdocs/{project_name}-{version}-{namespace_id}",
         "creationInfo": {
             "creators": ["Tool: neural-link-game-sbom-generator"],
