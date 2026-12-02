@@ -93,6 +93,11 @@ fun PhaseEditorScreen(
     var newLayerName by rememberSaveable { mutableStateOf("") }
     var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
     val dirty = draft.start != null || draft.goal != null || draft.blocks.isNotEmpty()
+    LaunchedEffect(draft.layers, draft.blocks) {
+        selectedBlockIndices = selectedBlockIndices.filter { index ->
+            draft.blocks.getOrNull(index)?.let { draft.isVisible(it) && !draft.isLocked(it) } == true
+        }
+    }
     fun requestExit() {
         if (dirty) confirmExit = true else onExit()
     }
