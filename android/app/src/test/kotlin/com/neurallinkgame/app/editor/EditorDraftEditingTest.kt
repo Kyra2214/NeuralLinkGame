@@ -247,7 +247,7 @@ class EditorDraftEditingTest {
         assertNotNull(creation.error)
         assertNotNull(move.error)
         assertNotNull(remove.error)
-        assertEquals(1, original.blocks.size - 1)
+        assertEquals(2, original.blocks.size)
     }
 
     @Test
@@ -279,4 +279,29 @@ class EditorDraftEditingTest {
         assertEquals(false, layers.getJSONObject(1).getBoolean("visible"))
         assertEquals(true, layers.getJSONObject(1).getBoolean("locked"))
         assertEquals("layer-2", blocks.getJSONObject(1).getString("layer_id"))
+    }
+
+
+    @Test
+    fun hiddenOrLockedPrincipalLayerProtectsStartAndGoalMarkers() {
+        val base = draft()
+        val locked = base.updateLayer("default", locked = true).draft
+        val hidden = base.updateLayer("default", visible = false).draft
+
+        assertNotNull(locked.setPoint(true, Cell(1, 1)).error)
+        assertNotNull(hidden.setPoint(false, Cell(8, 8)).error)
+        assertEquals(base.start, locked.erase(base.start!!).start)
+        assertEquals(base.goal, hidden.erase(base.goal!!).goal)
+    }
+
+    @Test
+    fun hiddenActiveLayerRejectsNewBlocksAndPasting() {
+        val layered = draft().addLayer("Oculta").draft
+        val hidden = layered.updateLayer("layer-2", visible = false).draft
+        val creation = hidden.addSized(BlockType.Wall, Cell(4, 4), 1, 1)
+        val paste = hidden.pasteBlocks(listOf(GridBlock(BlockType.Wall, 1, 1, 1, 1)))
+
+        assertNotNull(creation.error)
+        assertNotNull(paste.error)
+        assertEquals(1, hidden.blocks.size)
     }
