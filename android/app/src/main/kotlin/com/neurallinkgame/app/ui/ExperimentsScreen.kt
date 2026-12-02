@@ -148,7 +148,8 @@ private fun ExperimentCard(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(summary.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (active) StatusPill("Ativo", NlgTheme.colors.success)
+                if (backgroundRunning) StatusPill("Segundo plano", NlgTheme.colors.info)
+                else if (active) StatusPill("Ativo", NlgTheme.colors.success)
                 else StatusPill(summary.status.replaceFirstChar { it.uppercase() }, MaterialTheme.colorScheme.outline)
             }
             Text(
@@ -181,11 +182,8 @@ private fun ExperimentCard(
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (active && backgroundRunning) {
-                StatusPill("Executando em segundo plano", NlgTheme.colors.info)
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (active && backgroundRunning) {
+                if (backgroundRunning) {
                     OutlinedButton(onClick = onBackgroundStop, enabled = !busy) {
                         Text("Parar após geração")
                     }
