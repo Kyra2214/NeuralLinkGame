@@ -289,13 +289,21 @@ class EpisodeRunner:
             )
 
     def _configure_mini_grid_movement(self) -> None:
-        """Faz um tick percorrer uma unidade da grade fina, sem alterar a física do mundo."""
+        """Converte o fator de velocidade para uma mini-célula por tick."""
+        # O max_speed configurado é um fator relativo à velocidade-base de uma
+        # mini-célula por tick. A distância física de uma mini-célula é 1/N
+        # unidade de mundo; logo v = (1/N) / dt. A divisão anterior por N
+        # produzia (1/N) unidade/segundo e reduzia o deslocamento por tick em
+        # N vezes além do pretendido.
+        base_speed = 1.0 / (
+            MINI_GRID_SUBDIVISIONS * self.config.fixed_delta_seconds
+        )
         directional = self.agent.components.try_get(DirectionalMovement)
         if directional is not None:
-            directional.max_speed /= MINI_GRID_SUBDIVISIONS
+            directional.max_speed *= base_speed
         differential = self.agent.components.try_get(DifferentialDriveMovement)
         if differential is not None:
-            differential.max_wheel_speed /= MINI_GRID_SUBDIVISIONS
+            differential.max_wheel_speed *= base_speed
 
     def observe(self) -> tuple[float, ...]:
         """Observação do tick, com no máximo uma leitura do chat e reaproveitada por ``step``."""
