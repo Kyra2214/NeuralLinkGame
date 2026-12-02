@@ -2,11 +2,11 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-060 a CP-073 + CI #208 aprovado)
+**Atualizado em:** 2026-12-02 (CP-060 a CP-074 + CI #208 aprovado)
 
 ## Retomada prioritária: reparo das falhas do CI
 
-- Antes de retomar CP-074, estabilizar a suíte Python/Android.
+- Estabilidade de CI concluída antes da CP-074: CI #208 aprovou 490 testes Python e compilou o APK debug. Não executar nova validação até completar 100% do roadmap, conforme a regra de trabalho.
 - CI #202 (commit anterior à CP-072): 38 falhas, 449 aprovados e 2 ignorados. CI #203 (CP-072): 39 falhas, 451 aprovados e 2 ignorados. O #203 revelou também uma regressão de round-trip no rascunho do editor; a serialização foi corrigida em `4b7485f`, ainda sem rerun.
 - Correções publicadas na `main`: `e93d074` alinha fixtures e contratos coletivos, corrige o payload do Observatório e compartilha alertas de repetição por identificador opaco sem coordenadas; `2a38b0b` corrige a conversão da velocidade mini-grid e o fator de velocidade do experimento A-B.
 - Contratos preservados: episódios permanecem privados por indivíduo; descobertas espaciais não são enviadas como mensagens com coordenadas; alertas coletivos não expõem células; mensagens precisam conter campos permitidos pelo sanitizador; tipos antigos de bloco não são reintroduzidos.
@@ -14,7 +14,7 @@
 - CI #207: 490 aprovados, 2 ignorados; suíte Python verde, mas compilação Android apontou referência anulável e conversões `Float`/ `Double` em `PhaseEditorScreen.kt`. Corrigido em `f263eee`.
 - **CI #208 aprovado:** 490 testes aprovados, 2 ignorados, 1 aviso e 9 subtestes; Gradle `BUILD SUCCESSFUL`; APK debug compilado e artefato `NeuralLinkGame-debug-apk` publicado. [Execução #208](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/46986553146).
 - A suíte Python e a compilação principal Android estão validadas pelo CI. O workflow não executa testes JUnit nem simulação manual em dispositivo; essas validações continuam distintas. A causa do sintoma geracional ainda deve ser observada em uma simulação interativa antes de declarar resolução empírica.
-- CP-074 pode ser retomada no próximo passo do roadmap, mantendo a auditoria e as regras acima.
+- CP-074 iniciada e registrada: integração Android de importação/exportação NLGBundle via Storage Access Framework. Implementação Kotlin/Compose publicada; build e validação em dispositivo ficam reservados ao marco final.
 - Relatório específico: [docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md).
 
 **Branch autorizada:** main  
@@ -22,6 +22,17 @@
 
 
 Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/AUDIT_CP060_CP071_2026-12-02.md), atualizado com CP-072/073 e auditoria do CI.
+
+## CP-074: armazenamento Android e NLGBundle
+
+- Diretório privado preservado em `filesDir/nlg-project`.
+- Aba **Dados** adicionada à navegação inferior com exportação e importação via Storage Access Framework.
+- Importação: copia URI para `inbox/`, executa `bundles.verify`, chama `bundles.import` somente se a verificação passar e remove a cópia temporária no `finally`.
+- Exportação: cria pacote em `exports/`, confere o caminho canônico dentro da raiz privada e copia para a URI de destino escolhida pelo usuário.
+- Núcleo mantém validação de caminhos, integridade e recusa de sobrescrita. Não foi solicitada permissão ampla de armazenamento.
+- Commits de implementação: `b8e9300`, `eaff047`, `1424759`, `d0eb005`, `f361aa8`, `1098116`, `45fb296`.
+- Documentação: CP-074 em `docs/ROADMAP.md`, `docs/ANDROID.md`, `CHANGELOG.md` e auditoria específica.
+- **Validação pendente:** nenhum teste, build, benchmark ou teste em dispositivo foi executado nesta etapa. Manter a validação para depois de 100% do roadmap.
 
 ## CP-073: movimento visual contínuo
 - `LiveScreen` interpola X/Y dos indivíduos entre os estados recebidos do núcleo; duração adaptada ao modo de velocidade.
