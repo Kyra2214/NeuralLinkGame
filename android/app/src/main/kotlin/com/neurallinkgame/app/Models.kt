@@ -16,6 +16,7 @@ data class PhaseEntityView(val id: String, val type: String, val x: Float, val y
 data class PhasePreview(
     val phaseId: String, val name: String, val revision: Int,
     val worldWidth: Float, val worldHeight: Float, val entities: List<PhaseEntityView>,
+    val editableInGrid: Boolean = false,
 )
 
 data class GridSaveResult(val phaseId: String, val reachable: Boolean)
@@ -101,6 +102,7 @@ fun parsePhasePreview(result: JSONObject): PhasePreview {
                 entity.optJSONObject("properties")?.optStringOrNull("color"),
             )
         },
+        editableInGrid = payload.optJSONObject("metadata")?.optJSONObject("grid_editor") != null,
     )
 }
 
@@ -110,7 +112,6 @@ fun parseGridSave(result: JSONObject): GridSaveResult =
 /** Reabre o rascunho original persistido em metadata.grid_editor, sem reconstruir geometria por aproximação. */
 fun parsePhaseDraft(result: JSONObject): com.neurallinkgame.app.editor.EditorDraft {
     val document = JSONObject(result.getString("document"))
-    require(document.optString("kind") == "phase") { "Documento de fase incompatível." }
     val payload = document.getJSONObject("payload")
     val metadata = payload.optJSONObject("metadata")
         ?: throw IllegalArgumentException("Esta fase não possui dados de edição da grade.")
