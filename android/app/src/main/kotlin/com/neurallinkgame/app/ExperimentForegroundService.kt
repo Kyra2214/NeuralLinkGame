@@ -42,6 +42,8 @@ class ExperimentForegroundService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopAfterGeneration = true
+                getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                    .edit().putBoolean(KEY_STOP_REQUESTED, true).apply()
                 updateNotification("Parada solicitada. A geração atual será concluída.")
                 return START_STICKY
             }
@@ -55,7 +57,14 @@ class ExperimentForegroundService : Service() {
                 }
                 getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                     .edit().putString(KEY_EXPERIMENT_ID, id).apply()
-                stopAfterGeneration = false
+                stopAfterGeneration = if (intent == null) {
+                    getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                        .getBoolean(KEY_STOP_REQUESTED, false)
+                } else {
+                    getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                        .edit().putBoolean(KEY_STOP_REQUESTED, false).apply()
+                    false
+                }
                 startAsForeground()
                 if (runJob?.isActive != true) {
                     runJob = scope.launch { runExperiment(id, startId) }
@@ -102,7 +111,7 @@ class ExperimentForegroundService : Service() {
             updateNotification("Falha no experimento: " + (error.message ?: "erro desconhecido"))
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit().remove(KEY_EXPERIMENT_ID).apply()
+                .edit().remove(KEY_EXPERIMENT_ID).putBoolean(KEY_STOP_REQUESTED, false).apply()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
@@ -174,6 +183,7 @@ class ExperimentForegroundService : Service() {
         private const val MAX_LIVE_STEPS = 500
         private const val PREFERENCES = "nlg_background_run"
         private const val KEY_EXPERIMENT_ID = "experiment_id"
+        private const val KEY_STOP_REQUESTED = "stop_requested"
 
         fun start(context: Context, experimentId: String) {
             val intent = Intent(context, ExperimentForegroundService::class.java).apply {
