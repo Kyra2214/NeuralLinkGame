@@ -426,7 +426,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         if block.block_type == "teleporter":
             pair_position = teleporter_indices.index(index)
             target_index = teleporter_indices[pair_position + 1] if pair_position % 2 == 0 else teleporter_indices[pair_position - 1]
-            properties["target_entity_id"] = f"block-{target_index + 1:04d}"
+            properties["target_entity_id"] = f"block-{target_index:04d}"
         entities.append(PhaseEntity(
             f"block-{index:04d}", block.block_type,
             Transform2D(position=position, rotation_radians=radians(block.rotation_degrees)),
