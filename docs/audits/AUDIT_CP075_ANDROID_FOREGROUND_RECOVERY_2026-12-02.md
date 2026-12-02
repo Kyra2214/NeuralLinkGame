@@ -1,0 +1,72 @@
+# Auditoria CP-075: execução Android em primeiro plano e recuperação
+
+**Projeto:** NeuralLinkGame  
+**Data:** 2026-12-02  
+**Branch:** `main`  
+**Escopo:** executar experimentos longos sem manter a Activity visível e recuperar a execução após encerramento do processo.
+
+## Objetivo
+
+Permitir que o usuário envie um experimento ativo para segundo plano, acompanhe o progresso por notificação e solicite parada em uma fronteira segura. O serviço Android não deve duplicar a lógica evolutiva: toda a execução continua pela fachada JSON do núcleo Python.
+
+## Implementação publicada
+
+### Serviço Android
+
+- Criado `ExperimentForegroundService` com `CoroutineScope(SupervisorJob() + Dispatchers.IO)`.
+- Declarado no manifesto como serviço não exportado, `stopWithTask=false` e tipo `specialUse`.
+- Criado canal de notificação de baixa importância, notificação persistente e ação **Parar após geração**.
+- A execução começa por uma ação explícita do usuário na tela de Experimentos.
+- O ID do experimento e o pedido de parada são persistidos em SharedPreferences para que um serviço recriado com intent nula consiga identificar a execução e honrar a parada pendente.
+- Uma solicitação para iniciar outro ID enquanto um trabalho está ativo não substitui a sessão em andamento.
+
+### Orquestração com o núcleo
+
+1. O serviço consulta `experiments.status`.
+2. Se não existir sessão em memória, reconstrói a execução com `experiments.resume`.
+3. Se não houver geração ao vivo aberta, avança uma geração por `experiments.run_generation`.
+4. Se existir uma geração ao vivo, continua por `experiments.live_step` em lotes de até 500 passos, sem depender de animação ou Activity.
+5. Atualiza a notificação ao concluir cada geração.
+6. A ação de parada é aplicada depois que a chamada atual retorna, isto é, na fronteira de geração.
+
+### Garantia de recuperação
+
+A auditoria do núcleo confirmou que `EvolutionCoordinator.begin_generation` salva o checkpoint da população de entrada e abre o diário de recuperação antes da execução. `complete_generation` persiste a próxima população e fecha o diário depois da avaliação/reprodução. Portanto, se o processo for encerrado durante uma geração, a retomada usa a última fronteira íntegra e recomeça a geração interrompida; não afirma que o trabalho parcial foi concluído.
+
+Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner existente até o fim; se o processo cair antes da conclusão, a recuperação descarta o estado parcial em memória e restaura o checkpoint íntegro.
+
+## Arquivos alterados
+
+- `android/app/src/main/kotlin/com/neurallinkgame/app/ExperimentForegroundService.kt`: serviço, loop de execução, notificação, parada e recuperação.
+- `android/app/src/main/AndroidManifest.xml`: declaração do serviço e permissões.
+- `android/app/src/main/kotlin/com/neurallinkgame/app/MainActivity.kt`: início do serviço pela Activity.
+- `android/app/src/main/kotlin/com/neurallinkgame/app/ui/App.kt`: passagem da ação para a tela.
+- `android/app/src/main/kotlin/com/neurallinkgame/app/ui/ExperimentsScreen.kt`: ação **Segundo plano** nos cartões de experimento.
+- `docs/ROADMAP.md`, `docs/ANDROID.md`, `CHANGELOG.md`, `RESUME_SESSION.md`: documentação da etapa.
+
+## Commits principais
+
+- `4ab0ae60` adiciona o serviço foreground.
+- `c06f3125` declara o serviço e permissões no manifesto.
+- `379c3a28` conecta a Activity ao serviço.
+- `04b75fd2` propaga a ação pela raiz Compose.
+- `c4db6eef` adiciona o comando Segundo plano aos cartões.
+- `46bbdd88` corrige a mensagem de erro da notificação.
+- `0d9eb897` preserva a recuperação sticky e a geração restaurada.
+- `788df841` persiste a solicitação de parada através da recriação do processo.
+- `cb1301fa` impede substituir uma sessão ativa por outro ID.
+- Documentação CP-075: `619762fc`, `ef6adb20`, `04eca280`, `7d388885`.
+
+## Limites e riscos ainda abertos
+
+- Não foi executado build Gradle, teste automatizado, teste JUnit, benchmark ou teste em aparelho nesta etapa, conforme a regra de validar somente após 100% do roadmap.
+- A execução de uma geração é uma unidade indivisível para a ação de parada; a interface não interrompe uma geração no meio.
+- O Android pode encerrar o processo em condições extremas; o contrato de recuperação é recomeçar da última fronteira íntegra, não preservar trabalho parcial em memória.
+- O subtipo `specialUse` exige avaliação da elegibilidade e das políticas da loja/distribuição. A descrição do caso de uso no manifesto não equivale a aprovação da plataforma.
+- `POST_NOTIFICATIONS` foi declarado, mas o fluxo de solicitação/negação da permissão ainda precisa ser verificado em aparelho. A disponibilidade da notificação depende das configurações do usuário.
+- Ainda falta verificar comportamento sob Doze, economia de bateria, restrições do fabricante, reinicialização do dispositivo e encerramento forçado pelo usuário.
+- O serviço foi projetado para uma execução ativa por vez. A interface ainda precisa de uma representação explícita e sincronizada do estado "em segundo plano" quando reaberta.
+
+## Próximo passo
+
+Continuar as demais pendências da Fase 24: perfis de recursos móveis mapeados para `ExecutionBudget`, benchmark em dispositivos reais, identificação de hotspots e portabilidade Kotlin somente após medição. Não executar testes/builds até concluir 100% do roadmap.
