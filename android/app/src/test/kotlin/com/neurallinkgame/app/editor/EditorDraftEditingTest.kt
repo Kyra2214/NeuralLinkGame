@@ -495,3 +495,25 @@ class ContinuousCanvasMovementTest {
         org.junit.Assert.assertEquals(original.blocks, result.draft.blocks)
     }
 }
+
+
+class ContinuousClipboardRegressionTest {
+    @org.junit.Test fun pastePreservesFractionalOffsetsAndRotation() {
+        val draft = EditorDraft(
+            name = "Clipboard livre", cols = 12, rows = 12,
+            start = Cell(0, 0), goal = Cell(11, 11),
+            blocks = emptyList(),
+        )
+        val copied = listOf(
+            GridBlock(BlockType.Wall, 2, 2, 2, 1, 37.0, offsetX = 0.21, offsetY = -0.32),
+        )
+        val result = draft.pasteBlocks(copied, deltaCol = 2, deltaRow = 1)
+        org.junit.Assert.assertNull(result.error)
+        val pasted = result.draft.blocks.single()
+        org.junit.Assert.assertEquals(37.0, pasted.rotationDegrees, 0.000001)
+        org.junit.Assert.assertEquals(0.21, pasted.offsetX, 0.000001)
+        org.junit.Assert.assertEquals(-0.32, pasted.offsetY, 0.000001)
+        org.junit.Assert.assertEquals(4, pasted.col)
+        org.junit.Assert.assertEquals(3, pasted.row)
+    }
+}
