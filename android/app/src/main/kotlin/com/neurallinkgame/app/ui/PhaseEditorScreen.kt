@@ -231,7 +231,19 @@ fun PhaseEditorScreen(
                 draft = draft, move = tool == Tool.Move, tool = tool,
                 selectedBlockIndices = selectedBlockIndices, selectedPoint = selectedPoint,
                 selectedCells = cellSelection.cells, zoomCommand = zoomCommand,
-                onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect, onEraseCell = eraseCell,
+                onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect,
+                onDragContinuous = { from, dx, dy ->
+                    if (tool == Tool.Select && selectedPoint == null) {
+                        val hit = draft.blocks.indexOfLast {
+                            it.covers(from) && draft.isVisible(it) && !draft.isLocked(it)
+                        }
+                        val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
+                        if (hit in selected && selected.isNotEmpty()) {
+                            report(onEdit { it.moveBlocksByOffset(selected.toSet(), dx, dy) })
+                        }
+                    }
+                },
+                onEraseCell = eraseCell,
             )
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -519,13 +531,15 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
 private fun GridCanvas(
     draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndices: List<Int>,
     selectedPoint: SelectedPoint?, selectedCells: Set<Cell>, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
-    onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit, onEraseCell: (Cell) -> Unit,
+    onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit,
+    onDragContinuous: (Cell, Double, Double) -> Unit, onEraseCell: (Cell) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var dragFrom by remember { mutableStateOf<Cell?>(null) }
     var dragTo by remember { mutableStateOf<Cell?>(null) }
+    var dragPixels by remember { mutableStateOf(Offset.Zero) }
     val measurer = rememberTextMeasurer()
 
     val fitScale = if (viewport.width > 0 && viewport.height > 0) {
@@ -561,6 +575,7 @@ private fun GridCanvas(
 
     val currentTap by rememberUpdatedState(onTap)
     val currentDragRect by rememberUpdatedState(onDragRect)
+    val currentDragContinuous by rememberUpdatedState(onDragContinuous)
     val currentErase by rememberUpdatedState(onEraseCell)
 
     val surface = MaterialTheme.colorScheme.surfaceContainerLowest
@@ -588,10 +603,11 @@ private fun GridCanvas(
                     detectDragGestures(
                         onDragStart = { point ->
                             val cell = cellAt(point)
-                            dragFrom = cell; dragTo = cell; lastErased = null
+                            dragFrom = cell; dragTo = cell; dragPixels = Offset.Zero; lastErased = null
                             if (tool == Tool.Erase) { currentErase(cell); lastErased = cell }
                         },
-                        onDrag = { change, _ ->
+                        onDrag = { change, amount ->
+                            dragPixels += amount
                             val cell = cellAt(change.position)
                             dragTo = cell
                             if (tool == Tool.Erase && cell != lastErased) { currentErase(cell); lastErased = cell }
@@ -599,10 +615,13 @@ private fun GridCanvas(
                         onDragEnd = {
                             val from = dragFrom
                             val to = dragTo
-                            if (from != null && to != null && tool != Tool.Erase) currentDragRect(from, to)
-                            dragFrom = null; dragTo = null
+                            if (from != null && to != null && tool != Tool.Erase) {
+                                if (tool == Tool.Select) currentDragContinuous(from, dragPixels.x / scale, dragPixels.y / scale)
+                                else currentDragRect(from, to)
+                            }
+                            dragFrom = null; dragTo = null; dragPixels = Offset.Zero
                         },
-                        onDragCancel = { dragFrom = null; dragTo = null },
+                        onDragCancel = { dragFrom = null; dragTo = null; dragPixels = Offset.Zero },
                     )
                 }
             },
