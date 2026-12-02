@@ -7,6 +7,8 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
+> Relatório consolidado: [Auditoria técnica CP-060 a CP-068](audits/AUDIT_CP060_CP067_2026-12-02.md).
+
 ## CP-067: diagnóstico explícito de imobilidade e penalidade
 
 - O quadro ao vivo classifica cada indivíduo como `moving`, `zero_action`, `collision_blocked`, `no_displacement` ou `not_observed`, usando ação física, deslocamento e contatos do último passo.
