@@ -363,13 +363,6 @@ data class EditorDraft(
             }) {
             return EditResult(this, "A cópia cobriria o ponto A ou B.")
         }
-        fun overlaps(first: GridBlock, second: GridBlock): Boolean =
-            (first.col until first.col + first.footprintWidth).any { col ->
-                (first.row until first.row + first.footprintHeight).any { row ->
-                    val cell = Cell(col, row)
-                    first.covers(cell) && second.covers(cell)
-                }
-            }
         if (pasted.indices.any { i ->
                 (i + 1 until pasted.size).any { j -> overlaps(pasted[i], pasted[j]) }
             } || pasted.any { block -> blocks.any { overlaps(block, it) } }) {
