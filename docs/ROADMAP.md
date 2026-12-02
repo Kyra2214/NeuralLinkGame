@@ -728,7 +728,7 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Definir armazenamento no Android: diretório privado do app já é usado; importação/exportação de NLGBundle pelo seletor de arquivos do sistema implementadas em CP-074; build e validação em aparelho pendentes.
 - [~] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema (CP-075: serviço, notificação e ação Segundo plano escritos; validação final pendente).
 - [~] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget` (CP-076: três presets adaptativos implementados; calibração em aparelhos pendente).
-- [ ] Medir desempenho em dispositivos reais (propagação da MLP, raios, física, geração completa) e registrar os hotspots comprovados.
+- [~] Preparar medição de desempenho em dispositivos reais: protocolo reprodutível definido em `docs/ANDROID_BENCHMARK_PROTOCOL.md`; executar MLP, raios, física e geração completa em três classes de aparelho e registrar hotspots ainda pendente (CP-077).
 - [ ] Portar para Kotlin, de forma autoral, somente os hotspots comprovados, mantendo a implementação Python como referência.
 - [ ] Criar testes de paridade numérica e determinismo por seed entre Python e Kotlin.
 - [ ] Gerar APK/AAB assinado por ABI e estender SBOM e inventário nativo para ABIs Android.
