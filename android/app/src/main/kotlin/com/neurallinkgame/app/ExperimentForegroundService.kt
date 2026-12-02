@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ class ExperimentForegroundService : Service() {
     private var runJob: kotlinx.coroutines.Job? = null
     private var activeExperimentId: String? = null
     private lateinit var bridge: CoreBridge
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -71,6 +73,7 @@ class ExperimentForegroundService : Service() {
                     false
                 }
                 startAsForeground()
+                acquireCpuWakeLock()
                 if (runJob?.isActive != true) {
                     activeExperimentId = id
                     runJob = scope.launch { runExperiment(id, startId) }
@@ -119,6 +122,7 @@ class ExperimentForegroundService : Service() {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().remove(KEY_EXPERIMENT_ID).putBoolean(KEY_STOP_REQUESTED, false).apply()
             activeExperimentId = null
+            releaseCpuWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
@@ -141,6 +145,20 @@ class ExperimentForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+    }
+
+    private fun acquireCpuWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val powerManager = getSystemService(PowerManager::class.java)
+        wakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "NeuralLinkGame:Experiment",
+        ).apply { setReferenceCounted(false); acquire() }
+    }
+
+    private fun releaseCpuWakeLock() {
+        wakeLock?.let { lock -> if (lock.isHeld) lock.release() }
+        wakeLock = null
     }
 
     private fun createNotificationChannel() {
@@ -177,6 +195,7 @@ class ExperimentForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        releaseCpuWakeLock()
         scope.cancel()
         super.onDestroy()
     }
