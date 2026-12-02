@@ -34,6 +34,7 @@ data class UiState(
     val histories: Map<String, History> = emptyMap(),
     val learning: Map<String, LearningReport> = emptyMap(),
     val busy: Set<String> = emptySet(),
+    val backgroundExperimentId: String? = null,
     /** Tela ao vivo aberta (mapa + chat dos agentes); `null` quando fechada. */
     val live: LiveUi? = null,
     val message: String? = null,
@@ -58,6 +59,10 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     }
 
     fun notify(text: String) = _state.update { it.copy(message = text) }
+
+    fun setBackgroundExperiment(id: String?, running: Boolean) = _state.update {
+        it.copy(backgroundExperimentId = if (running) id else if (it.backgroundExperimentId == id) null else it.backgroundExperimentId)
+    }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
