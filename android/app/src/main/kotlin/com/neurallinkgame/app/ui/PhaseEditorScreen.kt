@@ -334,11 +334,12 @@ fun PhaseEditorScreen(
                 }
             }
         }
-        if (tool == Tool.Select && (selectedPoint != null || selectedIndices.isNotEmpty() || clipboard.isNotEmpty())) {
-            if (selectedPoint != null) {
-                val pointCell = if (selectedPoint == SelectedPoint.Start) draft.start else draft.goal
+        val pointSelection = selectedPoint
+        if (tool == Tool.Select && (pointSelection != null || selectedIndices.isNotEmpty() || clipboard.isNotEmpty())) {
+            if (pointSelection != null) {
+                val pointCell = if (pointSelection == SelectedPoint.Start) draft.start else draft.goal
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Selecionado: ${selectedPoint.label} · arraste para mover", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                    Text("Selecionado: ${pointSelection.label} · arraste para mover", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
                         if (pointCell != null) report(onEdit { EditResult(it.erase(pointCell)) })
                         selectedPoint = null
@@ -802,7 +803,11 @@ private fun GridCanvas(
                             val from = dragFrom
                             val to = dragTo
                             if (from != null && to != null && tool != Tool.Erase) {
-                                if (tool == Tool.Select) currentDragContinuous(from, to, dragPixels.x / scale, dragPixels.y / scale)
+                                if (tool == Tool.Select) currentDragContinuous(
+                                    from, to,
+                                    (dragPixels.x / scale).toDouble(),
+                                    (dragPixels.y / scale).toDouble(),
+                                )
                                 else currentDragRect(from, to)
                             }
                             dragFrom = null; dragTo = null; dragPixels = Offset.Zero
