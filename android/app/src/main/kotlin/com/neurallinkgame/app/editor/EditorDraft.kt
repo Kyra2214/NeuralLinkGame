@@ -64,10 +64,9 @@ data class EditorDraft(
 
     fun addLayer(name: String): EditResult {
         val clean = name.trim().ifBlank { "Camada " + (layers.size + 1) }
-        val base = clean.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "camada" }
-        var id = base
-        var suffix = 2
-        while (layers.any { it.id == id }) { id = base + "-" + suffix; suffix += 1 }
+        var suffix = layers.size + 1
+        var id = "layer-" + suffix
+        while (layers.any { it.id == id }) { suffix += 1; id = "layer-" + suffix }
         val next = EditorLayer(id, clean, layers.size)
         return EditResult(copy(layers = layers + next, activeLayerId = id))
     }
