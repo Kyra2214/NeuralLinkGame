@@ -107,6 +107,21 @@ fun parsePhasePreview(result: JSONObject): PhasePreview {
 fun parseGridSave(result: JSONObject): GridSaveResult =
     GridSaveResult(result.getString("phase_id"), result.optBoolean("reachable", true))
 
+/** Reabre o rascunho original persistido em metadata.grid_editor, sem reconstruir geometria por aproximação. */
+fun parsePhaseDraft(result: JSONObject): com.neurallinkgame.app.editor.EditorDraft {
+    val document = JSONObject(result.getString("document"))
+    require(document.optString("kind") == "phase") { "Documento de fase incompatível." }
+    val payload = document.getJSONObject("payload")
+    val metadata = payload.optJSONObject("metadata")
+        ?: throw IllegalArgumentException("Esta fase não possui dados de edição da grade.")
+    val editor = metadata.optJSONObject("grid_editor")
+        ?: throw IllegalArgumentException("Esta fase foi criada fora do editor de grade e não pode ser reaberta por ele.")
+    return com.neurallinkgame.app.editor.EditorDraft.fromParams(editor).copy(
+        phaseId = payload.getString("phase_id"),
+        overwriteExisting = true,
+    )
+}
+
 fun parsePhaseIssues(result: JSONObject): List<PhaseIssue> {
     val issues = result.optJSONArray("issues") ?: return emptyList()
     return List(issues.length()) {
