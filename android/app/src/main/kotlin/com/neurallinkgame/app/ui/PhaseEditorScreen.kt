@@ -63,6 +63,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Ferramentas do editor. `Mover` arrasta e dá zoom com pinça; as demais editam a grade. */
+private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Ponto B") }
+
 private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
     Wall("Parede"), Obstacle("Obstáculo"), Hazard("Perigo"), Erase("Borracha"),
@@ -84,6 +86,7 @@ fun PhaseEditorScreen(
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
     var selectedBlockIndices by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var selectedPoint by rememberSaveable { mutableStateOf<SelectedPoint?>(null) }
     var cellSelection by remember { mutableStateOf(GridCellSelection()) }
     var selectedBlockType by rememberSaveable { mutableStateOf(BlockType.Wall) }
     var clipboard by remember { mutableStateOf(emptyList<GridBlock>()) }
@@ -98,6 +101,9 @@ fun PhaseEditorScreen(
     LaunchedEffect(draft.layers, draft.blocks) {
         selectedBlockIndices = selectedBlockIndices.filter { index ->
             draft.blocks.getOrNull(index)?.let { draft.isVisible(it) && !draft.isLocked(it) } == true
+        }
+        if (draft.layers.firstOrNull { it.id == "default" }?.let { it.visible && !it.locked } != true) {
+            selectedPoint = null
         }
     }
     fun requestExit() {
@@ -119,19 +125,31 @@ fun PhaseEditorScreen(
                 val hit = draft.blocks.indexOfLast {
                     it.covers(cell) && draft.isVisible(it) && !draft.isLocked(it)
                 }
-                val nextSelection = when {
-                    hit < 0 -> emptyList()
-                    hit in selectedBlockIndices -> selectedBlockIndices - hit
-                    else -> selectedBlockIndices + hit
+                if (hit >= 0) {
+                    selectedPoint = null
+                    val nextSelection = when {
+                        hit in selectedBlockIndices -> selectedBlockIndices - hit
+                        else -> selectedBlockIndices + hit
+                    }
+                    selectedBlockIndices = nextSelection
+                    nextSelection.singleOrNull()?.let { index ->
+                        val selected = draft.blocks[index]
+                        selectedBlockType = selected.type
+                        widthText = selected.w.toString()
+                        heightText = selected.h.toString()
+                    }
+                } else {
+                    selectedBlockIndices = emptyList()
+                    val principal = draft.layers.firstOrNull { it.id == "default" }
+                    val point = when {
+                        principal?.visible != true || principal.locked -> null
+                        draft.start == cell -> SelectedPoint.Start
+                        draft.goal == cell -> SelectedPoint.Goal
+                        else -> null
+                    }
+                    selectedPoint = if (point == selectedPoint) null else point
+                    if (point == null) onNotify("Nenhum objeto editável nesse quadrado.")
                 }
-                selectedBlockIndices = nextSelection
-                nextSelection.singleOrNull()?.let { index ->
-                    val selected = draft.blocks[index]
-                    selectedBlockType = selected.type
-                    widthText = selected.w.toString()
-                    heightText = selected.h.toString()
-                }
-                if (hit < 0) onNotify("Nenhum bloco nesse quadrado.")
             }
             tool == Tool.Start -> {
                 val error = onEdit { it.setPoint(true, cell) }
@@ -161,12 +179,20 @@ fun PhaseEditorScreen(
                     else cellSelection = next
                 }
                 Tool.Select -> {
-                    val hit = draft.blocks.indexOfLast {
-                    it.covers(from) && draft.isVisible(it) && !draft.isLocked(it)
-                }
-                    val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
-                    if (hit in selected && selected.isNotEmpty()) {
-                        report(onEdit { it.moveBlocks(selected.toSet(), to.col - from.col, to.row - from.row) })
+                    val point = selectedPoint
+                    if (point != null) {
+                        val origin = if (point == SelectedPoint.Start) draft.start else draft.goal
+                        if (origin == from) {
+                            report(onEdit { it.setPoint(point == SelectedPoint.Start, to) })
+                        }
+                    } else {
+                        val hit = draft.blocks.indexOfLast {
+                            it.covers(from) && draft.isVisible(it) && !draft.isLocked(it)
+                        }
+                        val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
+                        if (hit in selected && selected.isNotEmpty()) {
+                            report(onEdit { it.moveBlocks(selected.toSet(), to.col - from.col, to.row - from.row) })
+                        }
                     }
                 }
                 else -> Unit
@@ -197,8 +223,8 @@ fun PhaseEditorScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             GridCanvas(
                 draft = draft, move = tool == Tool.Move, tool = tool,
-                selectedBlockIndices = selectedBlockIndices, selectedCells = cellSelection.cells,
-                zoomCommand = zoomCommand,
+                selectedBlockIndices = selectedBlockIndices, selectedPoint = selectedPoint,
+                selectedCells = cellSelection.cells, zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect, onEraseCell = eraseCell,
             )
         }
@@ -209,6 +235,7 @@ fun PhaseEditorScreen(
                     onClick = {
                         tool = item
                         if (item != Tool.SelectCells) cellSelection = GridCellSelection()
+                        if (item != Tool.Select) selectedPoint = null
                     },
                     label = { Text(item.label) },
                 )
@@ -255,56 +282,67 @@ fun PhaseEditorScreen(
                 }
             }
         }
-        if (tool == Tool.Select && (selectedIndices.isNotEmpty() || clipboard.isNotEmpty())) {
-            val selected = draft.blocks.getOrNull(selectedIndices.singleOrNull() ?: -1)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (selected == null) "Selecionados: ${selectedIndices.size} blocos"
-                    else "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
-                    style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
-                )
-                if (selected != null) {
+        if (tool == Tool.Select && (selectedPoint != null || selectedIndices.isNotEmpty() || clipboard.isNotEmpty())) {
+            if (selectedPoint != null) {
+                val pointCell = if (selectedPoint == SelectedPoint.Start) draft.start else draft.goal
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Selecionado: ${selectedPoint.label} · arraste para mover", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
-                        report(onEdit { it.rotateBlock(selectedIndices.single()) })
-                    }) { Text("Girar 90°") }
+                        if (pointCell != null) report(onEdit { EditResult(it.erase(pointCell)) })
+                        selectedPoint = null
+                    }, enabled = pointCell != null) { Text("Excluir") }
                 }
-                if (selectedIndices.isNotEmpty()) {
-                    TextButton(onClick = {
-                        clipboard = selectedIndices.map { draft.blocks[it] }
-                        pasteCount = 0
-                        onNotify("${clipboard.size} bloco(s) copiado(s).")
-                    }) { Text("Copiar") }
-                    TextButton(onClick = {
-                        val firstNewIndex = draft.blocks.size
-                        val delta = pasteCount + 1
-                        val error = onEdit { it.pasteBlocks(clipboard, delta, delta) }
-                        report(error)
-                        if (error == null) {
-                            selectedBlockIndices = (firstNewIndex until firstNewIndex + clipboard.size).toList()
-                            pasteCount += 1
-                        }
-                    }, enabled = clipboard.isNotEmpty()) { Text("Colar") }
-                    TextButton(onClick = {
-                        val firstNewIndex = draft.blocks.size
-                        val error = onEdit { it.duplicateBlocks(selectedIndices.toSet()) }
-                        report(error)
-                        if (error == null) selectedBlockIndices = (firstNewIndex until firstNewIndex + selectedIndices.size).toList()
-                    }) { Text("Duplicar") }
-                    TextButton(onClick = {
-                        report(onEdit { it.removeBlocks(selectedIndices.toSet()) })
-                        selectedBlockIndices = emptyList()
-                    }) { Text("Excluir") }
-                } else {
-                    TextButton(onClick = {
-                        val firstNewIndex = draft.blocks.size
-                        val delta = pasteCount + 1
-                        val error = onEdit { it.pasteBlocks(clipboard, delta, delta) }
-                        report(error)
-                        if (error == null) {
-                            selectedBlockIndices = (firstNewIndex until firstNewIndex + clipboard.size).toList()
-                            pasteCount += 1
-                        }
-                    }, enabled = clipboard.isNotEmpty()) { Text("Colar") }
+            } else {
+                val selected = draft.blocks.getOrNull(selectedIndices.singleOrNull() ?: -1)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (selected == null) "Selecionados: ${selectedIndices.size} blocos"
+                        else "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
+                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
+                    )
+                    if (selected != null) {
+                        TextButton(onClick = {
+                            report(onEdit { it.rotateBlock(selectedIndices.single()) })
+                        }) { Text("Girar 90°") }
+                    }
+                    if (selectedIndices.isNotEmpty()) {
+                        TextButton(onClick = {
+                            clipboard = selectedIndices.map { draft.blocks[it] }
+                            pasteCount = 0
+                            onNotify("${clipboard.size} bloco(s) copiado(s).")
+                        }) { Text("Copiar") }
+                        TextButton(onClick = {
+                            val firstNewIndex = draft.blocks.size
+                            val delta = pasteCount + 1
+                            val error = onEdit { it.pasteBlocks(clipboard, delta, delta) }
+                            report(error)
+                            if (error == null) {
+                                selectedBlockIndices = (firstNewIndex until firstNewIndex + clipboard.size).toList()
+                                pasteCount += 1
+                            }
+                        }, enabled = clipboard.isNotEmpty()) { Text("Colar") }
+                        TextButton(onClick = {
+                            val firstNewIndex = draft.blocks.size
+                            val error = onEdit { it.duplicateBlocks(selectedIndices.toSet()) }
+                            report(error)
+                            if (error == null) selectedBlockIndices = (firstNewIndex until firstNewIndex + selectedIndices.size).toList()
+                        }) { Text("Duplicar") }
+                        TextButton(onClick = {
+                            report(onEdit { it.removeBlocks(selectedIndices.toSet()) })
+                            selectedBlockIndices = emptyList()
+                        }) { Text("Excluir") }
+                    } else {
+                        TextButton(onClick = {
+                            val firstNewIndex = draft.blocks.size
+                            val delta = pasteCount + 1
+                            val error = onEdit { it.pasteBlocks(clipboard, delta, delta) }
+                            report(error)
+                            if (error == null) {
+                                selectedBlockIndices = (firstNewIndex until firstNewIndex + clipboard.size).toList()
+                                pasteCount += 1
+                            }
+                        }, enabled = clipboard.isNotEmpty()) { Text("Colar") }
+                    }
                 }
             }
         }
@@ -427,7 +465,7 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
 @Composable
 private fun GridCanvas(
     draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndices: List<Int>,
-    selectedCells: Set<Cell>, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
+    selectedPoint: SelectedPoint?, selectedCells: Set<Cell>, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit, onEraseCell: (Cell) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -605,18 +643,19 @@ private fun GridCanvas(
             drawText(label, topLeft = topLeft + Offset(6f, 3f))
         }
 
-        fun marker(cell: Cell?, color: Color, letter: String) {
+        fun marker(cell: Cell?, color: Color, letter: String, selected: Boolean) {
             if (cell == null) return
             val center = Offset(offset.x + (cell.col + 0.5f) * scale, offset.y + (cell.row + 0.5f) * scale)
             val radius = max(scale * 0.42f, 11f)
+            if (selected) drawCircle(Color(0xFF35C6F4), radius + 5f, center, style = Stroke(3f))
             drawCircle(color, radius, center)
             drawCircle(Color.White, radius, center, style = Stroke(2.5f))
             val glyph = measurer.measure(letter, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             drawText(glyph, topLeft = center - Offset(glyph.size.width / 2f, glyph.size.height / 2f))
         }
         if (draft.layers.firstOrNull { it.id == "default" }?.visible != false) {
-            marker(draft.start, nlg.info, "A")
-            marker(draft.goal, nlg.success, "B")
+            marker(draft.start, nlg.info, "A", selectedPoint == SelectedPoint.Start)
+            marker(draft.goal, nlg.success, "B", selectedPoint == SelectedPoint.Goal)
         }
 
         drawRect(border, offset, gridSize, style = Stroke(2f))
