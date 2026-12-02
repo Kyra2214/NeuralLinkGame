@@ -71,9 +71,9 @@
 
 ## Próxima ação
 
-1. CP-060 está parcial: offsets contínuos por propriedades foram adicionados, com compatibilidade dos drafts antigos (offset zero). Próximo passo: arraste subcelular, hit-testing contínuo e validação de sobreposição/limites em todas as operações; depois round-trip para fases existentes. Não marcar posicionamento livre concluído até fechar essas lacunas. Em seguida, propriedades específicas avançadas e edição abrangente de fases existentes. Não executar testes/builds/benchmarks até a validação final.
-2. Fase 5 possui editor de grade, zoom/pan, A/B, blocos, desfazer/refazer, seleção/mover/duplicar/excluir de blocos, seleção/mover/excluir de A/B, rotação arbitrária, seleção múltipla, copiar/colar, propriedades básicas, camadas visuais e seleção de células. Posicionamento livre, propriedades avançadas e edição de fases existentes continuam pendentes.
-3. Percentual global continua não calculado; não declarar conclusão enquanto houver itens [ ], [~], validação final ou dependências físicas pendentes.
+1. Continuar a auditoria CP-061 das camadas de colisão, velocidade/integração física, reset, observação, pontuação e encerramento de vida. A nova telemetria CP-066 deve permitir identificar se ação neural não nula está sendo bloqueada por contato físico. Não introduzir movimento forçado, direção fixa ou alteração de pontuação/sobrevivência sem causa comprovada. A confirmação por testes e simulação fica reservada à validação final após 100% do Roadmap.
+2. CP-060 está implementado em código, incluindo arraste subcelular, validação geométrica nas operações e reabertura/atualização da mesma fase via metadata; regressões escritas, NÃO executadas. Na Fase 5 permanecem propriedades específicas avançadas e edição abrangente de fases existentes. Na Fase 6, após CP-065 (armadilha e zonas circulares), o próximo incremento é key, door, teleporter e crate, com propriedades e referências configuráveis.
+3. Percentual global continua não calculado; não declarar conclusão enquanto houver itens [ ], [~], validação final ou dependências físicas pendentes. Não executar testes, builds, benchmarks ou simulações antes de 100% da implementação planejada.
 
 ## Regras permanentes de desenvolvimento
 
