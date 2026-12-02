@@ -61,9 +61,7 @@ object MobileResourceProfiles {
         val effective = effectiveProfile(context, requestedId)
         val activityManager = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
-        val pssBytes = Debug.getPss().toLong() * 1024L
-        val heapLimit = Runtime.getRuntime().maxMemory()
-        val baseline = max(pssBytes, heapLimit)
+        val baseline = Debug.getPss().toLong() * 1024L
         val availableHeadroom = (memory.availMem * effective.memoryHeadroomRatio).toLong()
         val physicalCap = (memory.totalMem * 0.35).toLong()
         val headroom = max(384L * MIB, min(availableHeadroom, physicalCap))
