@@ -190,7 +190,7 @@ class EpisodeRunner:
         self._cell_entry_counts: dict[tuple[int, int], int] = {}
         self._penalized_repeat_cells: set[tuple[int, int]] = set()
         self._cell_discovery_observed: set[tuple[int, int]] = set()
-        self._collective_cell_warnings: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        self._collective_cell_warnings: dict[str, list[dict[str, Any]]] = {}
         self.exploration_pressure = ExplorationPressureTracker()
         self._stationary_steps = 0
         self._stationary_penalty_applied = False
@@ -289,21 +289,20 @@ class EpisodeRunner:
             )
 
     def _configure_mini_grid_movement(self) -> None:
-        """Converte o fator de velocidade para uma mini-célula por tick."""
-        # O max_speed configurado é um fator relativo à velocidade-base de uma
-        # mini-célula por tick. A distância física de uma mini-célula é 1/N
-        # unidade de mundo; logo v = (1/N) / dt. A divisão anterior por N
-        # esquecia o intervalo dt e produzia apenas (1/N) * dt por tick
-        # (60 vezes menos que o esperado quando dt = 1/60).
-        base_speed = 1.0 / (
-            MINI_GRID_SUBDIVISIONS * self.config.fixed_delta_seconds
+        """Converte a velocidade de referência para uma mini-célula por tick."""
+        # O max_speed da fase está calibrado para um tick de referência de 1/60 s.
+        # A grade tem N subdivisões por unidade: preservamos a velocidade relativa
+        # configurada, mas ajustamos o valor em unidades/s para que cada tick avance
+        # 1/N unidade, independentemente de fixed_delta_seconds.
+        scale = 1.0 / (
+            60.0 * MINI_GRID_SUBDIVISIONS * self.config.fixed_delta_seconds
         )
         directional = self.agent.components.try_get(DirectionalMovement)
         if directional is not None:
-            directional.max_speed *= base_speed
+            directional.max_speed *= scale
         differential = self.agent.components.try_get(DifferentialDriveMovement)
         if differential is not None:
-            differential.max_wheel_speed *= base_speed
+            differential.max_wheel_speed *= scale
 
     def observe(self) -> tuple[float, ...]:
         """Observação do tick, com no máximo uma leitura do chat e reaproveitada por ``step``."""
@@ -549,10 +548,13 @@ class EpisodeRunner:
                             "origin": "own-publication",
                         },
                     )
+                    cell_ref = hashlib.sha256(
+                        f"{self.spatial_map_id}:{current_cell[0]}:{current_cell[1]}".encode("utf-8")
+                    ).hexdigest()
                     self.publish_collective_message(
                         "repeated-cell-warning",
                         {
-                            "cell": {"x": current_cell[0], "y": current_cell[1]},
+                            "cell_ref": cell_ref,
                             "visit_count": visit_count,
                             "penalty": self.score_tracker.policy.repeated_cell,
                             "score_after_penalty": self.score_tracker.score,
@@ -1515,31 +1517,29 @@ class EpisodeRunner:
                 self.collective_communication_stats["messages_received"] += 1
                 continue
             if message["message_type"] == "repeated-cell-warning":
-                cell = payload.get("cell")
-                if isinstance(cell, dict):
-                    x, y = cell.get("x"), cell.get("y")
-                    if all(isinstance(value, int) and not isinstance(value, bool) for value in (x, y)):
-                        self._collective_cell_warnings.setdefault((x, y), []).append(payload)
-                        individual_memory = getattr(self, "individual_memory", None)
-                        if individual_memory is not None:
-                            individual_memory.record_knowledge(
-                                knowledge_key=f"repeated-cell-warning:{x}:{y}",
-                                kind="repeated-cell-warning",
-                                payload={"cell": {"x": x, "y": y}},
-                                individual_id=self.agent_id,
-                                generation=self.generation,
-                                episode_id=self.episode_id,
-                                tick=self.world.tick,
-                                outcome="warning",
-                                evidence={
-                                    "sender_id": message["sender_id"],
-                                    "sender_generation": message["generation"],
-                                    "sender_episode_id": message["episode_id"],
-                                    "sender_tick": message["tick"],
-                                    "message_payload": payload,
-                                },
-                            )
-                        self.collective_communication_stats["messages_received"] += 1
+                cell_ref = payload.get("cell_ref")
+                if isinstance(cell_ref, str) and cell_ref:
+                    self._collective_cell_warnings.setdefault(cell_ref, []).append(payload)
+                    individual_memory = getattr(self, "individual_memory", None)
+                    if individual_memory is not None:
+                        individual_memory.record_knowledge(
+                            knowledge_key=f"repeated-cell-warning:{cell_ref}",
+                            kind="repeated-cell-warning",
+                            payload={"cell_ref": cell_ref},
+                            individual_id=self.agent_id,
+                            generation=self.generation,
+                            episode_id=self.episode_id,
+                            tick=self.world.tick,
+                            outcome="warning",
+                            evidence={
+                                "sender_id": message["sender_id"],
+                                "sender_generation": message["generation"],
+                                "sender_episode_id": message["episode_id"],
+                                "sender_tick": message["tick"],
+                                "message_payload": payload,
+                            },
+                        )
+                    self.collective_communication_stats["messages_received"] += 1
                 continue
             if message["message_type"] != "transition-evidence":
                 continue

@@ -18,7 +18,7 @@ def _memory(tmp_path, **lifecycle):
 def _publish(memory, sender="a", tick=1, kind="experience-note", recipient=None):
     return memory.publish_message(
         map_id=MAP, sender_id=sender, generation=0, episode_id=f"{sender}-ep", tick=tick,
-        message_type=kind, payload={"x": tick}, recipient_id=recipient,
+        message_type=kind, payload={"summary": f"experience-at-{tick}"}, recipient_id=recipient,
     )
 
 
@@ -54,7 +54,7 @@ def test_queued_message_follows_the_same_ttl(tmp_path):
     with memory.round():
         memory.queue_message(
             map_id=MAP, sender_id="a", generation=0, episode_id="a-ep", tick=1,
-            message_type="transition-evidence", payload={"x": 1},
+            message_type="transition-evidence", payload={"summary": "observed transition"},
         )
     with memory.round():
         assert len(_ids(memory)) == 1

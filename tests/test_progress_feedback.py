@@ -49,7 +49,7 @@ def test_episodic_replay_keeps_success_only_as_default():
     assert policy.successful_episodes_only is True
 
 
-def test_new_life_can_query_episode_saved_by_another_individual(tmp_path):
+def test_new_life_cannot_query_episode_saved_by_another_individual(tmp_path):
     phase = create_single_goal_400_phase()
     repository = EpisodeMemoryRepository(tmp_path / "shared-episodes.sqlite3")
     previous_result = SimpleNamespace(
@@ -77,9 +77,8 @@ def test_new_life_can_query_episode_saved_by_another_individual(tmp_path):
 
     inherited = replacement.query_episodic_memory()
 
-    assert len(inherited) == 1
-    assert inherited[0]["individual_id"] == "previous-life"
-    assert inherited[0]["outcome"] == "failure"
+    # A flag legado não reabre o acesso a episódios de outra vida.
+    assert inherited == ()
 
 
 
@@ -248,8 +247,15 @@ def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
     receiver.world_knowledge_memory = memory
     receiver._ingest_collective_messages()
 
-    warnings = receiver._collective_cell_warnings[(101, 2000)]
+    import hashlib
+
+    cell_ref = hashlib.sha256(
+        f"{sender.spatial_map_id}:101:2000".encode("utf-8")
+    ).hexdigest()
+    warnings = receiver._collective_cell_warnings[cell_ref]
     assert len(warnings) == 1
+    assert warnings[0]["cell_ref"] == cell_ref
+    assert "cell" not in warnings[0]
     assert warnings[0]["penalty"] == -30
     assert warnings[0]["visit_count"] == 3
     assert warnings[0]["no_discovery_observed_in_this_life"] is True

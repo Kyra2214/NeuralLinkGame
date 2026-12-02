@@ -323,7 +323,7 @@ def test_reopening_and_saving_existing_grid_phase_updates_same_id_and_revision(t
         overwrite=True,
         active_layer_id="default",
         blocks=[{
-            "type": "hazard", "col": 4, "row": 4, "w": 2, "h": 2,
+            "type": "damage_zone", "col": 4, "row": 4, "w": 2, "h": 2,
             "rotation_degrees": 13.0, "offset_x": -0.2, "offset_y": 0.1,
         }],
     )

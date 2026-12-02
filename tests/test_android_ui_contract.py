@@ -106,9 +106,9 @@ def test_kotlin_block_types_match_the_core():
     from neural_link_game.service.grid_phase import BLOCK_TYPES
 
     source = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
-    wires = set(re.findall(r'\w+\("(\w+)", "[^"]+", (?:true|false)\)', source))
+    wires = set(re.findall(r'\w+\("(\w+)", "[^"]+", (?:true|false)(?:, (?:true|false))?\)', source))
     assert wires == set(BLOCK_TYPES)
-    blocks_path = dict(re.findall(r'\("(\w+)", "[^"]+", (true|false)\)', source))
+    blocks_path = dict(re.findall(r'\("(\w+)", "[^"]+", (true|false)(?:, (?:true|false))?\)', source))
     for wire, (_, blocks) in BLOCK_TYPES.items():
         assert blocks_path[wire] == ("true" if blocks else "false")
 

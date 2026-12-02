@@ -13,15 +13,14 @@ def _episode(memory, individual_id):
     return episode
 
 
-def test_individuals_receive_structured_discoveries_and_interaction_results(tmp_path):
+def test_individuals_receive_structured_experiences_and_interaction_results(tmp_path):
     memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
     individual_a = _episode(memory, "individual-A")
     individual_b = _episode(memory, "individual-B")
 
     individual_a.send_collective_chat(
-        "area-discovery",
+        "experience-note",
         {
-            "area": {"x": 84, "y": 0},
             "classification": "green",
             "evidence": "entered-unknown-area",
         },
@@ -40,16 +39,16 @@ def test_individuals_receive_structured_discoveries_and_interaction_results(tmp_
     received = individual_b.collective_chat_knowledge
     pending = individual_b.pending_collective_map_messages()
 
-    # Descobertas espaciais aguardam decisão voluntária; resultados de interação
-    # entram diretamente no conhecimento recebido.
-    assert len(received) == 1
-    assert received[0]["sender_id"] == "individual-A"
-    assert received[0]["message_type"] == "interaction-result"
-    assert received[0]["payload"]["tool"] == "key"
-    assert received[0]["payload"]["result"] == "success"
-    assert len(pending) == 1
-    assert pending[0]["sender_id"] == "individual-A"
-    assert pending[0]["payload"]["area"] == {"x": 84, "y": 0}
+    # O resumo da descoberta e o resultado da interação são compartilhados sem
+    # coordenadas, ações ou comandos espaciais.
+    assert len(received) == 2
+    by_type = {item["message_type"]: item for item in received}
+    assert by_type["experience-note"]["payload"]["classification"] == "green"
+    assert by_type["experience-note"]["payload"]["evidence"] == "entered-unknown-area"
+    assert by_type["interaction-result"]["sender_id"] == "individual-A"
+    assert by_type["interaction-result"]["payload"]["tool"] == "key"
+    assert by_type["interaction-result"]["payload"]["result"] == "success"
+    assert pending == ()
 
 
 def test_collective_chat_survives_sender_life_and_is_available_to_newborn(tmp_path):

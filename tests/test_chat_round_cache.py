@@ -13,14 +13,14 @@ def _memory(tmp_path, **extra):
 def _publish(memory, sender="a", tick=1, kind="experience-note", recipient=None, **payload):
     return memory.publish_message(
         map_id=MAP, sender_id=sender, generation=0, episode_id=f"{sender}-ep", tick=tick,
-        message_type=kind, payload=payload or {"x": 1}, recipient_id=recipient,
+        message_type=kind, payload=payload or {"summary": "observed experience"}, recipient_id=recipient,
     )
 
 
 def _queue(memory, sender="a", tick=1, **payload):
     return memory.queue_message(
         map_id=MAP, sender_id=sender, generation=0, episode_id=f"{sender}-ep", tick=tick,
-        message_type="transition-evidence", payload=payload or {"x": 1},
+        message_type="transition-evidence", payload=payload or {"summary": "observed transition"},
     )
 
 

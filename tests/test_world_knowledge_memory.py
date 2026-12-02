@@ -306,13 +306,13 @@ def test_collective_messages_support_broadcast_and_private_recipient(tmp_path):
         "map_id": "map", "sender_id": "I1", "generation": 0,
         "episode_id": "e1", "tick": 10, "message_type": "warning",
     }
-    memory.publish_message(**common, payload={"cell": 100}, recipient_id="I2")
-    memory.publish_message(**common, payload={"cell": 200})
+    memory.publish_message(**common, payload={"notice_id": 100}, recipient_id="I2")
+    memory.publish_message(**common, payload={"notice_id": 200})
 
-    assert [m["payload"]["cell"] for m in memory.read_messages(
+    assert [m["payload"]["notice_id"] for m in memory.read_messages(
         map_id="map", reader_id="I2"
     )] == [100, 200]
-    assert [m["payload"]["cell"] for m in memory.read_messages(
+    assert [m["payload"]["notice_id"] for m in memory.read_messages(
         map_id="map", reader_id="I3"
     )] == [200]
 

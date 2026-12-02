@@ -173,7 +173,7 @@ def render_html(
     individuals = sorted({item["individual_id"] for item in positions})
     payload = json.dumps(
         {"map_id": map_id, "cells": cells, "paths": paths,
-         "positions": positions, "individuals": individuals,
+         "positions": positions, "individuals": individuals, "lives": lives,
          "width": width, "height": height},
         ensure_ascii=False, separators=(",", ":"),
     ).replace("</", "<\\/")

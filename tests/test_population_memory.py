@@ -112,8 +112,8 @@ class PopulationMemoryTests(unittest.TestCase):
                 generation=0,
                 episode_id="episode-a",
                 tick=100,
-                message_type="area-discovery",
-                payload={"area": 84, "classification": "green"},
+                message_type="experience-note",
+                payload={"summary": "green area observed without coordinates"},
             )
 
             self.assertEqual(

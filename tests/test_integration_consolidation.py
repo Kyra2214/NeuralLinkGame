@@ -109,7 +109,7 @@ def test_spatial_offers_do_not_enter_the_deposit_or_the_newborn_map(tmp_path):
     explorer = env.life(0)
     _discovery(explorer, 5, 200)
     published = [m for m in env.messages() if m["message_type"] == "area-discovery"]
-    assert len(published) == 1
+    assert published == []
     _archive_collective_chat(env.deposit, env.world_knowledge, MAP_ID)
     baseline = env.deposit.baseline(MAP_ID)
     assert all(event["message_type"] != "area-discovery" for event in baseline["events"])
