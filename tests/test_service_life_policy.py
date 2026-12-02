@@ -77,8 +77,11 @@ def test_invalid_policy_is_rejected_without_creating_the_experiment(tmp_path):
 def test_score_floor_ends_a_life_in_the_live_service_path(tmp_path):
     """Prova em execução (ponto 5): o piso encerra vidas pelo mesmo caminho que o app usa."""
     service = _service(tmp_path, life_policy={"minimum_score": -30})
-    for _ in range(12):
-        _live(service)
+    # Isola a integração do piso com o serviço: a exploração aleatória não deve
+    # decidir se a condição terminal será atingida durante este teste.
+    target = _members(service)[0]
+    target.episode.score_tracker.score = -30
+    _live(service)
     finished = [m for m in _members(service) if m.episode.status == "failure"]
     ended = [m for m in finished if m.episode.result().reason == "score_floor"]
     assert ended, "nenhuma vida terminou pelo piso de pontuação"

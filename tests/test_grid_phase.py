@@ -334,7 +334,10 @@ def test_reopening_and_saving_existing_grid_phase_updates_same_id_and_revision(t
 
     saved = json.loads(service.handle("phases.get", {"phase_id": phase_id})["result"]["document"])
     editor = saved["payload"]["metadata"]["grid_editor"]
-    assert editor["blocks"] == edited["blocks"]
+    # O serviço normaliza a camada ativa no bloco salvo, mesmo quando o
+    # rascunho de entrada omite layer_id.
+    expected_blocks = [dict(edited["blocks"][0], layer_id="default")]
+    assert editor["blocks"] == expected_blocks
     assert editor["active_layer_id"] == "default"
 
 
