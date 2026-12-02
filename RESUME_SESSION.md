@@ -18,6 +18,12 @@
 
 - CP-061 auditoria estática complementar: `PopulationBreeder` clona cérebros elite e muta cópias independentes; `NeuralNetwork.clone()` preserva arquitetura/pesos, mutação altera parâmetros sem mudar dimensões e `EpisodeRunner.attach_brain()` valida contrato de entradas/saídas antes de conectar. `PopulationRunner._step_member()` executa `observe()` → `decide()` → `step()` em cada geração. Não foi encontrado, nessa trilha, um defeito evidente de conexão/herança neural. Isso não comprova que as saídas sejam úteis nem substitui a regressão/simulação, que continuam proibidas até 100% do Roadmap.
 
+## CP-062: catálogo de elementos via API
+- `CoreService` agora expõe `elements.catalog`, com categoria, forma, cor, rotação e especificações de propriedades (tipo, obrigatório, default, mínimo e opções).
+- Android tem `ElementDefinitionInfo`/`ElementPropertySpec`, parser, método `NlgRepository.elementCatalog()` e `UiState.elementCatalog` carregado na inicialização.
+- Testes adicionados em `tests/test_element_catalog_api.py` e `ElementCatalogParsingTest`; NÃO executados.
+- Próximo passo da Fase 6: ligar catálogo à paleta do canvas e permitir inserção/configuração dos tipos ainda não suportados pelo `GridBlock` (não fingir que estão editáveis apenas por estarem listados no catálogo).
+
 ## Estado real do roadmap
 
 - Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 24.
