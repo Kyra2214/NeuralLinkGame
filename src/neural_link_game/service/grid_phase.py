@@ -137,10 +137,15 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     )
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
+    angle = radians(block.rotation_degrees)
+    half_x = (block.width * abs(cos(angle)) + block.height * abs(sin(angle))) / 2.0
+    half_y = (block.width * abs(sin(angle)) + block.height * abs(cos(angle))) / 2.0
+    center_x = block.col + block.footprint_width / 2.0 + block.offset_x
+    center_y = block.row + block.footprint_height / 2.0 + block.offset_y
+    epsilon = 1e-9
     if (
-        block.col < 0 or block.row < 0
-        or block.col + block.footprint_width > cols
-        or block.row + block.footprint_height > rows
+        center_x - half_x < -epsilon or center_y - half_y < -epsilon
+        or center_x + half_x > cols + epsilon or center_y + half_y > rows + epsilon
     ):
         raise GridPhaseError(f"{label} passa dos limites da grade {cols}×{rows}.")
     return block
