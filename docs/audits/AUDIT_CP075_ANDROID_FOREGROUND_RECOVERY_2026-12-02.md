@@ -40,7 +40,8 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ExperimentForegroundService.kt`: serviço, loop de execução, notificação, parada e recuperação.
 - `android/app/src/main/AndroidManifest.xml`: declaração do serviço e permissões, incluindo `WAKE_LOCK`.
-- `android/app/src/main/kotlin/com/neurallinkgame/app/MainActivity.kt`: solicita `POST_NOTIFICATIONS` antes de iniciar e encaminha o início do serviço pela Activity.
+- `android/app/src/main/kotlin/com/neurallinkgame/app/MainActivity.kt`: solicita `POST_NOTIFICATIONS`, registra broadcast interno e restaura estado do serviço ao voltar à Activity.
+- `NlgViewModel.kt`, `ui/App.kt`, `ui/ExperimentsScreen.kt`: sincronizam o estado de execução em segundo plano e oferecem ação de parada na tela.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/App.kt`: passagem da ação para a tela.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/ExperimentsScreen.kt`: ação **Segundo plano** nos cartões de experimento.
 - `docs/ROADMAP.md`, `docs/ANDROID.md`, `CHANGELOG.md`, `RESUME_SESSION.md`: documentação da etapa.
@@ -57,6 +58,7 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 - `788df841` persiste a solicitação de parada através da recriação do processo.
 - `cb1301fa` impede substituir uma sessão ativa por outro ID.
 - `2ec72c3a` solicita a permissão de notificação antes de iniciar a execução.
+- `febb4577`, `c6c3ad15`, `644f9336`, `d109fb38`, `563c2719`, `5ca1dd31`, `f93871ea`, `31ecb5e4`, `d0a0d848`, `ff0ec6a0` sincronizam estado e controles do serviço com a UI.
 - `ba0825f5` adiciona o ciclo de vida do bloqueio parcial de CPU.
 - `38d18e0b` declara a permissão `WAKE_LOCK`.
 - Documentação CP-075: `619762fc`, `ef6adb20`, `04eca280`, `7d388885`.
@@ -69,7 +71,7 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 - O subtipo `specialUse` exige avaliação da elegibilidade e das políticas da loja/distribuição. A descrição do caso de uso no manifesto não equivale a aprovação da plataforma.
 - O app solicita `POST_NOTIFICATIONS` antes de iniciar; se o usuário negar, o serviço ainda pode executar, mas a notificação pode ficar restrita ao Gerenciador de tarefas. O fluxo de concessão/negação ainda precisa ser verificado em aparelho.
 - Ainda falta verificar comportamento sob Doze, economia de bateria, restrições do fabricante, reinicialização do dispositivo e encerramento forçado pelo usuário.
-- O serviço foi projetado para uma execução ativa por vez. A interface ainda precisa de uma representação explícita e sincronizada do estado "em segundo plano" quando reaberta.
+- O serviço foi projetado para uma execução ativa por vez. O cartão sincroniza o estado ao reabrir a Activity e impede iniciar outra operação/excluir o experimento enquanto a execução está em segundo plano.
 
 ## Próximo passo
 
