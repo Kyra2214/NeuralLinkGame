@@ -254,6 +254,21 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
         "Biblioteca padrão Kotlin incluída implicitamente pelo plugin Kotlin Android.",
     )
 
+    app_gradle_path = root / "android" / "app" / "build.gradle.kts"
+    if app_gradle_path.exists():
+        app_gradle_text = app_gradle_path.read_text(encoding="utf-8")
+        for scope_name, group, artifact, version in re.findall(
+            r'(implementation|testImplementation)\\s*\\(\\s*"([^:"]+):([^:"]+):([^"]+)"\\s*\\)',
+            app_gradle_text,
+        ):
+            license_id = "EPL-1.0" if group == "junit" and artifact == "junit" else "NOASSERTION"
+            add_component(
+                group, artifact, version, license_id,
+                "test" if scope_name == "testImplementation" else "runtime",
+                "Dependência declarada diretamente em android/app/build.gradle.kts; "
+                "licença e transitivas devem ser confirmadas no artefato resolvido.",
+            )
+
     chaquopy_version = str(versions.get("chaquopy", "NOASSERTION"))
     add_component(
         "com.chaquo.python.runtime", "chaquopy", chaquopy_version, "MIT", "runtime",
@@ -271,7 +286,10 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
                 "Distribuição Gradle Wrapper declarada; dependências do ambiente de build não resolvidas aqui.",
             )
 
-    digest = hashlib.sha256(catalog_bytes).hexdigest()
+    wrapper_bytes = wrapper_path.read_bytes() if wrapper_path.exists() else b""
+    app_gradle_path = root / "android" / "app" / "build.gradle.kts"
+    app_gradle_bytes = app_gradle_path.read_bytes() if app_gradle_path.exists() else b""
+    digest = hashlib.sha256(catalog_bytes + b"\\0" + wrapper_bytes + b"\\0" + app_gradle_bytes).hexdigest()
     return packages, relationships, digest
 
 
