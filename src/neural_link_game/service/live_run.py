@@ -24,6 +24,7 @@ from typing import Any
 from neural_link_game.engine.events import WorldEvent
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
+from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.population import Population, PopulationMember
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
@@ -332,6 +333,21 @@ class LiveRun:
             else differential.max_wheel_speed if differential is not None
             else None
         )
+        physics_body = episode.agent.components.try_get(PhysicsBody)
+        agent_contacts = tuple(
+            contact for contact in episode.physics.last_contacts
+            if contact.entity_a == episode.agent_id or contact.entity_b == episode.agent_id
+        )
+        last_action = episode.last_action
+        last_displacement = episode.last_displacement
+        action_magnitude = (
+            sum(value * value for value in last_action) ** 0.5
+            if last_action is not None else None
+        )
+        displacement_magnitude = (
+            sum(value * value for value in last_displacement) ** 0.5
+            if last_displacement is not None else None
+        )
         return {
             "id": member.member_id,
             "label": label_for(index),
@@ -348,6 +364,28 @@ class LiveRun:
             ),
             "effective_movement_speed": (
                 round(movement_speed, 6) if movement_speed is not None else None
+            ),
+            "velocity": (
+                [round(physics_body.velocity.x, 6), round(physics_body.velocity.y, 6)]
+                if physics_body is not None else None
+            ),
+            "collision_contacts": [
+                {
+                    "other_entity_id": (
+                        contact.entity_b if contact.entity_a == episode.agent_id
+                        else contact.entity_a
+                    ),
+                    "cause": contact.cause,
+                    "penetration": round(contact.penetration, 6),
+                }
+                for contact in agent_contacts
+            ],
+            "movement_blocked_by_contact": (
+                action_magnitude is not None
+                and action_magnitude > 1e-8
+                and displacement_magnitude is not None
+                and displacement_magnitude <= 1e-6
+                and bool(agent_contacts)
             ),
             "observation_norm": (
                 round(episode.last_observation_norm, 6)
@@ -367,8 +405,7 @@ class LiveRun:
             ),
             "last_action": list(episode.last_action) if episode.last_action is not None else None,
             "last_action_magnitude": (
-                round(sum(value * value for value in episode.last_action) ** 0.5, 6)
-                if episode.last_action is not None else None
+                round(action_magnitude, 6) if action_magnitude is not None else None
             ),
             "last_displacement": (
                 [round(value, 6) for value in episode.last_displacement]
