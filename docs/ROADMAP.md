@@ -7,14 +7,24 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
-> Relatório consolidado: [Auditoria técnica CP-060 a CP-068](audits/AUDIT_CP060_CP067_2026-12-02.md).
+> Relatório consolidado: [Auditoria técnica CP-060 a CP-069](audits/AUDIT_CP060_CP067_2026-12-02.md).
+
+## CP-069: auditoria estática da saída neural até a ação física
+
+- `NeuralNetwork.forward_with_trace()` valida entradas finitas/dimensionais e propaga a rede sem ramo específico por geração; `NeuralNetwork.clone()` copia pesos/arquitetura e `ParameterMutation` altera uma cópia independente (padrão: probabilidade 0,05, sigma 0,1, ao menos uma alteração quando aplicável).
+- `PopulationBreeder` conecta cada clone/mutação ao novo episódio; `PopulationRunner` executa `observe()` → `decide()` → `step()` para cada membro ativo. Nenhum defeito estático de herança/conexão ou caminho diferente entre gerações foi encontrado.
+- O corpo circular normaliza qualquer vetor de ação acima de 1e-12 para direção unitária. Logo, saída pequena não significa movimento lento. O contador legacy só considera inatividade quando a ação física tem norma ≤1e-4 e o deslocamento ≤1e-6 por dez passos.
+- O serviço do aplicativo configura `memory_replay_enabled=False`; memória coletiva também não substitui a ação neural. Replay não é suspeito principal no fluxo Android padrão.
+- Sensores padrão incluem estado próprio, raios, contato, objetivo e proximidade. Com orientação zero, o seno/cosseno do estado próprio inclui cos=1; a observação inicial padrão não é toda zero, embora uma saída nula ainda seja possível conforme os parâmetros da rede.
+- A telemetria existente já expõe norma da observação, saída neural, origem de replay, ação aplicada, magnitude, deslocamento, contador de inatividade, contatos, velocidade e motivo terminal. Nenhuma alteração executável foi necessária nesta etapa.
+- **Status:** auditoria estática documental concluída; causa raiz dos descendentes imóveis ainda não confirmada por execução. Sem testes, build, benchmark ou simulação.
 
 ## CP-067: diagnóstico explícito de imobilidade e penalidade
 
 - O quadro ao vivo classifica cada indivíduo como `moving`, `zero_action`, `collision_blocked`, `no_displacement` ou `not_observed`, usando ação física, deslocamento e contatos do último passo.
 - Expõe também `inactivity_penalty_applied`, permitindo identificar quando a penalidade de inatividade já foi aplicada àquela vida.
 - A auditoria estática identificou que a penalidade legada de -50 só é aplicada após 10 passos consecutivos sem deslocamento **e** com ação praticamente nula. Um indivíduo com ação não nula bloqueada por colisão não entra nessa condição.
-- O regime de penalidade da instância `EpisodeRunner` começa como `legacy`; `EvolutionCoordinator` recebe `life_policy=None` por padrão e só aplica piso de pontuação/limite de vida quando uma política é fornecida. Portanto, o -50 por inatividade, isoladamente, não demonstra que a vida será encerrada: é necessário rastrear a configuração efetiva do coordenador e o restante do fluxo de falha.
+- O regime de penalidade da instância `EpisodeRunner` começa como `legacy`. Embora `EvolutionCoordinator` aceite `life_policy=None`, `CoreService` fornece `IndividualLifePolicy()` na criação e retomada do experimento (padrões: 1000 passos e piso -30).
 - Isso é uma pista concreta para separar cérebro que emite ação nula de bloqueio físico; não prova que esse seja o caso observado nas gerações posteriores.
 - **Status:** telemetria implementada; NÃO validada por execução. Nenhuma regra de pontuação, sobrevivência ou movimento foi alterada.
 - CP-068 expõe no quadro ao vivo o regime de penalidade, a política de vida efetiva (`max_steps`/`minimum_score`) e o motivo de término do episódio. A auditoria do serviço corrigiu uma interpretação anterior: embora `EvolutionCoordinator` aceite `life_policy=None`, `CoreService` converte política ausente em `IndividualLifePolicy()` (padrões: 1000 passos e piso -30), tanto na criação quanto na retomada. `CoreService` não define nem recebe `penalty_regime`, portanto os episódios permanecem no padrão `legacy`. Assim, no fluxo padrão, a penalidade legacy -50 após dez ticks sem ação/deslocamento pode provocar `score_floor` no mesmo tick. Isso é uma explicação plausível para indivíduos que emitem ação nula, ainda sem confirmação empírica para os descendentes observados.
