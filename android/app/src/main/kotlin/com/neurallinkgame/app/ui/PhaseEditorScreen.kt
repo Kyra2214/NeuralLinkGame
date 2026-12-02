@@ -113,6 +113,9 @@ fun PhaseEditorScreen(
     var rotationText by rememberSaveable { mutableStateOf("0") }
     var offsetXText by rememberSaveable { mutableStateOf("0") }
     var offsetYText by rememberSaveable { mutableStateOf("0") }
+    var keyIdText by rememberSaveable { mutableStateOf("main-key") }
+    var cooldownText by rememberSaveable { mutableStateOf("1") }
+    var impulseText by rememberSaveable { mutableStateOf("5") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
@@ -160,6 +163,9 @@ fun PhaseEditorScreen(
                         heightText = selected.h.toString()
                         offsetXText = selected.offsetX.toString()
                         offsetYText = selected.offsetY.toString()
+                        keyIdText = selected.keyId.ifBlank { "main-key" }
+                        cooldownText = selected.cooldownSteps.toString()
+                        impulseText = selected.maximumImpulse.toString()
                     }
                 } else {
                     selectedBlockIndices = emptyList()
@@ -426,7 +432,16 @@ fun PhaseEditorScreen(
                         val angle = rotationText.replace(',', '.').toDoubleOrNull() ?: selected.rotationDegrees
                         val offsetX = offsetXText.replace(',', '.').toDoubleOrNull() ?: selected.offsetX
                         val offsetY = offsetYText.replace(',', '.').toDoubleOrNull() ?: selected.offsetY
-                        val error = onEdit { it.updateBlock(index, selectedBlockType, width, height, angle, offsetX, offsetY) }
+                        val cooldown = cooldownText.toIntOrNull() ?: selected.cooldownSteps
+                        val impulse = impulseText.replace(',', '.').toDoubleOrNull() ?: selected.maximumImpulse
+                        val error = onEdit {
+                            it.updateBlock(
+                                index, selectedBlockType, width, height, angle, offsetX, offsetY,
+                                keyId = keyIdText.trim(), doorOpen = selected.doorOpen,
+                                dangerous = selected.dangerous, cooldownSteps = cooldown,
+                                autoPickup = selected.autoPickup, maximumImpulse = impulse,
+                            )
+                        }
                         report(error)
                         if (error == null) rotationText = angle.toString()
                     }) { Text("Aplicar") }
@@ -463,6 +478,54 @@ fun PhaseEditorScreen(
                         report(error)
                         if (error == null) rotationText = "0"
                     }, enabled = selected.rotationDegrees != 0.0) { Text("Zerar ângulo") }
+                }
+                when (selected.type) {
+                    BlockType.Key, BlockType.Door -> {
+                        OutlinedTextField(
+                            keyIdText, { keyIdText = it.take(64) },
+                            label = { Text("ID da chave exigida/emitida") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (selected.type == BlockType.Door) {
+                            FilterChip(
+                                selected = selected.doorOpen,
+                                onClick = { report(onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, doorOpen = !selected.doorOpen) }) },
+                                label = { Text(if (selected.doorOpen) "Porta aberta" else "Porta fechada") },
+                            )
+                        }
+                    }
+                    BlockType.Teleporter -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                cooldownText, { cooldownText = it.filter(Char::isDigit).take(5) },
+                                label = { Text("Recarga (passos)") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChip(
+                                selected = selected.dangerous,
+                                onClick = { report(onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, dangerous = !selected.dangerous) }) },
+                                label = { Text(if (selected.dangerous) "Destino perigoso" else "Destino seguro") },
+                            )
+                        }
+                        Text("Os teletransportadores são ligados em pares pela ordem de criação.", style = MaterialTheme.typography.labelSmall)
+                    }
+                    BlockType.Crate -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                impulseText, { impulseText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Impulso máximo") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChip(
+                                selected = selected.autoPickup,
+                                onClick = { report(onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, autoPickup = !selected.autoPickup) }) },
+                                label = { Text(if (selected.autoPickup) "Coleta automática" else "Coleta manual") },
+                            )
+                        }
+                    }
+                    else -> Unit
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BlockType.values().forEach { type ->
