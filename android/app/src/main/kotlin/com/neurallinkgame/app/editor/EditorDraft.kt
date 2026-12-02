@@ -45,13 +45,18 @@ data class GridBlock(
         ceil(abs(w * cos(radians)) + abs(h * sin(radians)) - 1e-9).toInt().coerceAtLeast(1)
     val footprintHeight: Int get() = if (type.circular) h else
         ceil(abs(w * sin(radians)) + abs(h * cos(radians)) - 1e-9).toInt().coerceAtLeast(1)
+    val radius: Double get() = when (type) {
+        BlockType.Trap -> maxOf(0.5, minOf(w, h) / 2.0)
+        BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(w, h) / 2.0)
+        else -> 0.0
+    }
 
     /** Interseção da forma com a célula; círculos usam distância ao quadrado mais próximo. */
     fun covers(cell: Cell): Boolean {
         val centerX = col + footprintWidth / 2.0 + offsetX
         val centerY = row + footprintHeight / 2.0 + offsetY
         if (type.circular) {
-            val radius = maxOf(0.5, minOf(w, h) / 2.0)
+            val radius = radius
             val nearestX = centerX.coerceIn(cell.col.toDouble(), cell.col + 1.0)
             val nearestY = centerY.coerceIn(cell.row.toDouble(), cell.row + 1.0)
             val dx = centerX - nearestX
@@ -113,7 +118,7 @@ data class EditorDraft(
     /** Limites geométricos reais, incluindo rotação e deslocamento subcelular. */
     private fun insideGrid(block: GridBlock): Boolean {
         val angle = Math.toRadians(block.rotationDegrees)
-        val halfX = if (block.type.circular) maxOf(0.5, minOf(block.w, block.h) / 2.0) else
+        val halfX = if (block.type.circular) block.radius else
             (block.w * abs(cos(angle)) + block.h * abs(sin(angle))) / 2.0
         val halfY = if (block.type.circular) maxOf(0.5, minOf(block.w, block.h) / 2.0) else
             (block.w * abs(sin(angle)) + block.h * abs(cos(angle))) / 2.0
@@ -127,7 +132,7 @@ data class EditorDraft(
     private fun overlaps(first: GridBlock, second: GridBlock): Boolean {
         if (!first.type.blocksPath || !second.type.blocksPath) return false
         val angle = Math.toRadians(first.rotationDegrees)
-        val halfX = if (first.type.circular) maxOf(0.5, minOf(first.w, first.h) / 2.0) else
+        val halfX = if (first.type.circular) first.radius else
             (first.w * abs(cos(angle)) + first.h * abs(sin(angle))) / 2.0
         val halfY = if (first.type.circular) maxOf(0.5, minOf(first.w, first.h) / 2.0) else
             (first.w * abs(sin(angle)) + first.h * abs(cos(angle))) / 2.0
