@@ -22,6 +22,8 @@ from time import monotonic
 from typing import Any
 
 from neural_link_game.engine.events import WorldEvent
+from neural_link_game.domain.movement import DirectionalMovement
+from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.population import Population, PopulationMember
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
@@ -323,6 +325,13 @@ class LiveRun:
     def _member_view(self, index: int, member: PopulationMember) -> dict[str, Any]:
         position = member.episode.agent.transform.position
         episode = member.episode
+        directional = episode.agent.components.try_get(DirectionalMovement)
+        differential = episode.agent.components.try_get(DifferentialDriveMovement)
+        movement_speed = (
+            directional.max_speed if directional is not None
+            else differential.max_wheel_speed if differential is not None
+            else None
+        )
         return {
             "id": member.member_id,
             "label": label_for(index),
@@ -332,6 +341,14 @@ class LiveRun:
             "score": episode.score_tracker.score,
             "known_cells": len(episode.individual_map),
             "steps": episode.world.tick,
+            "movement_mode": (
+                "directional" if directional is not None
+                else "differential" if differential is not None
+                else None
+            ),
+            "effective_movement_speed": (
+                round(movement_speed, 6) if movement_speed is not None else None
+            ),
             "observation_norm": (
                 round(episode.last_observation_norm, 6)
                 if episode.last_observation_norm is not None else None
