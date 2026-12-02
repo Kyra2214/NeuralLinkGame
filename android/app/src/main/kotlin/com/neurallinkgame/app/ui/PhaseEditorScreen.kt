@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.neurallinkgame.app.ElementDefinitionInfo
 import com.neurallinkgame.app.editor.BlockType
 import com.neurallinkgame.app.editor.Cell
 import com.neurallinkgame.app.editor.EditResult
@@ -80,6 +83,7 @@ private fun Tool.blockType(): BlockType? = when (this) {
 @Composable
 fun PhaseEditorScreen(
     draft: EditorDraft, canUndo: Boolean, canRedo: Boolean, saving: Boolean,
+    catalog: List<ElementDefinitionInfo>, catalogLoading: Boolean,
     onEdit: ((EditorDraft) -> EditResult) -> String?, onNotify: (String) -> Unit,
     onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit, onExit: () -> Unit,
 ) {
@@ -100,6 +104,7 @@ fun PhaseEditorScreen(
     var offsetYText by rememberSaveable { mutableStateOf("0") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
+    var showElementCatalog by rememberSaveable { mutableStateOf(false) }
     var newLayerName by rememberSaveable { mutableStateOf("") }
     var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
     val dirty = draft.start != null || draft.goal != null || draft.blocks.isNotEmpty()
@@ -216,6 +221,9 @@ fun PhaseEditorScreen(
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(draft.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text("${draft.cols} × ${draft.rows}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = { showElementCatalog = true }) {
+                Text("Biblioteca${if (catalogLoading) "…" else " (${catalog.size})"}")
             }
             Button(onClick = onSave, enabled = draft.isReady && !saving) { Text(if (saving) "Salvando…" else "Salvar") }
         }
@@ -489,6 +497,81 @@ fun PhaseEditorScreen(
             TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") }
             TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") }
         }
+    }
+    if (showElementCatalog) {
+        AlertDialog(
+            onDismissRequest = { showElementCatalog = false },
+            title = { Text("Biblioteca de elementos") },
+            text = {
+                if (catalogLoading) {
+                    Text("Carregando catálogo do núcleo…")
+                } else if (catalog.isEmpty()) {
+                    Text("O catálogo não está disponível no momento.")
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 440.dp)) {
+                        items(catalog, key = { it.entityType }) { element ->
+                            val toolForElement = when (element.entityType) {
+                                "wall" -> Tool.Wall
+                                "obstacle" -> Tool.Obstacle
+                                "damage_zone" -> Tool.Hazard
+                                else -> null
+                            }
+                            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(element.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            "${element.category} · ${element.shape}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (toolForElement != null) {
+                                        Button(onClick = {
+                                            tool = toolForElement
+                                            selectedBlockIndices = emptyList()
+                                            selectedPoint = null
+                                            showElementCatalog = false
+                                        }) { Text("Usar") }
+                                    } else {
+                                        Text(
+                                            "Em integração",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                if (element.properties.isNotEmpty()) {
+                                    Text(
+                                        element.properties.joinToString(" · ") { spec ->
+                                            buildString {
+                                                append(spec.key)
+                                                append(": ")
+                                                append(spec.valueType)
+                                                if (spec.required) append(" *")
+                                                if (spec.hasDefault && spec.defaultJson != null) {
+                                                    append(" = ")
+                                                    append(spec.defaultJson)
+                                                }
+                                            }
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showElementCatalog = false }) { Text("Fechar") }
+            },
+        )
     }
     if (showLayerDialog) {
         AlertDialog(
