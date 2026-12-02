@@ -97,10 +97,30 @@ class NlgRepository(private val bridge: CoreBridge) {
         request("bundles.import", JSONObject().put("file_name", fileName))
 
     /** Transfere e importa um bundle selecionado pelo Storage Access Framework. */
-    suspend fun importBundle(source: Uri) = bridge.importBundle(source)
+    suspend fun importBundle(source: Uri): Result<JSONObject> = runCatching {
+        bridge.importBundle(source).also { response ->
+            if (!response.optBoolean("ok")) {
+                val error = response.optJSONObject("error")
+                throw CoreException(
+                    error?.optString("type") ?: "ImportError",
+                    error?.optString("message") ?: "Não foi possível importar o pacote.",
+                )
+            }
+        }
+    }
 
     /** Exporta o projeto para o destino selecionado pelo Storage Access Framework. */
-    suspend fun exportBundle(destination: Uri) = bridge.exportBundle(destination)
+    suspend fun exportBundle(destination: Uri): Result<JSONObject> = runCatching {
+        bridge.exportBundle(destination).also { response ->
+            if (!response.optBoolean("ok")) {
+                val error = response.optJSONObject("error")
+                throw CoreException(
+                    error?.optString("type") ?: "ExportError",
+                    error?.optString("message") ?: "Não foi possível exportar o pacote.",
+                )
+            }
+        }
+    }
 
     /** Remove apenas o experimento selecionado e os dados exclusivos dele. */
     suspend fun deleteExperiment(id: String) =
