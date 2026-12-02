@@ -63,11 +63,15 @@ class GridBlock:
 
     @property
     def footprint_width(self) -> int:
+        if self.block_type in {"trap", "damage_zone", "safe_zone"}:
+            return self.width
         angle = radians(self.rotation_degrees)
         return max(1, ceil(abs(self.width * cos(angle)) + abs(self.height * sin(angle)) - 1e-9))
 
     @property
     def footprint_height(self) -> int:
+        if self.block_type in {"trap", "damage_zone", "safe_zone"}:
+            return self.height
         angle = radians(self.rotation_degrees)
         return max(1, ceil(abs(self.width * sin(angle)) + abs(self.height * cos(angle)) - 1e-9))
 
@@ -200,8 +204,11 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
     angle = radians(block.rotation_degrees)
-    half_x = (block.width * abs(cos(angle)) + block.height * abs(sin(angle))) / 2.0
-    half_y = (block.width * abs(sin(angle)) + block.height * abs(cos(angle))) / 2.0
+    if block.block_type in {"trap", "damage_zone", "safe_zone"}:
+        half_x = half_y = max(0.5, min(block.width, block.height) / 2.0)
+    else:
+        half_x = (block.width * abs(cos(angle)) + block.height * abs(sin(angle))) / 2.0
+        half_y = (block.width * abs(sin(angle)) + block.height * abs(cos(angle))) / 2.0
     center_x = block.col + block.footprint_width / 2.0 + block.offset_x
     center_y = block.row + block.footprint_height / 2.0 + block.offset_y
     epsilon = 1e-9
