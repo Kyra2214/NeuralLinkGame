@@ -443,18 +443,19 @@ data class EditorDraft(
             !nextY.isFinite() || nextY < -0.5 || nextY >= 0.5) {
             return EditResult(this, "O deslocamento deve ficar entre -0,5 e menos de 0,5 célula.")
         }
+        val nextKeyId = keyId ?: if (type == BlockType.Key && block.type != BlockType.Key) "main-key" else block.keyId
+        if (type == BlockType.Key && nextKeyId.isBlank()) {
+            return EditResult(this, "A chave precisa de um identificador.")
+        }
         val updated = block.copy(
             type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY,
-            keyId = keyId ?: block.keyId,
+            keyId = nextKeyId,
             doorOpen = doorOpen ?: block.doorOpen,
             dangerous = dangerous ?: block.dangerous,
             cooldownSteps = cooldownSteps ?: block.cooldownSteps,
             autoPickup = autoPickup ?: block.autoPickup,
             maximumImpulse = maximumImpulse ?: block.maximumImpulse,
         )
-        if (type == BlockType.Key && updated.keyId.isBlank()) {
-            return EditResult(this, "A chave precisa de um identificador.")
-        }
         val radians = Math.toRadians(angle)
         val halfX = (width * abs(cos(radians)) + height * abs(sin(radians))) / 2.0
         val halfY = (width * abs(sin(radians)) + height * abs(cos(radians))) / 2.0
