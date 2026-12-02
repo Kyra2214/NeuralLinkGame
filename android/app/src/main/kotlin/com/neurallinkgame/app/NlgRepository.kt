@@ -14,6 +14,10 @@ class NlgRepository(private val bridge: CoreBridge) {
             response.getJSONObject("result")
         }
 
+    suspend fun elementCatalog(category: String? = null) =
+        request("elements.catalog", JSONObject().also { if (!category.isNullOrBlank()) it.put("category", category) })
+            .mapCatching(::parseElementCatalog)
+
     suspend fun gallery() = request("phases.gallery", JSONObject().put("include_invalid", true)).mapCatching(::parsePhaseGallery)
 
     suspend fun phasePreview(phaseId: String) =
