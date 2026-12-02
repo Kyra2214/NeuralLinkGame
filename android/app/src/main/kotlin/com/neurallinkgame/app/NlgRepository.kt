@@ -80,6 +80,21 @@ class NlgRepository(private val bridge: CoreBridge) {
     suspend fun finish(id: String) =
         request("experiments.finish", JSONObject().put("experiment_id", id)).map { Unit }
 
+    /** Exporta fases/experimentos para exports/<file_name> dentro do diretório privado. */
+    suspend fun exportBundle(fileName: String, includeProjectData: Boolean = true) =
+        request(
+            "bundles.export",
+            JSONObject().put("file_name", fileName).put("include_project_data", includeProjectData),
+        )
+
+    /** Verifica um pacote já copiado para inbox/ sem importar ou sobrescrever dados. */
+    suspend fun verifyBundle(fileName: String) =
+        request("bundles.verify", JSONObject().put("file_name", fileName))
+
+    /** Importa um pacote previamente verificado, recusando colisões de arquivos. */
+    suspend fun importBundle(fileName: String) =
+        request("bundles.import", JSONObject().put("file_name", fileName))
+
     /** Remove apenas o experimento selecionado e os dados exclusivos dele. */
     suspend fun deleteExperiment(id: String) =
         request("experiments.delete", JSONObject().put("experiment_id", id)).map { Unit }
