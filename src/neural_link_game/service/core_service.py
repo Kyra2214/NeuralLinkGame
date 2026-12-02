@@ -26,6 +26,7 @@ from typing import Any, Callable
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.distribution.portable import PortableBundleManager
 from neural_link_game.domain.phase_validation import PhaseValidator
+from neural_link_game.domain.elements import ElementCatalog
 from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
@@ -85,6 +86,7 @@ class CoreService:
         self._lock = threading.RLock()
         self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "api.info": self._api_info,
+            "elements.catalog": self._elements_catalog,
             "phases.list": self._phases_list,
             "phases.gallery": self._phases_gallery,
             "phases.get": self._phases_get,
@@ -139,6 +141,38 @@ class CoreService:
             "platform": sys.platform,
             "methods": sorted(self._methods),
             "project_root": str(self.project_root),
+        }
+
+    def _elements_catalog(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Lista o catálogo de elementos e seus contratos de propriedades para clientes."""
+        category = params.get("category")
+        if category is not None and (not isinstance(category, str) or not category.strip()):
+            raise ServiceError("category deve ser um texto não vazio quando informado.")
+        definitions = ElementCatalog().list(category=category)
+        return {
+            "elements": [
+                {
+                    "entity_type": item.entity_type,
+                    "label": item.label,
+                    "category": item.category,
+                    "shape": item.shape,
+                    "preview_color": item.preview_color,
+                    "supports_rotation": item.supports_rotation,
+                    "properties": [
+                        {
+                            "key": spec.key,
+                            "value_type": spec.value_type,
+                            "required": spec.required,
+                            "has_default": spec.default is not None,
+                            "default": spec.default,
+                            "minimum": spec.minimum,
+                            "choices": list(spec.choices),
+                        }
+                        for spec in item.properties
+                    ],
+                }
+                for item in definitions
+            ]
         }
 
     def _phases_list(self, _params: dict[str, Any]) -> dict[str, Any]:
