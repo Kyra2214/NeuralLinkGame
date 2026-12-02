@@ -290,12 +290,10 @@ class EpisodeRunner:
 
     def _configure_mini_grid_movement(self) -> None:
         """Converte a velocidade de referência para uma mini-célula por tick."""
-        # O max_speed da fase está calibrado para um tick de referência de 1/60 s.
-        # A grade tem N subdivisões por unidade: preservamos a velocidade relativa
-        # configurada, mas ajustamos o valor em unidades/s para que cada tick avance
-        # 1/N unidade, independentemente de fixed_delta_seconds.
+        # max_speed na fase é um fator relativo. A velocidade física precisa
+        # avançar 1/N unidade por tick, qualquer que seja fixed_delta_seconds.
         scale = 1.0 / (
-            60.0 * MINI_GRID_SUBDIVISIONS * self.config.fixed_delta_seconds
+            MINI_GRID_SUBDIVISIONS * self.config.fixed_delta_seconds
         )
         directional = self.agent.components.try_get(DirectionalMovement)
         if directional is not None:

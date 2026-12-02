@@ -297,7 +297,8 @@ def create_single_goal_400_phase() -> PhaseDocument:
         metadata={
             "difficulty": "controlled-baseline",
             "experiment": "single-individual-a-to-b",
-            "agent_body": {"type": "circle", "max_speed": 60.0},
+            # Fator 1.0: uma mini-célula por tick após a conversão do EpisodeRunner.
+            "agent_body": {"type": "circle", "max_speed": 1.0},
             "rule": "Saia do ponto A e chegue ao ponto B.",
         },
     )
