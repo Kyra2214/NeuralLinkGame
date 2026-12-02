@@ -140,9 +140,10 @@ fun PhaseEditorScreen(
                     }
                 } else {
                     selectedBlockIndices = emptyList()
-                    val principal = draft.layers.firstOrNull { it.id == "default" }
+                    val principalEditable =
+                        draft.layers.firstOrNull { it.id == "default" }?.let { it.visible && !it.locked } == true
                     val point = when {
-                        principal?.visible != true || principal.locked -> null
+                        !principalEditable -> null
                         draft.start == cell -> SelectedPoint.Start
                         draft.goal == cell -> SelectedPoint.Goal
                         else -> null
