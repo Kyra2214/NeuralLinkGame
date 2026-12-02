@@ -815,10 +815,19 @@ private fun GridCanvas(
             val r0 = min(previewFrom.row, previewTo.row).coerceIn(0, draft.rows - 1)
             val r1 = max(previewFrom.row, previewTo.row).coerceIn(0, draft.rows - 1)
             val topLeft = Offset(offset.x + c0 * scale, offset.y + r0 * scale)
-            val previewSize = Size((c1 - c0 + 1) * scale, (r1 - r0 + 1) * scale)
-            drawRect(blockColor(previewType).copy(alpha = 0.45f), topLeft, previewSize)
-            drawRect(border, topLeft, previewSize, style = Stroke(3f))
-            val label = measurer.measure("${c1 - c0 + 1}×${r1 - r0 + 1}", TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            val previewWidth = c1 - c0 + 1
+            val previewHeight = r1 - r0 + 1
+            val previewSize = Size(previewWidth * scale, previewHeight * scale)
+            val previewCenter = topLeft + Offset(previewSize.width / 2f, previewSize.height / 2f)
+            if (previewType.circular) {
+                val previewBlock = GridBlock(previewType, c0, r0, previewWidth, previewHeight)
+                drawCircle(blockColor(previewType).copy(alpha = 0.45f), previewBlock.radius.toFloat() * scale, previewCenter)
+                drawCircle(border, previewBlock.radius.toFloat() * scale, previewCenter, style = Stroke(3f))
+            } else {
+                drawRect(blockColor(previewType).copy(alpha = 0.45f), topLeft, previewSize)
+                drawRect(border, topLeft, previewSize, style = Stroke(3f))
+            }
+            val label = measurer.measure("${previewWidth}×${previewHeight}", TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             drawRect(Color.Black.copy(alpha = 0.6f), topLeft, Size(label.size.width + 12f, label.size.height + 6f))
             drawText(label, topLeft = topLeft + Offset(6f, 3f))
         }
