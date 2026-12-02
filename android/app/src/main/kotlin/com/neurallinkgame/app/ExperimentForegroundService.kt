@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.Process
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +64,7 @@ class ExperimentForegroundService : Service() {
                     return START_STICKY
                 }
                 getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                    .edit().putString(KEY_EXPERIMENT_ID, id).apply()
+                    .edit().putString(KEY_EXPERIMENT_ID, id).putInt(KEY_PROCESS_ID, Process.myPid()).apply()
                 stopAfterGeneration = if (intent == null) {
                     getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                         .getBoolean(KEY_STOP_REQUESTED, false)
@@ -122,7 +123,7 @@ class ExperimentForegroundService : Service() {
             updateNotification("Falha no experimento: " + (error.message ?: "erro desconhecido"))
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit().remove(KEY_EXPERIMENT_ID).putBoolean(KEY_STOP_REQUESTED, false).apply()
+                .edit().remove(KEY_EXPERIMENT_ID).remove(KEY_PROCESS_ID).putBoolean(KEY_STOP_REQUESTED, false).apply()
             broadcastRunState(experimentId, false)
             activeExperimentId = null
             releaseCpuWakeLock()
@@ -223,6 +224,7 @@ class ExperimentForegroundService : Service() {
         private const val PREFERENCES = "nlg_background_run"
         private const val KEY_EXPERIMENT_ID = "experiment_id"
         private const val KEY_STOP_REQUESTED = "stop_requested"
+        private const val KEY_PROCESS_ID = "process_id"
 
         fun start(context: Context, experimentId: String) {
             val intent = Intent(context, ExperimentForegroundService::class.java).apply {
@@ -237,7 +239,10 @@ class ExperimentForegroundService : Service() {
             context.startService(Intent(context, ExperimentForegroundService::class.java).apply { action = ACTION_STOP })
         }
 
-        fun currentExperimentId(context: Context): String? =
-            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY_EXPERIMENT_ID, null)
+        fun currentExperimentId(context: Context): String? {
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            if (preferences.getInt(KEY_PROCESS_ID, -1) != Process.myPid()) return null
+            return preferences.getString(KEY_EXPERIMENT_ID, null)
+        }
     }
 }
