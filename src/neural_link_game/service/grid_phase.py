@@ -292,6 +292,34 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         phase_id=phase_id, name=name.strip(), width_cells=cols, height_cells=rows,
         cell_width=1.0, cell_height=1.0,
         layers=layers, entities=entities, objectives=objectives,
-        metadata={"origin": "grid-editor", "grid": {"cols": cols, "rows": rows}},
+        metadata={
+            "origin": "grid-editor",
+            "grid": {"cols": cols, "rows": rows},
+            # Mantém o rascunho canônico para permitir reabrir e editar sem reconstruir
+            # offsets, dimensões de zonas de dano ou detalhes que não cabem em PhaseEntity.
+            "grid_editor": {
+                "name": name.strip(),
+                "cols": cols,
+                "rows": rows,
+                "start": {"col": start.col, "row": start.row},
+                "goal": {"col": goal.col, "row": goal.row},
+                "layers": [
+                    {
+                        "layer_id": layer.layer_id, "name": layer.name, "order": layer.order,
+                        "visible": layer.visible, "locked": layer.locked,
+                    }
+                    for layer in layers
+                ],
+                "blocks": [
+                    {
+                        "type": block.block_type, "col": block.col, "row": block.row,
+                        "w": block.width, "h": block.height,
+                        "rotation_degrees": block.rotation_degrees, "layer_id": block.layer_id,
+                        "offset_x": block.offset_x, "offset_y": block.offset_y,
+                    }
+                    for block in blocks
+                ],
+            },
+        },
     )
     return phase, path_exists(cols, rows, start, goal, blocks)
