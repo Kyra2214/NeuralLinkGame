@@ -97,7 +97,7 @@ class ExperimentForegroundService : Service() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            updateNotification("Falha no experimento: \${error.message ?: "erro desconhecido"}")
+            updateNotification("Falha no experimento: " + (error.message ?: "erro desconhecido"))
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().remove(KEY_EXPERIMENT_ID).apply()
