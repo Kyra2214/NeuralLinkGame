@@ -26,12 +26,12 @@ Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/A
 
 ## CP-075: execução Android em primeiro plano
 
-- `ExperimentForegroundService` mantém a execução em foreground service `specialUse`, com notificação de progresso e ação **Parar após geração**.
+- `ExperimentForegroundService` mantém a execução em foreground service `specialUse`, com notificação de progresso, `PARTIAL_WAKE_LOCK` durante a execução e ação **Parar após geração**.
 - A tela de Experimentos expõe **Segundo plano** para sessões ativas.
 - O serviço consulta `experiments.status`, chama `experiments.resume` quando a sessão precisa ser reconstruída, executa `experiments.run_generation` ou continua uma sessão ao vivo com `experiments.live_step` em lotes de 500 passos.
 - O núcleo persiste checkpoint de entrada/diário de recuperação antes da geração e checkpoint da próxima população ao concluir. Se o processo for encerrado durante a geração, a retomada parte da última fronteira íntegra.
 - ID do experimento e pedido de parada ficam em SharedPreferences para recuperação após recriação do serviço. Uma segunda execução com outro ID não substitui a sessão ativa.
-- Manifesto: permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`; subtipo `specialUse` descrito. O app solicita permissão de notificação antes de iniciar; se negada, ainda pode executar, mas a notificação pode ficar restrita ao Gerenciador de tarefas. Elegibilidade/política de distribuição precisa de validação.
+- Manifesto: permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `WAKE_LOCK`; subtipo `specialUse` descrito. O app solicita permissão de notificação antes de iniciar; se negada, ainda pode executar, mas a notificação pode ficar restrita ao Gerenciador de tarefas. Elegibilidade/política de distribuição precisa de validação.
 - **Validação pendente:** nenhum build, teste, benchmark ou teste físico executado nesta etapa. Não declarar CP-075 validada antes do marco final.
 
 ## CP-074: armazenamento Android e NLGBundle
