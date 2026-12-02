@@ -27,6 +27,10 @@ O projeto permanece em `filesDir/nlg-project`, no armazenamento privado do aplic
 
 **Validação:** integração escrita em CP-074; não compilada nem testada em dispositivo.
 
+## Benchmark em aparelhos reais (CP-077)
+
+O protocolo reprodutível está em `docs/ANDROID_BENCHMARK_PROTOCOL.md`: três classes de aparelho, cenários isolados de MLP/sensores/física e geração completa, perfis móveis, execução com tela apagada e recuperação de checkpoint. Exige 3 aquecimentos + 10 medições por cenário, P50/P95, throughput, PSS/RSS, bateria e estado térmico. Nenhum resultado foi coletado nesta etapa; hotspots não devem ser portados antes das medições.
+
 ## Perfis adaptativos de recursos móveis (CP-076)
 
 O diálogo de novo experimento oferece **Econômico** (até 8 indivíduos), **Equilibrado** (até 16) e **Desempenho** (até 32). O perfil é convertido no Android para o objeto `ExecutionBudget` enviado em `experiments.create`: `max_workers=1`, `max_population_size`, `max_population_steps`, `max_wall_seconds` e `max_memory_bytes`. O limite de memória parte de PSS atual do processo e acrescenta folga proporcional à memória disponível; não aplica `hard_memory_limit_bytes`/RLIMIT_AS. Battery Saver ou temperatura moderada reduzem um nível; temperatura severa força Econômico. A UI valida a população usando o perfil efetivo. O núcleo persiste os valores no manifesto e aplica os limites por geração; se o orçamento for excedido, a geração parcial não é avaliada nem reproduzida. **Status:** integração escrita; os números são heurísticos e exigem benchmark/calibração em aparelho antes de serem considerados definitivos.
