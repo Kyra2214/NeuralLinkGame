@@ -9,6 +9,14 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
+## CP-074: armazenamento Android e pacotes portáteis
+
+- A pasta privada do projeto continua em `filesDir/nlg-project`; a ponte Kotlin transfere arquivos somente por URIs concedidas pelo Storage Access Framework.
+- A tela Dados permite exportar um NLGBundle para destino escolhido pelo usuário e importar um pacote selecionado.
+- A importação copia o arquivo para `inbox/`, executa `bundles.verify` antes de `bundles.import` e remove a cópia temporária; o núcleo mantém validação de nome/caminho e recusa sobrescritas.
+- A exportação usa `bundles.export` em `exports/`, valida que o caminho resolvido permanece dentro da pasta privada e transmite o pacote ao URI escolhido.
+- **Status:** integração Kotlin/Compose e fluxo SAF escritos; sem build, teste, instalação ou validação em dispositivo. A tarefa permanece `[~]` até validação final.
+
 ## CP-073: movimento visual contínuo no mapa ao vivo
 
 - O mapa Android interpola X/Y dos indivíduos entre estados recebidos do núcleo, com animação linear e duração ajustada ao modo de velocidade (lento/normal/rápido/turbo).
@@ -699,7 +707,7 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Custo por tick e chat por rodada (CP-044/CP-045, escrito, não executado): V1 observação reaproveitada no `step`, V2 uma leitura do chat por tick, V3 uma consulta de chat por rodada, V4 evidência de transição em lote. Pendente: V5 e a medição antes/depois.
 - [~] Ciclo de vida da mensagem e histórico do chat (CP-046, escrito, não executado): C3 (remetente guarda antes de publicar; descoberta do serviço ao vivo chega ao banco geral pelo classificador), C1 (TTL de 2 rodadas com arquivamento antes de apagar, no serviço e no exemplo 2+X), C2 (2+X em `continuous` com sobreposição somente leitura) e C4 (histórico devolve as mensagens mais recentes). Pendente: executar `tests/test_message_lifecycle.py`, medir (M1) e conferir o efeito do recebimento por rodada no 2+X.
 - [~] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase. CP-035: editor de grade (tamanho, A, B, paredes/obstáculos/perigos, zoom, desfazer) via `phases.create_from_grid`. CP-049: seleção visual de blocos, movimentação por arraste, duplicação e exclusão. CP-050: rotação de 90° integrada ao transform físico e à ocupação da grade. CP-051: seleção múltipla e operações em grupo. CP-052: copiar/colar de conjuntos com validação. CP-053: painel contextual de propriedades para tipo/dimensões dos blocos. Faltam edição abrangente de fases existentes, mais elementos, ângulos arbitrários, propriedades avançadas e camadas. Testes escritos, sem build/execução.
-- [ ] Definir armazenamento no Android: diretório privado do app, importação/exportação de NLGBundle e backups pelo seletor de arquivos do sistema.
+- [~] Definir armazenamento no Android: diretório privado do app já é usado; importação/exportação de NLGBundle pelo seletor de arquivos do sistema implementadas em CP-074; build e validação em aparelho pendentes.
 - [ ] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema.
 - [ ] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget`.
 - [ ] Medir desempenho em dispositivos reais (propagação da MLP, raios, física, geração completa) e registrar os hotspots comprovados.
