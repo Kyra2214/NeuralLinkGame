@@ -25,7 +25,7 @@ class NlgRepository(private val bridge: CoreBridge) {
     suspend fun phaseIssues(phaseId: String) =
         request("phases.validate", JSONObject().put("phase_id", phaseId)).mapCatching(::parsePhaseIssues)
 
-    /** Cria e salva a fase desenhada na grade; o núcleo valida e escolhe o identificador. */
+    /** Cria uma fase nova ou atualiza a identidade/revisão de uma fase reaberta no editor de grade. */
     suspend fun createGridPhase(draft: com.neurallinkgame.app.editor.EditorDraft) =
         request("phases.create_from_grid", draft.toParams()).mapCatching(::parseGridSave)
 
