@@ -293,8 +293,8 @@ class EpisodeRunner:
         # O max_speed configurado é um fator relativo à velocidade-base de uma
         # mini-célula por tick. A distância física de uma mini-célula é 1/N
         # unidade de mundo; logo v = (1/N) / dt. A divisão anterior por N
-        # produzia (1/N) unidade/segundo e reduzia o deslocamento por tick em
-        # N vezes além do pretendido.
+        # esquecia o intervalo dt e produzia apenas (1/N) * dt por tick
+        # (60 vezes menos que o esperado quando dt = 1/60).
         base_speed = 1.0 / (
             MINI_GRID_SUBDIVISIONS * self.config.fixed_delta_seconds
         )
