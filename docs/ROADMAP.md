@@ -18,6 +18,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - Sensores padrão incluem estado próprio, raios, contato, objetivo e proximidade. Com orientação zero, o seno/cosseno do estado próprio inclui cos=1; a observação inicial padrão não é toda zero, embora uma saída nula ainda seja possível conforme os parâmetros da rede.
 - `PhysicsSystem` integra velocidade por `delta_seconds` em subpassos de até 0,2 unidade; colisões corrigem posição e removem a componente de velocidade contra a superfície. `EpisodeRunner.reset()` cria estado físico novo, reconecta o mesmo cérebro e preserva políticas/configurações necessárias. Nenhum defeito estático de reset ou integração foi encontrado.
 - A telemetria existente já expõe norma da observação, saída neural, origem de replay, ação aplicada, magnitude, deslocamento, contador de inatividade, contatos, velocidade e motivo terminal. Nenhuma alteração executável foi necessária nesta etapa.
+- A regressão `test_descendants_receive_neural_actions_and_move_after_generation_zero` foi fortalecida para exigir deslocamento de cada indivíduo nas gerações 1, 2 e 3 (não apenas um membro) e ausência de replay no caminho padrão. Escrita, NÃO executada.
 - **Status:** auditoria estática documental concluída; causa raiz dos descendentes imóveis ainda não confirmada por execução. Sem testes, build, benchmark ou simulação.
 
 ## CP-067: diagnóstico explícito de imobilidade e penalidade
