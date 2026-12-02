@@ -2,6 +2,14 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: seleção múltipla e edição em grupo (CP-051, parcial)
+- A ferramenta Selecionar agora alterna a seleção de vários blocos por toque e destaca todos os selecionados.
+- `EditorDraft` adicionou `moveBlocks`, `duplicateBlocks` e `removeBlocks`, preservando posições relativas e validando limites, A/B, sobreposição e limite máximo de blocos.
+- O editor permite arrastar um bloco selecionado para mover o grupo, duplicar o conjunto mantendo o arranjo e excluir os itens selecionados. Rotação continua disponível quando há apenas um bloco selecionado.
+- Testes JUnit adicionados para movimentação, duplicação e remoção em grupo. NÃO executados; build Android não executado.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: rotação de blocos integrada ao núcleo (CP-050, parcial)
 - `GridBlock` passou a guardar `rotationDegrees` (0/90/180/270) e calcular sua ocupação real na grade. O editor oferece “Girar 90°” para o bloco selecionado e desenha a rotação ao redor do centro da área ocupada.
 - `EditorDraft.toParams()` envia `rotation_degrees`; `service/grid_phase.py` valida os ângulos, considera a footprint rotacionada na colisão com A/B e na busca de caminho e cria `Transform2D.rotation_radians`, aproveitando a física retangular rotacionada já suportada pelo motor.
