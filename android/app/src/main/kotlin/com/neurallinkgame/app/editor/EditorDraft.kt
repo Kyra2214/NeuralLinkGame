@@ -90,6 +90,36 @@ data class EditorDraft(
     private fun layer(id: String): EditorLayer? = layers.firstOrNull { it.id == id }
     private fun editable(block: GridBlock): Boolean =
         layer(block.layerId)?.let { it.visible && !it.locked } == true
+
+    /** Limites geométricos reais, incluindo rotação e deslocamento subcelular. */
+    private fun insideGrid(block: GridBlock): Boolean {
+        val angle = Math.toRadians(block.rotationDegrees)
+        val halfX = (block.w * abs(cos(angle)) + block.h * abs(sin(angle))) / 2.0
+        val halfY = (block.w * abs(sin(angle)) + block.h * abs(cos(angle))) / 2.0
+        val centerX = block.col + block.footprintWidth / 2.0 + block.offsetX
+        val centerY = block.row + block.footprintHeight / 2.0 + block.offsetY
+        return centerX - halfX >= -1e-9 && centerY - halfY >= -1e-9 &&
+            centerX + halfX <= cols + 1e-9 && centerY + halfY <= rows + 1e-9
+    }
+
+    /** Colisão por células realmente tocadas pela forma, inclusive fora do footprint inteiro. */
+    private fun overlaps(first: GridBlock, second: GridBlock): Boolean {
+        val angle = Math.toRadians(first.rotationDegrees)
+        val halfX = (first.w * abs(cos(angle)) + first.h * abs(sin(angle))) / 2.0
+        val halfY = (first.w * abs(sin(angle)) + first.h * abs(cos(angle))) / 2.0
+        val centerX = first.col + first.footprintWidth / 2.0 + first.offsetX
+        val centerY = first.row + first.footprintHeight / 2.0 + first.offsetY
+        val minCol = kotlin.math.floor(centerX - halfX - 0.5).toInt().coerceAtLeast(0)
+        val maxCol = kotlin.math.ceil(centerX + halfX + 0.5).toInt().coerceAtMost(cols)
+        val minRow = kotlin.math.floor(centerY - halfY - 0.5).toInt().coerceAtLeast(0)
+        val maxRow = kotlin.math.ceil(centerY + halfY + 0.5).toInt().coerceAtMost(rows)
+        return (minCol until maxCol).any { col ->
+            (minRow until maxRow).any { row ->
+                val cell = Cell(col, row)
+                first.covers(cell) && second.covers(cell)
+            }
+        }
+    }
     fun isVisible(block: GridBlock): Boolean = layer(block.layerId)?.visible == true
     fun isLocked(block: GridBlock): Boolean = layer(block.layerId)?.locked != false
 
@@ -158,21 +188,11 @@ data class EditorDraft(
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         val moved = block.copy(col = block.col + deltaCol, row = block.row + deltaRow)
-        if (moved.col < 0 || moved.row < 0 || moved.col + moved.footprintWidth > cols || moved.row + moved.footprintHeight > rows) {
-            return EditResult(this, "O bloco não pode sair dos limites da grade.")
-        }
+        if (!insideGrid(moved)) return EditResult(this, "O bloco não pode sair dos limites da grade.")
         if ((start != null && moved.covers(start)) || (goal != null && moved.covers(goal))) {
             return EditResult(this, "O bloco não pode cobrir A ou B.")
         }
-        val others = blocks.filterIndexed { i, _ -> i != index }
-        if (others.any { other ->
-                (moved.col until moved.col + moved.footprintWidth).any { col ->
-                    (moved.row until moved.row + moved.footprintHeight).any { row ->
-                        val cell = Cell(col, row)
-                        moved.covers(cell) && other.covers(cell)
-                    }
-                }
-            }) {
+        if (blocks.filterIndexed { i, _ -> i != index }.any { overlaps(moved, it) }) {
             return EditResult(this, "O bloco não pode sobrepor outro bloco.")
         }
         return EditResult(copy(blocks = blocks.mapIndexed { i, item -> if (i == index) moved else item }))
@@ -241,10 +261,7 @@ data class EditorDraft(
             else block
         }
         val selected = moved.filterIndexed { index, _ -> index in indices }
-        if (selected.any {
-                it.col < 0 || it.row < 0 ||
-                    it.col + it.footprintWidth > cols || it.row + it.footprintHeight > rows
-            }) {
+        if (selected.any { !insideGrid(it) }) {
             return EditResult(this, "O grupo não pode sair dos limites da grade.")
         }
         if (selected.any { block ->
@@ -253,13 +270,6 @@ data class EditorDraft(
             return EditResult(this, "O grupo não pode cobrir A ou B.")
         }
         val stationary = moved.filterIndexed { index, _ -> index !in indices }
-        fun overlaps(first: GridBlock, second: GridBlock): Boolean =
-            (first.col until first.col + first.footprintWidth).any { col ->
-                (first.row until first.row + first.footprintHeight).any { row ->
-                    val cell = Cell(col, row)
-                    first.covers(cell) && second.covers(cell)
-                }
-            }
         if (selected.indices.any { i ->
                 (i + 1 until selected.size).any { j -> overlaps(selected[i], selected[j]) }
             } || selected.any { block -> stationary.any { overlaps(block, it) } }) {
