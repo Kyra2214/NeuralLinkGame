@@ -4,7 +4,7 @@
 ### Editor por grade: chave, porta, teletransportador e caixa (CP-071)
 - Adicionados os quatro tipos à paleta Android, renderização e rascunho persistido com propriedades específicas.
 - phases.create_from_grid converte os tipos em entidades do runtime; porta/caixa bloqueiam navegação, chave/teletransportador não. Referências de chave/porta são validadas e teletransportadores são ligados em pares recíprocos.
-- Propriedades editáveis: key_id, estado da porta, destino perigoso/recarga e coleta automática/impulso máximo.
+- Propriedades editáveis: key_id, estado da porta, destino perigoso/recarga e coleta automática/impulso máximo. Marcadores A/B podem compartilhar células com elementos não bloqueantes.
 - Regressões Python/Android escritas, NÃO executadas. Sem build/testes/simulações.
 
 ## [Unreleased] - 2026-12-02
