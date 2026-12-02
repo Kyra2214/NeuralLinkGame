@@ -7,7 +7,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
-> Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP070_2026-12-02.md).
+> Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
 ## CP-071: elementos interativos no editor por grade
 
