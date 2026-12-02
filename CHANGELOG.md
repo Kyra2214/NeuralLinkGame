@@ -6,7 +6,7 @@
 - Alertas de repetição são compartilhados por identificador opaco derivado do mapa/célula, sem coordenadas brutas no chat coletivo.
 - O Observatório agora inclui as vidas no payload JSON, permitindo renderizar a linha do tempo, eventos, observações, ações e traces.
 - Fixtures atualizadas para o sanitizador de mensagens, privacidade de episódios, tipos atuais do editor e assinatura ampliada da paleta Kotlin.
-- Reparo de CI ainda aguardando execução posterior aos commits de correção; não declarar validado antes do resultado.
+- CI #208 aprovado: 490 testes Python passaram, 2 foram ignorados, 1 aviso e 9 subtestes; compilação Gradle do APK debug concluída com sucesso e artefato publicado. JUnit e teste manual em dispositivo não foram executados.
 
 ## [Unreleased] - 2026-12-02
 ### Movimento visual contínuo no mapa ao vivo (CP-073)
