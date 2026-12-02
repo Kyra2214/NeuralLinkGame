@@ -1,0 +1,79 @@
+package com.neurallinkgame.app.editor
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class EditorDraftEditingTest {
+    private fun draft() = EditorDraft(
+        name = "Edição",
+        cols = 10,
+        rows = 10,
+        start = Cell(0, 0),
+        goal = Cell(9, 9),
+        blocks = listOf(GridBlock(BlockType.Wall, 2, 2, 2, 1)),
+    )
+
+    @Test
+    fun moveBlockKeepsShapeAndType() {
+        val result = draft().moveBlock(0, 3, 2)
+
+        assertNull(result.error)
+        assertEquals(GridBlock(BlockType.Wall, 5, 4, 2, 1), result.draft.blocks.single())
+    }
+
+    @Test
+    fun moveBlockRejectsOverlapWithOtherBlocks() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 2, 2, 2, 1),
+                GridBlock(BlockType.Obstacle, 5, 2, 1, 1),
+            ),
+        )
+
+        val result = original.moveBlock(0, 3, 0)
+
+        assertNotNull(result.error)
+        assertEquals(original.blocks, result.draft.blocks)
+    }
+
+    @Test
+    fun duplicateBlockCreatesIndependentAdjacentCopy() {
+        val result = draft().duplicateBlock(0)
+
+        assertNull(result.error)
+        assertEquals(2, result.draft.blocks.size)
+        assertEquals(GridBlock(BlockType.Wall, 3, 3, 2, 1), result.draft.blocks.last())
+    }
+
+    @Test
+    fun duplicateBlockRejectsOccupiedSpace() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 2, 2, 2, 1),
+                GridBlock(BlockType.Obstacle, 3, 3, 2, 1),
+            ),
+        )
+
+        val result = original.duplicateBlock(0)
+
+        assertNotNull(result.error)
+        assertEquals(original.blocks, result.draft.blocks)
+    }
+
+    @Test
+    fun removeBlockDeletesOnlySelectedBlock() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 2, 2, 2, 1),
+                GridBlock(BlockType.Hazard, 6, 6, 1, 1),
+            ),
+        )
+
+        val result = original.removeBlock(0)
+
+        assertNull(result.error)
+        assertEquals(listOf(GridBlock(BlockType.Hazard, 6, 6, 1, 1)), result.draft.blocks)
+    }
+}
