@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class UiState(
+    val elementCatalog: List<ElementDefinitionInfo> = emptyList(),
+    val elementCatalogLoading: Boolean = false,
     val phases: List<PhaseEntry> = emptyList(),
     val phasesLoading: Boolean = false,
     val openingPhase: String? = null,
@@ -41,8 +43,17 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
+        refreshElementCatalog()
         refreshPhases()
         refreshExperiments()
+    }
+
+    fun refreshElementCatalog(category: String? = null) = viewModelScope.launch {
+        _state.update { it.copy(elementCatalogLoading = true) }
+        repository.elementCatalog(category)
+            .onSuccess { elements -> _state.update { it.copy(elementCatalog = elements) } }
+            .onFailure(::fail)
+        _state.update { it.copy(elementCatalogLoading = false) }
     }
 
     fun notify(text: String) = _state.update { it.copy(message = text) }
