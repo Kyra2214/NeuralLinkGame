@@ -360,6 +360,8 @@ data class EditorDraft(
     fun updateBlock(
         index: Int, type: BlockType, width: Int, height: Int,
         rotationDegrees: Double? = null,
+        offsetX: Double? = null,
+        offsetY: Double? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -370,10 +372,20 @@ data class EditorDraft(
         if (!angle.isFinite() || angle < 0.0 || angle >= 360.0) {
             return EditResult(this, "A rotação deve ficar entre 0° e menos de 360°.")
         }
-        val updated = block.copy(type = type, w = width, h = height, rotationDegrees = angle)
-        if (updated.col < 0 || updated.row < 0 ||
-            updated.col + updated.footprintWidth > cols ||
-            updated.row + updated.footprintHeight > rows
+        val nextX = offsetX ?: block.offsetX
+        val nextY = offsetY ?: block.offsetY
+        if (!nextX.isFinite() || nextX < -0.5 || nextX >= 0.5 ||
+            !nextY.isFinite() || nextY < -0.5 || nextY >= 0.5) {
+            return EditResult(this, "O deslocamento deve ficar entre -0,5 e menos de 0,5 célula.")
+        }
+        val updated = block.copy(type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY)
+        val radians = Math.toRadians(angle)
+        val halfX = (width * abs(cos(radians)) + height * abs(sin(radians))) / 2.0
+        val halfY = (width * abs(sin(radians)) + height * abs(cos(radians))) / 2.0
+        val centerX = updated.col + updated.footprintWidth / 2.0 + nextX
+        val centerY = updated.row + updated.footprintHeight / 2.0 + nextY
+        if (centerX - halfX < -1e-9 || centerY - halfY < -1e-9 ||
+            centerX + halfX > cols + 1e-9 || centerY + halfY > rows + 1e-9
         ) {
             return EditResult(this, "As dimensões ultrapassariam os limites da grade.")
         }
