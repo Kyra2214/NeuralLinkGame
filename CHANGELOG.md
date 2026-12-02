@@ -2,6 +2,14 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: seleção independente de células (CP-056, parcial)
+- Adicionada ferramenta “Células”, separada da seleção de objetos/blocos.
+- Toque alterna a seleção de uma célula; arraste seleciona um retângulo inclusivo, limitado à grade. A seleção pode ser limpa sem alterar o documento da fase.
+- A seleção possui teto de 10.000 células para evitar alocação excessiva em grades grandes; seleções maiores são recusadas.
+- Testes unitários Kotlin adicionados para alternância, retângulo, recorte de borda e limite. NÃO executados; build Android não executado.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: histórico de refazer (CP-055, parcial)
 - O histórico do rascunho foi extraído para `DraftHistory`, com pilhas simétricas de undo/redo e limite de 100 snapshots por trilha.
 - Desfazer move o estado atual para a pilha de refazer; refazer restaura o snapshot seguinte e repõe o estado anterior na pilha de desfazer.
