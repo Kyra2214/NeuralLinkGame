@@ -83,7 +83,11 @@ class GridBlock:
     @property
     def radius(self) -> float:
         minimum = min(self.width, self.height) / 2.0
-        return max(0.5 if self.block_type in {"trap", "key"} else 0.4 if self.block_type == "teleporter" else 0.75, minimum)
+        if self.block_type == "key":
+            return 0.2
+        if self.block_type == "teleporter":
+            return 0.4
+        return max(0.5 if self.block_type == "trap" else 0.75, minimum)
 
     def covers(self, cell: GridCell) -> bool:
         center_x = self.col + self.footprint_width / 2.0 + self.offset_x
