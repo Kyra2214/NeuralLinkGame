@@ -205,6 +205,7 @@ data class EditorDraft(
         if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
         if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
         val block = GridBlock(type, c0, r0, c1 - c0 + 1, r1 - r0 + 1, layerId = activeLayerId)
+        if (!insideGrid(block)) return EditResult(this, "O elemento ultrapassaria os limites da grade.")
         if (blocksMarker(block)) {
             return EditResult(this, "O bloco cobriria o ponto A ou B.")
         }
@@ -412,7 +413,7 @@ data class EditorDraft(
         if (width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) {
             return EditResult(this, "Largura e altura devem ficar entre 1 e $MAX_SIDE.")
         }
-        val angle = rotationDegrees ?: block.rotationDegrees
+        val angle = if (type.circular) 0.0 else (rotationDegrees ?: block.rotationDegrees)
         if (!angle.isFinite() || angle < 0.0 || angle >= 360.0) {
             return EditResult(this, "A rotação deve ficar entre 0° e menos de 360°.")
         }
