@@ -52,6 +52,9 @@ class GridBlock:
     height: int
     rotation_degrees: float = 0.0
     layer_id: str = "default"
+    # Deslocamento contínuo do centro em unidades de célula; intervalo semiaberto [-0.5, 0.5).
+    offset_x: float = 0.0
+    offset_y: float = 0.0
 
     @property
     def footprint_width(self) -> int:
@@ -66,14 +69,14 @@ class GridBlock:
     def covers(self, cell: GridCell) -> bool:
         angle = radians(self.rotation_degrees)
         quarter_turn = self.rotation_degrees % 90.0
-        if quarter_turn < 1e-9 or 90.0 - quarter_turn < 1e-9:
+        if (quarter_turn < 1e-9 or 90.0 - quarter_turn < 1e-9) and abs(self.offset_x) < 1e-9 and abs(self.offset_y) < 1e-9:
             return (
                 self.col <= cell.col < self.col + self.footprint_width
                 and self.row <= cell.row < self.row + self.footprint_height
             )
         cosine, sine = cos(angle), sin(angle)
-        dx = cell.col + 0.5 - (self.col + self.footprint_width / 2.0)
-        dy = cell.row + 0.5 - (self.row + self.footprint_height / 2.0)
+        dx = cell.col + 0.5 - (self.col + self.footprint_width / 2.0 + self.offset_x)
+        dy = cell.row + 0.5 - (self.row + self.footprint_height / 2.0 + self.offset_y)
         half_width, half_height, cell_half = self.width / 2.0, self.height / 2.0, 0.5
         epsilon = 1e-9
         return (
@@ -120,10 +123,17 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     layer_id = data.get("layer_id", "default")
     if not isinstance(layer_id, str) or layer_id not in known_layers:
         raise GridPhaseError(f"{label}: camada inexistente ou inválida.")
+    offset_x = data.get("offset_x", 0.0)
+    offset_y = data.get("offset_y", 0.0)
+    for value, axis in ((offset_x, "X"), (offset_y, "Y")):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+            raise GridPhaseError(f"{label}: deslocamento {axis} deve ser finito.")
+        if not -0.5 <= value < 0.5:
+            raise GridPhaseError(f"{label}: deslocamento {axis} deve ficar entre -0,5 e menos de 0,5 célula.")
     block = GridBlock(
         block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
         _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
-        rotation, layer_id,
+        rotation, layer_id, float(offset_x), float(offset_y),
     )
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
@@ -159,15 +169,11 @@ def path_exists(cols: int, rows: int, start: GridCell, goal: GridCell, blocks: I
     for block in blocks:
         if not BLOCK_TYPES[block.block_type][1]:
             continue
-        if block.rotation_degrees % 90.0 < 1e-9 or 90.0 - (block.rotation_degrees % 90.0) < 1e-9:
-            fill = b"\x01" * block.footprint_width
-            for row in range(block.row, block.row + block.footprint_height):
-                blocked[row][block.col:block.col + block.footprint_width] = fill
-        else:
-            for row in range(block.row, block.row + block.footprint_height):
-                for col in range(block.col, block.col + block.footprint_width):
-                    if block.covers(GridCell(col, row)):
-                        blocked[row][col] = 1
+        # A varredura expandida captura células vizinhas tocadas por offsets fracionários.
+        for row in range(max(0, block.row - 1), min(rows, block.row + block.footprint_height + 1)):
+            for col in range(max(0, block.col - 1), min(cols, block.col + block.footprint_width + 1)):
+                if block.covers(GridCell(col, row)):
+                    blocked[row][col] = 1
     if blocked[start.row][start.col] or blocked[goal.row][goal.col]:
         return False
     seen = [bytearray(cols) for _ in range(rows)]
@@ -253,8 +259,8 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
     ]
     for index, block in enumerate(blocks, start=1):
         position = center(
-            block.col + block.footprint_width / 2,
-            block.row + block.footprint_height / 2,
+            block.col + block.footprint_width / 2 + block.offset_x,
+            block.row + block.footprint_height / 2 + block.offset_y,
         )
         color = BLOCK_TYPES[block.block_type][0]
         if block.block_type == "damage_zone":
