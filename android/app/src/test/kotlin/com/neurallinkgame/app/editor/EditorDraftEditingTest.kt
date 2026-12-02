@@ -85,7 +85,7 @@ class EditorDraftEditingTest {
 
         assertNull(result.error)
         val rotated = result.draft.blocks.single()
-        assertEquals(90, rotated.rotationDegrees)
+        assertEquals(90.0, rotated.rotationDegrees, 0.0001)
         assertEquals(1, rotated.footprintWidth)
         assertEquals(2, rotated.footprintHeight)
         assertEquals(true, rotated.covers(Cell(2, 3)))
@@ -338,4 +338,41 @@ class EditorDraftEditingTest {
         assertNull(erased.start)
         assertEquals(original.goal, erased.goal)
         assertEquals(original.blocks, erased.blocks)
+    }
+
+
+    @Test
+    fun updateBlockSupportsArbitraryFiniteAnglesAndRotatedFootprint() {
+        val result = draft().updateBlock(0, BlockType.Wall, 2, 1, 45.0)
+
+        assertNull(result.error)
+        val rotated = result.draft.blocks.single()
+        assertEquals(45.0, rotated.rotationDegrees, 0.0001)
+        assertEquals(3, rotated.footprintWidth)
+        assertEquals(3, rotated.footprintHeight)
+        assertEquals(true, rotated.covers(Cell(3, 3)))
+        assertEquals(false, rotated.covers(Cell(2, 4)))
+    }
+
+    @Test
+    fun updateBlockRejectsAnglesOutsideTheSupportedRange() {
+        val original = draft()
+        val result = original.updateBlock(0, BlockType.Wall, 2, 1, 360.0)
+
+        assertNotNull(result.error)
+        assertEquals(original.blocks, result.draft.blocks)
+    }
+
+    @Test
+    fun arbitraryRotationCollisionChecksUseTheActualRotatedShape() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 2, 2, 2, 1),
+                GridBlock(BlockType.Obstacle, 2, 4, 1, 1),
+            ),
+        )
+        val result = original.updateBlock(0, BlockType.Wall, 2, 1, 45.0)
+
+        assertNull(result.error)
+        assertEquals(45.0, result.draft.blocks.first().rotationDegrees, 0.0001)
     }
