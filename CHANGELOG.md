@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Editor por grade: chave, porta, teletransportador e caixa (CP-071)
+- Adicionados os quatro tipos à paleta Android, renderização e rascunho persistido com propriedades específicas.
+- phases.create_from_grid converte os tipos em entidades do runtime; porta/caixa bloqueiam navegação, chave/teletransportador não. Referências de chave/porta são validadas e teletransportadores são ligados em pares recíprocos.
+- Propriedades editáveis: key_id, estado da porta, destino perigoso/recarga e coleta automática/impulso máximo.
+- Regressões Python/Android escritas, NÃO executadas. Sem build/testes/simulações.
+
+## [Unreleased] - 2026-12-02
 ### Auditoria de causas terminais e penalidades (CP-070)
 - Documentados os caminhos de -30 por terceira entrada na célula, -10 por pressão de exploração a cada limiar, -1 por caminho errado, morte por armadilha, morte por teletransportador perigoso e falha de objetivo.
 - `episode_reason` diferencia falha de objetivo/agente, piso de pontuação e limite de passos; causa terminal deve ser confirmada pelos eventos do episódio.
