@@ -152,7 +152,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 - [~] Implementar seleção de células e objetos (seleção de blocos implementada; seleção de células como operação independente ainda pendente).
 - [~] Implementar posicionamento de elementos (pontos A/B e blocos por toque/arraste).
 - [~] Implementar mover, duplicar e excluir elementos (blocos selecionados; demais tipos e operações ainda pendentes).
-- [ ] Implementar rotação de elementos em ângulos definidos.
+- [~] Implementar rotação de elementos em ângulos definidos (blocos em passos de 90°, com transform físico rotacionado; ângulos arbitrários continuam pendentes).
 - [~] Implementar encaixe na grade e posicionamento livre quando aplicável (grade discreta implementada; posicionamento livre pendente).
 - [ ] Implementar seleção múltipla.
 - [ ] Implementar copiar e colar elementos.
@@ -167,7 +167,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 
 **Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
 
-**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. O app Android já contém a tela Compose do editor por toque com grade, zoom/pan, criação de A/B e blocos, desfazer, e agora seleção, movimentação, duplicação e exclusão de blocos. Permanecem pendentes rotação, seleção múltipla, copiar/colar, painel de propriedades completo, camadas, edição abrangente de fases existentes e refazer. Testes unitários foram escritos, mas não executados; build e validação final pendentes.
+**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. O app Android já contém a tela Compose do editor por toque com grade, zoom/pan, criação de A/B e blocos, desfazer, e agora seleção, movimentação, duplicação e exclusão de blocos. CP-050 acrescentou rotação em passos de 90° para blocos, com dimensões ocupadas, caminho livre e `Transform2D.rotation_radians` coerentes no núcleo. Permanecem pendentes ângulos arbitrários, seleção múltipla, copiar/colar, painel de propriedades completo, camadas, edição abrangente de fases existentes e refazer. Testes unitários foram escritos, mas não executados; build e validação final pendentes.
 
 ## Fase 6: biblioteca de elementos e entidades do cenário
 
@@ -629,7 +629,7 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Tela de configuração e indicadores no app (CP-042, sem build): o diálogo “Novo experimento” ganhou o interruptor “Decisão por chat” (`chat_decision`), o cartão do experimento mostra o estado vindo do núcleo e o Laboratório consome `experiments.learning` (veredito de tendência, métricas, gráficos, canais de conhecimento, filhos contra pais). `life_policy` também está no diálogo (CP-043). Faltam compilar e validar em aparelho.
 - [~] Custo por tick e chat por rodada (CP-044/CP-045, escrito, não executado): V1 observação reaproveitada no `step`, V2 uma leitura do chat por tick, V3 uma consulta de chat por rodada, V4 evidência de transição em lote. Pendente: V5 e a medição antes/depois.
 - [~] Ciclo de vida da mensagem e histórico do chat (CP-046, escrito, não executado): C3 (remetente guarda antes de publicar; descoberta do serviço ao vivo chega ao banco geral pelo classificador), C1 (TTL de 2 rodadas com arquivamento antes de apagar, no serviço e no exemplo 2+X), C2 (2+X em `continuous` com sobreposição somente leitura) e C4 (histórico devolve as mensagens mais recentes). Pendente: executar `tests/test_message_lifecycle.py`, medir (M1) e conferir o efeito do recebimento por rodada no 2+X.
-- [~] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase. CP-035: editor de grade (tamanho, A, B, paredes/obstáculos/perigos, zoom, desfazer) via `phases.create_from_grid`. CP-049: seleção visual de blocos, movimentação por arraste, duplicação e exclusão; faltam edição abrangente de fases existentes, mais elementos, rotação, seleção múltipla, copiar/colar, propriedades e camadas. Testes unitários escritos, sem build/execução.
+- [~] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase. CP-035: editor de grade (tamanho, A, B, paredes/obstáculos/perigos, zoom, desfazer) via `phases.create_from_grid`. CP-049: seleção visual de blocos, movimentação por arraste, duplicação e exclusão. CP-050: rotação de 90° integrada ao transform físico e à ocupação da grade. Faltam edição abrangente de fases existentes, mais elementos, ângulos arbitrários, seleção múltipla, copiar/colar, propriedades e camadas. Testes escritos, sem build/execução.
 - [ ] Definir armazenamento no Android: diretório privado do app, importação/exportação de NLGBundle e backups pelo seletor de arquivos do sistema.
 - [ ] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema.
 - [ ] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget`.
