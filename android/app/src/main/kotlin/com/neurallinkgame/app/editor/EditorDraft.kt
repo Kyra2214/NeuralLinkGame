@@ -12,8 +12,11 @@ data class Cell(val col: Int, val row: Int)
 
 /** Itens que o usuário pode colocar na grade. O `wire` é o tipo aceito pelo núcleo (`grid_phase.py`). */
 enum class BlockType(val wire: String, val label: String, val blocksPath: Boolean) {
+    Floor("floor", "Piso", false),
+    Path("path", "Caminho", false),
     Wall("wall", "Parede", true),
     Obstacle("obstacle", "Obstáculo", true),
+    Platform("platform", "Plataforma", true),
     Hazard("damage_zone", "Perigo", false),
 }
 
@@ -106,6 +109,7 @@ data class EditorDraft(
 
     /** Colisão por células realmente tocadas pela forma, inclusive fora do footprint inteiro. */
     private fun overlaps(first: GridBlock, second: GridBlock): Boolean {
+        if (!first.type.blocksPath || !second.type.blocksPath) return false
         val angle = Math.toRadians(first.rotationDegrees)
         val halfX = (first.w * abs(cos(angle)) + first.h * abs(sin(angle))) / 2.0
         val halfY = (first.w * abs(sin(angle)) + first.h * abs(cos(angle))) / 2.0
@@ -122,6 +126,11 @@ data class EditorDraft(
             }
         }
     }
+    private fun blocksMarker(block: GridBlock): Boolean =
+        block.type.blocksPath && (
+            (start != null && block.covers(start)) || (goal != null && block.covers(goal))
+        )
+
     fun isVisible(block: GridBlock): Boolean = layer(block.layerId)?.visible == true
     fun isLocked(block: GridBlock): Boolean = layer(block.layerId)?.locked != false
 
@@ -173,7 +182,7 @@ data class EditorDraft(
         if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
         if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
         val block = GridBlock(type, c0, r0, c1 - c0 + 1, r1 - r0 + 1, layerId = activeLayerId)
-        if ((start != null && block.covers(start)) || (goal != null && block.covers(goal))) {
+        if (blocksMarker(block)) {
             return EditResult(this, "O bloco cobriria o ponto A ou B.")
         }
         if (blocks.any { overlaps(block, it) }) {
@@ -193,7 +202,7 @@ data class EditorDraft(
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         val moved = block.copy(col = block.col + deltaCol, row = block.row + deltaRow)
         if (!insideGrid(moved)) return EditResult(this, "O bloco não pode sair dos limites da grade.")
-        if ((start != null && moved.covers(start)) || (goal != null && moved.covers(goal))) {
+        if (blocksMarker(moved)) {
             return EditResult(this, "O bloco não pode cobrir A ou B.")
         }
         if (blocks.filterIndexed { i, _ -> i != index }.any { overlaps(moved, it) }) {
@@ -210,7 +219,7 @@ data class EditorDraft(
         if (!insideGrid(duplicate)) {
             return EditResult(this, "Não há espaço para duplicar o bloco nessa direção.")
         }
-        if ((start != null && duplicate.covers(start)) || (goal != null && duplicate.covers(goal))) {
+        if (blocksMarker(duplicate)) {
             return EditResult(this, "A cópia cobriria o ponto A ou B.")
         }
         if (blocks.any { other -> overlaps(duplicate, other) }) {
@@ -228,7 +237,7 @@ data class EditorDraft(
         if (!insideGrid(rotated)) {
             return EditResult(this, "A rotação ultrapassaria os limites da grade.")
         }
-        if ((start != null && rotated.covers(start)) || (goal != null && rotated.covers(goal))) {
+        if (blocksMarker(rotated)) {
             return EditResult(this, "A rotação ocuparia o ponto A ou B.")
         }
         val others = blocks.filterIndexed { i, _ -> i != index }
@@ -263,9 +272,7 @@ data class EditorDraft(
         }
         val selected = moved.filterIndexed { index, _ -> index in indices }
         if (selected.any { !insideGrid(it) }) return EditResult(this, "O grupo não pode sair dos limites da grade.")
-        if (selected.any { block ->
-                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
-            }) return EditResult(this, "O grupo não pode cobrir A ou B.")
+        if (selected.any { blocksMarker(it) }) return EditResult(this, "O grupo não pode cobrir A ou B.")
         val stationary = moved.filterIndexed { index, _ -> index !in indices }
         if (selected.indices.any { i ->
                 (i + 1 until selected.size).any { j -> overlaps(selected[i], selected[j]) }
@@ -320,9 +327,7 @@ data class EditorDraft(
             }) {
             return EditResult(this, "Não há espaço para duplicar o grupo nessa direção.")
         }
-        if (copies.any { block ->
-                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
-            }) {
+        if (copies.any { blocksMarker(it) }) {
             return EditResult(this, "A cópia do grupo cobriria A ou B.")
         }
         val stationary = blocks.filterIndexed { index, _ -> index !in indices }
@@ -360,9 +365,7 @@ data class EditorDraft(
             }) {
             return EditResult(this, "A cópia ultrapassaria os limites da grade.")
         }
-        if (pasted.any { block ->
-                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
-            }) {
+        if (pasted.any { blocksMarker(it) }) {
             return EditResult(this, "A cópia cobriria o ponto A ou B.")
         }
         if (pasted.indices.any { i ->
@@ -408,7 +411,7 @@ data class EditorDraft(
         ) {
             return EditResult(this, "As dimensões ultrapassariam os limites da grade.")
         }
-        if ((start != null && updated.covers(start)) || (goal != null && updated.covers(goal))) {
+        if (blocksMarker(updated)) {
             return EditResult(this, "O bloco não pode cobrir A ou B.")
         }
         val others = blocks.filterIndexed { i, _ -> i != index }
