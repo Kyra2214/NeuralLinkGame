@@ -27,7 +27,7 @@ Relatório completo: [docs/audits/AUDIT_CP060_CP067_2026-12-02.md](docs/audits/A
 - Corpo circular normaliza qualquer vetor de ação com magnitude >1e-12; magnitude pequena não implica baixa velocidade. O gatilho legacy exige ação aplicada ≤1e-4 e deslocamento ≤1e-6 por dez passos.
 - `CoreService._build_coordinator()` define `memory_replay_enabled=False`; o replay episódico não substitui ações no caminho padrão do aplicativo.
 - Sensores padrão incluem estado próprio, raios, contato, objetivo e proximidade. A observação inicial com orientação zero inclui cos=1 no estado próprio.
-- `PhysicsSystem` integra velocity × delta em subpassos e resolve contatos; `EpisodeRunner.reset()` recria estado físico zerado, reconecta o mesmo cérebro e preserva política/regime. Nenhuma causa estática definitiva foi encontrada. Falta observar saída neural, ação selecionada, deslocamento, contatos e pontuação dos descendentes em execução. Não alterar regras sem essa evidência.
+- `PhysicsSystem` integra velocity × delta em subpassos e resolve contatos; `EpisodeRunner.reset()` recria estado físico zerado, reconecta o mesmo cérebro e preserva política/regime. Nenhuma causa estática definitiva foi encontrada. A regressão em `tests/test_live_run.py` foi fortalecida para exigir que cada indivíduo das gerações 1, 2 e 3 se mova, e que não haja replay de memória no serviço. Escrita, NÃO executada. Falta observar saída neural, ação selecionada, deslocamento, contatos e pontuação dos descendentes em execução. Não alterar regras sem essa evidência.
 
 ## CP-062: catálogo de elementos via API
 - `CoreService` agora expõe `elements.catalog`, com categoria, forma, cor, rotação e especificações de propriedades (tipo, obrigatório, default, mínimo e opções).
