@@ -81,7 +81,7 @@ fun PhaseEditorScreen(
 ) {
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
-    var selectedBlockIndex by rememberSaveable { mutableStateOf(-1) }
+    var selectedBlockIndices by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     var widthText by rememberSaveable { mutableStateOf("1") }
     var heightText by rememberSaveable { mutableStateOf("1") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
@@ -98,8 +98,13 @@ fun PhaseEditorScreen(
         val blockType = tool.blockType()
         when {
             tool == Tool.Select -> {
-                selectedBlockIndex = draft.blocks.indexOfLast { it.covers(cell) }
-                if (selectedBlockIndex < 0) onNotify("Nenhum bloco nesse quadrado.")
+                val hit = draft.blocks.indexOfLast { it.covers(cell) }
+                selectedBlockIndices = when {
+                    hit < 0 -> emptyList()
+                    hit in selectedBlockIndices -> selectedBlockIndices - hit
+                    else -> selectedBlockIndices + hit
+                }
+                if (hit < 0) onNotify("Nenhum bloco nesse quadrado.")
             }
             tool == Tool.Start -> {
                 val error = onEdit { it.setPoint(true, cell) }
@@ -124,9 +129,10 @@ fun PhaseEditorScreen(
             null -> when (tool) {
                 Tool.Start, Tool.Goal -> tapCell(to)
                 Tool.Select -> {
-                    val index = selectedBlockIndex
-                    if (index in draft.blocks.indices && draft.blocks[index].covers(from)) {
-                        report(onEdit { it.moveBlock(index, to.col - from.col, to.row - from.row) })
+                    val hit = draft.blocks.indexOfLast { it.covers(from) }
+                    val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
+                    if (hit in selected && selected.isNotEmpty()) {
+                        report(onEdit { it.moveBlocks(selected.toSet(), to.col - from.col, to.row - from.row) })
                     }
                 }
                 else -> Unit
@@ -157,7 +163,7 @@ fun PhaseEditorScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             GridCanvas(
                 draft = draft, move = tool == Tool.Move, tool = tool,
-                selectedBlockIndex = selectedBlockIndex, zoomCommand = zoomCommand,
+                selectedBlockIndices = selectedBlockIndices, zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect, onEraseCell = eraseCell,
             )
         }
@@ -166,24 +172,29 @@ fun PhaseEditorScreen(
                 FilterChip(selected = tool == item, onClick = { tool = item }, label = { Text(item.label) })
             }
         }
-        if (tool == Tool.Select && selectedBlockIndex in draft.blocks.indices) {
-            val selected = draft.blocks[selectedBlockIndex]
+        val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
+        if (tool == Tool.Select && selectedIndices.isNotEmpty()) {
+            val selected = draft.blocks.getOrNull(selectedIndices.singleOrNull() ?: -1)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
+                    if (selected == null) "Selecionados: ${selectedIndices.size} blocos"
+                    else "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
                     style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
                 )
+                if (selected != null) {
+                    TextButton(onClick = {
+                        report(onEdit { it.rotateBlock(selectedIndices.single()) })
+                    }) { Text("Girar 90°") }
+                }
                 TextButton(onClick = {
-                    report(onEdit { it.rotateBlock(selectedBlockIndex) })
-                }) { Text("Girar 90°") }
-                TextButton(onClick = {
-                    val error = onEdit { it.duplicateBlock(selectedBlockIndex) }
+                    val firstNewIndex = draft.blocks.size
+                    val error = onEdit { it.duplicateBlocks(selectedIndices.toSet()) }
                     report(error)
-                    if (error == null) selectedBlockIndex = draft.blocks.size
+                    if (error == null) selectedBlockIndices = (firstNewIndex until firstNewIndex + selectedIndices.size).toList()
                 }) { Text("Duplicar") }
                 TextButton(onClick = {
-                    report(onEdit { it.removeBlock(selectedBlockIndex) })
-                    selectedBlockIndex = -1
+                    report(onEdit { it.removeBlocks(selectedIndices.toSet()) })
+                    selectedBlockIndices = emptyList()
                 }) { Text("Excluir") }
             }
         }
@@ -239,7 +250,7 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
  */
 @Composable
 private fun GridCanvas(
-    draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndex: Int,
+    draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndices: List<Int>,
     zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit, onEraseCell: (Cell) -> Unit,
 ) {
@@ -381,12 +392,12 @@ private fun GridCanvas(
                 rotate(block.rotationDegrees.toFloat(), pivot = center) {
                     drawRect(blockColor(block.type), topLeft, blockSize)
                     if (scale >= 6f) drawRect(Color.Black.copy(alpha = 0.35f), topLeft, blockSize, style = Stroke(1f))
-                    if (index == selectedBlockIndex) {
+                    if (index in selectedBlockIndices) {
                         drawRect(Color(0xFF35C6F4), topLeft, blockSize, style = Stroke(3f))
                     }
                 }
             }
-            if (block.type == BlockType.Hazard && index == selectedBlockIndex) {
+            if (block.type == BlockType.Hazard && index in selectedBlockIndices) {
                 drawCircle(Color(0xFF35C6F4), radius = max(0.5f, min(block.w, block.h) / 2f) * scale,
                     center = center, style = Stroke(3f))
             }
