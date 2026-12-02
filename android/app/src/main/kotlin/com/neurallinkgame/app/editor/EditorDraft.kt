@@ -458,8 +458,10 @@ data class EditorDraft(
             maximumImpulse = maximumImpulse ?: block.maximumImpulse,
         )
         val radians = Math.toRadians(angle)
-        val halfX = (width * abs(cos(radians)) + height * abs(sin(radians))) / 2.0
-        val halfY = (width * abs(sin(radians)) + height * abs(cos(radians))) / 2.0
+        val halfX = if (updated.type.circular) updated.radius else
+            (width * abs(cos(radians)) + height * abs(sin(radians))) / 2.0
+        val halfY = if (updated.type.circular) updated.radius else
+            (width * abs(sin(radians)) + height * abs(cos(radians))) / 2.0
         val centerX = updated.col + updated.footprintWidth / 2.0 + nextX
         val centerY = updated.row + updated.footprintHeight / 2.0 + nextY
         if (centerX - halfX < -1e-9 || centerY - halfY < -1e-9 ||
