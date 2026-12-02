@@ -144,6 +144,89 @@ data class EditorDraft(
         return EditResult(copy(blocks = blocks.mapIndexed { i, item -> if (i == index) rotated else item }))
     }
 
+    /** Move vários blocos como um grupo, mantendo suas posições relativas. */
+    fun moveBlocks(indices: Set<Int>, deltaCol: Int, deltaRow: Int): EditResult {
+        if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione blocos válidos.")
+        }
+        val moved = blocks.mapIndexed { index, block ->
+            if (index in indices) block.copy(col = block.col + deltaCol, row = block.row + deltaRow)
+            else block
+        }
+        val selected = moved.filterIndexed { index, _ -> index in indices }
+        if (selected.any {
+                it.col < 0 || it.row < 0 ||
+                    it.col + it.footprintWidth > cols || it.row + it.footprintHeight > rows
+            }) {
+            return EditResult(this, "O grupo não pode sair dos limites da grade.")
+        }
+        if (selected.any { block ->
+                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
+            }) {
+            return EditResult(this, "O grupo não pode cobrir A ou B.")
+        }
+        val stationary = moved.filterIndexed { index, _ -> index !in indices }
+        fun overlaps(first: GridBlock, second: GridBlock): Boolean =
+            (first.col until first.col + first.footprintWidth).any { col ->
+                (first.row until first.row + first.footprintHeight).any { row ->
+                    second.covers(Cell(col, row))
+                }
+            }
+        if (selected.indices.any { i ->
+                (i + 1 until selected.size).any { j -> overlaps(selected[i], selected[j]) }
+            } || selected.any { block -> stationary.any { overlaps(block, it) } }) {
+            return EditResult(this, "O grupo não pode sobrepor outros blocos.")
+        }
+        return EditResult(copy(blocks = moved))
+    }
+
+    /** Duplica um conjunto de blocos como grupo, com deslocamento de uma célula. */
+    fun duplicateBlocks(indices: Set<Int>): EditResult {
+        if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione blocos válidos.")
+        }
+        val copies = indices.sorted().map { index ->
+            blocks[index].let { it.copy(col = it.col + 1, row = it.row + 1) }
+        }
+        if (blocks.size + copies.size > MAX_BLOCKS) {
+            return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
+        }
+        if (copies.any {
+                it.col < 0 || it.row < 0 ||
+                    it.col + it.footprintWidth > cols || it.row + it.footprintHeight > rows
+            }) {
+            return EditResult(this, "Não há espaço para duplicar o grupo nessa direção.")
+        }
+        if (copies.any { block ->
+                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
+            }) {
+            return EditResult(this, "A cópia do grupo cobriria A ou B.")
+        }
+        fun overlaps(first: GridBlock, second: GridBlock): Boolean =
+            (first.col until first.col + first.footprintWidth).any { col ->
+                (first.row until first.row + first.footprintHeight).any { row ->
+                    second.covers(Cell(col, row))
+                }
+            }
+        val stationary = blocks.filterIndexed { index, _ -> index !in indices }
+        if (copies.indices.any { i ->
+                (i + 1 until copies.size).any { j -> overlaps(copies[i], copies[j]) }
+            } || copies.any { block ->
+                stationary.any { overlaps(block, it) } ||
+                    indices.any { index -> overlaps(block, blocks[index]) }
+            }) {
+            return EditResult(this, "Não há espaço livre para duplicar o grupo.")
+        }
+        return EditResult(copy(blocks = blocks + copies))
+    }
+
+    fun removeBlocks(indices: Set<Int>): EditResult {
+        if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione blocos válidos.")
+        }
+        return EditResult(copy(blocks = blocks.filterIndexed { index, _ -> index !in indices }))
+    }
+
     fun removeBlock(index: Int): EditResult {
         if (index !in blocks.indices) return EditResult(this, "Selecione um bloco válido.")
         return EditResult(copy(blocks = blocks.filterIndexed { i, _ -> i != index }))
