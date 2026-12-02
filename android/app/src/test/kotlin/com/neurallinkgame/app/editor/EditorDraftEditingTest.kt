@@ -573,3 +573,46 @@ class SavedPhaseEditorMetadataParsingTest {
         org.junit.Assert.assertEquals(source, restored)
     }
 }
+
+
+class ElementCatalogParsingTest {
+    @org.junit.Test fun parseCatalogPreservesCategoriesAndPropertyContracts() {
+        val result = org.json.JSONObject().put(
+            "elements",
+            org.json.JSONArray().put(
+                org.json.JSONObject()
+                    .put("entity_type", "teleporter")
+                    .put("label", "Teletransportador")
+                    .put("category", "interactions")
+                    .put("shape", "circle")
+                    .put("preview_color", "#8b68bd")
+                    .put("supports_rotation", false)
+                    .put("properties", org.json.JSONArray().put(
+                        org.json.JSONObject()
+                            .put("key", "target_entity_id")
+                            .put("value_type", "string")
+                            .put("required", true)
+                            .put("has_default", false)
+                            .put("minimum", org.json.JSONObject.NULL)
+                            .put("choices", org.json.JSONArray()),
+                    ).put(
+                        org.json.JSONObject()
+                            .put("key", "cooldown_steps")
+                            .put("value_type", "integer")
+                            .put("required", false)
+                            .put("has_default", true)
+                            .put("default", 1)
+                            .put("minimum", 0)
+                            .put("choices", org.json.JSONArray()),
+                    )),
+            ),
+        )
+        val parsed = com.neurallinkgame.app.parseElementCatalog(result).single()
+        org.junit.Assert.assertEquals("teleporter", parsed.entityType)
+        org.junit.Assert.assertEquals("interactions", parsed.category)
+        org.junit.Assert.assertFalse(parsed.supportsRotation)
+        org.junit.Assert.assertTrue(parsed.properties.first().required)
+        org.junit.Assert.assertEquals("1", parsed.properties.last().defaultJson)
+        org.junit.Assert.assertEquals(0.0, parsed.properties.last().minimum!!, 0.0)
+    }
+}
