@@ -12,6 +12,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - O quadro ao vivo classifica cada indivíduo como `moving`, `zero_action`, `collision_blocked`, `no_displacement` ou `not_observed`, usando ação física, deslocamento e contatos do último passo.
 - Expõe também `inactivity_penalty_applied`, permitindo identificar quando a penalidade de inatividade já foi aplicada àquela vida.
 - A auditoria estática identificou que a penalidade legada de -50 só é aplicada após 10 passos consecutivos sem deslocamento **e** com ação praticamente nula. Um indivíduo com ação não nula bloqueada por colisão não entra nessa condição.
+- O regime de penalidade da instância `EpisodeRunner` começa como `legacy`; `EvolutionCoordinator` recebe `life_policy=None` por padrão e só aplica piso de pontuação/limite de vida quando uma política é fornecida. Portanto, o -50 por inatividade, isoladamente, não demonstra que a vida será encerrada: é necessário rastrear a configuração efetiva do coordenador e o restante do fluxo de falha.
 - Isso é uma pista concreta para separar cérebro que emite ação nula de bloqueio físico; não prova que esse seja o caso observado nas gerações posteriores.
 - **Status:** telemetria implementada; NÃO validada por execução. Nenhuma regra de pontuação, sobrevivência ou movimento foi alterada.
 
