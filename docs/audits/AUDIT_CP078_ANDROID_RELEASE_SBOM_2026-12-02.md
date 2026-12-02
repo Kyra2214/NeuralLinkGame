@@ -22,7 +22,7 @@
 ## 3. SBOM SPDX
 
 - Adicionada opção --android-gradle em scripts/create_sbom.py.
-- O gerador lê android/gradle/libs.versions.toml e Gradle Wrapper.
+- O gerador lê android/gradle/libs.versions.toml, android/app/build.gradle.kts e Gradle Wrapper, incluindo a dependência JUnit declarada inline.
 - Inclui plugins diretos Android Gradle/Kotlin/Chaquopy, bibliotecas diretas AndroidX/Compose/Coroutines, Kotlin stdlib, JUnit, Chaquopy runtime e Gradle.
 - PURL Maven é incluído quando há versão resolvida; Gradle Wrapper usa PURL genérico.
 - Versões Compose administradas pelo BOM permanecem sem versão/PURL versionado até que Gradle resolva o grafo.
@@ -56,6 +56,8 @@
 - 09eb27ce: versões BOM-managed sem PURL versionado.
 - 2cd35aa3: orientação de relacionamentos SPDX para build/test/runtime.
 - 9faf2af2: PURL genérico e URL oficial para Gradle Wrapper.
+- 5eea593c: incorpora app Gradle/Wrapper ao namespace e inclui dependências inline.
+- de5170fd: corrige o parser das dependências inline.
 - a0ad75c0: quadro de licenças Android diretas.
 - 7603f00f: integração do inventário nativo por ABI ao fluxo SBOM.
 - f523b758: procedimento de release.
