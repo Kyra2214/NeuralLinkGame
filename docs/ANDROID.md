@@ -21,7 +21,7 @@ A suíte Python passa em ambiente de desenvolvimento (380 aprovados, 2 ignorados
 ## Pendências
 Ver Fase 24 em `docs/ROADMAP.md`.
 
-## Fachada de serviço (API v1)
+## Armazenamento e pacotes portáteis (CP-074)\n\nO projeto permanece em `filesDir/nlg-project`, no armazenamento privado do aplicativo. A aba **Dados** usa `OpenDocument` e `CreateDocument` (Storage Access Framework), sem permissão ampla de armazenamento. Na importação, a ponte copia a URI selecionada para `inbox/`, chama `bundles.verify` e somente então `bundles.import`; o arquivo temporário é removido mesmo em caso de erro. Na exportação, chama `bundles.export` em `exports/`, confere o caminho canônico dentro da raiz privada e copia o arquivo para a URI de destino. O núcleo continua responsável por validar o bundle, caminhos, integridade e colisões; importações não sobrescrevem dados.\n\n**Validação:** integração escrita em CP-074; não compilada nem testada em dispositivo.\n\n## Fachada de serviço (API v1)
 
 `CoreService(project_root).handle(method, params)` devolve `{"ok": true, "result": ...}` ou `{"ok": false, "error": {"type", "message"}}`; `handle_json(texto)` faz o mesmo com JSON, para pontes que só trocam strings (Chaquopy → Kotlin). Métodos: `api.info`, `phases.list|gallery|get|validate|save|create_from_grid`, `bundles.export|verify|import`, `experiments.list|create|run_generation|status|history|resume|finish`.
 
