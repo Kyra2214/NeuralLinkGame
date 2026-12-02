@@ -492,3 +492,13 @@ def test_grid_editor_rejects_invalid_interaction_properties(tmp_path):
 
     assert response["ok"] is False
     assert "auto_pickup" in response["error"]["message"]
+
+
+def test_key_and_teleporter_use_catalog_circle_radii_and_do_not_block_path():
+    key = GridBlock("key", 4, 4, 1, 1)
+    teleporter = GridBlock("teleporter", 6, 4, 1, 1)
+    assert key.radius == pytest.approx(0.2)
+    assert teleporter.radius == pytest.approx(0.4)
+    assert not key.covers(GridCell(5, 4))
+    assert not teleporter.covers(GridCell(7, 4))
+    assert path_exists(10, 10, GridCell(0, 0), GridCell(9, 9), [key, teleporter])
