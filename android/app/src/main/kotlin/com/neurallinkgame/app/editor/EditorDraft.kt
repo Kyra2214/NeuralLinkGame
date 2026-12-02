@@ -105,7 +105,6 @@ data class EditorDraft(
         val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
         if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
         if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
-        if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
         val block = GridBlock(type, c0, r0, c1 - c0 + 1, r1 - r0 + 1, layerId = activeLayerId)
         if ((start != null && block.covers(start)) || (goal != null && block.covers(goal))) {
             return EditResult(this, "O bloco cobriria o ponto A ou B.")
@@ -284,6 +283,7 @@ data class EditorDraft(
         if (copied.isEmpty()) return EditResult(this, "A área de transferência está vazia.")
         val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
         if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
+        if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
         val pasted = copied.map { it.copy(col = it.col + deltaCol, row = it.row + deltaRow, layerId = activeLayerId) }
         if (blocks.size + pasted.size > MAX_BLOCKS) {
             return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
