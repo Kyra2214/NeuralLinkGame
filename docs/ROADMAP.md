@@ -6,6 +6,16 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
+## Auditoria de evolução entre gerações (CP-061, parcial)
+
+- A reprodução atual clona cérebros de elites e muta os demais; todos são conectados aos novos `EpisodeRunner` antes da execução.
+- `PopulationRunner` chama observação, decisão neural e passo físico para cada membro ativo, sem um caminho de execução separado por geração.
+- A cobertura anterior confirmava nascimento da geração 1, mas não verificava ação neural nem deslocamento dos descendentes.
+- Instrumentação aditiva no quadro ao vivo expõe última ação, magnitude, deslocamento e contador de imobilidade por indivíduo. Foi acrescentada regressão cobrindo a transição da geração 0 para a 1.
+- **Status:** causa da imobilidade relatada ainda não identificada; instrumentação é diagnóstico, não correção comportamental. Testes NÃO executados. Não marcar evolução entre gerações como validada até análise dos dados e validação final.
+
+---
+
 ## Visão do produto
 
 O NeuralLinkGame será composto por quatro grandes sistemas integrados (com Android como plataforma-alvo, Fase 24):
