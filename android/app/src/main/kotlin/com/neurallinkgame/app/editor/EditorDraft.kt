@@ -2,6 +2,10 @@ package com.neurallinkgame.app.editor
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Quadrado da grade: `col` cresce para a direita e `row` para baixo (linha 0 = topo). */
 data class Cell(val col: Int, val row: Int)
@@ -16,18 +20,38 @@ enum class BlockType(val wire: String, val label: String, val blocksPath: Boolea
 /** Retângulo de quadrados: [w] × [h] a partir de ([col], [row]). */
 data class GridBlock(
     val type: BlockType, val col: Int, val row: Int, val w: Int, val h: Int,
-    val rotationDegrees: Int = 0,
+    val rotationDegrees: Double = 0.0,
     val layerId: String = "default",
 ) {
-    init { require(rotationDegrees in setOf(0, 90, 180, 270)) }
+    init { require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0) }
 
-    // col/row representam o canto superior esquerdo da caixa ocupada na grade.
-    val footprintWidth: Int get() = if (rotationDegrees % 180 == 90) h else w
-    val footprintHeight: Int get() = if (rotationDegrees % 180 == 90) w else h
+    // col/row representam o canto superior esquerdo da caixa delimitadora da forma rotacionada.
+    private val radians: Double get() = Math.toRadians(rotationDegrees)
+    val footprintWidth: Int get() =
+        ceil(abs(w * cos(radians)) + abs(h * sin(radians)) - 1e-9).toInt().coerceAtLeast(1)
+    val footprintHeight: Int get() =
+        ceil(abs(w * sin(radians)) + abs(h * cos(radians)) - 1e-9).toInt().coerceAtLeast(1)
 
-    fun covers(cell: Cell): Boolean =
-        cell.col in col until col + footprintWidth &&
-            cell.row in row until row + footprintHeight
+    /** Interseção precisa entre o retângulo rotacionado e uma célula quadrada. */
+    fun covers(cell: Cell): Boolean {
+        val angle = rotationDegrees % 90.0
+        if (angle < 1e-9 || 90.0 - angle < 1e-9) {
+            return cell.col in col until col + footprintWidth &&
+                cell.row in row until row + footprintHeight
+        }
+        val cosine = cos(radians)
+        val sine = sin(radians)
+        val dx = cell.col + 0.5 - (col + footprintWidth / 2.0)
+        val dy = cell.row + 0.5 - (row + footprintHeight / 2.0)
+        val halfW = w / 2.0
+        val halfH = h / 2.0
+        val cellHalf = 0.5
+        val epsilon = 1e-9
+        return abs(dx) < cellHalf + halfW * abs(cosine) + halfH * abs(sine) - epsilon &&
+            abs(dy) < cellHalf + halfW * abs(sine) + halfH * abs(cosine) - epsilon &&
+            abs(dx * cosine + dy * sine) < halfW + cellHalf * (abs(cosine) + abs(sine)) - epsilon &&
+            abs(-dx * sine + dy * cosine) < halfH + cellHalf * (abs(sine) + abs(cosine)) - epsilon
+    }
 }
 
 /** Camada visual persistida no documento de fase. */
@@ -135,9 +159,10 @@ data class EditorDraft(
         }
         val others = blocks.filterIndexed { i, _ -> i != index }
         if (others.any { other ->
-                (moved.col until moved.col + moved.w).any { col ->
-                    (moved.row until moved.row + moved.h).any { row ->
-                        other.covers(Cell(col, row))
+                (moved.col until moved.col + moved.footprintWidth).any { col ->
+                    (moved.row until moved.row + moved.footprintHeight).any { row ->
+                        val cell = Cell(col, row)
+                        moved.covers(cell) && other.covers(cell)
                     }
                 }
             }) {
@@ -158,9 +183,10 @@ data class EditorDraft(
             return EditResult(this, "A cópia cobriria o ponto A ou B.")
         }
         if (blocks.any { other ->
-                (duplicate.col until duplicate.col + duplicate.w).any { col ->
-                    (duplicate.row until duplicate.row + duplicate.h).any { row ->
-                        other.covers(Cell(col, row))
+                (duplicate.col until duplicate.col + duplicate.footprintWidth).any { col ->
+                    (duplicate.row until duplicate.row + duplicate.footprintHeight).any { row ->
+                        val cell = Cell(col, row)
+                        duplicate.covers(cell) && other.covers(cell)
                     }
                 }
             }) {
@@ -174,7 +200,7 @@ data class EditorDraft(
     fun rotateBlock(index: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
-        val rotated = block.copy(rotationDegrees = (block.rotationDegrees + 90) % 360)
+        val rotated = block.copy(rotationDegrees = (block.rotationDegrees + 90.0) % 360.0)
         if (rotated.col + rotated.footprintWidth > cols ||
             rotated.row + rotated.footprintHeight > rows
         ) {
@@ -222,7 +248,8 @@ data class EditorDraft(
         fun overlaps(first: GridBlock, second: GridBlock): Boolean =
             (first.col until first.col + first.footprintWidth).any { col ->
                 (first.row until first.row + first.footprintHeight).any { row ->
-                    second.covers(Cell(col, row))
+                    val cell = Cell(col, row)
+                    first.covers(cell) && second.covers(cell)
                 }
             }
         if (selected.indices.any { i ->
@@ -259,7 +286,8 @@ data class EditorDraft(
         fun overlaps(first: GridBlock, second: GridBlock): Boolean =
             (first.col until first.col + first.footprintWidth).any { col ->
                 (first.row until first.row + first.footprintHeight).any { row ->
-                    second.covers(Cell(col, row))
+                    val cell = Cell(col, row)
+                    first.covers(cell) && second.covers(cell)
                 }
             }
         val stationary = blocks.filterIndexed { index, _ -> index !in indices }
@@ -306,7 +334,8 @@ data class EditorDraft(
         fun overlaps(first: GridBlock, second: GridBlock): Boolean =
             (first.col until first.col + first.footprintWidth).any { col ->
                 (first.row until first.row + first.footprintHeight).any { row ->
-                    second.covers(Cell(col, row))
+                    val cell = Cell(col, row)
+                    first.covers(cell) && second.covers(cell)
                 }
             }
         if (pasted.indices.any { i ->
@@ -320,13 +349,20 @@ data class EditorDraft(
 
 
     /** Atualiza tipo e dimensões de um bloco sem invalidar a fase. */
-    fun updateBlock(index: Int, type: BlockType, width: Int, height: Int): EditResult {
+    fun updateBlock(
+        index: Int, type: BlockType, width: Int, height: Int,
+        rotationDegrees: Double? = null,
+    ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         if (width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) {
             return EditResult(this, "Largura e altura devem ficar entre 1 e $MAX_SIDE.")
         }
-        val updated = block.copy(type = type, w = width, h = height)
+        val angle = rotationDegrees ?: block.rotationDegrees
+        if (!angle.isFinite() || angle < 0.0 || angle >= 360.0) {
+            return EditResult(this, "A rotação deve ficar entre 0° e menos de 360°.")
+        }
+        val updated = block.copy(type = type, w = width, h = height, rotationDegrees = angle)
         if (updated.col < 0 || updated.row < 0 ||
             updated.col + updated.footprintWidth > cols ||
             updated.row + updated.footprintHeight > rows
@@ -340,7 +376,8 @@ data class EditorDraft(
         if (others.any { other ->
                 (updated.col until updated.col + updated.footprintWidth).any { col ->
                     (updated.row until updated.row + updated.footprintHeight).any { row ->
-                        other.covers(Cell(col, row))
+                        val cell = Cell(col, row)
+                        updated.covers(cell) && other.covers(cell)
                     }
                 }
             }) {
