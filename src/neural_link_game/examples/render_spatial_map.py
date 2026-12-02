@@ -100,11 +100,75 @@ def load_map(database: Path, map_id: str | None) -> tuple[str, list[dict[str, An
         connection.close()
 
 
+def load_life_history(database: Path) -> list[dict[str, Any]]:
+    """Carrega registros completos de vida em SQLite somente leitura."""
+    uri = f"file:{database.resolve().as_posix()}?mode=ro"
+    connection = sqlite3.connect(uri, uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        if "individual_episodes" not in tables:
+            raise SystemExit(
+                f"Banco sem tabela individual_episodes: {database}"
+            )
+        rows = connection.execute(
+            """
+            SELECT episode_id, individual_id, generation, phase_id,
+                   phase_revision, outcome, score, final_tick, metrics_json,
+                   record_json, recorded_at
+            FROM individual_episodes
+            ORDER BY generation, recorded_at, episode_id
+            """
+        ).fetchall()
+        lives: list[dict[str, Any]] = []
+        for row in rows:
+            try:
+                document = json.loads(row["record_json"])
+                if (
+                    not isinstance(document, dict)
+                    or document.get("kind") != "episode_record"
+                    or not isinstance(document.get("payload"), dict)
+                ):
+                    raise ValueError("envelope episode_record inválido")
+                record = document["payload"]
+                metadata = record.get("metadata") or {}
+                lives.append({
+                    "episode_id": row["episode_id"],
+                    "individual_id": row["individual_id"],
+                    "generation": int(row["generation"]),
+                    "phase_id": row["phase_id"],
+                    "phase_revision": row["phase_revision"],
+                    "outcome": row["outcome"],
+                    "score": int(row["score"]),
+                    "final_tick": int(row["final_tick"]),
+                    "metrics": json.loads(row["metrics_json"]),
+                    "recorded_at": float(row["recorded_at"]),
+                    "metadata": metadata,
+                    "events": record.get("events") or [],
+                    "observations": record.get("observations") or [],
+                    "actions": record.get("actions") or [],
+                    "network_traces": record.get("network_traces") or [],
+                    "individual_state": record.get("individual_state") or {},
+                })
+            except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                raise SystemExit(
+                    f"Registro de vida inválido no episódio {row['episode_id']}: {exc}"
+                ) from exc
+        return lives
+    finally:
+        connection.close()
+
+
 def render_html(
     map_id: str, cells: list[dict[str, Any]], paths_and_positions: list[dict[str, Any]],
-    width: int, height: int,
+    width: int, height: int, lives: list[dict[str, Any]] | None = None,
 ) -> str:
     positions = paths_and_positions[-1].get("_positions", [])
+    lives = lives or []
     paths = paths_and_positions[:-1]
     individuals = sorted({item["individual_id"] for item in positions})
     payload = json.dumps(
@@ -116,11 +180,16 @@ def render_html(
     return """<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NeuralLinkGame | Observatório espacial</title>
+<title>NeuralLinkGame | Observatório de vidas</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10151d;color:#e8edf5}
 body{margin:0;padding:18px}.head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 h1{font-size:1.25rem;margin:0}.muted{color:#9eacbf;font-size:.88rem}
+.life-list{display:grid;gap:10px}.life{border:1px solid #34465b;border-radius:9px;padding:10px}
+.life summary{cursor:pointer;font-weight:650}.life-meta{color:#9eacbf;font-size:.84rem;margin:6px 0}
+.timeline{display:grid;gap:5px;margin-top:10px}.entry{display:grid;grid-template-columns:70px 130px 1fr;gap:8px;padding:6px;border-top:1px solid #2b3a4c;font-size:.85rem}
+.entry pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#cbd7e6;font:inherit}
+.pill{display:inline-block;border:1px solid #40536a;border-radius:20px;padding:2px 8px;margin:2px;font-size:.78rem}
 .panel{background:#192331;border:1px solid #2b3a4c;border-radius:12px;padding:12px;margin:12px 0}
 .controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 select,input,button{background:#111a25;color:#e8edf5;border:1px solid #40536a;border-radius:7px;padding:7px}
@@ -151,6 +220,17 @@ canvas{width:100%;height:min(68vh,680px);display:block;background:#0b1119;border
 <span><i class="dot" style="background:#65a9ff"></i>trajetória</span>
 <span class="muted">A e B não são desenhados nem expostos aos agentes por este observatório.</span>
 </div>
+<section class="panel">
+ <h2>Histórico integral das vidas</h2>
+ <p class="muted">Registro do pesquisador: observações, ações, eventos, traces neurais e resultado final. Os filtros abaixo não alteram os dados.</p>
+ <div class="controls">
+  <label>Indivíduo <select id="lifeIndividual"><option value="">Todos</option></select></label>
+  <label>Geração <select id="lifeGeneration"><option value="">Todas</option></select></label>
+  <label>Episódio <select id="lifeEpisode"><option value="">Todos</option></select></label>
+  <span class="muted" id="lifeCount"></span>
+ </div>
+ <div class="life-list" id="lifeList"></div>
+</section>
 <script>
 const DATA = __DATA__;
 const canvas=document.getElementById('map'),ctx=canvas.getContext('2d');
@@ -196,6 +276,63 @@ function draw(){
 }
 for(const id of ['individual','showPaths','showPositions','showGrid'])document.getElementById(id).addEventListener('change',draw);
 new ResizeObserver(draw).observe(canvas);draw();
+
+const lifeIndividual=document.getElementById('lifeIndividual');
+const lifeGeneration=document.getElementById('lifeGeneration');
+const lifeEpisode=document.getElementById('lifeEpisode');
+const lifeList=document.getElementById('lifeList');
+const unique=(values)=>[...new Set(values)].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true}));
+function fillFilter(select,values,allLabel){
+ for(const value of unique(values)){const option=document.createElement('option');option.value=String(value);option.textContent=String(value);select.appendChild(option);}
+}
+fillFilter(lifeIndividual,DATA.lives.map(x=>x.individual_id));
+fillFilter(lifeGeneration,DATA.lives.map(x=>x.generation));
+fillFilter(lifeEpisode,DATA.lives.map(x=>x.episode_id));
+function safe(value){if(value===null||value===undefined)return '';if(typeof value==='string')return value;try{return JSON.stringify(value,null,2);}catch{return String(value);}}
+function renderLives(){
+ const selected=DATA.lives.filter(l=>
+  (!lifeIndividual.value||l.individual_id===lifeIndividual.value)&&
+  (!lifeGeneration.value||String(l.generation)===lifeGeneration.value)&&
+  (!lifeEpisode.value||l.episode_id===lifeEpisode.value));
+ lifeCount.textContent=selected.length+' de '+DATA.lives.length+' vidas';
+ lifeList.replaceChildren();
+ for(const life of selected){
+  const details=document.createElement('details');details.className='life';
+  const summary=document.createElement('summary');
+  summary.textContent='Geração '+life.generation+' · '+life.individual_id+' · '+life.outcome+' · '+life.score+' pontos';
+  details.appendChild(summary);
+  const meta=document.createElement('div');meta.className='life-meta';
+  meta.textContent='Episódio '+life.episode_id+' · Fase '+life.phase_id+' r'+life.phase_revision+' · '+life.final_tick+' ticks · '+life.events.length+' eventos · '+life.observations.length+' observações · '+life.actions.length+' ações · '+life.network_traces.length+' traces neurais';
+  details.appendChild(meta);
+  const final=document.createElement('div');final.className='life-meta';
+  final.textContent='Resultado: '+life.outcome+' | Score: '+life.score+' | Métricas: '+safe(life.metrics);
+  details.appendChild(final);
+  const timeline=document.createElement('div');timeline.className='timeline';
+  const entries=[
+   ...life.observations.map(x=>({tick:x.tick,type:'Observação',data:x.values})),
+   ...life.actions.map(x=>({tick:x.tick,type:'Ação',data:x.values})),
+   ...life.events.map(x=>({tick:x.tick,type:'Evento · '+x.name,data:x.payload,sequence:x.sequence})),
+   ...life.network_traces.map(x=>({tick:x.tick,type:'Trace neural',data:x.trace}))
+  ].sort((a,b)=>(a.tick??0)-(b.tick??0)||(a.sequence??0)-(b.sequence??0));
+  for(const entry of entries){
+   const row=document.createElement('div');row.className='entry';
+   const tick=document.createElement('span');tick.textContent='Tick '+(entry.tick??'·');
+   const type=document.createElement('span');type.textContent=entry.type;
+   const data=document.createElement('pre');data.textContent=safe(entry.data);
+   row.append(tick,type,data);timeline.appendChild(row);
+  }
+  details.appendChild(timeline);
+  const states=document.createElement('details');
+  const stateSummary=document.createElement('summary');stateSummary.textContent='Estados inicial e final';
+  states.appendChild(stateSummary);
+  const stateBody=document.createElement('pre');stateBody.textContent=safe(life.individual_state);
+  states.appendChild(stateBody);details.appendChild(states);
+  lifeList.appendChild(details);
+ }
+ if(!selected.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Nenhuma vida corresponde aos filtros.';lifeList.appendChild(empty);}
+}
+for(const select of [lifeIndividual,lifeGeneration,lifeEpisode])select.addEventListener('change',renderLives);
+renderLives();
 </script></body></html>""".replace("__DATA__", payload)
 
 
@@ -210,20 +347,32 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("artifacts/spatial-map.html"))
     parser.add_argument("--width", type=int, default=400)
     parser.add_argument("--height", type=int, default=400)
+    parser.add_argument(
+        "--episodes-database", type=Path, default=None,
+        help="SQLite da memória episódica individual; adiciona a linha do tempo completa das vidas.",
+    )
     args = parser.parse_args()
     if args.width < 1 or args.height < 1:
         parser.error("--width e --height devem ser positivos.")
     if not args.database.is_file():
         parser.error(f"Banco não encontrado: {args.database}")
     map_id, cells, paths_and_positions = load_map(args.database, args.map_id)
-    html = render_html(map_id, cells, paths_and_positions, args.width, args.height)
+    lives = []
+    if args.episodes_database is not None:
+        if not args.episodes_database.is_file():
+            parser.error(f"Banco episódico não encontrado: {args.episodes_database}")
+        lives = load_life_history(args.episodes_database)
+    html = render_html(
+        map_id, cells, paths_and_positions, args.width, args.height, lives=lives
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(html, encoding="utf-8")
     print(f"Mapa: {map_id}")
     print(f"Células globais marcadas: {len(cells)}")
     print(f"Indivíduos com registros: {len({p['individual_id'] for p in paths_and_positions[-1]['_positions']})}")
+    print(f"Vidas completas carregadas: {len(lives)}")
     print(f"Observatório salvo em: {args.output.resolve()}")
-    print("O banco SQLite foi aberto em modo somente leitura.")
+    print("Os bancos SQLite foram abertos em modo somente leitura.")
     return 0
 
 
