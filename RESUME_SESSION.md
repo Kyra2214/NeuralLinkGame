@@ -22,7 +22,7 @@
 - `CoreService` agora expõe `elements.catalog`, com categoria, forma, cor, rotação e especificações de propriedades (tipo, obrigatório, default, mínimo e opções).
 - Android tem `ElementDefinitionInfo`/`ElementPropertySpec`, parser, método `NlgRepository.elementCatalog()` e `UiState.elementCatalog` carregado na inicialização.
 - Testes adicionados em `tests/test_element_catalog_api.py` e `ElementCatalogParsingTest`; NÃO executados.
-- Próximo passo da Fase 6: ligar catálogo à paleta do canvas e permitir inserção/configuração dos tipos ainda não suportados pelo `GridBlock` (não fingir que estão editáveis apenas por estarem listados no catálogo).
+- CP-063 integrou a biblioteca visual ao `PhaseEditorScreen`: consulta os 16 itens do catálogo, mostra categoria, forma e contratos de propriedades, e habilita `wall`, `obstacle` e `damage_zone`; os demais ficam claramente identificados como “Em integração”. Próximo passo: adapters reais para tipos adicionais (geometria, propriedades e serialização), começando por piso/caminho e zonas, sem tratá-los como editáveis antes da integração completa.
 
 ## Estado real do roadmap
 
