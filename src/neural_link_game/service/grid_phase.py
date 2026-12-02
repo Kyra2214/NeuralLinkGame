@@ -133,7 +133,7 @@ def path_exists(cols: int, rows: int, start: GridCell, goal: GridCell, blocks: I
             continue
         fill = b"\x01" * block.footprint_width
         for row in range(block.row, block.row + block.footprint_height):
-            blocked[row][block.col:block.col + block.width] = fill
+            blocked[row][block.col:block.col + block.footprint_width] = fill
     if blocked[start.row][start.col] or blocked[goal.row][goal.col]:
         return False
     seen = [bytearray(cols) for _ in range(rows)]
