@@ -251,6 +251,7 @@ data class EditorDraft(
     fun rotateBlock(index: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
+        if (block.type.circular) return EditResult(this, "Elementos circulares não precisam de rotação.")
         val rotated = block.copy(rotationDegrees = (block.rotationDegrees + 90.0) % 360.0)
         if (!insideGrid(rotated)) {
             return EditResult(this, "A rotação ultrapassaria os limites da grade.")
