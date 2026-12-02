@@ -2,6 +2,14 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: rotação arbitrária de blocos (CP-058, parcial)
+- O campo “Ângulo °” aceita valores decimais de 0° até menos de 360°; o modelo Kotlin e o núcleo Python já representam e validam ângulos arbitrários.
+- A interseção entre bloco rotacionado e células, o footprint, a validação de sobreposição, o pathfinding e o `Transform2D.rotation_radians` preservam a orientação no mundo.
+- Adicionados controles de rotação incremental de −15°/+15° e zeragem do ângulo, sem remover a entrada numérica precisa nem o giro rápido de 90°.
+- Testes JUnit/Python para ângulos arbitrários já existem e NÃO foram executados; build Android não executado.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: edição dos pontos A/B (CP-057, parcial)
 - A ferramenta “Objetos” agora seleciona os pontos únicos A/B além dos blocos, com destaque visual do ponto selecionado.
 - Arrastar um ponto selecionado move sua posição; a operação reutiliza a validação do rascunho para respeitar limites, unicidade entre A/B, colisões com blocos e proteção da camada Principal.
