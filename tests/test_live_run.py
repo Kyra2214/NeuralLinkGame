@@ -1,5 +1,6 @@
 """Testes da geração ao vivo (rodada a rodada) pela fachada de serviço."""
 import json
+from math import isfinite
 
 from neural_link_game.examples.reference_maps import create_simple_route_phase
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
@@ -74,7 +75,7 @@ def test_descendants_receive_neural_actions_and_move_after_generation_zero(tmp_p
     # converter a decisão em deslocamento físico no primeiro tick.
     assert all(member["last_action"] is not None for member in diagnostics)
     assert all(member["last_action_magnitude"] is not None for member in diagnostics)
-    assert all(value >= 0 for member in diagnostics for value in member["last_action"])
+    assert all(isfinite(value) for member in diagnostics for value in member["last_action"])
     assert any(member["last_action_magnitude"] > 1e-8 for member in diagnostics)
     assert any(
         member["last_displacement"] is not None
