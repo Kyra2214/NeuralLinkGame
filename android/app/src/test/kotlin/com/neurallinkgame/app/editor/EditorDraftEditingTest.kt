@@ -616,3 +616,35 @@ class ElementCatalogParsingTest {
         org.junit.Assert.assertEquals(0.0, parsed.properties.last().minimum!!, 0.0)
     }
 }
+
+
+class BasicCatalogGeometryTest {
+    private fun draft() = EditorDraft(
+        name = "Camadas de cenário", cols = 10, rows = 10,
+        start = Cell(0, 0), goal = Cell(9, 9),
+    )
+
+    @org.junit.Test fun floorAndPathCanShareCellsWithSolidObjects() {
+        val floor = draft().addBlock(BlockType.Floor, Cell(3, 3), Cell(5, 5))
+        org.junit.Assert.assertNull(floor.error)
+        val path = floor.draft.addBlock(BlockType.Path, Cell(3, 3), Cell(5, 3))
+        org.junit.Assert.assertNull(path.error)
+        val wall = path.draft.addBlock(BlockType.Wall, Cell(4, 4), Cell(4, 4))
+        org.junit.Assert.assertNull(wall.error)
+        org.junit.Assert.assertEquals(3, wall.draft.blocks.size)
+    }
+
+    @org.junit.Test fun platformRemainsSolidAndRejectsOverlapWithWall() {
+        val platform = draft().addBlock(BlockType.Platform, Cell(3, 3), Cell(5, 3))
+        org.junit.Assert.assertNull(platform.error)
+        val wall = platform.draft.addBlock(BlockType.Wall, Cell(4, 3), Cell(4, 3))
+        org.junit.Assert.assertNotNull(wall.error)
+        org.junit.Assert.assertEquals(1, wall.draft.blocks.size)
+    }
+
+    @org.junit.Test fun floorMayCoverStartAndGoalBecauseItDoesNotBlockMovement() {
+        val result = draft().addBlock(BlockType.Floor, Cell(0, 0), Cell(9, 9))
+        org.junit.Assert.assertNull(result.error)
+        org.junit.Assert.assertEquals(1, result.draft.blocks.size)
+    }
+}
