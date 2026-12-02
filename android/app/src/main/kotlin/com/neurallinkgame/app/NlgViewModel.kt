@@ -2,6 +2,7 @@ package com.neurallinkgame.app
 
 import androidx.lifecycle.ViewModel
 import com.neurallinkgame.app.editor.EditorDraft
+import com.neurallinkgame.app.editor.DraftHistory
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -21,7 +22,7 @@ data class UiState(
     val settingUp: Boolean = false,
     /** Rascunho em edição na grade; `null` fora do editor. */
     val draft: EditorDraft? = null,
-    val draftHistory: List<EditorDraft> = emptyList(),
+    val draftHistory: DraftHistory = DraftHistory(),
     val savingDraft: Boolean = false,
     val preview: PhasePreview? = null,
     val previewIssues: List<PhaseIssue> = emptyList(),
@@ -74,7 +75,7 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     fun cancelSetup() = _state.update { it.copy(settingUp = false) }
 
     fun startDraft(name: String, cols: Int, rows: Int) = _state.update {
-        it.copy(settingUp = false, draft = EditorDraft(name.trim(), cols, rows), draftHistory = emptyList())
+        it.copy(settingUp = false, draft = EditorDraft(name.trim(), cols, rows), draftHistory = DraftHistory())
     }
 
     /** Aplica uma edição; devolve a mensagem de recusa (ou `null`). Guarda o estado anterior para desfazer. */
@@ -82,17 +83,24 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         val current = _state.value.draft ?: return null
         val result = edit(current)
         if (result.draft != current) {
-            _state.update { it.copy(draft = result.draft, draftHistory = (it.draftHistory + current).takeLast(HISTORY_LIMIT)) }
+            _state.update { it.copy(draft = result.draft, draftHistory = it.draftHistory.record(current)) }
         }
         return result.error
     }
 
     fun undoDraft() = _state.update {
-        val previous = it.draftHistory.lastOrNull() ?: return@update it
-        it.copy(draft = previous, draftHistory = it.draftHistory.dropLast(1))
+        val current = it.draft ?: return@update it
+        val step = it.draftHistory.undo(current) ?: return@update it
+        it.copy(draft = step.draft, draftHistory = step.history)
     }
 
-    fun discardDraft() = _state.update { it.copy(draft = null, draftHistory = emptyList()) }
+    fun redoDraft() = _state.update {
+        val current = it.draft ?: return@update it
+        val step = it.draftHistory.redo(current) ?: return@update it
+        it.copy(draft = step.draft, draftHistory = step.history)
+    }
+
+    fun discardDraft() = _state.update { it.copy(draft = null, draftHistory = DraftHistory()) }
 
     fun saveDraft() = viewModelScope.launch {
         val draft = _state.value.draft ?: return@launch
@@ -102,7 +110,7 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
             .onSuccess { saved ->
                 val warning = if (saved.reachable) "" else " Atenção: não há caminho livre entre A e B."
                 _state.update {
-                    it.copy(draft = null, draftHistory = emptyList(), message = "Fase “${draft.name}” salva (${saved.phaseId}).$warning")
+                    it.copy(draft = null, draftHistory = DraftHistory(), message = "Fase “${draft.name}” salva (${saved.phaseId}).$warning")
                 }
                 refreshPhases()
             }
@@ -322,7 +330,6 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     }
 
     private companion object {
-        const val HISTORY_LIMIT = 100
         const val CHAT_LIMIT = 300
         const val AUTO_PAUSE_MS = 1500L
     }
