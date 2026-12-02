@@ -2,7 +2,7 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-061 + CP-060 + CP-065 + CP-066)
+**Atualizado em:** 2026-12-02 (CP-061 + CP-060 + CP-065 + CP-066 + CP-067)
 **Branch autorizada:** main  
 **Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 está implementado em código: arraste subcelular, validação geométrica compartilhada, persistência de `metadata.grid_editor` e reabertura/atualização da mesma fase; regressões escritas, NÃO executadas. CP-065 adicionou `trap` e `safe_zone` circulares ao editor; o próximo incremento da Fase 6 é `key`, `door`, `teleporter` e `crate`. CP-061 permanece como auditoria prioritária: a escala de movimento mini-grid foi corrigida e existe regressão que acompanha gerações 1→3, mas nenhuma execução confirmou a causa única do sintoma. CP-066 acrescentou velocidade física e contatos de colisão por indivíduo ao quadro ao vivo para diferenciar ação sem deslocamento por bloqueio físico. Último commit de código: `6856995`; commits documentais CP-066: `8998b1d` e `c939b56`. Nenhum teste, build, benchmark ou simulação foi executado.
 
