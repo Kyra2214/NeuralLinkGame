@@ -332,6 +332,14 @@ class LiveRun:
             "score": episode.score_tracker.score,
             "known_cells": len(episode.individual_map),
             "steps": episode.world.tick,
+            "observation_norm": (
+                round(episode.last_observation_norm, 6)
+                if episode.last_observation_norm is not None else None
+            ),
+            "neural_action": (
+                list(episode.last_neural_action)
+                if episode.last_neural_action is not None else None
+            ),
             "last_action": list(episode.last_action) if episode.last_action is not None else None,
             "last_action_magnitude": (
                 round(sum(value * value for value in episode.last_action) ** 0.5, 6)
