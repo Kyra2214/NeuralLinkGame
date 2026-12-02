@@ -1,6 +1,10 @@
 package com.neurallinkgame.app
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +31,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val backgroundRunReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val id = intent?.getStringExtra(ExperimentForegroundService.EXTRA_EXPERIMENT_ID) ?: return
+            val running = intent.getBooleanExtra(ExperimentForegroundService.EXTRA_RUNNING, false)
+            viewModel.setBackgroundExperiment(id, running)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(
+            this,
+            backgroundRunReceiver,
+            IntentFilter(ExperimentForegroundService.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        val currentId = ExperimentForegroundService.currentExperimentId(this)
+        viewModel.setBackgroundExperiment(currentId, currentId != null)
+    }
+
+    override fun onStop() {
+        unregisterReceiver(backgroundRunReceiver)
+        super.onStop()
+    }
+
     private fun startBackgroundExperiment(id: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -45,6 +74,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { NlgApp(viewModel, onBackgroundRun = ::startBackgroundExperiment) }
+        setContent {
+            NlgApp(
+                viewModel,
+                onBackgroundRun = ::startBackgroundExperiment,
+                onBackgroundStop = { ExperimentForegroundService.stop(this) },
+            )
+        }
     }
 }
