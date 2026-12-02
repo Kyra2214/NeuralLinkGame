@@ -162,11 +162,15 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
         spdx_id = f"SPDXRef-AndroidGradle{counter}"
         counter += 1
         resolved = version not in {"", "NOASSERTION"} and not version.startswith("BOM-managed")
-        coordinate = f"pkg:maven/{group}/{artifact}" + (f"@{version}" if resolved else "")
-        download = (
-            f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{artifact}/{version}/"
-            if resolved else "NOASSERTION"
-        )
+        if group == "org.gradle" and artifact == "gradle":
+            coordinate = f"pkg:generic/gradle@{version}"
+            download = f"https://services.gradle.org/distributions/gradle-{version}-bin.zip"
+        else:
+            coordinate = f"pkg:maven/{group}/{artifact}" + (f"@{version}" if resolved else "")
+            download = (
+                f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{artifact}/{version}/"
+                if resolved else "NOASSERTION"
+            )
         package = _package(
             spdx_id,
             f"{group}:{artifact}",
