@@ -55,6 +55,7 @@ import com.neurallinkgame.app.editor.BlockType
 import com.neurallinkgame.app.editor.Cell
 import com.neurallinkgame.app.editor.EditResult
 import com.neurallinkgame.app.editor.EditorDraft
+import com.neurallinkgame.app.editor.GridBlock
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -82,6 +83,8 @@ fun PhaseEditorScreen(
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
     var selectedBlockIndices by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var clipboard by remember { mutableStateOf(emptyList<GridBlock>()) }
+    var pasteCount by remember { mutableStateOf(0) }
     var widthText by rememberSaveable { mutableStateOf("1") }
     var heightText by rememberSaveable { mutableStateOf("1") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
@@ -173,7 +176,7 @@ fun PhaseEditorScreen(
             }
         }
         val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
-        if (tool == Tool.Select && selectedIndices.isNotEmpty()) {
+        if (tool == Tool.Select && (selectedIndices.isNotEmpty() || clipboard.isNotEmpty())) {
             val selected = draft.blocks.getOrNull(selectedIndices.singleOrNull() ?: -1)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -186,16 +189,44 @@ fun PhaseEditorScreen(
                         report(onEdit { it.rotateBlock(selectedIndices.single()) })
                     }) { Text("Girar 90°") }
                 }
-                TextButton(onClick = {
-                    val firstNewIndex = draft.blocks.size
-                    val error = onEdit { it.duplicateBlocks(selectedIndices.toSet()) }
-                    report(error)
-                    if (error == null) selectedBlockIndices = (firstNewIndex until firstNewIndex + selectedIndices.size).toList()
-                }) { Text("Duplicar") }
-                TextButton(onClick = {
-                    report(onEdit { it.removeBlocks(selectedIndices.toSet()) })
-                    selectedBlockIndices = emptyList()
-                }) { Text("Excluir") }
+                if (selectedIndices.isNotEmpty()) {
+                    TextButton(onClick = {
+                        clipboard = selectedIndices.map { draft.blocks[it] }
+                        pasteCount = 0
+                        onNotify("${clipboard.size} bloco(s) copiado(s).")
+                    }) { Text("Copiar") }
+                    TextButton(onClick = {
+                        val firstNewIndex = draft.blocks.size
+                        val delta = pasteCount + 1
+                        val error = onEdit { it.pasteBlocks(clipboard, delta, delta) }
+                        report(error)
+                        if (error == null) {
+                            selectedBlockIndices = (firstNewIndex until firstNewIndex + clipboard.size).toList()
+                            pasteCount += 1
+                        }
+                    }, enabled = clipboard.isNotEmpty()) { Text("Colar") }
+                    TextButton(onClick = {
+                        val firstNewIndex = draft.blocks.size
+                        val error = onEdit { it.duplicateBlocks(selectedIndices.toSet()) }
+                        report(error)
+                        if (error == null) selectedBlockIndices = (firstNewIndex until firstNewIndex + selectedIndices.size).toList()
+                    }) { Text("Duplicar") }
+                    TextButton(onClick = {
+                        report(onEdit { it.removeBlocks(selectedIndices.toSet()) })
+                        selectedBlockIndices = emptyList()
+                    }) { Text("Excluir") }
+                } else {
+                    TextButton(onClick = {
+                        val firstNewIndex = draft.blocks.size
+                        val delta = pasteCount + 1
+                        val error = onEdit { it.pasteBlocks(clipboard, delta, delta) }
+                        report(error)
+                        if (error == null) {
+                            selectedBlockIndices = (firstNewIndex until firstNewIndex + clipboard.size).toList()
+                            pasteCount += 1
+                        }
+                    }, enabled = clipboard.isNotEmpty()) { Text("Colar") }
+                }
             }
         }
         if (tool.blockType() != null) {
