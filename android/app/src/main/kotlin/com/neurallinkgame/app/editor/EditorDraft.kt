@@ -236,6 +236,43 @@ data class EditorDraft(
         return EditResult(copy(blocks = blocks.mapIndexed { i, item -> if (i == index) rotated else item }))
     }
 
+    /** Move blocos em coordenadas contínuas de célula, normalizando offsets sem saltos. */
+    fun moveBlocksByOffset(indices: Set<Int>, deltaX: Double, deltaY: Double): EditResult {
+        if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione blocos válidos.")
+        }
+        if (!deltaX.isFinite() || !deltaY.isFinite()) return EditResult(this, "Deslocamento inválido.")
+        if (indices.any { !editable(blocks[it]) }) {
+            return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        }
+        val moved = blocks.mapIndexed { index, block ->
+            if (index !in indices) block else {
+                val rawX = block.offsetX + deltaX
+                val rawY = block.offsetY + deltaY
+                val shiftX = kotlin.math.floor(rawX + 0.5).toInt()
+                val shiftY = kotlin.math.floor(rawY + 0.5).toInt()
+                block.copy(
+                    col = block.col + shiftX,
+                    row = block.row + shiftY,
+                    offsetX = rawX - shiftX,
+                    offsetY = rawY - shiftY,
+                )
+            }
+        }
+        val selected = moved.filterIndexed { index, _ -> index in indices }
+        if (selected.any { !insideGrid(it) }) return EditResult(this, "O grupo não pode sair dos limites da grade.")
+        if (selected.any { block ->
+                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
+            }) return EditResult(this, "O grupo não pode cobrir A ou B.")
+        val stationary = moved.filterIndexed { index, _ -> index !in indices }
+        if (selected.indices.any { i ->
+                (i + 1 until selected.size).any { j -> overlaps(selected[i], selected[j]) }
+            } || selected.any { block -> stationary.any { overlaps(block, it) } }) {
+            return EditResult(this, "O grupo não pode sobrepor outros blocos.")
+        }
+        return EditResult(copy(blocks = moved))
+    }
+
     /** Move vários blocos como um grupo, mantendo suas posições relativas. */
     fun moveBlocks(indices: Set<Int>, deltaCol: Int, deltaRow: Int): EditResult {
         if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
