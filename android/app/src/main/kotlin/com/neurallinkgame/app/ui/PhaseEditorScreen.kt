@@ -71,7 +71,8 @@ private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Po
 private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
     Floor("Piso"), Path("Caminho"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
-    Trap("Armadilha"), Hazard("Perigo"), SafeZone("Zona segura"), Erase("Borracha"),
+    Trap("Armadilha"), Hazard("Perigo"), SafeZone("Zona segura"), Key("Chave"), Door("Porta"),
+    Teleporter("Teletransporte"), Crate("Caixa"), Erase("Borracha"),
 }
 
 private fun Tool.blockType(): BlockType? = when (this) {
@@ -83,6 +84,10 @@ private fun Tool.blockType(): BlockType? = when (this) {
     Tool.Trap -> BlockType.Trap
     Tool.Hazard -> BlockType.Hazard
     Tool.SafeZone -> BlockType.SafeZone
+    Tool.Key -> BlockType.Key
+    Tool.Door -> BlockType.Door
+    Tool.Teleporter -> BlockType.Teleporter
+    Tool.Crate -> BlockType.Crate
     else -> null
 }
 
@@ -527,6 +532,10 @@ fun PhaseEditorScreen(
                                 "trap" -> Tool.Trap
                                 "damage_zone" -> Tool.Hazard
                                 "safe_zone" -> Tool.SafeZone
+                                "key" -> Tool.Key
+                                "door" -> Tool.Door
+                                "teleporter" -> Tool.Teleporter
+                                "crate" -> Tool.Crate
                                 else -> null
                             }
                             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -771,6 +780,10 @@ private fun GridCanvas(
             BlockType.Trap -> Color(0xFFBD594E)
             BlockType.Hazard -> nlg.series[4]
             BlockType.SafeZone -> Color(0xFF438B70)
+            BlockType.Key -> Color(0xFFD4B84C)
+            BlockType.Door -> Color(0xFF9A8050)
+            BlockType.Teleporter -> Color(0xFF8B68BD)
+            BlockType.Crate -> Color(0xFF9A7656)
         }
 
         draft.blocks.forEachIndexed { index, block ->
