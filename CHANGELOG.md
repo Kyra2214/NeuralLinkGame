@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+## [Unreleased] - 2026-12-02
+
+### Diagnóstico de imobilidade e penalidade (CP-067, parcial)
+- O quadro ao vivo classifica a causa observável de imobilidade: ação neural/física nula, contato bloqueando deslocamento, ausência de deslocamento sem contato ou movimento normal.
+- Expõe se a penalidade de inatividade já foi aplicada. A inspeção estática confirmou que a penalidade legada de -50 exige 10 passos sem deslocamento e com ação praticamente nula; ação não nula bloqueada por colisão não aciona esse gatilho.
+- Apenas telemetria. Pontuação, movimento, sobrevivência e decisões neurais não foram alterados. NÃO executado nem validado.
+
 
 ### Evolução: diagnóstico de decisão e movimento dos descendentes (CP-061, parcial)
 - `EpisodeRunner` mantém a última ação física e o deslocamento efetivamente produzido em cada tick.
