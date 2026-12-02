@@ -60,12 +60,12 @@ private const val DEFAULT_LIFE_MINIMUM_SCORE = -30
 @Composable
 fun ExperimentsScreen(
     experiments: List<ExperimentSummary>, states: Map<String, ExperimentState>, busy: Set<String>,
-    phases: List<PhaseEntry>,
+    phases: List<PhaseEntry>, backgroundExperimentId: String?,
     onCreate: (id: String, phaseId: String, name: String, size: Int, seed: Int, steps: Int, chatDecision: Boolean,
         lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String) -> Unit,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
     onDelete: (String) -> Unit, onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
-    onBackgroundRun: (String) -> Unit,
+    onBackgroundRun: (String) -> Unit, onBackgroundStop: () -> Unit,
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var finishing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -98,7 +98,8 @@ fun ExperimentsScreen(
             }
             items(experiments, key = { it.id }) { summary ->
                 ExperimentCard(summary, states[summary.id], summary.id in busy, onRun, onResume, { finishing = it },
-                    { deleting = it }, onOpenLab, onLive, onBackgroundRun)
+                    { deleting = it }, onOpenLab, onLive, onBackgroundRun,
+                    backgroundExperimentId == experiment.id, onBackgroundStop)
             }
         }
     }
@@ -138,7 +139,7 @@ private fun ExperimentCard(
     summary: ExperimentSummary, state: ExperimentState?, busy: Boolean,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
     onDelete: (String) -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
-    onBackgroundRun: (String) -> Unit,
+    onBackgroundRun: (String) -> Unit, backgroundRunning: Boolean, onBackgroundStop: () -> Unit,
 ) {
     val active = state?.active == true
     val liveInProgress = state?.live == true
@@ -180,8 +181,15 @@ private fun ExperimentCard(
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (active && backgroundRunning) {
+                StatusPill("Executando em segundo plano", NlgTheme.colors.info)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (active) {
+                if (active && backgroundRunning) {
+                    OutlinedButton(onClick = onBackgroundStop, enabled = !busy) {
+                        Text("Parar após geração")
+                    }
+                } else if (active) {
                     // "Iniciar" abre a visão ao vivo: indivíduos andando rodada a rodada, mapa e chat.
                     Button(onClick = { onLive(summary.id) }, enabled = !busy) {
                         Text(if (liveInProgress) "Continuar" else "Iniciar")
@@ -194,9 +202,9 @@ private fun ExperimentCard(
                     Button(onClick = { onResume(summary.id) }, enabled = !busy) { Text("Retomar") }
                 }
                 TextButton(onClick = { onOpenLab(summary.id) }) { Text("Laboratório") }
-                TextButton(onClick = { onDelete(summary.id) }, enabled = !busy) { Text("Excluir") }
+                TextButton(onClick = { onDelete(summary.id) }, enabled = !busy && !backgroundRunning) { Text("Excluir") }
             }
-            if (active && !liveInProgress) {
+            if (active && !liveInProgress && !backgroundRunning) {
                 TextButton(onClick = { onRun(summary.id) }, enabled = !busy) { Text("Geração rápida (sem animação)") }
             }
         }
