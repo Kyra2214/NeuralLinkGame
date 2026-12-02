@@ -86,6 +86,8 @@ data class EditorDraft(
     val blocks: List<GridBlock> = emptyList(),
     val layers: List<EditorLayer> = listOf(EditorLayer("default", "Principal")),
     val activeLayerId: String = "default",
+    val phaseId: String? = null,
+    val overwriteExisting: Boolean = false,
 ) {
     private fun layer(id: String): EditorLayer? = layers.firstOrNull { it.id == id }
     private fun editable(block: GridBlock): Boolean =
@@ -441,6 +443,8 @@ data class EditorDraft(
     fun toParams(): JSONObject = JSONObject()
         .put("name", name.trim()).put("cols", cols).put("rows", rows)
         .put("active_layer_id", activeLayerId)
+        .put("overwrite", overwriteExisting)
+        .also { if (!phaseId.isNullOrBlank()) it.put("phase_id", phaseId) }
         .put("start", JSONObject().put("col", start!!.col).put("row", start.row))
         .put("goal", JSONObject().put("col", goal!!.col).put("row", goal.row))
         .put(
@@ -514,6 +518,8 @@ data class EditorDraft(
                 blocks = blocks,
                 layers = layers,
                 activeLayerId = activeLayer,
+                phaseId = params.optString("phase_id").takeIf { it.isNotBlank() },
+                overwriteExisting = params.optBoolean("overwrite", params.optString("phase_id").isNotBlank()),
             )
         }
 
