@@ -27,7 +27,7 @@ A classificação global de descoberta continua sendo uma operação do ambiente
 
 ### `chat.sqlite3`
 
-Contém a tabela de mensagens coletivas do `WorldKnowledgeMemory`. As mensagens são lidas com cursor crescente e apagadas a cada 100 rodadas globais, depois de cada indivíduo ativo ter tido uma última oportunidade de ingestão.
+Contém a tabela de mensagens coletivas do `WorldKnowledgeMemory`. O canal transmite resultados e evidências estruturadas, sem vetores de ação, coordenadas, posições, direções ou rotas. Descobertas espaciais são publicadas como `experience-note` (resultado factual, sem localização); mensagens antigas do tipo `area-discovery` permanecem no banco para auditoria, mas não são ingeridas nem distribuídas aos cérebros. As mensagens são lidas com cursor crescente e apagadas a cada 100 rodadas globais, depois de cada indivíduo ativo ter tido uma última oportunidade de ingestão.
 
 Um recém-nascido começa no maior ID de mensagem existente no instante do nascimento. Portanto, não recebe retroativamente mensagens publicadas antes de existir. Mensagens endereçadas a outro indivíduo não são entregues. Não há fila de pendências.
 
@@ -59,7 +59,7 @@ Durante a vida, as consultas contextuais dos sensores usam os dados locais e o s
 ## Ciclo de vida conectado
 
 1. **Nascimento:** o executor reserva um slot individual, carrega uma vez as referências ancestrais e inicializa os módulos de memória no mesmo arquivo SQLite.
-2. **Vida:** o indivíduo grava seus resultados, habilidades, descobertas e mensagens interpretadas no próprio banco. O chat é consultado para novas mensagens.
+2. **Vida:** o indivíduo grava seus resultados, habilidades, descobertas e mensagens interpretadas no próprio banco. O chat é consultado para novos resultados e evidências. A aceitação de conhecimento espacial por coordenada foi descontinuada: cada cérebro decide com base em sua própria percepção e nos fatos recebidos, sem receber uma posição para seguir.
 3. **Ciclo de comunicação:** a cada 100 rodadas globais, todos os indivíduos ainda ativos fazem a ingestão final. Só depois o executor limpa as mensagens daquele ciclo.
 4. **Morte:** o executor consolida as tabelas genéricas, contextuais, de habilidades e semânticas na herança, preservando evidências e procedência.
 5. **Limpeza:** após o commit da herança, as tabelas de dados do banco individual são limpas e o slot pode ser reutilizado.
