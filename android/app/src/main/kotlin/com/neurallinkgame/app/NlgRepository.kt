@@ -19,6 +19,9 @@ class NlgRepository(private val bridge: CoreBridge) {
     suspend fun phasePreview(phaseId: String) =
         request("phases.get", JSONObject().put("phase_id", phaseId)).mapCatching(::parsePhasePreview)
 
+    suspend fun phaseDraft(phaseId: String) =
+        request("phases.get", JSONObject().put("phase_id", phaseId)).mapCatching(::parsePhaseDraft)
+
     suspend fun phaseIssues(phaseId: String) =
         request("phases.validate", JSONObject().put("phase_id", phaseId)).mapCatching(::parsePhaseIssues)
 
