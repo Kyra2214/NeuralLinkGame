@@ -6,8 +6,9 @@
 - A consulta episódica agora filtra sempre pelo ID do próprio indivíduo. A flag `shared_episodic_memory` permanece somente para compatibilidade com checkpoints antigos e não amplia a consulta.
 - A consulta `CollectiveMemory.query_for_agent()` remove estados/observações brutas, ações, vetores, coordenadas, posições, direções e rotas. O acervo completo de evidências permanece preservado para auditoria do pesquisador.
 - O replay de ações da memória coletiva foi desligado no `EvolutionCoordinator`; `memory_replay_enabled` continua disponível para replay episódico privado.
-- O canal `WorldKnowledgeMemory` filtra recursivamente campos de ação e localização. Mensagens novas `area-discovery` são recusadas; descobertas de novas células passam a ser comunicadas como `experience-note`, sem coordenadas. Mensagens antigas desse tipo permanecem armazenadas, mas não são entregues aos cérebros.
-- Não houve execução de testes, builds ou benchmarks. A suíte de regressão será ampliada e executada somente na validação final.
+- O canal `WorldKnowledgeMemory` filtra recursivamente campos de ação e localização na publicação e na leitura, inclusive mensagens antigas. Mensagens novas `area-discovery` são recusadas; descobertas de novas células passam a ser comunicadas como `experience-note`, sem coordenadas. Mensagens antigas desse tipo permanecem armazenadas, mas não são entregues aos cérebros.
+- `CollectiveExperienceDeposit` também sanitiza eventos arquivados e linhas de base herdadas, sem alterar os registros históricos originais.
+- Adicionados `tests/test_collective_memory_boundaries.py` cobrindo consulta privada, filtragem de evidências, rejeição de mensagens espaciais e sanitização de mensagens/depósitos antigos. Testes NÃO executados conforme o prompt mestre; builds e benchmarks também não executados.
 - Próximo submódulo: Observatório com histórico integral de cada vida (observações, ações, eventos e resultados), preservando a separação entre dados do pesquisador e conhecimento disponível aos agentes.
 
 ## [Unreleased] - 2026-11-30
