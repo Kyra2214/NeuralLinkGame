@@ -212,3 +212,71 @@ class EditorDraftEditingTest {
         assertNotNull(result.error)
         assertEquals(original.blocks, result.draft.blocks)
     }
+
+
+    @Test
+    fun addLayerCreatesAndActivatesPersistentLayer() {
+        val result = draft().addLayer("Decoração")
+
+        assertNull(result.error)
+        assertEquals("decoracao", result.draft.activeLayerId)
+        assertEquals("Decoração", result.draft.layers.last().name)
+        assertEquals(1, result.draft.layers.last().order)
+    }
+
+    @Test
+    fun blocksAreCreatedOnTheActiveLayer() {
+        val layered = draft().addLayer("Detalhes").draft
+        val result = layered.addSized(BlockType.Hazard, Cell(4, 4), 1, 1)
+
+        assertNull(result.error)
+        assertEquals("detalhes", result.draft.blocks.last().layerId)
+    }
+
+    @Test
+    fun lockedLayerRejectsBlockCreationAndEditing() {
+        val layered = draft().addLayer("Protegida").draft
+        val locked = layered.updateLayer(layered.activeLayerId, locked = true).draft
+        val creation = locked.addSized(BlockType.Wall, Cell(4, 4), 1, 1)
+        val original = locked.copy(
+            blocks = locked.blocks + GridBlock(BlockType.Obstacle, 4, 4, 1, 1, layerId = locked.activeLayerId),
+        )
+        val move = original.moveBlock(1, 1, 0)
+        val remove = original.removeBlocks(setOf(1))
+
+        assertNotNull(creation.error)
+        assertNotNull(move.error)
+        assertNotNull(remove.error)
+        assertEquals(1, original.blocks.size - 1)
+    }
+
+    @Test
+    fun hiddenLayerCannotBeSelectedOrErasedButCanBeShownAgain() {
+        val layered = draft().addLayer("Oculta").draft
+        val withBlock = layered.addSized(BlockType.Hazard, Cell(4, 4), 1, 1).draft
+        val hidden = withBlock.updateLayer("oculta", visible = false).draft
+
+        assertEquals(false, hidden.isVisible(hidden.blocks.last()))
+        assertEquals(hidden, hidden.erase(Cell(4, 4)))
+        val shown = hidden.updateLayer("oculta", visible = true).draft
+        assertEquals(true, shown.isVisible(shown.blocks.last()))
+        assertEquals(1, shown.erase(Cell(4, 4)).blocks.size)
+    }
+
+    @Test
+    fun serializedGridIncludesLayerVisibilityLockAndBlockAssignment() {
+        val layered = draft().addLayer("Oculta").draft
+        val hidden = layered.updateLayer("oculta", visible = false, locked = true).draft
+        val withBlock = hidden.copy(
+            blocks = hidden.blocks + GridBlock(
+                BlockType.Hazard, 4, 4, 1, 1, layerId = "oculta",
+            ),
+        )
+        val params = withBlock.toParams()
+        val layers = params.getJSONArray("layers")
+        val blocks = params.getJSONArray("blocks")
+
+        assertEquals(false, layers.getJSONObject(1).getBoolean("visible"))
+        assertEquals(true, layers.getJSONObject(1).getBoolean("locked"))
+        assertEquals("oculta", blocks.getJSONObject(1).getString("layer_id"))
+    }
