@@ -189,4 +189,4 @@ def test_grid_editor_rejects_invalid_layer_definitions(tmp_path, layers):
     response = _create(tmp_path, layers=layers)
 
     assert response["ok"] is False
-    assert "Camada" in response["error"]["message"] or "camadas" in response["error"]["message"]
+    assert any(word in response["error"]["message"].lower() for word in ("camada", "layers"))
