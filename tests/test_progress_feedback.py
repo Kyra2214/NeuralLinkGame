@@ -255,6 +255,8 @@ def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
     warnings = receiver._collective_cell_warnings[cell_ref]
     assert len(warnings) == 1
     assert warnings[0]["cell_ref"] == cell_ref
+    assert len(cell_ref) == 64
+    assert all(character in "0123456789abcdef" for character in cell_ref)
     assert "cell" not in warnings[0]
     assert warnings[0]["penalty"] == -30
     assert warnings[0]["visit_count"] == 3
