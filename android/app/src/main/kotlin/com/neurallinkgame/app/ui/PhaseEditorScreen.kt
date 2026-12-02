@@ -163,7 +163,7 @@ fun PhaseEditorScreen(
                         heightText = selected.h.toString()
                         offsetXText = selected.offsetX.toString()
                         offsetYText = selected.offsetY.toString()
-                        keyIdText = selected.keyId.ifBlank { "main-key" }
+                        keyIdText = selected.keyId
                         cooldownText = selected.cooldownSteps.toString()
                         impulseText = selected.maximumImpulse.toString()
                     }
@@ -437,7 +437,7 @@ fun PhaseEditorScreen(
                         val error = onEdit {
                             it.updateBlock(
                                 index, selectedBlockType, width, height, angle, offsetX, offsetY,
-                                keyId = keyIdText.trim(),
+                                keyId = keyIdText.trim().ifBlank { if (selectedBlockType == BlockType.Key) "main-key" else "" },
                                 doorOpen = if (selectedBlockType == BlockType.Door) selected.doorOpen else null,
                                 dangerous = if (selectedBlockType == BlockType.Teleporter) selected.dangerous else null,
                                 cooldownSteps = if (selectedBlockType == BlockType.Teleporter) cooldown else null,
