@@ -60,8 +60,15 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
 
     fun notify(text: String) = _state.update { it.copy(message = text) }
 
-    fun setBackgroundExperiment(id: String?, running: Boolean) = _state.update {
-        it.copy(backgroundExperimentId = if (running) id else if (it.backgroundExperimentId == id) null else it.backgroundExperimentId)
+    fun setBackgroundExperiment(id: String?, running: Boolean) {
+        _state.update {
+            it.copy(backgroundExperimentId = if (running) id else if (it.backgroundExperimentId == id) null else it.backgroundExperimentId)
+        }
+        if (id != null) viewModelScope.launch {
+            repository.status(id)
+                .onSuccess { status -> _state.update { it.copy(states = it.states + (id to status)) } }
+                .onFailure(::fail)
+        }
     }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
