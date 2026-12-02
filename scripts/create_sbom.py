@@ -393,6 +393,8 @@ def create_sbom(
         "relationships": relationships,
         "comment": (
             "Inventário de dependências declaradas e componentes opcionais conhecidos. "
+            + ("Inclui componentes Android Gradle do version catalog; versões geridas pelo BOM "
+               "e dependências transitivas permanecem não resolvidas até o build. " if android_gradle else "")
             + (
                 "Inclui as distribuições instaladas no ambiente Python atual; use somente "
                 "em um ambiente virtual isolado e dedicado à release. Componentes do SO "
