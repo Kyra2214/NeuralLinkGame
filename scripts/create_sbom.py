@@ -258,7 +258,7 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
     if app_gradle_path.exists():
         app_gradle_text = app_gradle_path.read_text(encoding="utf-8")
         for scope_name, group, artifact, version in re.findall(
-            r'(implementation|testImplementation)\\s*\\(\\s*"([^:"]+):([^:"]+):([^"]+)"\\s*\\)',
+            r'(implementation|testImplementation)\s*\(\s*"([^:"]+):([^:"]+):([^"]+)"\s*\)',
             app_gradle_text,
         ):
             license_id = "EPL-1.0" if group == "junit" and artifact == "junit" else "NOASSERTION"
