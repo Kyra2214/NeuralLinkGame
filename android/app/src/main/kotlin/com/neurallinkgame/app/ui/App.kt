@@ -107,11 +107,12 @@ fun NlgApp(
                             onToggleAuto = viewModel::toggleAuto,
                         ) else ExperimentsScreen(
                             experiments = state.experiments, states = state.states, busy = state.busy, phases = state.phases,
+                            backgroundExperimentId = state.backgroundExperimentId,
                             onCreate = viewModel::create, onRun = viewModel::runGeneration, onResume = viewModel::resume,
                             onFinish = viewModel::finish, onDelete = viewModel::deleteExperiment,
                             onRefresh = viewModel::refreshExperiments,
                             onOpenLab = { labSelection = it; tab = Tab.Lab }, onLive = viewModel::openLive,
-                            onBackgroundRun = onBackgroundRun,
+                            onBackgroundRun = onBackgroundRun, onBackgroundStop = onBackgroundStop,
                         )
                     }
                     Tab.Data -> DataScreen(
