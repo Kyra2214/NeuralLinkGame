@@ -387,6 +387,14 @@ class LiveRun:
                 and displacement_magnitude <= 1e-6
                 and bool(agent_contacts)
             ),
+            "stationary_cause": (
+                "moving" if displacement_magnitude is not None and displacement_magnitude > 1e-6
+                else "zero_action" if action_magnitude is not None and action_magnitude <= 1e-8
+                else "collision_blocked" if bool(agent_contacts)
+                else "no_displacement"
+                if displacement_magnitude is not None else "not_observed"
+            ),
+            "inactivity_penalty_applied": episode._stationary_penalty_applied,
             "observation_norm": (
                 round(episode.last_observation_norm, 6)
                 if episode.last_observation_norm is not None else None
