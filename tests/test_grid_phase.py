@@ -279,8 +279,27 @@ def test_grid_editor_source_draft_is_persisted_for_lossless_reopening(tmp_path):
         "name": "Minha fase",
         "cols": 10,
         "rows": 10,
+        "active_layer_id": "default",
         "start": {"col": 0, "row": 5},
         "goal": {"col": 9, "row": 5},
         "layers": layers,
         "blocks": blocks,
     }
+
+
+def test_grid_editor_persists_selected_layer_and_rejects_unknown_active_layer(tmp_path):
+    layers = [
+        {"layer_id": "default", "name": "Principal", "order": 0, "visible": True, "locked": False},
+        {"layer_id": "details", "name": "Detalhes", "order": 1, "visible": True, "locked": False},
+    ]
+    response = _create(tmp_path, layers=layers, active_layer_id="details")
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )["payload"]
+    assert payload["metadata"]["grid_editor"]["active_layer_id"] == "details"
+
+    invalid = _create(tmp_path / "invalid", layers=layers, active_layer_id="missing")
+    assert invalid["ok"] is False
+    assert "camada ativa" in invalid["error"]["message"].lower()
