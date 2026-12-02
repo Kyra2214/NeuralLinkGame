@@ -92,6 +92,7 @@ class ExperimentForegroundService : Service() {
             if (!current.optBoolean("active")) {
                 current = checkedCall("experiments.resume", params)
             }
+            broadcastRunState(experimentId, true)
 
             var generation = current.optInt("generation", 0)
             updateNotification("Preparando experimento $experimentId…")
