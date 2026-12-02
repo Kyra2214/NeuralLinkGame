@@ -448,7 +448,7 @@ class WorldKnowledgeMemory:
             "message_id": row["message_id"], "map_id": row["map_id"],
             "sender_id": row["sender_id"], "generation": row["generation"],
             "episode_id": row["episode_id"], "tick": row["tick"],
-            "message_type": row["message_type"], "payload": json.loads(row["payload_json"]),
+            "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
         } for row in rows)
 
@@ -892,7 +892,7 @@ class WorldKnowledgeMemory:
         return {
             "message_id": row[0], "map_id": row[1], "sender_id": row[2],
             "generation": row[3], "episode_id": row[4], "tick": row[5],
-            "message_type": row[6], "payload": json.loads(row[7]),
+            "message_type": row[6], "payload": _sanitize_collective_payload(json.loads(row[7])),
             "recipient_id": row[8], "created_at": row[9],
         }
 
@@ -967,7 +967,7 @@ class WorldKnowledgeMemory:
             "episode_id": row["episode_id"],
             "tick": row["tick"],
             "message_type": row["message_type"],
-            "payload": json.loads(row["payload_json"]),
+            "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             "recipient_id": row["recipient_id"],
             "created_at": row["created_at"],
         } for row in rows)
@@ -995,7 +995,7 @@ class WorldKnowledgeMemory:
             "message_id": row["message_id"], "map_id": row["map_id"],
             "sender_id": row["sender_id"], "generation": row["generation"],
             "episode_id": row["episode_id"], "tick": row["tick"],
-            "message_type": row["message_type"], "payload": json.loads(row["payload_json"]),
+            "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
         } for row in reversed(rows))
 
