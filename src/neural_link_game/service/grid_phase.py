@@ -238,6 +238,10 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         layers.append(PhaseLayer("default", "Principal", order=len(layers)))
         known_layers.add("default")
 
+    active_layer_id = params.get("active_layer_id", "default")
+    if not isinstance(active_layer_id, str) or active_layer_id not in known_layers:
+        raise GridPhaseError("A camada ativa não existe nesta fase.")
+
     raw_blocks = params.get("blocks", [])
     if not isinstance(raw_blocks, list):
         raise GridPhaseError("blocks deve ser uma lista.")
@@ -300,6 +304,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             "grid_editor": {
                 "name": name.strip(),
                 "cols": cols,
+                "active_layer_id": active_layer_id,
                 "rows": rows,
                 "start": {"col": start.col, "row": start.row},
                 "goal": {"col": goal.col, "row": goal.row},
