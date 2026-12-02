@@ -79,9 +79,11 @@ def test_score_floor_ends_a_life_in_the_live_service_path(tmp_path):
     service = _service(tmp_path, life_policy={"minimum_score": -30})
     # Isola a integração do piso com o serviço: a exploração aleatória não deve
     # decidir se a condição terminal será atingida durante este teste.
+    _live(service)  # inicia a LiveRun, que prepara a geração e seus indivíduos
     target = _members(service)[0]
+    assert target.episode.status == "running"
     target.episode.score_tracker.score = -30
-    _live(service)
+    _live(service)  # o próximo tick deve aplicar a política já dentro da execução ao vivo
     finished = [m for m in _members(service) if m.episode.status == "failure"]
     ended = [m for m in finished if m.episode.result().reason == "score_floor"]
     assert ended, "nenhuma vida terminou pelo piso de pontuação"

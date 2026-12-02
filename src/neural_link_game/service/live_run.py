@@ -220,11 +220,11 @@ class LiveRun:
             payload = message["payload"]
             kind = message["message_type"]
             if kind == "repeated-cell-warning":
-                cell = payload.get("cell", {})
+                cell_ref = str(payload.get("cell_ref") or "referência indisponível")
                 lines.append(self._say(
                     sender, "alerta",
-                    f"Alerta a todos: 3ª vez na célula ({cell.get('x')}, {cell.get('y')}); "
-                    f"{payload.get('penalty')} pts. Não insistam aqui.",
+                    f"Alerta a todos: repetição na célula identificada por {cell_ref[:8]}; "
+                    f"{payload.get('penalty')} pts. Evitem insistir no mesmo local.",
                     tick=int(message["tick"]),
                 ))
             elif kind == "inactivity-warning":
