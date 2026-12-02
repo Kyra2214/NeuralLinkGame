@@ -70,6 +70,20 @@ android {
     buildFeatures { compose = true }
 }
 
+// Nunca produzir um artefato release silenciosamente sem assinatura.
+tasks.configureEach {
+    if (name.startsWith("packageRelease") || name.startsWith("bundleRelease")) {
+        doFirst {
+            if (!releaseSigningConfigured) {
+                throw GradleException(
+                    "Release bloqueada: configure NLG_RELEASE_STORE_FILE, NLG_RELEASE_STORE_PASSWORD, " +
+                        "NLG_RELEASE_KEY_ALIAS e NLG_RELEASE_KEY_PASSWORD no ambiente seguro.",
+                )
+            }
+        }
+    }
+}
+
 // Núcleo Python: copia o pacote Python (somente núcleo, sem interface) para o APK.
 // A fronteira é garantida por scripts/check_core_boundaries.py.
 val nlgPythonStaging = layout.buildDirectory.dir("nlg-python")
