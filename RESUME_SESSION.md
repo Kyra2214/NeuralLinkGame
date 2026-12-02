@@ -2,16 +2,16 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-053)
+**Atualizado em:** 2026-12-02 (CP-054)
 **Branch autorizada:** main  
-**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. Último commit publicado deste checkpoint: `db6b3294adfe89b14485a08a8bb73cd91054a943`.
+**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. Último commit publicado deste checkpoint: `d8e5d91006d00fadc12b76b294bdff5008e9f4ce`.
 
 ## Estado real do roadmap
 
 - Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 24.
 - Fase 0: especificação documental concluída.
 - Fases 1 a 19: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes. Fases 16 a 19 possuem subsistemas escritos/conectados, sem validação de execução.
-- Fase 5: parcial. CP-049 seleção/movimentação/duplicação/exclusão; CP-050 rotação de 90°; CP-051 seleção múltipla/operações em grupo; CP-052 copiar/colar; CP-053 painel de propriedades (tipo/dimensões). Testes JUnit/Python escritos, NÃO executados. Permanecem ângulos arbitrários, propriedades avançadas, camadas, edição abrangente de fases existentes e refazer.
+- Fase 5: parcial. CP-049 seleção/movimentação/duplicação/exclusão; CP-050 rotação de 90°; CP-051 seleção múltipla/operações em grupo; CP-052 copiar/colar; CP-053 painel de propriedades (tipo/dimensões); CP-054 camadas visuais criáveis/selecionáveis, visibilidade, bloqueio e persistência em `PhaseLayer`. Testes JUnit/Python escritos, NÃO executados. Permanecem ângulos arbitrários, propriedades avançadas, refazer, edição abrangente de fases existentes e validação/build.
 - Fase 15: parcial. CP-047 isolou a consulta episódica por indivíduo e tornou a memória coletiva não diretiva, preservando evidências completas para auditoria. CP-048 ampliou o Observatório para ler o `record_json` durável de cada episódio e exibir observações, ações, eventos, traces neurais, métricas, resultados e estados inicial/final com filtros por indivíduo/geração/episódio. Testes escritos, NÃO executados. Validação final permanece pendente.
 - Fase 20: parcial. BodyProfile, corpo retangular experimental, RectangleCollider, ação diferencial, sensor de dimensões, adaptação da interface neural, snapshots schema 2 e colisões mistas estão escritos. SkillTransferRegistry avalia elegibilidade entre perfis, sem transferência automática de pesos/políticas. Novos corpos permanecem fora do escopo até validação dos fundamentos.
 - Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução e recuperação por checkpoint de fronteira foram implementados. Sweep-and-prune AABB, ExecutionBudget e BinaryArtifactVerifier com manifesto SHA-256 para arquivos binários selecionados estão escritos. `ExecutionBudget.max_memory_bytes` amostra RSS/Working Set antes e depois de cada tick e aborta a geração se o teto operacional for excedido; isso não é uma quota rígida do kernel. Benchmarks reais, quota rígida de RAM imposta pelo sistema operacional e migrações adicionais continuam pendentes.
@@ -30,6 +30,7 @@
 - CP-051 (2026-12-02, commits encadeados na `main`): seleção múltipla de blocos, mover/duplicar/excluir em grupo com validação de limites e colisões; testes JUnit escritos, NÃO executados. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `EditorDraftEditingTest.kt`, Roadmap e Changelog. Último commit CP-051: `b912802bda1d77d9962abfb8963b318e62bd4d50`.
 - CP-052 (2026-12-02, commits encadeados na `main`): clipboard local, copiar/colar de conjuntos de blocos, preservando arranjo/rotação; colagem validada contra grade, A/B, colisões e limite. Testes JUnit escritos, NÃO executados. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `EditorDraftEditingTest.kt`, Roadmap e Changelog. Último commit CP-052: `d7924e95e3ac61bec01ef6dd223207a2145e47ec`.
 - CP-053 (2026-12-02, commits encadeados na `main`): painel contextual para editar tipo e dimensões dos blocos, com validação geométrica; testes JUnit escritos, NÃO executados. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `EditorDraftEditingTest.kt`, Roadmap e Changelog. Último commit CP-053: `db6b3294adfe89b14485a08a8bb73cd91054a943`.
+- CP-054 (2026-12-02, commits encadeados na `main`): painel de camadas com criação/seleção, ocultação/visibilidade, bloqueio/desbloqueio; blocos associados por `layer_id`; `grid_phase.py` valida e persiste propriedades em `PhaseLayer`; A/B pertencem à camada Principal. Ocultação é visual e não remove colisões; bloqueio protege edição sem mudar física. Testes Kotlin/Python escritos, NÃO executados; build não executado. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `EditorDraftEditingTest.kt`, `test_grid_phase.py`, docs. Último commit CP-054: `d8e5d91006d00fadc12b76b294bdff5008e9f4ce`.
 - CP-046 (2026-11-30, um ZIP): M3 e M4 de `docs/CORRECOES_CHAT_E_TURNOS.md`. C3 (remetente guarda antes de publicar; no serviço ao vivo a descoberta já vai ao banco geral pelo classificador), C1 (TTL de 2 rodadas com arquivamento antes de apagar: `configure_message_lifecycle`, ligado no serviço e no exemplo 2+X; conta rodadas, não o `tick` por vida), C2 (2+X em `continuous`, flag `collective_evidence_overlay` mantém a sobreposição somente leitura) e C4 (`read_recent_messages`). Testes escritos e NÃO executados: `tests/test_message_lifecycle.py`; ajustado `tests/test_integration_consolidation.py`. Separação código/documentação verificada. Próximo: M1 (medição antes/depois, V5 só após medir) e validação final; arquivos tocados: `memory/world_knowledge.py`, `engine/episode.py`, `service/core_service.py`, `examples/run_a_to_b_population.py`.
 
 - CP-044/CP-045 (2026-11-30, um ZIP): V1 a V4 do `CORRECOES_CHAT_E_TURNOS.md` (observação reaproveitada, uma leitura do chat por tick, uma consulta por rodada, evidência em lote). Testes escritos e NÃO executados: `tests/test_turn_cost.py`, `tests/test_chat_round_cache.py`. Próximo (feito no CP-046): C3, C1+C2, C4; resta V5 após medição.
@@ -45,8 +46,8 @@
 
 ## Próxima ação
 
-1. CP-053 parcial: próximo submódulo em ordem da Fase 5 é implementar camadas visuais e bloqueio/ocultação; depois refazer e seguir a Fase 6 em ordem. Não executar testes/builds/benchmarks até a validação final.
-2. Fase 5 possui editor de grade, zoom/pan, A/B, blocos, desfazer, seleção/mover/duplicar/excluir, rotação de 90°, seleção múltipla, copiar/colar e propriedades básicas de tipo/dimensões. Camadas, refazer, propriedades avançadas e edição abrangente continuam pendentes.
+1. CP-054 parcial: camadas visuais e proteção de edição implementadas e documentadas. Próximo submódulo na Fase 5: implementar refazer (redo) integrado ao histórico de desfazer; depois continuar os itens ainda parciais e seguir a Fase 6 em ordem.
+2. Fase 5 possui editor de grade, zoom/pan, A/B, blocos, desfazer, seleção/mover/duplicar/excluir, rotação de 90°, seleção múltipla, copiar/colar, propriedades básicas e camadas visuais. Ângulos arbitrários, refazer, propriedades avançadas e edição abrangente continuam pendentes.
 3. Percentual global continua não calculado; não declarar conclusão enquanto houver itens [ ], [~], validação final ou dependências físicas pendentes.
 
 ## Regras permanentes de desenvolvimento
