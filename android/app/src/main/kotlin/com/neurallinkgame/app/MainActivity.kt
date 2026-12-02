@@ -1,10 +1,15 @@
 package com.neurallinkgame.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import com.neurallinkgame.app.ui.NlgApp
 
 /**
@@ -12,6 +17,27 @@ import com.neurallinkgame.app.ui.NlgApp
  * (`CoreBridge` → `NlgRepository` → `NlgViewModel`). Nenhuma regra de simulação vive aqui.
  */
 class MainActivity : ComponentActivity() {
+    private var pendingBackgroundExperimentId: String? = null
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        pendingBackgroundExperimentId?.let { id ->
+            pendingBackgroundExperimentId = null
+            ExperimentForegroundService.start(this, id)
+        }
+    }
+
+    private fun startBackgroundExperiment(id: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingBackgroundExperimentId = id
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            ExperimentForegroundService.start(this, id)
+        }
+    }
     private val viewModel: NlgViewModel by viewModels {
         NlgViewModel.Factory(NlgRepository(CoreBridge(applicationContext)))
     }
@@ -19,6 +45,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { NlgApp(viewModel, onBackgroundRun = { id -> ExperimentForegroundService.start(this, id) }) }
+        setContent { NlgApp(viewModel, onBackgroundRun = ::startBackgroundExperiment) }
     }
 }
