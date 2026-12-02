@@ -2,6 +2,16 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Observatório com histórico integral das vidas (CP-048, implementação em andamento)
+- O repositório episódico existente já persistia o `record_json` completo no encerramento de cada vida. O Observatório agora lê esse registro em modo SQLite somente leitura, sem duplicar nem migrar os dados.
+- `render_spatial_map.py` aceita `--episodes-database` opcional e carrega eventos, observações, ações, traces neurais, metadados, métricas, resultado, pontuação e estados inicial/final.
+- A página HTML ganhou histórico por vida, com filtros por indivíduo, geração e episódio e linha do tempo ordenada por tick. O mapa espacial global e seus filtros continuam preservados.
+- Adicionados testes em `tests/test_spatial_map_observatory.py` para leitura completa e renderização. NÃO executados conforme o prompt mestre; não houve build ou benchmark.
+- Uso: acrescentar `--episodes-database <caminho-do-sqlite-episodico>` ao comando documentado em `docs/SPATIAL_MAP_OBSERVATORY.md`.
+- Próximo submódulo: voltar à próxima pendência executável do Roadmap oficial, sem antecipar validação final.
+
+## [Unreleased] - 2026-12-02
+
 ### Fronteira entre memória individual e coletiva (CP-047, implementação em andamento)
 - A consulta episódica agora filtra sempre pelo ID do próprio indivíduo. A flag `shared_episodic_memory` permanece somente para compatibilidade com checkpoints antigos e não amplia a consulta.
 - A consulta `CollectiveMemory.query_for_agent()` remove estados/observações brutas, ações, vetores, coordenadas, posições, direções e rotas. O acervo completo de evidências permanece preservado para auditoria do pesquisador.
