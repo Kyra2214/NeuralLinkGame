@@ -56,6 +56,7 @@ import com.neurallinkgame.app.editor.Cell
 import com.neurallinkgame.app.editor.EditResult
 import com.neurallinkgame.app.editor.EditorDraft
 import com.neurallinkgame.app.editor.GridBlock
+import com.neurallinkgame.app.editor.GridCellSelection
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -63,7 +64,7 @@ import kotlin.math.min
 
 /** Ferramentas do editor. `Mover` arrasta e dá zoom com pinça; as demais editam a grade. */
 private enum class Tool(val label: String) {
-    Move("✋ Mover"), Select("Selecionar"), Start("A  Partida"), Goal("B  Chegada"),
+    Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
     Wall("Parede"), Obstacle("Obstáculo"), Hazard("Perigo"), Erase("Borracha"),
 }
 
@@ -83,6 +84,7 @@ fun PhaseEditorScreen(
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
     var selectedBlockIndices by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var cellSelection by remember { mutableStateOf(GridCellSelection()) }
     var selectedBlockType by rememberSaveable { mutableStateOf(BlockType.Wall) }
     var clipboard by remember { mutableStateOf(emptyList<GridBlock>()) }
     var pasteCount by remember { mutableStateOf(0) }
@@ -108,6 +110,11 @@ fun PhaseEditorScreen(
     val tapCell: (Cell) -> Unit = { cell ->
         val blockType = tool.blockType()
         when {
+            tool == Tool.SelectCells -> {
+                val next = cellSelection.toggle(draft, cell)
+                if (next == null) onNotify("Célula fora da grade ou limite de seleção atingido.")
+                else cellSelection = next
+            }
             tool == Tool.Select -> {
                 val hit = draft.blocks.indexOfLast {
                     it.covers(cell) && draft.isVisible(it) && !draft.isLocked(it)
@@ -148,6 +155,11 @@ fun PhaseEditorScreen(
         when (val blockType = tool.blockType()) {
             null -> when (tool) {
                 Tool.Start, Tool.Goal -> tapCell(to)
+                Tool.SelectCells -> {
+                    val next = cellSelection.rectangle(draft, from, to)
+                    if (next == null) onNotify("A seleção excede o limite de " + GridCellSelection.MAX_CELLS + " células.")
+                    else cellSelection = next
+                }
                 Tool.Select -> {
                     val hit = draft.blocks.indexOfLast {
                     it.covers(from) && draft.isVisible(it) && !draft.isLocked(it)
@@ -185,13 +197,21 @@ fun PhaseEditorScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             GridCanvas(
                 draft = draft, move = tool == Tool.Move, tool = tool,
-                selectedBlockIndices = selectedBlockIndices, zoomCommand = zoomCommand,
+                selectedBlockIndices = selectedBlockIndices, selectedCells = cellSelection.cells,
+                zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect, onEraseCell = eraseCell,
             )
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(Tool.values().toList()) { item ->
-                FilterChip(selected = tool == item, onClick = { tool = item }, label = { Text(item.label) })
+                FilterChip(
+                    selected = tool == item,
+                    onClick = {
+                        tool = item
+                        if (item != Tool.SelectCells) cellSelection = GridCellSelection()
+                    },
+                    label = { Text(item.label) },
+                )
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -223,6 +243,18 @@ fun PhaseEditorScreen(
             TextButton(onClick = { newLayerName = ""; showLayerDialog = true }) { Text("+") }
         }
         val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
+        if (tool == Tool.SelectCells) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Células selecionadas: " + cellSelection.cells.size,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { cellSelection = GridCellSelection() }, enabled = cellSelection.cells.isNotEmpty()) {
+                    Text("Limpar seleção")
+                }
+            }
+        }
         if (tool == Tool.Select && (selectedIndices.isNotEmpty() || clipboard.isNotEmpty())) {
             val selected = draft.blocks.getOrNull(selectedIndices.singleOrNull() ?: -1)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -395,7 +427,7 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
 @Composable
 private fun GridCanvas(
     draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndices: List<Int>,
-    zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
+    selectedCells: Set<Cell>, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit, onEraseCell: (Cell) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -486,6 +518,13 @@ private fun GridCanvas(
     ) {
         val gridSize = Size(draft.cols * scale, draft.rows * scale)
         drawRect(surface, topLeft = offset, size = gridSize)
+
+        // Seleção de células é apenas uma camada de edição visual; não muda a fase.
+        selectedCells.forEach { cell ->
+            val topLeft = Offset(offset.x + cell.col * scale, offset.y + cell.row * scale)
+            drawRect(Color(0x5535C6F4), topLeft, Size(scale, scale))
+            drawRect(Color(0xFF35C6F4), topLeft, Size(scale, scale), style = Stroke(1.5f))
+        }
 
         // Linhas: só onde cabem (espaçamento mínimo em pixels), sempre dentro da janela visível.
         val step = LineSteps.firstOrNull { it * scale >= MIN_LINE_SPACING_PX } ?: LineSteps.last()
