@@ -161,3 +161,30 @@ class EditorDraftEditingTest {
         assertNull(result.error)
         assertEquals(listOf(GridBlock(BlockType.Obstacle, 4, 1, 2, 1)), result.draft.blocks)
     }
+
+
+    @Test
+    fun pasteBlocksPreservesTypesRotationAndRelativeLayout() {
+        val original = draft()
+        val clipboard = listOf(
+            GridBlock(BlockType.Wall, 1, 1, 2, 1, 90),
+            GridBlock(BlockType.Hazard, 4, 1, 1, 1),
+        )
+
+        val result = original.pasteBlocks(clipboard, deltaCol = 2, deltaRow = 3)
+
+        assertNull(result.error)
+        assertEquals(GridBlock(BlockType.Wall, 3, 4, 2, 1, 90), result.draft.blocks[0])
+        assertEquals(GridBlock(BlockType.Hazard, 6, 4, 1, 1), result.draft.blocks[1])
+    }
+
+    @Test
+    fun pasteBlocksRejectsOutOfBoundsWithoutChangingDraft() {
+        val original = draft()
+        val clipboard = listOf(GridBlock(BlockType.Wall, 8, 8, 2, 1))
+
+        val result = original.pasteBlocks(clipboard, deltaCol = 1, deltaRow = 1)
+
+        assertNotNull(result.error)
+        assertEquals(original.blocks, result.draft.blocks)
+    }
