@@ -12,9 +12,9 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - `PopulationRunner` chama observação, decisão neural e passo físico para cada membro ativo, sem um caminho de execução separado por geração.
 - A cobertura anterior confirmava nascimento da geração 1, mas não verificava ação neural nem deslocamento dos descendentes.
 - Instrumentação aditiva no quadro ao vivo expõe norma da observação, saída neural bruta, ação física selecionada, magnitude, deslocamento e contador de imobilidade por indivíduo. Foi acrescentada regressão que percorre as gerações 1, 2 e 3 após concluir a geração 0.
-- **Causa concreta encontrada:** `_configure_mini_grid_movement()` dividia `max_speed` por 10. Com fator padrão 1 e `fixed_delta_seconds=1/60`, o deslocamento era 0,001667 unidade por tick, embora uma mini-célula corresponda a 0,1 unidade. A conversão agora usa `1 / (MINI_GRID_SUBDIVISIONS * fixed_delta_seconds)` como velocidade-base, aplicada ao fator configurado, tanto para movimento direcional quanto diferencial.
+- **Causa concreta encontrada:** `_configure_mini_grid_movement()` dividia `max_speed` por 10. Com fator padrão 1 e `fixed_delta_seconds=1/60`, o deslocamento era 0,001667 unidade por tick, 60 vezes menor que a mini-célula de 0,1 unidade. Esse defeito pode explicar a aparência de imobilidade, mas ainda não foi confirmado como causa única do sintoma específico das gerações posteriores. A conversão agora usa `1 / (MINI_GRID_SUBDIVISIONS * fixed_delta_seconds)` como velocidade-base, aplicada ao fator configurado, tanto para movimento direcional quanto diferencial.
 - **Correção escrita:** deslocamento nominal de uma mini-célula por tick na configuração padrão, independente do intervalo temporal. A telemetria de observação, saída neural, ação e deslocamento permanece disponível para inspecionar descendentes.
-- **Status:** correção implementada e regressões escritas, mas NÃO executadas. Não afirmar validação empírica das gerações 1+ até a execução final da suíte e uma simulação controlada.
+- **Status:** correção implementada e regressões escritas, mas NÃO executadas. A causa única do sintoma geracional ainda não está empiricamente confirmada. Não afirmar validação das gerações 1+ até a execução final da suíte e uma simulação controlada.
 
 ---
 
