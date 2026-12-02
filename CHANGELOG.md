@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Protocolo de benchmark Android (CP-077)
+- Documentado protocolo de medições repetíveis para MLP, sensores/raios, física/colisões, geração completa, execução em segundo plano e recuperação.
+- Definidas três classes de aparelhos, aquecimento, quantidade mínima de execuções, métricas P50/P95, throughput, PSS/RSS, bateria e estado térmico.
+- Nenhum benchmark físico executado; seleção de hotspots e portabilidade Kotlin continuam bloqueadas até existirem medições reais.
+
+
+## [Unreleased] - 2026-12-02
 ### Perfis adaptativos de recursos móveis (CP-076)
 - Adicionados os perfis Econômico, Equilibrado e Desempenho à criação de experimentos, com limites máximos de população 8/16/32.
 - Cada preset é convertido para `ExecutionBudget` com limite de população, passos, tempo por geração, memória residente e um worker serial.
