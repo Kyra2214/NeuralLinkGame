@@ -10,9 +10,7 @@ from neural_link_game.cooperation.team import SharedObjectiveBoard, TeamCommunic
 from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.evolution.topology import EvolvableTopologyMutator, TopologyMutationConfig
 from neural_link_game.memory.collective_memory import CollectiveMemory
-from neural_link_game.memory.decision import (
-    EpisodicReplayPolicy, MemoryReplayPolicy, MemoryRetentionPolicy,
-)
+from neural_link_game.memory.decision import EpisodicReplayPolicy, MemoryRetentionPolicy
 from neural_link_game.evolution.breeding import PopulationBreeder
 from neural_link_game.evolution.evaluation import (
     PopulationEvaluation,
@@ -119,11 +117,9 @@ class EvolutionCoordinator:
             raise TypeError("memory_replay_enabled deve ser booleano.")
         self.memory_replay_enabled = memory_replay_enabled
         self.memory_replay_maximum_state_distance = memory_replay_maximum_state_distance
-        self.memory_decision_policy = (
-            MemoryReplayPolicy(memory_replay_maximum_state_distance)
-            if memory_replay_enabled
-            else None
-        )
+        # A memória coletiva fornece fatos e evidências, nunca ações para reproduzir.
+        # memory_replay_enabled continua controlando somente o replay episódico privado.
+        self.memory_decision_policy = None
         self.memory_context_resolver = memory_context_resolver
         if memory_retention_policy is not None and not isinstance(
             memory_retention_policy, MemoryRetentionPolicy
@@ -372,9 +368,7 @@ class EvolutionCoordinator:
             if self.collective_memory is not None:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
                 member.episode.collective_memory = self.collective_memory
-            member.episode.memory_decision_policy = (
-                self.memory_decision_policy if self.collective_memory is not None else None
-            )
+            member.episode.memory_decision_policy = None
             member.episode.memory_context_resolver = self.memory_context_resolver
             member.episode.memory_retention_policy = self.memory_retention_policy
             if self.episode_memory is not None:
@@ -673,11 +667,9 @@ class EvolutionCoordinator:
                 self.breeder.topology_mutator = EvolvableTopologyMutator(
                     self.topology_mutation_config
                 )
-        self.memory_decision_policy = (
-            MemoryReplayPolicy(self.memory_replay_maximum_state_distance)
-            if self.memory_replay_enabled
-            else None
-        )
+        # A memória coletiva fornece fatos e evidências, nunca ações para reproduzir.
+        # memory_replay_enabled continua controlando somente o replay episódico privado.
+        self.memory_decision_policy = None
         genealogy_data = document.get("genealogy")
         if genealogy_data is not None:
             self.genealogy = GenealogyGraph.from_dict(genealogy_data)
