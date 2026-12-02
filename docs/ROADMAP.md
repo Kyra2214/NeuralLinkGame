@@ -731,8 +731,8 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Preparar medição de desempenho em dispositivos reais: protocolo reprodutível definido em `docs/ANDROID_BENCHMARK_PROTOCOL.md`; executar MLP, raios, física e geração completa em três classes de aparelho e registrar hotspots ainda pendente (CP-077).
 - [ ] Portar para Kotlin, de forma autoral, somente os hotspots comprovados, mantendo a implementação Python como referência.
 - [ ] Criar testes de paridade numérica e determinismo por seed entre Python e Kotlin.
-- [ ] Gerar APK/AAB assinado por ABI e estender SBOM e inventário nativo para ABIs Android.
-- [ ] Verificar licenças de Kotlin, Jetpack/AndroidX, Chaquopy (ou alternativa) e demais componentes.
+- [~] Preparar APK/AAB assinado por ABI e estender SBOM/inventário nativo: CP-078 adicionou splits, assinatura por variáveis de ambiente e opção `--android-gradle`; keystore, build, assinatura, inventário de cada ABI e artefatos finais ainda pendentes.
+- [~] Verificar licenças de Kotlin, Jetpack/AndroidX, Chaquopy (ou alternativa) e demais componentes: licenças diretas documentadas em `docs/DEPENDENCIES.md`; transitivas e componentes realmente empacotados pendentes do grafo Gradle/SBOM final.
 - [ ] Validar em aparelho físico (com autorização), incluindo rotação, tamanhos de tela, acessibilidade e consumo de energia.
 
 **Estado:** foram escritos o projeto Gradle (sem build), a decisão, o guia, o reconhecimento de plataforma, a verificação de fronteira sem exceções e a fachada de serviço v1 com experimentos, fases e bundles (sem execução). O restante depende de ambiente Android, medições reais e validação final.
