@@ -114,6 +114,15 @@ def _blocks_overlap(first: GridBlock, second: GridBlock) -> bool:
     )
     half_a = (first.width / 2.0, first.height / 2.0)
     half_b = (second.width / 2.0, second.height / 2.0)
+    extent_ax = half_a[0] * abs(cos(angle_a)) + half_a[1] * abs(sin(angle_a))
+    extent_ay = half_a[0] * abs(sin(angle_a)) + half_a[1] * abs(cos(angle_a))
+    extent_bx = half_b[0] * abs(cos(angle_b)) + half_b[1] * abs(sin(angle_b))
+    extent_by = half_b[0] * abs(sin(angle_b)) + half_b[1] * abs(cos(angle_b))
+    if (
+        abs(center_b[0] - center_a[0]) >= extent_ax + extent_bx - 1e-9
+        or abs(center_b[1] - center_a[1]) >= extent_ay + extent_by - 1e-9
+    ):
+        return False
     for axis in axes:
         distance = abs(
             (center_b[0] - center_a[0]) * axis[0]
