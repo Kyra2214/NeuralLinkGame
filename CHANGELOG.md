@@ -1,6 +1,14 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Armazenamento Android e NLGBundle (CP-074)
+- Adicionada aba Dados com exportação para destino escolhido no Storage Access Framework e importação a partir de arquivo selecionado.
+- A importação verifica o pacote antes de adicioná-lo e não sobrescreve dados existentes; a cópia temporária em `inbox/` é removida ao final.
+- A exportação gera o bundle em `exports/` no diretório privado e copia os bytes para o URI escolhido; caminhos são confinados ao projeto.
+- Integração escrita diretamente no GitHub; build/testes e validação em dispositivo continuam pendentes.
+
+
+## [Unreleased] - 2026-12-02
 ### Reparo de estabilidade e contratos do CI (#202/#203)
 - Corrigida a escala mini-grid para respeitar o fator de velocidade da fase e manter uma mini-célula por tick em diferentes intervalos temporais; o experimento A-B agora usa fator explícito 1.0.
 - Alertas de repetição são compartilhados por identificador opaco derivado do mapa/célula, sem coordenadas brutas no chat coletivo.
