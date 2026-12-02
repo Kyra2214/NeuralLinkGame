@@ -629,8 +629,8 @@ private fun GridCanvas(
         draft.blocks.forEachIndexed { index, block ->
             if (!draft.isVisible(block)) return@forEachIndexed
             val center = Offset(
-                offset.x + (block.col + block.footprintWidth / 2f) * scale,
-                offset.y + (block.row + block.footprintHeight / 2f) * scale,
+                offset.x + (block.col + block.footprintWidth / 2f + block.offsetX.toFloat()) * scale,
+                offset.y + (block.row + block.footprintHeight / 2f + block.offsetY.toFloat()) * scale,
             )
             val blockSize = Size(block.w * scale, block.h * scale)
             val topLeft = center - Offset(blockSize.width / 2f, blockSize.height / 2f)
