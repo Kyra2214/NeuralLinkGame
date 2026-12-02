@@ -296,9 +296,7 @@ data class EditorDraft(
         if (selected.any { !insideGrid(it) }) {
             return EditResult(this, "O grupo não pode sair dos limites da grade.")
         }
-        if (selected.any { block ->
-                (start != null && block.covers(start)) || (goal != null && block.covers(goal))
-            }) {
+        if (selected.any { blocksMarker(it) }) {
             return EditResult(this, "O grupo não pode cobrir A ou B.")
         }
         val stationary = moved.filterIndexed { index, _ -> index !in indices }
