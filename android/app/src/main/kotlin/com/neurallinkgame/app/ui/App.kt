@@ -72,6 +72,7 @@ fun NlgApp(viewModel: NlgViewModel) {
                         state.draft != null -> PhaseEditorScreen(
                             draft = state.draft!!, canUndo = state.draftHistory.canUndo,
                             canRedo = state.draftHistory.canRedo, saving = state.savingDraft,
+                            catalog = state.elementCatalog, catalogLoading = state.elementCatalogLoading,
                             onEdit = viewModel::editDraft, onNotify = viewModel::notify,
                             onUndo = viewModel::undoDraft, onRedo = viewModel::redoDraft,
                             onSave = viewModel::saveDraft, onExit = viewModel::discardDraft,
