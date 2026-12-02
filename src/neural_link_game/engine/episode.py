@@ -195,6 +195,8 @@ class EpisodeRunner:
         self._stationary_steps = 0
         self._stationary_penalty_applied = False
         # Última ação física e deslocamento: diagnóstico leve do ciclo decisão→movimento.
+        self.last_observation_norm: float | None = None
+        self.last_neural_action: tuple[float, ...] | None = None
         self.last_action: tuple[float, ...] | None = None
         self.last_displacement: tuple[float, float] | None = None
         self.shared_episodic_memory = False
@@ -976,6 +978,8 @@ class EpisodeRunner:
                 self._declare_plan(decode_plan_mode(neural_outputs[extra]), neural_action)
         else:
             neural_action = tuple(neural_outputs)
+        self.last_observation_norm = sum(float(value) ** 2 for value in observation) ** 0.5
+        self.last_neural_action = tuple(float(value) for value in neural_action)
         self.last_memory_decision = None
         self._last_decision_context_id = None
         # A comunicação compartilha evidências, nunca substitui a decisão
