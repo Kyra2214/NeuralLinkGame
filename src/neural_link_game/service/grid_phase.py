@@ -491,7 +491,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                         "w": block.width, "h": block.height,
                         "rotation_degrees": block.rotation_degrees, "layer_id": block.layer_id,
                         "offset_x": block.offset_x, "offset_y": block.offset_y,
-                        "properties": dict(block.properties),
+                        **({"properties": dict(block.properties)} if block.properties else {}),
                     }
                     for block in blocks
                 ],

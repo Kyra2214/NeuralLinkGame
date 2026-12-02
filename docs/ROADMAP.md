@@ -20,7 +20,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 - O editor Android permite informar um ID de par em cada teletransportador; IDs são persistidos no rascunho reeditável.
 - O núcleo exige que todos os teletransportadores usem IDs quando o recurso é ativado e que cada ID identifique exatamente dois elementos; destinos são recíprocos e independentes da ordem de criação.
-- Compatibilidade: rascunhos antigos sem IDs mantêm o pareamento sequencial anterior.
+- Compatibilidade: rascunhos antigos sem IDs mantêm o pareamento sequencial anterior; propriedades vazias continuam omitidas na serialização.
 - Regressões Python e Kotlin escritas, NÃO executadas. Sem testes, build, benchmark ou simulação executados intencionalmente.
 
 ## CP-071: elementos interativos no editor por grade

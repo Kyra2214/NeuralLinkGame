@@ -9,7 +9,7 @@
 ## [Unreleased] - 2026-12-02
 ### Pareamento explícito de teletransportadores (CP-072)
 - Editor com ID de par; validação exige exatamente dois elementos por ID e cria destinos recíprocos independentes da ordem de criação.
-- Compatibilidade com rascunhos antigos sem IDs preservada.
+- Compatibilidade com rascunhos antigos sem IDs preservada; propriedades vazias continuam omitidas na serialização do rascunho para preservar o contrato anterior.
 - Regressões Python/Kotlin escritas, NÃO executadas.
 
 ## [Unreleased] - 2026-12-02

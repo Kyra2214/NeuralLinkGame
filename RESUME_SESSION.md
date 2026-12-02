@@ -31,6 +31,7 @@ Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/A
 - Campo Android `pair_id` persistido/restaurado em `metadata.grid_editor`.
 - IDs explícitos: todos os teletransportadores precisam de ID e cada ID ocorre exatamente duas vezes; destinos recíprocos.
 - Sem IDs: compatibilidade com pareamento sequencial anterior.
+- A serialização omite o campo `properties` quando vazio, preservando o contrato dos rascunhos anteriores.
 - Regressões Python/Kotlin escritas, NÃO executadas.
 
 ## CP-071: elementos interativos na grade
