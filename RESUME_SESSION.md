@@ -4,7 +4,7 @@
 
 **Atualizado em:** 2026-12-02 (CP-061)
 **Branch autorizada:** main  
-**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 permanece em progresso no editor Android. CP-061 auditou o comportamento das gerações descendentes; commits: `97460e5`, `7026db9`, `da6d23d`, `3829d49` (telemetria), `94ee062` (correção da velocidade mini-grid), `4c6e3f8`, `d965e7e`, `ffe19e2` (regressão geração 0→1) e `b47b350` (passo temporal variável). A causa da lentidão extrema foi encontrada e corrigida no código; testes NÃO executados.
+**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 permanece em progresso no editor Android. CP-061 auditou o comportamento das gerações descendentes; commits: `97460e5`, `7026db9`, `da6d23d`, `3829d49` (telemetria), `94ee062` (correção da velocidade mini-grid), `4c6e3f8`, `d965e7e`, `ffe19e2`, `b81177e` (regressão das gerações 1→3) e `b47b350` (passo temporal variável). A causa da lentidão extrema foi encontrada e corrigida no código; testes NÃO executados.
 
 ## Auditoria prioritária: descendentes imóveis (CP-061)
 
@@ -12,7 +12,7 @@
 - Auditoria estática: `PopulationBreeder.breed()` cria nova população, clona cérebros de elites e muta os demais; chama `child_member.episode.attach_brain(...)` para cada filho. `PopulationRunner` executa `observe()` → `decide()` → `step()` em cada membro ativo. `LiveRun` usa o mesmo runner após iniciar cada geração.
 - **Causa concreta encontrada e corrigida:** `_configure_mini_grid_movement()` dividia `max_speed` por 10. Com fator padrão 1 e `fixed_delta_seconds=1/60`, isso deslocava só 0,001667 unidade por tick, embora uma mini-célula corresponda a 0,1 unidade. Agora a velocidade-base é `1 / (MINI_GRID_SUBDIVISIONS * fixed_delta_seconds)`, multiplicada pelo fator configurado, para movimento direcional e diferencial.
 - CP-061 adicionou `EpisodeRunner.last_action`/`last_displacement` e expõe ação, magnitude, deslocamento e `stationary_steps` no quadro ao vivo. Teste de regressão conclui a geração 0 e acompanha as gerações 1, 2 e 3, exigindo observações, saídas finitas e deslocamento físico. NÃO executado.
-- Teste existente `test_episode_moves_one_mini_cell_per_tick` e novo teste com `fixed_delta_seconds` 1/30, 1/60 e 1/120 estão escritos, NÃO executados. A regressão de geração 0→1 também NÃO foi executada.
+- Teste existente `test_episode_moves_one_mini_cell_per_tick` e novo teste com `fixed_delta_seconds` 1/30, 1/60 e 1/120 estão escritos, NÃO executados. A regressão que percorre as gerações 1→3 também NÃO foi executada.
 - Próximo passo: auditar se alguma outra camada (colisão, vida/pontuação, reset ou observação) interrompe o movimento nas gerações 2 e 3; não introduzir movimento forçado ou direção fixa.
 
 ## Estado real do roadmap
