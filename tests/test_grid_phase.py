@@ -138,3 +138,55 @@ def test_grid_editor_rejects_unsupported_rotation_angles(tmp_path):
 
     assert response["ok"] is False
     assert "0, 90, 180 ou 270" in response["error"]["message"]
+
+
+def test_grid_editor_persists_layer_order_visibility_lock_and_entity_assignment(tmp_path):
+    layers = [
+        {"layer_id": "default", "name": "Principal", "order": 0, "visible": True, "locked": False},
+        {"layer_id": "details", "name": "Detalhes", "order": 1, "visible": False, "locked": True},
+    ]
+    response = _create(
+        tmp_path,
+        layers=layers,
+        blocks=[{
+            "type": "wall", "col": 2, "row": 2, "w": 1, "h": 1,
+            "layer_id": "details",
+        }],
+    )
+
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )["payload"]
+    assert payload["layers"] == layers
+    wall = next(item for item in payload["entities"] if item["entity_type"] == "wall")
+    assert wall["layer_id"] == "details"
+
+
+def test_grid_editor_rejects_blocks_referencing_unknown_layers(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{
+            "type": "wall", "col": 2, "row": 2, "w": 1, "h": 1,
+            "layer_id": "missing",
+        }],
+    )
+
+    assert response["ok"] is False
+    assert "camada inexistente" in response["error"]["message"]
+
+
+@pytest.mark.parametrize("layers", [
+    [],
+    [
+        {"layer_id": "default", "name": "A"},
+        {"layer_id": "default", "name": "B"},
+    ],
+    [{"layer_id": "default", "name": "Principal", "visible": "yes"}],
+])
+def test_grid_editor_rejects_invalid_layer_definitions(tmp_path, layers):
+    response = _create(tmp_path, layers=layers)
+
+    assert response["ok"] is False
+    assert "Camada" in response["error"]["message"] or "camadas" in response["error"]["message"]
