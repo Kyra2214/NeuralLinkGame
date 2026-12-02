@@ -14,7 +14,7 @@
 - O editor expõe os dois deslocamentos nas propriedades do bloco, aplica validação finita/intervalar e desenha o centro com os offsets.
 - O payload JSON envia `offset_x`/`offset_y`; o núcleo Python valida os valores, usa o centro deslocado na entidade física, aplica limites geométricos e amplia a rasterização de pathfinding para capturar células vizinhas.
 - Clipboard e operações por cópia preservam os campos porque clonam o `GridBlock`; a edição livre ainda é por propriedades numéricas, não por arraste subcelular.
-- CP-060 avançou: `moveBlock`/`moveBlocks` agora verificam limites geométricos reais e colisões por células cobertas, incluindo células vizinhas alcançadas por offsets; criação de blocos, duplicação individual, rotação e edição de propriedades usam as mesmas regras geométricas. Regressões JUnit para colisão subcelular e limite de mundo adicionadas, NÃO executadas.
+- CP-060 avançou: `moveBlock`/`moveBlocks` agora verificam limites geométricos reais e colisões por células cobertas, incluindo células vizinhas alcançadas por offsets; criação de blocos, duplicação individual, rotação, edição de propriedades, clipboard e duplicação em grupo usam a mesma colisão geométrica. O canvas Android agora converte o arraste em delta fracionário de célula e move blocos/grupos sem encaixe forçado, normalizando a parte inteira no par `col`/`row` e a fração em `offset_x`/`offset_y`. Regressões JUnit para colisão subcelular, limites, deslocamento fracionário, normalização e grupo adicionadas, NÃO executadas.
 - Testes Kotlin/Python adicionados, NÃO executados. Nenhum build ou benchmark executado.
 
 
