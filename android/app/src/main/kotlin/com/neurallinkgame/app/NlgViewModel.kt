@@ -128,7 +128,15 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
             .onSuccess { saved ->
                 val warning = if (saved.reachable) "" else " Atenção: não há caminho livre entre A e B."
                 _state.update {
-                    it.copy(draft = null, draftHistory = DraftHistory(), message = "Fase “${draft.name}” salva (${saved.phaseId}).$warning")
+                    it.copy(
+                        draft = null,
+                        draftHistory = DraftHistory(),
+                        message = if (draft.phaseId != null) {
+                            "Fase “${draft.name}” atualizada (${saved.phaseId}).$warning"
+                        } else {
+                            "Fase “${draft.name}” salva (${saved.phaseId}).$warning"
+                        },
+                    )
                 }
                 refreshPhases()
             }
