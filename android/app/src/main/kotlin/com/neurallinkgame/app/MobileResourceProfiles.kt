@@ -33,7 +33,7 @@ object MobileResourceProfiles {
     private const val MIB = 1024L * 1024L
 
     /**
-     * Converte o preset para ExecutionBudget. PSS/heap fornecem uma linha de base;
+     * Converte o preset para ExecutionBudget. PSS atual do processo fornece a linha de base;
      * a folga varia por perfil e é limitada pela memória disponível/física.
      *
      * Battery Saver ou temperatura moderada reduzem um nível; temperatura severa
