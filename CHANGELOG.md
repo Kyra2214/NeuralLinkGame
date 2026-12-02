@@ -1,6 +1,16 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Release multi-ABI, assinatura e SBOM Android (CP-078)
+- Configurado split de APK por ABI e assinatura release opcional via NLG_RELEASE_*; nenhum segredo/keystore é armazenado no repositório.
+- Criado procedimento de release em docs/ANDROID_RELEASE.md.
+- SBOM SPDX agora pode incluir plugins/bibliotecas diretos do version catalog Android, Kotlin stdlib, Chaquopy runtime e Gradle Wrapper via --android-gradle.
+- Compose BOM-managed e dependências transitivas ficam explicitamente não resolvidas até o grafo Gradle real; inventário nativo permanece por ABI e com licenças NOASSERTION até confirmação.
+- Licenças diretas documentadas: AndroidX/Kotlin/Gradle/AGP Apache-2.0, Chaquopy MIT, JUnit EPL-1.0.
+- Sem build, assinatura, inventário de APK/AAB ou geração de SBOM executados.
+
+
+## [Unreleased] - 2026-12-02
 ### Protocolo de benchmark Android (CP-077)
 - Documentado protocolo de medições repetíveis para MLP, sensores/raios, física/colisões, geração completa, execução em segundo plano e recuperação.
 - Definidas três classes de aparelhos, aquecimento, quantidade mínima de execuções, métricas P50/P95, throughput, PSS/RSS, bateria e estado térmico.
