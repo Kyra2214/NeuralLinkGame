@@ -442,3 +442,56 @@ class ContinuousGeometryMovementRegressionTest {
         org.junit.Assert.assertEquals(1, result.draft.blocks.size)
     }
 }
+
+
+class ContinuousCanvasMovementTest {
+    private fun draft() = EditorDraft(
+        name = "Arraste livre", cols = 12, rows = 12,
+        start = Cell(0, 0), goal = Cell(11, 11),
+        blocks = listOf(
+            GridBlock(BlockType.Wall, 3, 3, 1, 1),
+            GridBlock(BlockType.Obstacle, 6, 3, 1, 1),
+        ),
+    )
+
+    @org.junit.Test fun dragMovesSelectedBlockByFractionalCellWithoutGridSnap() {
+        val result = draft().moveBlocksByOffset(setOf(0), 0.23, -0.17)
+        org.junit.Assert.assertNull(result.error)
+        val moved = result.draft.blocks[0]
+        org.junit.Assert.assertEquals(0.23, moved.offsetX, 0.000001)
+        org.junit.Assert.assertEquals(-0.17, moved.offsetY, 0.000001)
+        org.junit.Assert.assertEquals(3, moved.col)
+        org.junit.Assert.assertEquals(3, moved.row)
+    }
+
+    @org.junit.Test fun continuousDragNormalizesOffsetsAcrossCellBoundaries() {
+        val result = draft().moveBlocksByOffset(setOf(0), 1.2, -0.8)
+        org.junit.Assert.assertNull(result.error)
+        val moved = result.draft.blocks[0]
+        org.junit.Assert.assertEquals(4, moved.col)
+        org.junit.Assert.assertEquals(2, moved.row)
+        org.junit.Assert.assertEquals(0.2, moved.offsetX, 0.000001)
+        org.junit.Assert.assertEquals(0.2, moved.offsetY, 0.000001)
+    }
+
+    @org.junit.Test fun continuousGroupDragPreservesRelativeOffsets() {
+        val result = draft().moveBlocksByOffset(setOf(0, 1), -0.31, 0.42)
+        org.junit.Assert.assertNull(result.error)
+        result.draft.blocks.forEach {
+            org.junit.Assert.assertEquals(-0.31, it.offsetX, 0.000001)
+            org.junit.Assert.assertEquals(0.42, it.offsetY, 0.000001)
+        }
+    }
+
+    @org.junit.Test fun continuousDragRejectsCollisionAndLeavesDraftUntouched() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 3, 3, 1, 1),
+                GridBlock(BlockType.Obstacle, 4, 3, 1, 1),
+            ),
+        )
+        val result = original.moveBlocksByOffset(setOf(0), 0.49, 0.0)
+        org.junit.Assert.assertNotNull(result.error)
+        org.junit.Assert.assertEquals(original.blocks, result.draft.blocks)
+    }
+}
