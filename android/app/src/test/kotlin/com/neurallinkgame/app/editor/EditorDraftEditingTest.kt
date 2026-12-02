@@ -739,3 +739,15 @@ class NonBlockingInteractionPlacementTest {
         org.junit.Assert.assertNull(goal.error)
     }
 }
+
+
+class EditorDraftTeleporterPairTest {
+    @Test
+    fun teleporterPairIdSurvivesDraftSerialization() {
+        val original = EditorDraft(name = "Portais", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            blocks = listOf(GridBlock(BlockType.Teleporter, 2, 2, 1, 1, teleporterPairId = "portal-a")))
+        val restored = EditorDraft.fromParams(original.toParams())
+        assertEquals("portal-a", restored.blocks.single().teleporterPairId)
+    }
+}

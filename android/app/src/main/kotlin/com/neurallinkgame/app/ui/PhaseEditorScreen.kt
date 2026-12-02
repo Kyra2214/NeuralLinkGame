@@ -116,6 +116,7 @@ fun PhaseEditorScreen(
     var keyIdText by rememberSaveable { mutableStateOf("main-key") }
     var cooldownText by rememberSaveable { mutableStateOf("1") }
     var impulseText by rememberSaveable { mutableStateOf("5") }
+    var teleporterPairIdText by rememberSaveable { mutableStateOf("") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
@@ -166,6 +167,7 @@ fun PhaseEditorScreen(
                         keyIdText = selected.keyId
                         cooldownText = selected.cooldownSteps.toString()
                         impulseText = selected.maximumImpulse.toString()
+                        teleporterPairIdText = selected.teleporterPairId
                     }
                 } else {
                     selectedBlockIndices = emptyList()
@@ -443,6 +445,7 @@ fun PhaseEditorScreen(
                                 cooldownSteps = if (selectedBlockType == BlockType.Teleporter) cooldown else null,
                                 autoPickup = if (selectedBlockType == BlockType.Crate) selected.autoPickup else null,
                                 maximumImpulse = if (selectedBlockType == BlockType.Crate) impulse else null,
+                                teleporterPairId = if (selectedBlockType == BlockType.Teleporter) teleporterPairIdText else null,
                             )
                         }
                         report(error)
@@ -511,7 +514,12 @@ fun PhaseEditorScreen(
                                 label = { Text(if (selected.dangerous) "Destino perigoso" else "Destino seguro") },
                             )
                         }
-                        Text("Os teletransportadores são ligados em pares pela ordem de criação.", style = MaterialTheme.typography.labelSmall)
+                        OutlinedTextField(
+                            teleporterPairIdText, { teleporterPairIdText = it.take(64) },
+                            label = { Text("ID do par (ex.: portal-a)") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text("Use o mesmo ID em exatamente dois teletransportadores. Se todos ficarem vazios, mantém-se o pareamento antigo por ordem.", style = MaterialTheme.typography.labelSmall)
                     }
                     BlockType.Crate -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -9,6 +9,13 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
+## CP-072: pareamento explícito de teletransportadores
+
+- O editor Android permite informar um ID de par em cada teletransportador; IDs são persistidos no rascunho reeditável.
+- O núcleo exige que todos os teletransportadores usem IDs quando o recurso é ativado e que cada ID identifique exatamente dois elementos; destinos são recíprocos e independentes da ordem de criação.
+- Compatibilidade: rascunhos antigos sem IDs mantêm o pareamento sequencial anterior.
+- Regressões Python e Kotlin escritas, NÃO executadas. Sem testes, build, benchmark ou simulação executados intencionalmente.
+
 ## CP-071: elementos interativos no editor por grade
 
 - Android expõe ferramentas de chave, porta, teletransportador e caixa na paleta e persiste suas propriedades específicas em metadata.grid_editor.

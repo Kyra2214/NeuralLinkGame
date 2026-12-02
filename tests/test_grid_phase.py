@@ -502,3 +502,28 @@ def test_key_and_teleporter_use_catalog_circle_radii_and_do_not_block_path():
     assert not key.covers(GridCell(5, 4))
     assert not teleporter.covers(GridCell(7, 4))
     assert path_exists(10, 10, GridCell(0, 0), GridCell(9, 9), [key, teleporter])
+
+
+def test_teleporter_pair_ids_link_explicit_reciprocal_destinations(tmp_path):
+    response = _create(tmp_path, blocks=[
+        {"type": "teleporter", "col": 1, "row": 1, "w": 1, "h": 1, "properties": {"pair_id": "alpha"}},
+        {"type": "teleporter", "col": 7, "row": 7, "w": 1, "h": 1, "properties": {"pair_id": "beta"}},
+        {"type": "teleporter", "col": 1, "row": 7, "w": 1, "h": 1, "properties": {"pair_id": "alpha"}},
+        {"type": "teleporter", "col": 7, "row": 1, "w": 1, "h": 1, "properties": {"pair_id": "beta"}},
+    ])
+    assert response["ok"], response
+    payload = json.loads(CoreService(tmp_path / "project").handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"])["payload"]
+    portals = {item["entity_id"]: item for item in payload["entities"] if item["entity_type"] == "teleporter"}
+    assert portals["block-0001"]["properties"]["target_entity_id"] == "block-0003"
+    assert portals["block-0003"]["properties"]["target_entity_id"] == "block-0001"
+    assert portals["block-0002"]["properties"]["target_entity_id"] == "block-0004"
+    assert portals["block-0004"]["properties"]["target_entity_id"] == "block-0002"
+
+
+@pytest.mark.parametrize("pair_ids, message", [(["alpha", "beta"], "exatamente dois"), (["alpha", ""], "todos os teletransportadores")])
+def test_teleporter_pair_ids_reject_incomplete_or_mixed_groups(tmp_path, pair_ids, message):
+    blocks = [{"type": "teleporter", "col": 1, "row": 1, "w": 1, "h": 1,
+               "properties": ({"pair_id": pair_id} if pair_id else {})} for pair_id in pair_ids]
+    response = _create(tmp_path, blocks=blocks)
+    assert response["ok"] is False
+    assert message in response["error"]["message"]

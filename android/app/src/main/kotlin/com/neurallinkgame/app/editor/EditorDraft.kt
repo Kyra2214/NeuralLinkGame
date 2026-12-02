@@ -42,6 +42,7 @@ data class GridBlock(
     val cooldownSteps: Int = 1,
     val autoPickup: Boolean = false,
     val maximumImpulse: Double = 5.0,
+    val teleporterPairId: String = "",
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -428,6 +429,7 @@ data class EditorDraft(
         cooldownSteps: Int? = null,
         autoPickup: Boolean? = null,
         maximumImpulse: Double? = null,
+        teleporterPairId: String? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -456,6 +458,7 @@ data class EditorDraft(
             cooldownSteps = cooldownSteps ?: block.cooldownSteps,
             autoPickup = autoPickup ?: block.autoPickup,
             maximumImpulse = maximumImpulse ?: block.maximumImpulse,
+            teleporterPairId = (teleporterPairId ?: block.teleporterPairId).trim(),
         )
         val radians = Math.toRadians(angle)
         val halfX = if (updated.type.circular) updated.radius else
@@ -527,7 +530,10 @@ data class EditorDraft(
                     when (it.type) {
                         BlockType.Key -> properties.put("key_id", it.keyId)
                         BlockType.Door -> properties.put("key_id", it.keyId).put("is_open", it.doorOpen)
-                        BlockType.Teleporter -> properties.put("dangerous", it.dangerous).put("cooldown_steps", it.cooldownSteps)
+                        BlockType.Teleporter -> {
+                            properties.put("dangerous", it.dangerous).put("cooldown_steps", it.cooldownSteps)
+                            if (it.teleporterPairId.isNotBlank()) properties.put("pair_id", it.teleporterPairId)
+                        }
                         BlockType.Crate -> properties.put("auto_pickup", it.autoPickup).put("maximum_impulse", it.maximumImpulse)
                         else -> Unit
                     }
@@ -581,6 +587,7 @@ data class EditorDraft(
                     cooldownSteps = item.optJSONObject("properties")?.optInt("cooldown_steps", 1) ?: 1,
                     autoPickup = item.optJSONObject("properties")?.optBoolean("auto_pickup", false) ?: false,
                     maximumImpulse = item.optJSONObject("properties")?.optDouble("maximum_impulse", 5.0) ?: 5.0,
+                    teleporterPairId = item.optJSONObject("properties")?.optString("pair_id", "") ?: "",
                 )
             }
             val activeLayer = params.optString("active_layer_id", "default")
