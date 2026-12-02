@@ -39,7 +39,7 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ExperimentForegroundService.kt`: serviço, loop de execução, notificação, parada e recuperação.
 - `android/app/src/main/AndroidManifest.xml`: declaração do serviço e permissões.
-- `android/app/src/main/kotlin/com/neurallinkgame/app/MainActivity.kt`: início do serviço pela Activity.
+- `android/app/src/main/kotlin/com/neurallinkgame/app/MainActivity.kt`: solicita `POST_NOTIFICATIONS` antes de iniciar e encaminha o início do serviço pela Activity.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/App.kt`: passagem da ação para a tela.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/ExperimentsScreen.kt`: ação **Segundo plano** nos cartões de experimento.
 - `docs/ROADMAP.md`, `docs/ANDROID.md`, `CHANGELOG.md`, `RESUME_SESSION.md`: documentação da etapa.
@@ -55,6 +55,7 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 - `0d9eb897` preserva a recuperação sticky e a geração restaurada.
 - `788df841` persiste a solicitação de parada através da recriação do processo.
 - `cb1301fa` impede substituir uma sessão ativa por outro ID.
+- `2ec72c3a` solicita a permissão de notificação antes de iniciar a execução.
 - Documentação CP-075: `619762fc`, `ef6adb20`, `04eca280`, `7d388885`.
 
 ## Limites e riscos ainda abertos
@@ -63,7 +64,7 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 - A execução de uma geração é uma unidade indivisível para a ação de parada; a interface não interrompe uma geração no meio.
 - O Android pode encerrar o processo em condições extremas; o contrato de recuperação é recomeçar da última fronteira íntegra, não preservar trabalho parcial em memória.
 - O subtipo `specialUse` exige avaliação da elegibilidade e das políticas da loja/distribuição. A descrição do caso de uso no manifesto não equivale a aprovação da plataforma.
-- `POST_NOTIFICATIONS` foi declarado, mas o fluxo de solicitação/negação da permissão ainda precisa ser verificado em aparelho. A disponibilidade da notificação depende das configurações do usuário.
+- O app solicita `POST_NOTIFICATIONS` antes de iniciar; se o usuário negar, o serviço ainda pode executar, mas a notificação pode ficar restrita ao Gerenciador de tarefas. O fluxo de concessão/negação ainda precisa ser verificado em aparelho.
 - Ainda falta verificar comportamento sob Doze, economia de bateria, restrições do fabricante, reinicialização do dispositivo e encerramento forçado pelo usuário.
 - O serviço foi projetado para uma execução ativa por vez. A interface ainda precisa de uma representação explícita e sincronizada do estado "em segundo plano" quando reaberta.
 
