@@ -206,7 +206,7 @@ data class EditorDraft(
         if (!contains(cell)) return EditResult(this, "Fora da grade.")
         val other = if (isStart) goal else start
         if (cell == other) return EditResult(this, "A e B não podem ocupar o mesmo quadrado.")
-        if (blocks.any { it.covers(cell) }) return EditResult(this, "Há um bloco neste quadrado; apague-o antes.")
+        if (blocks.any { it.type.blocksPath && it.covers(cell) }) return EditResult(this, "Há um bloqueador neste quadrado; apague-o antes.")
         return EditResult(if (isStart) copy(start = cell) else copy(goal = cell))
     }
 
