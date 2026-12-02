@@ -2,6 +2,13 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: copiar e colar conjuntos de blocos (CP-052, parcial)
+- Adicionada área de transferência local ao editor. “Copiar” captura todos os blocos selecionados; “Colar” recria o conjunto preservando tipo, dimensões, rotação e posições relativas, com deslocamento incremental para permitir colagens sucessivas.
+- `EditorDraft.pasteBlocks()` recusa cópias fora da grade, sobre A/B, sobre blocos existentes ou acima do limite máximo, sem alterar o rascunho em caso de erro.
+- Testes JUnit adicionados para preservação de arranjo/rotação e rejeição de colagem fora dos limites. NÃO executados; build Android não executado.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: seleção múltipla e edição em grupo (CP-051, parcial)
 - A ferramenta Selecionar agora alterna a seleção de vários blocos por toque e destaca todos os selecionados.
 - `EditorDraft` adicionou `moveBlocks`, `duplicateBlocks` e `removeBlocks`, preservando posições relativas e validando limites, A/B, sobreposição e limite máximo de blocos.
