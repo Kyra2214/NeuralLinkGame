@@ -648,3 +648,41 @@ class BasicCatalogGeometryTest {
         org.junit.Assert.assertEquals(1, result.draft.blocks.size)
     }
 }
+
+
+class CircularElementGeometryTest {
+    @org.junit.Test fun circleHitTestingUsesCatalogRadiusInsteadOfItsBoundingSquare() {
+        val trap = GridBlock(BlockType.Trap, 4, 4, 1, 1)
+        val damage = GridBlock(BlockType.Hazard, 4, 4, 1, 1)
+        val safe = GridBlock(BlockType.SafeZone, 4, 4, 1, 1)
+        org.junit.Assert.assertEquals(0.5, trap.radius, 0.000001)
+        org.junit.Assert.assertEquals(0.75, damage.radius, 0.000001)
+        org.junit.Assert.assertEquals(0.75, safe.radius, 0.000001)
+        org.junit.Assert.assertFalse(trap.covers(Cell(5, 4)))
+        org.junit.Assert.assertTrue(damage.covers(Cell(5, 4)))
+        org.junit.Assert.assertTrue(safe.covers(Cell(5, 4)))
+        org.junit.Assert.assertFalse(damage.covers(Cell(6, 4)))
+    }
+
+    @org.junit.Test fun circularElementsAreRejectedWhenTheirRadiusExceedsWorldBounds() {
+        val draft = EditorDraft(
+            name = "Limite circular", cols = 10, rows = 10,
+            start = Cell(5, 5), goal = Cell(9, 9),
+        )
+        val result = draft.addBlock(BlockType.SafeZone, Cell(0, 0), Cell(0, 0))
+        org.junit.Assert.assertNotNull(result.error)
+        org.junit.Assert.assertTrue(result.draft.blocks.isEmpty())
+    }
+
+    @org.junit.Test fun circularElementsDoNotExposeRotationSemantics() {
+        val draft = EditorDraft(
+            name = "Círculo", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            blocks = listOf(GridBlock(BlockType.Trap, 4, 4, 1, 1)),
+        )
+        org.junit.Assert.assertNotNull(draft.rotateBlock(0).error)
+        val updated = draft.updateBlock(0, BlockType.SafeZone, 1, 1, 90.0)
+        org.junit.Assert.assertNull(updated.error)
+        org.junit.Assert.assertEquals(0.0, updated.draft.blocks.single().rotationDegrees, 0.000001)
+    }
+}
