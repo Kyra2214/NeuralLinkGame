@@ -76,9 +76,9 @@ private fun Tool.blockType(): BlockType? = when (this) {
 
 @Composable
 fun PhaseEditorScreen(
-    draft: EditorDraft, canUndo: Boolean, saving: Boolean,
+    draft: EditorDraft, canUndo: Boolean, canRedo: Boolean, saving: Boolean,
     onEdit: ((EditorDraft) -> EditResult) -> String?, onNotify: (String) -> Unit,
-    onUndo: () -> Unit, onSave: () -> Unit, onExit: () -> Unit,
+    onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit, onExit: () -> Unit,
 ) {
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
@@ -342,6 +342,7 @@ fun PhaseEditorScreen(
                 style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onUndo, enabled = canUndo) { Text("Desfazer") }
+            TextButton(onClick = onRedo, enabled = canRedo) { Text("Refazer") }
             TextButton(onClick = { zoomCommand = ZoomCommand.Out }) { Text("Zoom −") }
             TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") }
             TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") }
