@@ -10,6 +10,17 @@ plugins {
 val nlgAbis = (findProperty("nlgAbis") as String).split(",").map { it.trim() }.filter { it.isNotEmpty() }
 val nlgPythonVersion = findProperty("nlgPythonVersion") as String
 
+// Assinatura de release somente por variáveis de ambiente; nunca versionar keystore/senhas.
+val releaseStoreFile = providers.environmentVariable("NLG_RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("NLG_RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("NLG_RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("NLG_RELEASE_KEY_PASSWORD").orNull
+val releaseSigningValues = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+val releaseSigningConfigured = releaseSigningValues.all { !it.isNullOrBlank() }
+if (releaseSigningValues.any { !it.isNullOrBlank() } && !releaseSigningConfigured) {
+    throw GradleException("Configure todas as variáveis NLG_RELEASE_* para assinar uma release.")
+}
+
 android {
     namespace = "com.neurallinkgame.app"
     compileSdk = 35
@@ -23,9 +34,31 @@ android {
         ndk { abiFilters += nlgAbis }
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false // assinatura/otimização de release: pendente (Fase 24)
+            isMinifyEnabled = false
+            if (releaseSigningConfigured) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    // assembleRelease gera APKs separados por ABI; bundleRelease usa splits nativos do AAB.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*nlgAbis.toTypedArray())
+            isUniversalApk = false
         }
     }
 
