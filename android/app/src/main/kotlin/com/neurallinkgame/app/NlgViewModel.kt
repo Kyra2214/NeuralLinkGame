@@ -1,5 +1,6 @@
 package com.neurallinkgame.app
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import com.neurallinkgame.app.editor.EditorDraft
 import com.neurallinkgame.app.editor.DraftHistory
@@ -225,6 +226,28 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
                 message = "Experimento $id excluído.",
             ) }
         }.onFailure(::fail)
+    }
+
+    /** Importa um pacote validado sem sobrescrever fases ou experimentos existentes. */
+    fun importBundle(source: Uri) = viewModelScope.launch {
+        repository.importBundle(source)
+            .onSuccess { response ->
+                val count = response.optJSONObject("result")?.optJSONArray("imported")?.length() ?: 0
+                notify("Pacote importado. $count arquivo(s) adicionados.")
+                refreshPhases()
+                refreshExperiments()
+            }
+            .onFailure(::fail)
+    }
+
+    /** Exporta os dados do projeto para o destino escolhido pelo usuário. */
+    fun exportBundle(destination: Uri) = viewModelScope.launch {
+        repository.exportBundle(destination)
+            .onSuccess { response ->
+                val size = response.optJSONObject("result")?.optLong("size_bytes") ?: 0L
+                notify("Pacote exportado com sucesso (" + (size / 1024) + " KB).")
+            }
+            .onFailure(::fail)
     }
 
     // ------------------------------------------------------------------ ao vivo
