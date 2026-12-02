@@ -48,14 +48,15 @@ class NlgRepository(private val bridge: CoreBridge) {
 
     suspend fun create(
         id: String, phaseId: String, name: String, populationSize: Int, seed: Int, maxSteps: Int,
-        chatDecision: Boolean, lifeMaxSteps: Int, lifeMinimumScore: Int,
+        chatDecision: Boolean, lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String,
     ) =
         request(
             "experiments.create",
             JSONObject().put("experiment_id", id).put("phase_id", phaseId).put("name", name)
                 .put("population_size", populationSize).put("seed", seed)
                 .put("max_steps_per_episode", maxSteps).put("chat_decision", chatDecision)
-                .put("life_policy", JSONObject().put("max_steps", lifeMaxSteps).put("minimum_score", lifeMinimumScore)),
+                .put("life_policy", JSONObject().put("max_steps", lifeMaxSteps).put("minimum_score", lifeMinimumScore))
+                .put("budget", bridge.mobileExecutionBudget(resourceProfile)),
         ).mapCatching(::parseExperimentState)
 
     /** Uma geração por chamada; pode levar de segundos a minutos. */
