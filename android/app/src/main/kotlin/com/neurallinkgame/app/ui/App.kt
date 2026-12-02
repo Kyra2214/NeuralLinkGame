@@ -30,7 +30,7 @@ private enum class Tab(val label: String, val glyph: String) {
 }
 
 @Composable
-fun NlgApp(viewModel: NlgViewModel) {
+fun NlgApp(viewModel: NlgViewModel, onBackgroundRun: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Sobrevivem a rotação e a recriação da Activity.
     var tab by rememberSaveable { mutableStateOf(Tab.Phases) }
@@ -107,6 +107,7 @@ fun NlgApp(viewModel: NlgViewModel) {
                             onFinish = viewModel::finish, onDelete = viewModel::deleteExperiment,
                             onRefresh = viewModel::refreshExperiments,
                             onOpenLab = { labSelection = it; tab = Tab.Lab }, onLive = viewModel::openLive,
+                            onBackgroundRun = onBackgroundRun,
                         )
                     }
                     Tab.Data -> DataScreen(
