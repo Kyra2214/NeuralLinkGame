@@ -232,14 +232,19 @@ fun PhaseEditorScreen(
                 selectedBlockIndices = selectedBlockIndices, selectedPoint = selectedPoint,
                 selectedCells = cellSelection.cells, zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect,
-                onDragContinuous = { from, dx, dy ->
-                    if (tool == Tool.Select && selectedPoint == null) {
-                        val hit = draft.blocks.indexOfLast {
-                            it.covers(from) && draft.isVisible(it) && !draft.isLocked(it)
-                        }
-                        val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
-                        if (hit in selected && selected.isNotEmpty()) {
-                            report(onEdit { it.moveBlocksByOffset(selected.toSet(), dx, dy) })
+                onDragContinuous = { from, to, dx, dy ->
+                    if (tool == Tool.Select) {
+                        val point = selectedPoint
+                        if (point != null) {
+                            report(onEdit { it.setPoint(point == SelectedPoint.Start, to) })
+                        } else {
+                            val hit = draft.blocks.indexOfLast {
+                                it.covers(from) && draft.isVisible(it) && !draft.isLocked(it)
+                            }
+                            val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
+                            if (hit in selected && selected.isNotEmpty()) {
+                                report(onEdit { it.moveBlocksByOffset(selected.toSet(), dx, dy) })
+                            }
                         }
                     }
                 },
@@ -532,7 +537,7 @@ private fun GridCanvas(
     draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndices: List<Int>,
     selectedPoint: SelectedPoint?, selectedCells: Set<Cell>, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit,
-    onDragContinuous: (Cell, Double, Double) -> Unit, onEraseCell: (Cell) -> Unit,
+    onDragContinuous: (Cell, Cell, Double, Double) -> Unit, onEraseCell: (Cell) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var scale by remember { mutableStateOf(1f) }
@@ -616,7 +621,7 @@ private fun GridCanvas(
                             val from = dragFrom
                             val to = dragTo
                             if (from != null && to != null && tool != Tool.Erase) {
-                                if (tool == Tool.Select) currentDragContinuous(from, dragPixels.x / scale, dragPixels.y / scale)
+                                if (tool == Tool.Select) currentDragContinuous(from, to, dragPixels.x / scale, dragPixels.y / scale)
                                 else currentDragRect(from, to)
                             }
                             dragFrom = null; dragTo = null; dragPixels = Offset.Zero
