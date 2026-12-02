@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Auditoria estática da decisão neural e ação física (CP-069)
+- Rastreado o fluxo de `forward_with_trace`, clonagem, mutação, reprodução, conexão do cérebro e execução dos membros ativos. Nenhum desvio específico de geração ou defeito estático de conexão foi encontrado.
+- Confirmado que o corpo circular normaliza vetores acima de 1e-12; saída pequena não significa movimento lento. O gatilho de inatividade exige ação física ≤1e-4 e deslocamento ≤1e-6 por dez passos.
+- Confirmado que `CoreService` desliga replay episódico e não liga replay de ação coletiva no aplicativo.
+- Auditoria somente documental. Causa raiz dos descendentes imóveis ainda não confirmada. NÃO executado: testes, build, benchmark ou simulação.
+
+## [Unreleased] - 2026-12-02
 ### Diagnóstico da política de vida no quadro ao vivo (CP-068, parcial)
 - O quadro expõe `penalty_regime`, política de vida efetiva (`max_steps`/`minimum_score`) e `episode_reason`.
 - Rastreio do serviço: experimento novo sem parâmetro `life_policy` recebe `IndividualLifePolicy()` (1000 passos, piso -30); retomada lê o manifesto e também recorre ao padrão do núcleo se ausente.
