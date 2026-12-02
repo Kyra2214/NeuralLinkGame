@@ -492,7 +492,7 @@ fun PhaseEditorScreen(
                         if (selectedBlockType == BlockType.Door) {
                             FilterChip(
                                 selected = selected.doorOpen,
-                                onClick = { report(onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, doorOpen = !selected.doorOpen) }) },
+                                onClick = { report(onEdit { it.updateBlock(index, selectedBlockType, selected.w, selected.h, doorOpen = !selected.doorOpen) }) },
                                 label = { Text(if (selected.doorOpen) "Porta aberta" else "Porta fechada") },
                             )
                         }
@@ -507,7 +507,7 @@ fun PhaseEditorScreen(
                             )
                             FilterChip(
                                 selected = selected.dangerous,
-                                onClick = { report(onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, dangerous = !selected.dangerous) }) },
+                                onClick = { report(onEdit { it.updateBlock(index, selectedBlockType, selected.w, selected.h, dangerous = !selected.dangerous) }) },
                                 label = { Text(if (selected.dangerous) "Destino perigoso" else "Destino seguro") },
                             )
                         }
@@ -523,7 +523,7 @@ fun PhaseEditorScreen(
                             )
                             FilterChip(
                                 selected = selected.autoPickup,
-                                onClick = { report(onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, autoPickup = !selected.autoPickup) }) },
+                                onClick = { report(onEdit { it.updateBlock(index, selectedBlockType, selected.w, selected.h, autoPickup = !selected.autoPickup) }) },
                                 label = { Text(if (selected.autoPickup) "Coleta automática" else "Coleta manual") },
                             )
                         }
