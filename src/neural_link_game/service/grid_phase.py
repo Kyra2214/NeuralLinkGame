@@ -15,7 +15,7 @@ import re
 import unicodedata
 from math import ceil, cos, isfinite, radians, sin
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
@@ -35,6 +35,10 @@ BLOCK_TYPES: dict[str, tuple[str, bool]] = {
     "trap": ("#bd594e", False),
     "damage_zone": ("#a94343", False),
     "safe_zone": ("#438b70", False),
+    "key": ("#d4b84c", False),
+    "door": ("#9a8050", True),
+    "teleporter": ("#8b68bd", False),
+    "crate": ("#9a7656", True),
 }
 
 
@@ -60,10 +64,11 @@ class GridBlock:
     # Deslocamento contínuo do centro em unidades de célula; intervalo semiaberto [-0.5, 0.5).
     offset_x: float = 0.0
     offset_y: float = 0.0
+    properties: dict[str, Any] = field(default_factory=dict)
 
     @property
     def footprint_width(self) -> int:
-        if self.block_type in {"trap", "damage_zone", "safe_zone"}:
+        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
             return self.width
         angle = radians(self.rotation_degrees)
         return max(1, ceil(abs(self.width * cos(angle)) + abs(self.height * sin(angle)) - 1e-9))
@@ -78,7 +83,7 @@ class GridBlock:
     @property
     def radius(self) -> float:
         minimum = min(self.width, self.height) / 2.0
-        return max(0.5 if self.block_type == "trap" else 0.75, minimum)
+        return max(0.5 if self.block_type in {"trap", "key"} else 0.4 if self.block_type == "teleporter" else 0.75, minimum)
 
     def covers(self, cell: GridCell) -> bool:
         center_x = self.col + self.footprint_width / 2.0 + self.offset_x
@@ -201,10 +206,46 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
             raise GridPhaseError(f"{label}: deslocamento {axis} deve ser finito.")
         if not -0.5 <= value < 0.5:
             raise GridPhaseError(f"{label}: deslocamento {axis} deve ficar entre -0,5 e menos de 0,5 célula.")
+    raw_properties = data.get("properties", {})
+    if not isinstance(raw_properties, dict):
+        raise GridPhaseError(f"{label}: properties deve ser um objeto.")
+    properties = dict(raw_properties)
+    allowed_properties = {
+        "key": {"key_id"},
+        "door": {"key_id", "is_open"},
+        "teleporter": {"dangerous", "cooldown_steps"},
+        "crate": {"auto_pickup", "maximum_impulse"},
+    }.get(block_type, set())
+    unknown = set(properties) - allowed_properties
+    if unknown:
+        raise GridPhaseError(f"{label}: propriedades não permitidas: {', '.join(sorted(unknown))}.")
+    if block_type in {"key", "door"}:
+        key_id = properties.get("key_id", "main-key" if block_type == "key" else "")
+        if not isinstance(key_id, str) or (block_type == "key" and not key_id.strip()):
+            raise GridPhaseError(f"{label}: key_id deve ser texto não vazio.")
+        properties["key_id"] = key_id.strip()
+    if block_type == "door":
+        if not isinstance(properties.get("is_open", False), bool):
+            raise GridPhaseError(f"{label}: is_open deve ser booleano.")
+        properties.setdefault("is_open", False)
+    if block_type == "teleporter":
+        if not isinstance(properties.get("dangerous", False), bool):
+            raise GridPhaseError(f"{label}: dangerous deve ser booleano.")
+        cooldown = properties.get("cooldown_steps", 1)
+        if isinstance(cooldown, bool) or not isinstance(cooldown, int) or cooldown < 0:
+            raise GridPhaseError(f"{label}: cooldown_steps deve ser inteiro não negativo.")
+        properties.update(dangerous=properties.get("dangerous", False), cooldown_steps=cooldown)
+    if block_type == "crate":
+        if not isinstance(properties.get("auto_pickup", False), bool):
+            raise GridPhaseError(f"{label}: auto_pickup deve ser booleano.")
+        impulse = properties.get("maximum_impulse", 5.0)
+        if isinstance(impulse, bool) or not isinstance(impulse, (int, float)) or not isfinite(impulse) or impulse < 0:
+            raise GridPhaseError(f"{label}: maximum_impulse deve ser número finito não negativo.")
+        properties.update(auto_pickup=properties.get("auto_pickup", False), maximum_impulse=float(impulse))
     block = GridBlock(
         block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
         _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
-        rotation, layer_id, float(offset_x), float(offset_y),
+        rotation, layer_id, float(offset_x), float(offset_y), properties,
     )
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
@@ -322,6 +363,9 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
     if len(raw_blocks) > MAX_BLOCKS:
         raise GridPhaseError(f"Máximo de {MAX_BLOCKS} blocos por fase.")
     blocks = [_block(item, index, cols, rows, known_layers) for index, item in enumerate(raw_blocks)]
+    teleporter_indices = [index for index, block in enumerate(blocks) if block.block_type == "teleporter"]
+    if len(teleporter_indices) % 2:
+        raise GridPhaseError("Teletransportadores devem ser colocados em pares; cada entrada precisa de um destino.")
     for index, block in enumerate(blocks):
         if BLOCK_TYPES[block.block_type][1] and (block.covers(start) or block.covers(goal)):
             raise GridPhaseError(f"Bloco {index + 1} cobre o ponto A ou o ponto B.")
@@ -356,12 +400,29 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                 "damage": 1.0, "color": color,
                 "trigger": "contact", "trigger_range": 1.0, "delay_seconds": 1.0,
             }
-        elif block.block_type == "safe_zone":
-            properties = {"radius": block.radius, "color": color}
+        elif block.block_type in {"safe_zone", "key", "teleporter"}:
+            defaults = {"key_id": "main-key"} if block.block_type == "key" else (
+                {"dangerous": False, "cooldown_steps": 1} if block.block_type == "teleporter" else {}
+            )
+            properties = {"radius": block.radius, "color": color, **defaults, **block.properties}
+        elif block.block_type == "door":
+            properties = {
+                "shape": "rect", "width": float(block.width), "height": float(block.height),
+                "color": color, "is_open": False, **block.properties,
+            }
+        elif block.block_type == "crate":
+            properties = {
+                "shape": "rect", "width": float(block.width), "height": float(block.height),
+                "color": color, "auto_pickup": False, "maximum_impulse": 5.0, **block.properties,
+            }
         else:
             properties = {
                 "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
             }
+        if block.block_type == "teleporter":
+            pair_position = teleporter_indices.index(index)
+            target_index = teleporter_indices[pair_position + 1] if pair_position % 2 == 0 else teleporter_indices[pair_position - 1]
+            properties["target_entity_id"] = f"block-{target_index + 1:04d}"
         entities.append(PhaseEntity(
             f"block-{index:04d}", block.block_type,
             Transform2D(position=position, rotation_radians=radians(block.rotation_degrees)),
