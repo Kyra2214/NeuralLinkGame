@@ -1,0 +1,189 @@
+package com.neurallinkgame.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/**
+ * Mantém experimentos ativos enquanto o app fica em segundo plano.
+ * O núcleo persiste o checkpoint ao concluir cada geração. Se o processo for encerrado
+ * durante uma geração, experiments.resume recupera o último checkpoint íntegro.
+ */
+class ExperimentForegroundService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var stopAfterGeneration = false
+    private var runJob: kotlinx.coroutines.Job? = null
+    private lateinit var bridge: CoreBridge
+
+    override fun onCreate() {
+        super.onCreate()
+        bridge = CoreBridge(applicationContext)
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopAfterGeneration = true
+                updateNotification("Parada solicitada. A geração atual será concluída.")
+                return START_NOT_STICKY
+            }
+            ACTION_START, null -> {
+                val id = intent?.getStringExtra(EXTRA_EXPERIMENT_ID)
+                    ?: getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                        .getString(KEY_EXPERIMENT_ID, null)
+                if (id.isNullOrBlank()) {
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+                getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                    .edit().putString(KEY_EXPERIMENT_ID, id).apply()
+                stopAfterGeneration = false
+                startAsForeground()
+                if (runJob?.isActive != true) {
+                    runJob = scope.launch { runExperiment(id, startId) }
+                }
+                return START_STICKY
+            }
+            else -> return START_NOT_STICKY
+        }
+    }
+
+    private suspend fun runExperiment(experimentId: String, startId: Int) {
+        try {
+            val params = JSONObject().put("experiment_id", experimentId)
+            val current = checkedCall("experiments.status", params)
+            if (!current.optBoolean("active")) checkedCall("experiments.resume", params)
+
+            var generation = current.optInt("generation", 0)
+            updateNotification("Preparando experimento $experimentId…")
+            while (scope.isActive && !stopAfterGeneration) {
+                // Continua uma geração ao vivo pelo mesmo motor, sem depender da Activity.
+                val frame = checkedCall("experiments.live_frame", params)
+                val result = if (frame.optBoolean("live")) {
+                    checkedCall(
+                        "experiments.live_step",
+                        JSONObject().put("experiment_id", experimentId).put("steps", MAX_LIVE_STEPS),
+                    ).let { response -> response.optJSONObject("status") ?: response }
+                } else {
+                    checkedCall("experiments.run_generation", params)
+                }
+
+                generation = result.optInt("generation", generation)
+                updateNotification("Experimento $experimentId · geração $generation concluída")
+                if (!result.optBoolean("active", true)) break
+            }
+            updateNotification(
+                if (stopAfterGeneration) "Execução pausada após a geração $generation."
+                else "Experimento $experimentId finalizado.",
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            updateNotification("Falha no experimento: \${error.message ?: "erro desconhecido"}")
+        } finally {
+            getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .edit().remove(KEY_EXPERIMENT_ID).apply()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+        }
+    }
+
+    private suspend fun checkedCall(method: String, params: JSONObject): JSONObject =
+        withContext(Dispatchers.Default) {
+            val response = bridge.call(method, params)
+            if (!response.optBoolean("ok")) {
+                val error = response.optJSONObject("error")
+                throw IllegalStateException(error?.optString("message") ?: "Falha em $method.")
+            }
+            response.getJSONObject("result")
+        }
+
+    private fun startAsForeground() {
+        val notification = buildNotification("Iniciando experimento…")
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "Experimentos em execução", NotificationManager.IMPORTANCE_LOW)
+                .apply {
+                    description = "Progresso dos experimentos NeuralLinkGame em segundo plano."
+                    setShowBadge(false)
+                }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(message: String): Notification {
+        val stopIntent = Intent(this, ExperimentForegroundService::class.java).apply { action = ACTION_STOP }
+        val stopPendingIntent = PendingIntent.getService(
+            this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("NeuralLinkGame")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(android.R.drawable.ic_media_pause, "Parar após geração", stopPendingIntent)
+            .build()
+    }
+
+    private fun updateNotification(message: String) {
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_START = "com.neurallinkgame.app.action.START_BACKGROUND"
+        const val ACTION_STOP = "com.neurallinkgame.app.action.STOP_BACKGROUND"
+        const val EXTRA_EXPERIMENT_ID = "experiment_id"
+        private const val CHANNEL_ID = "nlg_experiments"
+        private const val NOTIFICATION_ID = 7401
+        private const val MAX_LIVE_STEPS = 500
+        private const val PREFERENCES = "nlg_background_run"
+        private const val KEY_EXPERIMENT_ID = "experiment_id"
+
+        fun start(context: Context, experimentId: String) {
+            val intent = Intent(context, ExperimentForegroundService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_EXPERIMENT_ID, experimentId)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+            else context.startService(intent)
+        }
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, ExperimentForegroundService::class.java).apply { action = ACTION_STOP })
+        }
+    }
+}
