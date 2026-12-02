@@ -40,11 +40,11 @@ object MobileResourceProfiles {
      * força o perfil econômico. max_workers=1 mantém o caminho Android serial até
      * que benchmark em aparelho comprove que paralelismo vale o custo térmico.
      */
-    fun toExecutionBudget(context: Context, requestedId: String): JSONObject {
+    fun effectiveProfile(context: Context, requestedId: String): MobileResourceProfile {
         val requested = MobileResourceProfile.fromId(requestedId)
         val power = context.getSystemService(PowerManager::class.java)
         val thermal = if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else 0
-        val effective = when {
+        return when {
             Build.VERSION.SDK_INT >= 29 && thermal >= PowerManager.THERMAL_STATUS_SEVERE ->
                 MobileResourceProfile.ECONOMY
             power.isPowerSaveMode || (Build.VERSION.SDK_INT >= 29 &&
@@ -55,7 +55,10 @@ object MobileResourceProfiles {
                 }
             else -> requested
         }
+    }
 
+    fun toExecutionBudget(context: Context, requestedId: String): JSONObject {
+        val effective = effectiveProfile(context, requestedId)
         val activityManager = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
         val pssBytes = Debug.getPss().toLong() * 1024L
