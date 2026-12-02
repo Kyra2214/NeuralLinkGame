@@ -2,7 +2,7 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-060 a CP-077 + CI #208 aprovado)
+**Atualizado em:** 2026-12-02 (CP-060 a CP-078 + CI #208 aprovado)
 
 ## Retomada prioritária: reparo das falhas do CI
 
@@ -18,9 +18,12 @@
 - CP-075 iniciada e registrada: serviço Android em primeiro plano com notificação persistente, `PARTIAL_WAKE_LOCK`, execução rápida/ao vivo sem Activity, retomada por `experiments.resume` e parada solicitada na fronteira de geração. Build, testes, teste físico e revisão da política `specialUse` continuam pendentes.
 - CP-076 iniciada e registrada: presets Econômico/Equilibrado/Desempenho, conversão para `ExecutionBudget`, teto de população validado na UI e no repositório, memória baseada em PSS + folga, redução por Battery Saver/temperatura e execução serial. Os números são heurísticos e aguardam benchmark/calibração em aparelho.
 - CP-077: protocolo de benchmark Android preparado em `docs/ANDROID_BENCHMARK_PROTOCOL.md`; nenhuma medição física foi executada. Não escolher hotspots nem portar algoritmos até coletar resultados nas três classes de aparelhos.
+- CP-078: Gradle configurado para APKs por ABI e assinatura via NLG_RELEASE_*; SBOM ganhou `--android-gradle`; licenças diretas e procedimento de release documentados. Sem keystore fornecida, build, assinatura, SBOM executado ou inventário real de bibliotecas por ABI.
 - Relatório específico: [docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md).
 - Auditoria CP-075: [AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md](docs/audits/AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md).
 - Auditoria CP-076: [AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md](docs/audits/AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md).
+- Auditoria CP-077: [AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md](docs/audits/AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md).
+- Auditoria CP-078: [AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md](docs/audits/AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md).
 
 
 **Branch autorizada:** main  
