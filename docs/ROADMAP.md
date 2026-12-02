@@ -158,7 +158,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 - [~] Implementar copiar e colar elementos (clipboard local do editor, cópia de conjuntos com rotação/arranjo preservados e colagem com deslocamento incremental validado).
 - [~] Implementar desfazer e refazer (desfazer implementado; refazer pendente).
 - [~] Implementar painel de propriedades do elemento selecionado (tipo e dimensões dos blocos; propriedades específicas avançadas ainda pendentes).
-- [ ] Implementar camadas visuais e bloqueio/ocultação de camadas.
+- [~] Implementar camadas visuais e bloqueio/ocultação de camadas (CP-054: criar/selecionar camadas; ocultar/mostrar; bloquear/desbloquear; atribuir blocos por `layer_id`; persistir `visible`/`locked` em `PhaseLayer`; camada Principal controla A/B. Testes escritos, sem execução/build).
 - [~] Implementar salvar fase.
 - [~] Implementar abrir fase.
 - [~] Implementar validação de fase antes de executar.
@@ -167,7 +167,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 
 **Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
 
-**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. O app Android já contém a tela Compose do editor por toque com grade, zoom/pan, criação de A/B e blocos, desfazer, e agora seleção, movimentação, duplicação e exclusão de blocos. CP-050 acrescentou rotação em passos de 90° para blocos, com dimensões ocupadas, caminho livre e `Transform2D.rotation_radians` coerentes no núcleo. CP-051 acrescentou seleção múltipla de blocos e movimentação, duplicação e exclusão em grupo. CP-052 acrescentou copiar/colar de conjuntos de blocos com clipboard local, preservação de arranjo e rotação e validação de limites/sobreposição. CP-053 acrescentou painel contextual para editar tipo e dimensões de blocos, com validação de limites, A/B e sobreposição. Permanecem pendentes ângulos arbitrários, propriedades específicas avançadas, camadas, edição abrangente de fases existentes e refazer. Testes unitários foram escritos, mas não executados; build e validação final pendentes.
+**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. O app Android já contém a tela Compose do editor por toque com grade, zoom/pan, criação de A/B e blocos, desfazer, e agora seleção, movimentação, duplicação e exclusão de blocos. CP-050 acrescentou rotação em passos de 90° para blocos, com dimensões ocupadas, caminho livre e `Transform2D.rotation_radians` coerentes no núcleo. CP-051 acrescentou seleção múltipla de blocos e movimentação, duplicação e exclusão em grupo. CP-052 acrescentou copiar/colar de conjuntos de blocos com clipboard local, preservação de arranjo e rotação e validação de limites/sobreposição. CP-053 acrescentou painel contextual para editar tipo e dimensões de blocos, com validação de limites, A/B e sobreposição. CP-054 acrescentou camadas visuais criáveis/selecionáveis, visibilidade e bloqueio, com atribuição dos blocos e persistência no schema de fase existente (`PhaseLayer`); ocultação não remove a colisão física, e bloqueio protege somente a edição. Permanecem pendentes ângulos arbitrários, propriedades específicas avançadas, edição abrangente de fases existentes e refazer. Testes unitários foram escritos, mas não executados; build e validação final pendentes.
 
 ## Fase 6: biblioteca de elementos e entidades do cenário
 
