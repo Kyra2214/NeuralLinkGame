@@ -711,4 +711,18 @@ class InteractiveElementDraftPersistenceTest {
         org.junit.Assert.assertTrue(BlockType.Door.blocksPath)
         org.junit.Assert.assertTrue(BlockType.Crate.blocksPath)
     }
+
+    @org.junit.Test fun keyAndTeleporterUseCatalogRadiiAndKeyTypeGetsDefaultId() {
+        org.junit.Assert.assertEquals(0.2, GridBlock(BlockType.Key, 2, 2, 1, 1).radius, 0.000001)
+        org.junit.Assert.assertEquals(0.4, GridBlock(BlockType.Teleporter, 4, 4, 1, 1).radius, 0.000001)
+        val base = EditorDraft(
+            name = "Conversão", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            blocks = listOf(GridBlock(BlockType.Wall, 4, 4, 1, 1)),
+        )
+        val converted = base.updateBlock(0, BlockType.Key, 1, 1)
+        org.junit.Assert.assertNull(converted.error)
+        org.junit.Assert.assertEquals("main-key", converted.draft.blocks.single().keyId)
+    }
+
 }
