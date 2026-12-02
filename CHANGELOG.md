@@ -1,6 +1,14 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Reparo de estabilidade e contratos do CI (#202/#203)
+- Corrigida a escala mini-grid para respeitar o fator de velocidade da fase e manter uma mini-célula por tick em diferentes intervalos temporais; o experimento A-B agora usa fator explícito 1.0.
+- Alertas de repetição são compartilhados por identificador opaco derivado do mapa/célula, sem coordenadas brutas no chat coletivo.
+- O Observatório agora inclui as vidas no payload JSON, permitindo renderizar a linha do tempo, eventos, observações, ações e traces.
+- Fixtures atualizadas para o sanitizador de mensagens, privacidade de episódios, tipos atuais do editor e assinatura ampliada da paleta Kotlin.
+- Reparo de CI ainda aguardando execução posterior aos commits de correção; não declarar validado antes do resultado.
+
+## [Unreleased] - 2026-12-02
 ### Movimento visual contínuo no mapa ao vivo (CP-073)
 - Interpolação linear dos marcadores entre estados recebidos, com duração adaptada à velocidade selecionada.
 - Somente apresentação Android; ticks, cérebro, física, colisões, pontuação e trilhas reais permanecem inalterados.
