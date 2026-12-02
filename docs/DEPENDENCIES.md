@@ -21,6 +21,26 @@ O projeto não copia nem incorpora código-fonte do setuptools. A ferramenta é 
 
 NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A escolha será feita antes da implementação dos respectivos subsistemas, após avaliar manutenção, compatibilidade, licença e obrigações de distribuição.
 
+## Dependências Android declaradas
+
+| Componente | Versão declarada | Escopo | Licença declarada |
+|---|---:|---|---|
+| Android Gradle Plugin | 8.7.3 | build | Apache-2.0 |
+| Kotlin / plugins Android e Compose | 2.0.21 | build/runtime | Apache-2.0 (com exceções de terceiros no ecossistema Kotlin, verificar inventário final) |
+| AndroidX Core KTX | 1.15.0 | runtime | Apache-2.0 |
+| AndroidX Activity Compose | 1.9.3 | runtime | Apache-2.0 |
+| AndroidX Lifecycle | 2.8.7 | runtime | Apache-2.0 |
+| Compose BOM | 2024.12.01 | gestão de versões | Apache-2.0 |
+| Compose UI/Foundation/Material3 | geridos pelo BOM | runtime | Apache-2.0; versões exatas resolvidas pendentes |
+| Kotlinx Coroutines Android | 1.9.0 | runtime | Apache-2.0 |
+| Chaquopy Gradle plugin/runtime | 17.0.0 | build/runtime | MIT |
+| Gradle Wrapper | 8.9 | build | Apache-2.0 |
+| JUnit | 4.13.2 | testes | EPL-1.0 |
+
+As licenças acima foram identificadas a partir dos projetos upstream e metadados publicados. Referências: [licença Chaquopy](https://chaquo.com/chaquopy/license/), [POM Chaquopy 17.0.0](https://central.sonatype.com/artifact/com.chaquo.python.runtime/chaquopy/17.0.0), [licença Kotlin](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt), [FAQ Kotlin/Apache 2.0](https://kotlinlang.org/docs/faq.html), [licença JUnit 4](https://github.com/junit-team/junit4/blob/main/LICENSE-junit.txt), [licenças Android Open Source](https://source.android.com/docs/setup/about/licenses).
+
+**Limite:** este quadro cobre componentes diretos declarados no version catalog, não o grafo transitivo resolvido. As versões de Compose geridas pelo BOM e bibliotecas transitivas devem ser confirmadas pelo Gradle no build final. Chaquopy é open-source e sem restrições de licença desde a versão 12.0.1; a versão fixada no projeto é 17.0.0.
+
 ## Política
 
 - Não adicionar dependência sem necessidade demonstrável.
@@ -48,7 +68,7 @@ Antes de gerar o APK/AAB, registrar versões exatas do Python embarcado, do Chaq
 
 ## SBOM declarado
 
-O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos. Com `--include-installed`, também registra as distribuições Python instaladas no ambiente atual, com versão, referência PURL e licença declarada quando disponível:
+O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos. Use `--android-gradle` para incluir plugins/bibliotecas diretos do version catalog e Gradle Wrapper; itens geridos pelo BOM permanecem explicitamente não resolvidos até o build. Com `--include-installed`, também registra as distribuições Python instaladas no ambiente atual, com versão, referência PURL e licença declarada quando disponível:
 
 ```bash
 python scripts/create_sbom.py
