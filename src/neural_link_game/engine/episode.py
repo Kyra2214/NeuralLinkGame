@@ -1056,13 +1056,15 @@ class EpisodeRunner:
         )
 
     def query_episodic_memory(self, *, limit: int = 100) -> tuple[dict[str, Any], ...]:
-        """Consulta o histórico individual ou, no modo compartilhado, todas as vidas da fase."""
+        """Consulta exclusivamente episódios do próprio indivíduo; nunca cruza linhagens."""
         if self.episode_memory_repository is None:
             return ()
+        # shared_episodic_memory permanece apenas para ler checkpoints antigos. A consulta
+        # é sempre privada, independentemente do valor legado restaurado.
         episodes = self.episode_memory_repository.search(
-            individual_id=None if self.shared_episodic_memory else self.agent_id,
+            individual_id=self.agent_id,
             phase_id=self.phase.phase_id,
-            limit=10000 if self.memory_retention_policy is not None or self.shared_episodic_memory else limit,
+            limit=10000 if self.memory_retention_policy is not None else limit,
         )
         if self.memory_retention_policy is not None:
             episodes = self.memory_retention_policy.filter_episodes(
