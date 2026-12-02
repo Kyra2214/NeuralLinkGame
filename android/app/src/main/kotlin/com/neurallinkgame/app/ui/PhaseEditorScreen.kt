@@ -385,6 +385,25 @@ fun PhaseEditorScreen(
                         if (error == null) rotationText = angle.toString()
                     }) { Text("Aplicar") }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        val angle = (selected.rotationDegrees + 345.0) % 360.0
+                        val error = onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, angle) }
+                        report(error)
+                        if (error == null) rotationText = angle.toString()
+                    }) { Text("−15°") }
+                    TextButton(onClick = {
+                        val angle = (selected.rotationDegrees + 15.0) % 360.0
+                        val error = onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, angle) }
+                        report(error)
+                        if (error == null) rotationText = angle.toString()
+                    }) { Text("+15°") }
+                    TextButton(onClick = {
+                        val error = onEdit { it.updateBlock(index, selected.type, selected.w, selected.h, 0.0) }
+                        report(error)
+                        if (error == null) rotationText = "0"
+                    }, enabled = selected.rotationDegrees != 0.0) { Text("Zerar ângulo") }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BlockType.values().forEach { type ->
                         FilterChip(
