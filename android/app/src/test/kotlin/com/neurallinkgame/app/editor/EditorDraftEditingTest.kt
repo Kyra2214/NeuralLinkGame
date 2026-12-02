@@ -517,3 +517,38 @@ class ContinuousClipboardRegressionTest {
         org.junit.Assert.assertEquals(3, pasted.row)
     }
 }
+
+
+class PersistedGridDraftRoundTripTest {
+    @org.junit.Test fun restoreKeepsLayersActiveLayerRotationAndOffsets() {
+        val original = EditorDraft(
+            name = "Fase editável", cols = 20, rows = 15,
+            start = Cell(1, 2), goal = Cell(18, 12),
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 4, 5, 3, 1, 37.5, "details", 0.21, -0.32),
+                GridBlock(BlockType.Hazard, 10, 7, 2, 3, 0.0, "default", -0.15, 0.12),
+            ),
+            layers = listOf(
+                EditorLayer("default", "Principal", 0, true, false),
+                EditorLayer("details", "Detalhes", 1, false, true),
+            ),
+            activeLayerId = "details",
+            phaseId = "fase-editavel",
+            overwriteExisting = true,
+        )
+        val restored = EditorDraft.fromParams(original.toParams())
+        org.junit.Assert.assertEquals(original, restored)
+    }
+
+    @org.junit.Test fun restoredDraftCanBeSerializedAsAnExplicitOverwrite() {
+        val original = EditorDraft(
+            name = "Fase", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            phaseId = "fase-original", overwriteExisting = true,
+        )
+        val restored = EditorDraft.fromParams(original.toParams())
+        val params = restored.toParams()
+        org.junit.Assert.assertEquals("fase-original", params.getString("phase_id"))
+        org.junit.Assert.assertTrue(params.getBoolean("overwrite"))
+    }
+}
