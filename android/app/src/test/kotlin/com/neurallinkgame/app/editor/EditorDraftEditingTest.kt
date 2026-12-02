@@ -376,3 +376,30 @@ class EditorDraftEditingTest {
         assertNull(result.error)
         assertEquals(45.0, result.draft.blocks.first().rotationDegrees, 0.0001)
     }
+
+
+class ContinuousBlockOffsetEditingTest {
+    @org.junit.Test fun offsetCanBeAppliedAndSerialized() {
+        val draft = EditorDraft(
+            name = "Offset", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            blocks = listOf(GridBlock(BlockType.Wall, 4, 4, 1, 1)),
+        )
+        val result = draft.updateBlock(0, BlockType.Wall, 1, 1, offsetX = 0.25, offsetY = -0.25)
+        org.junit.Assert.assertNull(result.error)
+        val block = result.draft.toParams().getJSONArray("blocks").getJSONObject(0)
+        org.junit.Assert.assertEquals(0.25, block.getDouble("offset_x"), 0.000001)
+        org.junit.Assert.assertEquals(-0.25, block.getDouble("offset_y"), 0.000001)
+    }
+
+    @org.junit.Test fun offsetOutsideCanonicalRangeIsRejected() {
+        val draft = EditorDraft(
+            name = "Offset", cols = 10, rows = 10,
+            start = Cell(0, 0), goal = Cell(9, 9),
+            blocks = listOf(GridBlock(BlockType.Wall, 4, 4, 1, 1)),
+        )
+        val result = draft.updateBlock(0, BlockType.Wall, 1, 1, offsetX = 0.5)
+        org.junit.Assert.assertNotNull(result.error)
+        org.junit.Assert.assertEquals(0.0, result.draft.blocks.single().offsetX, 0.000001)
+    }
+}
