@@ -2,7 +2,7 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-060 a CP-075 + CI #208 aprovado)
+**Atualizado em:** 2026-12-02 (CP-060 a CP-076 + CI #208 aprovado)
 
 ## Retomada prioritária: reparo das falhas do CI
 
@@ -15,7 +15,8 @@
 - **CI #208 aprovado:** 490 testes aprovados, 2 ignorados, 1 aviso e 9 subtestes; Gradle `BUILD SUCCESSFUL`; APK debug compilado e artefato `NeuralLinkGame-debug-apk` publicado. [Execução #208](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/46986553146).
 - A suíte Python e a compilação principal Android estão validadas pelo CI. O workflow não executa testes JUnit nem simulação manual em dispositivo; essas validações continuam distintas. A causa do sintoma geracional ainda deve ser observada em uma simulação interativa antes de declarar resolução empírica.
 - CP-074 iniciada e registrada: integração Android de importação/exportação NLGBundle via Storage Access Framework. Implementação Kotlin/Compose publicada; build e validação em dispositivo ficam reservados ao marco final.
-- CP-075 iniciada e registrada: serviço Android em primeiro plano com notificação persistente, execução rápida/ao vivo sem Activity, retomada por `experiments.resume` e parada solicitada na fronteira de geração. Build, testes, teste físico e revisão da política `specialUse` continuam pendentes.
+- CP-075 iniciada e registrada: serviço Android em primeiro plano com notificação persistente, `PARTIAL_WAKE_LOCK`, execução rápida/ao vivo sem Activity, retomada por `experiments.resume` e parada solicitada na fronteira de geração. Build, testes, teste físico e revisão da política `specialUse` continuam pendentes.
+- CP-076 iniciada e registrada: presets Econômico/Equilibrado/Desempenho, conversão para `ExecutionBudget`, teto de população validado na UI e no repositório, memória baseada em PSS + folga, redução por Battery Saver/temperatura e execução serial. Os números são heurísticos e aguardam benchmark/calibração em aparelho.
 - Relatório específico: [docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md).
 
 **Branch autorizada:** main  
@@ -23,6 +24,16 @@
 
 
 Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/AUDIT_CP060_CP071_2026-12-02.md), atualizado com CP-072/073 e auditoria do CI.
+
+## CP-076: perfis adaptativos de recursos móveis
+
+- Presets: Econômico (até 8 indivíduos, 50.000 passos por geração, 600 s), Equilibrado (até 16, 100.000 passos, 1.200 s) e Desempenho (até 32, 200.000 passos, 1.800 s).
+- Todos usam `max_workers=1` até benchmark comprovar vantagem e segurança térmica do paralelismo.
+- `max_memory_bytes` usa PSS atual do processo como linha de base e folga calculada pela memória disponível, com piso de 384 MiB e teto proporcional à memória física; não usa RLIMIT_AS.
+- Battery Saver/temperatura moderada reduz um nível; temperatura severa força Econômico. A UI mostra o perfil efetivo e limita a população; o repositório repete a validação imediatamente antes de criar o experimento.
+- Orçamento é enviado em `experiments.create` e persistido pelo `ExperimentMetadataBuilder`. O núcleo aplica limites de passos, tempo, população e RSS por geração.
+- Commits principais: `d4c6f47`, `7bf229d`, `226f138`, `b917ce7`, `3ebeac6`, `39e240a`, `df82da9`, `1603aa1`, `26c22f5`, `8ba4565`, `abc7bd4`.
+- **Validação pendente:** sem build, testes ou benchmark; limites são heurísticos e precisam de calibração em aparelho.
 
 ## CP-075: execução Android em primeiro plano
 
