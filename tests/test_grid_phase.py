@@ -127,17 +127,17 @@ def test_create_from_grid_persists_block_rotation_in_world_transform(tmp_path):
     assert wall["properties"]["height"] == 1.0
 
 
-def test_grid_editor_rejects_unsupported_rotation_angles(tmp_path):
+def test_grid_editor_rejects_rotation_outside_full_turn(tmp_path):
     response = _create(
         tmp_path,
         blocks=[{
             "type": "wall", "col": 4, "row": 4, "w": 2, "h": 1,
-            "rotation_degrees": 45,
+            "rotation_degrees": 361,
         }],
     )
 
     assert response["ok"] is False
-    assert "0, 90, 180 ou 270" in response["error"]["message"]
+    assert "menos de 360" in response["error"]["message"]
 
 
 def test_grid_editor_persists_layer_order_visibility_lock_and_entity_assignment(tmp_path):
@@ -190,3 +190,32 @@ def test_grid_editor_rejects_invalid_layer_definitions(tmp_path, layers):
 
     assert response["ok"] is False
     assert any(word in response["error"]["message"].lower() for word in ("camada", "layers"))
+
+
+def test_arbitrary_rotated_grid_block_uses_exact_cell_intersection():
+    block = GridBlock("wall", 0, 0, 2, 1, rotation_degrees=45.0)
+
+    assert block.footprint_width == 3
+    assert block.footprint_height == 3
+    assert block.covers(GridCell(0, 0))
+    assert not block.covers(GridCell(0, 2))
+
+
+def test_grid_editor_persists_arbitrary_rotation_in_world_transform(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{
+            "type": "wall", "col": 4, "row": 4, "w": 2, "h": 1,
+            "rotation_degrees": 37.5,
+        }],
+    )
+
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )["payload"]
+    wall = next(item for item in payload["entities"] if item["entity_type"] == "wall")
+    assert wall["transform"]["rotation_radians"] == pytest.approx(0.6544984694978736)
+    assert wall["properties"]["width"] == 2.0
+    assert wall["properties"]["height"] == 1.0
