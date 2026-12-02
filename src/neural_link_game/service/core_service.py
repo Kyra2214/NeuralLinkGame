@@ -215,10 +215,17 @@ class CoreService:
         result = PhaseValidator().validate(phase)
         if not result.is_valid:
             raise ServiceError("Fase inválida: " + "; ".join(issue.message for issue in result.errors))
-        if phase.phase_id in existing and not _optional_bool(params, "overwrite", False):
-            raise ServiceError(
-                f"A fase {phase.phase_id!r} já existe; use overwrite=true para substituí-la."
-            )
+        if phase.phase_id in existing:
+            if not _optional_bool(params, "overwrite", False):
+                raise ServiceError(
+                    f"A fase {phase.phase_id!r} já existe; use overwrite=true para substituí-la."
+                )
+            previous = self._phases.load(phase.phase_id)
+            phase.revision = previous.revision + 1
+            # A revisão incrementada também passa pela validação do documento final.
+            result = PhaseValidator().validate(phase)
+            if not result.is_valid:
+                raise ServiceError("Fase inválida: " + "; ".join(issue.message for issue in result.errors))
         self._phases.save(phase)
         return {
             "phase_id": phase.phase_id, "revision": phase.revision, "saved": True,
