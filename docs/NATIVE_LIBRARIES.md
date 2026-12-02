@@ -8,14 +8,14 @@ Para cada ABI de release, com o mesmo Python embarcado no app (ou no Termux, com
 
 ```bash
 python scripts/inventory_native_libraries.py --output dist/native-libraries-<abi>.json
-python scripts/create_sbom.py --include-installed \
+python scripts/create_sbom.py --include-installed --android-gradle \
   --native-inventory dist/native-libraries-arm64-v8a.json \
   --native-inventory dist/native-libraries-x86_64.json
 ```
 
 O inventário registra versões reportadas por `sqlite3`, `ssl`, `zlib` e `pyexpat`; os módulos de extensão sondados; e, via `/proc/self/maps`, cada biblioteca realmente carregada com tamanho e SHA-256.
 
-O SBOM recebe cada biblioteca como pacote com SHA-256 e `licenseDeclared: NOASSERTION`. Licenças não são inferidas.
+O SBOM recebe cada biblioteca como pacote com SHA-256 e `licenseDeclared: NOASSERTION`. Licenças não são inferidas. Com `--android-gradle`, também inclui os plugins e dependências diretas do version catalog; dependências transitivas e versões geridas pelo BOM permanecem pendentes até a resolução Gradle.
 
 ## Componentes esperados (a confirmar na release)
 
