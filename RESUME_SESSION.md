@@ -2,9 +2,9 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-061)
+**Atualizado em:** 2026-12-02 (CP-061 + CP-060 complementar)
 **Branch autorizada:** main  
-**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 permanece em progresso no editor Android. CP-061 auditou o comportamento das gerações descendentes; commits: `97460e5`, `7026db9`, `da6d23d`, `3829d49` (telemetria), `94ee062` (correção da velocidade mini-grid), `4c6e3f8`, `d965e7e`, `ffe19e2`, `b81177e`, `b40e010`, `4c28a12`, `ea97a35` (regressão das gerações 1→3, velocidade efetiva e origem de replay) e `b47b350` (passo temporal variável). Um defeito concreto de escala de movimento foi encontrado e corrigido no código; a causa única do sintoma geracional ainda depende de validação. Testes NÃO executados.
+**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 permanece em progresso no editor Android; commits recentes `f440dd4` e `cc407e0` unificaram limites geométricos e colisões subcelulares nas operações principais, e `2b801a7` adicionou regressões JUnit (não executadas). CP-061 auditou o comportamento das gerações descendentes; commits: `97460e5`, `7026db9`, `da6d23d`, `3829d49` (telemetria), `94ee062` (correção da velocidade mini-grid), `4c6e3f8`, `d965e7e`, `ffe19e2`, `b81177e`, `b40e010`, `4c28a12`, `ea97a35` (regressão das gerações 1→3, velocidade efetiva e origem de replay) e `b47b350` (passo temporal variável). Um defeito concreto de escala de movimento foi encontrado e corrigido no código; a causa única do sintoma geracional ainda depende de validação. Testes NÃO executados.
 
 ## Auditoria prioritária: descendentes imóveis (CP-061)
 
@@ -14,6 +14,9 @@
 - CP-061 adicionou `EpisodeRunner.last_action`/`last_displacement` e expõe modo/velocidade efetiva, ação neural, origem de replay de memória, ação selecionada, magnitude, deslocamento e `stationary_steps` no quadro ao vivo. Teste de regressão conclui a geração 0 e acompanha as gerações 1, 2 e 3, exigindo observações, saídas finitas e deslocamento físico. NÃO executado.
 - Teste existente `test_episode_moves_one_mini_cell_per_tick` e novo teste com `fixed_delta_seconds` 1/30, 1/60 e 1/120 estão escritos, NÃO executados. A regressão que percorre as gerações 1→3 também NÃO foi executada.
 - Próximo passo: auditar se alguma outra camada (colisão, vida/pontuação, reset ou observação) interrompe o movimento nas gerações 2 e 3; não introduzir movimento forçado ou direção fixa.
+
+
+- CP-061 auditoria estática complementar: `PopulationBreeder` clona cérebros elite e muta cópias independentes; `NeuralNetwork.clone()` preserva arquitetura/pesos, mutação altera parâmetros sem mudar dimensões e `EpisodeRunner.attach_brain()` valida contrato de entradas/saídas antes de conectar. `PopulationRunner._step_member()` executa `observe()` → `decide()` → `step()` em cada geração. Não foi encontrado, nessa trilha, um defeito evidente de conexão/herança neural. Isso não comprova que as saídas sejam úteis nem substitui a regressão/simulação, que continuam proibidas até 100% do Roadmap.
 
 ## Estado real do roadmap
 
