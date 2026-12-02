@@ -106,3 +106,58 @@ class EditorDraftEditingTest {
         assertNotNull(result.error)
         assertEquals(original.blocks, result.draft.blocks)
     }
+
+
+    @Test
+    fun moveBlocksMovesSelectionAsOneGroup() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 1, 1, 1, 1),
+                GridBlock(BlockType.Obstacle, 4, 1, 2, 1),
+            ),
+        )
+
+        val result = original.moveBlocks(setOf(0, 1), 2, 3)
+
+        assertNull(result.error)
+        assertEquals(
+            listOf(
+                GridBlock(BlockType.Wall, 3, 4, 1, 1),
+                GridBlock(BlockType.Obstacle, 6, 4, 2, 1),
+            ),
+            result.draft.blocks,
+        )
+    }
+
+    @Test
+    fun duplicateBlocksKeepsRelativePositions() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 1, 1, 1, 1),
+                GridBlock(BlockType.Obstacle, 4, 1, 2, 1),
+            ),
+        )
+
+        val result = original.duplicateBlocks(setOf(0, 1))
+
+        assertNull(result.error)
+        assertEquals(4, result.draft.blocks.size)
+        assertEquals(GridBlock(BlockType.Wall, 2, 2, 1, 1), result.draft.blocks[2])
+        assertEquals(GridBlock(BlockType.Obstacle, 5, 2, 2, 1), result.draft.blocks[3])
+    }
+
+    @Test
+    fun removeBlocksDeletesAllAndOnlySelectedIndices() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 1, 1, 1, 1),
+                GridBlock(BlockType.Obstacle, 4, 1, 2, 1),
+                GridBlock(BlockType.Hazard, 7, 7, 1, 1),
+            ),
+        )
+
+        val result = original.removeBlocks(setOf(0, 2))
+
+        assertNull(result.error)
+        assertEquals(listOf(GridBlock(BlockType.Obstacle, 4, 1, 2, 1)), result.draft.blocks)
+    }
