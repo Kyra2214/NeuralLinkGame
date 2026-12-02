@@ -36,6 +36,20 @@ def test_episode_moves_one_mini_cell_per_tick():
     assert isclose(end.y - start.y, 0.0, abs_tol=1e-8)
 
 
+def test_mini_cell_displacement_is_independent_of_fixed_delta():
+    for delta in (1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0):
+        runner = EpisodeRunner(
+            create_single_goal_400_phase(),
+            SimulationConfig(fixed_delta_seconds=delta),
+        )
+        runner.agent.transform = Transform2D(position=Vector2(10.0, 200.0))
+        start = runner.agent.transform.position
+        runner.step((1.0, 0.0))
+        end = runner.agent.transform.position
+        assert isclose(end.x - start.x, 0.1, abs_tol=1e-8)
+        assert isclose(end.y - start.y, 0.0, abs_tol=1e-8)
+
+
 def test_mini_grid_map_has_ten_times_world_resolution():
     runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig())
     assert runner.individual_map.world_width == 4000.0
