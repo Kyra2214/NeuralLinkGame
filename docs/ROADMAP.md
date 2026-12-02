@@ -207,7 +207,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
 
-**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android (models/parser, repository e estado do app); regressões Python/JUnit adicionadas, NÃO executadas. A paleta visual do Android ainda não consulta o catálogo para inserir todos os tipos no canvas, e os comportamentos ativos de patrulha, coleta, portas e teletransporte permanecem nas fases seguintes.
+**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android (models/parser, repository e estado do app); CP-063 conectou o catálogo à biblioteca visual do editor e permite selecionar os três tipos já implementados. Regressões Python/JUnit adicionadas, NÃO executadas. A paleta visual do Android ainda não consulta o catálogo para inserir todos os tipos no canvas, e os comportamentos ativos de patrulha, coleta, portas e teletransporte permanecem nas fases seguintes.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
