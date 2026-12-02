@@ -1411,13 +1411,12 @@ class EpisodeRunner:
     ) -> int:
         """Publica uma mensagem estruturada para um indivíduo ou para toda a população.
 
-        Tipos são fatos/experiências, nunca comandos de movimento:
-        area-discovery, interaction-result, object-property, npc-dialogue
-        e experience-note.
+        Tipos são fatos/experiências, nunca comandos ou instruções espaciais:
+        interaction-result, object-property, npc-dialogue e experience-note.
+        Descobertas espaciais são publicadas como resultados sem coordenadas.
         """
         allowed = {
-            "area-discovery", "interaction-result", "object-property",
-            "npc-dialogue", "experience-note",
+            "interaction-result", "object-property", "npc-dialogue", "experience-note",
         }
         if message_type not in allowed:
             raise ValueError(f"Tipo de mensagem coletiva não permitido: {message_type}")
@@ -1435,21 +1434,14 @@ class EpisodeRunner:
         """Retorna mensagens estruturadas já publicadas, inclusive de vidas encerradas."""
         messages = self.recent_collective_messages(limit=limit)
         allowed = {
-            "green-discovery", "area-discovery", "interaction-result",
-            "object-property", "npc-dialogue", "experience-note",
+            "green-discovery", "interaction-result", "object-property",
+            "npc-dialogue", "experience-note",
         }
-        accepted_map_ids = {
-            int(item["message_id"])
-            for item in self._collective_chat_knowledge
-            if item.get("message_type") == "area-discovery"
-        }
+        # Mensagens espaciais antigas permanecem no banco para auditoria, mas não
+        # voltam a ser distribuídas como coordenadas para indivíduos.
         return tuple(
             message for message in messages
             if message["message_type"] in allowed
-            and (
-                message["message_type"] != "area-discovery"
-                or int(message["message_id"]) in accepted_map_ids
-            )
             and (include_self or message["sender_id"] != self.agent_id)
         )
 
@@ -1473,24 +1465,10 @@ class EpisodeRunner:
             payload = message["payload"]
             message_type = message["message_type"]
             chat_types = {
-                "green-discovery", "area-discovery", "interaction-result",
-                "object-property", "npc-dialogue", "experience-note",
+                "green-discovery", "interaction-result", "object-property",
+                "npc-dialogue", "experience-note",
             }
             if message_type in chat_types:
-                if message_type == "area-discovery" and message["sender_id"] != self.agent_id:
-                    message_id = int(message["message_id"])
-                    if message_id not in self._resolved_collective_map_message_ids:
-                        self._pending_collective_map_messages[message_id] = {
-                            "message_id": message_id,
-                            "sender_id": message["sender_id"],
-                            "generation": message["generation"],
-                            "episode_id": message["episode_id"],
-                            "tick": message["tick"],
-                            "message_type": message_type,
-                            "payload": payload,
-                        }
-                        self.collective_communication_stats["messages_received"] += 1
-                    continue
                 if message["sender_id"] != self.agent_id:
                     message_id = int(message["message_id"])
                     if message_id not in self._collective_chat_message_ids:
@@ -1806,16 +1784,14 @@ class EpisodeRunner:
                 )
                 if self.world_knowledge_memory is not None:
                     previous_cell = details.get("consequence", {}).get("previous_cell", {})
-                    self.send_collective_chat("area-discovery", {
-                        "area": {
-                            "x": x, "y": y,
-                            "previous_cell": previous_cell,
-                            "entry_direction": f"{x - int(previous_cell.get('x', x))}:{y - int(previous_cell.get('y', y))}",
-                        },
+                    self.send_collective_chat("experience-note", {
+                        "subject": "spatial-cell-discovery",
+                        "result": "discovered",
+                        "outcome": "positive",
                         "classification": "green",
                         "discovery_tick": self.world.tick,
-                        "lesson": "new-global-cell-discovery",
-                        "evidence": "individual-entered-previously-unknown-cell",
+                        "lesson": "a-new-cell-was-reached-by-this-individual",
+                        "evidence": "individual-entered-a-previously-unknown-cell",
                     })
 
     def report_wrong_path(
