@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -124,7 +125,7 @@ fun PhaseEditorScreen(
                 Tool.Start, Tool.Goal -> tapCell(to)
                 Tool.Select -> {
                     val index = selectedBlockIndex
-                    if (index in draft.blocks.indices) {
+                    if (index in draft.blocks.indices && draft.blocks[index].covers(from)) {
                         report(onEdit { it.moveBlock(index, to.col - from.col, to.row - from.row) })
                     }
                 }
