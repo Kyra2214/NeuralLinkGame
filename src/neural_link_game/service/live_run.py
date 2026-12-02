@@ -332,6 +332,16 @@ class LiveRun:
             "score": episode.score_tracker.score,
             "known_cells": len(episode.individual_map),
             "steps": episode.world.tick,
+            "last_action": list(episode.last_action) if episode.last_action is not None else None,
+            "last_action_magnitude": (
+                round(sum(value * value for value in episode.last_action) ** 0.5, 6)
+                if episode.last_action is not None else None
+            ),
+            "last_displacement": (
+                [round(value, 6) for value in episode.last_displacement]
+                if episode.last_displacement is not None else None
+            ),
+            "stationary_steps": episode._stationary_steps,
         }
 
     def _frame(
