@@ -75,11 +75,16 @@ class GridBlock:
         angle = radians(self.rotation_degrees)
         return max(1, ceil(abs(self.width * sin(angle)) + abs(self.height * cos(angle)) - 1e-9))
 
+    @property
+    def radius(self) -> float:
+        minimum = min(self.width, self.height) / 2.0
+        return max(0.5 if self.block_type == "trap" else 0.75, minimum)
+
     def covers(self, cell: GridCell) -> bool:
         center_x = self.col + self.footprint_width / 2.0 + self.offset_x
         center_y = self.row + self.footprint_height / 2.0 + self.offset_y
         if self.block_type in {"trap", "damage_zone", "safe_zone"}:
-            radius = max(0.5, min(self.width, self.height) / 2.0)
+            radius = self.radius
             nearest_x = min(max(center_x, float(cell.col)), cell.col + 1.0)
             nearest_y = min(max(center_y, float(cell.row)), cell.row + 1.0)
             dx, dy = center_x - nearest_x, center_y - nearest_y
@@ -205,7 +210,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
     angle = radians(block.rotation_degrees)
     if block.block_type in {"trap", "damage_zone", "safe_zone"}:
-        half_x = half_y = max(0.5, min(block.width, block.height) / 2.0)
+        half_x = half_y = block.radius
     else:
         half_x = (block.width * abs(cos(angle)) + block.height * abs(sin(angle))) / 2.0
         half_y = (block.width * abs(sin(angle)) + block.height * abs(cos(angle))) / 2.0
@@ -347,12 +352,12 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         color = BLOCK_TYPES[block.block_type][0]
         if block.block_type in {"trap", "damage_zone"}:
             properties: dict[str, Any] = {
-                "radius": max(0.5, min(block.width, block.height) / 2),
+                "radius": block.radius,
                 "damage": 1.0, "color": color,
                 "trigger": "contact", "trigger_range": 1.0, "delay_seconds": 1.0,
             }
         elif block.block_type == "safe_zone":
-            properties = {"radius": max(0.5, min(block.width, block.height) / 2), "color": color}
+            properties = {"radius": block.radius, "color": color}
         else:
             properties = {
                 "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
