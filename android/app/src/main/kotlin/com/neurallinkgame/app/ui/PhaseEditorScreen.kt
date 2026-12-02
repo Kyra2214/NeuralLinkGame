@@ -84,7 +84,9 @@ fun PhaseEditorScreen(
     onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit, onExit: () -> Unit,
 ) {
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
-    var tool by rememberSaveable { mutableStateOf(Tool.Start) }
+    var tool by rememberSaveable(draft.phaseId) {
+        mutableStateOf(if (draft.phaseId != null) Tool.Select else Tool.Start)
+    }
     var selectedBlockIndices by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     var selectedPoint by rememberSaveable { mutableStateOf<SelectedPoint?>(null) }
     var cellSelection by remember { mutableStateOf(GridCellSelection()) }
