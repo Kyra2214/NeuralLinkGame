@@ -22,7 +22,7 @@
 - `CoreService` agora expõe `elements.catalog`, com categoria, forma, cor, rotação e especificações de propriedades (tipo, obrigatório, default, mínimo e opções).
 - Android tem `ElementDefinitionInfo`/`ElementPropertySpec`, parser, método `NlgRepository.elementCatalog()` e `UiState.elementCatalog` carregado na inicialização.
 - Testes adicionados em `tests/test_element_catalog_api.py` e `ElementCatalogParsingTest`; NÃO executados.
-- CP-063 integrou a biblioteca visual ao `PhaseEditorScreen`: consulta os 16 itens do catálogo, mostra categoria, forma e contratos de propriedades, e habilita `wall`, `obstacle` e `damage_zone`; os demais ficam claramente identificados como “Em integração”. Próximo passo: adapters reais para tipos adicionais (geometria, propriedades e serialização), começando por piso/caminho e zonas, sem tratá-los como editáveis antes da integração completa.
+- CP-063 integrou a biblioteca visual ao `PhaseEditorScreen`: consulta os 16 itens do catálogo, mostra categoria, forma e contratos de propriedades, e habilita `wall`, `obstacle` e `damage_zone`; os demais ficam claramente identificados como “Em integração”. CP-064 adicionou piso/caminho/plataforma: `BlockType`, ferramentas, renderização, colisões, marcadores, payload e `grid_phase` reconhecem `floor`, `path`, `platform`. `floor`/`path` são overlays não bloqueantes; `platform` bloqueia passagem e colide com outros sólidos. `PhaseLoader` já tem factory para esses tipos. Regressões Python/JUnit escritas, NÃO executadas. Próximo passo: adicionar elementos circulares (`trap`/`safe_zone`) com geometria de hit-test coerente e persistência de propriedades específicas.
 
 ## Estado real do roadmap
 
