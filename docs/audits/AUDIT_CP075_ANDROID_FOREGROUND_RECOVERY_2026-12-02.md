@@ -14,6 +14,7 @@ Permitir que o usuário envie um experimento ativo para segundo plano, acompanhe
 ### Serviço Android
 
 - Criado `ExperimentForegroundService` com `CoroutineScope(SupervisorJob() + Dispatchers.IO)`.
+- O serviço adquire `PARTIAL_WAKE_LOCK` enquanto executa e o libera em conclusão/destruição, permitindo continuar o trabalho com a tela apagada sem manter a CPU acordada fora da execução.
 - Declarado no manifesto como serviço não exportado, `stopWithTask=false` e tipo `specialUse`.
 - Criado canal de notificação de baixa importância, notificação persistente e ação **Parar após geração**.
 - A execução começa por uma ação explícita do usuário na tela de Experimentos.
@@ -38,7 +39,7 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 ## Arquivos alterados
 
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ExperimentForegroundService.kt`: serviço, loop de execução, notificação, parada e recuperação.
-- `android/app/src/main/AndroidManifest.xml`: declaração do serviço e permissões.
+- `android/app/src/main/AndroidManifest.xml`: declaração do serviço e permissões, incluindo `WAKE_LOCK`.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/MainActivity.kt`: solicita `POST_NOTIFICATIONS` antes de iniciar e encaminha o início do serviço pela Activity.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/App.kt`: passagem da ação para a tela.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/ExperimentsScreen.kt`: ação **Segundo plano** nos cartões de experimento.
@@ -56,6 +57,8 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 - `788df841` persiste a solicitação de parada através da recriação do processo.
 - `cb1301fa` impede substituir uma sessão ativa por outro ID.
 - `2ec72c3a` solicita a permissão de notificação antes de iniciar a execução.
+- `ba0825f5` adiciona o ciclo de vida do bloqueio parcial de CPU.
+- `38d18e0b` declara a permissão `WAKE_LOCK`.
 - Documentação CP-075: `619762fc`, `ef6adb20`, `04eca280`, `7d388885`.
 
 ## Limites e riscos ainda abertos
