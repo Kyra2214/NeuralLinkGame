@@ -36,6 +36,35 @@ def _has_evidence(value: Any) -> bool:
     return value is not None and value != "" and value != [] and value != {}
 
 
+# Dados completos permanecem no acervo de auditoria. A consulta entregue ao cérebro
+# contém apenas resultados/evidências, nunca observações brutas, ações ou localização.
+_AGENT_PRIVATE_KEYS = frozenset({
+    "state", "observation", "observations", "action", "actions", "action_vector",
+    "action_values", "command", "commands", "move", "movement", "movement_vector",
+    "vector", "vectors", "coordinates", "coordinate", "position", "positions",
+    "x", "y", "dx", "dy", "target_x", "target_y", "cell", "cells", "area",
+    "previous_cell", "entry_direction", "direction", "heading", "velocity",
+    "route", "path", "waypoints",
+})
+
+
+def _agent_safe_payload(value: Any) -> Any:
+    """Filtra recursivamente dados privados antes de entregar conhecimento a um agente."""
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            normalized = str(key).strip().casefold().replace("-", "_").replace(" ", "_")
+            if normalized in _AGENT_PRIVATE_KEYS:
+                continue
+            result[str(key)] = _agent_safe_payload(item)
+        return result
+    if isinstance(value, list):
+        return [_agent_safe_payload(item) for item in value]
+    if isinstance(value, tuple):
+        return [_agent_safe_payload(item) for item in value]
+    return value
+
+
 class CollectiveMemory:
     """Registra descobertas independentemente do score ou vida do autor."""
 
@@ -385,7 +414,7 @@ class CollectiveMemory:
         results: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
-            item["payload"] = json.loads(item.pop("payload_json"))
+            item["payload"] = _agent_safe_payload(json.loads(item.pop("payload_json")))
             results.append(item)
         return tuple(results)
 
