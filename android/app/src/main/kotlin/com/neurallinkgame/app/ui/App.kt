@@ -70,8 +70,10 @@ fun NlgApp(viewModel: NlgViewModel) {
                 when (tab) {
                     Tab.Phases -> when {
                         state.draft != null -> PhaseEditorScreen(
-                            draft = state.draft!!, canUndo = state.draftHistory.isNotEmpty(), saving = state.savingDraft,
-                            onEdit = viewModel::editDraft, onNotify = viewModel::notify, onUndo = viewModel::undoDraft,
+                            draft = state.draft!!, canUndo = state.draftHistory.canUndo,
+                            canRedo = state.draftHistory.canRedo, saving = state.savingDraft,
+                            onEdit = viewModel::editDraft, onNotify = viewModel::notify,
+                            onUndo = viewModel::undoDraft, onRedo = viewModel::redoDraft,
                             onSave = viewModel::saveDraft, onExit = viewModel::discardDraft,
                         )
                         state.settingUp -> PhaseSetupScreen(onStart = viewModel::startDraft, onCancel = viewModel::cancelSetup)
