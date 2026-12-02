@@ -32,7 +32,9 @@ BLOCK_TYPES: dict[str, tuple[str, bool]] = {
     "wall": ("#7d8794", True),
     "obstacle": ("#8a6d4b", True),
     "platform": ("#647d83", True),
+    "trap": ("#bd594e", False),
     "damage_zone": ("#a94343", False),
+    "safe_zone": ("#438b70", False),
 }
 
 
@@ -70,6 +72,14 @@ class GridBlock:
         return max(1, ceil(abs(self.width * sin(angle)) + abs(self.height * cos(angle)) - 1e-9))
 
     def covers(self, cell: GridCell) -> bool:
+        center_x = self.col + self.footprint_width / 2.0 + self.offset_x
+        center_y = self.row + self.footprint_height / 2.0 + self.offset_y
+        if self.block_type in {"trap", "damage_zone", "safe_zone"}:
+            radius = max(0.5, min(self.width, self.height) / 2.0)
+            nearest_x = min(max(center_x, float(cell.col)), cell.col + 1.0)
+            nearest_y = min(max(center_y, float(cell.row)), cell.row + 1.0)
+            dx, dy = center_x - nearest_x, center_y - nearest_y
+            return dx * dx + dy * dy < radius * radius - 1e-9
         angle = radians(self.rotation_degrees)
         quarter_turn = self.rotation_degrees % 90.0
         if (quarter_turn < 1e-9 or 90.0 - quarter_turn < 1e-9) and abs(self.offset_x) < 1e-9 and abs(self.offset_y) < 1e-9:
@@ -328,10 +338,14 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             block.row + block.footprint_height / 2 + block.offset_y,
         )
         color = BLOCK_TYPES[block.block_type][0]
-        if block.block_type == "damage_zone":
+        if block.block_type in {"trap", "damage_zone"}:
             properties: dict[str, Any] = {
-                "radius": max(0.5, min(block.width, block.height) / 2), "damage": 1.0, "color": color,
+                "radius": max(0.5, min(block.width, block.height) / 2),
+                "damage": 1.0, "color": color,
+                "trigger": "contact", "trigger_range": 1.0, "delay_seconds": 1.0,
             }
+        elif block.block_type == "safe_zone":
+            properties = {"radius": max(0.5, min(block.width, block.height) / 2), "color": color}
         else:
             properties = {
                 "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
