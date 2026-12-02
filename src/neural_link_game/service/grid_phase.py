@@ -75,7 +75,7 @@ class GridBlock:
 
     @property
     def footprint_height(self) -> int:
-        if self.block_type in {"trap", "damage_zone", "safe_zone"}:
+        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
             return self.height
         angle = radians(self.rotation_degrees)
         return max(1, ceil(abs(self.width * sin(angle)) + abs(self.height * cos(angle)) - 1e-9))
@@ -88,7 +88,7 @@ class GridBlock:
     def covers(self, cell: GridCell) -> bool:
         center_x = self.col + self.footprint_width / 2.0 + self.offset_x
         center_y = self.row + self.footprint_height / 2.0 + self.offset_y
-        if self.block_type in {"trap", "damage_zone", "safe_zone"}:
+        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
             radius = self.radius
             nearest_x = min(max(center_x, float(cell.col)), cell.col + 1.0)
             nearest_y = min(max(center_y, float(cell.row)), cell.row + 1.0)
@@ -250,7 +250,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
     angle = radians(block.rotation_degrees)
-    if block.block_type in {"trap", "damage_zone", "safe_zone"}:
+    if block.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
         half_x = half_y = block.radius
     else:
         half_x = (block.width * abs(cos(angle)) + block.height * abs(sin(angle))) / 2.0
@@ -363,7 +363,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
     if len(raw_blocks) > MAX_BLOCKS:
         raise GridPhaseError(f"Máximo de {MAX_BLOCKS} blocos por fase.")
     blocks = [_block(item, index, cols, rows, known_layers) for index, item in enumerate(raw_blocks)]
-    teleporter_indices = [index for index, block in enumerate(blocks) if block.block_type == "teleporter"]
+    teleporter_indices = [index + 1 for index, block in enumerate(blocks) if block.block_type == "teleporter"]
     if len(teleporter_indices) % 2:
         raise GridPhaseError("Teletransportadores devem ser colocados em pares; cada entrada precisa de um destino.")
     for index, block in enumerate(blocks):
