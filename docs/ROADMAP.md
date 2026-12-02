@@ -7,6 +7,14 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
+## CP-067: diagnóstico explícito de imobilidade e penalidade
+
+- O quadro ao vivo classifica cada indivíduo como `moving`, `zero_action`, `collision_blocked`, `no_displacement` ou `not_observed`, usando ação física, deslocamento e contatos do último passo.
+- Expõe também `inactivity_penalty_applied`, permitindo identificar quando a penalidade de inatividade já foi aplicada àquela vida.
+- A auditoria estática identificou que a penalidade legada de -50 só é aplicada após 10 passos consecutivos sem deslocamento **e** com ação praticamente nula. Um indivíduo com ação não nula bloqueada por colisão não entra nessa condição.
+- Isso é uma pista concreta para separar cérebro que emite ação nula de bloqueio físico; não prova que esse seja o caso observado nas gerações posteriores.
+- **Status:** telemetria implementada; NÃO validada por execução. Nenhuma regra de pontuação, sobrevivência ou movimento foi alterada.
+
 
 - A reprodução atual clona cérebros de elites e muta os demais; todos são conectados aos novos `EpisodeRunner` antes da execução.
 - `PopulationRunner` chama observação, decisão neural e passo físico para cada membro ativo, sem um caminho de execução separado por geração.
