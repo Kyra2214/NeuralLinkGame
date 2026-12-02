@@ -51,8 +51,13 @@ class NlgRepository(private val bridge: CoreBridge) {
         chatDecision: Boolean, lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String,
     ) : Result<ExperimentState> {
         val budget = bridge.mobileExecutionBudget(resourceProfile)
-        require(populationSize <= budget.getInt("max_population_size")) {
-            "O perfil móvel efetivo permite até ${budget.getInt("max_population_size")} indivíduos. Reduza a população ou escolha outro perfil."
+        val maximumPopulation = budget.getInt("max_population_size")
+        if (populationSize > maximumPopulation) {
+            return Result.failure(
+                IllegalArgumentException(
+                    "O perfil móvel efetivo permite até $maximumPopulation indivíduos. Reduza a população ou escolha outro perfil.",
+                ),
+            )
         }
         return request(
             "experiments.create",
