@@ -1,6 +1,15 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Serviço Android em primeiro plano e retomada (CP-075)
+- Criado `ExperimentForegroundService` com notificação persistente, ação para parar na fronteira da geração e recuperação do ID da execução após recriação do processo.
+- A tela de Experimentos ganhou a ação **Segundo plano**. O serviço retoma sessões persistidas, executa gerações rápidas ou continua uma geração ao vivo sem depender da Activity.
+- A retomada usa `experiments.resume`; o núcleo mantém checkpoint de entrada/diário de recuperação e grava a próxima população na conclusão da geração. Uma geração interrompida é retomada da última fronteira íntegra.
+- Declarado foreground service `specialUse` e permissões Android correspondentes; a justificativa e a elegibilidade de distribuição ainda precisam de validação.
+- Sem build/testes/teste em dispositivo nesta etapa, conforme a regra de validação somente ao final do roadmap.
+
+
+## [Unreleased] - 2026-12-02
 ### Armazenamento Android e NLGBundle (CP-074)
 - Adicionada aba Dados com exportação para destino escolhido no Storage Access Framework e importação a partir de arquivo selecionado.
 - A importação verifica o pacote antes de adicioná-lo e não sobrescreve dados existentes; a cópia temporária em `inbox/` é removida ao final.
