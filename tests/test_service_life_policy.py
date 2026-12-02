@@ -82,7 +82,9 @@ def test_score_floor_ends_a_life_in_the_live_service_path(tmp_path):
     _live(service)  # inicia a LiveRun, que prepara a geração e seus indivíduos
     target = _members(service)[0]
     assert target.episode.status == "running"
-    target.episode.score_tracker.score = -30
+    # O primeiro deslocamento pode render +2 pela descoberta da célula; começa
+    # em -32 para terminar exatamente no piso -30 após essa recompensa legítima.
+    target.episode.score_tracker.score = -32
     _live(service)  # o próximo tick deve aplicar a política já dentro da execução ao vivo
     finished = [m for m in _members(service) if m.episode.status == "failure"]
     ended = [m for m in finished if m.episode.result().reason == "score_floor"]
