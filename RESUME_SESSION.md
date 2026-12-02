@@ -4,7 +4,7 @@
 
 **Atualizado em:** 2026-12-02 (CP-061)
 **Branch autorizada:** main  
-**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 permanece em progresso no editor Android. CP-061 iniciou auditoria do comportamento das gerações descendentes; commits: `97460e5` (telemetria por episódio), `7026db9` (quadro ao vivo), `4c6e3f8` e `d965e7e` (regressão geração 0→1). A causa da imobilidade ainda não foi isolada nem corrigida. Testes NÃO executados.
+**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. CP-060 permanece em progresso no editor Android. CP-061 iniciou auditoria do comportamento das gerações descendentes; commits: `97460e5` (telemetria por episódio), `7026db9` (quadro ao vivo), `4c6e3f8`, `d965e7e` e `ffe19e2` (regressão geração 0→1). A causa da imobilidade ainda não foi isolada nem corrigida. Testes NÃO executados.
 
 ## Auditoria prioritária: descendentes imóveis (CP-061)
 
