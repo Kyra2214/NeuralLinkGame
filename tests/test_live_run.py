@@ -61,6 +61,28 @@ def test_generation_finishes_and_next_call_starts_the_next_one(tmp_path):
     assert following["started"] is True and following["generation"] == 1
 
 
+def test_descendants_receive_neural_actions_and_move_after_generation_zero(tmp_path):
+    service = _service(tmp_path, steps=12)
+    first = _step(service, 500)
+    assert first["generation_finished"] is True
+
+    second = _step(service)
+    assert second["started"] is True and second["generation"] == 1
+    diagnostics = second["members"]
+    assert len(diagnostics) == 3
+    # Toda vida descendente precisa produzir uma ação finita; ao menos uma deve
+    # converter a decisão em deslocamento físico no primeiro tick.
+    assert all(member["last_action"] is not None for member in diagnostics)
+    assert all(member["last_action_magnitude"] is not None for member in diagnostics)
+    assert all(value >= 0 for member in diagnostics for value in member["last_action"])
+    assert any(member["last_action_magnitude"] > 1e-8 for member in diagnostics)
+    assert any(
+        member["last_displacement"] is not None
+        and sum(value * value for value in member["last_displacement"]) > 1e-12
+        for member in diagnostics
+    )
+
+
 def test_run_generation_is_refused_while_live_and_abort_restores(tmp_path):
     service = _service(tmp_path)
     _step(service, 3)
