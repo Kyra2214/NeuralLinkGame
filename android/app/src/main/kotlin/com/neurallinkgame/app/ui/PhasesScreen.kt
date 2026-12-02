@@ -49,10 +49,11 @@ import com.neurallinkgame.app.PhasePreview
 fun PhasesScreen(
     phases: List<PhaseEntry>, loading: Boolean, opening: String?, preview: PhasePreview?, issues: List<PhaseIssue>,
     onOpen: (String) -> Unit, onClose: () -> Unit, onRefresh: () -> Unit, onNew: () -> Unit,
+    onEdit: (String) -> Unit,
 ) {
     if (preview != null) {
         BackHandler(onBack = onClose)
-        PhaseDetail(preview, issues, onClose)
+        PhaseDetail(preview, issues, onClose, onEdit)
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -140,7 +141,9 @@ private fun severityLabel(severity: String): String = when {
 }
 
 @Composable
-private fun PhaseDetail(preview: PhasePreview, issues: List<PhaseIssue>, onClose: () -> Unit) {
+private fun PhaseDetail(
+    preview: PhasePreview, issues: List<PhaseIssue>, onClose: () -> Unit, onEdit: (String) -> Unit,
+) {
     var selectedId by rememberSaveable(preview.phaseId) { mutableStateOf<String?>(null) }
     val palette = NlgTheme.colors.series
     val types = remember(preview) { preview.entities.map { it.type }.distinct().sorted() }
@@ -153,7 +156,12 @@ private fun PhaseDetail(preview: PhasePreview, issues: List<PhaseIssue>, onClose
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onClose) { Text("← Voltar às fases") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onClose) { Text("← Voltar às fases") }
+                        if (preview.editableInGrid) {
+                            Button(onClick = { onEdit(preview.phaseId) }) { Text("Editar grade") }
+                        }
+                    }
                     Text(preview.name, style = MaterialTheme.typography.headlineSmall)
                     Text(
                         "${preview.phaseId} · rev ${preview.revision} · %.0f × %.0f".format(preview.worldWidth, preview.worldHeight),
