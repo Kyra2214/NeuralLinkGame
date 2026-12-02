@@ -9,6 +9,15 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
+## CP-076: perfis adaptativos de recursos móveis
+
+- O diálogo de novo experimento oferece Económico, Equilibrado e Desempenho, com limites máximos de população 8/16/32.
+- Os perfis são convertidos em `ExecutionBudget`: `max_workers=1` (execução serial deliberada até benchmark), `max_population_size`, `max_population_steps`, `max_wall_seconds` e `max_memory_bytes`.
+- O teto de memória é calculado no aparelho no momento da criação a partir de PSS/heap como linha de base e uma folga relativa à memória disponível, com piso de segurança; não usa `hard_memory_limit_bytes`/RLIMIT_AS.
+- Battery Saver ou temperatura moderada reduzem um nível; temperatura severa força Económico. A UI aplica o teto efetivo também à validação do tamanho da população.
+- Os limites são persistidos no manifesto pelo contrato existente de `ExecutionBudget`; o núcleo aplica os limites por geração e recusa reproduzir uma geração parcial se tempo/passos/memória excederem o orçamento.
+- **Status:** presets Android, adaptação térmica/energia e integração no fluxo de criação escritos; sem build, teste, benchmark ou calibração em aparelho. Valores são heurísticos iniciais e permanecem `[~]`.
+
 ## CP-075: execução Android em primeiro plano e retomada por checkpoint
 
 - Serviço Android `ExperimentForegroundService` declarado como foreground service `specialUse`, com notificação persistente, `PARTIAL_WAKE_LOCK` durante a execução, ação para parar após a geração atual e restauração do identificador em caso de recriação do processo.
@@ -718,7 +727,7 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Criar editor de fases por toque (arrastar, pinça, rotação, seleção múltipla) sobre o mesmo formato de fase. CP-035: editor de grade (tamanho, A, B, paredes/obstáculos/perigos, zoom, desfazer) via `phases.create_from_grid`. CP-049: seleção visual de blocos, movimentação por arraste, duplicação e exclusão. CP-050: rotação de 90° integrada ao transform físico e à ocupação da grade. CP-051: seleção múltipla e operações em grupo. CP-052: copiar/colar de conjuntos com validação. CP-053: painel contextual de propriedades para tipo/dimensões dos blocos. Faltam edição abrangente de fases existentes, mais elementos, ângulos arbitrários, propriedades avançadas e camadas. Testes escritos, sem build/execução.
 - [~] Definir armazenamento no Android: diretório privado do app já é usado; importação/exportação de NLGBundle pelo seletor de arquivos do sistema implementadas em CP-074; build e validação em aparelho pendentes.
 - [~] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema (CP-075: serviço, notificação e ação Segundo plano escritos; validação final pendente).
-- [ ] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget`.
+- [~] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget` (CP-076: três presets adaptativos implementados; calibração em aparelhos pendente).
 - [ ] Medir desempenho em dispositivos reais (propagação da MLP, raios, física, geração completa) e registrar os hotspots comprovados.
 - [ ] Portar para Kotlin, de forma autoral, somente os hotspots comprovados, mantendo a implementação Python como referência.
 - [ ] Criar testes de paridade numérica e determinismo por seed entre Python e Kotlin.
