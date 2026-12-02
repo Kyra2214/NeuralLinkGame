@@ -6,8 +6,8 @@
 - `EpisodeRunner` mantém a última ação física e o deslocamento efetivamente produzido em cada tick.
 - O quadro ao vivo expõe norma da observação, saída neural bruta, ação física selecionada, magnitude, deslocamento e contador de imobilidade por indivíduo. Isso separa entrada sem sinal, cérebro silencioso, substituição da ação por memória e bloqueio físico.
 - Adicionado teste de regressão que conclui a geração 0, inicia a geração 1 e verifica decisões finitas e deslocamento entre descendentes.
-- A auditoria confirmou que `PopulationBreeder` clona/muta e conecta os cérebros e que `PopulationRunner` executa observação, decisão e passo nas gerações seguintes. A causa da imobilidade ainda não foi isolada nem corrigida.
-- Testes adicionados, NÃO executados. Nenhuma simulação, build ou benchmark executado.
+- A auditoria confirmou que `PopulationBreeder` clona/muta e conecta os cérebros e que `PopulationRunner` executa observação, decisão e passo nas gerações seguintes. **Causa concreta encontrada e corrigida:** `_configure_mini_grid_movement()` dividia a velocidade-base por 10, embora a distância desejada por tick seja 0,1 unidade de mundo. Isso deixava o deslocamento em apenas 0,001667 unidade por tick com `fixed_delta_seconds=1/60`, dez vezes menor que a mini-célula esperada. A velocidade agora é convertida por `1 / (subdivisions * fixed_delta_seconds)`, preservando exatamente 0,1 unidade por tick no fator padrão.
+- Teste existente de uma mini-célula por tick e nova regressão com `fixed_delta_seconds` de 1/30, 1/60 e 1/120 adicionados/atualizados, NÃO executados. Nenhuma simulação, build ou benchmark executado.
 
 ### Editor Android: base de posicionamento contínuo (CP-060, parcial)
 - `GridBlock` agora carrega `offsetX`/`offsetY` contínuos em unidades de célula, normalizados em `[-0.5, 0.5)`; valores antigos continuam equivalentes a zero.
