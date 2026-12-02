@@ -188,3 +188,27 @@ class EditorDraftEditingTest {
         assertNotNull(result.error)
         assertEquals(original.blocks, result.draft.blocks)
     }
+
+
+    @Test
+    fun updateBlockChangesTypeAndDimensions() {
+        val result = draft().updateBlock(0, BlockType.Hazard, 3, 2)
+
+        assertNull(result.error)
+        assertEquals(GridBlock(BlockType.Hazard, 2, 2, 3, 2), result.draft.blocks.single())
+    }
+
+    @Test
+    fun updateBlockRejectsOverlapWithoutChangingDraft() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 1, 1, 1, 1),
+                GridBlock(BlockType.Obstacle, 4, 1, 1, 1),
+            ),
+        )
+
+        val result = original.updateBlock(0, BlockType.Wall, 4, 1)
+
+        assertNotNull(result.error)
+        assertEquals(original.blocks, result.draft.blocks)
+    }
