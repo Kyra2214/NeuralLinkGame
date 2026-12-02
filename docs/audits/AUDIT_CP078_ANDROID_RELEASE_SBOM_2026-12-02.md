@@ -8,8 +8,9 @@
 ## 1. Assinatura de release
 
 - O build lê quatro variáveis de ambiente: NLG_RELEASE_STORE_FILE, NLG_RELEASE_STORE_PASSWORD, NLG_RELEASE_KEY_ALIAS e NLG_RELEASE_KEY_PASSWORD.
-- Se parte das variáveis estiver configurada sem o conjunto completo, o Gradle falha explicitamente.
+- Se parte das variáveis estiver configurada sem o conjunto completo, o Gradle falha explicitamente; se nenhuma estiver presente, as tarefas packageRelease/bundleRelease são bloqueadas para impedir artefato unsigned.
 - Nenhuma keystore, senha, alias secreto ou credencial foi gerada ou adicionada ao repositório.
+- O wrapper está incompleto no repositório (faltam gradlew/gradlew.bat e gradle-wrapper.jar); o primeiro build exige Gradle 8.9 instalado ou conclusão do wrapper.
 - A keystore deve ser criada e custodiada pelo publicador; o procedimento está em docs/ANDROID_RELEASE.md.
 
 ## 2. ABIs
@@ -57,6 +58,9 @@
 - 2cd35aa3: orientação de relacionamentos SPDX para build/test/runtime.
 - 9faf2af2: PURL genérico e URL oficial para Gradle Wrapper.
 - 5eea593c: incorpora app Gradle/Wrapper ao namespace e inclui dependências inline.
+- de5170fd: corrige regex de dependências inline.
+- 9442fc05: bloqueia release sem assinatura.
+- 7afb272b: corrige instruções para Gradle instalado sem wrapper.
 - de5170fd: corrige o parser das dependências inline.
 - a0ad75c0: quadro de licenças Android diretas.
 - 7603f00f: integração do inventário nativo por ABI ao fluxo SBOM.
