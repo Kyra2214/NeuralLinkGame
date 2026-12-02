@@ -367,3 +367,42 @@ def test_platform_blocks_path_and_colliding_blockers_are_rejected(tmp_path):
     )
     assert response["ok"] is False
     assert "se sobrepõem" in response["error"]["message"]
+
+
+def test_trap_and_safe_zone_use_circular_footprints_and_catalog_radii(tmp_path):
+    trap = GridBlock("trap", 4, 4, 1, 1)
+    damage = GridBlock("damage_zone", 4, 4, 1, 1)
+    safe = GridBlock("safe_zone", 4, 4, 1, 1)
+    assert trap.radius == pytest.approx(0.5)
+    assert damage.radius == pytest.approx(0.75)
+    assert safe.radius == pytest.approx(0.75)
+    assert not trap.covers(GridCell(5, 4))
+    assert damage.covers(GridCell(5, 4))
+    assert safe.covers(GridCell(5, 4))
+    assert path_exists(10, 10, GridCell(0, 0), GridCell(9, 9), [damage, safe, trap])
+
+    response = _create(
+        tmp_path,
+        blocks=[
+            {"type": "trap", "col": 4, "row": 4, "w": 1, "h": 1},
+            {"type": "safe_zone", "col": 6, "row": 6, "w": 1, "h": 1},
+        ],
+    )
+    assert response["ok"], response
+    payload = json.loads(
+        CoreService(tmp_path / "project").handle(
+            "phases.get", {"phase_id": "minha-fase"}
+        )["result"]["document"]
+    )["payload"]
+    entities = {item["entity_type"]: item for item in payload["entities"]}
+    assert entities["trap"]["properties"]["radius"] == pytest.approx(0.5)
+    assert entities["safe_zone"]["properties"]["radius"] == pytest.approx(0.75)
+
+
+def test_circular_zone_cannot_extend_outside_the_world(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{"type": "safe_zone", "col": 0, "row": 0, "w": 1, "h": 1}],
+    )
+    assert response["ok"] is False
+    assert "limites da grade" in response["error"]["message"]
