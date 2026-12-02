@@ -99,7 +99,7 @@ fun ExperimentsScreen(
             items(experiments, key = { it.id }) { summary ->
                 ExperimentCard(summary, states[summary.id], summary.id in busy, onRun, onResume, { finishing = it },
                     { deleting = it }, onOpenLab, onLive, onBackgroundRun,
-                    backgroundExperimentId == experiment.id, onBackgroundStop)
+                    backgroundExperimentId == summary.id, onBackgroundStop)
             }
         }
     }
