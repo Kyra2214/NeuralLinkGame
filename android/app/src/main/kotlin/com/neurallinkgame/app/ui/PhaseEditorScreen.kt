@@ -87,8 +87,8 @@ fun PhaseEditorScreen(
     var tool by rememberSaveable(draft.phaseId) {
         mutableStateOf(if (draft.phaseId != null) Tool.Select else Tool.Start)
     }
-    var selectedBlockIndices by rememberSaveable { mutableStateOf(emptyList<Int>()) }
-    var selectedPoint by rememberSaveable { mutableStateOf<SelectedPoint?>(null) }
+    var selectedBlockIndices by rememberSaveable(draft.phaseId) { mutableStateOf(emptyList<Int>()) }
+    var selectedPoint by rememberSaveable(draft.phaseId) { mutableStateOf<SelectedPoint?>(null) }
     var cellSelection by remember { mutableStateOf(GridCellSelection()) }
     var selectedBlockType by rememberSaveable { mutableStateOf(BlockType.Wall) }
     var clipboard by remember { mutableStateOf(emptyList<GridBlock>()) }
