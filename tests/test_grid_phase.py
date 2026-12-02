@@ -88,7 +88,9 @@ def test_same_name_gets_a_new_id_and_never_overwrites(tmp_path):
     assert (first, second) == ("minha-fase", "minha-fase-2")
     clash = service.handle("phases.create_from_grid", _draft(phase_id="minha-fase"))
     assert clash["ok"] is False and "já existe" in clash["error"]["message"]
-    assert service.handle("phases.create_from_grid", _draft(phase_id="minha-fase", overwrite=True))["ok"]
+    updated = service.handle("phases.create_from_grid", _draft(phase_id="minha-fase", overwrite=True))
+    assert updated["ok"]
+    assert updated["result"]["revision"] == 2
 
 
 def test_slug_and_unique_id():
