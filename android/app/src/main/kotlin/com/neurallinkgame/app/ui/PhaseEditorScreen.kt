@@ -27,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -81,7 +80,7 @@ fun PhaseEditorScreen(
 ) {
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
-    var selectedBlockIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var selectedBlockIndex by rememberSaveable { mutableStateOf(-1) }
     var widthText by rememberSaveable { mutableStateOf("1") }
     var heightText by rememberSaveable { mutableStateOf("1") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
@@ -361,7 +360,7 @@ private fun GridCanvas(
         draft.blocks.forEachIndexed { index, block ->
             val topLeft = Offset(offset.x + block.col * scale, offset.y + block.row * scale)
             val blockSize = Size(block.w * scale, block.h * scale)
-            if (topLeft.x > size.width || topLeft.y > size.height || topLeft.x + blockSize.width < 0f || topLeft.y + blockSize.height < 0f) return@forEach
+            if (topLeft.x > size.width || topLeft.y > size.height || topLeft.x + blockSize.width < 0f || topLeft.y + blockSize.height < 0f) return@forEachIndexed
             if (block.type == BlockType.Hazard) {
                 val radius = max(0.5f, min(block.w, block.h) / 2f) * scale
                 drawCircle(blockColor(block.type).copy(alpha = 0.6f), radius, topLeft + Offset(blockSize.width / 2f, blockSize.height / 2f))
