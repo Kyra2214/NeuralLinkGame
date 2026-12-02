@@ -59,8 +59,9 @@ data class GridBlock(
     val footprintHeight: Int get() = if (type.circular) h else
         ceil(abs(w * sin(radians)) + abs(h * cos(radians)) - 1e-9).toInt().coerceAtLeast(1)
     val radius: Double get() = when (type) {
-        BlockType.Trap, BlockType.Key -> maxOf(0.5, minOf(w, h) / 2.0)
-        BlockType.Teleporter -> maxOf(0.4, minOf(w, h) / 2.0)
+        BlockType.Trap -> maxOf(0.5, minOf(w, h) / 2.0)
+        BlockType.Key -> 0.2
+        BlockType.Teleporter -> 0.4
         BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(w, h) / 2.0)
         else -> 0.0
     }
@@ -134,7 +135,7 @@ data class EditorDraft(
         val angle = Math.toRadians(block.rotationDegrees)
         val halfX = if (block.type.circular) block.radius else
             (block.w * abs(cos(angle)) + block.h * abs(sin(angle))) / 2.0
-        val halfY = if (block.type.circular) maxOf(0.5, minOf(block.w, block.h) / 2.0) else
+        val halfY = if (block.type.circular) block.radius else
             (block.w * abs(sin(angle)) + block.h * abs(cos(angle))) / 2.0
         val centerX = block.col + block.footprintWidth / 2.0 + block.offsetX
         val centerY = block.row + block.footprintHeight / 2.0 + block.offsetY
@@ -148,7 +149,7 @@ data class EditorDraft(
         val angle = Math.toRadians(first.rotationDegrees)
         val halfX = if (first.type.circular) first.radius else
             (first.w * abs(cos(angle)) + first.h * abs(sin(angle))) / 2.0
-        val halfY = if (first.type.circular) maxOf(0.5, minOf(first.w, first.h) / 2.0) else
+        val halfY = if (first.type.circular) first.radius else
             (first.w * abs(sin(angle)) + first.h * abs(cos(angle))) / 2.0
         val centerX = first.col + first.footprintWidth / 2.0 + first.offsetX
         val centerY = first.row + first.footprintHeight / 2.0 + first.offsetY
