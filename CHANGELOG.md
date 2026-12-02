@@ -2,6 +2,14 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: rotação de blocos integrada ao núcleo (CP-050, parcial)
+- `GridBlock` passou a guardar `rotationDegrees` (0/90/180/270) e calcular sua ocupação real na grade. O editor oferece “Girar 90°” para o bloco selecionado e desenha a rotação ao redor do centro da área ocupada.
+- `EditorDraft.toParams()` envia `rotation_degrees`; `service/grid_phase.py` valida os ângulos, considera a footprint rotacionada na colisão com A/B e na busca de caminho e cria `Transform2D.rotation_radians`, aproveitando a física retangular rotacionada já suportada pelo motor.
+- Testes JUnit e Python adicionados para footprint, bloqueio de caminho, persistência do transform e rejeição de ângulos inválidos. NÃO executados; build Android não executado.
+- Limite atual: rotação em passos de 90°; ângulos arbitrários, seleção múltipla, copiar/colar, propriedades e camadas permanecem pendentes.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: seleção e operações sobre blocos (CP-049, parcial)
 - `EditorDraft` agora oferece movimentação de blocos com preservação de tipo/tamanho e validação de limites, A/B e sobreposição; duplicação em célula adjacente com verificação de espaço; e exclusão por índice selecionado.
 - `PhaseEditorScreen` ganhou ferramenta Selecionar, destaque visual do bloco, arraste para mover e ações Duplicar/Excluir. A ferramenta Mover continua dedicada ao pan/zoom da câmera.
