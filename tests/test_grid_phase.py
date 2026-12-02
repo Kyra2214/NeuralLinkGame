@@ -406,3 +406,89 @@ def test_circular_zone_cannot_extend_outside_the_world(tmp_path):
     )
     assert response["ok"] is False
     assert "limites da grade" in response["error"]["message"]
+
+
+def test_grid_editor_creates_key_and_locked_door_with_matching_reference(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[
+            {"type": "key", "col": 2, "row": 2, "w": 1, "h": 1, "properties": {"key_id": "vault"}},
+            {"type": "door", "col": 5, "row": 2, "w": 1, "h": 2, "properties": {"key_id": "vault", "is_open": False}},
+        ],
+    )
+
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"])["payload"]
+    entities = {item["entity_type"]: item for item in payload["entities"] if item["entity_type"] in {"key", "door"}}
+    assert entities["key"]["properties"]["key_id"] == "vault"
+    assert entities["door"]["properties"]["key_id"] == "vault"
+    assert entities["door"]["properties"]["is_open"] is False
+    assert service.handle("phases.validate", {"phase_id": "minha-fase"})["result"]["valid"] is True
+
+
+def test_grid_editor_rejects_door_with_missing_key_reference(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{"type": "door", "col": 5, "row": 2, "w": 1, "h": 2, "properties": {"key_id": "missing"}}],
+    )
+
+    assert response["ok"] is False
+    assert "chave" in response["error"]["message"].lower()
+
+
+def test_grid_editor_pairs_teleporters_and_persists_target_ids(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[
+            {"type": "teleporter", "col": 2, "row": 2, "w": 1, "h": 1},
+            {"type": "teleporter", "col": 7, "row": 7, "w": 1, "h": 1, "properties": {"dangerous": True, "cooldown_steps": 3}},
+        ],
+    )
+
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"])["payload"]
+    teleporters = [item for item in payload["entities"] if item["entity_type"] == "teleporter"]
+    assert len(teleporters) == 2
+    assert teleporters[0]["properties"]["target_entity_id"] == teleporters[1]["entity_id"]
+    assert teleporters[1]["properties"]["target_entity_id"] == teleporters[0]["entity_id"]
+    assert teleporters[1]["properties"]["dangerous"] is True
+    assert teleporters[1]["properties"]["cooldown_steps"] == 3
+    assert service.handle("phases.validate", {"phase_id": "minha-fase"})["result"]["valid"] is True
+
+
+def test_grid_editor_rejects_unpaired_teleporter(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{"type": "teleporter", "col": 2, "row": 2, "w": 1, "h": 1}],
+    )
+
+    assert response["ok"] is False
+    assert "pares" in response["error"]["message"]
+
+
+def test_grid_editor_creates_crate_with_interaction_properties(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{"type": "crate", "col": 3, "row": 3, "w": 1, "h": 1,
+                 "properties": {"auto_pickup": True, "maximum_impulse": 7.5}}],
+    )
+
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"])["payload"]
+    crate = next(item for item in payload["entities"] if item["entity_type"] == "crate")
+    assert crate["properties"]["auto_pickup"] is True
+    assert crate["properties"]["maximum_impulse"] == 7.5
+
+
+def test_grid_editor_rejects_invalid_interaction_properties(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[{"type": "crate", "col": 3, "row": 3, "w": 1, "h": 1,
+                 "properties": {"auto_pickup": "yes"}}],
+    )
+
+    assert response["ok"] is False
+    assert "auto_pickup" in response["error"]["message"]
