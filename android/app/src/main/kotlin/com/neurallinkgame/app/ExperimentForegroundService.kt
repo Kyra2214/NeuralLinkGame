@@ -30,6 +30,7 @@ class ExperimentForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var stopAfterGeneration = false
     private var runJob: kotlinx.coroutines.Job? = null
+    private var activeExperimentId: String? = null
     private lateinit var bridge: CoreBridge
 
     override fun onCreate() {
@@ -55,6 +56,10 @@ class ExperimentForegroundService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
+                if (runJob?.isActive == true && activeExperimentId != null && activeExperimentId != id) {
+                    updateNotification("O experimento $activeExperimentId já está em execução.")
+                    return START_STICKY
+                }
                 getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                     .edit().putString(KEY_EXPERIMENT_ID, id).apply()
                 stopAfterGeneration = if (intent == null) {
@@ -67,6 +72,7 @@ class ExperimentForegroundService : Service() {
                 }
                 startAsForeground()
                 if (runJob?.isActive != true) {
+                    activeExperimentId = id
                     runJob = scope.launch { runExperiment(id, startId) }
                 }
                 return START_STICKY
@@ -112,6 +118,7 @@ class ExperimentForegroundService : Service() {
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().remove(KEY_EXPERIMENT_ID).putBoolean(KEY_STOP_REQUESTED, false).apply()
+            activeExperimentId = null
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
