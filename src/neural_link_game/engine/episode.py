@@ -194,6 +194,9 @@ class EpisodeRunner:
         self.exploration_pressure = ExplorationPressureTracker()
         self._stationary_steps = 0
         self._stationary_penalty_applied = False
+        # Última ação física e deslocamento: diagnóstico leve do ciclo decisão→movimento.
+        self.last_action: tuple[float, ...] | None = None
+        self.last_displacement: tuple[float, float] | None = None
         self.shared_episodic_memory = False
         self.world_knowledge_memory: Any | None = None
         self.collective_publish_enabled = False
@@ -645,6 +648,8 @@ class EpisodeRunner:
         # O próximo ``observe()`` do runner lê o chat; aqui só se calculam os sensores.
         next_observation = self._observe(ingest=False, remember=False)
         displacement = self.agent.transform.position - previous_position
+        self.last_action = tuple(float(value) for value in action)
+        self.last_displacement = (float(displacement.x), float(displacement.y))
         distance = (displacement.x * displacement.x + displacement.y * displacement.y) ** 0.5
         if distance <= 1e-6 and sum(float(value) ** 2 for value in action) <= 1e-8:
             self._stationary_steps += 1
