@@ -187,9 +187,9 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 - [~] Criar catálogo/paleta de elementos (catálogo declarativo no domínio; API `elements.catalog` fornece definições e schemas de propriedades; Android já consome o catálogo via repositório/estado. Ainda falta paleta visual integrada ao canvas e colocação/edição dos tipos além dos três blocos atuais).
-- [~] Implementar pisos e caminhos.
+- [~] Implementar pisos e caminhos (CP-064: `floor` e `path` já podem ser inseridos, renderizados e persistidos como overlays não bloqueantes; ainda faltam espessura contínua e propriedades específicas).
 - [~] Implementar paredes.
-- [~] Implementar obstáculos estáticos.
+- [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
 - [~] Implementar obstáculos móveis.
 - [~] Implementar armadilhas.
 - [~] Implementar zonas de dano e zonas seguras.
@@ -198,7 +198,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar portas abertas e fechadas.
 - [~] Implementar chaves e itens coletáveis.
 - [~] Implementar teletransportadores com entrada e destino configuráveis.
-- [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo.
+- [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo (CP-064 adicionou `platform` retangular sólido ao editor, pathfinding e loader; áreas especiais restantes pendentes).
 - [~] Implementar propriedades específicas por tipo de elemento.
 - [~] Implementar identificadores e referências entre elementos.
 - [~] Implementar duplicação de grupos de elementos.
