@@ -15,6 +15,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - O regime de penalidade da instância `EpisodeRunner` começa como `legacy`; `EvolutionCoordinator` recebe `life_policy=None` por padrão e só aplica piso de pontuação/limite de vida quando uma política é fornecida. Portanto, o -50 por inatividade, isoladamente, não demonstra que a vida será encerrada: é necessário rastrear a configuração efetiva do coordenador e o restante do fluxo de falha.
 - Isso é uma pista concreta para separar cérebro que emite ação nula de bloqueio físico; não prova que esse seja o caso observado nas gerações posteriores.
 - **Status:** telemetria implementada; NÃO validada por execução. Nenhuma regra de pontuação, sobrevivência ou movimento foi alterada.
+- CP-068 expõe no quadro ao vivo o regime de penalidade, a política de vida efetiva (`max_steps`/`minimum_score`) e o motivo de término do episódio. A auditoria do serviço corrigiu uma interpretação anterior: embora `EvolutionCoordinator` aceite `life_policy=None`, `CoreService` converte política ausente em `IndividualLifePolicy()` (padrões: 1000 passos e piso -30), tanto na criação quanto na retomada. Assim, no fluxo padrão, a penalidade legacy -50 após dez ticks sem ação/deslocamento pode provocar `score_floor` no mesmo tick. Isso é uma explicação plausível para indivíduos que emitem ação nula, ainda sem confirmação empírica para os descendentes observados.
 
 
 - A reprodução atual clona cérebros de elites e muta os demais; todos são conectados aos novos `EpisodeRunner` antes da execução.
