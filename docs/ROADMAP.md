@@ -11,7 +11,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - A reprodução atual clona cérebros de elites e muta os demais; todos são conectados aos novos `EpisodeRunner` antes da execução.
 - `PopulationRunner` chama observação, decisão neural e passo físico para cada membro ativo, sem um caminho de execução separado por geração.
 - A cobertura anterior confirmava nascimento da geração 1, mas não verificava ação neural nem deslocamento dos descendentes.
-- Instrumentação aditiva no quadro ao vivo expõe norma da observação, saída neural bruta, ação física selecionada, magnitude, deslocamento e contador de imobilidade por indivíduo. Foi acrescentada regressão cobrindo a transição da geração 0 para a 1.
+- Instrumentação aditiva no quadro ao vivo expõe norma da observação, saída neural bruta, ação física selecionada, magnitude, deslocamento e contador de imobilidade por indivíduo. Foi acrescentada regressão que percorre as gerações 1, 2 e 3 após concluir a geração 0.
 - **Status:** causa da imobilidade relatada ainda não identificada; instrumentação é diagnóstico, não correção comportamental. Testes NÃO executados. Não marcar evolução entre gerações como validada até análise dos dados e validação final.
 
 ---
