@@ -219,7 +219,7 @@ class EditorDraftEditingTest {
         val result = draft().addLayer("Decoração")
 
         assertNull(result.error)
-        assertEquals("decoracao", result.draft.activeLayerId)
+        assertEquals("layer-2", result.draft.activeLayerId)
         assertEquals("Decoração", result.draft.layers.last().name)
         assertEquals(1, result.draft.layers.last().order)
     }
@@ -230,7 +230,7 @@ class EditorDraftEditingTest {
         val result = layered.addSized(BlockType.Hazard, Cell(4, 4), 1, 1)
 
         assertNull(result.error)
-        assertEquals("detalhes", result.draft.blocks.last().layerId)
+        assertEquals("layer-2", result.draft.blocks.last().layerId)
     }
 
     @Test
@@ -254,11 +254,11 @@ class EditorDraftEditingTest {
     fun hiddenLayerCannotBeSelectedOrErasedButCanBeShownAgain() {
         val layered = draft().addLayer("Oculta").draft
         val withBlock = layered.addSized(BlockType.Hazard, Cell(4, 4), 1, 1).draft
-        val hidden = withBlock.updateLayer("oculta", visible = false).draft
+        val hidden = withBlock.updateLayer("layer-2", visible = false).draft
 
         assertEquals(false, hidden.isVisible(hidden.blocks.last()))
         assertEquals(hidden, hidden.erase(Cell(4, 4)))
-        val shown = hidden.updateLayer("oculta", visible = true).draft
+        val shown = hidden.updateLayer("layer-2", visible = true).draft
         assertEquals(true, shown.isVisible(shown.blocks.last()))
         assertEquals(1, shown.erase(Cell(4, 4)).blocks.size)
     }
@@ -266,10 +266,10 @@ class EditorDraftEditingTest {
     @Test
     fun serializedGridIncludesLayerVisibilityLockAndBlockAssignment() {
         val layered = draft().addLayer("Oculta").draft
-        val hidden = layered.updateLayer("oculta", visible = false, locked = true).draft
+        val hidden = layered.updateLayer("layer-2", visible = false, locked = true).draft
         val withBlock = hidden.copy(
             blocks = hidden.blocks + GridBlock(
-                BlockType.Hazard, 4, 4, 1, 1, layerId = "oculta",
+                BlockType.Hazard, 4, 4, 1, 1, layerId = "layer-2",
             ),
         )
         val params = withBlock.toParams()
@@ -278,5 +278,5 @@ class EditorDraftEditingTest {
 
         assertEquals(false, layers.getJSONObject(1).getBoolean("visible"))
         assertEquals(true, layers.getJSONObject(1).getBoolean("locked"))
-        assertEquals("oculta", blocks.getJSONObject(1).getString("layer_id"))
+        assertEquals("layer-2", blocks.getJSONObject(1).getString("layer_id"))
     }
