@@ -2,6 +2,16 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: camadas visuais, visibilidade e bloqueio (CP-054, parcial)
+- O editor permite criar e selecionar camadas, alternar visibilidade e bloquear/desbloquear edição.
+- Blocos recebem `layer_id`; camadas e propriedades `visible`/`locked` são enviadas pelo editor e persistidas pelo `grid_phase.py` no `PhaseDocument.layers` existente.
+- Camadas ocultas não são desenhadas nem selecionáveis/editáveis; camadas bloqueadas não permitem criação, movimento, rotação, atualização ou exclusão. A camada Principal também protege/oculta os marcadores A/B.
+- Ocultar é apenas visual: blocos ocultos continuam participando da colisão e da análise de alcançabilidade. Bloquear é uma regra do editor e não altera a física.
+- Testes Kotlin e Python adicionados para persistência, validação, visibilidade e bloqueio. NÃO executados; build Android não executado.
+- Próximo submódulo da Fase 5: completar refazer (undo/redo) e seguir a ordem do Roadmap.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: painel contextual de propriedades (CP-053, parcial)
 - A ferramenta Selecionar agora exibe propriedades do bloco único selecionado: tipo (parede, obstáculo ou perigo), largura, altura, posição e rotação.
 - `EditorDraft.updateBlock()` aplica alterações de tipo/dimensões somente se a forma rotacionada permanecer dentro da grade, não cobrir A/B e não sobrepor outros blocos.
