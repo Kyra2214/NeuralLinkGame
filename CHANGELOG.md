@@ -2,6 +2,17 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: base de posicionamento contínuo (CP-060, parcial)
+- `GridBlock` agora carrega `offsetX`/`offsetY` contínuos em unidades de célula, normalizados em `[-0.5, 0.5)`; valores antigos continuam equivalentes a zero.
+- O editor expõe os dois deslocamentos nas propriedades do bloco, aplica validação finita/intervalar e desenha o centro com os offsets.
+- O payload JSON envia `offset_x`/`offset_y`; o núcleo Python valida os valores, usa o centro deslocado na entidade física, aplica limites geométricos e amplia a rasterização de pathfinding para capturar células vizinhas.
+- Clipboard e operações por cópia preservam os campos porque clonam o `GridBlock`; a edição livre ainda é por propriedades numéricas, não por arraste subcelular.
+- Testes Kotlin/Python adicionados, NÃO executados. Nenhum build ou benchmark executado.
+
+
+
+## [Unreleased] - 2026-12-02
+
 ### Auditoria do posicionamento livre no editor Android (CP-059, análise)
 - Confirmado que `EditorDraft.GridBlock` e `GridCell` usam coordenadas inteiras; `PhaseEditorScreen` converte o toque em célula por `floor()` e desenha o bloco a partir do footprint inteiro.
 - `EditorDraft.toParams()` serializa `col` e `row` inteiros. `grid_phase._block()` rejeita coordenadas não inteiras, e `build_grid_phase()` deriva a posição física do centro do footprint, sem consumir offset livre.
