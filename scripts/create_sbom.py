@@ -130,12 +130,136 @@ def _native_inventory_packages(inventory_paths: list[Path]) -> tuple[list[dict],
     return packages, relationships
 
 
+
+def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
+    """Inventaria dependências diretas declaradas no version catalog Android.
+
+    Versões administradas pelo Compose BOM permanecem explicitamente não resolvidas
+    até que o build Gradle produza o grafo de dependências efetivo.
+    """
+    catalog_path = root / "android" / "gradle" / "libs.versions.toml"
+    catalog_bytes = catalog_path.read_bytes()
+    catalog = tomllib.loads(catalog_bytes.decode("utf-8"))
+    versions = catalog.get("versions", {})
+    packages: list[dict] = []
+    relationships: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+    counter = 0
+
+    def add_component(
+        group: str,
+        artifact: str,
+        version: str,
+        license_id: str,
+        scope: str,
+        comment: str,
+    ) -> None:
+        nonlocal counter
+        key = (group, artifact, version)
+        if key in seen:
+            return
+        seen.add(key)
+        spdx_id = f"SPDXRef-AndroidGradle{counter}"
+        counter += 1
+        resolved = version not in {"", "NOASSERTION"}
+        coordinate = f"pkg:maven/{group}/{artifact}" + (f"@{version}" if resolved else "")
+        download = (
+            f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{artifact}/{version}/"
+            if resolved else "NOASSERTION"
+        )
+        package = _package(
+            spdx_id,
+            f"{group}:{artifact}",
+            version or "NOASSERTION",
+            license_id,
+            download,
+            comment,
+        )
+        package["externalRefs"] = [{
+            "referenceCategory": "PACKAGE-MANAGER",
+            "referenceType": "purl",
+            "referenceLocator": coordinate,
+        }]
+        packages.append(package)
+        relationships.append({
+            "spdxElementId": "SPDXRef-NeuralLinkGame",
+            "relationshipType": "TEST_DEPENDENCY_OF" if scope == "test" else (
+                "BUILD_TOOL_OF" if scope == "build" else "DEPENDS_ON"
+            ),
+            "relatedSpdxElement": spdx_id,
+        })
+
+    plugin_modules = {
+        "android-application": ("com.android.tools.build", "gradle", "Apache-2.0"),
+        "kotlin-android": ("org.jetbrains.kotlin", "kotlin-gradle-plugin", "Apache-2.0"),
+        "kotlin-compose": ("org.jetbrains.kotlin", "compose-compiler-gradle-plugin", "Apache-2.0"),
+        "chaquopy": ("com.chaquo.python", "gradle", "MIT"),
+    }
+    for alias, plugin in catalog.get("plugins", {}).items():
+        if alias not in plugin_modules:
+            continue
+        group, artifact, license_id = plugin_modules[alias]
+        version_ref = plugin.get("version", {}).get("ref")
+        version = str(versions.get(version_ref, "NOASSERTION"))
+        add_component(
+            group, artifact, version, license_id, "build",
+            f"Plugin Gradle {plugin.get('id', alias)}; licença declarada pelo projeto a confirmar no artefato resolvido.",
+        )
+
+    for alias, library in catalog.get("libraries", {}).items():
+        module = library.get("module", "")
+        if ":" not in module:
+            continue
+        group, artifact = module.split(":", 1)
+        version_spec = library.get("version", {})
+        version_ref = version_spec.get("ref") if isinstance(version_spec, dict) else None
+        version = str(versions.get(version_ref, "NOASSERTION")) if version_ref else ""
+        if not version and group.startswith("androidx.compose"):
+            bom_version = str(versions.get("composeBom", "NOASSERTION"))
+            version = f"BOM-managed (androidx.compose:compose-bom@{bom_version}; unresolved)"
+        elif not version:
+            version = "NOASSERTION"
+
+        if group == "junit":
+            license_id, scope = "EPL-1.0", "test"
+        elif group.startswith("androidx.") or group.startswith("org.jetbrains.kotlinx"):
+            license_id, scope = "Apache-2.0", "runtime"
+        else:
+            license_id, scope = "NOASSERTION", "runtime"
+        add_component(
+            group, artifact, version, license_id, scope,
+            f"Biblioteca declarada no version catalog Android (alias {alias}); "
+            "versão/escopo efetivo e transitivas devem ser confirmados no build Gradle.",
+        )
+
+    chaquopy_version = str(versions.get("chaquopy", "NOASSERTION"))
+    add_component(
+        "com.chaquo.python.runtime", "chaquopy", chaquopy_version, "MIT", "runtime",
+        "Runtime Python embarcado pelo Chaquopy; licença MIT indicada no POM Maven Central.",
+    )
+
+    wrapper_path = root / "android" / "gradle" / "wrapper" / "gradle-wrapper.properties"
+    if wrapper_path.exists():
+        wrapper_text = wrapper_path.read_text(encoding="utf-8")
+        match = re.search(r"gradle-([0-9.]+)-(?:bin|all)\\.zip", wrapper_text)
+        if match:
+            version = match.group(1)
+            add_component(
+                "org.gradle", "gradle", version, "Apache-2.0", "build",
+                "Distribuição Gradle Wrapper declarada; dependências do ambiente de build não resolvidas aqui.",
+            )
+
+    digest = hashlib.sha256(catalog_bytes).hexdigest()
+    return packages, relationships, digest
+
+
 def create_sbom(
     root: Path,
     output: Path,
     *,
     include_installed: bool = False,
     native_inventories: list[Path] | None = None,
+    android_gradle: bool = False,
 ) -> dict:
     root = root.expanduser().resolve()
     pyproject_path = root / "pyproject.toml"
@@ -146,6 +270,11 @@ def create_sbom(
     project_name = str(project["name"])
     pyproject_digest = hashlib.sha256(pyproject_bytes).hexdigest()
     namespace_seed = f"{project_name}:{version}:{pyproject_digest}"
+    android_packages: list[dict] = []
+    android_relationships: list[dict] = []
+    if android_gradle:
+        android_packages, android_relationships, android_digest = _android_gradle_packages(root)
+        namespace_seed += f":android-gradle:{android_digest}"
     installed_packages: list[dict] = []
     installed_relationships: list[dict] = []
     if include_installed:
@@ -236,6 +365,8 @@ def create_sbom(
 
     packages.extend(installed_packages)
     relationships.extend(installed_relationships)
+    packages.extend(android_packages)
+    relationships.extend(android_relationships)
     if native_inventories:
         native_packages, native_relationships = _native_inventory_packages(
             [Path(item) for item in native_inventories]
@@ -305,6 +436,10 @@ def main(argv: list[str] | None = None) -> int:
         "--native-inventory", type=Path, action="append", default=[],
         help="Inventário JSON de bibliotecas nativas (scripts/inventory_native_libraries.py); repetível por ABI Android.",
     )
+    parser.add_argument(
+        "--android-gradle", action="store_true",
+        help="Incluir plugins/bibliotecas declarados em android/gradle/libs.versions.toml e Gradle Wrapper.",
+    )
     args = parser.parse_args(argv)
     root = args.root.expanduser().resolve()
     output = args.output if args.output.is_absolute() else root / args.output
@@ -312,8 +447,9 @@ def main(argv: list[str] | None = None) -> int:
         root, output,
         include_installed=args.include_installed,
         native_inventories=args.native_inventory,
+        android_gradle=args.android_gradle,
     )
-    scope = "incluindo ambiente instalado" if args.include_installed else "declarado"
+    scope = ", ".join(item for item, enabled in (("ambiente instalado", args.include_installed), ("Android Gradle", args.android_gradle)) if enabled) or "declarado"
     print(f"SBOM SPDX 2.3 ({scope}) criado com {len(sbom['packages'])} componentes: {output}")
     return 0
 
