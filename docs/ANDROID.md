@@ -27,6 +27,10 @@ O projeto permanece em `filesDir/nlg-project`, no armazenamento privado do aplic
 
 **Validação:** integração escrita em CP-074; não compilada nem testada em dispositivo.
 
+## Release, assinatura e SBOM por ABI (CP-078)
+
+A configuração Gradle permite APKs separados pelas ABIs listadas em `android/gradle.properties` e assinatura de release por variáveis de ambiente `NLG_RELEASE_STORE_FILE`, `NLG_RELEASE_STORE_PASSWORD`, `NLG_RELEASE_KEY_ALIAS` e `NLG_RELEASE_KEY_PASSWORD`. Nenhum segredo é versionado; o procedimento está em `docs/ANDROID_RELEASE.md`. O SBOM aceita `scripts/create_sbom.py --android-gradle` para inventariar plugins/bibliotecas diretos do version catalog e Gradle Wrapper. Versões Compose geridas pelo BOM e dependências transitivas permanecem não resolvidas até build. O inventário de bibliotecas carregadas precisa ser executado por ABI e anexado ao SBOM. **Status:** configuração escrita, sem build, assinatura ou SBOM de release executados.
+
 ## Benchmark em aparelhos reais (CP-077)
 
 O protocolo reprodutível está em `docs/ANDROID_BENCHMARK_PROTOCOL.md`: três classes de aparelho, cenários isolados de MLP/sensores/física e geração completa, perfis móveis, execução com tela apagada e recuperação de checkpoint. Exige 3 aquecimentos + 10 medições por cenário, P50/P95, throughput, PSS/RSS, bateria e estado térmico. Nenhum resultado foi coletado nesta etapa; hotspots não devem ser portados antes das medições.
