@@ -70,12 +70,16 @@ private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Po
 
 private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
-    Wall("Parede"), Obstacle("Obstáculo"), Hazard("Perigo"), Erase("Borracha"),
+    Floor("Piso"), Path("Caminho"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
+    Hazard("Perigo"), Erase("Borracha"),
 }
 
 private fun Tool.blockType(): BlockType? = when (this) {
+    Tool.Floor -> BlockType.Floor
+    Tool.Path -> BlockType.Path
     Tool.Wall -> BlockType.Wall
     Tool.Obstacle -> BlockType.Obstacle
+    Tool.Platform -> BlockType.Platform
     Tool.Hazard -> BlockType.Hazard
     else -> null
 }
@@ -511,8 +515,11 @@ fun PhaseEditorScreen(
                     LazyColumn(Modifier.heightIn(max = 440.dp)) {
                         items(catalog, key = { it.entityType }) { element ->
                             val toolForElement = when (element.entityType) {
+                                "floor" -> Tool.Floor
+                                "path" -> Tool.Path
                                 "wall" -> Tool.Wall
                                 "obstacle" -> Tool.Obstacle
+                                "platform" -> Tool.Platform
                                 "damage_zone" -> Tool.Hazard
                                 else -> null
                             }
@@ -750,8 +757,11 @@ private fun GridCanvas(
         }
 
         fun blockColor(type: BlockType): Color = when (type) {
+            BlockType.Floor -> Color(0xFF39434F)
+            BlockType.Path -> Color(0xFF596675)
             BlockType.Wall -> Color(0xFF7D8794)
             BlockType.Obstacle -> Color(0xFF8A6D4B)
+            BlockType.Platform -> Color(0xFF647D83)
             BlockType.Hazard -> nlg.series[4]
         }
 
