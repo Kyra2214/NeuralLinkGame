@@ -249,3 +249,38 @@ def test_continuous_block_offsets_are_bounded_and_finite(tmp_path):
         )
         assert response["ok"] is False
         assert "deslocamento X" in response["error"]["message"]
+
+
+def test_grid_editor_source_draft_is_persisted_for_lossless_reopening(tmp_path):
+    layers = [
+        {"layer_id": "default", "name": "Principal", "order": 0, "visible": True, "locked": False},
+        {"layer_id": "details", "name": "Detalhes", "order": 1, "visible": False, "locked": True},
+    ]
+    blocks = [
+        {
+            "type": "wall", "col": 3, "row": 4, "w": 2, "h": 1,
+            "rotation_degrees": 37.5, "layer_id": "details",
+            "offset_x": 0.21, "offset_y": -0.32,
+        },
+        {
+            "type": "damage_zone", "col": 7, "row": 2, "w": 2, "h": 3,
+            "rotation_degrees": 0.0, "layer_id": "default",
+            "offset_x": -0.15, "offset_y": 0.12,
+        },
+    ]
+    response = _create(tmp_path, layers=layers, blocks=blocks)
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    document = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )
+    editor = document["payload"]["metadata"]["grid_editor"]
+    assert editor == {
+        "name": "Minha fase",
+        "cols": 10,
+        "rows": 10,
+        "start": {"col": 0, "row": 5},
+        "goal": {"col": 9, "row": 5},
+        "layers": layers,
+        "blocks": blocks,
+    }
