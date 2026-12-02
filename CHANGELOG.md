@@ -6,6 +6,7 @@
 - Confirmado que o corpo circular normaliza vetores acima de 1e-12; saída pequena não significa movimento lento. O gatilho de inatividade exige ação física ≤1e-4 e deslocamento ≤1e-6 por dez passos.
 - Confirmado que `CoreService` desliga replay episódico e não liga replay de ação coletiva no aplicativo.
 - Inspecionados também integração física por subpassos, resolução de colisões e reset de episódio. Reset cria corpo/estado de movimento novo, reconecta o mesmo cérebro e preserva políticas/configurações. Nenhum defeito estático definitivo foi encontrado.
+- Fortalecida a regressão `test_descendants_receive_neural_actions_and_move_after_generation_zero`: agora exige movimento de todos os membros em 1→3 e ausência de replay no serviço. Escrita, NÃO executada.
 - Auditoria somente documental. Causa raiz dos descendentes imóveis ainda não confirmada. NÃO executado: testes, build, benchmark ou simulação.
 
 ## [Unreleased] - 2026-12-02
