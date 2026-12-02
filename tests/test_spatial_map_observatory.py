@@ -1,6 +1,9 @@
+import json
 import sqlite3
 
-from neural_link_game.examples.render_spatial_map import load_map, render_html
+from neural_link_game.examples.render_spatial_map import (
+    load_life_history, load_map, render_html,
+)
 
 
 def _database(path):
@@ -68,3 +71,88 @@ def test_render_html_is_standalone_and_does_not_expose_goal_coordinates(tmp_path
     assert "trajetórias registradas" in html
     assert "phase:1" in html
     assert "external" not in html.lower()
+
+
+def _episode_database(path):
+    connection = sqlite3.connect(path)
+    connection.execute("""
+        CREATE TABLE individual_episodes (
+            episode_id TEXT PRIMARY KEY,
+            individual_id TEXT NOT NULL,
+            generation INTEGER NOT NULL,
+            phase_id TEXT NOT NULL,
+            phase_revision TEXT NOT NULL,
+            outcome TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            final_tick INTEGER NOT NULL,
+            metrics_json TEXT NOT NULL,
+            experience_json TEXT NOT NULL,
+            record_json TEXT NOT NULL,
+            initial_state_json TEXT NOT NULL,
+            final_state_json TEXT NOT NULL,
+            recorded_at REAL NOT NULL
+        )
+    """)
+    record = {
+        "kind": "episode_record",
+        "schema_version": 1,
+        "payload": {
+            "metadata": {"individual_id": "agent-1", "generation": 3},
+            "events": [{"sequence": 1, "tick": 2, "name": "door.opened", "payload": {"door_id": "d1"}}],
+            "observations": [{"tick": 1, "individual_id": "agent-1", "values": [0.1, 0.2]}],
+            "actions": [{"tick": 1, "individual_id": "agent-1", "values": [0.0, 1.0]}],
+            "network_traces": [{"tick": 1, "individual_id": "agent-1", "trace": {"outputs": [0.0, 1.0]}}],
+            "outcome": "completed",
+            "final_tick": 2,
+            "individual_state": {"initial": {"x": 0}, "final": {"x": 2}},
+        },
+    }
+    connection.execute(
+        """INSERT INTO individual_episodes VALUES (
+            ?,?,?,?,?,?,?,?,?,?,?,?,?,?
+        )""",
+        (
+            "episode-1", "agent-1", 3, "phase:1", "1", "completed", 12, 2,
+            json.dumps({"steps": 2}), json.dumps({"items": []}),
+            json.dumps(record), json.dumps({"x": 0}), json.dumps({"x": 2}), 1.0,
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+
+def test_load_life_history_reads_complete_persisted_record_read_only(tmp_path):
+    database = tmp_path / "episodes.sqlite3"
+    _episode_database(database)
+
+    lives = load_life_history(database)
+
+    assert len(lives) == 1
+    life = lives[0]
+    assert life["individual_id"] == "agent-1"
+    assert life["generation"] == 3
+    assert life["events"][0]["name"] == "door.opened"
+    assert life["observations"][0]["values"] == [0.1, 0.2]
+    assert life["actions"][0]["values"] == [0.0, 1.0]
+    assert life["network_traces"][0]["trace"]["outputs"] == [0.0, 1.0]
+    assert life["individual_state"]["final"] == {"x": 2}
+
+
+def test_observatory_renders_filterable_life_timeline_without_changing_map(tmp_path):
+    heritage = tmp_path / "heritage.sqlite3"
+    episodes = tmp_path / "episodes.sqlite3"
+    _database(heritage)
+    _episode_database(episodes)
+    map_id, cells, paths = load_map(heritage, None)
+    lives = load_life_history(episodes)
+
+    html = render_html(map_id, cells, paths, 400, 400, lives=lives)
+
+    assert "Histórico integral das vidas" in html
+    assert 'id="lifeIndividual"' in html
+    assert 'id="lifeGeneration"' in html
+    assert 'id="lifeEpisode"' in html
+    assert "door.opened" in html
+    assert "Observação" in html
+    assert "Ação" in html
+    assert "Estados inicial e final" in html
