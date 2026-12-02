@@ -167,8 +167,12 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
             download = f"https://services.gradle.org/distributions/gradle-{version}-bin.zip"
         else:
             coordinate = f"pkg:maven/{group}/{artifact}" + (f"@{version}" if resolved else "")
+            if group.startswith("androidx.") or group.startswith("com.android."):
+                repository_url = "https://dl.google.com/dl/android/maven2/"
+            else:
+                repository_url = "https://repo.maven.apache.org/maven2/"
             download = (
-                f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{artifact}/{version}/"
+                f"{repository_url}{group.replace('.', '/')}/{artifact}/{version}/"
                 if resolved else "NOASSERTION"
             )
         package = _package(
