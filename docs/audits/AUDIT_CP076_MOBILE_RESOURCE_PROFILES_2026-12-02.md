@@ -53,6 +53,7 @@ Os valores são limites iniciais heurísticos, não recomendações calibradas p
 - `26c22f57` usa PSS atual como base da estimativa de memória.
 - `8ba4565a` valida a população no repositório.
 - `abc7bd44` converte falha de validação em `Result.failure`.
+- `0ce8e855` alinha a documentação interna do estimador com a base PSS atual.
 
 ## Limites e validação
 
