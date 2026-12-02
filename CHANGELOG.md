@@ -2,6 +2,14 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: seleção e operações sobre blocos (CP-049, parcial)
+- `EditorDraft` agora oferece movimentação de blocos com preservação de tipo/tamanho e validação de limites, A/B e sobreposição; duplicação em célula adjacente com verificação de espaço; e exclusão por índice selecionado.
+- `PhaseEditorScreen` ganhou ferramenta Selecionar, destaque visual do bloco, arraste para mover e ações Duplicar/Excluir. A ferramenta Mover continua dedicada ao pan/zoom da câmera.
+- Adicionados testes unitários JUnit para movimento, colisão, duplicação e remoção. Testes e build NÃO executados conforme o prompt mestre.
+- Fase 5 segue parcial: rotação, seleção múltipla, copiar/colar, propriedades, camadas, edição completa de fases existentes e refazer ainda pendentes.
+
+## [Unreleased] - 2026-12-02
+
 ### Observatório com histórico integral das vidas (CP-048, implementação em andamento)
 - O repositório episódico existente já persistia o `record_json` completo no encerramento de cada vida. O Observatório agora lê esse registro em modo SQLite somente leitura, sem duplicar nem migrar os dados.
 - `render_spatial_map.py` aceita `--episodes-database` opcional e carrega eventos, observações, ações, traces neurais, metadados, métricas, resultado, pontuação e estados inicial/final.
