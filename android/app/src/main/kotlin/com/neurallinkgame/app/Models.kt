@@ -23,6 +23,53 @@ data class GridSaveResult(val phaseId: String, val reachable: Boolean)
 
 data class PhaseIssue(val severity: String, val message: String)
 
+/** Definições remotas do catálogo de domínio, sem duplicar contratos no editor. */
+data class ElementPropertySpec(
+    val key: String, val valueType: String, val required: Boolean,
+    val hasDefault: Boolean, val defaultJson: String?, val minimum: Double?,
+    val choices: List<String>,
+)
+
+data class ElementDefinitionInfo(
+    val entityType: String, val label: String, val category: String,
+    val shape: String, val previewColor: String, val supportsRotation: Boolean,
+    val properties: List<ElementPropertySpec>,
+)
+
+fun parseElementCatalog(result: JSONObject): List<ElementDefinitionInfo> {
+    val items = result.optJSONArray("elements") ?: return emptyList()
+    return List(items.length()) { index ->
+        val item = items.getJSONObject(index)
+        val properties = item.optJSONArray("properties") ?: JSONArray()
+        ElementDefinitionInfo(
+            entityType = item.getString("entity_type"),
+            label = item.getString("label"),
+            category = item.getString("category"),
+            shape = item.getString("shape"),
+            previewColor = item.getString("preview_color"),
+            supportsRotation = item.optBoolean("supports_rotation", true),
+            properties = List(properties.length()) { propertyIndex ->
+                val property = properties.getJSONObject(propertyIndex)
+                val hasDefault = property.optBoolean("has_default", false)
+                val choices = property.optJSONArray("choices") ?: JSONArray()
+                ElementPropertySpec(
+                    key = property.getString("key"),
+                    valueType = property.getString("value_type"),
+                    required = property.optBoolean("required", false),
+                    hasDefault = hasDefault,
+                    defaultJson = if (hasDefault && !property.isNull("default")) {
+                        property.get("default").toString()
+                    } else null,
+                    minimum = if (property.has("minimum") && !property.isNull("minimum")) {
+                        property.getDouble("minimum")
+                    } else null,
+                    choices = List(choices.length()) { choices.getString(it) },
+                )
+            },
+        )
+    }
+}
+
 data class ExperimentSummary(val id: String, val name: String, val status: String, val latestGeneration: Int)
 
 data class PopulationInfo(
