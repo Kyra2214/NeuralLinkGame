@@ -305,3 +305,34 @@ def test_grid_editor_persists_selected_layer_and_rejects_unknown_active_layer(tm
     invalid = _create(tmp_path / "invalid", layers=layers, active_layer_id="missing")
     assert invalid["ok"] is False
     assert "camada ativa" in invalid["error"]["message"].lower()
+
+
+def test_reopening_and_saving_existing_grid_phase_updates_same_id_and_revision(tmp_path):
+    service = CoreService(tmp_path / "project")
+    first = service.handle("phases.create_from_grid", _draft(
+        blocks=[{
+            "type": "wall", "col": 3, "row": 3, "w": 2, "h": 1,
+            "rotation_degrees": 27.0, "offset_x": 0.2, "offset_y": -0.1,
+        }],
+    ))
+    assert first["ok"], first
+    phase_id = first["result"]["phase_id"]
+
+    edited = _draft(
+        phase_id=phase_id,
+        overwrite=True,
+        active_layer_id="default",
+        blocks=[{
+            "type": "hazard", "col": 4, "row": 4, "w": 2, "h": 2,
+            "rotation_degrees": 13.0, "offset_x": -0.2, "offset_y": 0.1,
+        }],
+    )
+    second = service.handle("phases.create_from_grid", edited)
+    assert second["ok"], second
+    assert second["result"]["phase_id"] == phase_id
+    assert second["result"]["revision"] == 2
+
+    saved = json.loads(service.handle("phases.get", {"phase_id": phase_id})["result"]["document"])
+    editor = saved["payload"]["metadata"]["grid_editor"]
+    assert editor["blocks"] == edited["blocks"]
+    assert editor["active_layer_id"] == "default"
