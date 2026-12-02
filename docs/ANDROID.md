@@ -27,6 +27,10 @@ O projeto permanece em `filesDir/nlg-project`, no armazenamento privado do aplic
 
 **Validação:** integração escrita em CP-074; não compilada nem testada em dispositivo.
 
+## Perfis adaptativos de recursos móveis (CP-076)
+
+O diálogo de novo experimento oferece **Econômico** (até 8 indivíduos), **Equilibrado** (até 16) e **Desempenho** (até 32). O perfil é convertido no Android para o objeto `ExecutionBudget` enviado em `experiments.create`: `max_workers=1`, `max_population_size`, `max_population_steps`, `max_wall_seconds` e `max_memory_bytes`. O limite de memória parte de PSS/heap do processo e acrescenta folga proporcional à memória disponível; não aplica `hard_memory_limit_bytes`/RLIMIT_AS. Battery Saver ou temperatura moderada reduzem um nível; temperatura severa força Econômico. A UI valida a população usando o perfil efetivo. O núcleo persiste os valores no manifesto e aplica os limites por geração; se o orçamento for excedido, a geração parcial não é avaliada nem reproduzida. **Status:** integração escrita; os números são heurísticos e exigem benchmark/calibração em aparelho antes de serem considerados definitivos.
+
 ## Execução em segundo plano (CP-075)
 
 `ExperimentForegroundService` executa no processo Android como foreground service `specialUse`, com notificação persistente, ação **Parar após geração** e `PARTIAL_WAKE_LOCK` mantido somente durante a execução para evitar suspensão da CPU com a tela apagada. A tela de Experimentos inicia a execução pela ação **Segundo plano**. O serviço consulta `experiments.status`, reativa sessões restauradas por `experiments.resume` e avança gerações por `experiments.run_generation`; se houver uma geração ao vivo aberta, continua pelo método `experiments.live_step` em lotes de até 500 passos, sem depender da Activity. O núcleo grava o checkpoint de entrada e abre o diário de recuperação antes da geração; ao concluir, grava a próxima população e fecha o diário. Se o processo morrer durante uma geração, a recuperação recomeça do último checkpoint íntegro, sem considerar a geração parcial concluída. O pedido de parada é persistido e aplicado na próxima fronteira de geração.
