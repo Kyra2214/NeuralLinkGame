@@ -9,6 +9,11 @@
 - A auditoria confirmou que `PopulationBreeder` clona/muta e conecta os cérebros e que `PopulationRunner` executa observação, decisão e passo nas gerações seguintes. **Causa concreta encontrada e corrigida:** `_configure_mini_grid_movement()` dividia a velocidade-base por 10, embora a distância desejada por tick seja 0,1 unidade de mundo. Isso deixava o deslocamento em apenas 0,001667 unidade por tick com `fixed_delta_seconds=1/60`, 60 vezes menor que a mini-célula esperada. É um defeito de escala concreto que pode explicar a aparência de imobilidade; ainda não foi confirmado como causa única do sintoma específico das gerações posteriores. A velocidade agora é convertida por `1 / (subdivisions * fixed_delta_seconds)`, produzindo 0,1 unidade por tick no fator padrão. A confirmação empírica ainda depende da execução final dos testes e da simulação.
 - Teste existente de uma mini-célula por tick e nova regressão com `fixed_delta_seconds` de 1/30, 1/60 e 1/120 adicionados/atualizados, NÃO executados. Nenhuma simulação, build ou benchmark executado.
 
+### Evolução: distinguir imobilidade por colisão (CP-066, parcial)
+- O quadro ao vivo agora expõe a velocidade física atual de cada indivíduo e os contatos de colisão que envolvem seu corpo, incluindo entidade atingida, causa e penetração.
+- Inclui o indicador `movement_blocked_by_contact`, derivado de ação não nula, deslocamento praticamente nulo e contato no último passo. Não injeta movimento, não altera a escolha neural e não muda pontuação ou regras de sobrevivência.
+- Objetivo: separar diagnóstico de cérebro sem saída, conversão de ação em velocidade e bloqueio físico. Implementação estática concluída; nenhuma execução, teste, build ou simulação foi realizada.
+
 ### Editor Android: base de posicionamento contínuo (CP-060, parcial)
 - `GridBlock` agora carrega `offsetX`/`offsetY` contínuos em unidades de célula, normalizados em `[-0.5, 0.5)`; valores antigos continuam equivalentes a zero.
 - O editor expõe os dois deslocamentos nas propriedades do bloco, aplica validação finita/intervalar e desenha o centro com os offsets.
