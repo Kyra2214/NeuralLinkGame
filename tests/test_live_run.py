@@ -67,25 +67,30 @@ def test_descendants_receive_neural_actions_and_move_after_generation_zero(tmp_p
     first = _step(service, 500)
     assert first["generation_finished"] is True
 
-    second = _step(service)
-    assert second["started"] is True and second["generation"] == 1
-    diagnostics = second["members"]
-    assert len(diagnostics) == 3
-    # Toda vida descendente precisa produzir uma ação finita; ao menos uma deve
-    # converter a decisão em deslocamento físico no primeiro tick.
-    assert all(member["neural_action"] is not None for member in diagnostics)
-    assert all(member["observation_norm"] is not None for member in diagnostics)
-    assert all(isfinite(member["observation_norm"]) for member in diagnostics)
-    assert all(member["last_action"] is not None for member in diagnostics)
-    assert all(member["last_action_magnitude"] is not None for member in diagnostics)
-    assert all(isfinite(value) for member in diagnostics for value in member["neural_action"])
-    assert all(isfinite(value) for member in diagnostics for value in member["last_action"])
-    assert any(member["last_action_magnitude"] > 1e-8 for member in diagnostics)
-    assert any(
-        member["last_displacement"] is not None
-        and sum(value * value for value in member["last_displacement"]) > 1e-12
-        for member in diagnostics
-    )
+    # Acompanhar três gerações descendentes, não apenas confirmar o nascimento.
+    for expected_generation in (1, 2, 3):
+        frame = _step(service)
+        assert frame["started"] is True and frame["generation"] == expected_generation
+        diagnostics = frame["members"]
+        assert len(diagnostics) == 3
+        # Toda vida descendente precisa receber observação, produzir saída neural
+        # finita e converter alguma decisão em deslocamento físico.
+        assert all(member["neural_action"] is not None for member in diagnostics)
+        assert all(member["observation_norm"] is not None for member in diagnostics)
+        assert all(isfinite(member["observation_norm"]) for member in diagnostics)
+        assert all(member["last_action"] is not None for member in diagnostics)
+        assert all(member["last_action_magnitude"] is not None for member in diagnostics)
+        assert all(isfinite(value) for member in diagnostics for value in member["neural_action"])
+        assert all(isfinite(value) for member in diagnostics for value in member["last_action"])
+        assert any(
+            member["last_action_magnitude"] > 1e-8
+            and member["last_displacement"] is not None
+            and sum(value * value for value in member["last_displacement"]) > 1e-12
+            for member in diagnostics
+        )
+        if expected_generation < 3:
+            completed = _step(service, 500)
+            assert completed["generation_finished"] is True
 
 
 def test_run_generation_is_refused_while_live_and_abort_restores(tmp_path):
