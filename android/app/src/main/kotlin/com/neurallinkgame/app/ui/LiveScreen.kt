@@ -15,6 +15,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -129,7 +133,8 @@ private fun entityColor(entity: PhaseEntityView, fallback: Color): Color {
 }
 
 /**
- * Mapa ao vivo. Fundo: quadrados já pisados (mais escuros = mais passagens). Por cima: entidades
+ * Mapa ao vivo. Posições dos indivíduos são interpoladas apenas na apresentação, sem alterar o estado lógico.
+ * Fundo: quadrados já pisados (mais escuros = mais passagens). Por cima: entidades
  * encontradas (ou todas, com a chave "mapa completo"), trilha de cada indivíduo e o indivíduo.
  */
 @Composable
@@ -142,6 +147,26 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
     val fallback = MaterialTheme.colorScheme.secondary
     val ring = MaterialTheme.colorScheme.onSurface
     val ratio = (preview.worldWidth / preview.worldHeight).coerceIn(0.5f, 2f)
+    // Interpolação exclusivamente visual: os alvos continuam sendo os estados exatos do núcleo.
+    // O tempo acompanha a cadência do modo selecionado, com um piso para evitar saltos curtos.
+    val animationDurationMs = when (ui.speed) {
+        LiveSpeed.Slow -> 450
+        LiveSpeed.Normal -> 120
+        LiveSpeed.Fast, LiveSpeed.Turbo -> 80
+    }
+    val animatedMembers = ui.members.map { member ->
+        key(member.id) {
+            val animatedX = animateFloatAsState(
+                targetValue = member.x,
+                animationSpec = tween(durationMillis = animationDurationMs, easing = LinearEasing),
+            ).value
+            val animatedY = animateFloatAsState(
+                targetValue = member.y,
+                animationSpec = tween(durationMillis = animationDurationMs, easing = LinearEasing),
+            ).value
+            member.copy(x = animatedX, y = animatedY)
+        }
+    }
     val labelPaint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = android.graphics.Paint.Align.CENTER
@@ -196,7 +221,7 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
         }
         // Indivíduos.
         val agentRadius = 7.dp.toPx()
-        ui.members.forEachIndexed { index, member ->
+        animatedMembers.forEachIndexed { index, member ->
             val center = Offset(px(member.x), py(member.y))
             val running = member.status == "running"
             val edge = when (member.status) {

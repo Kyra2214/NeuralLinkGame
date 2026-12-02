@@ -1,6 +1,12 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Movimento visual contínuo no mapa ao vivo (CP-073)
+- Interpolação linear dos marcadores entre estados recebidos, com duração adaptada à velocidade selecionada.
+- Somente apresentação Android; ticks, cérebro, física, colisões, pontuação e trilhas reais permanecem inalterados.
+- Sem build, testes ou simulação; commit sem disparo automático de CI conforme validação reservada ao marco final.
+
+## [Unreleased] - 2026-12-02
 ### Pareamento explícito de teletransportadores (CP-072)
 - Editor com ID de par; validação exige exatamente dois elementos por ID e cria destinos recíprocos independentes da ordem de criação.
 - Compatibilidade com rascunhos antigos sem IDs preservada.

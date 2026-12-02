@@ -9,6 +9,13 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
+## CP-073: movimento visual contínuo no mapa ao vivo
+
+- O mapa Android interpola X/Y dos indivíduos entre estados recebidos do núcleo, com animação linear e duração ajustada ao modo de velocidade (lento/normal/rápido/turbo).
+- A interpolação é somente de apresentação: não altera ticks, decisões neurais, física, colisões, pontuação, trilhas persistidas nem estado da simulação. Pausar e avançar um passo continuam obedecendo ao controle lógico existente.
+- A trilha e as métricas continuam derivadas dos pontos reais do núcleo; apenas o marcador visível é animado.
+- Alteração estática revisada; build/testes/simulação não executados. Commit marcado para não disparar CI antes do marco final de validação.
+
 ## CP-072: pareamento explícito de teletransportadores
 
 - O editor Android permite informar um ID de par em cada teletransportador; IDs são persistidos no rascunho reeditável.
