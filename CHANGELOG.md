@@ -1,6 +1,15 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Perfis adaptativos de recursos móveis (CP-076)
+- Adicionados os perfis Econômico, Equilibrado e Desempenho à criação de experimentos, com limites máximos de população 8/16/32.
+- Cada preset é convertido para `ExecutionBudget` com limite de população, passos, tempo por geração, memória residente e um worker serial.
+- O teto de memória usa PSS/heap e folga calculada pela memória disponível; Battery Saver/temperatura moderada reduzem um nível e temperatura severa força Econômico.
+- A UI valida a população contra o perfil efetivo aplicado. Os limites são persistidos nos metadados do experimento pelo núcleo.
+- Valores ainda são heurísticos, não calibrados por benchmark. Sem build/testes/teste físico nesta etapa.
+
+
+## [Unreleased] - 2026-12-02
 ### Serviço Android em primeiro plano e retomada (CP-075)
 - Criado `ExperimentForegroundService` com notificação persistente, `PARTIAL_WAKE_LOCK` durante a execução, ação para parar na fronteira da geração e recuperação do ID da execução após recriação do processo.
 - A tela de Experimentos ganhou a ação **Segundo plano**. O serviço retoma sessões persistidas, executa gerações rápidas ou continua uma geração ao vivo sem depender da Activity.
