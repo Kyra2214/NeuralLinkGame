@@ -30,7 +30,7 @@ Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/A
 - Importação: copia URI para `inbox/`, executa `bundles.verify`, chama `bundles.import` somente se a verificação passar e remove a cópia temporária no `finally`.
 - Exportação: cria pacote em `exports/`, confere o caminho canônico dentro da raiz privada e copia para a URI de destino escolhida pelo usuário.
 - Núcleo mantém validação de caminhos, integridade e recusa de sobrescrita. Não foi solicitada permissão ampla de armazenamento.
-- Commits de implementação: `b8e9300`, `eaff047`, `1424759`, `d0eb005`, `f361aa8`, `1098116`, `45fb296`.
+- Commits de implementação: `b8e9300`, `eaff047`, `1424759`, `d0eb005`, `f361aa8`, `1098116`, `45fb296`, `78e5500`.
 - Documentação: CP-074 em `docs/ROADMAP.md`, `docs/ANDROID.md`, `CHANGELOG.md` e auditoria específica.
 - **Validação pendente:** nenhum teste, build, benchmark ou teste em dispositivo foi executado nesta etapa. Manter a validação para depois de 100% do roadmap.
 
