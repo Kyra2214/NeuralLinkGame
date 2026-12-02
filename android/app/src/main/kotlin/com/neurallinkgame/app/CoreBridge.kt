@@ -18,6 +18,7 @@ import org.json.JSONObject
  * `experiments.resume` retoma do último ponto íntegro.
  */
 class CoreBridge(context: Context) {
+    private val appContext = context.applicationContext
     private val projectRoot: String = context.filesDir.resolve("nlg-project").apply { mkdirs() }.absolutePath
     private val entry by lazy {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
@@ -42,7 +43,7 @@ class CoreBridge(context: Context) {
         try {
             val input = contextResolver().openInputStream(source)
                 ?: error("Não foi possível abrir o arquivo selecionado.")
-            input.use { stream -> target.outputStream().use(stream::copyTo) }
+            input.use { stream -> target.outputStream().use { output -> stream.copyTo(output) } }
             val verified = call("bundles.verify", JSONObject().put("file_name", fileName))
             if (!verified.optBoolean("ok")) {
                 val message = verified.optJSONObject("error")?.optString("message")
