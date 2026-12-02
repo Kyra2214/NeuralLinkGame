@@ -336,3 +336,34 @@ def test_reopening_and_saving_existing_grid_phase_updates_same_id_and_revision(t
     editor = saved["payload"]["metadata"]["grid_editor"]
     assert editor["blocks"] == edited["blocks"]
     assert editor["active_layer_id"] == "default"
+
+
+def test_floor_and_path_are_nonblocking_overlays_and_can_underlay_a_wall(tmp_path):
+    assert path_exists(
+        3, 1, GridCell(0, 0), GridCell(2, 0),
+        [GridBlock("floor", 0, 0, 3, 1), GridBlock("path", 0, 0, 3, 1)],
+    )
+    response = _create(
+        tmp_path,
+        blocks=[
+            {"type": "floor", "col": 3, "row": 3, "w": 2, "h": 2},
+            {"type": "wall", "col": 3, "row": 3, "w": 1, "h": 1},
+        ],
+    )
+    assert response["ok"], response
+
+
+def test_platform_blocks_path_and_colliding_blockers_are_rejected(tmp_path):
+    assert not path_exists(
+        3, 1, GridCell(0, 0), GridCell(2, 0),
+        [GridBlock("platform", 1, 0, 1, 1)],
+    )
+    response = _create(
+        tmp_path,
+        blocks=[
+            {"type": "wall", "col": 3, "row": 3, "w": 2, "h": 2},
+            {"type": "platform", "col": 4, "row": 4, "w": 1, "h": 1},
+        ],
+    )
+    assert response["ok"] is False
+    assert "se sobrepõem" in response["error"]["message"]
