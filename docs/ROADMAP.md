@@ -7,7 +7,15 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
-> Relatório consolidado: [Auditoria técnica CP-060 a CP-070](audits/AUDIT_CP060_CP070_2026-12-02.md).
+> Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP070_2026-12-02.md).
+
+## CP-071: elementos interativos no editor por grade
+
+- Android expõe ferramentas de chave, porta, teletransportador e caixa na paleta e persiste suas propriedades específicas em metadata.grid_editor.
+- Serviço phases.create_from_grid converte chave para coletável, porta para barreira com estado, caixa para objeto empurrável/carregável e teletransportadores para pares com referências recíprocas. Pares incompletos são rejeitados.
+- Navegação considera porta/caixa sólidos e chave/teletransportador circulares não bloqueantes; raios de chave e teletransportador seguem o catálogo (0,2 e 0,4).
+- Regressões Python e Android escritas, NÃO executadas. Integração/build/validação final pendentes.
+- Limitação atual: teletransportadores são emparelhados em ordem de criação; escolha de par por ID e propriedades avançadas de armadilha/zona de dano continuam pendentes.
 
 ## CP-069: auditoria estática da saída neural até a ação física
 
@@ -225,15 +233,16 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar paredes.
 - [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
 - [~] Implementar obstáculos móveis.
+- [~] Implementar caixas interativas (CP-071: crate configurável com coleta automática e impulso máximo, renderização/colisor/runtime já disponíveis no loader).
 - [~] Implementar armadilhas (CP-065: `trap` circular já pode ser inserida, selecionada, renderizada e persistida; usa raio padrão de 0,5 e `TrapState` no loader. Ainda faltam edição específica de gatilho/dano e demais propriedades).
 - [~] Implementar zonas de dano e zonas seguras (CP-065: `damage_zone` e `safe_zone` têm hit-test circular, raios padrão de 0,75, persistência e conversão para `CircularZone`; propriedades específicas ainda pendentes).
 - [~] Implementar ponto inicial do indivíduo.
 - [~] Implementar linha/área de chegada.
-- [~] Implementar portas abertas e fechadas.
-- [~] Implementar chaves e itens coletáveis.
-- [~] Implementar teletransportadores com entrada e destino configuráveis.
+- [~] Implementar portas abertas e fechadas (CP-071: ferramenta de porta na paleta, estado aberto/fechado editável e key_id opcional; porta fechada bloqueia o caminho e exige referência de chave válida quando configurada).
+- [~] Implementar chaves e itens coletáveis (CP-071: ferramenta de chave com key_id editável, coletável no loader e validação de referência da porta).
+- [~] Implementar teletransportadores com entrada e destino configuráveis (CP-071: pares recíprocos automáticos por ordem de criação, destino perigoso e recarga editáveis; seleção de par por ID pendente).
 - [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo (CP-064 adicionou `platform` retangular sólido ao editor, pathfinding e loader; áreas especiais restantes pendentes).
-- [~] Implementar propriedades específicas por tipo de elemento.
+- [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; propriedades de armadilha/zona e demais entidades pendentes).
 - [~] Implementar identificadores e referências entre elementos.
 - [~] Implementar duplicação de grupos de elementos.
 - [~] Implementar pré-visualização de cada elemento na paleta.
