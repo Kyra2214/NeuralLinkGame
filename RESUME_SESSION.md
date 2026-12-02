@@ -10,9 +10,10 @@
 
 - Sintoma reportado: indivíduos das gerações posteriores à 0 nascem, permanecem parados e morrem.
 - Auditoria estática: `PopulationBreeder.breed()` cria nova população, clona cérebros de elites e muta os demais; chama `child_member.episode.attach_brain(...)` para cada filho. `PopulationRunner` executa `observe()` → `decide()` → `step()` em cada membro ativo. `LiveRun` usa o mesmo runner após iniciar cada geração.
-- A causa ainda não foi provada. Hipóteses a discriminar: saída neural próxima de zero, ação válida bloqueada pela física, observação/configuração diferente entre gerações ou estado herdado incompleto.
+- **Causa concreta encontrada:** `_configure_mini_grid_movement()` dividia `max_speed` por 10. Com fator padrão 1 e `fixed_delta_seconds=1/60`, isso deslocava só 0,001667 unidade de mundo por tick, embora uma mini-célula corresponda a 0,1 unidade.
 - CP-061 adicionou `EpisodeRunner.last_action`/`last_displacement` e expõe ação, magnitude, deslocamento e `stationary_steps` no quadro ao vivo. Teste de regressão conclui a geração 0 e inicia a 1, exigindo ações finitas e ao menos um deslocamento. NÃO executado.
-- Próximo passo obrigatório: rastrear a primeira decisão da geração 1 até a posição física; corrigir a causa encontrada e ampliar a regressão para gerações 2 e 3. Não introduzir movimento forçado ou direção fixa.
+- Teste existente `test_episode_moves_one_mini_cell_per_tick` e novo teste com `fixed_delta_seconds` 1/30, 1/60 e 1/120 estão escritos, NÃO executados. A regressão de geração 0→1 também NÃO foi executada.
+- Próximo passo: auditar se alguma outra camada (colisão, vida/pontuação, reset ou observação) interrompe o movimento nas gerações 2 e 3; não introduzir movimento forçado ou direção fixa.
 
 ## Estado real do roadmap
 
