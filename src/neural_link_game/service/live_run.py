@@ -348,6 +348,16 @@ class LiveRun:
             sum(value * value for value in last_displacement) ** 0.5
             if last_displacement is not None else None
         )
+        stationary_cause = "not_observed"
+        if displacement_magnitude is not None:
+            if displacement_magnitude > 1e-6:
+                stationary_cause = "moving"
+            elif action_magnitude is not None and action_magnitude <= 1e-8:
+                stationary_cause = "zero_action"
+            elif agent_contacts:
+                stationary_cause = "collision_blocked"
+            else:
+                stationary_cause = "no_displacement"
         return {
             "id": member.member_id,
             "label": label_for(index),
@@ -387,13 +397,7 @@ class LiveRun:
                 and displacement_magnitude <= 1e-6
                 and bool(agent_contacts)
             ),
-            "stationary_cause": (
-                "moving" if displacement_magnitude is not None and displacement_magnitude > 1e-6
-                else "zero_action" if action_magnitude is not None and action_magnitude <= 1e-8
-                else "collision_blocked" if bool(agent_contacts)
-                else "no_displacement"
-                if displacement_magnitude is not None else "not_observed"
-            ),
+            "stationary_cause": stationary_cause,
             "inactivity_penalty_applied": episode._stationary_penalty_applied,
             "observation_norm": (
                 round(episode.last_observation_norm, 6)
