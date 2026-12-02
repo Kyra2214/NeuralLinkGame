@@ -62,6 +62,57 @@ data class EditorDraft(
     fun addSized(type: BlockType, anchor: Cell, w: Int, h: Int): EditResult =
         addBlock(type, anchor, Cell(anchor.col + w.coerceAtLeast(1) - 1, anchor.row + h.coerceAtLeast(1) - 1))
 
+    /** Move um bloco inteiro pela diferença de células, preservando seu tamanho e tipo. */
+    fun moveBlock(index: Int, deltaCol: Int, deltaRow: Int): EditResult {
+        val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
+        val moved = block.copy(col = block.col + deltaCol, row = block.row + deltaRow)
+        if (moved.col < 0 || moved.row < 0 || moved.col + moved.w > cols || moved.row + moved.h > rows) {
+            return EditResult(this, "O bloco não pode sair dos limites da grade.")
+        }
+        if ((start != null && moved.covers(start)) || (goal != null && moved.covers(goal))) {
+            return EditResult(this, "O bloco não pode cobrir A ou B.")
+        }
+        val others = blocks.filterIndexed { i, _ -> i != index }
+        if (others.any { other ->
+                (moved.col until moved.col + moved.w).any { col ->
+                    (moved.row until moved.row + moved.h).any { row ->
+                        other.covers(Cell(col, row))
+                    }
+                }
+            }) {
+            return EditResult(this, "O bloco não pode sobrepor outro bloco.")
+        }
+        return EditResult(copy(blocks = blocks.mapIndexed { i, item -> if (i == index) moved else item }))
+    }
+
+    /** Duplica o bloco deslocando-o uma célula para baixo e à direita. */
+    fun duplicateBlock(index: Int): EditResult {
+        val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
+        val duplicate = block.copy(col = block.col + 1, row = block.row + 1)
+        if (duplicate.col + duplicate.w > cols || duplicate.row + duplicate.h > rows) {
+            return EditResult(this, "Não há espaço para duplicar o bloco nessa direção.")
+        }
+        if ((start != null && duplicate.covers(start)) || (goal != null && duplicate.covers(goal))) {
+            return EditResult(this, "A cópia cobriria o ponto A ou B.")
+        }
+        if (blocks.any { other ->
+                (duplicate.col until duplicate.col + duplicate.w).any { col ->
+                    (duplicate.row until duplicate.row + duplicate.h).any { row ->
+                        other.covers(Cell(col, row))
+                    }
+                }
+            }) {
+            return EditResult(this, "Não há espaço livre para a cópia do bloco.")
+        }
+        if (blocks.size >= MAX_BLOCKS) return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
+        return EditResult(copy(blocks = blocks + duplicate))
+    }
+
+    fun removeBlock(index: Int): EditResult {
+        if (index !in blocks.indices) return EditResult(this, "Selecione um bloco válido.")
+        return EditResult(copy(blocks = blocks.filterIndexed { i, _ -> i != index }))
+    }
+
     /** Apaga A/B se estiverem no quadrado; senão, o bloco mais recente que o cobre. */
     fun erase(cell: Cell): EditorDraft = when {
         start == cell -> copy(start = null)
