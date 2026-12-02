@@ -574,8 +574,10 @@ private fun GridCanvas(
             val glyph = measurer.measure(letter, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             drawText(glyph, topLeft = center - Offset(glyph.size.width / 2f, glyph.size.height / 2f))
         }
-        marker(draft.start, nlg.info, "A")
-        marker(draft.goal, nlg.success, "B")
+        if (draft.layers.firstOrNull { it.id == "default" }?.visible != false) {
+            marker(draft.start, nlg.info, "A")
+            marker(draft.goal, nlg.success, "B")
+        }
 
         drawRect(border, offset, gridSize, style = Stroke(2f))
     }
