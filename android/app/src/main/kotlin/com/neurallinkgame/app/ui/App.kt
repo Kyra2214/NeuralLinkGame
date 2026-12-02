@@ -81,7 +81,7 @@ fun NlgApp(viewModel: NlgViewModel) {
                             phases = state.phases, loading = state.phasesLoading, opening = state.openingPhase,
                             preview = state.preview, issues = state.previewIssues,
                             onOpen = viewModel::openPhase, onClose = viewModel::closePhase, onRefresh = viewModel::refreshPhases,
-                            onNew = viewModel::openSetup,
+                            onNew = viewModel::openSetup, onEdit = viewModel::editPhase,
                         )
                     }
                     Tab.Experiments -> {
