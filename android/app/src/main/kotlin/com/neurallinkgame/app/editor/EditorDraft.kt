@@ -52,12 +52,10 @@ data class GridBlock(
         val centerY = row + footprintHeight / 2.0 + offsetY
         if (type.circular) {
             val radius = maxOf(0.5, minOf(w, h) / 2.0)
-            val dx = (centerX - (cell.col + 0.5)).coerceAtLeast(0.0).let {
-                if (centerX < cell.col) cell.col - centerX else it
-            }
-            val dy = (centerY - (cell.row + 0.5)).coerceAtLeast(0.0).let {
-                if (centerY < cell.row) cell.row - centerY else it
-            }
+            val nearestX = centerX.coerceIn(cell.col.toDouble(), cell.col + 1.0)
+            val nearestY = centerY.coerceIn(cell.row.toDouble(), cell.row + 1.0)
+            val dx = centerX - nearestX
+            val dy = centerY - nearestY
             return dx * dx + dy * dy < radius * radius - 1e-9
         }
         val angle = rotationDegrees % 90.0
