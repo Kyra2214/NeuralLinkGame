@@ -30,6 +30,34 @@ def _encode(value: Any) -> str:
     )
 
 
+# A memória coletiva transmite evidências e resultados, nunca instruções de movimento
+# nem referências espaciais que possam ser interpretadas como coordenadas de destino.
+_COLLECTIVE_PRIVATE_KEYS = frozenset({
+    "action", "actions", "action_vector", "action_values", "command", "commands",
+    "move", "movement", "movement_vector", "vector", "vectors",
+    "coordinates", "coordinate", "position", "positions", "x", "y", "dx", "dy",
+    "target_x", "target_y", "cell", "cells", "area", "previous_cell",
+    "entry_direction", "direction", "heading", "velocity", "route", "path", "waypoints",
+})
+
+
+def _sanitize_collective_payload(value: Any) -> Any:
+    """Remove recursivamente coordenadas, vetores e comandos do payload coletivo."""
+    if isinstance(value, dict):
+        sanitized = {}
+        for key, item in value.items():
+            normalized = str(key).strip().casefold().replace("-", "_").replace(" ", "_")
+            if normalized in _COLLECTIVE_PRIVATE_KEYS:
+                continue
+            sanitized[str(key)] = _sanitize_collective_payload(item)
+        return sanitized
+    if isinstance(value, list):
+        return [_sanitize_collective_payload(item) for item in value]
+    if isinstance(value, tuple):
+        return [_sanitize_collective_payload(item) for item in value]
+    return value
+
+
 _SYNCHRONOUS_MODES = ("OFF", "NORMAL", "FULL", "EXTRA")
 _COUNTERS = (
     "connections_opened", "reads", "writes", "rows_written",
@@ -756,9 +784,19 @@ class WorldKnowledgeMemory:
             not isinstance(recipient_id, str) or not recipient_id.strip()
         ):
             raise ValueError("recipient_id deve ser texto não vazio ou None.")
+        if message_type == "area-discovery":
+            raise ValueError(
+                "area-discovery foi descontinuada: compartilhe o resultado da descoberta "
+                "sem coordenadas ou instruções espaciais."
+            )
         if not isinstance(payload, dict) or not payload:
             raise ValueError("payload deve conter a informação da mensagem.")
-        return _encode(payload)
+        sanitized = _sanitize_collective_payload(payload)
+        if not sanitized:
+            raise ValueError(
+                "A mensagem ficou vazia após remover coordenadas, vetores e comandos."
+            )
+        return _encode(sanitized)
 
     _INSERT_MESSAGE = (
         "INSERT INTO collective_messages(map_id, sender_id, generation, episode_id, tick, "
