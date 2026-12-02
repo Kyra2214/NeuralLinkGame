@@ -30,7 +30,7 @@ O bloco splits.abi separa APKs; o AAB usa os splits nativos entregues pelo Play/
 1. Confirmar que a assinatura está presente e válida com apksigner verify --verbose --print-certs.
 2. Validar o AAB com bundletool validate.
 3. Registrar SHA-256 de cada artefato e associar ao commit.
-4. Gerar SBOM SPDX com --android-gradle e inventário nativo por ABI usando scripts/inventory_native_libraries.py.
+4. Gerar SBOM SPDX com python scripts/create_sbom.py --android-gradle e inventário nativo por ABI usando scripts/inventory_native_libraries.py; combinar os JSON com --native-inventory repetido.
 5. Confirmar manualmente licenças e avisos de componentes observados em cada ABI; não converter NOASSERTION em licença presumida.
 6. Instalar APKs em aparelhos correspondentes e validar inicialização, armazenamento, serviço foreground e recuperação de checkpoint.
 
