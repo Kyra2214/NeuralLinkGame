@@ -1,6 +1,12 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Auditoria de causas terminais e penalidades (CP-070)
+- Documentados os caminhos de -30 por terceira entrada na célula, -10 por pressão de exploração a cada limiar, -1 por caminho errado, morte por armadilha, morte por teletransportador perigoso e falha de objetivo.
+- `episode_reason` diferencia falha de objetivo/agente, piso de pontuação e limite de passos; causa terminal deve ser confirmada pelos eventos do episódio.
+- Inspeção somente estática. Nenhuma regra alterada; sem testes/build/simulação.
+
+## [Unreleased] - 2026-12-02
 ### Auditoria estática da decisão neural e ação física (CP-069)
 - Rastreado o fluxo de `forward_with_trace`, clonagem, mutação, reprodução, conexão do cérebro e execução dos membros ativos. Nenhum desvio específico de geração ou defeito estático de conexão foi encontrado.
 - Confirmado que o corpo circular normaliza vetores acima de 1e-12; saída pequena não significa movimento lento. O gatilho de inatividade exige ação física ≤1e-4 e deslocamento ≤1e-6 por dez passos.
