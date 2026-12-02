@@ -17,6 +17,7 @@ enum class BlockType(val wire: String, val label: String, val blocksPath: Boolea
 data class GridBlock(
     val type: BlockType, val col: Int, val row: Int, val w: Int, val h: Int,
     val rotationDegrees: Int = 0,
+    val layerId: String = "default",
 ) {
     init { require(rotationDegrees in setOf(0, 90, 180, 270)) }
 
@@ -28,6 +29,15 @@ data class GridBlock(
         cell.col in col until col + footprintWidth &&
             cell.row in row until row + footprintHeight
 }
+
+/** Camada visual persistida no documento de fase. */
+data class EditorLayer(
+    val id: String,
+    val name: String,
+    val order: Int = 0,
+    val visible: Boolean = true,
+    val locked: Boolean = false,
+)
 
 /** Resultado de uma edição: o rascunho (inalterado se houve erro) e a mensagem de recusa, se houver. */
 data class EditResult(val draft: EditorDraft, val error: String? = null)
@@ -43,7 +53,39 @@ data class EditorDraft(
     val start: Cell? = null,
     val goal: Cell? = null,
     val blocks: List<GridBlock> = emptyList(),
+    val layers: List<EditorLayer> = listOf(EditorLayer("default", "Principal")),
+    val activeLayerId: String = "default",
 ) {
+    private fun layer(id: String): EditorLayer? = layers.firstOrNull { it.id == id }
+    private fun editable(block: GridBlock): Boolean = layer(block.layerId)?.locked != true
+    fun isVisible(block: GridBlock): Boolean = layer(block.layerId)?.visible != false
+    fun isLocked(block: GridBlock): Boolean = !editable(block)
+
+    fun addLayer(name: String): EditResult {
+        val clean = name.trim().ifBlank { "Camada " + (layers.size + 1) }
+        val base = clean.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "camada" }
+        var id = base
+        var suffix = 2
+        while (layers.any { it.id == id }) { id = base + "-" + suffix; suffix += 1 }
+        val next = EditorLayer(id, clean, layers.size)
+        return EditResult(copy(layers = layers + next, activeLayerId = id))
+    }
+
+    fun setActiveLayer(id: String): EditResult {
+        if (layer(id) == null) return EditResult(this, "Camada inexistente.")
+        return EditResult(copy(activeLayerId = id))
+    }
+
+    fun updateLayer(id: String, visible: Boolean? = null, locked: Boolean? = null): EditResult {
+        if (layer(id) == null) return EditResult(this, "Camada inexistente.")
+        val updated = layers.map { item ->
+            if (item.id == id) item.copy(
+                visible = visible ?: item.visible,
+                locked = locked ?: item.locked,
+            ) else item
+        }
+        return EditResult(copy(layers = updated))
+    }
     fun contains(cell: Cell): Boolean = cell.col in 0 until cols && cell.row in 0 until rows
 
     fun setPoint(isStart: Boolean, cell: Cell): EditResult {
@@ -60,7 +102,9 @@ data class EditorDraft(
         val c1 = maxOf(a.col, b.col).coerceIn(0, cols - 1)
         val r0 = minOf(a.row, b.row).coerceIn(0, rows - 1)
         val r1 = maxOf(a.row, b.row).coerceIn(0, rows - 1)
-        val block = GridBlock(type, c0, r0, c1 - c0 + 1, r1 - r0 + 1)
+        val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
+        if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
+        val block = GridBlock(type, c0, r0, c1 - c0 + 1, r1 - r0 + 1, layerId = activeLayerId)
         if ((start != null && block.covers(start)) || (goal != null && block.covers(goal))) {
             return EditResult(this, "O bloco cobriria o ponto A ou B.")
         }
@@ -76,6 +120,7 @@ data class EditorDraft(
     /** Move um bloco inteiro pela diferença de células, preservando seu tamanho e tipo. */
     fun moveBlock(index: Int, deltaCol: Int, deltaRow: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
+        if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         val moved = block.copy(col = block.col + deltaCol, row = block.row + deltaRow)
         if (moved.col < 0 || moved.row < 0 || moved.col + moved.footprintWidth > cols || moved.row + moved.footprintHeight > rows) {
             return EditResult(this, "O bloco não pode sair dos limites da grade.")
@@ -99,6 +144,7 @@ data class EditorDraft(
     /** Duplica o bloco deslocando-o uma célula para baixo e à direita. */
     fun duplicateBlock(index: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
+        if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         val duplicate = block.copy(col = block.col + 1, row = block.row + 1)
         if (duplicate.col + duplicate.footprintWidth > cols || duplicate.row + duplicate.footprintHeight > rows) {
             return EditResult(this, "Não há espaço para duplicar o bloco nessa direção.")
@@ -122,6 +168,7 @@ data class EditorDraft(
     /** Gira o bloco em passos de 90 graus, mantendo o canto superior esquerdo da área ocupada. */
     fun rotateBlock(index: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
+        if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         val rotated = block.copy(rotationDegrees = (block.rotationDegrees + 90) % 360)
         if (rotated.col + rotated.footprintWidth > cols ||
             rotated.row + rotated.footprintHeight > rows
@@ -149,6 +196,7 @@ data class EditorDraft(
         if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
             return EditResult(this, "Selecione blocos válidos.")
         }
+        if (indices.any { !editable(blocks[it]) }) return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
         val moved = blocks.mapIndexed { index, block ->
             if (index in indices) block.copy(col = block.col + deltaCol, row = block.row + deltaRow)
             else block
@@ -185,6 +233,7 @@ data class EditorDraft(
         if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
             return EditResult(this, "Selecione blocos válidos.")
         }
+        if (indices.any { !editable(blocks[it]) }) return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
         val copies = indices.sorted().map { index ->
             blocks[index].let { it.copy(col = it.col + 1, row = it.row + 1) }
         }
@@ -224,13 +273,16 @@ data class EditorDraft(
         if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
             return EditResult(this, "Selecione blocos válidos.")
         }
+        if (indices.any { !editable(blocks[it]) }) return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
         return EditResult(copy(blocks = blocks.filterIndexed { index, _ -> index !in indices }))
     }
 
     /** Cola uma cópia do conjunto capturado, preservando a disposição e a rotação. */
     fun pasteBlocks(copied: List<GridBlock>, deltaCol: Int = 1, deltaRow: Int = 1): EditResult {
         if (copied.isEmpty()) return EditResult(this, "A área de transferência está vazia.")
-        val pasted = copied.map { it.copy(col = it.col + deltaCol, row = it.row + deltaRow) }
+        val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
+        if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
+        val pasted = copied.map { it.copy(col = it.col + deltaCol, row = it.row + deltaRow, layerId = activeLayerId) }
         if (blocks.size + pasted.size > MAX_BLOCKS) {
             return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
         }
@@ -264,6 +316,7 @@ data class EditorDraft(
     /** Atualiza tipo e dimensões de um bloco sem invalidar a fase. */
     fun updateBlock(index: Int, type: BlockType, width: Int, height: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
+        if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         if (width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) {
             return EditResult(this, "Largura e altura devem ficar entre 1 e $MAX_SIDE.")
         }
@@ -292,6 +345,7 @@ data class EditorDraft(
 
     fun removeBlock(index: Int): EditResult {
         if (index !in blocks.indices) return EditResult(this, "Selecione um bloco válido.")
+        if (!editable(blocks[index])) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         return EditResult(copy(blocks = blocks.filterIndexed { i, _ -> i != index }))
     }
 
@@ -299,7 +353,7 @@ data class EditorDraft(
     fun erase(cell: Cell): EditorDraft = when {
         start == cell -> copy(start = null)
         goal == cell -> copy(goal = null)
-        else -> blocks.indexOfLast { it.covers(cell) }.let { index ->
+        else -> blocks.indexOfLast { it.covers(cell) && isVisible(it) && editable(it) }.let { index ->
             if (index < 0) this else copy(blocks = blocks.filterIndexed { i, _ -> i != index })
         }
     }
@@ -312,10 +366,21 @@ data class EditorDraft(
         .put("start", JSONObject().put("col", start!!.col).put("row", start.row))
         .put("goal", JSONObject().put("col", goal!!.col).put("row", goal.row))
         .put(
+            "layers",
+            JSONArray().also { array ->
+                layers.sortedBy { it.order }.forEach { layer ->
+                    array.put(JSONObject()
+                        .put("layer_id", layer.id).put("name", layer.name)
+                        .put("order", layer.order).put("visible", layer.visible)
+                        .put("locked", layer.locked))
+                }
+            },
+        )
+        .put(
             "blocks",
             JSONArray().also { array ->
                 blocks.forEach {
-                    array.put(JSONObject().put("type", it.type.wire).put("col", it.col).put("row", it.row).put("w", it.w).put("h", it.h).put("rotation_degrees", it.rotationDegrees))
+                    array.put(JSONObject().put("type", it.type.wire).put("col", it.col).put("row", it.row).put("w", it.w).put("h", it.h).put("rotation_degrees", it.rotationDegrees).put("layer_id", it.layerId))
                 }
             },
         )
