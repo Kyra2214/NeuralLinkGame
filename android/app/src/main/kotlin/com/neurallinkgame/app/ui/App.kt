@@ -1,5 +1,7 @@
 package com.neurallinkgame.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
@@ -24,7 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.neurallinkgame.app.NlgViewModel
 
 private enum class Tab(val label: String, val glyph: String) {
-    Phases("Fases", "▦"), Experiments("Experimentos", "⟳"), Lab("Laboratório", "∿"),
+    Phases("Fases", "▦"), Experiments("Experimentos", "⟳"), Lab("Laboratório", "∿"), Data("Dados", "⇅"),
 }
 
 @Composable
@@ -34,6 +36,12 @@ fun NlgApp(viewModel: NlgViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Phases) }
     var labSelection by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val importBundle = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(viewModel::importBundle) }
+    val exportBundle = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> uri?.let(viewModel::exportBundle) }
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -101,6 +109,10 @@ fun NlgApp(viewModel: NlgViewModel) {
                             onOpenLab = { labSelection = it; tab = Tab.Lab }, onLive = viewModel::openLive,
                         )
                     }
+                    Tab.Data -> DataScreen(
+                        onImport = { importBundle.launch(arrayOf("*/*")) },
+                        onExport = { exportBundle.launch("neural-link-game.nlgbundle") },
+                    )
                     Tab.Lab -> LabScreen(
                         experiments = state.experiments, selected = labSelection,
                         history = labSelection?.let { state.histories[it] },
