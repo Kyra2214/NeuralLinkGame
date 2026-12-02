@@ -174,7 +174,9 @@ data class EditorDraft(
         if ((start != null && block.covers(start)) || (goal != null && block.covers(goal))) {
             return EditResult(this, "O bloco cobriria o ponto A ou B.")
         }
-        if (block in blocks) return EditResult(this)
+        if (blocks.any { overlaps(block, it) }) {
+            return EditResult(this, "O bloco não pode sobrepor outro bloco.")
+        }
         if (blocks.size >= MAX_BLOCKS) return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
         return EditResult(copy(blocks = blocks + block))
     }
@@ -203,20 +205,13 @@ data class EditorDraft(
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         val duplicate = block.copy(col = block.col + 1, row = block.row + 1)
-        if (duplicate.col + duplicate.footprintWidth > cols || duplicate.row + duplicate.footprintHeight > rows) {
+        if (!insideGrid(duplicate)) {
             return EditResult(this, "Não há espaço para duplicar o bloco nessa direção.")
         }
         if ((start != null && duplicate.covers(start)) || (goal != null && duplicate.covers(goal))) {
             return EditResult(this, "A cópia cobriria o ponto A ou B.")
         }
-        if (blocks.any { other ->
-                (duplicate.col until duplicate.col + duplicate.footprintWidth).any { col ->
-                    (duplicate.row until duplicate.row + duplicate.footprintHeight).any { row ->
-                        val cell = Cell(col, row)
-                        duplicate.covers(cell) && other.covers(cell)
-                    }
-                }
-            }) {
+        if (blocks.any { other -> overlaps(duplicate, other) }) {
             return EditResult(this, "Não há espaço livre para a cópia do bloco.")
         }
         if (blocks.size >= MAX_BLOCKS) return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
@@ -291,8 +286,7 @@ data class EditorDraft(
             return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
         }
         if (copies.any {
-                it.col < 0 || it.row < 0 ||
-                    it.col + it.footprintWidth > cols || it.row + it.footprintHeight > rows
+                !insideGrid(it)
             }) {
             return EditResult(this, "Não há espaço para duplicar o grupo nessa direção.")
         }
@@ -339,8 +333,7 @@ data class EditorDraft(
             return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
         }
         if (pasted.any {
-                it.col < 0 || it.row < 0 ||
-                    it.col + it.footprintWidth > cols || it.row + it.footprintHeight > rows
+                !insideGrid(it)
             }) {
             return EditResult(this, "A cópia ultrapassaria os limites da grade.")
         }
