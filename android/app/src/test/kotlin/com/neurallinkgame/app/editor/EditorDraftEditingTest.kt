@@ -77,3 +77,32 @@ class EditorDraftEditingTest {
         assertEquals(listOf(GridBlock(BlockType.Hazard, 6, 6, 1, 1)), result.draft.blocks)
     }
 }
+
+
+    @Test
+    fun rotateBlockSwapsOccupiedGridFootprint() {
+        val result = draft().rotateBlock(0)
+
+        assertNull(result.error)
+        val rotated = result.draft.blocks.single()
+        assertEquals(90, rotated.rotationDegrees)
+        assertEquals(1, rotated.footprintWidth)
+        assertEquals(2, rotated.footprintHeight)
+        assertEquals(true, rotated.covers(Cell(2, 3)))
+        assertEquals(false, rotated.covers(Cell(3, 2)))
+    }
+
+    @Test
+    fun rotateBlockRejectsCollisionAndKeepsOriginalDraft() {
+        val original = draft().copy(
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 2, 2, 2, 1),
+                GridBlock(BlockType.Obstacle, 2, 3, 1, 1),
+            ),
+        )
+
+        val result = original.rotateBlock(0)
+
+        assertNotNull(result.error)
+        assertEquals(original.blocks, result.draft.blocks)
+    }
