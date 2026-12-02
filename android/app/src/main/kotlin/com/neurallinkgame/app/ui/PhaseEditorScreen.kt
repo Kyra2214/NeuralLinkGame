@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -169,9 +170,12 @@ fun PhaseEditorScreen(
             val selected = draft.blocks[selectedBlockIndex]
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Selecionado: ${selected.type.label} · ${selected.w}×${selected.h}",
+                    "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
                     style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = {
+                    report(onEdit { it.rotateBlock(selectedBlockIndex) })
+                }) { Text("Girar 90°") }
                 TextButton(onClick = {
                     val error = onEdit { it.duplicateBlock(selectedBlockIndex) }
                     report(error)
@@ -358,19 +362,33 @@ private fun GridCanvas(
         }
 
         draft.blocks.forEachIndexed { index, block ->
-            val topLeft = Offset(offset.x + block.col * scale, offset.y + block.row * scale)
+            val center = Offset(
+                offset.x + (block.col + block.footprintWidth / 2f) * scale,
+                offset.y + (block.row + block.footprintHeight / 2f) * scale,
+            )
             val blockSize = Size(block.w * scale, block.h * scale)
-            if (topLeft.x > size.width || topLeft.y > size.height || topLeft.x + blockSize.width < 0f || topLeft.y + blockSize.height < 0f) return@forEachIndexed
+            val topLeft = center - Offset(blockSize.width / 2f, blockSize.height / 2f)
+            val boundsLeft = offset.x + block.col * scale
+            val boundsTop = offset.y + block.row * scale
+            val boundsRight = boundsLeft + block.footprintWidth * scale
+            val boundsBottom = boundsTop + block.footprintHeight * scale
+            if (boundsLeft > size.width || boundsTop > size.height || boundsRight < 0f || boundsBottom < 0f) return@forEachIndexed
             if (block.type == BlockType.Hazard) {
                 val radius = max(0.5f, min(block.w, block.h) / 2f) * scale
-                drawCircle(blockColor(block.type).copy(alpha = 0.6f), radius, topLeft + Offset(blockSize.width / 2f, blockSize.height / 2f))
-                drawCircle(blockColor(block.type), radius, topLeft + Offset(blockSize.width / 2f, blockSize.height / 2f), style = Stroke(2f))
+                drawCircle(blockColor(block.type).copy(alpha = 0.6f), radius, center)
+                drawCircle(blockColor(block.type), radius, center, style = Stroke(2f))
             } else {
-                drawRect(blockColor(block.type), topLeft, blockSize)
-                if (scale >= 6f) drawRect(Color.Black.copy(alpha = 0.35f), topLeft, blockSize, style = Stroke(1f))
+                rotate(block.rotationDegrees.toFloat(), pivot = center) {
+                    drawRect(blockColor(block.type), topLeft, blockSize)
+                    if (scale >= 6f) drawRect(Color.Black.copy(alpha = 0.35f), topLeft, blockSize, style = Stroke(1f))
+                    if (index == selectedBlockIndex) {
+                        drawRect(Color(0xFF35C6F4), topLeft, blockSize, style = Stroke(3f))
+                    }
+                }
             }
-            if (index == selectedBlockIndex) {
-                drawRect(Color(0xFF35C6F4), topLeft, blockSize, style = Stroke(3f))
+            if (block.type == BlockType.Hazard && index == selectedBlockIndex) {
+                drawCircle(Color(0xFF35C6F4), radius = max(0.5f, min(block.w, block.h) / 2f) * scale,
+                    center = center, style = Stroke(3f))
             }
         }
 
