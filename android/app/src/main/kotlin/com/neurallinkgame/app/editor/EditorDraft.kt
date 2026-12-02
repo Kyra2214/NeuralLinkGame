@@ -89,6 +89,10 @@ data class EditorDraft(
     fun contains(cell: Cell): Boolean = cell.col in 0 until cols && cell.row in 0 until rows
 
     fun setPoint(isStart: Boolean, cell: Cell): EditResult {
+        val baseLayer = layer("default")
+            ?: return EditResult(this, "A camada Principal não existe.")
+        if (baseLayer.locked) return EditResult(this, "A camada Principal está bloqueada.")
+        if (!baseLayer.visible) return EditResult(this, "A camada Principal está oculta.")
         if (!contains(cell)) return EditResult(this, "Fora da grade.")
         val other = if (isStart) goal else start
         if (cell == other) return EditResult(this, "A e B não podem ocupar o mesmo quadrado.")
@@ -353,12 +357,16 @@ data class EditorDraft(
 
     /** Apaga A/B se estiverem no quadrado; senão, o bloco mais recente que o cobre. */
     fun erase(cell: Cell): EditorDraft = when {
-        start == cell -> copy(start = null)
-        goal == cell -> copy(goal = null)
+        start == cell && editableDefaultLayer() -> copy(start = null)
+        goal == cell && editableDefaultLayer() -> copy(goal = null)
+        start == cell || goal == cell -> this
         else -> blocks.indexOfLast { it.covers(cell) && isVisible(it) && editable(it) }.let { index ->
             if (index < 0) this else copy(blocks = blocks.filterIndexed { i, _ -> i != index })
         }
     }
+
+    private fun editableDefaultLayer(): Boolean =
+        layer("default")?.let { it.visible && !it.locked } == true
 
     val isReady: Boolean get() = start != null && goal != null && name.isNotBlank()
 
