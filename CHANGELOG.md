@@ -2,6 +2,14 @@
 
 ## [Unreleased] - 2026-12-02
 
+### Editor Android: edição dos pontos A/B (CP-057, parcial)
+- A ferramenta “Objetos” agora seleciona os pontos únicos A/B além dos blocos, com destaque visual do ponto selecionado.
+- Arrastar um ponto selecionado move sua posição; a operação reutiliza a validação do rascunho para respeitar limites, unicidade entre A/B, colisões com blocos e proteção da camada Principal.
+- O ponto selecionado pode ser excluído pela ação contextual; não há duplicação de A/B porque o modelo exige exatamente um ponto de partida e um de chegada.
+- Testes Kotlin adicionados para reposicionamento, rejeição de posições inválidas e exclusão sem afetar o outro marcador. NÃO executados; build Android não executado.
+
+## [Unreleased] - 2026-12-02
+
 ### Editor Android: seleção independente de células (CP-056, parcial)
 - Adicionada ferramenta “Células”, separada da seleção de objetos/blocos.
 - Toque alterna a seleção de uma célula; arraste seleciona um retângulo inclusivo, limitado à grade. A seleção pode ser limpa sem alterar o documento da fase.
