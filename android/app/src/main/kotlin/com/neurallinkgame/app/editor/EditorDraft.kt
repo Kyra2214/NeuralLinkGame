@@ -57,9 +57,10 @@ data class EditorDraft(
     val activeLayerId: String = "default",
 ) {
     private fun layer(id: String): EditorLayer? = layers.firstOrNull { it.id == id }
-    private fun editable(block: GridBlock): Boolean = layer(block.layerId)?.locked != true
-    fun isVisible(block: GridBlock): Boolean = layer(block.layerId)?.visible != false
-    fun isLocked(block: GridBlock): Boolean = !editable(block)
+    private fun editable(block: GridBlock): Boolean =
+        layer(block.layerId)?.let { it.visible && !it.locked } == true
+    fun isVisible(block: GridBlock): Boolean = layer(block.layerId)?.visible == true
+    fun isLocked(block: GridBlock): Boolean = layer(block.layerId)?.locked != false
 
     fun addLayer(name: String): EditResult {
         val clean = name.trim().ifBlank { "Camada " + (layers.size + 1) }
@@ -104,6 +105,8 @@ data class EditorDraft(
         val r1 = maxOf(a.row, b.row).coerceIn(0, rows - 1)
         val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
         if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
+        if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
+        if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
         val block = GridBlock(type, c0, r0, c1 - c0 + 1, r1 - r0 + 1, layerId = activeLayerId)
         if ((start != null && block.covers(start)) || (goal != null && block.covers(goal))) {
             return EditResult(this, "O bloco cobriria o ponto A ou B.")
