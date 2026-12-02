@@ -1,6 +1,12 @@
 # Changelog
 
 ## [Unreleased] - 2026-12-02
+### Diagnóstico da política de vida no quadro ao vivo (CP-068, parcial)
+- O quadro expõe `penalty_regime`, política de vida efetiva (`max_steps`/`minimum_score`) e `episode_reason`.
+- Rastreio do serviço: experimento novo sem parâmetro `life_policy` recebe `IndividualLifePolicy()` (1000 passos, piso -30); retomada lê o manifesto e também recorre ao padrão do núcleo se ausente.
+- No regime legacy, dez ticks sem deslocamento e com ação praticamente nula aplicam -50; a política padrão então encerra por `score_floor` no mesmo tick. É uma causa plausível para o relato se os descendentes estiverem emitindo ação nula, mas ainda não foi observado em execução.
+- Apenas telemetria; sem alteração de movimento, pontuação ou sobrevivência. NÃO executado nem validado.
+
 ## [Unreleased] - 2026-12-02
 
 ### Diagnóstico de imobilidade e penalidade (CP-067, parcial)
