@@ -223,23 +223,14 @@ data class EditorDraft(
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
         val rotated = block.copy(rotationDegrees = (block.rotationDegrees + 90.0) % 360.0)
-        if (rotated.col + rotated.footprintWidth > cols ||
-            rotated.row + rotated.footprintHeight > rows
-        ) {
+        if (!insideGrid(rotated)) {
             return EditResult(this, "A rotação ultrapassaria os limites da grade.")
         }
         if ((start != null && rotated.covers(start)) || (goal != null && rotated.covers(goal))) {
             return EditResult(this, "A rotação ocuparia o ponto A ou B.")
         }
         val others = blocks.filterIndexed { i, _ -> i != index }
-        if (others.any { other ->
-                (rotated.col until rotated.col + rotated.footprintWidth).any { col ->
-                    (rotated.row until rotated.row + rotated.footprintHeight).any { row ->
-                        val cell = Cell(col, row)
-                        rotated.covers(cell) && other.covers(cell)
-                    }
-                }
-            }) {
+        if (others.any { other -> overlaps(rotated, other) }) {
             return EditResult(this, "A rotação sobreporia outro bloco.")
         }
         return EditResult(copy(blocks = blocks.mapIndexed { i, item -> if (i == index) rotated else item }))
@@ -295,13 +286,6 @@ data class EditorDraft(
             }) {
             return EditResult(this, "A cópia do grupo cobriria A ou B.")
         }
-        fun overlaps(first: GridBlock, second: GridBlock): Boolean =
-            (first.col until first.col + first.footprintWidth).any { col ->
-                (first.row until first.row + first.footprintHeight).any { row ->
-                    val cell = Cell(col, row)
-                    first.covers(cell) && second.covers(cell)
-                }
-            }
         val stationary = blocks.filterIndexed { index, _ -> index !in indices }
         if (copies.indices.any { i ->
                 (i + 1 until copies.size).any { j -> overlaps(copies[i], copies[j]) }
@@ -396,14 +380,7 @@ data class EditorDraft(
             return EditResult(this, "O bloco não pode cobrir A ou B.")
         }
         val others = blocks.filterIndexed { i, _ -> i != index }
-        if (others.any { other ->
-                (updated.col until updated.col + updated.footprintWidth).any { col ->
-                    (updated.row until updated.row + updated.footprintHeight).any { row ->
-                        val cell = Cell(col, row)
-                        updated.covers(cell) && other.covers(cell)
-                    }
-                }
-            }) {
+        if (others.any { other -> overlaps(updated, other) }) {
             return EditResult(this, "As dimensões sobreporiam outro bloco.")
         }
         return EditResult(copy(blocks = blocks.mapIndexed { i, item -> if (i == index) updated else item }))
