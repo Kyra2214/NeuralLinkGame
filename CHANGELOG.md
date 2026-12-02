@@ -4,7 +4,7 @@
 
 ### Evolução: diagnóstico de decisão e movimento dos descendentes (CP-061, parcial)
 - `EpisodeRunner` mantém a última ação física e o deslocamento efetivamente produzido em cada tick.
-- O quadro ao vivo expõe ação, magnitude, deslocamento e contador de imobilidade por indivíduo, separando cérebro silencioso de ação bloqueada pela física.
+- O quadro ao vivo expõe norma da observação, saída neural bruta, ação física selecionada, magnitude, deslocamento e contador de imobilidade por indivíduo. Isso separa entrada sem sinal, cérebro silencioso, substituição da ação por memória e bloqueio físico.
 - Adicionado teste de regressão que conclui a geração 0, inicia a geração 1 e verifica decisões finitas e deslocamento entre descendentes.
 - A auditoria confirmou que `PopulationBreeder` clona/muta e conecta os cérebros e que `PopulationRunner` executa observação, decisão e passo nas gerações seguintes. A causa da imobilidade ainda não foi isolada nem corrigida.
 - Testes adicionados, NÃO executados. Nenhuma simulação, build ou benchmark executado.
