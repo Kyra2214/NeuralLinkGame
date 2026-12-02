@@ -80,4 +80,4 @@ A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto
 
 ## Bibliotecas nativas
 
-O inventário por ABI é gerado por `scripts/inventory_native_libraries.py` e pode ser incorporado ao SBOM com `--native-inventory`. Detalhes, componentes esperados e pendências em `docs/NATIVE_LIBRARIES.md`.
+O inventário por ABI é gerado por `scripts/inventory_native_libraries.py` e pode ser incorporado ao SBOM com `--native-inventory`. Para incluir dependências diretas Android do version catalog e Gradle Wrapper, acrescente `--android-gradle`; versões BOM-managed e transitivas continuam não resolvidas até o build. Ver `docs/ANDROID_RELEASE.md`. Detalhes, componentes esperados e pendências em `docs/NATIVE_LIBRARIES.md`.
