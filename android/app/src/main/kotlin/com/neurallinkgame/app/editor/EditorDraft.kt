@@ -22,8 +22,15 @@ data class GridBlock(
     val type: BlockType, val col: Int, val row: Int, val w: Int, val h: Int,
     val rotationDegrees: Double = 0.0,
     val layerId: String = "default",
+    /** Deslocamento contínuo do centro, em unidades de célula, sem alterar a âncora inteira. */
+    val offsetX: Double = 0.0,
+    val offsetY: Double = 0.0,
 ) {
-    init { require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0) }
+    init {
+        require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
+        require(offsetX.isFinite() && offsetX >= -0.5 && offsetX < 0.5)
+        require(offsetY.isFinite() && offsetY >= -0.5 && offsetY < 0.5)
+    }
 
     // col/row representam o canto superior esquerdo da caixa delimitadora da forma rotacionada.
     private val radians: Double get() = Math.toRadians(rotationDegrees)
@@ -35,14 +42,14 @@ data class GridBlock(
     /** Interseção precisa entre o retângulo rotacionado e uma célula quadrada. */
     fun covers(cell: Cell): Boolean {
         val angle = rotationDegrees % 90.0
-        if (angle < 1e-9 || 90.0 - angle < 1e-9) {
+        if ((angle < 1e-9 || 90.0 - angle < 1e-9) && abs(offsetX) < 1e-9 && abs(offsetY) < 1e-9) {
             return cell.col in col until col + footprintWidth &&
                 cell.row in row until row + footprintHeight
         }
         val cosine = cos(radians)
         val sine = sin(radians)
-        val dx = cell.col + 0.5 - (col + footprintWidth / 2.0)
-        val dy = cell.row + 0.5 - (row + footprintHeight / 2.0)
+        val dx = cell.col + 0.5 - (col + footprintWidth / 2.0 + offsetX)
+        val dy = cell.row + 0.5 - (row + footprintHeight / 2.0 + offsetY)
         val halfW = w / 2.0
         val halfH = h / 2.0
         val cellHalf = 0.5
@@ -428,7 +435,8 @@ data class EditorDraft(
             "blocks",
             JSONArray().also { array ->
                 blocks.forEach {
-                    array.put(JSONObject().put("type", it.type.wire).put("col", it.col).put("row", it.row).put("w", it.w).put("h", it.h).put("rotation_degrees", it.rotationDegrees).put("layer_id", it.layerId))
+                    array.put(JSONObject().put("type", it.type.wire).put("col", it.col).put("row", it.row).put("w", it.w).put("h", it.h).put("rotation_degrees", it.rotationDegrees).put("layer_id", it.layerId)
+                        .put("offset_x", it.offsetX).put("offset_y", it.offsetY))
                 }
             },
         )
