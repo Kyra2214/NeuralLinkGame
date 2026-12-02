@@ -61,7 +61,7 @@ import kotlin.math.min
 
 /** Ferramentas do editor. `Mover` arrasta e dá zoom com pinça; as demais editam a grade. */
 private enum class Tool(val label: String) {
-    Move("✋ Mover"), Start("A  Partida"), Goal("B  Chegada"),
+    Move("✋ Mover"), Select("Selecionar"), Start("A  Partida"), Goal("B  Chegada"),
     Wall("Parede"), Obstacle("Obstáculo"), Hazard("Perigo"), Erase("Borracha"),
 }
 
@@ -80,6 +80,7 @@ fun PhaseEditorScreen(
 ) {
     // Fluxo guiado: começa colocando A, depois B, depois blocos.
     var tool by rememberSaveable { mutableStateOf(Tool.Start) }
+    var selectedBlockIndex by rememberSaveable { mutableIntStateOf(-1) }
     var widthText by rememberSaveable { mutableStateOf("1") }
     var heightText by rememberSaveable { mutableStateOf("1") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
@@ -95,6 +96,10 @@ fun PhaseEditorScreen(
     val tapCell: (Cell) -> Unit = { cell ->
         val blockType = tool.blockType()
         when {
+            tool == Tool.Select -> {
+                selectedBlockIndex = draft.blocks.indexOfLast { it.covers(cell) }
+                if (selectedBlockIndex < 0) onNotify("Nenhum bloco nesse quadrado.")
+            }
             tool == Tool.Start -> {
                 val error = onEdit { it.setPoint(true, cell) }
                 report(error)
@@ -115,7 +120,16 @@ fun PhaseEditorScreen(
     }
     val dragRect: (Cell, Cell) -> Unit = { from, to ->
         when (val blockType = tool.blockType()) {
-            null -> if (tool == Tool.Start) tapCell(to) else if (tool == Tool.Goal) tapCell(to)
+            null -> when (tool) {
+                Tool.Start, Tool.Goal -> tapCell(to)
+                Tool.Select -> {
+                    val index = selectedBlockIndex
+                    if (index in draft.blocks.indices) {
+                        report(onEdit { it.moveBlock(index, to.col - from.col, to.row - from.row) })
+                    }
+                }
+                else -> Unit
+            }
             else -> report(onEdit { it.addBlock(blockType, from, to) })
         }
     }
@@ -141,13 +155,32 @@ fun PhaseEditorScreen(
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             GridCanvas(
-                draft = draft, move = tool == Tool.Move, tool = tool, zoomCommand = zoomCommand,
+                draft = draft, move = tool == Tool.Move, tool = tool,
+                selectedBlockIndex = selectedBlockIndex, zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect, onEraseCell = eraseCell,
             )
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(Tool.values().toList()) { item ->
                 FilterChip(selected = tool == item, onClick = { tool = item }, label = { Text(item.label) })
+            }
+        }
+        if (tool == Tool.Select && selectedBlockIndex in draft.blocks.indices) {
+            val selected = draft.blocks[selectedBlockIndex]
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Selecionado: ${selected.type.label} · ${selected.w}×${selected.h}",
+                    style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    val error = onEdit { it.duplicateBlock(selectedBlockIndex) }
+                    report(error)
+                    if (error == null) selectedBlockIndex = draft.blocks.size
+                }) { Text("Duplicar") }
+                TextButton(onClick = {
+                    report(onEdit { it.removeBlock(selectedBlockIndex) })
+                    selectedBlockIndex = -1
+                }) { Text("Excluir") }
             }
         }
         if (tool.blockType() != null) {
@@ -202,7 +235,8 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
  */
 @Composable
 private fun GridCanvas(
-    draft: EditorDraft, move: Boolean, tool: Tool, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
+    draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndex: Int,
+    zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit, onEraseCell: (Cell) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -323,7 +357,7 @@ private fun GridCanvas(
             BlockType.Hazard -> nlg.series[4]
         }
 
-        draft.blocks.forEach { block ->
+        draft.blocks.forEachIndexed { index, block ->
             val topLeft = Offset(offset.x + block.col * scale, offset.y + block.row * scale)
             val blockSize = Size(block.w * scale, block.h * scale)
             if (topLeft.x > size.width || topLeft.y > size.height || topLeft.x + blockSize.width < 0f || topLeft.y + blockSize.height < 0f) return@forEach
@@ -334,6 +368,9 @@ private fun GridCanvas(
             } else {
                 drawRect(blockColor(block.type), topLeft, blockSize)
                 if (scale >= 6f) drawRect(Color.Black.copy(alpha = 0.35f), topLeft, blockSize, style = Stroke(1f))
+            }
+            if (index == selectedBlockIndex) {
+                drawRect(Color(0xFF35C6F4), topLeft, blockSize, style = Stroke(3f))
             }
         }
 
