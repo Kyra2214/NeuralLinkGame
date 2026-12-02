@@ -92,6 +92,46 @@ class GridBlock:
         )
 
 
+def _blocks_overlap(first: GridBlock, second: GridBlock) -> bool:
+    """SAT entre dois retângulos orientados; não rasteriza grades potencialmente enormes."""
+    if not BLOCK_TYPES[first.block_type][1] or not BLOCK_TYPES[second.block_type][1]:
+        return False
+    angle_a = radians(first.rotation_degrees)
+    angle_b = radians(second.rotation_degrees)
+    center_a = (
+        first.col + first.footprint_width / 2.0 + first.offset_x,
+        first.row + first.footprint_height / 2.0 + first.offset_y,
+    )
+    center_b = (
+        second.col + second.footprint_width / 2.0 + second.offset_x,
+        second.row + second.footprint_height / 2.0 + second.offset_y,
+    )
+    axes = (
+        (cos(angle_a), sin(angle_a)),
+        (-sin(angle_a), cos(angle_a)),
+        (cos(angle_b), sin(angle_b)),
+        (-sin(angle_b), cos(angle_b)),
+    )
+    half_a = (first.width / 2.0, first.height / 2.0)
+    half_b = (second.width / 2.0, second.height / 2.0)
+    for axis in axes:
+        distance = abs(
+            (center_b[0] - center_a[0]) * axis[0]
+            + (center_b[1] - center_a[1]) * axis[1]
+        )
+        radius_a = (
+            half_a[0] * abs(cos(angle_a) * axis[0] + sin(angle_a) * axis[1])
+            + half_a[1] * abs(-sin(angle_a) * axis[0] + cos(angle_a) * axis[1])
+        )
+        radius_b = (
+            half_b[0] * abs(cos(angle_b) * axis[0] + sin(angle_b) * axis[1])
+            + half_b[1] * abs(-sin(angle_b) * axis[0] + cos(angle_b) * axis[1])
+        )
+        if distance >= radius_a + radius_b - 1e-9:
+            return False
+    return True
+
+
 def _int(value: Any, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise GridPhaseError(f"{label} deve ser um número inteiro.")
@@ -256,10 +296,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             raise GridPhaseError(f"Bloco {index + 1} cobre o ponto A ou o ponto B.")
         if BLOCK_TYPES[block.block_type][1]:
             for other_index, other in enumerate(blocks[:index]):
-                if BLOCK_TYPES[other.block_type][1] and any(
-                    block.covers(GridCell(col, row)) and other.covers(GridCell(col, row))
-                    for col in range(cols) for row in range(rows)
-                ):
+                if _blocks_overlap(block, other):
                     raise GridPhaseError(f"Blocos {other_index + 1} e {index + 1} se sobrepõem.")
 
     requested_id = params.get("phase_id")
