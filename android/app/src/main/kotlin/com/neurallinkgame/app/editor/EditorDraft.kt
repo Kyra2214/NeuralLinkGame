@@ -77,7 +77,7 @@ data class EditorDraft(
     fun moveBlock(index: Int, deltaCol: Int, deltaRow: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         val moved = block.copy(col = block.col + deltaCol, row = block.row + deltaRow)
-        if (moved.col < 0 || moved.row < 0 || moved.col + moved.w > cols || moved.row + moved.h > rows) {
+        if (moved.col < 0 || moved.row < 0 || moved.col + moved.footprintWidth > cols || moved.row + moved.footprintHeight > rows) {
             return EditResult(this, "O bloco não pode sair dos limites da grade.")
         }
         if ((start != null && moved.covers(start)) || (goal != null && moved.covers(goal))) {
@@ -100,7 +100,7 @@ data class EditorDraft(
     fun duplicateBlock(index: Int): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         val duplicate = block.copy(col = block.col + 1, row = block.row + 1)
-        if (duplicate.col + duplicate.w > cols || duplicate.row + duplicate.h > rows) {
+        if (duplicate.col + duplicate.footprintWidth > cols || duplicate.row + duplicate.footprintHeight > rows) {
             return EditResult(this, "Não há espaço para duplicar o bloco nessa direção.")
         }
         if ((start != null && duplicate.covers(start)) || (goal != null && duplicate.covers(goal))) {
