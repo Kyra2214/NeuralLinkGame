@@ -2,7 +2,7 @@
 
 > **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
 
-**Atualizado em:** 2026-12-02 (CP-060 a CP-074 + CI #208 aprovado)
+**Atualizado em:** 2026-12-02 (CP-060 a CP-075 + CI #208 aprovado)
 
 ## Retomada prioritária: reparo das falhas do CI
 
@@ -15,6 +15,7 @@
 - **CI #208 aprovado:** 490 testes aprovados, 2 ignorados, 1 aviso e 9 subtestes; Gradle `BUILD SUCCESSFUL`; APK debug compilado e artefato `NeuralLinkGame-debug-apk` publicado. [Execução #208](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/46986553146).
 - A suíte Python e a compilação principal Android estão validadas pelo CI. O workflow não executa testes JUnit nem simulação manual em dispositivo; essas validações continuam distintas. A causa do sintoma geracional ainda deve ser observada em uma simulação interativa antes de declarar resolução empírica.
 - CP-074 iniciada e registrada: integração Android de importação/exportação NLGBundle via Storage Access Framework. Implementação Kotlin/Compose publicada; build e validação em dispositivo ficam reservados ao marco final.
+- CP-075 iniciada e registrada: serviço Android em primeiro plano com notificação persistente, execução rápida/ao vivo sem Activity, retomada por `experiments.resume` e parada solicitada na fronteira de geração. Build, testes, teste físico e revisão da política `specialUse` continuam pendentes.
 - Relatório específico: [docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md).
 
 **Branch autorizada:** main  
@@ -22,6 +23,16 @@
 
 
 Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/AUDIT_CP060_CP071_2026-12-02.md), atualizado com CP-072/073 e auditoria do CI.
+
+## CP-075: execução Android em primeiro plano
+
+- `ExperimentForegroundService` mantém a execução em foreground service `specialUse`, com notificação de progresso e ação **Parar após geração**.
+- A tela de Experimentos expõe **Segundo plano** para sessões ativas.
+- O serviço consulta `experiments.status`, chama `experiments.resume` quando a sessão precisa ser reconstruída, executa `experiments.run_generation` ou continua uma sessão ao vivo com `experiments.live_step` em lotes de 500 passos.
+- O núcleo persiste checkpoint de entrada/diário de recuperação antes da geração e checkpoint da próxima população ao concluir. Se o processo for encerrado durante a geração, a retomada parte da última fronteira íntegra.
+- ID do experimento e pedido de parada ficam em SharedPreferences para recuperação após recriação do serviço. Uma segunda execução com outro ID não substitui a sessão ativa.
+- Manifesto: permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`; subtipo `specialUse` descrito. Elegibilidade/política de distribuição e permissão de notificação precisam de validação em aparelho.
+- **Validação pendente:** nenhum build, teste, benchmark ou teste físico executado nesta etapa. Não declarar CP-075 validada antes do marco final.
 
 ## CP-074: armazenamento Android e NLGBundle
 
