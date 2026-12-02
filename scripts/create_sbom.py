@@ -181,13 +181,25 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
             "referenceLocator": coordinate,
         }]
         packages.append(package)
-        relationships.append({
-            "spdxElementId": "SPDXRef-NeuralLinkGame",
-            "relationshipType": "TEST_DEPENDENCY_OF" if scope == "test" else (
-                "BUILD_TOOL_OF" if scope == "build" else "DEPENDS_ON"
-            ),
-            "relatedSpdxElement": spdx_id,
-        })
+        if scope == "build":
+            relationship = {
+                "spdxElementId": spdx_id,
+                "relationshipType": "BUILD_TOOL_OF",
+                "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
+            }
+        elif scope == "test":
+            relationship = {
+                "spdxElementId": spdx_id,
+                "relationshipType": "TEST_DEPENDENCY_OF",
+                "relatedSpdxElement": "SPDXRef-NeuralLinkGame",
+            }
+        else:
+            relationship = {
+                "spdxElementId": "SPDXRef-NeuralLinkGame",
+                "relationshipType": "DEPENDS_ON",
+                "relatedSpdxElement": spdx_id,
+            }
+        relationships.append(relationship)
 
     plugin_modules = {
         "android-application": ("com.android.tools.build", "gradle", "Apache-2.0"),
@@ -231,6 +243,12 @@ def _android_gradle_packages(root: Path) -> tuple[list[dict], list[dict], str]:
             f"Biblioteca declarada no version catalog Android (alias {alias}); "
             "versão/escopo efetivo e transitivas devem ser confirmados no build Gradle.",
         )
+
+    kotlin_version = str(versions.get("kotlin", "NOASSERTION"))
+    add_component(
+        "org.jetbrains.kotlin", "kotlin-stdlib", kotlin_version, "Apache-2.0", "runtime",
+        "Biblioteca padrão Kotlin incluída implicitamente pelo plugin Kotlin Android.",
+    )
 
     chaquopy_version = str(versions.get("chaquopy", "NOASSERTION"))
     add_component(
