@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from neural_link_game.examples.exp005_maps import create_exp005_scenarios
+from neural_link_game.examples.scenario_maps import create_scenarios
 from neural_link_game.examples.run_a_to_b_population import main as run_population
 
 
