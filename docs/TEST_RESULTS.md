@@ -1,5 +1,41 @@
 # Resultados de testes
 
+> **Estado atual em 2026-12-03:** o resultado de código mais recente confirmado é o CI #270. Consulte [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) para entender a cobertura e os limites do workflow.
+
+## 2026-12-03 — CI #270: regressão multi-geração
+
+**Branch:** `main`  
+**Commit de código testado:** `3433888aa971676ec4ae04b4bfe79d21a340edce`  
+**Workflow:** [Android APK](../.github/workflows/android-apk.yml)  
+**Execução:** [GitHub Actions #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)
+
+| Indicador | Resultado |
+|---|---:|
+| Testes Python aprovados | **491** |
+| Testes ignorados | 2 |
+| Falhas | 0 |
+| Avisos | 1 |
+| Subtests aprovados | 9 |
+| Compilação Android debug | **BUILD SUCCESSFUL** |
+| Publicação do APK debug | Aprovada |
+
+O job executou a suíte completa `PYTHONPATH=src python -m pytest -q`, configurou Java 17, Android SDK 35 e Gradle 8.9, compilou `:app:assembleDebug` e publicou `NeuralLinkGame-debug-apk`.
+
+A regressão multi-geração executa gerações 0, 1 e 2, verifica a produção das gerações 1, 2 e 3 e exige ação neural e deslocamento físico não nulos nos descendentes executados. Isso valida o ciclo de execução amostrado, não aprendizagem do objetivo A→B.
+
+**Limites:** o workflow não executa JUnit/Kotlin, testes instrumentados, instalação em aparelho, benchmark físico nem build de release. O aviso do pytest permanece registrado; não declarar resolvido sem identificar e validar sua origem.
+
+## 2026-12-03 — Histórico de CI recente
+
+- [CI #267](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47002938176): suíte Python, build Android debug e publicação do artefato aprovados após correção da configuração Chaquopy/ABI.
+- [CI #268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833): primeira regressão multi-geração aprovada.
+- [CI #269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583): regressão fortalecida para exigir saída neural e deslocamento físico nos descendentes da geração 1.
+- [CI #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940): regressão estendida para execução dos descendentes da geração 2 e produção da geração 3.
+
+Os resultados detalhados e as limitações estão em [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](audits/AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md).
+
+---
+
 ## 2026-11-30 — Validação CP046 (ciclo de vida das mensagens)
 
 **Executor:** sandbox; execução local com `pytest` real, Python 3.12. O build Android e a
