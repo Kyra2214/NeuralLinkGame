@@ -110,3 +110,12 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - O build é debug; isso não substitui testes instrumentados ou validação em aparelho físico.
 - A inspeção de `evolution/evaluation.py` confirmou que o ranking usa `score` como primeiro critério; conclusão, sobrevivência, mortes, caminhos errados, passos e novidade genética entram depois. O sinal de curiosidade do `CuriosityArchive` mede novidade de estados/transições, mas a auditoria ainda precisa rastrear sua integração efetiva no fitness e no ciclo de decisão.
 - Não alterar o fitness para privilegiar chegada nem novidade bruta sem hipótese e teste controlado. Avaliar utilidade do conhecimento, retenção e reutilização em tarefas novas.
+
+
+## Auditoria de avaliação, penalidades e curiosidade (2026-12-03)
+
+- Auditoria estática registrada em `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`.
+- `PopulationEvaluator` ordena por score primeiro; conclusão, sobrevivência, mortes, caminhos errados, passos e novidade genética vêm depois. O elitismo preserva o melhor do ranking atual, não necessariamente o melhor aprendiz.
+- `CuriosityArchive` é integrado ao executor específico A→B: novidade de estados/transições não entra no `ScoreTracker`; desempata candidatos depois do score e influencia o `BehaviorArchive` com fração menor que um ponto. Não é uma competência de curiosidade integrada genericamente ao `EvolutionCoordinator`.
+- O executor A→B usa `legacy` como padrão quando o regime não é informado. O regime contextual desliga as penalidades legacy, enquanto o planejamento contextual é uma opção independente e vem desativada por padrão. A configuração efetiva de cada experimento precisa ser confirmada por seus metadados/argumentos.
+- **Nenhuma alteração de código ou comportamento foi feita nesta auditoria.** Próximo passo: testes controlados de ranking, matriz de penalidades, intenção versus repetição improdutiva, sinal de curiosidade e efeito sobre seleção de pais; depois medir retenção e reutilização.
