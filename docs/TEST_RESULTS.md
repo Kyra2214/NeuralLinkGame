@@ -1,6 +1,25 @@
 # Resultados de testes
 
-> **Estado atual em 2026-12-03:** o resultado de código mais recente confirmado é o CI #271. Consulte [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) para entender a cobertura e os limites do workflow.
+## 2026-12-03 — CI #273: benchmark multi-seed integrado
+
+**Commit executado:** `8af8edb80133c0ee74a5a42ea8c8c2f0256f383d`.  
+**Execução:** [GitHub Actions #273](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47008699729)
+
+| Indicador | Resultado |
+|---|---:|
+| Testes Python aprovados | **493** |
+| Testes ignorados | 2 |
+| Falhas | 0 |
+| Avisos | 1 |
+| Subtests aprovados | 9 |
+| Duração da suíte | 10,83 s |
+| Compilação Android debug | **BUILD SUCCESSFUL** |
+| Publicação do APK debug | Aprovada |
+
+O CI #273 executou o novo teste de integração do benchmark multi-seed e compilou/publicou o APK debug. O harness foi validado em configuração pequena; o benchmark experimental completo ainda não foi executado. O aviso ZIP conhecido continua associado ao teste de integridade que cria uma entrada duplicada intencionalmente.
+
+
+> **Estado atual em 2026-12-03:** o resultado de código mais recente confirmado é o CI #273. Consulte [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) para entender a cobertura e os limites dos workflows.
 
 ## 2026-12-03 — CI #271: confirmação após sincronização Android
 
