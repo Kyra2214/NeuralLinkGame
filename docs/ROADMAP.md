@@ -31,7 +31,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - O teto de memória é calculado no aparelho no momento da criação a partir de PSS do processo como linha de base e uma folga relativa à memória disponível, com piso desejado limitado ao teto de 35% da RAM física; não usa `hard_memory_limit_bytes`/RLIMIT_AS.
 - Battery Saver ou temperatura moderada reduzem um nível; temperatura severa força Económico. A UI aplica o teto efetivo também à validação do tamanho da população.
 - Os limites são persistidos no manifesto pelo contrato existente de `ExecutionBudget`; o núcleo aplica os limites por geração em execução rápida e ao vivo e recusa reproduzir uma geração parcial se tempo/passos/memória excederem o orçamento.
-- **Status atualizado (2026-12-03):** o código está incluído nos builds debug aprovados pelos CI #267–#270 e a suíte Python passou no #270. Não há teste JUnit, teste físico ou benchmark em aparelho. Os valores continuam heurísticos e permanecem `[~]` até calibração real.
+- **Status atualizado (2026-12-03):** o código está incluído nos builds debug aprovados pelos CI #267–#271 e a suíte Python passou no #271. Não há teste JUnit, teste físico ou benchmark em aparelho. Os valores continuam heurísticos e permanecem `[~]` até calibração real.
 
 ## CP-075: execução Android em primeiro plano e retomada por checkpoint
 
@@ -40,7 +40,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - O serviço consulta o estado no núcleo; reativa sessões inativas com `experiments.resume`; avança gerações rápidas com `experiments.run_generation` ou continua uma geração ao vivo por `experiments.live_step` em lotes, sem exigir renderização.
 - O núcleo grava checkpoint de entrada e diário de recuperação antes da geração e persiste a próxima população ao concluir. Se o processo for encerrado durante a geração, a retomada recomeça da última fronteira íntegra; a geração parcial não é declarada concluída.
 - A ação de parar solicita encerramento após a geração em curso; o pedido é persistido para sobreviver a recriação do processo.
-- **Status atualizado (2026-12-03):** APK debug compilado nos CI #267–#270 e suíte Python aprovada no #270. Isso não valida o serviço em aparelho, Doze, force-stop, notificações, wake lock ou política de distribuição. CP-075 permanece `[~]` até validação física.
+- **Status atualizado (2026-12-03):** APK debug compilado nos CI #267–#271 e suíte Python aprovada no #271. Isso não valida o serviço em aparelho, Doze, force-stop, notificações, wake lock ou política de distribuição. CP-075 permanece `[~]` até validação física.
 
 ## CP-074: armazenamento Android e pacotes portáteis
 
