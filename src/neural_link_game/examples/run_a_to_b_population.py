@@ -369,7 +369,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--seed", type=int, default=None, help="Semente (padrão: 7).")
     parser.add_argument("--population-size", type=int, default=None, help="Indivíduos ativos (padrão: 5).")
-    parser.add_argument("--scenario", choices=("open", "walls", "door_switch", "guard", "combined"), default=None, help="Mapa EXP-005; omitido usa o mapa A-B legado.")
+    parser.add_argument(
+        "--scenario",
+        choices=tuple(item.metadata["scenario"] for item in create_scenarios()),
+        default=None,
+        help="Cenário disponível no catálogo de mapas; omitido usa o mapa A-B legado.",
+    )
     parser.add_argument("--life-max-steps", type=int, default=400, help="Limite de passos por vida.")
     parser.add_argument("--max-generations", type=int, default=None, help="Limite de profundidade geracional da linhagem; ao criar essa geração, a população deixa de reproduzir e as vidas ativas terminam.")
     parser.add_argument(
