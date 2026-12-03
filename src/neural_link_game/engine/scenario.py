@@ -96,6 +96,12 @@ class ProximityPursuitBehavior:
             body.velocity = Vector2()
 
     def _find_target(self, world: World) -> WorldEntity | None:
+        if self.target_entity_id == "$agent":
+            target = next(
+                (item for item in world.entities if item.enabled and item.entity_type == "individual"),
+                None,
+            )
+            return target
         try:
             target = world.get_entity(self.target_entity_id)
         except KeyError:
