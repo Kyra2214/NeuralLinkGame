@@ -11,6 +11,7 @@ on:
       - "src/neural_link_game/engine/scenario.py"
       - "tests/test_exp005_maps.py"
       - "tests/test_exp005_runner.py"
+      - "docs/experiments/EXP005_MAPS.md"
       - ".github/workflows/exp005-autonomous.yml"
   workflow_dispatch:
 
