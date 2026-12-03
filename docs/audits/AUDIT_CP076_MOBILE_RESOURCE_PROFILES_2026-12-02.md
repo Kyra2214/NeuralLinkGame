@@ -68,3 +68,10 @@ Os valores são limites iniciais heurísticos, não recomendações calibradas p
 ## Próximo passo
 
 Continuar as medições de desempenho em dispositivos reais quando a implementação restante do roadmap estiver concluída. Identificar hotspots com dados antes de portar qualquer algoritmo para Kotlin. A validação geral continua reservada ao marco final.
+
+
+## Adendo de validação posterior — 2026-12-03
+
+A regra original de adiar testes até o final do roadmap foi revogada. Os CI #267–#270 compilaram o APK debug; o CI #270 aprovou a suíte Python (491 aprovados, 2 ignorados, 1 aviso e 9 subtests). As afirmações deste relatório de “sem build/testes” descrevem o estado em 2026-12-02 e foram superadas quanto à compilação geral e à suíte Python.
+
+**Ainda não validado:** calibração dos perfis em aparelhos reais, PSS/RSS em condições reais, comportamento térmico/energia durante a geração, estabilidade e eficácia dos limites em fabricantes/versões Android diferentes. Os valores continuam heurísticos. CP-076 permanece parcialmente validada.
