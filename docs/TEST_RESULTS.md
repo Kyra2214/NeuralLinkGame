@@ -356,3 +356,14 @@ Commit: `c06104902efeff7e7c125947699b56319c6ef97d`.
 [CI #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304): em andamento; resultado ainda não confirmado.
 
 Este teste fecha uma lacuna do teste anterior, que montava os sensores manualmente. Ainda não mede ganho comportamental.
+
+
+## 2026-12-03 — CI #305: nascimento real com memória herdada
+
+[GitHub Actions #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304), commit `c06104902efeff7e7c125947699b56319c6ef97d`, terminou com sucesso. A suíte Python, build Android debug, publicação do APK e limpeza de APKs antigos foram aprovados. O teste `test_population_executor_wires_inherited_memory_into_real_child_life` usa `_make_life()` para criar pai e filho pelo executor A→B, verifica herança e sinais de memória na observação do descendente, sem impor replay de ação.
+
+## 2026-12-03 — Registro de memória por passo real: CI #306 pendente
+
+Foi adicionado `test_real_episode_step_records_semantic_and_action_memory`. Ele executa `EpisodeRunner.step()` e verifica que o caminho real chama os gravadores semântico e de habilidade com observação, ação/recompensa e identidade da vida. O teste usa gravadores espiões, sem alterar a lógica de produção.
+
+Commit: `22fff5a5acad8eeb635a9bcca9a677b208398a2f`. CI #306 foi disparado automaticamente; aguardar o resultado antes de marcar o teste como aprovado.
