@@ -47,7 +47,7 @@ class ExperimentForegroundService : Service() {
             ACTION_STOP -> {
                 stopAfterGeneration = true
                 getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                    .edit().putBoolean(KEY_STOP_REQUESTED, true).apply()
+                    .edit().putBoolean(KEY_STOP_REQUESTED, true).commit()
                 updateNotification("Parada solicitada. A geração atual será concluída.")
                 return START_STICKY
             }
@@ -64,13 +64,13 @@ class ExperimentForegroundService : Service() {
                     return START_STICKY
                 }
                 getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                    .edit().putString(KEY_EXPERIMENT_ID, id).putInt(KEY_PROCESS_ID, Process.myPid()).apply()
+                    .edit().putString(KEY_EXPERIMENT_ID, id).putInt(KEY_PROCESS_ID, Process.myPid()).commit()
                 stopAfterGeneration = if (intent == null) {
                     getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                         .getBoolean(KEY_STOP_REQUESTED, false)
                 } else {
                     getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                        .edit().putBoolean(KEY_STOP_REQUESTED, false).apply()
+                        .edit().putBoolean(KEY_STOP_REQUESTED, false).commit()
                     false
                 }
                 startAsForeground()
@@ -123,7 +123,7 @@ class ExperimentForegroundService : Service() {
             updateNotification("Falha no experimento: " + (error.message ?: "erro desconhecido"))
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit().remove(KEY_EXPERIMENT_ID).remove(KEY_PROCESS_ID).putBoolean(KEY_STOP_REQUESTED, false).apply()
+                .edit().remove(KEY_EXPERIMENT_ID).remove(KEY_PROCESS_ID).putBoolean(KEY_STOP_REQUESTED, false).commit()
             broadcastRunState(experimentId, false)
             activeExperimentId = null
             releaseCpuWakeLock()
