@@ -220,3 +220,11 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 
 - CI #302 falhou em uma expectativa de escala do teste (o sensor retorna média normalizada 0,4, não recompensa bruta 4,0) e no cleanup da memória ativa do filho. Corrigido no commit `c32efbb`: expectativa ajustada e filho consolidado/liberado ao final. Nenhum código de produção mudou.
 - CI #303 ([47021441765](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765)) foi enfileirado para validar a correção. Aguardar resultado antes de afirmar transferência entre gerações comprovada.
+
+ 
+### Atualização CI #303 — 2026-12-03
+
+- [CI #303](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765), commit `c32efbb38f6db63afd81b3361fc97bd252ecec7e`: **513 testes Python aprovados, 9 subtests, zero falhas**; build APK debug, publicação do artefato e limpeza de APKs antigos aprovados.
+- O teste `test_parent_knowledge_is_inherited_retrieved_by_context_and_reaches_child_brain` comprova: registro pelo pai → consolidação → herança para filho → recuperação pelo contexto → sinais na observação neural. A rede ainda decide a ação; a memória não injeta uma ação.
+- Limite: teste comprova integração do dado, não ganho de desempenho ou conclusão de missão.
+- Próximo passo: auditar a integração de produção do executor A→B e planejar uma medição comportamental natural da utilidade do conhecimento herdado, sem desligar capacidades, injetar ações ou impor rotas. Não executar o benchmark remoto EXP-005 sem autorização explícita.
