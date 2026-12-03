@@ -145,3 +145,15 @@ O benchmark completo também pode ser disparado manualmente pelo workflow `.gith
 ## 11. Regressão de preservação elitista
 
 `tests/test_multi_generation_progression.py` agora verifica também o padrão real de `SelectionPolicy`: um genoma elitista por geração. O teste executa uma geração completa e exige que o primeiro descendente seja marcado `elite=true`, tenha zero parâmetros mutados e preserve exatamente os parâmetros do melhor progenitor do ranking. Isso protege a cópia do genoma, mas não garante que o score seja um substituto adequado para progresso ou conclusão do objetivo.
+
+
+## 12. Auditoria de avaliação e curiosidade (2026-12-03)
+
+Novos testes adicionados:
+
+- `tests/test_evaluation_ranking.py`: garante que score é o primeiro critério do ranking e que conclusão/sobrevivência só desempata quando o score é igual.
+- `tests/test_curiosity_archive.py`: verifica novidade de estado/transição, redução do sinal em revisitas, persistência e limite de assinaturas do arquivo.
+
+**Validação:** CI [47016910963](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47016910963) aprovado: 502 testes e 9 subtests aprovados, sem falhas. O mesmo workflow compilou/publicou o APK debug e removeu um APK antigo.
+
+**Limite:** estes testes validam contratos do ranking e o funcionamento isolado do arquivo de curiosidade. Não demonstram que a curiosidade melhora a seleção de pais ou produz retenção/transferência de conhecimento. Esses experimentos continuam pendentes.
