@@ -319,3 +319,10 @@ O teste `tests/test_memory_sensor_integration.py` verifica que a memória semân
 Foi adicionado um teste de integração que usa o fluxo real de memória populacional: geração 0 registra evidência semântica e uma habilidade validada; o conhecimento é consolidado; geração 1 herda os registros; os sensores recuperam o conhecimento no contexto correspondente e o incluem na observação neural. O teste também verifica que a rede continua decidindo a ação.
 
 **Estado no momento desta atualização:** execução enfileirada; resultado ainda não confirmado.
+
+
+### Correção da primeira execução da prova de herança
+
+O CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) falhou em uma asserção do teste: o sensor expõe recompensa média normalizada (0,4 para recompensa 4,0), e não o valor bruto. O encerramento do teste também não liberava a memória ativa do filho. O teste foi corrigido para respeitar a escala real e consolidar/liberar o filho antes de fechar o gerenciador.
+
+A correção está no commit `c32efbb38f6db63afd81b3361fc97bd252ecec7e`. CI #303 ([47021441765](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765)) foi enfileirado para validar a correção. Nenhum código de produção foi alterado.
