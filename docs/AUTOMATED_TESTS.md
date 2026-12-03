@@ -119,3 +119,10 @@ O resultado local só deve ser registrado com ambiente, versão do Python/pytest
 - [Protocolo de benchmark Android](ANDROID_BENCHMARK_PROTOCOL.md)
 - [Retomada da sessão](../RESUME_SESSION.md)
 - [Workflow de CI](../.github/workflows/android-apk.yml)
+
+
+## 9. Benchmark multi-seed de aprendizagem
+
+Foi adicionado `src/neural_link_game/lab/evolution_benchmark.py`, com teste em `tests/test_evolution_benchmark.py`. O harness executa populações neurais por várias gerações em seeds independentes e compara episódios de controle usando `RandomController`, com o mesmo mapa e horizonte. O controle não recebe posição do objetivo nem trajetória. O relatório registra taxa de sucesso, score e progresso espacial para o controle, além das métricas por geração e tendências já fornecidas pelo analisador.
+
+O teste automatizado usa uma configuração pequena para validar integração e formato do relatório. **Ele não é o benchmark de referência e não comprova aprendizagem.** O experimento completo ainda precisa ser executado e analisado. Instruções, parâmetros e limitações: [LEARNING_BENCHMARK.md](LEARNING_BENCHMARK.md).
