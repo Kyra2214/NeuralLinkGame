@@ -54,7 +54,7 @@ Os valores são limites iniciais heurísticos, não recomendações calibradas p
 - `8ba4565a` valida a população no repositório.
 - `abc7bd44` converte falha de validação em `Result.failure`.
 - `93ca6bb5`, `74cb6d7b`, `db79d268`, `d1f15021` aplicam ExecutionBudget também à geração ao vivo.
-- `0ce8e855` alinha a documentação interna do estimador com a base PSS atual.
+- `1151d3b5`, `4cc22b00`, `8f373d0e` atualizam a documentação do estimador para refletir a base PSS atual.
 
 ## Limites e validação
 
