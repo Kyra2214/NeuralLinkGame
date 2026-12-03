@@ -27,9 +27,15 @@ A classificação global de descoberta continua sendo uma operação do ambiente
 
 ### `chat.sqlite3`
 
-Contém a tabela de mensagens coletivas do `WorldKnowledgeMemory`. O canal transmite resultados e evidências estruturadas, sem vetores de ação, coordenadas, posições, direções ou rotas. Descobertas espaciais são publicadas como `experience-note` (resultado factual, sem localização); mensagens antigas do tipo `area-discovery` permanecem no banco para auditoria, mas não são ingeridas nem distribuídas aos cérebros. As mensagens são lidas com cursor crescente e apagadas a cada 100 rodadas globais, depois de cada indivíduo ativo ter tido uma última oportunidade de ingestão.
+Contém o canal temporário de mensagens coletivas do `WorldKnowledgeMemory`. Mensagens factuais tipadas `world-fact` e `green-discovery` podem transportar coordenadas e relações do mundo; comandos, vetores de ação, movimentos e rotas continuam proibidos. Uma mensagem com localização pode virar uma oferta espacial pendente para avaliação do cérebro, sem obrigar o indivíduo a segui-la.
 
-Um recém-nascido começa no maior ID de mensagem existente no instante do nascimento. Portanto, não recebe retroativamente mensagens publicadas antes de existir. Mensagens endereçadas a outro indivíduo não são entregues. Não há fila de pendências.
+O TTL padrão é de duas rodadas globais da população. As mensagens são lidas com cursor crescente e arquivadas antes da exclusão. Mensagens endereçadas a outro indivíduo não são entregues. A limpeza do chat não apaga o catálogo geral de fatos.
+
+### Catálogo geral em `world-knowledge.sqlite3`
+
+A tabela append-only `world_facts` armazena fatos estruturados por mapa/revisão, com categoria, chave, payload, autor, geração, episódio, tick, confiança e estado. O catálogo pode representar mapa, missões, NPCs, inimigos, itens, habilidades, obstáculos e relações. `EpisodeRunner.report_world_fact()` grava o fato e o publica no chat; os resultados estruturados enviados pelo chat também são consolidados no catálogo.
+
+No nascimento, o indivíduo lê um snapshot do catálogo e o materializa em sua memória semântica individual. Durante a vida, esse snapshot não é atualizado por consultas ao SQL geral: novas descobertas chegam pelo chat temporário. Assim, vivos e recém-nascidos têm caminhos de informação diferentes, como definido pela regra 2+X.
 
 ## Bancos individuais
 
@@ -60,7 +66,7 @@ Durante a vida, as consultas contextuais dos sensores usam os dados locais e o s
 
 1. **Nascimento:** o executor reserva um slot individual, carrega uma vez as referências ancestrais e inicializa os módulos de memória no mesmo arquivo SQLite.
 2. **Vida:** o indivíduo grava seus resultados, habilidades, descobertas e mensagens interpretadas no próprio banco. O chat é consultado para novos resultados e evidências. A aceitação de conhecimento espacial por coordenada foi descontinuada: cada cérebro decide com base em sua própria percepção e nos fatos recebidos, sem receber uma posição para seguir.
-3. **Ciclo de comunicação:** a cada 100 rodadas globais, todos os indivíduos ainda ativos fazem a ingestão final. Só depois o executor limpa as mensagens daquele ciclo.
+3. **Ciclo de comunicação:** cada indivíduo ativo ingere mensagens novas durante a vida; o TTL padrão mantém o chat por duas rodadas globais e arquiva as mensagens antes da limpeza.
 4. **Morte:** o executor consolida as tabelas genéricas, contextuais, de habilidades e semânticas na herança, preservando evidências e procedência.
 5. **Limpeza:** após o commit da herança, as tabelas de dados do banco individual são limpas e o slot pode ser reutilizado.
 6. **Vitória:** a memória do vencedor também é consolidada. Vidas ainda ativas no encerramento por limite de rodadas ou interrupção mantêm seus bancos individuais intactos.
