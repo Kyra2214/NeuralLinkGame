@@ -1372,8 +1372,12 @@ class EpisodeRunner:
                 break
 
     def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
-        """Mensagens espaciais recebidas, ainda não incorporadas ao mapa individual."""
-        return tuple(dict(self._pending_collective_map_messages[key]) for key in sorted(self._pending_collective_map_messages))
+        """Ofertas espaciais pendentes, com ordem inicial diversificada por indivíduo."""
+        keys = sorted(self._pending_collective_map_messages)
+        if len(keys) > 1:
+            offset = int(hashlib.sha256(self.agent_id.encode("utf-8")).hexdigest()[:8], 16) % len(keys)
+            keys = keys[offset:] + keys[:offset]
+        return tuple(dict(self._pending_collective_map_messages[key]) for key in keys)
 
     def accept_collective_map_message(self, message_id: int) -> bool:
         """Incorpora uma descoberta do chat ao mapa pessoal, por decisão explícita do indivíduo."""
