@@ -1,6 +1,6 @@
 # Benchmark de aprendizagem multi-seed
 
-**Estado:** harness e teste de integração aprovados no CI #273; execução de referência completa ainda pendente.  
+**Estado:** benchmark de referência executado duas vezes; a segunda execução corrigida terminou com sucesso em 2026-12-03 (Actions #2). Aprendizagem consistente ainda não demonstrada.  
 **Código:** `src/neural_link_game/lab/evolution_benchmark.py`  
 **Teste de integração:** `tests/test_evolution_benchmark.py`
 
@@ -66,3 +66,23 @@ Antes de considerar a aprendizagem demonstrada, executar o benchmark completo co
 O benchmark aplica explicitamente a mesma `IndividualLifePolicy` padrão (piso de pontuação -30 e limite de vida 1000 passos) aos episódios neurais e ao controle aleatório. O limite de passos da simulação continua sendo aplicado igualmente aos dois grupos. Isso evita comparar episódios neurais encerrados pelo piso com controles que continuam até o timeout.
 
 A pontuação bruta ainda não deve ser comparada diretamente: a população neural recebe recompensas de descoberta coletiva, enquanto o controle aleatório não usa esse canal. Para a comparação principal, priorizar progresso espacial e taxa de sucesso, registrando essa diferença como limitação. O benchmark corrigido precisa ser executado novamente antes de qualquer conclusão científica.
+
+
+## Resultado da execução de referência corrigida (2026-12-03)
+
+Execução: [Actions #2](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47012094119), commit `13ec8d1`, 3 seeds (11, 23, 37), 6 gerações, 8 indivíduos e 160 passos por episódio. O artefato JSON foi publicado e analisado.
+
+- Progresso espacial médio da geração inicial neural: 0,1887 (18,87%).
+- Progresso espacial médio do controle aleatório: 0,0173 (1,73%).
+- Taxa de conclusão do objetivo: 0% tanto na população neural quanto no controle.
+- Vereditos descritivos por seed: `worsening`, `inconclusive`, `improving`.
+- A média do score cai entre a primeira e a última geração nas três seeds; score e progresso espacial não caminham juntos.
+- Os canais de herança de conhecimento, reutilização de ações e mensagens ficaram inativos nesta configuração (`active=false`, contadores zero). Isso é uma característica do experimento atual, não evidência isolada de defeito desses subsistemas.
+
+O progresso médio inicial superior ao controle é apenas um sinal de aproximação espacial; não demonstra que a evolução aprendeu, pois nenhum indivíduo concluiu o objetivo e as tendências entre seeds não são consistentes. A pontuação bruta não deve ser comparada diretamente com o controle devido às recompensas de descoberta coletiva exclusivas da população neural.
+
+## Correção evolutiva após auditoria
+
+A auditoria de `SelectionPolicy` e `PopulationBreeder` confirmou que o padrão anterior era `elite_count=0`. Portanto, todos os indivíduos da nova geração eram recriados como descendentes mutados, sem cópia intacta do melhor genoma. O padrão foi alterado para `elite_count=1`; a cópia elitista é registrada como `elite=true`, sem mutação. O teste de regressão verifica que o genoma do filho elitista é idêntico ao do melhor progenitor.
+
+Essa alteração protege o melhor genoma segundo o ranking atual, cujo critério primário continua sendo score. Ela não resolve o possível desalinhamento entre score de descoberta e progresso para o objetivo. A próxima execução precisa validar o efeito do elitismo e a auditoria seguinte deve avaliar o reward/fitness, sem substituir silenciosamente o critério científico por progresso espacial.
