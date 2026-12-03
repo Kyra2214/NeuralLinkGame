@@ -43,6 +43,19 @@ Implementado em `src/neural_link_game/examples/exp005_runner.py`, usando o execu
 - A primeira vitória encerra imediatamente o cenário correspondente. Os demais cenários continuam, independentemente do resultado.
 - Cada cenário grava relatório, logs e memória em subdiretório próprio. O resumo agregado é `exp005-summary.json`.
 
+### Auditoria de pontuação por indivíduo
+
+O executor também registra uma trilha de auditoria da pontuação de cada vida:
+
+- Cada evento contém rodada, tipo, variação de pontos, detalhes de origem e saldo reconstruído após o evento.
+- O resumo agrupa quantidade e total de pontos positivos/negativos por tipo de evento.
+- Vidas encerradas levam o relatório para `recent_lives` e para o log JSONL `life_ended`.
+- A vida vencedora inclui `score_audit`; indivíduos ainda ativos no encerramento aparecem em `active_score_audits`.
+- `unattributed_delta` compara a pontuação final com a soma dos eventos registrados. Qualquer valor diferente de zero denuncia uma alteração de pontuação sem evento correspondente.
+
+Isso permite verificar, por exemplo, se os pontos vieram de `discovery.new`, `progress.feedback`, penalidades ou recompensas tardias, e em qual rodada cada alteração ocorreu. O relatório observa a pontuação atual sem alterar as regras de recompensa.
+
+
 Comando:
 
 ```bash
