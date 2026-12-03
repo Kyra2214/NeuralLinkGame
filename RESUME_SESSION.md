@@ -49,6 +49,12 @@ Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/audits/AUDIT_M
 - [ADR-015: missão como objetivo, aprendizagem como capacidade central](docs/decisions/ADR-015-mission-vs-learning.md).
 - [Protocolo de benchmark Android](docs/ANDROID_BENCHMARK_PROTOCOL.md): protocolo pronto, medições físicas pendentes.
 
+## Ideias futuras registradas
+
+- `docs/FUTURAS_IDEIAS.md` reúne propostas para perfis especializados de agentes e uma possível camada integradora de competências cognitivas.
+- **Não implementar agora.** A prioridade é testar e auditar o cérebro atual, estabelecer uma linha de base de comportamento e desempenho e só então avaliar se essas ideias resolvem lacunas reais.
+- A documentação também registra a preocupação com custo computacional e critérios para evitar duplicação de sistemas ou regressões de desempenho.
+
 ## Pendências técnicas prioritárias
 
 1. Auditar reward/fitness: score é atualmente o critério primário, mas curiosidade, descoberta e conhecimento precisam ser avaliados como capacidades, não reduzidos à chegada ao destino.
