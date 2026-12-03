@@ -73,7 +73,7 @@ def run_exp005(
             life_max_steps=life_max_steps,
             max_population_steps=max_population_steps,
         )
-        print(f"\\n######## EXP-005 / {scenario.upper()} ########", flush=True)
+        print(f"\n######## EXP-005 / {scenario.upper()} ########", flush=True)
         # Retorno 1 significa que a simulação terminou sem encontrar B; não
         # impede os demais cenários independentes de serem executados.
         exit_code = run_population(arguments)
@@ -127,7 +127,7 @@ def run_exp005(
     }
     summary_path = output_root / "exp005-summary.json"
     summary_path.write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\\n",
+        json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     print(json.dumps({
