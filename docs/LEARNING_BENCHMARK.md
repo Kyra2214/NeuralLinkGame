@@ -44,6 +44,7 @@ O controle é uma referência simples, não um modelo perfeito de ausência de i
 - Entre gerações: comparação de descendentes com seus pais e tendência descritiva das métricas.
 - Diversidade genética: a avaliação do ciclo de evolução já registra diversidade por população; o relatório de aprendizagem também mantém os dados individuais e seus vínculos parentais.
 - Controle aleatório: score médio, taxa de sucesso e progresso médio por seed.
+- Diversidade genética média por geração, lida do histórico real do experimento e agregada no relatório.
 
 ## Interpretação e limites
 
