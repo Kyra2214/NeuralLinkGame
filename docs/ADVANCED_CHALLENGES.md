@@ -69,3 +69,8 @@ Enigmas simples podem combinar coleta de chave, condição de inventário e aber
 - O transporte exige que a fase declare explicitamente o objetivo e as entidades envolvidas.
 - A combinação de habilidades antigas em mapas compostos e a navegabilidade física permanecem pendentes de validação final.
 - Não foram executados testes ou builds nesta etapa.
+
+
+## Adendo de validação — 2026-12-03
+
+A suíte Python passou no CI #270 (491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados). Isso não comprova que a combinação de habilidades antigas, a navegabilidade física de todos os mapas compostos ou a resolução autônoma dos desafios tenha sido demonstrada em experimentos. Essas métricas permanecem pendentes.
