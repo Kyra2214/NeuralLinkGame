@@ -8,8 +8,8 @@
 
 - Inventário atual de `README.md`, `RESUME_SESSION.md`, `CHANGELOG.md`, `docs/**`, `tests/**` e `.github/workflows/android-apk.yml`.
 - Workflow atual: suíte Python via pytest e compilação/publicação do APK debug.
-- Execução de código mais recente: CI #270, commit `3433888aa971676ec4ae04b4bfe79d21a340edce`, conclusão `success`.
-- Resultado do CI #270: 491 testes aprovados, 2 ignorados, 1 aviso, 9 subtests aprovados; Gradle concluiu o build debug e publicou o artefato.
+- Execução de código mais recente: CI #271, commit `235456ba58757dcbb72c457060084d988ac23e90`, conclusão `success`. O commit alterou somente um comentário em `android/gradle.properties`; não mudou comportamento.
+- Resultado do CI #271: 491 testes aprovados, 2 ignorados, 1 aviso, 9 subtests aprovados; Gradle concluiu o build debug e publicou o artefato. O CI #270 é a validação comportamental multi-geração mais recente.
 - Commits posteriores de documentação não acionam o workflow, pois os filtros do workflow não incluem alterações somente em documentação.
 
 ## 2. Divergências encontradas
@@ -64,7 +64,7 @@ O workflow atual não executa JUnit, testes instrumentados, testes físicos, ben
 - `docs/TEST_RESULTS.md`
 - `docs/ROADMAP.md`
 - `docs/ANDROID.md`
-- `docs/ANDROID_RELEASE.md` and `android/gradle.properties` (ABI packaging wording/comment corrected)
+- `docs/ANDROID_RELEASE.md`, `docs/DEPENDENCIES.md` and `android/gradle.properties` (ABI packaging wording/comment and SBOM graph status corrected)
 - `docs/audits/AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md` (adendo correcting removal of ABI splits)
 - `docs/ARCHITECTURE.md`
 - `docs/PROJECT_VISION.md`
@@ -77,7 +77,7 @@ O workflow atual não executa JUnit, testes instrumentados, testes físicos, ben
 - `CHANGELOG.md`
 - `RESUME_SESSION.md`
 
-Também foi corrigida uma divergência de empacotamento Android: a documentação ainda afirmava que havia APK split por ABI, mas o bloco `splits.abi` foi removido para resolver o conflito com Chaquopy. A configuração atual seleciona ABIs por `ndk.abiFilters` e não produz APKs separados por ABI.
+Também foi corrigida uma divergência de empacotamento Android: a documentação ainda afirmava que havia APK split por ABI, mas o bloco `splits.abi` foi removido para resolver o conflito com Chaquopy. A configuração atual seleciona ABIs por `ndk.abiFilters` e não produz APKs separados por ABI. Outra divergência corrigida: o build debug já resolveu o grafo Gradle, mas o gerador SBOM ainda não exporta as dependências transitivas/BOM-managed para o inventário.
 
 A visão e a arquitetura também foram atualizadas para retirar afirmações de fundação que já não descreviam o código atual e alinhar a prioridade ao motor agnóstico de jogos.
 
