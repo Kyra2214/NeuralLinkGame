@@ -31,7 +31,7 @@ NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A escolha s
 | AndroidX Activity Compose | 1.9.3 | runtime | Apache-2.0 |
 | AndroidX Lifecycle | 2.8.7 | runtime | Apache-2.0 |
 | Compose BOM | 2024.12.01 | gestão de versões | Apache-2.0 |
-| Compose UI/Foundation/Material3 | geridos pelo BOM | runtime | Apache-2.0; versões exatas resolvidas pendentes |
+| Compose UI/Foundation/Material3 | geridos pelo BOM | runtime | Apache-2.0; versões exatas precisam ser extraídas do grafo Gradle resolvido |
 | Kotlinx Coroutines Android | 1.9.0 | runtime | Apache-2.0 |
 | Chaquopy Gradle plugin/runtime | 17.0.0 | build/runtime | MIT |
 | Gradle Wrapper | 8.9 | build | Apache-2.0 |
@@ -39,7 +39,7 @@ NumPy, Matplotlib e outras bibliotecas ainda não foram adicionadas. A escolha s
 
 As licenças acima foram identificadas a partir dos projetos upstream e metadados publicados. Referências: [licença Chaquopy](https://chaquo.com/chaquopy/license/), [POM Chaquopy 17.0.0](https://central.sonatype.com/artifact/com.chaquo.python.runtime/chaquopy/17.0.0), [licença Kotlin](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt), [FAQ Kotlin/Apache 2.0](https://kotlinlang.org/docs/faq.html), [licença JUnit 4](https://github.com/junit-team/junit4/blob/main/LICENSE-junit.txt), [licenças Android Open Source](https://source.android.com/docs/setup/about/licenses).
 
-**Limite:** este quadro cobre componentes diretos declarados no version catalog, não o grafo transitivo resolvido. As versões de Compose geridas pelo BOM e bibliotecas transitivas devem ser confirmadas pelo Gradle no build final. Chaquopy é open-source e sem restrições de licença desde a versão 12.0.1; a versão fixada no projeto é 17.0.0.
+**Limite:** este quadro cobre componentes diretos declarados no version catalog, não o grafo transitivo resolvido. O CI já executou builds debug com Gradle 8.9, mas o grafo resolvido ainda não foi exportado nem incorporado ao SBOM; as versões BOM-managed e bibliotecas transitivas continuam sem inventário confirmado. Chaquopy é open-source e sem restrições de licença desde a versão 12.0.1; a versão fixada no projeto é 17.0.0.
 
 ## Política
 
@@ -68,7 +68,7 @@ Antes de gerar o APK/AAB, registrar versões exatas do Python embarcado, do Chaq
 
 ## SBOM declarado
 
-O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos. Use `--android-gradle` para incluir plugins/bibliotecas diretos do version catalog e Gradle Wrapper; itens geridos pelo BOM permanecem explicitamente não resolvidos até o build. Com `--include-installed`, também registra as distribuições Python instaladas no ambiente atual, com versão, referência PURL e licença declarada quando disponível:
+O script `scripts/create_sbom.py` gera um inventário SPDX 2.3 das dependências declaradas e dos componentes externos conhecidos. Use `--android-gradle` para incluir plugins/bibliotecas diretos do version catalog e Gradle Wrapper; itens geridos pelo BOM e dependências transitivas ainda não são extraídos do grafo resolvido pelo gerador atual; o build debug já ocorreu, mas a exportação do grafo para o SBOM continua pendente. Com `--include-installed`, também registra as distribuições Python instaladas no ambiente atual, com versão, referência PURL e licença declarada quando disponível:
 
 ```bash
 python scripts/create_sbom.py
@@ -80,4 +80,4 @@ A saída padrão é `dist/SBOM.spdx.json`. O documento inclui o próprio projeto
 
 ## Bibliotecas nativas
 
-O inventário por ABI é gerado por `scripts/inventory_native_libraries.py` e pode ser incorporado ao SBOM com `--native-inventory`. Para incluir dependências diretas Android do version catalog e Gradle Wrapper, acrescente `--android-gradle`; versões BOM-managed e transitivas continuam não resolvidas até o build. Ver `docs/ANDROID_RELEASE.md`. Detalhes, componentes esperados e pendências em `docs/NATIVE_LIBRARIES.md`.
+O inventário por ABI é gerado por `scripts/inventory_native_libraries.py` e pode ser incorporado ao SBOM com `--native-inventory`. Para incluir dependências diretas Android do version catalog e Gradle Wrapper, acrescente `--android-gradle`; versões BOM-managed e transitivas ainda não estão representadas no SBOM, embora o build debug já tenha resolvido o grafo Gradle; falta exportar e integrar esse grafo. Ver `docs/ANDROID_RELEASE.md`. Detalhes, componentes esperados e pendências em `docs/NATIVE_LIBRARIES.md`.
