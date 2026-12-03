@@ -54,7 +54,7 @@ jobs:
             --population-size 10 \
             --max-generations 30 \
             --life-max-steps 10000 \
-            --max-population-steps 5000
+            --max-population-steps 10000
 
       - name: Upload experiment reports and memory databases
         if: always()
