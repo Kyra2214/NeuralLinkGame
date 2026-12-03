@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from neural_link_game.examples.exp005_maps import create_exp005_scenarios
+from neural_link_game.examples.scenario_maps import create_scenarios
 from neural_link_game.examples.exp005_runner import (
     DEFAULT_LIFE_MAX_STEPS,
     DEFAULT_MAX_GENERATIONS,
@@ -26,7 +26,7 @@ def test_exp005_default_limits_and_cognitive_configuration():
 
 
 def test_each_official_scenario_gets_isolated_storage_and_required_limits(tmp_path):
-    phases = create_exp005_scenarios()
+    phases = create_scenarios()
     assert len(phases) == 5
     memory_paths = set()
     output_paths = set()
