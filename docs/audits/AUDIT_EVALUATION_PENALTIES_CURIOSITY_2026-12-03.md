@@ -93,17 +93,24 @@ A novidade observada é novidade estatística de estados/transições, não vali
 - O relatório de aprendizagem é somente leitura e não prova causalidade.
 - Os testes existentes cobrem partes do regime de penalidades, pressão de exploração, repetição contextual, análise de aprendizagem e progressão multi-geração.
 
-## 6. Lacunas e próximos testes recomendados
+## 6. Testes adicionados e resultados
 
-Nenhuma dessas lacunas foi corrigida nesta auditoria. São próximos passos de investigação/teste:
+Foram adicionados dois arquivos de teste, sem alterar o código de produção:
 
-1. **Teste de ranking:** demonstrar explicitamente que score domina conclusão, sobrevivência e novidade genética, inclusive quando outra métrica favorece um agente diferente.
-2. **Matriz de penalidades:** testar legacy e contextual com os mesmos episódios e ações; confirmar precisamente quais penalidades entram em cada regime.
-3. **Intenção versus improdutividade:** com planejamento contextual ativado, testar exploração declarada que produz informação, investigação sem deslocamento, obstáculo, repetição sem informação e laço real. Confirmar que apenas repetição improdutiva comprovada é penalizada pelo mecanismo contextual.
-4. **Configuração real do A→B:** preservar no artefato do experimento os argumentos efetivos `penalty_regime` e `contextual_planning`; não depender apenas de defaults.
-5. **Curiosidade isolada:** testar novidade de estado/transição, revisitas e saturação do arquivo; confirmar que o sinal não altera score acidentalmente.
-6. **Influência evolutiva da curiosidade:** comparar, com seeds e condições iguais, execução com curiosidade habilitada/desabilitada e medir se o desempate/arquivo muda escolhas de pais e resultados comportamentais.
-7. **Aprendizagem útil:** medir se novidades recompensadas são retidas, recuperadas e reutilizadas em situações novas. Não usar número bruto de estados novos como prova de inteligência.
+- `tests/test_evaluation_ranking.py`: dois testes confirmam que score domina métricas de missão quando há diferença de score e que conclusão/sobrevivência funcionam como desempate.
+- `tests/test_curiosity_archive.py`: três testes cobrem novidade inicial, redução do sinal em revisitas, persistência dos contadores e limite de assinaturas.
+
+**CI [47016910963](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47016910963): sucesso.** A suíte executou `502 passed, 9 subtests passed`; o APK debug foi compilado/publicado e um APK antigo foi removido. Isso valida os testes automatizados adicionados, mas não comprova aprendizagem comportamental nem validação em aparelho físico.
+
+## 7. Lacunas e próximos testes recomendados
+
+As seguintes lacunas permanecem abertas:
+
+1. **Matriz de penalidades:** testar legacy e contextual com os mesmos episódios e ações; confirmar precisamente quais penalidades entram em cada regime.
+2. **Intenção versus improdutividade:** com planejamento contextual ativado, testar exploração declarada que produz informação, investigação sem deslocamento, obstáculo, repetição sem informação e laço real. Confirmar que apenas repetição improdutiva comprovada é penalizada pelo mecanismo contextual.
+3. **Configuração real do A→B:** preservar no artefato do experimento os argumentos efetivos `penalty_regime` e `contextual_planning`; não depender apenas de defaults.
+4. **Influência evolutiva da curiosidade:** comparar, com seeds e condições iguais, execução com curiosidade habilitada/desabilitada e medir se o desempate/arquivo muda escolhas de pais e resultados comportamentais.
+5. **Aprendizagem útil:** medir se novidades recompensadas são retidas, recuperadas e reutilizadas em situações novas. Não usar número bruto de estados novos como prova de inteligência.
 
 ## 7. Conclusão
 
