@@ -6,7 +6,7 @@
 
 ## Regra de trabalho atual
 
-- O objetivo é desenvolver um motor/cérebro agnóstico de jogos. Recebe-se o objetivo; o agente deve descobrir como alcançá-lo. Não injetar trajetórias, direções ou estratégias prontas para fazê-lo passar.
+- O objetivo é desenvolver um cérebro/motor agnóstico e reutilizável. A missão define o destino, mas a capacidade central é o que o agente aprende para descobrir como chegar lá: curiosidade, descoberta, conhecimento, memória, retenção, adaptação e transferência. Não injetar trajetórias, direções ou estratégias prontas.
 - O protótipo 10×10/A→B é um laboratório de comportamento, não o produto final. Pokémon FireRed é um benchmark futuro desejado, não uma capacidade já implementada.
 - Implementação diretamente no GitHub, sem depender de ZIP.
 - **Testes durante o desenvolvimento são permitidos e desejados.** O GitHub Actions é o laboratório de regressão; adicionar cobertura comportamental quando houver uma lacuna real.
@@ -46,13 +46,15 @@ Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/audits/AUDIT_M
 - [Roadmap](docs/ROADMAP.md): planejamento e estado por checkpoint.
 - [Auditoria de sincronização documental](docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md): divergências e correções desta rodada.
 - [Visão do projeto](docs/PROJECT_VISION.md) e [arquitetura](docs/ARCHITECTURE.md).
+- [ADR-015: missão como objetivo, aprendizagem como capacidade central](docs/decisions/ADR-015-mission-vs-learning.md).
 - [Protocolo de benchmark Android](docs/ANDROID_BENCHMARK_PROTOCOL.md): protocolo pronto, medições físicas pendentes.
 
 ## Pendências técnicas prioritárias
 
-1. Medir aprendizagem real: score, distância ao objetivo, taxa de sucesso e diversidade ao longo de gerações, com múltiplas seeds e horizonte adequado.
-2. Criar baseline de controle sem ensinar estratégia e sem injetar trajetórias.
-3. Corrigir a lógica real se a avaliação revelar falha de reward, seleção, herança, mutação, observação ou ação.
+1. Auditar reward/fitness: score é atualmente o critério primário, mas curiosidade, descoberta e conhecimento precisam ser avaliados como capacidades, não reduzidos à chegada ao destino.
+2. Verificar se CuriosityArchive, memória episódica e conhecimento coletivo realmente entram no ciclo percepção → decisão → ação → consequência → atualização e se o conhecimento é retido e reutilizado.
+3. Criar benchmarks separados para retenção, generalização e transferência, sem ensinar estratégia nem injetar trajetórias.
+4. Corrigir a lógica real se a auditoria revelar falha de reward, seleção, herança, mutação, observação ou ação.
 4. Validar em Android físico o editor, serviço foreground, recuperação, permissões, memória e estabilidade.
 5. Executar testes JUnit/Kotlin e instrumentados; o workflow atual apenas compila o app.
 6. Realizar benchmark em aparelhos reais antes de otimizar/portar hotspots.
@@ -82,7 +84,7 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Adicionado `src/neural_link_game/lab/evolution_benchmark.py`: harness multi-seed que executa o ciclo real de evolução e um controle aleatório reproduzível no mesmo mapa/horizonte.
 - Adicionado `tests/test_evolution_benchmark.py`: cobre integração multi-seed, existência das métricas e rejeição de seeds duplicadas.
 - Adicionado `docs/LEARNING_BENCHMARK.md`: comando de execução, desenho do controle, métricas e limites de interpretação.
-- **Ainda não há resultado experimental completo.** A aprovação do teste smoke valida o harness, não demonstra aprendizagem. Próximo passo: confirmar CI, executar benchmark completo, comparar tendência entre seeds e investigar reward/seleção/herança caso não haja sinal consistente.
+- **Benchmark completo de referência executado** em 3 seeds, 6 gerações, 8 indivíduos e 160 passos. O harness passou e o artefato foi analisado; os resultados não demonstram aprendizagem consistente. Ver resultados e limites em `docs/LEARNING_BENCHMARK.md`.
 
 
 ## Benchmark multi-seed: estado atual
@@ -91,4 +93,14 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Testes: `tests/test_evolution_benchmark.py`, aprovados no CI #273.
 - Execução manual remota: workflow `.github/workflows/learning-benchmark.yml`, com artefato JSON.
 - Guia: `docs/LEARNING_BENCHMARK.md`.
-- **Pendente:** validar CI da alteração de elitismo padrão (`elite_count=1`) e executar novamente o benchmark de referência. A auditoria confirmou que o padrão anterior não preservava nenhum genoma intacto. O teste novo exige uma cópia exata do melhor progenitor, sem mutação. Ainda falta investigar alinhamento score/reward com objetivo e demonstrar conclusão consistente.
+- **Elitismo validado no CI:** `elite_count=1` por padrão, com teste que exige cópia exata do melhor genoma sem mutação. A suíte Python, build APK debug, publicação do artefato e limpeza de APKs antigos passaram na [execução GitHub Actions 47012633445](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47012633445). A eficácia do elitismo ainda precisa ser medida por novo benchmark.
+- **Auditoria conceitual registrada:** ADR-015 separa missão, processo de aprendizagem e resultado. A missão é a ordem; conhecimento e descoberta são a capacidade central. Score continua primário no ranking atual e precisa ser auditado, não presumido como métrica suficiente de inteligência.
+
+
+## Estado de CI e auditoria atualizado em 2026-12-03
+
+- A alteração de elitismo e o novo teste de preservação do melhor genoma foram incluídos no commit `5689272`; a suíte Python passou.
+- A execução [47012633445](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47012633445) terminou com sucesso: testes Python, build APK debug, publicação e remoção dos artefatos APK antigos.
+- O build é debug; isso não substitui testes instrumentados ou validação em aparelho físico.
+- A inspeção de `evolution/evaluation.py` confirmou que o ranking usa `score` como primeiro critério; conclusão, sobrevivência, mortes, caminhos errados, passos e novidade genética entram depois. O sinal de curiosidade do `CuriosityArchive` mede novidade de estados/transições, mas a auditoria ainda precisa rastrear sua integração efetiva no fitness e no ciclo de decisão.
+- Não alterar o fitness para privilegiar chegada nem novidade bruta sem hipótese e teste controlado. Avaliar utilidade do conhecimento, retenção e reutilização em tarefas novas.
