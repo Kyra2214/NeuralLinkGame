@@ -59,3 +59,10 @@ O controle é uma referência simples, não um modelo perfeito de ausência de i
 ## Critério para avançar
 
 Antes de considerar a aprendizagem demonstrada, executar o benchmark completo com mais seeds e horizonte adequado, analisar os relatórios individuais e agregados, verificar a consistência dos resultados e investigar qualquer divergência entre score, progresso e taxa de sucesso. Se a população neural não superar o controle ou não apresentar tendência consistente, a próxima tarefa é auditar reward, seleção, mutação, herança, observação e ação, não ajustar o teste para passar.
+
+
+## Correção metodológica: política de encerramento equivalente
+
+O benchmark aplica explicitamente a mesma `IndividualLifePolicy` padrão (piso de pontuação -30 e limite de vida 1000 passos) aos episódios neurais e ao controle aleatório. O limite de passos da simulação continua sendo aplicado igualmente aos dois grupos. Isso evita comparar episódios neurais encerrados pelo piso com controles que continuam até o timeout.
+
+A pontuação bruta ainda não deve ser comparada diretamente: a população neural recebe recompensas de descoberta coletiva, enquanto o controle aleatório não usa esse canal. Para a comparação principal, priorizar progresso espacial e taxa de sucesso, registrando essa diferença como limitação. O benchmark corrigido precisa ser executado novamente antes de qualquer conclusão científica.
