@@ -174,13 +174,10 @@ Validação:
 Limite: a matriz valida o contrato do executor e as regras de pontuação em episódios controlados. Não comprova que toda forma de investigação intencional seja sempre produtiva, nem substitui experimento comportamental multi-seed.
 
 
-## 14. Controle experimental de curiosidade (2026-12-03)
+## 14. Capacidades cognitivas sempre ativas
 
-O executor A→B agora aceita `--curiosity` e `--no-curiosity` (`--curiosity` é o padrão). A opção desliga somente o cálculo/acúmulo do sinal de novidade usado como critério auxiliar na seleção e no arquivo comportamental; não altera sensores, ações, mutações, memória ou regras de penalidade. O modo efetivo é registrado no resumo do experimento e nos metadados de cada vida.
+Curiosidade e observação de novidade fazem parte do comportamento padrão do executor A→B. Não há parâmetro CLI para desligar curiosidade, memória, exploração ou outras capacidades cognitivas. A instrumentação registra métricas e resultados, mas não oferece interruptores para desativar capacidades do agente.
 
-Validação do código:
-- [CI 47018984864](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018984864): 510 testes + 9 subtests aprovados; APK debug compilado.
-- [CI 47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908): 510 testes + 9 subtests aprovados; APK debug compilado.
-- [CI 47019221556](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556): 510 testes + 9 subtests aprovados; APK debug compilado; 1 APK antigo removido.
+A comparação de aprendizagem deve observar o comportamento natural do sistema ao longo das gerações e em cenários diferentes, sem criar uma variante artificial com capacidades desligadas. O arquivo `CuriosityArchive` permanece integrado e é observado a cada transição da experiência.
 
-**Ainda não foi executado o experimento A/B.** A existência do controle não prova que a curiosidade melhora seleção, retenção ou desempenho. Para uma comparação válida, manter seed, tamanho da população, horizonte, arquitetura de memória e penalidades idênticos; usar diretórios de saída e memória separados. O benchmark remoto separado não foi iniciado.
+O commit `0cfa8d5` removeu a opção temporária `--curiosity/--no-curiosity`; o commit `f5bb781` alinhou o teste de metadados ao contrato sem esse campo. A validação do CI para esses commits está em andamento ou será registrada após conclusão.
