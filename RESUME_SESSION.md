@@ -91,4 +91,4 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Testes: `tests/test_evolution_benchmark.py`, aprovados no CI #273.
 - Execução manual remota: workflow `.github/workflows/learning-benchmark.yml`, com artefato JSON.
 - Guia: `docs/LEARNING_BENCHMARK.md`.
-- **Pendente:** executar o benchmark de referência (padrão 3 seeds × 6 gerações × 8 indivíduos × 160 passos) e analisar o resultado. Não afirmar aprendizagem até comparar tendências, controle aleatório e resultados por seed.
+- **Pendente:** validar CI da alteração de elitismo padrão (`elite_count=1`) e executar novamente o benchmark de referência. A auditoria confirmou que o padrão anterior não preservava nenhum genoma intacto. O teste novo exige uma cópia exata do melhor progenitor, sem mutação. Ainda falta investigar alinhamento score/reward com objetivo e demonstrar conclusão consistente.
