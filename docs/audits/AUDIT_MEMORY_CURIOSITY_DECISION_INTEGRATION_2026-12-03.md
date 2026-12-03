@@ -85,3 +85,12 @@ A inspeção complementar de `run_a_to_b_population.py` e `domain/sensors.py` re
 Foi adicionado `tests/test_memory_sensor_integration.py` para provar que evidência semântica e habilidade validada aparecem na observação e que a ação continua sendo produzida pela rede neural. O teste entrou no CI #301; o resultado ainda está pendente nesta atualização.
 
 As entradas opcionais de mapa individual, contexto enriquecido de ofertas e planejamento contextual permanecem uma questão separada. Seus defaults/flags ainda precisam ser avaliados à luz da decisão ADR-016, sem alterar dimensões de rede ou compatibilidade de herança de forma apressada.
+
+
+## Resultado CI #301 e prova de herança em andamento
+
+- CI #301 ([47020837006](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47020837006)) terminou com sucesso: suíte Python, compilação/publicação do APK debug e limpeza de APKs antigos.
+- O teste inicial cobre a presença dos sinais semânticos e de habilidades validadas na observação neural, sem substituir a ação produzida pela rede.
+- Foi acrescentado um teste mais forte no commit `7e9eb7b812f730d3f80069dadb8eeeef2822c82f`: geração 0 registra evidência real nos repositórios de memória; `PopulationMemoryManager` consolida e entrega a herança à geração 1; sensores consultam o contexto do filho; os sinais herdados chegam à observação neural; a rede continua produzindo a ação.
+- CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) foi disparado, mas ainda estava enfileirado no momento do registro.
+- Limite: o teste prova transferência e recuperação contextual em integração automatizada. Não prova que a informação herdada melhora a trajetória, o progresso ou a conclusão da missão. Essa será a próxima prova comportamental, mantendo todas as capacidades ativas.
