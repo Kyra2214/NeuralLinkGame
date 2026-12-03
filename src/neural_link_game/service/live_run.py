@@ -22,6 +22,8 @@ from time import monotonic
 from typing import Any
 
 from neural_link_game.engine.events import WorldEvent
+from neural_link_game.core.hard_memory_limit import apply_hard_memory_limit, release_hard_memory_limit
+from neural_link_game.core.memory_usage import process_resident_memory_bytes
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.physics_body import PhysicsBody
@@ -87,6 +89,8 @@ class LiveRun:
         self.finished = False
         self.cycle: EvolutionCycleResult | None = None
         self._started = monotonic()
+        self._peak_observed_memory_bytes: int | None = None
+        self._hard_memory_handle = None
         self._seq = 0
         self._chat: deque[dict[str, Any]] = deque(maxlen=CHAT_BUFFER)
         self._pending: list[tuple[str, WorldEvent]] = []
@@ -107,9 +111,13 @@ class LiveRun:
             self._chat_cursor = memory.latest_message_id(map_id=self.map_id)
             self._attach_collectors()
             self.runner = coordinator.create_runner(population)
+            budget = coordinator.execution_budget
+            if budget is not None and budget.hard_memory_limit_bytes is not None:
+                self._hard_memory_handle = apply_hard_memory_limit(budget.hard_memory_limit_bytes)
         except Exception as exc:
             coordinator.fail_generation(population, exc)
             self._detach_collectors()
+            self._release_hard_memory_limit()
             raise
         self._say(
             None, "sistema",
@@ -255,6 +263,7 @@ class LiveRun:
             new_lines.extend(list(self._chat))
         try:
             for _ in range(steps):
+                self._check_execution_budget()
                 active = self.population.active_members
                 if not active:
                     break
@@ -271,6 +280,7 @@ class LiveRun:
                     new_lines.extend(self._digest_events())
                     new_lines.extend(self._digest_status())
                     new_lines.extend(self._digest_chat_messages())
+                self._check_execution_budget()
             if not self.population.active_members:
                 self._finish(new_lines)
         except Exception as exc:
@@ -279,14 +289,42 @@ class LiveRun:
             raise
         return self._frame(trails=trails, chat=new_lines, advanced=advanced, full=False)
 
+    def _check_execution_budget(self) -> None:
+        budget = self.coordinator.execution_budget
+        if budget is None:
+            return
+        if budget.max_population_steps is not None and self.ticks >= budget.max_population_steps:
+            raise TimeoutError("Limite max_population_steps atingido antes do fim da geração.")
+        if budget.max_wall_seconds is not None and monotonic() - self._started >= budget.max_wall_seconds:
+            raise TimeoutError("Limite max_wall_seconds atingido antes do fim da geração.")
+        if budget.max_memory_bytes is not None:
+            memory_bytes = process_resident_memory_bytes()
+            if memory_bytes is None:
+                raise RuntimeError("Medição de memória do processo indisponível neste aparelho.")
+            self._peak_observed_memory_bytes = max(self._peak_observed_memory_bytes or 0, memory_bytes)
+            if memory_bytes > budget.max_memory_bytes:
+                raise TimeoutError("Limite max_memory_bytes excedido antes do fim da geração.")
+
+    def _release_hard_memory_limit(self) -> None:
+        if self._hard_memory_handle is not None:
+            release_hard_memory_limit(self._hard_memory_handle)
+            self._hard_memory_handle = None
+
     def _finish(self, new_lines: list[dict[str, Any]]) -> None:
+        self._release_hard_memory_limit()
         summary = self.population.summary()
         summary.update({
             "population_steps": self.ticks,
             "all_finished": True,
             "elapsed_seconds": monotonic() - self._started,
-            "peak_observed_memory_bytes": None,
-            "hard_memory_limit": None,
+            "peak_observed_memory_bytes": self._peak_observed_memory_bytes,
+            "hard_memory_limit": (
+                {
+                    "mechanism": self._hard_memory_handle.mechanism,
+                    "limit_bytes": self._hard_memory_handle.limit_bytes,
+                }
+                if self._hard_memory_handle is not None else None
+            ),
             "budget_exceeded": False,
             "stop_reason": "all_finished",
         })
@@ -310,6 +348,7 @@ class LiveRun:
             self.runner.close()
         except Exception:  # fechamento de melhor esforço
             pass
+        self._release_hard_memory_limit()
         self.finished = True
 
     # ------------------------------------------------------------------ descrição
