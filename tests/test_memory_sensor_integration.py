@@ -3,12 +3,17 @@
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.sensors import (
+    CollectiveSemanticSensor,
     LearnedSkillSensor,
     SemanticMemorySensor,
     SensorSuite,
 )
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+from neural_link_game.examples.run_a_to_b_population import _make_life
+from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.memory.population_memory import PopulationMemoryManager
 from neural_link_game.memory.semantic_memory import SemanticMemory
@@ -209,4 +214,118 @@ def test_parent_knowledge_is_inherited_retrieved_by_context_and_reaches_child_br
             episode_id="child-life",
         )
     finally:
+        manager.close()
+
+
+
+def test_population_executor_wires_inherited_memory_into_real_child_life(tmp_path):
+    manager = PopulationMemoryManager(tmp_path / "population")
+    world_knowledge = WorldKnowledgeMemory(
+        manager.heritage_path, chat_database_path=manager.chat_path
+    )
+    collective = CollectiveMemory(tmp_path / "collective.sqlite3")
+    try:
+        phase = create_single_goal_400_phase()
+        parent = _make_life(
+            phase=phase,
+            config=SimulationConfig(),
+            serial=0,
+            seed=101,
+            collective_memory=collective,
+            world_knowledge=world_knowledge,
+            semantic_memory=None,
+            learning_memory=None,
+            semantic_knowledge=None,
+            population_memory=manager,
+            generation=0,
+        )
+        parent_suite = parent.agent.get_component(SensorSuite)
+        parent_base_sensors = tuple(
+            sensor for sensor in parent_suite.sensors
+            if not isinstance(
+                sensor,
+                (SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSensor),
+            )
+        )
+        parent_context = tuple(
+            value
+            for sensor in parent_base_sensors
+            for value in sensor.read(parent.world, parent.agent_id)
+        )
+        inherited_action = (0.25, -0.5)
+        parent.semantic_memory.record_outcome(
+            observation=parent_context,
+            reward=4.0,
+            individual_id=parent.agent_id,
+            generation=0,
+            episode_id=parent.episode_id,
+            tick=10,
+        )
+        for _ in range(3):
+            parent.learning_memory.record_outcome(
+                observation=parent_context,
+                action=inherited_action,
+                reward=1.0,
+                individual_id=parent.agent_id,
+                consequences=("discovery.new",),
+            )
+        manager.consolidate_and_release(
+            individual_id=parent.agent_id,
+            generation=0,
+            episode_id=parent.episode_id,
+        )
+
+        child = _make_life(
+            phase=phase,
+            config=SimulationConfig(),
+            serial=1,
+            seed=202,
+            collective_memory=collective,
+            world_knowledge=world_knowledge,
+            semantic_memory=None,
+            learning_memory=None,
+            semantic_knowledge=None,
+            population_memory=manager,
+            parent_memory_id=parent.agent_id,
+            parent_memory_generation=0,
+            parent_memory_episode_id=parent.episode_id,
+            generation=1,
+        )
+        assert {record.kind for record in child.inherited_knowledge} >= {
+            "semantic-context",
+            "learned-skill",
+        }
+        child_suite = child.agent.get_component(SensorSuite)
+        child_base_sensors = tuple(
+            sensor for sensor in child_suite.sensors
+            if not isinstance(
+                sensor,
+                (SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSensor),
+            )
+        )
+        child_context = tuple(
+            value
+            for sensor in child_base_sensors
+            for value in sensor.read(child.world, child.agent_id)
+        )
+        assert child_context == parent_context
+
+        observation = child.observe()
+        base_size = len(child_context)
+        semantic_values = observation[base_size:base_size + 3]
+        skill_values = observation[base_size + 3:base_size + 6]
+        assert semantic_values[0] > 0.0
+        assert semantic_values[1] == 0.4
+        assert semantic_values[2] == 1.0
+        assert skill_values == (1.0, *inherited_action)
+
+        child.decide(observation)
+        assert child.last_memory_decision is None
+        manager.consolidate_and_release(
+            individual_id=child.agent_id,
+            generation=1,
+            episode_id=child.episode_id,
+        )
+    finally:
+        world_knowledge.close()
         manager.close()
