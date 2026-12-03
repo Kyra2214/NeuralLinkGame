@@ -62,7 +62,7 @@ def run_exp005(
         raise ValueError("População, gerações e limites de passos devem ser positivos.")
     output_root.mkdir(parents=True, exist_ok=True)
     reports = []
-    for phase in create_exp005_scenarios():
+    for phase in create_scenarios():
         scenario = str(phase.metadata["scenario"])
         arguments = build_scenario_arguments(
             scenario,
