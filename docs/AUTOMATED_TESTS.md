@@ -8,13 +8,13 @@ Este documento explica o que a suíte verifica, o que foi efetivamente aprovado 
 
 ## 1. Resultado mais recente confirmado
 
-- **CI #273: aprovado** em 2026-12-03, commit `8af8edb80133c0ee74a5a42ea8c8c2f0256f383d`.
-- Suíte Python: **493 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados** em 10,83 s.
+- **CI #279: aprovado** em 2026-12-03, commit `a1794c774acf3fb4f5ecac74b7a77f52aa87b7d2`.
+- Suíte Python: **495 aprovados, 0 ignorados, 0 avisos de pytest e 9 subtests aprovados** em 11,70 s.
 - Android: **APK debug compilado com sucesso**; Gradle registrou `BUILD SUCCESSFUL`.
 - Artefato: `NeuralLinkGame-debug-apk` publicado.
-- [Abrir execução CI #273](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47008699729).
+- [Abrir execução CI #279](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47010056189).
 
-O CI #273 é a execução de código mais recente confirmada. Ele inclui o harness multi-seed e seus dois testes de integração. Commits posteriores de documentação/workflow manual não mudaram o código Python/Android coberto.
+O CI #279 é a execução mais recente confirmada. Ele executou os testes multiplataforma do limite rígido de memória, sem ignorados, e compilou/publicou o APK debug. O CI #278 falhou apenas por um erro nos valores padrão do fixture de teste; a correção foi aplicada no commit seguinte e validada no #279.
 
 ## 2. O que o workflow executa
 
@@ -23,7 +23,7 @@ O workflow possui um job, **Testes e APK debug**, com estas etapas:
 1. Checkout do repositório.
 2. Configuração do Python 3.13.
 3. Instalação do `pytest`.
-4. Execução da suíte completa: `PYTHONPATH=src python -m pytest -q`.
+4. Execução da suíte completa: `PYTHONPATH=src python -m pytest -q -rs`.
 5. Configuração do Java 17.
 6. Instalação do Android SDK 35 e Build Tools 35.0.0.
 7. Configuração do Gradle 8.9.
@@ -80,11 +80,21 @@ Resultados:
 
 - **Aprovado:** o teste foi executado e passou na revisão/execução citada.
 - **Ignorado (skipped):** o pytest reconheceu o teste, mas não o executou conforme sua condição; não conta como aprovação.
-- **Aviso (warning):** a #270 teve um `UserWarning` conhecido em `tests/test_project_integrity.py::ProjectIntegrityTests::test_backup_detects_tampered_archive_payload`. O teste cria uma entrada ZIP duplicada `knowledge/facts.json` para exercitar a detecção de adulteração; a biblioteca `zipfile` avisa ao montar esse arquivo de teste e o teste passa. O log também registra avisos de manutenção de `actions/setup-java@v4` e Node.js 20, sem falha do job.
+- **Avisos de pytest:** o aviso de entrada ZIP duplicada foi eliminado do resumo sem ocultar o comportamento: o teste agora usa `assertWarnsRegex` para exigir que o aviso intencional ocorra durante a criação do arquivo adulterado. No CI #279, pytest terminou com **0 warnings**.
+- **Ignorados (skipped):** os dois testes de `RLIMIT_AS` estavam condicionados a Android. Foram substituídos por testes multiplataforma que simulam o módulo `resource` e a plataforma Android, verificando aplicação/restauração e rejeição de limite abaixo da memória virtual. Isso testa a lógica de integração sem alterar os limites reais do runner.
+- **Avisos de plataforma CI:** ainda podem aparecer mensagens de depreciação das próprias GitHub Actions/Node.js; são avisos de manutenção do workflow, não warnings emitidos pelo pytest.
 - **Build debug aprovado:** o Gradle compilou o APK debug. Isso não equivale a teste funcional em Android.
 - **Pendente:** não há evidência de execução correspondente ou o teste depende de aparelho/ambiente não usado pelo CI.
 
-## 6. Lacunas atuais
+## 6. Cobertura do limite rígido de memória
+
+Arquivo: [`tests/test_hard_memory_limit.py`](../tests/test_hard_memory_limit.py).
+
+Os antigos dois testes exclusivos de Android agora executam em qualquer runner, usando um módulo `resource` falso isolado por teste. Eles verificam aplicação do `RLIMIT_AS`, restauração do par de limites anterior ao sair do context manager e rejeição de limite menor que a memória virtual atual.
+
+**Limite da evidência:** os testes simulam a API do sistema operacional. Não comprovam que o kernel Android do aparelho aceita o limite, nem substituem teste físico/Termux. A execução real no Android continua pendente.
+
+## 7. Lacunas atuais
 
 1. **Aprendizagem mensurável:** experimento multi-seed, com horizonte adequado, comparando score, taxa de sucesso e distância ao objetivo entre gerações, sem ensinar trajetórias.
 2. **Baseline de controle:** comparação com comportamento aleatório ou controle equivalente, para separar movimento casual de aprendizagem.
@@ -94,7 +104,7 @@ Resultados:
 6. **Desempenho físico:** preencher o protocolo de benchmark em aparelhos de classes diferentes.
 7. **Release:** não faz parte da validação atual; o projeto permanece protótipo em desenvolvimento e não há release publicada.
 
-## 7. Como reproduzir localmente
+## 8. Como reproduzir localmente
 
 Na raiz do repositório:
 
@@ -110,7 +120,7 @@ PYTHONPATH=src python -m pytest tests/test_multi_generation_progression.py -q
 
 O resultado local só deve ser registrado com ambiente, versão do Python/pytest, commit, comando e saída real. Não copiar números de CI para uma execução local.
 
-## 8. Documentos relacionados
+## 9. Documentos relacionados
 
 - [Histórico de resultados](TEST_RESULTS.md)
 - [Auditoria da regressão multi-geração](audits/AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md)
@@ -120,7 +130,7 @@ O resultado local só deve ser registrado com ambiente, versão do Python/pytest
 - [Workflow de CI](../.github/workflows/android-apk.yml)
 
 
-## 9. Benchmark multi-seed de aprendizagem
+## 10. Benchmark multi-seed de aprendizagem
 
 Foi adicionado `src/neural_link_game/lab/evolution_benchmark.py`, com teste em `tests/test_evolution_benchmark.py`. O harness executa populações neurais por várias gerações em seeds independentes e compara episódios de controle usando `RandomController`, com o mesmo mapa e horizonte. O controle não recebe posição do objetivo nem trajetória. O relatório registra taxa de sucesso, score e progresso espacial para o controle, além das métricas por geração e tendências já fornecidas pelo analisador.
 
