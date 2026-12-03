@@ -237,3 +237,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Verifica também que a decisão permanece neural e não usa replay de ação.
 - Commit atual: `c06104902efeff7e7c125947699b56319c6ef97d`; [CI #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304) está em execução. Não declarar aprovado até o resultado final.
 - CI #304 foi disparado no commit imediatamente anterior, contendo o mesmo teste e uma importação depois removida por limpeza; #305 valida o commit final.
+
+
+### Atualização — CI #305 aprovado e registro por passo real
+
+- CI #305 ([47021923304](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304)), commit `c06104902efeff7e7c125947699b56319c6ef97d`: **sucesso completo**. Suíte Python, build Android debug, publicação do APK e limpeza de APKs antigos aprovados.
+- `test_population_executor_wires_inherited_memory_into_real_child_life` cobre o nascimento real do pai/filho via `_make_life()`, herança populacional e sensores de memória na observação neural do filho.
+- Auditoria de `EpisodeRunner.step()` confirmou gravação automática de memória semântica e de habilidade em cada passo real. Novo teste `test_real_episode_step_records_semantic_and_action_memory` protege esse caminho com gravadores espiões e um `step()` real.
+- Commit do novo teste: `22fff5a5acad8eeb635a9bcca9a677b208398a2f`; CI #306 ainda precisa terminar.
+- A cadeia técnica está melhor coberta: experiência por passo → consolidação/herança → nascimento real do descendente → sinais na observação neural. Ainda falta evidência comportamental de que o conhecimento herdado melhora escolhas, progresso ou taxa de conclusão.
+- Não desligar capacidades cognitivas, não injetar ações/rotas e não executar EXP-005 sem autorização explícita.
