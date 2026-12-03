@@ -192,3 +192,14 @@ A morte não exige copiar ou transferir a memória: a nova vida acessa o mesmo b
 ## Regra inviolável: código e documentação não se misturam
 
 Experimentos existem apenas em documentos (`docs/`, `README.md`, `CHANGELOG.md`, `RESUME_SESSION.md`). Nada de experimento entra no código: sem identificadores numerados, perfis, configurações, IDs ou diretórios fixos de experimento em `src/`, `tests/`, `scripts/` ou `android/`. Um experimento novo é iniciado pelo usuário, informando o que for preciso por argumentos genéricos (por exemplo `--experiment-id`), e herda nada de outro. A regra é verificada por `scripts/check_code_docs_separation.py` (estático) e por `tests/test_code_docs_separation.py`. Nenhuma alteração pode contorná-la ou relaxá-la sem pedido explícito do usuário.
+
+
+## 26. Autonomia cognitiva dentro da missão autorizada
+
+O fluxo de uso previsto é preparar/selecionar o mapa, definir o objetivo e pressionar **GO**. A partir daí, o Neural toma as decisões cognitivas necessárias para tentar cumprir a missão: observar, explorar, investigar, aprender, lembrar, reutilizar conhecimento, adaptar-se e escolher ações. O usuário não fornece rotas, estratégias ou sequências de ações.
+
+Todas as capacidades cognitivas disponíveis permanecem ativas. Não devem existir interruptores, flags ou modos para desligar curiosidade, memória, exploração, descoberta ou aprendizagem como condição de experimento. A avaliação deve variar ambientes, objetivos e seeds, registrando o comportamento do cérebro completo.
+
+A autonomia é delimitada pelo escopo autorizado: o Neural não inicia missões por conta própria, não altera o mapa, o objetivo ou a configuração do ambiente e não ultrapassa permissões concedidas pelo usuário. O usuário controla a autorização e o objetivo; o Neural controla como tentar alcançá-lo.
+
+Decisão completa: [ADR-016](decisions/ADR-016-autonomia-dentro-da-missao.md).
