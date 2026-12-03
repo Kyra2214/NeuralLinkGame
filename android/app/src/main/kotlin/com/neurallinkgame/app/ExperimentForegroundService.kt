@@ -78,7 +78,7 @@ class ExperimentForegroundService : Service() {
                 if (runJob?.isActive != true) {
                     activeExperimentId = id
                     broadcastRunState(id, true)
-                    runJob = scope.launch { runExperiment(id, startId) }
+                    runJob = scope.launch { runExperiment(id) }
                 }
                 return START_STICKY
             }
@@ -86,7 +86,7 @@ class ExperimentForegroundService : Service() {
         }
     }
 
-    private suspend fun runExperiment(experimentId: String, startId: Int) {
+    private suspend fun runExperiment(experimentId: String) {
         var failureMessage: String? = null
         try {
             val params = JSONObject().put("experiment_id", experimentId)
@@ -152,7 +152,7 @@ class ExperimentForegroundService : Service() {
             stopForeground(
                 if (failureMessage != null) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE,
             )
-            stopSelf(startId)
+            stopSelf()
         }
     }
 
