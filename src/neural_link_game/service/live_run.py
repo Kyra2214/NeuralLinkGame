@@ -88,7 +88,7 @@ class LiveRun:
         self.ticks = 0
         self.finished = False
         self.cycle: EvolutionCycleResult | None = None
-        self._started = monotonic()
+        self._started = 0.0
         self._peak_observed_memory_bytes: int | None = None
         self._hard_memory_handle = None
         self._seq = 0
@@ -114,6 +114,7 @@ class LiveRun:
             if budget is not None and budget.hard_memory_limit_bytes is not None:
                 self._hard_memory_handle = apply_hard_memory_limit(budget.hard_memory_limit_bytes)
             self.runner = coordinator.create_runner(population)
+            self._started = monotonic()
         except Exception as exc:
             coordinator.fail_generation(population, exc)
             self._detach_collectors()
