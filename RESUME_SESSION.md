@@ -208,3 +208,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Novo teste de integração `tests/test_memory_sensor_integration.py`: verifica sinais semânticos/habilidades validadas na observação neural e que a ação continua sendo produzida pela rede. CI #301 ainda estava em execução no momento deste registro: https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47020837006.
 - Auditoria refinada: `docs/audits/AUDIT_MEMORY_CURIOSITY_DECISION_INTEGRATION_2026-12-03.md`.
 - Ainda falta provar herança + recuperação em contexto + efeito comportamental útil entre gerações. As opções de mapa individual, contexto enriquecido e planejamento contextual serão avaliadas separadamente contra ADR-016; não fazer alterações dimensionais apressadas.
+
+
+### Atualização após CI #301 e novo teste de herança — 2026-12-03
+
+- CI #301 ([47020837006](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47020837006)) terminou com sucesso: suíte Python, build APK debug, publicação do artefato e limpeza de APKs antigos aprovados.
+- O teste anterior comprova sensores de memória semântica/habilidades na observação e ação neural não prescrita.
+- Novo teste em `tests/test_memory_sensor_integration.py`, commit `7e9eb7b812f730d3f80069dadb8eeeef2822c82f`: geração 0 aprende via `SemanticMemory` e `LearningMemoryRepository`, consolida com `PopulationMemoryManager`; geração 1 herda, recupera no mesmo contexto e recebe os sinais na observação usada pela rede.
+- CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) foi disparado e estava enfileirado na última consulta. Não declarar aprovado até verificar o resultado.
+- Mesmo com esse teste aprovado, ainda não estará provado que o conhecimento herdado melhora o comportamento em ambiente real ou aumenta a taxa de sucesso. O próximo passo, depois do CI, é medir influência comportamental sem impor ações/rotas e sem desligar capacidades.
