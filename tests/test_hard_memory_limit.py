@@ -76,7 +76,7 @@ class RlimitTests(unittest.TestCase):
                 apply_hard_memory_limit(32 * 1024**2)
 
 
-def _fake_resource(*, soft, hard):
+def _fake_resource(*, soft=128 * 1024**2, hard=2**40):
     module = types.ModuleType("resource")
     module.RLIMIT_AS = 9
     module.RLIM_INFINITY = -1
