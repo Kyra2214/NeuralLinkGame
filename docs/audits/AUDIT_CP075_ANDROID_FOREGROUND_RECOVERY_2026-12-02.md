@@ -28,7 +28,7 @@ Permitir que o usuário envie um experimento ativo para segundo plano, acompanhe
 3. Se não houver geração ao vivo aberta, avança uma geração por `experiments.run_generation`.
 4. Se existir uma geração ao vivo, continua por `experiments.live_step` em lotes de até 500 passos, sem depender de animação ou Activity.
 5. Atualiza a notificação ao concluir cada geração.
-6. A ação de parada é aplicada depois que a chamada atual retorna, isto é, na fronteira de geração.
+6. A ação de parada é aplicada depois que a chamada atual retorna, isto é, na fronteira de geração. Se a sessão estava em LiveRun, o serviço continua os lotes de até 500 passos até `generation_finished=true` antes de parar; a notificação distingue geração em andamento de geração concluída e usa `last_cycle.generation` para evitar erro de uma geração.
 
 ### Garantia de recuperação
 
