@@ -478,6 +478,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     print(f"Experimento: {experiment_id}")
     print("Regra única: sair de A e chegar a B.")
+    print(f"Curiosidade: {'ativada' if args.curiosity else 'desativada'} (sinal auxiliar e arquivo comportamental).")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
     contextual = args.penalty_regime == "contextual"
     print(f"Regime de penalidades: {args.penalty_regime}.")
@@ -916,7 +917,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "world_knowledge_database": str(world_knowledge.database_path),
             "behavior_archive": str(behavior_archive.path),
             "behavior_archive_entries": len(behavior_archive),
-            "curiosity": curiosity_archive.stats(),
+            "curiosity": {"enabled": args.curiosity, **curiosity_archive.stats()},
             "semantic": semantic_memory.stats(),
             "learned_skills": learning_memory.stats(),
             "interpreted_semantic_knowledge": semantic_knowledge.stats(),
