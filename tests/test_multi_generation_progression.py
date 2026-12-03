@@ -7,7 +7,7 @@ from neural_link_game.evolution.selection import SelectionPolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 
 
-def test_descendants_execute_generation_one_and_two():
+def test_descendants_execute_and_move_through_generations_one_and_two():
     population = PopulationFactory().create(
         create_single_goal_400_phase(),
         population_size=4,
@@ -48,3 +48,19 @@ def test_descendants_execute_generation_one_and_two():
     assert len(generation_two.members) == 4
     assert all(member.generation == 2 for member in generation_two.members)
     assert all(member.parent_ids for member in generation_two.members)
+
+    third_cycle = coordinator.run_generation(generation_two, seed=713)
+    generation_three = third_cycle.next_population
+
+    assert third_cycle.execution_summary["all_finished"] is True
+    assert third_cycle.execution_summary["population_steps"] >= 3
+    assert all(member.episode.world.tick == 3 for member in generation_two.members)
+    for member in generation_two.members:
+        assert member.episode.last_neural_action is not None
+        assert sum(value * value for value in member.episode.last_neural_action) > 1e-8
+        assert member.episode.last_displacement is not None
+        assert sum(value * value for value in member.episode.last_displacement) > 1e-12
+    assert generation_three.generation == 3
+    assert len(generation_three.members) == 4
+    assert all(member.generation == 3 for member in generation_three.members)
+    assert all(member.parent_ids for member in generation_three.members)
