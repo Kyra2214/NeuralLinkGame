@@ -109,3 +109,14 @@ CI #303 ([47021441765](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/4
 A prova integrada cobre registro e consolidação de evidência semântica e habilidade validada pelo pai, herança pela `PopulationMemoryManager`, recuperação contextual na memória do filho, sinais presentes na observação neural e decisão de ação pela rede. A correção de CI #302 limitou-se ao teste (escala normalizada e liberação da memória ativa); não alterou produção.
 
 **Conclusão limitada:** o canal de transferência de informação está coberto por teste automatizado. Ainda não há evidência de que a informação herdada melhore decisões, trajetória, progresso ou taxa de sucesso. O próximo trabalho deve auditar o caminho de produção do executor A→B e definir uma medição comportamental sem desligar capacidades ou fornecer ações/rotas.
+
+ 
+## Auditoria complementar: caminho real do executor A→B
+
+Depois da aprovação do CI #303, foi adicionado um teste adicional que usa `_make_life()` diretamente para criar a vida do pai e a do filho, em vez de montar manualmente os sensores do filho. O pai grava evidência semântica e habilidade validada, consolida a memória populacional; o filho é criado pelo fluxo de produção, recebe os registros herdados e os sensores anexados pelo próprio executor fornecem os sinais na observação. O teste verifica que a rede continua decidindo sem replay de ação.
+
+- Teste: `tests/test_memory_sensor_integration.py::test_population_executor_wires_inherited_memory_into_real_child_life`.
+- Commit: `c06104902efeff7e7c125947699b56319c6ef97d`.
+- [CI #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304): em andamento no momento deste registro.
+
+Esta é uma cobertura mais próxima do caminho de produção que a prova anterior, mas ainda é uma integração automatizada em mapa/contexto determinístico. Não mede se a habilidade herdada melhora a trajetória nem se a missão é concluída.
