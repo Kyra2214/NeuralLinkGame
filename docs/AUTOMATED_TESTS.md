@@ -139,3 +139,8 @@ O teste automatizado usa uma configuração pequena para validar integração e 
 
 
 O benchmark completo também pode ser disparado manualmente pelo workflow `.github/workflows/learning-benchmark.yml`: abra GitHub Actions, escolha **Benchmark de aprendizagem**, clique em **Run workflow**, informe seeds/gerações/tamanho/horizonte e baixe o artefato `NeuralLinkGame-learning-benchmark`. Esse workflow separado não roda em cada commit e não altera o CI de regressão normal.
+
+
+## 11. Regressão de preservação elitista
+
+`tests/test_multi_generation_progression.py` agora verifica também o padrão real de `SelectionPolicy`: um genoma elitista por geração. O teste executa uma geração completa e exige que o primeiro descendente seja marcado `elite=true`, tenha zero parâmetros mutados e preserve exatamente os parâmetros do melhor progenitor do ranking. Isso protege a cópia do genoma, mas não garante que o score seja um substituto adequado para progresso ou conclusão do objetivo.
