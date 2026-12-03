@@ -1,3 +1,13 @@
+## [Unreleased] - 2026-12-03
+### Sincronização documental e validação multi-geração
+- Criado `docs/AUTOMATED_TESTS.md`, com escopo do workflow, mapa da suíte Python, resultado mais recente e lacunas de cobertura.
+- Criada auditoria de sincronização documental em `docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md`.
+- CI #267 corrigiu a configuração ABI/Chaquopy; CI #268–#270 aprovaram a regressão multi-geração e o build APK debug.
+- CI #270: 491 testes Python aprovados, 2 ignorados, 1 aviso, 9 subtests aprovados; APK debug compilado e publicado.
+- A regressão verifica execução e deslocamento em descendentes das gerações 1 e 2, sem injetar estratégias. Não comprova aprendizagem do objetivo.
+- Atualizados README, roadmap, resultados de testes, Android e retomada. A regra vigente permite testes durante o desenvolvimento.
+- Sem release; validação física Android e experimento quantitativo de aprendizagem permanecem pendentes.
+
 # Changelog
 
 ## [Unreleased] - 2026-12-02
