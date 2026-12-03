@@ -18,7 +18,7 @@
 
 ### CI e build
 
-- **CI #270 aprovado**, commit de código `3433888aa971676ec4ae04b4bfe79d21a340edce`: 491 testes Python aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados; Gradle 8.9 compilou o APK debug e publicou `NeuralLinkGame-debug-apk`. [Execução #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940).
+- **CI #271 aprovado**, commit `235456ba58757dcbb72c457060084d988ac23e90` (somente comentário em `android/gradle.properties`): 491 testes Python aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados; Gradle 8.9 compilou o APK debug e publicou `NeuralLinkGame-debug-apk`. [Execução #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355). O código funcional multi-geração foi validado anteriormente nos CI #268–#270.
 - CI #267 corrigiu a configuração ABI/Chaquopy e também compilou o APK debug. [Execução #267](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47002938176).
 - CI #268 e #269 foram etapas intermediárias da regressão multi-geração. [#268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833) · [#269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583).
 - O workflow executa pytest e compila APK debug. Não executa JUnit/Kotlin, instrumentação Android, instalação em aparelho, benchmark físico ou release.
