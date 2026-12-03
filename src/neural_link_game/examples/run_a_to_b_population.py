@@ -28,6 +28,7 @@ from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.topology import EvolvableTopologyMutator, TopologyMutationConfig
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+from neural_link_game.examples.exp005_maps import create_exp005_scenarios
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.semantic_memory import SemanticMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
@@ -113,6 +114,7 @@ def _make_life(
     contextual_planning: bool = True,
     experience_deposit: CollectiveExperienceDeposit | None = None,
     lineage_sender_ids: tuple[str, ...] = (),
+    life_max_steps: int = 400,
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
@@ -242,7 +244,8 @@ def _make_life(
         "mutated_parameters": mutated_parameters,
         "hidden_layers": list(brain.config.hidden_layers),
     }
-    episode.life_policy = IndividualLifePolicy(max_steps=400, minimum_score=-30)
+    episode.life_policy = IndividualLifePolicy(max_steps=life_max_steps, minimum_score=-30)
+    episode.recorder.set_metadata("life_max_steps", life_max_steps)
     episode.penalty_regime = penalty_regime
 
     # Todos os indivíduos consultam os mesmos bancos persistentes.
@@ -293,10 +296,13 @@ def _make_life(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Experimento A-B com população evolutiva, vidas de 400 passos e capacidades cognitivas completas sempre ativas."
+        description="Experimento A-B com população evolutiva e capacidades cognitivas completas sempre ativas."
     )
     parser.add_argument("--seed", type=int, default=None, help="Semente (padrão: 7).")
     parser.add_argument("--population-size", type=int, default=None, help="Indivíduos ativos (padrão: 5).")
+    parser.add_argument("--scenario", choices=("open", "walls", "door_switch", "guard", "combined"), default=None, help="Mapa EXP-005; omitido usa o mapa A-B legado.")
+    parser.add_argument("--life-max-steps", type=int, default=400, help="Limite de passos por vida.")
+    parser.add_argument("--max-generations", type=int, default=None, help="Limite de profundidade geracional da linhagem; ao criar essa geração, a população deixa de reproduzir e as vidas ativas terminam.")
     parser.add_argument(
         "--max-population-steps",
         type=int,
@@ -336,6 +342,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.max_population_steps = 5_000
     if args.penalty_regime is None:
         args.penalty_regime = "legacy"
+    if args.life_max_steps < 1:
+        parser.error("--life-max-steps deve ser positivo.")
+    if args.max_generations is not None and args.max_generations < 1:
+        parser.error("--max-generations deve ser positivo.")
     if args.experiment_id is None:
         args.experiment_id = DEFAULT_ID_BY_ARCHITECTURE[args.memory_architecture]
     experiment_id = args.experiment_id
@@ -397,11 +407,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
     curiosity_archive = CuriosityArchive(args.memory_dir / "curiosity-archive.json")
-    phase = create_single_goal_400_phase()
+    if args.scenario is None:
+        phase = create_single_goal_400_phase()
+    else:
+        phase = next(item for item in create_exp005_scenarios() if item.metadata.get("scenario") == args.scenario)
+    goal_entity = next(entity for entity in phase.entities if entity.entity_type == "goal")
+    goal = goal_entity.transform.position
     config = SimulationConfig(
         seed=args.seed,
         fixed_delta_seconds=1.0 / 60.0,
-        max_steps_per_episode=400,
+        max_steps_per_episode=args.life_max_steps,
     )
 
     active: list[EpisodeRunner] = []
@@ -426,6 +441,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             enriched_chat_decision=args.enriched_chat_decision,
             contextual_planning=args.contextual_planning,
             experience_deposit=experience_deposit,
+            life_max_steps=args.life_max_steps,
         ))
         next_serial += 1
 
@@ -453,6 +469,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     curiosity_novel_states: dict[str, int] = {}
     curiosity_novel_transitions: dict[str, int] = {}
     stop_reason = "victory"
+    generation_limit_reached = False
+    maximum_generation_created = 0
     print(
         f"EXPERIMENTO A-B | {args.population_size} INDIVÍDUOS ATIVOS | "
         f"{args.max_population_steps} RODADAS GLOBAIS | MEMÓRIA {args.memory_architecture}"
@@ -489,7 +507,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     round_scope = None
     try:
-        while winner is None:
+        while winner is None and any(item.status == "running" for item in active):
             if (
                 args.max_population_steps is not None
                 and population_steps >= args.max_population_steps
@@ -562,7 +580,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if episode.status != "running":
                     lives_ended_count += 1
                     final_position = episode.agent.transform.position
-                    remaining = hypot(GOAL.x - final_position.x, GOAL.y - final_position.y)
+                    remaining = hypot(goal.x - final_position.x, goal.y - final_position.y)
                     completed_lives.append({
                         "individual_id": episode.agent_id,
                         "episode_id": episode.episode_id,
@@ -591,6 +609,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         }, ensure_ascii=False) + "\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
+                    if generation_limit_reached:
+                        continue
                     if (
                         isinstance(episode.agent.brain, NeuralNetwork)
                         and (
@@ -692,7 +712,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                         contextual_planning=args.contextual_planning,
                         experience_deposit=experience_deposit,
                         lineage_sender_ids=_lineage_sender_ids(parent_id, lineage_parent_by_id),
+                        life_max_steps=args.life_max_steps,
                     )
+                    maximum_generation_created = max(maximum_generation_created, child_generation)
+                    if args.max_generations is not None and child_generation >= args.max_generations:
+                        generation_limit_reached = True
+                        stop_reason = "generation_limit_reached_no_more_births"
                     lineage_parent_by_id[replacement.agent_id] = parent_id
                     lineage_records[replacement.agent_id] = {
                         "generation": child_generation,
@@ -836,7 +861,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if winner is not None:
         final_position = winner.agent.transform.position
-        remaining = hypot(GOAL.x - final_position.x, GOAL.y - final_position.y)
+        remaining = hypot(goal.x - final_position.x, goal.y - final_position.y)
         winning_result = {
             "individual_id": winner.agent_id,
             "episode_id": winner.episode_id,
@@ -862,9 +887,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "seed": args.seed,
         "population_size": args.population_size,
         "max_population_steps": args.max_population_steps,
-        "life_max_steps": 400,
+        "life_max_steps": args.life_max_steps,
         "minimum_score": -30,
-        "world": {"width": 400, "height": 400, "start": [0, 200], "goal": [300, 200]},
+        "max_generations": args.max_generations,
+        "maximum_generation_created": maximum_generation_created,
+        "generation_limit_reached": generation_limit_reached,
+        "scenario": args.scenario or "legacy_reference_map",
+        "world": {"width": phase.world_width, "height": phase.world_height,
+                  "start": [next(e for e in phase.entities if e.entity_type == "start").transform.position.x,
+                            next(e for e in phase.entities if e.entity_type == "start").transform.position.y],
+                  "goal": [goal.x, goal.y]}, 
         "population_steps": population_steps,
         "lives_created": next_serial,
         "lives_ended_before_victory": lives_ended_count,
