@@ -14,7 +14,7 @@ def test_declared_exploration_of_unknown_cell_is_purposeful_during_active_missio
 
     # A intenção é declarada antes da ação, como a saída plan_mode do cérebro faz.
     episode._declare_plan("explore", (1.0, 0.0))
-    assert episode.objectives.phase_state == "active"
+    assert episode.objectives.phase_state == "running"
 
     assert episode.step((1.0, 0.0)) is True
 
