@@ -22,7 +22,7 @@
 | `docs/ROADMAP.md` | CP-060 a CP-078 continham frases “não executado/sem build” que eram verdadeiras na data da auditoria, mas ficaram desatualizadas após CI posteriores; alguns estados antigos ainda descreviam a regra revogada de adiar testes | Adicionado snapshot de evidência atual que prevalece sobre notas históricas; histórico não foi apagado |
 | Auditorias CP-060–071, CP-075 e CP-076 | Declaravam que testes/build não haviam sido executados, sem registrar os CI posteriores | Adendos datados distinguem o estado original da validação posterior |
 | `CHANGELOG.md` | Entradas históricas descreviam corretamente o estado na data, mas faltava o resultado posterior de correção Android e regressão multi-geração | Adicionada entrada Unreleased de validação e documentação |
-| `docs/ANDROID.md` | Alguns trechos diziam que o código não havia sido compilado, embora CI #267–#270 compilassem o APK debug | Adicionado esclarecimento de que CI compilou debug, sem validar aparelho/JUnit/release |
+| `docs/ANDROID.md` | Estado dizia que Gradle não havia compilado e mantinha números antigos; fluxo SAF e release não distinguiam build debug de validação | Atualizado para CI #271 e separados build debug, teste físico, SAF e SBOM |
 
 ## 3. Estado confirmado após sincronização
 
@@ -32,7 +32,7 @@
 - CI #268 executou a primeira regressão multi-geração.
 - CI #269 fortaleceu a regressão para exigir ação neural e deslocamento nos descendentes da geração 1.
 - CI #270 ampliou a execução à geração 2, exigindo ação e deslocamento e produzindo a geração 3.
-- O último resultado confirmado é o #270. Nenhum teste foi executado apenas por atualizar documentos.
+- O último resultado confirmado é o #271. Nenhum teste foi executado apenas por atualizar documentos; #271 foi acionado pelo ajuste de comentário em `android/gradle.properties`.
 
 ### Limites de evidência
 
