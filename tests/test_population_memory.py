@@ -4,12 +4,41 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from neural_link_game.memory import population_memory
 from neural_link_game.memory.population_memory import PopulationMemoryManager
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
 class PopulationMemoryTests(unittest.TestCase):
+    def test_transaction_closes_connection_when_begin_immediate_fails(self) -> None:
+        class LockedConnection:
+            row_factory = None
+
+            def __init__(self):
+                self.closed = False
+                self.rolled_back = False
+
+            def execute(self, statement):
+                if statement == "BEGIN IMMEDIATE":
+                    raise sqlite3.OperationalError("database is locked")
+
+            def rollback(self):
+                self.rolled_back = True
+
+            def close(self):
+                self.closed = True
+
+        connection = LockedConnection()
+        with patch.object(population_memory.sqlite3, "connect", return_value=connection):
+            with self.assertRaisesRegex(sqlite3.OperationalError, "database is locked"):
+                with population_memory._transaction(Path("unused.sqlite3")):
+                    self.fail("O corpo da transação não deveria ser executado.")
+
+        self.assertTrue(connection.rolled_back)
+        self.assertTrue(connection.closed)
+
     def test_dynamic_two_plus_x_and_slot_reuse_after_consolidation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             manager = PopulationMemoryManager(temporary)
@@ -101,10 +130,12 @@ class PopulationMemoryTests(unittest.TestCase):
             manager.acquire("agent-a")
             manager.acquire("agent-b")
 
+            world_database_path = Path(temporary) / "world-knowledge.sqlite3"
             chat = WorldKnowledgeMemory(
-                manager.heritage_path,
+                world_database_path,
                 chat_database_path=manager.chat_path,
             )
+            self.assertNotEqual(chat.database_path, manager.heritage_path)
             map_id = "test-map"
             chat.publish_message(
                 map_id=map_id,
