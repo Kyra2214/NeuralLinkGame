@@ -228,3 +228,31 @@ def test_newborn_snapshot_exposes_known_locations_as_optional_neural_offers(tmp_
     assert len(offers) == 1
     assert episode._offer_cell(offers[0]) == (3, 4)
     assert episode._spatial_chat_decision_features()[0] == 1.0
+
+
+def test_world_fact_is_interpreted_as_semantic_evidence(tmp_path):
+    from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
+
+    memory = SemanticKnowledgeMemory(tmp_path / "individual.sqlite3")
+    interpreted = memory.interpret({
+        "message_id": -7,
+        "sender_id": "ancestor",
+        "generation": 2,
+        "episode_id": "ancestor-life",
+        "tick": 45,
+        "message_type": "world-fact",
+        "payload": {
+            "fact_key": "mission:3:4",
+            "category": "mission",
+            "status": "confirmed",
+            "payload": {"area": {"x": 3, "y": 4}, "required_for_goal": True},
+        },
+    })
+
+    assert interpreted["relation"] == "has_fact"
+    assert interpreted["subject"] == "mission"
+    evidence = memory.query_relation(
+        subject="mission", relation="has_fact", object="mission:3:4"
+    )
+    assert evidence["evidence_count"] == 1
+    assert evidence["evidence"][0]["context"]["fact_payload"]["area"] == {"x": 3, "y": 4}
