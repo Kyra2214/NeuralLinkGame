@@ -106,9 +106,13 @@ def run_learning_benchmark(
             if not analyzed["ok"]:
                 raise RuntimeError(f"Falha na análise do seed {seed}: {analyzed['error']}")
             learning = analyzed["result"]
+            history = service.handle("experiments.history", {"experiment_id": experiment_id})
+            if not history["ok"]:
+                raise RuntimeError(f"Falha ao ler histórico do seed {seed}: {history['error']}")
             seed_reports.append({
                 "seed": seed,
                 "evolution": learning,
+                "evolution_history": history["result"],
                 "random_baseline": _random_baseline(seed, population_size, max_steps),
             })
             service.handle("experiments.finish", {"experiment_id": experiment_id})
@@ -119,6 +123,11 @@ def run_learning_benchmark(
         for row in report["evolution"].get("generations", [])
     ]
     baseline_rows = [report["random_baseline"] for report in seed_reports]
+    diversity_rows = [
+        value
+        for report in seed_reports
+        for value in report["evolution_history"].get("diversity", [])
+    ]
     first_generation = [
         rows[0] for rows in (
             report["evolution"].get("generations", []) for report in seed_reports
@@ -140,6 +149,7 @@ def run_learning_benchmark(
         "aggregate": {
             "seed_count": len(seed_reports),
             "generation_observations": len(generation_rows),
+            "mean_genetic_diversity": _mean(diversity_rows),
             "mean_random_success_rate": _mean(row["success_rate"] for row in baseline_rows),
             "mean_random_progress": _mean(row["mean_progress"] for row in baseline_rows),
             "mean_initial_neural_success_rate": _mean(
