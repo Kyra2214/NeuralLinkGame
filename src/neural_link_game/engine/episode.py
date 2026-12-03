@@ -1335,6 +1335,8 @@ class EpisodeRunner:
             raise ValueError("max_location_offers deve ser inteiro não negativo.")
         self.collective_world_knowledge = tuple(dict(fact) for fact in facts)
         self._pending_collective_map_messages.clear()
+        if max_location_offers == 0:
+            return
         offers = 0
         for fact in self.collective_world_knowledge:
             payload = fact.get("payload", {})
