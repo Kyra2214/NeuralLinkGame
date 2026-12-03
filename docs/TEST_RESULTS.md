@@ -282,3 +282,20 @@ Novos testes:
 - `tests/test_curiosity_archive.py`: novidade inicial, redução por revisita, persistência e limite de assinaturas.
 
 **Interpretação:** os contratos automatizados passaram. Isso não demonstra aprendizagem consistente, utilidade da curiosidade, transferência de conhecimento ou estabilidade em aparelho físico.
+
+
+## 2026-12-03 — CI #299: capacidades sempre ativas
+
+**Execução:** [47019726389](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019726389), commit `f5bb7818cbee905f95f46c588c01cddcbb0c4667`.
+
+| Indicador | Resultado |
+|---|---:|
+| Testes Python | 510 aprovados |
+| Subtests | 9 aprovados |
+| Falhas | 0 |
+| APK debug | compilado e publicado |
+| APKs antigos | 1 removido; artefato atual preservado |
+
+A execução valida a remoção do interruptor temporário de curiosidade e a correção da expectativa de metadados. A suíte não reportou warnings de pytest. Permanecem avisos de depreciação de ferramentas/actions no workflow. O build é debug e não substitui validação Kotlin/JUnit, instrumentação ou aparelho físico.
+
+**Decisão de projeto:** todas as capacidades cognitivas permanecem ativas. Não criar comparações A/B desligando curiosidade ou qualquer outra capacidade. Avaliar por cenários, objetivos, seeds e métricas com o cérebro completo.
