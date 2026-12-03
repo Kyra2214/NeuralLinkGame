@@ -27,11 +27,11 @@ Ver Fase 24 em `docs/ROADMAP.md`.
 
 O projeto permanece em `filesDir/nlg-project`, no armazenamento privado do aplicativo. A aba **Dados** usa `OpenDocument` e `CreateDocument` (Storage Access Framework), sem permissão ampla de armazenamento. Na importação, a ponte copia a URI selecionada para `inbox/`, chama `bundles.verify` e somente então `bundles.import`; o arquivo temporário é removido mesmo em caso de erro. Na exportação, chama `bundles.export` em `exports/`, confere o caminho canônico dentro da raiz privada e copia o arquivo para a URI de destino. O núcleo continua responsável por validar o bundle, caminhos, integridade e colisões; importações não sobrescrevem dados.
 
-**Validação:** integração escrita em CP-074; não compilada nem testada em dispositivo.
+**Validação:** código incluído nos APKs debug compilados nos CI #267–#271; o fluxo SAF de importação/exportação ainda não foi testado em dispositivo.
 
 ## Release, assinatura e SBOM por ABI (CP-078)
 
-A configuração Gradle seleciona as ABIs empacotadas via `ndk.abiFilters` a partir de `android/gradle.properties` (não gera APKs separados por ABI na configuração atual) e permite assinatura de release por variáveis de ambiente `NLG_RELEASE_STORE_FILE`, `NLG_RELEASE_STORE_PASSWORD`, `NLG_RELEASE_KEY_ALIAS` e `NLG_RELEASE_KEY_PASSWORD`. Nenhum segredo é versionado; o procedimento está em `docs/ANDROID_RELEASE.md`. O SBOM aceita `scripts/create_sbom.py --android-gradle` para inventariar plugins/bibliotecas diretos do version catalog e Gradle Wrapper. Versões Compose geridas pelo BOM e dependências transitivas permanecem não resolvidas até build. O inventário de bibliotecas carregadas precisa ser executado por ABI e anexado ao SBOM. **Status:** configuração escrita, sem build, assinatura ou SBOM de release executados.
+A configuração Gradle seleciona as ABIs empacotadas via `ndk.abiFilters` a partir de `android/gradle.properties` (não gera APKs separados por ABI na configuração atual) e permite assinatura de release por variáveis de ambiente `NLG_RELEASE_STORE_FILE`, `NLG_RELEASE_STORE_PASSWORD`, `NLG_RELEASE_KEY_ALIAS` e `NLG_RELEASE_KEY_PASSWORD`. Nenhum segredo é versionado; o procedimento está em `docs/ANDROID_RELEASE.md`. O SBOM aceita `scripts/create_sbom.py --android-gradle` para inventariar plugins/bibliotecas diretos do version catalog e Gradle Wrapper. O build debug já resolveu as dependências Gradle; porém, o gerador SBOM atual ainda não exporta o grafo transitivo nem as versões BOM-managed resolvidas. O inventário de bibliotecas carregadas precisa ser executado por ABI e anexado ao SBOM. **Status:** configuração escrita, sem build, assinatura ou SBOM de release executados.
 
 ## Benchmark em aparelhos reais (CP-077)
 
