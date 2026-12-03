@@ -11,6 +11,7 @@ from neural_link_game.domain.sensors import (
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import _make_life
+from neural_link_game.evolution.brain_upgrade import expand_brain
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
@@ -366,3 +367,26 @@ def test_real_episode_step_records_semantic_and_action_memory(tmp_path):
     assert learning.records[0]["individual_id"] == runner.agent_id
     assert "reward" in semantic.records[0]
     assert "reward" in learning.records[0]
+
+
+
+def test_legacy_brain_expands_into_always_active_a_to_b_dimensions():
+    legacy = NeuralNetwork(
+        NeuralNetworkConfig(input_size=5, hidden_layers=(4,), output_size=2),
+        seed=303,
+    )
+    observation = (0.1, -0.2, 0.3, -0.4, 0.5)
+    legacy_action = legacy.forward(observation)
+
+    expanded = expand_brain(
+        legacy,
+        target_input_size=33,
+        target_output_size=4,
+        seed=404,
+    )
+
+    assert expanded.config.input_size == 33
+    assert expanded.config.output_size == 4
+    expanded_action = expanded.forward((*observation, *(0.0 for _ in range(28))))
+    assert expanded_action[:2] == legacy_action
+    assert len(expanded_action) == 4
