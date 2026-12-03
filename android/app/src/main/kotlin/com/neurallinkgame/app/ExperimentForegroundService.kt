@@ -87,6 +87,7 @@ class ExperimentForegroundService : Service() {
     }
 
     private suspend fun runExperiment(experimentId: String, startId: Int) {
+        var failureMessage: String? = null
         try {
             val params = JSONObject().put("experiment_id", experimentId)
             var current = checkedCall("experiments.status", params)
@@ -139,14 +140,17 @@ class ExperimentForegroundService : Service() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            updateNotification("Falha no experimento: " + (error.message ?: "erro desconhecido"))
+            failureMessage = "Execução pausada: " + (error.message ?: "erro desconhecido")
+            updateNotification(failureMessage, ongoing = false)
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().remove(KEY_EXPERIMENT_ID).remove(KEY_PROCESS_ID).putBoolean(KEY_STOP_REQUESTED, false).commit()
-            broadcastRunState(experimentId, false)
+            broadcastRunState(experimentId, false, failureMessage)
             activeExperimentId = null
             releaseCpuWakeLock()
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopForeground(
+                if (failureMessage != null) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE,
+            )
             stopSelf(startId)
         }
     }
@@ -195,32 +199,36 @@ class ExperimentForegroundService : Service() {
         }
     }
 
-    private fun buildNotification(message: String): Notification {
-        val stopIntent = Intent(this, ExperimentForegroundService::class.java).apply { action = ACTION_STOP }
-        val stopPendingIntent = PendingIntent.getService(
-            this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun buildNotification(message: String, ongoing: Boolean = true): Notification {
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("NeuralLinkGame")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setOngoing(true)
+            .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
-            .addAction(android.R.drawable.ic_media_pause, "Parar após geração", stopPendingIntent)
-            .build()
+        if (ongoing) {
+            val stopIntent = Intent(this, ExperimentForegroundService::class.java).apply { action = ACTION_STOP }
+            val stopPendingIntent = PendingIntent.getService(
+                this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(android.R.drawable.ic_media_pause, "Parar após geração", stopPendingIntent)
+        }
+        return builder.build()
     }
 
-    private fun broadcastRunState(experimentId: String, running: Boolean) {
+    private fun broadcastRunState(experimentId: String, running: Boolean, error: String? = null) {
         sendBroadcast(
             Intent(ACTION_STATE_CHANGED).setPackage(packageName)
                 .putExtra(EXTRA_EXPERIMENT_ID, experimentId)
-                .putExtra(EXTRA_RUNNING, running),
+                .putExtra(EXTRA_RUNNING, running)
+                .putExtra(EXTRA_ERROR, error),
         )
     }
 
-    private fun updateNotification(message: String) {
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
+    private fun updateNotification(message: String, ongoing: Boolean = true) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(message, ongoing))
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -237,6 +245,7 @@ class ExperimentForegroundService : Service() {
         const val ACTION_STATE_CHANGED = "com.neurallinkgame.app.action.BACKGROUND_STATE_CHANGED"
         const val EXTRA_EXPERIMENT_ID = "experiment_id"
         const val EXTRA_RUNNING = "running"
+        const val EXTRA_ERROR = "error"
         private const val CHANNEL_ID = "nlg_experiments"
         private const val NOTIFICATION_ID = 7401
         private const val MAX_LIVE_STEPS = 500
