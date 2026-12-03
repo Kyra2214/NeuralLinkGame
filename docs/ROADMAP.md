@@ -11,7 +11,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 Este bloco é a referência mais recente e prevalece sobre notas históricas abaixo quando estas ainda dizem que testes/build não foram executados. Os registros de cada checkpoint preservam o que era conhecido na data original.
 
-- **CI #271 aprovado:** 491 testes Python passaram, 2 foram ignorados, 1 aviso e 9 subtests passaram; APK debug compilado e artefato publicado. [Execução #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355). O commit executado apenas esclareceu o comentário de `nlgAbis` em `android/gradle.properties`; a regressão comportamental multi-geração foi aprovada no CI #270.
+- **CI #273 aprovado:** 493 testes Python passaram, 2 foram ignorados, 1 aviso e 9 subtests passaram; APK debug compilado e artefato publicado. [Execução #273](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47008699729). O novo harness multi-seed e seus testes de integração foram incluídos.
 - A regressão `tests/test_multi_generation_progression.py` executa gerações 0, 1 e 2, verifica descendentes das gerações 1 e 2 com saída neural e deslocamento físico não nulos, e produz gerações 2 e 3. Isso prova execução/movimento na amostra determinística, **não aprendizagem do objetivo**.
 - CI #267–#271 também compilaram o APK debug. Isso não equivale a JUnit, teste instrumentado ou validação em aparelho.
 - A regra antiga de adiar todos os testes até o fim do roadmap está revogada. Testes podem e devem ser executados durante o desenvolvimento.
@@ -806,3 +806,5 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 11. Curriculum, generalização e desafios avançados.
 12. Laboratório, robustez, novos corpos e distribuição.
 13. Android: núcleo Python, interface Kotlin, medições em aparelho e portabilidade de hotspots.
+
+- Benchmark multi-seed: harness e teste smoke aprovados no CI #273; workflow manual `.github/workflows/learning-benchmark.yml` disponível para produzir relatório JSON. O experimento de referência completo ainda não foi executado; aprendizagem continua não comprovada. Guia: [LEARNING_BENCHMARK.md](LEARNING_BENCHMARK.md).
