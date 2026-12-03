@@ -5,6 +5,7 @@ from neural_link_game.examples.exp005_maps import create_exp005_scenarios
 from neural_link_game.examples.exp005_runner import (
     DEFAULT_LIFE_MAX_STEPS,
     DEFAULT_MAX_GENERATIONS,
+    DEFAULT_MAX_POPULATION_STEPS,
     DEFAULT_PENALTY_REGIME,
     DEFAULT_POPULATION_SIZE,
     build_scenario_arguments,
@@ -20,6 +21,7 @@ def test_exp005_default_limits_and_cognitive_configuration():
     assert DEFAULT_POPULATION_SIZE == 10
     assert DEFAULT_MAX_GENERATIONS == 30
     assert DEFAULT_LIFE_MAX_STEPS == 10_000
+    assert DEFAULT_MAX_POPULATION_STEPS == 10_000
     assert DEFAULT_PENALTY_REGIME == "contextual"
 
 
