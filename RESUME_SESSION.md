@@ -217,3 +217,6 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Novo teste em `tests/test_memory_sensor_integration.py`, commit `7e9eb7b812f730d3f80069dadb8eeeef2822c82f`: geração 0 aprende via `SemanticMemory` e `LearningMemoryRepository`, consolida com `PopulationMemoryManager`; geração 1 herda, recupera no mesmo contexto e recebe os sinais na observação usada pela rede.
 - CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) foi disparado e estava enfileirado na última consulta. Não declarar aprovado até verificar o resultado.
 - Mesmo com esse teste aprovado, ainda não estará provado que o conhecimento herdado melhora o comportamento em ambiente real ou aumenta a taxa de sucesso. O próximo passo, depois do CI, é medir influência comportamental sem impor ações/rotas e sem desligar capacidades.
+
+- CI #302 falhou em uma expectativa de escala do teste (o sensor retorna média normalizada 0,4, não recompensa bruta 4,0) e no cleanup da memória ativa do filho. Corrigido no commit `c32efbb`: expectativa ajustada e filho consolidado/liberado ao final. Nenhum código de produção mudou.
+- CI #303 ([47021441765](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765)) foi enfileirado para validar a correção. Aguardar resultado antes de afirmar transferência entre gerações comprovada.
