@@ -2,6 +2,17 @@
 
 ## 1. Objetivo
 
+> **Regra central do projeto:** o usuário fornece o objetivo; o agente deve descobrir por conta própria como alcançá-lo. O ambiente pode expor regras, observações e consequências, mas não deve entregar ao cérebro uma sequência de movimentos, uma rota pronta ou uma estratégia específica para fazê-lo passar.
+
+## Direção atual — motor agnóstico de jogos
+
+O NeuralLinkGame está sendo construído como o cérebro e o motor de execução de agentes para jogos, não como um bot específico de um único título. A arquitetura deve separar a inteligência da interface e do jogo hospedeiro, permitindo que o agente perceba o estado, escolha ações, receba feedback, aprenda e persista conhecimento.
+
+O ambiente simples de grade e objetivo A→B é um laboratório de desenvolvimento e observabilidade. Ele não define os limites da inteligência nem a interface final do produto. O primeiro jogo externo considerado para um benchmark futuro é Pokémon FireRed; isso é uma meta de validação futura, não uma capacidade atualmente concluída.
+
+A prioridade de implementação é o motor, os contratos de percepção/ação e o comportamento emergente. Editor, animações e aparência são ferramentas auxiliares para construir e observar experiências, não substitutos da validação do cérebro.
+
+
 Construir um laboratório de agentes artificiais que aprendem a resolver jogos e desafios por experiência, evolução e compartilhamento de descobertas.
 
 O projeto não começa com uma IA generativa nem com um modelo pré-treinado. O foco inicial é compreender e implementar mecanismos fundamentais de redes neurais, aprendizado e evolução.
