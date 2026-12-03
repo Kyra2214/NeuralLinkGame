@@ -318,6 +318,25 @@ def _make_life(
         episode.collective_world_knowledge = world_knowledge.read_world_facts(
             map_id=birth_map_id
         )
+        # Materializa o snapshot como evidência semântica local do recém-nascido.
+        # IDs negativos distinguem fatos do catálogo dos IDs do chat.
+        for fact in episode.collective_world_knowledge:
+            semantic_knowledge.interpret({
+                "message_id": -int(fact["fact_id"]),
+                "sender_id": fact["individual_id"],
+                "generation": int(fact["generation"]),
+                "episode_id": fact["episode_id"],
+                "tick": int(fact["tick"]),
+                "message_type": "world-fact",
+                "payload": {
+                    "fact_id": fact["fact_id"],
+                    "fact_key": fact["fact_key"],
+                    "category": fact["category"],
+                    "payload": fact["payload"],
+                    "status": fact["status"],
+                    "confidence": fact["confidence"],
+                },
+            })
         episode.recorder.set_metadata(
             "collective_world_knowledge_count", len(episode.collective_world_knowledge)
         )
