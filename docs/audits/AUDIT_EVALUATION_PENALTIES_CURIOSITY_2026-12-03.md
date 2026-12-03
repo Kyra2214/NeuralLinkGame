@@ -142,6 +142,23 @@ Não basta testar isoladamente que o D8/D9 reconhece exploração intencional. A
 | contextual | desligado | ausência das penalidades legacy, sem proteção D8/D9 ativa |
 | contextual | ligado | exploração contextual e repetição improdutiva comprovada |
 
-Também é necessário um teste de metadados que garanta que os valores efetivos usados em cada execução permaneçam registrados. Nenhuma configuração deve ser presumida a partir do nome do experimento.
+A matriz e a persistência dos parâmetros efetivos foram implementadas e aprovadas nos CIs [47018454242](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018454242) e [47018466991](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991). O executor A→B grava `penalty_regime` e `contextual_planning_enabled` nos metadados do episódio e nos registros individuais de vida encerrada (`completed_lives` e `life_ended`). A segunda execução também validou diretamente o contrato desses metadados.
 
-**Nenhuma alteração de código de produção foi feita nesta etapa.**
+A matriz automatizada passou nas quatro combinações. Resultado: 509 testes + 9 subtests no primeiro CI; 510 testes + 9 subtests no segundo. Ambos compilaram o APK debug e removeram um APK antigo.
+
+**Limite:** a matriz valida a aplicação das regras em episódios controlados. Ela não demonstra que toda investigação intencional será sempre produtiva nem que o agente aprendeu a investigar. Nenhuma alteração foi feita no fitness ou nas regras de penalidade.
+
+
+## 9. Fechamento da matriz e rastreabilidade por vida
+
+- `tests/test_contextual_planning_configuration.py` cobre as quatro combinações entre regime de penalidade e planejamento contextual.
+- `test_contextual_planning_episode.py` já verifica um caso de exploração declarada de célula desconhecida sem penalidade contextual.
+- O executor registra `penalty_regime` e `contextual_planning_enabled` no episódio e em cada vida encerrada, incluindo o histórico JSON `life_ended`.
+- CI [47018454242](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018454242): 509 testes + 9 subtests aprovados.
+- CI [47018466991](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991): 510 testes + 9 subtests aprovados.
+
+### Estado desta frente
+
+**Concluído:** independência dos controles, matriz de configuração, registro por vida e exploração declarada básica.
+
+**Não ampliar em dezenas de testes unitários:** a próxima etapa será um experimento comportamental integrado e pequeno, comparando investigação declarada, repetição sem informação e obstáculo. O objetivo é observar o comportamento completo e recolher evidências, não multiplicar testes artificiais.
