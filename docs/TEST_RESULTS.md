@@ -1,6 +1,6 @@
 # Resultados de testes
 
- > **Estado atual em 2026-12-03:** o resultado de código mais recente confirmado é o CI #271. Consulte [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) para entender a cobertura e os limites do workflow.
+> **Estado atual em 2026-12-03:** o resultado de código mais recente confirmado é o CI #271. Consulte [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) para entender a cobertura e os limites do workflow.
 
 ## 2026-12-03 — CI #271: confirmação após sincronização Android
 
