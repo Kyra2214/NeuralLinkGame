@@ -86,6 +86,49 @@ def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     }
 
 
+def _score_audit_report(episode: EpisodeRunner) -> dict[str, Any]:
+    """Expõe a trilha completa e reconciliável de cada alteração de pontuação."""
+    events: list[dict[str, Any]] = []
+    by_kind: dict[str, dict[str, int]] = {}
+    running_total = 0
+    positive_total = 0
+    negative_total = 0
+    for event in episode.score_tracker.events:
+        running_total += event.delta
+        if event.delta > 0:
+            positive_total += event.delta
+        elif event.delta < 0:
+            negative_total += event.delta
+        aggregate = by_kind.setdefault(
+            event.kind, {"count": 0, "total": 0, "positive": 0, "negative": 0}
+        )
+        aggregate["count"] += 1
+        aggregate["total"] += event.delta
+        if event.delta > 0:
+            aggregate["positive"] += event.delta
+        elif event.delta < 0:
+            aggregate["negative"] += event.delta
+        events.append({
+            "tick": event.tick,
+            "kind": event.kind,
+            "delta": event.delta,
+            "score_after_event": running_total,
+            "details": dict(event.details),
+        })
+    final_score = episode.score_tracker.score
+    return {
+        "individual_id": episode.agent_id,
+        "event_count": len(events),
+        "positive_points": positive_total,
+        "negative_points": negative_total,
+        "score_reconstructed_from_events": running_total,
+        "final_score": final_score,
+        "unattributed_delta": final_score - running_total,
+        "by_kind": by_kind,
+        "events": events,
+    }
+
+
 def _make_life(
     *,
     phase,
@@ -593,6 +636,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "episode_id": episode.episode_id,
                         "life_steps": episode.world.tick,
                         "score": episode.score_tracker.score,
+                        "score_audit": _score_audit_report(episode),
                         "status": episode.status,
                         "reason": episode.reason,
                         "distance_remaining": remaining,
@@ -607,6 +651,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                             "individual_id": episode.agent_id,
                             "life_steps": episode.world.tick,
                             "score": episode.score_tracker.score,
+                            "score_audit": _score_audit_report(episode),
                             "status": episode.status,
                             "reason": episode.reason,
                             "lineage_parent_id": lineage_parent_by_id.get(episode.agent_id),
@@ -881,6 +926,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "episode_id": winner.episode_id,
             "life_steps": winner.world.tick,
             "score": winner.score_tracker.score,
+            "score_audit": _score_audit_report(winner),
             "position": {"x": final_position.x, "y": final_position.y},
             "distance_remaining": remaining,
         }
@@ -915,6 +961,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "lives_created": next_serial,
         "lives_ended_before_victory": lives_ended_count,
         "recent_lives": completed_lives,
+        "active_score_audits": {
+            item.agent_id: _score_audit_report(item)
+            for item in active if item.status == "running"
+        },
         "winner": winning_result,
         "stop_reason": stop_reason,
         "logs": str(log_path),
