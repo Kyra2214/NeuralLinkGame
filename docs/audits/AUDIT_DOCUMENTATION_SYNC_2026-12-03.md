@@ -64,6 +64,8 @@ O workflow atual não executa JUnit, testes instrumentados, testes físicos, ben
 - `docs/TEST_RESULTS.md`
 - `docs/ROADMAP.md`
 - `docs/ANDROID.md`
+- `docs/ANDROID_RELEASE.md` and `android/gradle.properties` (ABI packaging wording/comment corrected)
+- `docs/audits/AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md` (adendo correcting removal of ABI splits)
 - `docs/ARCHITECTURE.md`
 - `docs/PROJECT_VISION.md`
 - `docs/audits/AUDIT_CP060_CP071_2026-12-02.md` (adendo)
@@ -74,6 +76,8 @@ O workflow atual não executa JUnit, testes instrumentados, testes físicos, ben
 - `README.md`
 - `CHANGELOG.md`
 - `RESUME_SESSION.md`
+
+Também foi corrigida uma divergência de empacotamento Android: a documentação ainda afirmava que havia APK split por ABI, mas o bloco `splits.abi` foi removido para resolver o conflito com Chaquopy. A configuração atual seleciona ABIs por `ndk.abiFilters` e não produz APKs separados por ABI.
 
 A visão e a arquitetura também foram atualizadas para retirar afirmações de fundação que já não descreviam o código atual e alinhar a prioridade ao motor agnóstico de jogos.
 
