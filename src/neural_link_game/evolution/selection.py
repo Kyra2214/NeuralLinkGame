@@ -11,7 +11,9 @@ from neural_link_game.evolution.population import Population
 class SelectionPolicy:
     survival_ratio: float = 0.5
     minimum_survivors: int = 2
-    elite_count: int = 0
+    # Preserva uma cópia intacta do melhor genoma para evitar que a mutação
+    # destrua todo o comportamento de melhor ranking entre gerações.
+    elite_count: int = 1
 
     def validate(self, population_size: int) -> None:
         if isinstance(self.survival_ratio, bool) or not 0 < self.survival_ratio <= 1:
