@@ -1,0 +1,58 @@
+name: Benchmark de aprendizagem
+
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: "Seeds independentes separadas por vírgula"
+        required: true
+        default: "11,23,37"
+        type: string
+      generations:
+        description: "Gerações por seed (mínimo 3)"
+        required: true
+        default: "6"
+        type: string
+      population_size:
+        description: "Indivíduos por população"
+        required: true
+        default: "8"
+        type: string
+      max_steps:
+        description: "Passos máximos por episódio"
+        required: true
+        default: "160"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Executar benchmark multi-seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Executar benchmark
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m neural_link_game.lab.evolution_benchmark \
+            --seeds "${{ inputs.seeds }}" \
+            --generations "${{ inputs.generations }}" \
+            --population-size "${{ inputs.population_size }}" \
+            --max-steps "${{ inputs.max_steps }}" \
+            --output artifacts/learning-benchmark.json
+      - name: Publicar relatório
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeuralLinkGame-learning-benchmark
+          path: artifacts/learning-benchmark.json
+          if-no-files-found: error
+          retention-days: 30
