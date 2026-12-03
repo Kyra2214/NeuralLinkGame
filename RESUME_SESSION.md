@@ -18,10 +18,12 @@
 
 ### CI e build
 
-- **CI #273 aprovado**, commit `8af8edb80133c0ee74a5a42ea8c8c2f0256f383d`: 493 testes Python aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados; APK debug compilado e publicado. [Execução #273](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47008699729). O novo teste do benchmark multi-seed foi incluído nesta execução.
+- **CI #279 aprovado**, commit `a1794c774acf3fb4f5ecac74b7a77f52aa87b7d2`: **495 testes Python aprovados, zero ignorados, zero warnings de pytest e 9 subtests aprovados**; APK debug compilado e publicado. [Execução #279](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47010056189).
+- O warning ZIP foi capturado e validado explicitamente com `assertWarnsRegex`; os dois testes condicionados a Android foram convertidos em testes multiplataforma com API `resource` simulada. A simulação não substitui validação do kernel em aparelho.
+- CI #278 registrou uma falha transitória no primeiro fixture dos testes de memória; a correção dos valores padrão foi validada pelo CI #279.
 - CI #267 corrigiu a configuração ABI/Chaquopy e também compilou o APK debug. [Execução #267](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47002938176).
 - CI #268 e #269 foram etapas intermediárias da regressão multi-geração. [#268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833) · [#269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583).
-- O workflow executa pytest e compila APK debug. Não executa JUnit/Kotlin, instrumentação Android, instalação em aparelho, benchmark físico ou release.
+- O workflow executa `pytest -q -rs` e compila APK debug. Não executa JUnit/Kotlin, instrumentação Android, instalação em aparelho, benchmark físico ou release.
 - Os commits documentais posteriores ao código testado não acionam CI porque o filtro do workflow não inclui mudanças somente em documentação. Não atribuir a eles uma nova execução.
 
 ### Regressão multi-geração
@@ -39,6 +41,7 @@ Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/audits/AUDIT_M
 ## Documentação de referência
 
 - [Guia de testes automatizados](docs/AUTOMATED_TESTS.md): o que a suíte verifica, o que o CI executa e lacunas.
+- [Auditoria dos skips e warning](docs/audits/AUDIT_TEST_SKIPS_WARNING_2026-12-03.md): causa, correção, evidência e limites.
 - [Resultados de testes](docs/TEST_RESULTS.md): números e histórico de execuções.
 - [Roadmap](docs/ROADMAP.md): planejamento e estado por checkpoint.
 - [Auditoria de sincronização documental](docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md): divergências e correções desta rodada.
@@ -56,7 +59,7 @@ Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/audits/AUDIT_M
 
 ## Estado Android
 
-- CI #267–#270 compilou APK debug com sucesso.
+- CI #267–#279 compilou APK debug com sucesso nas execuções aprovadas; o CI #278 foi uma falha intermediária de teste, corrigida no #279.
 - CP-074/075/076 têm integração implementada, mas o comportamento real de importação/exportação, execução em segundo plano, retomada, orçamento e adaptação térmica ainda precisa de validação física.
 - CP-077 tem protocolo documental; não há medições reais.
 - CP-078 trata de infraestrutura futura de release/SBOM. Não é prioridade e não existe release assinada/publicada.
