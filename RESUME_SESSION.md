@@ -162,3 +162,12 @@ Executar um cenário controlado e pequeno, com registros claros, para observar t
 - CIs [47018984864](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018984864), [47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908) e [47019221556](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556) passaram: 510 testes + 9 subtests cada; APK debug compilado. A tentativa [47019100492](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019100492) falhou por asserção desatualizada após adicionar o campo `curiosity_enabled`; corrigida no commit `f5ab060` e validada em seguida.
 - Documentação sincronizada em `docs/AUTOMATED_TESTS.md`, `docs/TEST_RESULTS.md` e `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`.
 - **A/B ainda não executado.** Próxima ação: executar pares com mesma seed/configuração e diretórios isolados, começando com uma seed como smoke; só depois ampliar para várias seeds. Comparar mudanças na escolha de progenitores, progresso, sucesso, retenção e reutilização. Não iniciar o workflow remoto separado de benchmark sem autorização explícita.
+
+
+## Diretriz permanente: capacidades sempre ativas — 2026-12-03
+
+O usuário definiu que não quer interruptores para ligar/desligar capacidades cognitivas. Curiosidade, memória, exploração e demais capacidades previstas devem permanecer ativas. Não adicionar flags CLI, configurações ou modos que desliguem essas capacidades.
+
+A opção temporária `--curiosity/--no-curiosity` foi removida nos commits `0cfa8d5` e `f5bb781`; o `CuriosityArchive` continua observando todas as transições. O metadado redundante `curiosity_enabled` foi retirado. A documentação foi corrigida para remover o plano de A/B com curiosidade desligada.
+
+Próximo foco: observar o comportamento natural do agente em um experimento integrado, com capacidades ativas, registrando curiosidade, progresso, retenção e reutilização. Comparar cenários e seeds sem desligar subsistemas.
