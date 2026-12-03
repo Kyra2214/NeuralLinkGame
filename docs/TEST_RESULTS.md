@@ -214,3 +214,25 @@ O aviso é o mesmo da validação anterior (entrada ZIP duplicada `knowledge/fac
 - `tests/test_live_run.py::test_one_round_per_call_and_batch_of_rounds` já falhava no zip do CP-039: assumia que nenhum indivíduo termina em 7 rodadas, mas a política de vida do CP-038 encerra vidas pelo piso de pontuação. A asserção foi ajustada, não o código.
 - O piso de pontuação (-30) encerra vidas pelo caminho `live_step` do serviço (`reason='score_floor'`, pontuação -36). Teste: `test_score_floor_ends_a_life_in_the_live_service_path`. Vale para o serviço em Python; não foi medido em aparelho Android.
 - Testes novos: `tests/test_chat_decision_compat.py` (6).
+
+
+## 2026-12-03 — Auditoria de ranking e curiosidade
+
+**Executor:** GitHub Actions, workflow Android APK, push no commit `0b53f541`.  
+**Execução:** [47016910963](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47016910963).  
+**Escopo:** dois novos arquivos de teste para contratos do ranking evolutivo e funcionamento do CuriosityArchive.
+
+| Indicador | Resultado |
+|---|---:|
+| Testes aprovados | 502 |
+| Subtests aprovados | 9 |
+| Falhas | 0 |
+| Duração da suíte Python | 10,92 s |
+| APK debug | compilado e publicado |
+| Limpeza de APKs antigos | 1 APK antigo removido |
+
+Novos testes:
+- `tests/test_evaluation_ranking.py`: score primário; conclusão/sobrevivência como desempate.
+- `tests/test_curiosity_archive.py`: novidade inicial, redução por revisita, persistência e limite de assinaturas.
+
+**Interpretação:** os contratos automatizados passaram. Isso não demonstra aprendizagem consistente, utilidade da curiosidade, transferência de conhecimento ou estabilidade em aparelho físico.
