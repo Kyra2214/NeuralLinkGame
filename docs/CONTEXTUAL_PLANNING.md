@@ -104,3 +104,8 @@ Antes de ativar em um experimento:
 O planejador deve consultar somente `EpisodeRunner.spatial_map_knowledge`. Esse mapa combina o legado espacial dos ancestrais, as células alcançadas pelo próprio indivíduo e as mensagens de descoberta que ele decidiu aceitar. Mensagens `area-discovery` recebidas ficam pendentes até uma decisão explícita por `accept_collective_map_message(message_id)` ou `ignore_collective_map_message(message_id)`.
 
 O mapa global do observatório nunca pode ser usado como entrada do planejador individual. Uma informação recebida e ainda não aceita não pode justificar um destino conhecido nem alterar a avaliação contextual.
+
+
+## Estado no executor A→B (2026-12-03)
+
+Embora `EpisodeRunner` mantenha o recurso experimental desligado por padrão em usos genéricos, o executor de população A→B agora o ativa sempre. Não existe mais argumento CLI para ligar/desligar planejamento contextual no experimento A→B. O modo de penalidade permanece uma configuração separada; a ativação do planejador não altera por si só o regime de penalidades legado.
