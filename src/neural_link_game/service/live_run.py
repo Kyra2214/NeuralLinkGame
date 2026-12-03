@@ -283,6 +283,10 @@ class LiveRun:
                 self._check_execution_budget()
             if not self.population.active_members:
                 self._finish(new_lines)
+        except MemoryError as exc:
+            self.coordinator.fail_generation(self.population, exc)
+            self.abort()
+            raise TimeoutError("Limite rígido de memória atingido durante a geração ao vivo.") from exc
         except Exception as exc:
             self.coordinator.fail_generation(self.population, exc)
             self.abort()
@@ -293,9 +297,10 @@ class LiveRun:
         budget = self.coordinator.execution_budget
         if budget is None:
             return
-        if budget.max_population_steps is not None and self.ticks >= budget.max_population_steps:
+        has_active_members = bool(self.population.active_members)
+        if has_active_members and budget.max_population_steps is not None and self.ticks >= budget.max_population_steps:
             raise TimeoutError("Limite max_population_steps atingido antes do fim da geração.")
-        if budget.max_wall_seconds is not None and monotonic() - self._started >= budget.max_wall_seconds:
+        if has_active_members and budget.max_wall_seconds is not None and monotonic() - self._started >= budget.max_wall_seconds:
             raise TimeoutError("Limite max_wall_seconds atingido antes do fim da geração.")
         if budget.max_memory_bytes is not None:
             memory_bytes = process_resident_memory_bytes()
@@ -311,6 +316,13 @@ class LiveRun:
             self._hard_memory_handle = None
 
     def _finish(self, new_lines: list[dict[str, Any]]) -> None:
+        hard_memory_limit = (
+            {
+                "mechanism": self._hard_memory_handle.mechanism,
+                "limit_bytes": self._hard_memory_handle.limit_bytes,
+            }
+            if self._hard_memory_handle is not None else None
+        )
         self._release_hard_memory_limit()
         summary = self.population.summary()
         summary.update({
@@ -318,13 +330,7 @@ class LiveRun:
             "all_finished": True,
             "elapsed_seconds": monotonic() - self._started,
             "peak_observed_memory_bytes": self._peak_observed_memory_bytes,
-            "hard_memory_limit": (
-                {
-                    "mechanism": self._hard_memory_handle.mechanism,
-                    "limit_bytes": self._hard_memory_handle.limit_bytes,
-                }
-                if self._hard_memory_handle is not None else None
-            ),
+            "hard_memory_limit": hard_memory_limit,
             "budget_exceeded": False,
             "stop_reason": "all_finished",
         })
