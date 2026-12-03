@@ -1,5 +1,7 @@
-"""Testes do limite rígido de memória. Reservados à validação final."""
+"""Testes multiplataforma do limite rígido de memória."""
+
 import sys
+import types
 import unittest
 from unittest.mock import patch
 
@@ -36,11 +38,11 @@ class HardMemoryLimitValidationTests(unittest.TestCase):
                 apply_hard_memory_limit(2**30)
 
     def test_android_platform_uses_rlimit_when_resource_is_available(self):
-        try:
-            import resource  # noqa: F401
-        except ImportError:
-            self.skipTest("módulo resource indisponível")
-        with patch("neural_link_game.core.hard_memory_limit.sys.platform", "android"):
+        fake_resource, _ = _fake_resource()
+        with (
+            patch("neural_link_game.core.hard_memory_limit.sys.platform", "android"),
+            patch.dict(sys.modules, {"resource": fake_resource}),
+        ):
             self.assertEqual(hard_memory_limit_mechanism(), "rlimit_as")
 
     def test_irreversible_handle_is_not_restored(self):
@@ -48,28 +50,47 @@ class HardMemoryLimitValidationTests(unittest.TestCase):
         self.assertFalse(release_hard_memory_limit(handle))
 
 
-@unittest.skipUnless(sys.platform == "android", "RLIMIT_AS é aplicado somente no Android")
 class RlimitTests(unittest.TestCase):
     def test_limit_is_applied_and_restored(self):
-        import resource
-
-        before = resource.getrlimit(resource.RLIMIT_AS)
-        with _generous_limit(before) as handle:
-            self.assertEqual(handle.mechanism, "rlimit_as")
-            self.assertEqual(resource.getrlimit(resource.RLIMIT_AS)[0], handle.limit_bytes)
-        self.assertEqual(resource.getrlimit(resource.RLIMIT_AS), before)
+        fake_resource, limits = _fake_resource(soft=128 * 1024**2, hard=2**40)
+        with (
+            patch("neural_link_game.core.hard_memory_limit.sys.platform", "android"),
+            patch("neural_link_game.core.hard_memory_limit._current_virtual_bytes", return_value=64 * 1024**2),
+            patch.dict(sys.modules, {"resource": fake_resource}),
+        ):
+            before = tuple(limits)
+            with hard_memory_limit(256 * 1024**2) as handle:
+                self.assertEqual(handle.mechanism, "rlimit_as")
+                self.assertEqual(limits[0], handle.limit_bytes)
+                self.assertEqual(limits[1], before[1])
+            self.assertEqual(tuple(limits), before)
 
     def test_limit_below_current_virtual_memory_is_rejected(self):
-        with self.assertRaises(ValueError):
-            apply_hard_memory_limit(1024 * 1024)
+        fake_resource, _ = _fake_resource(soft=128 * 1024**2, hard=2**40)
+        with (
+            patch("neural_link_game.core.hard_memory_limit.sys.platform", "android"),
+            patch("neural_link_game.core.hard_memory_limit._current_virtual_bytes", return_value=64 * 1024**2),
+            patch.dict(sys.modules, {"resource": fake_resource}),
+        ):
+            with self.assertRaisesRegex(ValueError, "memória virtual atual"):
+                apply_hard_memory_limit(32 * 1024**2)
 
 
-def _generous_limit(before):
-    import resource
+def _fake_resource(*, soft, hard):
+    module = types.ModuleType("resource")
+    module.RLIMIT_AS = 9
+    module.RLIM_INFINITY = -1
+    limits = [soft, hard]
 
-    hard = before[1]
-    limit = 2**40 if hard == resource.RLIM_INFINITY else min(hard, 2**40)
-    return hard_memory_limit(limit)
+    def getrlimit(_resource):
+        return tuple(limits)
+
+    def setrlimit(_resource, value):
+        limits[:] = value
+
+    module.getrlimit = getrlimit
+    module.setrlimit = setrlimit
+    return module, limits
 
 
 class RunnerHardLimitTests(unittest.TestCase):
