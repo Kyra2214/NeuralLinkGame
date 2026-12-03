@@ -81,8 +81,8 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Sensores padrão incluem estado próprio, raios, contato, objetivo e proximidade. Com orientação zero, o seno/cosseno do estado próprio inclui cos=1; a observação inicial padrão não é toda zero, embora uma saída nula ainda seja possível conforme os parâmetros da rede.
 - `PhysicsSystem` integra velocidade por `delta_seconds` em subpassos de até 0,2 unidade; colisões corrigem posição e removem a componente de velocidade contra a superfície. `EpisodeRunner.reset()` cria estado físico novo, reconecta o mesmo cérebro e preserva políticas/configurações necessárias. Nenhum defeito estático de reset ou integração foi encontrado.
 - A telemetria existente já expõe norma da observação, saída neural, origem de replay, ação aplicada, magnitude, deslocamento, contador de inatividade, contatos, velocidade e motivo terminal. Nenhuma alteração executável foi necessária nesta etapa.
-- A regressão `test_descendants_receive_neural_actions_and_move_after_generation_zero` foi fortalecida para exigir deslocamento de cada indivíduo nas gerações 1, 2 e 3 (não apenas um membro) e ausência de replay no caminho padrão. Escrita, NÃO executada.
-- **Status:** auditoria estática documental concluída; causa raiz dos descendentes imóveis ainda não confirmada por execução. Sem testes, build, benchmark ou simulação.
+- A regressão atual é `tests/test_multi_generation_progression.py`: executada nos CI #268–#270; verifica ação neural e deslocamento físico de todos os descendentes amostrados nas gerações 1 e 2 e produz a geração 3.
+- **Status atualizado:** ciclo multi-geração e movimento dos descendentes verificados na amostra determinística pelo CI #270. A causa única do sintoma original não está demonstrada, e aprendizagem do objetivo A→B ainda não foi medida.
 
 
 ## CP-070: auditoria de causas de morte e penalidades
@@ -100,7 +100,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - A auditoria estática identificou que a penalidade legada de -50 só é aplicada após 10 passos consecutivos sem deslocamento **e** com ação praticamente nula. Um indivíduo com ação não nula bloqueada por colisão não entra nessa condição.
 - O regime de penalidade da instância `EpisodeRunner` começa como `legacy`. Embora `EvolutionCoordinator` aceite `life_policy=None`, `CoreService` fornece `IndividualLifePolicy()` na criação e retomada do experimento (padrões: 1000 passos e piso -30).
 - Isso é uma pista concreta para separar cérebro que emite ação nula de bloqueio físico; não prova que esse seja o caso observado nas gerações posteriores.
-- **Status:** telemetria implementada; NÃO validada por execução. Nenhuma regra de pontuação, sobrevivência ou movimento foi alterada.
+- **Status:** telemetria implementada. O CI #270 executou a suíte Python e compilou o APK debug; isso não valida a telemetria em aparelho nem confirma empiricamente a hipótese de causa.
 - CP-068 expõe no quadro ao vivo o regime de penalidade, a política de vida efetiva (`max_steps`/`minimum_score`) e o motivo de término do episódio. A auditoria do serviço corrigiu uma interpretação anterior: embora `EvolutionCoordinator` aceite `life_policy=None`, `CoreService` converte política ausente em `IndividualLifePolicy()` (padrões: 1000 passos e piso -30), tanto na criação quanto na retomada. `CoreService` não define nem recebe `penalty_regime`, portanto os episódios permanecem no padrão `legacy`. Assim, no fluxo padrão, a penalidade legacy -50 após dez ticks sem ação/deslocamento pode provocar `score_floor` no mesmo tick. Isso é uma explicação plausível para indivíduos que emitem ação nula, ainda sem confirmação empírica para os descendentes observados.
 
 
@@ -117,14 +117,16 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 ## Visão do produto
 
-O NeuralLinkGame será composto por quatro grandes sistemas integrados (com Android como plataforma-alvo, Fase 24):
+O NeuralLinkGame é um motor agnóstico de jogos com inteligência própria. A prioridade é construir o ciclo perceber → decidir → agir → receber consequências → aprender, com evolução populacional e memória persistente. O usuário fornece o objetivo; o agente descobre o caminho sem receber uma estratégia pronta.
 
-1. **Editor de fases:** ferramenta visual para criar mundos, posicionar e girar elementos, configurar entidades, regras e objetivos.
-2. **Game Engine:** executa o mundo, a física, as colisões, os eventos e as regras da fase.
-3. **Sistema neural e evolutivo:** cada indivíduo possui seu próprio cérebro; indivíduos aprendem, são avaliados e participam de gerações.
-4. **Memória coletiva e laboratório:** descobertas válidas são preservadas independentemente do destino de quem as encontrou; experimentos, populações e resultados podem ser inspecionados.
+Os sistemas integrados são:
 
-O editor é um diferencial central: o usuário deve conseguir criar novos desafios combinando elementos existentes, sem precisar alterar o código do motor ou da rede neural.
+1. **Game Engine e adaptadores:** interpretam o ambiente hospedeiro, executam regras/ações e expõem observações e feedback por contratos estáveis.
+2. **Sistema neural e evolutivo:** cada indivíduo possui seu próprio cérebro; indivíduos aprendem, são avaliados e participam de gerações.
+3. **Memória individual/coletiva e laboratório:** experiências e descobertas são preservadas e analisadas sem confundir herança, aprendizado e conhecimento coletivo.
+4. **Ferramentas de criação e observação:** editor, visualização e interface Android apoiam a configuração e inspeção do laboratório, sem ditar estratégias ao cérebro.
+
+O protótipo 10×10/A→B é um ambiente de ensaio, não o produto final. Pokémon FireRed é o primeiro benchmark externo considerado para uma etapa futura, depois que os contratos do motor e a aprendizagem forem demonstrados em ambientes controlados.
 
 ---
 
