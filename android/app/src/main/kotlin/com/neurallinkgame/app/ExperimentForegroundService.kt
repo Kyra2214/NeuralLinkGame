@@ -116,7 +116,12 @@ class ExperimentForegroundService : Service() {
                     checkedCall("experiments.run_generation", params)
                 }
 
-                generation = result.optInt("generation", generation)
+                val statusGeneration = result.optInt("generation", generation)
+                generation = if (generationFinished) {
+                    result.optJSONObject("last_cycle")?.optInt("generation", statusGeneration) ?: statusGeneration
+                } else {
+                    statusGeneration
+                }
                 updateNotification(
                     if (generationFinished) {
                         "Experimento $experimentId · geração $generation concluída"
