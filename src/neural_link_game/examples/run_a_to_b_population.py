@@ -108,9 +108,9 @@ def _make_life(
     experiment_id: str | None = None,
     penalty_regime: str = "legacy",
     parent_memory_episode_id: str = "live-inheritance-snapshot",
-    individual_map_sensor: bool = False,
-    enriched_chat_decision: bool = False,
-    contextual_planning: bool = False,
+    individual_map_sensor: bool = True,
+    enriched_chat_decision: bool = True,
+    contextual_planning: bool = True,
     experience_deposit: CollectiveExperienceDeposit | None = None,
     lineage_sender_ids: tuple[str, ...] = (),
 ) -> EpisodeRunner:
@@ -140,7 +140,7 @@ def _make_life(
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     episode.spatial_chat_decision_enabled = population_memory is not None
     episode.individual_map_sensor_enabled = individual_map_sensor
-    episode.spatial_chat_enriched_enabled = enriched_chat_decision
+    episode.spatial_chat_enriched_enabled = enriched_chat_decision and population_memory is not None
     episode.contextual_planning_enabled = contextual_planning
     sensor_suite = episode.agent.get_component(SensorSuite)
     # O destino existe para o motor verificar a vitória, mas não entra nas observações.
@@ -223,7 +223,10 @@ def _make_life(
     ])
     episode.recorder.set_metadata("generation", generation)
     episode.recorder.set_metadata("individual_map_sensor", individual_map_sensor)
-    episode.recorder.set_metadata("enriched_chat_decision", enriched_chat_decision)
+    episode.recorder.set_metadata(
+        "enriched_chat_decision",
+        episode.spatial_chat_enriched_enabled,
+    )
     episode.recorder.set_metadata("contextual_planning_enabled", contextual_planning)
     episode.recorder.set_metadata("penalty_regime", penalty_regime)
     episode.semantic_memory = semantic_memory
@@ -295,10 +298,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=None, help="Semente (padrão: 7).")
     parser.add_argument("--population-size", type=int, default=None, help="Indivíduos ativos (padrão: 5).")
     parser.add_argument(
-        "--memory-architecture", choices=("legacy", "2+x"), default=None,
-        help="legacy (padrão) preserva os bancos atuais; 2+x usa dois bancos compartilhados e um por vida ativa.",
-    )
-    parser.add_argument(
         "--max-population-steps",
         type=int,
         default=None,
@@ -307,18 +306,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--penalty-regime", choices=("legacy", "contextual"), default=None,
         help="legacy (padrão) preserva -30 de repetição, -50 de inatividade e pressão de exploração; contextual os desliga.",
-    )
-    parser.add_argument(
-        "--individual-map-sensor", action="store_true", default=False,
-        help="Acrescenta 20 entradas neurais derivadas só do mapa individual (muda o tamanho da rede).",
-    )
-    parser.add_argument(
-        "--enriched-chat-decision", action="store_true", default=False,
-        help="Acrescenta 5 entradas de contexto à decisão sobre ofertas espaciais (exige memória 2+X).",
-    )
-    parser.add_argument(
-        "--contextual-planning", action="store_true", default=False,
-        help="Acrescenta a saída neural plan_mode, plano de 10 passos e penalidade -1 por repetição comprovada (muda o tamanho da rede).",
     )
     parser.add_argument(
         "--experiment-id",
@@ -338,8 +325,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.seed is None:
         args.seed = 7
-    if args.memory_architecture is None:
-        args.memory_architecture = "legacy"
+    # O executor A→B usa sempre a arquitetura completa de memória populacional 2+X.
+    args.memory_architecture = "2+x"
+    args.individual_map_sensor = True
+    args.enriched_chat_decision = True
+    args.contextual_planning = True
     if args.population_size is None:
         args.population_size = 5
     if args.max_population_steps is None:
@@ -353,8 +343,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--population-size deve ser positivo.")
     if args.memory_architecture == "legacy" and args.population_size != 5:
         parser.error("A arquitetura legacy está definida para exatamente cinco indivíduos ativos.")
-    if args.enriched_chat_decision and args.memory_architecture == "legacy":
-        parser.error("--enriched-chat-decision exige a arquitetura de memória 2+X.")
     default_root = f"artifacts/{args.experiment_id.lower()}"
     if args.output is None:
         args.output = Path(default_root) / "result.json"
