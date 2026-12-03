@@ -293,7 +293,7 @@ def _make_life(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Experimento A-B com população evolutiva, vidas de 400 passos e memória configurável."
+        description="Experimento A-B com população evolutiva, vidas de 400 passos e capacidades cognitivas completas sempre ativas."
     )
     parser.add_argument("--seed", type=int, default=None, help="Semente (padrão: 7).")
     parser.add_argument("--population-size", type=int, default=None, help="Indivíduos ativos (padrão: 5).")
