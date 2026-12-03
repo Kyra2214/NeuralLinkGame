@@ -185,3 +185,8 @@ Pontos a verificar:
 ### Cuidados
 
 - Registrar em roadmap, changelog e `RESUME_SESSION.md`.
+
+
+## Adendo de validação — 2026-12-03
+
+As notas que marcavam os testes Python como não executados são históricas. Os testes do repositório foram executados pela suíte completa no CI #270: 491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados ([execução](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)). O CI não mede latência em aparelho nem comprova que decisões por chat melhorem o desempenho dos agentes; essas conclusões exigem experimentos próprios.
