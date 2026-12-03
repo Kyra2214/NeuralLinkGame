@@ -6,6 +6,21 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
+
+## Estado documental vigente — 2026-12-03
+
+Este bloco é a referência mais recente e prevalece sobre notas históricas abaixo quando estas ainda dizem que testes/build não foram executados. Os registros de cada checkpoint preservam o que era conhecido na data original.
+
+- **CI #270 aprovado:** 491 testes Python passaram, 2 foram ignorados, 1 aviso e 9 subtests passaram; APK debug compilado e artefato publicado. [Execução #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940).
+- A regressão `tests/test_multi_generation_progression.py` executa gerações 0, 1 e 2, verifica descendentes das gerações 1 e 2 com saída neural e deslocamento físico não nulos, e produz gerações 2 e 3. Isso prova execução/movimento na amostra determinística, **não aprendizagem do objetivo**.
+- CI #267–#270 também compilaram o APK debug. Isso não equivale a JUnit, teste instrumentado ou validação em aparelho.
+- A regra antiga de adiar todos os testes até o fim do roadmap está revogada. Testes podem e devem ser executados durante o desenvolvimento.
+- CP-074/075/076 estão compiladas no build debug mais recente, mas integração Android e comportamento em aparelho continuam pendentes de validação física. CP-076 continua heurística até benchmark real.
+- CP-077: protocolo de benchmark pronto, sem medições físicas.
+- CP-078: infraestrutura de release/SBOM não significa release autorizada ou publicada. O foco atual permanece no protótipo; nenhuma release deve ser preparada como prioridade.
+- Índice da cobertura e escopo real do workflow: [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md). Histórico de números: [TEST_RESULTS.md](TEST_RESULTS.md).
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -16,7 +31,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - O teto de memória é calculado no aparelho no momento da criação a partir de PSS do processo como linha de base e uma folga relativa à memória disponível, com piso desejado limitado ao teto de 35% da RAM física; não usa `hard_memory_limit_bytes`/RLIMIT_AS.
 - Battery Saver ou temperatura moderada reduzem um nível; temperatura severa força Económico. A UI aplica o teto efetivo também à validação do tamanho da população.
 - Os limites são persistidos no manifesto pelo contrato existente de `ExecutionBudget`; o núcleo aplica os limites por geração em execução rápida e ao vivo e recusa reproduzir uma geração parcial se tempo/passos/memória excederem o orçamento.
-- **Status:** presets Android, adaptação térmica/energia e integração no fluxo de criação escritos; sem build, teste, benchmark ou calibração em aparelho. Valores são heurísticos iniciais e permanecem `[~]`.
+- **Status atualizado (2026-12-03):** o código está incluído nos builds debug aprovados pelos CI #267–#270 e a suíte Python passou no #270. Não há teste JUnit, teste físico ou benchmark em aparelho. Os valores continuam heurísticos e permanecem `[~]` até calibração real.
 
 ## CP-075: execução Android em primeiro plano e retomada por checkpoint
 
@@ -25,7 +40,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - O serviço consulta o estado no núcleo; reativa sessões inativas com `experiments.resume`; avança gerações rápidas com `experiments.run_generation` ou continua uma geração ao vivo por `experiments.live_step` em lotes, sem exigir renderização.
 - O núcleo grava checkpoint de entrada e diário de recuperação antes da geração e persiste a próxima população ao concluir. Se o processo for encerrado durante a geração, a retomada recomeça da última fronteira íntegra; a geração parcial não é declarada concluída.
 - A ação de parar solicita encerramento após a geração em curso; o pedido é persistido para sobreviver a recriação do processo.
-- **Status:** integração Kotlin/Manifest/UI escrita; sem build, testes, teste em dispositivo ou validação de política de distribuição. A etapa permanece `[~]` até validação final.
+- **Status atualizado (2026-12-03):** APK debug compilado nos CI #267–#270 e suíte Python aprovada no #270. Isso não valida o serviço em aparelho, Doze, force-stop, notificações, wake lock ou política de distribuição. CP-075 permanece `[~]` até validação física.
 
 ## CP-074: armazenamento Android e pacotes portáteis
 
@@ -33,7 +48,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 - A tela Dados permite exportar um NLGBundle para destino escolhido pelo usuário e importar um pacote selecionado.
 - A importação copia o arquivo para `inbox/`, executa `bundles.verify` antes de `bundles.import` e remove a cópia temporária; o núcleo mantém validação de nome/caminho e recusa sobrescritas.
 - A exportação usa `bundles.export` em `exports/`, valida que o caminho resolvido permanece dentro da pasta privada e transmite o pacote ao URI escolhido.
-- **Status:** integração Kotlin/Compose e fluxo SAF escritos; sem build, teste, instalação ou validação em dispositivo. A tarefa permanece `[~]` até validação final.
+- **Status atualizado (2026-12-03):** APK debug compilado nos CI #267–#270 e suíte Python aprovada no #270. O fluxo SAF ainda não foi validado em aparelho. CP-074 permanece `[~]` até teste físico.
 
 ## CP-073: movimento visual contínuo no mapa ao vivo
 
