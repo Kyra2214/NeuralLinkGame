@@ -294,6 +294,14 @@ def test_population_executor_wires_inherited_memory_into_real_child_life(tmp_pat
             "semantic-context",
             "learned-skill",
         }
+        # O executor A→B mantém todas as capacidades cognitivas ativas por padrão.
+        assert child.individual_map_sensor_enabled is True
+        assert child.spatial_chat_decision_enabled is True
+        assert child.spatial_chat_enriched_enabled is True
+        assert child.contextual_planning_enabled is True
+        assert child.extra_input_size == 28  # mapa individual (20) + chat (3) + oferta (5)
+        assert child.extra_output_size == 2  # decisão de chat + modo de planejamento
+        assert child.agent.brain.config.input_size == child.agent.get_component(SensorSuite).input_size + 28
         child_suite = child.agent.get_component(SensorSuite)
         child_base_sensors = tuple(
             sensor for sensor in child_suite.sensors
