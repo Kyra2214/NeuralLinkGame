@@ -1239,6 +1239,8 @@ class EpisodeRunner:
     def _offer_cell(message: dict[str, Any]) -> tuple[int, int] | None:
         payload = message.get("payload", {})
         area = payload.get("area", {}) if isinstance(payload, dict) else {}
+        if not area and isinstance(payload, dict) and isinstance(payload.get("payload"), dict):
+            area = payload["payload"].get("area", {})
         if not isinstance(area, dict):
             return None
         x, y = area.get("x"), area.get("y")
@@ -1335,7 +1337,8 @@ class EpisodeRunner:
         if message is None:
             return False
         payload = message["payload"]
-        area = payload.get("area") if isinstance(payload, dict) else None
+        fact_payload = payload.get("payload", payload) if isinstance(payload, dict) else {}
+        area = fact_payload.get("area") if isinstance(fact_payload, dict) else None
         if not isinstance(area, dict):
             raise ValueError("Mensagem espacial sem área estruturada.")
         x, y = area.get("x"), area.get("y")
@@ -1530,6 +1533,8 @@ class EpisodeRunner:
                             "payload": payload,
                         })
                         area = payload.get("area") if isinstance(payload, dict) else None
+                        if not area and isinstance(payload, dict) and isinstance(payload.get("payload"), dict):
+                            area = payload["payload"].get("area")
                         if isinstance(area, dict) and all(
                             isinstance(area.get(axis), int) and not isinstance(area.get(axis), bool)
                             for axis in ("x", "y")
