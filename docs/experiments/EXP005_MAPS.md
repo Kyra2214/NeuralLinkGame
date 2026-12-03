@@ -27,3 +27,29 @@ O comportamento de perseguição aceita `target_entity_id="$agent"`, resolvido d
 ## Limite desta entrega
 
 Esta entrega cria e valida estruturalmente os mapas e a resolução do alvo dinâmico. Ela ainda não implementa o executor de cinco cenários, limite de gerações, 10.000 passos por vida, piso de -30 ou encerramento imediato ao encontrar B. Esses itens pertencem à etapa de execução EXP-005 e não devem ser considerados testados por esta entrega de mapas.
+
+
+## Executor autônomo EXP-005
+
+Implementado em `src/neural_link_game/examples/exp005_runner.py`, usando o executor populacional existente com parâmetros de cenário:
+
+- Cinco execuções independentes: `open`, `walls`, `door_switch`, `guard` e `combined`.
+- População inicial de 10 indivíduos por cenário.
+- Até 30 gerações de profundidade de linhagem. Ao criar um descendente nessa profundidade, não são feitos novos nascimentos; as vidas que já estão ativas podem terminar.
+- Até 10.000 passos por vida, com piso de pontuação -30.
+- Teto adicional de 10.000 rodadas globais por cenário para proteção contra execução sem fim.
+- Regime de penalidade contextual. Curiosidade, memória populacional 2+X, mapa individual, decisão espacial enriquecida e planejamento contextual permanecem ativos.
+- Nenhuma rota é fornecida ao agente. A posição de B é usada pelo objetivo do ambiente para verificar a vitória, não como direção ou recompensa de distância.
+- A primeira vitória encerra imediatamente o cenário correspondente. Os demais cenários continuam, independentemente do resultado.
+- Cada cenário grava relatório, logs e memória em subdiretório próprio. O resumo agregado é `exp005-summary.json`.
+
+Comando:
+
+```bash
+python -m neural_link_game.examples.exp005_runner \
+  --output-root artifacts/exp005-five-scenarios \
+  --seed 7 --population-size 10 --max-generations 30 \
+  --life-max-steps 10000 --max-population-steps 10000
+```
+
+Os testes de mapas e orquestração estão em `tests/test_exp005_maps.py` e `tests/test_exp005_runner.py`. O workflow `.github/workflows/exp005-autonomous.yml` executa esses testes antes das simulações e publica os relatórios/bancos de memória como artefato. Resultados comportamentais só devem ser considerados confirmados após a conclusão do workflow e a inspeção dos relatórios de cada cenário.
