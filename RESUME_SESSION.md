@@ -138,3 +138,18 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Ambos os valores são registrados nos metadados/resumo do experimento; conferir os argumentos gravados antes de interpretar uma execução.
 - Auditoria detalhada: `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`, seção 8. Commit: `8ea1d2f3d4bf426452994ba545a25a6bebbf0f98`.
 - Próximo passo: adicionar testes de matriz para as quatro combinações (legacy/contextual × planejamento desligado/ligado) e teste de persistência dos parâmetros efetivos. Não alterar fitness ou penalidades de produção até esses testes e a análise das execuções existentes.
+
+
+## Fechamento da auditoria de penalidades — 2026-12-03
+
+- Matriz de quatro combinações aprovada: `legacy/contextual` × planejamento contextual desligado/ligado.
+- Teste de configuração e pontuação: [CI 47018454242](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018454242), 509 testes + 9 subtests aprovados.
+- Teste explícito dos metadados individuais: [CI 47018466991](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991), 510 testes + 9 subtests aprovados.
+- Ambos os CIs compilaram o APK debug e removeram 1 APK antigo.
+- `run_a_to_b_population.py` agora registra `penalty_regime` e `contextual_planning_enabled` nos metadados do episódio e nos registros individuais `completed_lives` / `life_ended`.
+- Documentação atualizada: `docs/AUTOMATED_TESTS.md`, `docs/TEST_RESULTS.md` e `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`.
+- **Frente de penalidades encerrada nesta rodada.** Não alterar score/fitness ou adicionar mais uma leva de testes unitários agora.
+
+### Próxima etapa recomendada: experimento comportamental integrado
+
+Executar um cenário controlado e pequeno, com registros claros, para observar três comportamentos: (1) exploração declarada que obtém informação, (2) repetição sem informação e (3) tentativa bloqueada por obstáculo. Comparar avaliações e consequências sem ensinar rotas nem ações. Depois disso, avançar para um experimento A/B de curiosidade ligada/desligada, acompanhando seleção de pais, retenção e reutilização de conhecimento. Não iniciar o workflow remoto separado de benchmark sem autorização explícita.
