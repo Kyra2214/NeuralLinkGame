@@ -35,7 +35,9 @@ class MainActivity : ComponentActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val id = intent?.getStringExtra(ExperimentForegroundService.EXTRA_EXPERIMENT_ID) ?: return
             val running = intent.getBooleanExtra(ExperimentForegroundService.EXTRA_RUNNING, false)
+            val error = intent.getStringExtra(ExperimentForegroundService.EXTRA_ERROR)
             viewModel.setBackgroundExperiment(id, running)
+            if (!error.isNullOrBlank()) viewModel.notify(error)
         }
     }
 
