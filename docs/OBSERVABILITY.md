@@ -73,3 +73,10 @@ Não há compactação automática nem exclusão automática de dados brutos. O 
 - A comparação mostra metadados e séries lado a lado em relatório estruturado, sem análise estatística inferencial.
 - A reprodução é determinística por ações gravadas, seed e versão exata da fase; divergências de versão de código podem alterar a física, e são registradas no artefato.
 - A gravação ainda não foi executada ou validados. Testes/builds/validação continuam reservados para o final do roadmap.
+
+
+## Adendo de validação — 2026-12-03
+
+As frases anteriores que diziam que os testes automatizados estavam “reservados para a validação final” descrevem o estado da documentação na data original e estão superadas quanto à execução da suíte Python. O CI #270 executou o conjunto completo de testes do repositório: 491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados ([execução](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)).
+
+O log não apresenta uma contagem individual por subsistema, portanto este resultado não deve ser interpretado como prova de que cada requisito descrito neste documento está coberto por um teste específico. O workflow não executa JUnit/Kotlin, testes instrumentados ou validação em aparelho. Experimentos empíricos, benchmarks e cenários físicos mais amplos continuam pendentes quando não houver evidência específica registrada.
