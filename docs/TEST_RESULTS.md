@@ -23,7 +23,7 @@ O job executou a suíte completa `PYTHONPATH=src python -m pytest -q`, configuro
 
 A regressão multi-geração executa gerações 0, 1 e 2, verifica a produção das gerações 1, 2 e 3 e exige ação neural e deslocamento físico não nulos nos descendentes executados. Isso valida o ciclo de execução amostrado, não aprendizagem do objetivo A→B.
 
-**Limites:** o workflow não executa JUnit/Kotlin, testes instrumentados, instalação em aparelho, benchmark físico nem build de release. O aviso do pytest permanece registrado; não declarar resolvido sem identificar e validar sua origem.
+**Limites:** o workflow não executa JUnit/Kotlin, testes instrumentados, instalação em aparelho, benchmark físico nem build de release. O aviso do pytest vem de `tests/test_project_integrity.py::ProjectIntegrityTests::test_backup_detects_tampered_archive_payload`: o teste cria uma entrada ZIP duplicada (`knowledge/facts.json`) para verificar a detecção de adulteração. A biblioteca `zipfile` emite o `UserWarning` esperado durante a preparação do arquivo; o teste passou. O log também contém avisos de manutenção do workflow para `actions/setup-java@v4` e Node.js 20.
 
 ## 2026-12-03 — Histórico de CI recente
 
