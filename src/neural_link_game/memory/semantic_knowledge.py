@@ -143,6 +143,14 @@ class SemanticKnowledgeMemory:
         elif message_type == "green-discovery":
             subject, relation = "area", "discovered"
             target = "green"
+        elif message_type == "world-fact":
+            subject = str(self._first(payload, "category") or "world")
+            relation = "has_fact"
+            target = self._first(payload, "fact_key")
+            fact_payload = payload.get("payload")
+            if isinstance(fact_payload, dict):
+                context["fact_payload"] = fact_payload
+                outcome = payload.get("status", outcome)
         else:
             return None
 
