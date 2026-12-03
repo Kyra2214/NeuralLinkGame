@@ -199,3 +199,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - O executor ainda inicia `individual_map_sensor`, `enriched_chat_decision` e `contextual_planning` desativados por padrão. Isso precisa ser reconciliado com a diretriz de capacidades sempre ativas. Não remover opções nem mudar dimensões de rede sem revisar herança e compatibilidade.
 - Nenhuma alteração de código de produção foi feita nesta auditoria. Próxima etapa: rastrear e testar a cadeia percepção → decisão → ação → consequência → atualização, mantendo todas as capacidades ativas e sem impor ações/rotas.
 - CI #299 permanece como última validação de código: 510 testes Python + 9 subtests; APK debug compilado; 1 APK antigo removido. Esta atualização é documental e não foi apresentada como novo CI.
+
+
+### Complemento da auditoria de memória — sensores já entram na rede
+
+- Revisão complementar confirmou que `_make_life()` acrescenta sempre `SemanticMemorySensor`, `LearnedSkillSensor` e `CollectiveSemanticSensor` à observação neural no executor A→B, tanto em legacy quanto em 2+X.
+- O replay externo de ações continua desativado (`memory_decision_policy = None`), mas isso não bloqueia os sensores: a memória informa a rede; não comanda o agente.
+- Novo teste de integração `tests/test_memory_sensor_integration.py`: verifica sinais semânticos/habilidades validadas na observação neural e que a ação continua sendo produzida pela rede. CI #301 ainda estava em execução no momento deste registro: https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47020837006.
+- Auditoria refinada: `docs/audits/AUDIT_MEMORY_CURIOSITY_DECISION_INTEGRATION_2026-12-03.md`.
+- Ainda falta provar herança + recuperação em contexto + efeito comportamental útil entre gerações. As opções de mapa individual, contexto enriquecido e planejamento contextual serão avaliadas separadamente contra ADR-016; não fazer alterações dimensionais apressadas.
