@@ -57,3 +57,8 @@ O runner mantém a fase e a configuração/semente do episódio. `reset()` recri
 - Comparação está disponível como estrutura de domínio, mas ainda não tem visualização.
 - O visualizador de episódio será implementado na interface Kotlin/Compose (Fase 24).
 - Testes e validação foram reservados para a etapa final, conforme a instrução de execução.
+
+
+## Adendo de status — 2026-12-03
+
+O código Android foi compilado nos CI #267–#270, mas não houve teste instrumentado nem validação do visualizador de episódio em aparelho. O ciclo de aprendizado e as métricas devem ser avaliados separadamente: a regressão multi-geração atual comprova execução e deslocamento dos descendentes, não melhora de desempenho ou aprendizagem do objetivo.
