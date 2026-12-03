@@ -1,4 +1,8 @@
 ## [Unreleased] - 2026-12-03
+### Limite de vida do EXP-005
+- Reduzido o padrão de vida individual de 10.000 para 150 passos em cada um dos cinco cenários.
+- O teto global de passos da população permanece separado e inalterado; limites explícitos via `--life-max-steps` continuam sendo respeitados.
+
 ### Catálogo coletivo de conhecimento do mundo
 - Adicionada a tabela append-only `world_facts` ao banco geral, com categoria, chave estável, payload, proveniência, confiança e estado; migração automática do schema 2 para 3.
 - Recém-nascidos consultam um snapshot do catálogo e materializam os fatos em sua memória semântica individual. Vidas ativas não atualizam esse snapshot pelo SQL geral.
