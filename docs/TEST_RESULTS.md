@@ -1,5 +1,43 @@
 # Resultados de testes
 
+## 2026-12-03 — CI #279: remoção dos dois skips e do warning de pytest
+
+**Commit executado:** `a1794c774acf3fb4f5ecac74b7a77f52aa87b7d2`.  
+**Execução:** [GitHub Actions #279](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47010056189)
+
+| Indicador | Resultado |
+|---|---:|
+| Testes Python aprovados | **495** |
+| Testes ignorados | **0** |
+| Falhas | **0** |
+| Avisos de pytest | **0** |
+| Subtests aprovados | **9** |
+| Duração da suíte | 11,70 s |
+| Compilação Android debug | **BUILD SUCCESSFUL** |
+| Publicação do APK debug | Aprovada |
+
+Os dois testes antes ignorados em Linux eram condicionados a `sys.platform == "android"`. Foram reescritos com um módulo `resource` simulado para executar e verificar aplicação/restauração de `RLIMIT_AS` e rejeição de limite insuficiente em qualquer plataforma. A simulação não substitui validação do kernel em aparelho Android.
+
+O warning do ZIP foi tratado com `assertWarnsRegex`: o teste continua exigindo o aviso esperado ao criar a entrada duplicada usada para detectar adulteração, mas o pytest não o reporta como warning não tratado. O CI #279 terminou com zero warnings de pytest.
+
+O CI #278 falhou durante a primeira versão do novo teste porque o fixture simulado exigia argumentos sem valores padrão. A falha foi observada, corrigida no commit seguinte e a revisão corrigida passou no CI #279. A falha intermediária fica registrada para preservar o histórico.
+
+**Nota:** podem existir avisos de depreciação emitidos pelas versões das GitHub Actions/Node.js no log do workflow. Eles são distintos dos warnings do pytest e não impediram o job de passar.
+
+## 2026-12-03 — CI #277: identificação dos skips
+
+**Commit executado:** `296e9c50f4df345198a536b22d1149bc9c688bb9`.  
+**Execução:** [GitHub Actions #277](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47009678345)
+
+O workflow passou a usar `pytest -q -rs` para exibir a razão dos testes ignorados. Foram identificados dois testes em `tests/test_hard_memory_limit.py`, ambos condicionados a `RLIMIT_AS` aplicado somente no Android. A suíte teve 493 aprovados, 2 ignorados e 9 subtests aprovados.
+
+## 2026-12-03 — CI #276: captura do warning ZIP
+
+**Commit executado:** `52215bea0e0b663675d9f96a2c39e0eac024443a`.  
+**Execução:** [GitHub Actions #276](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47009667561)
+
+O teste de backup passou a capturar e validar o `UserWarning` de nome ZIP duplicado com `assertWarnsRegex`. A suíte passou com 493 aprovados, 2 ignorados e 9 subtests. O aviso não tratado do pytest desapareceu. A razão dos dois skips foi exibida pelo CI #277.
+
 ## 2026-12-03 — CI #273: benchmark multi-seed integrado
 
 **Commit executado:** `8af8edb80133c0ee74a5a42ea8c8c2f0256f383d`.  
