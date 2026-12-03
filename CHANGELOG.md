@@ -5,7 +5,7 @@
 - Mensagens tipadas `world-fact` e `green-discovery` podem transmitir localizações; comandos, vetores de ação e rotas continuam filtrados.
 - Descobertas espaciais verdes passam a ser persistidas no catálogo e anunciadas aos indivíduos vivos como ofertas espaciais opcionais.
 - Resultados estruturados de chat também são consolidados no catálogo para sobreviver à expiração das mensagens.
-- Adicionados testes para persistência, proveniência, distribuição espacial e filtragem de comandos. Execução da suíte e CI ainda pendentes nesta alteração.
+- Adicionados testes para persistência, proveniência, distribuição espacial e filtragem de comandos. CI #315: 536 testes Python passaram, 9 subtests passaram e 1 verificação documental falhou por referências EXP-005 já presentes em arquivos de código fora desta alteração; a etapa de APK foi pulada após a falha.
 
 ## [Unreleased] - 2026-12-03
 ### Sincronização documental e validação multi-geração
