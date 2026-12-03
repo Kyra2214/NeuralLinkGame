@@ -1,6 +1,6 @@
 # Benchmark de aprendizagem multi-seed
 
-**Estado:** harness implementado; execução de referência completa ainda pendente.  
+**Estado:** harness e teste de integração aprovados no CI #273; execução de referência completa ainda pendente.  
 **Código:** `src/neural_link_game/lab/evolution_benchmark.py`  
 **Teste de integração:** `tests/test_evolution_benchmark.py`
 
@@ -27,6 +27,10 @@ Parâmetros:
 - `--population-size`: indivíduos por população.
 - `--max-steps`: horizonte igual por episódio neural e aleatório.
 - `--output`: caminho do relatório JSON.
+
+## Execução pelo GitHub Actions
+
+Também é possível executar sem terminal: abra a aba **Actions** do repositório, selecione **Benchmark de aprendizagem**, clique em **Run workflow**, ajuste os parâmetros e inicie. O workflow publica o JSON como artefato `NeuralLinkGame-learning-benchmark` por 30 dias. Ele é manual e separado do CI de regressão.
 
 ## Controle aleatório
 
