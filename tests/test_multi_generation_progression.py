@@ -64,3 +64,28 @@ def test_descendants_execute_and_move_through_generations_one_and_two():
     assert len(generation_three.members) == 4
     assert all(member.generation == 3 for member in generation_three.members)
     assert all(member.parent_ids for member in generation_three.members)
+
+
+def test_default_evolution_preserves_the_top_ranked_genome_without_mutation():
+    population = PopulationFactory().create(
+        create_single_goal_400_phase(),
+        population_size=4,
+        seed=810,
+        population_id="default-elitism-regression",
+    )
+    coordinator = EvolutionCoordinator(
+        life_policy=IndividualLifePolicy(max_steps=2, minimum_score=-100_000),
+    )
+
+    cycle = coordinator.run_generation(population, seed=811)
+    best_parent = next(
+        member for member in population.members
+        if member.member_id == cycle.evaluation.best.member_id
+    )
+    elite_child = cycle.next_population.members[0]
+
+    assert coordinator.selection.policy.elite_count == 1
+    assert elite_child.parent_ids == (best_parent.member_id,)
+    assert elite_child.history[-1]["elite"] is True
+    assert elite_child.history[-1]["mutated_parameters"] == 0
+    assert elite_child.brain.flatten_parameters() == best_parent.brain.flatten_parameters()
