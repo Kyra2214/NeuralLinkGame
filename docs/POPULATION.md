@@ -75,3 +75,8 @@ next_population, cycles = coordinator.run_generations(
 - O cruzamento está desativado até existir uma estratégia compatível com a arquitetura e evidência experimental.
 - A memória episódica e coletiva está descrita em [MEMORY.md](MEMORY.md); o coordenador pode persistir episódios e conectar a classificação de descobertas.
 - Integração completa, UI/threads e restauração continuam sem validação. Testes e builds estão reservados à etapa final.
+
+
+## Adendo de status — 2026-12-03
+
+O APK debug foi compilado nos CI #267–#270 e a suíte Python passou no CI #270 (491 aprovados, 2 ignorados, 1 aviso e 9 subtests). O visualizador de população e sua experiência em aparelho não foram validados por testes instrumentados ou físicos.
