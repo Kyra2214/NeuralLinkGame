@@ -110,10 +110,10 @@ class LiveRun:
             self.map_id = wire_chat(population, memory)
             self._chat_cursor = memory.latest_message_id(map_id=self.map_id)
             self._attach_collectors()
-            self.runner = coordinator.create_runner(population)
             budget = coordinator.execution_budget
             if budget is not None and budget.hard_memory_limit_bytes is not None:
                 self._hard_memory_handle = apply_hard_memory_limit(budget.hard_memory_limit_bytes)
+            self.runner = coordinator.create_runner(population)
         except Exception as exc:
             coordinator.fail_generation(population, exc)
             self._detach_collectors()
