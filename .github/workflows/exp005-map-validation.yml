@@ -1,0 +1,45 @@
+name: EXP-005 map validation
+
+on:
+  push:
+    branches:
+      - experiment/exp-005-five-scenarios
+    paths:
+      - "src/neural_link_game/examples/exp005_maps.py"
+      - "src/neural_link_game/engine/scenario.py"
+      - "tests/test_exp005_maps.py"
+      - ".github/workflows/exp005-map-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exp005-map-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-maps:
+    name: Validate five EXP-005 maps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout experiment branch
+        uses: actions/checkout@v4
+        with:
+          ref: experiment/exp-005-five-scenarios
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install test runner
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Install project
+        run: python -m pip install -e .
+
+      - name: Run EXP-005 map tests
+        run: python -m pytest -q tests/test_exp005_maps.py
