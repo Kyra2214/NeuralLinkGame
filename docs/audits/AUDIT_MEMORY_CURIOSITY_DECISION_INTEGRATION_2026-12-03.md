@@ -120,3 +120,15 @@ Depois da aprovação do CI #303, foi adicionado um teste adicional que usa `_ma
 - [CI #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304): em andamento no momento deste registro.
 
 Esta é uma cobertura mais próxima do caminho de produção que a prova anterior, mas ainda é uma integração automatizada em mapa/contexto determinístico. Não mede se a habilidade herdada melhora a trajetória nem se a missão é concluída.
+
+
+## CI #305 aprovado e auditoria do registro por experiência
+
+[CI #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304), commit `c06104902efeff7e7c125947699b56319c6ef97d`, terminou com sucesso. O teste do nascimento real via `_make_life()` passou junto com a suíte Python, build Android debug, publicação do APK e limpeza de artefatos antigos.
+
+A inspeção de `EpisodeRunner.step()` confirmou que cada passo real chama `learning_memory.record_outcome()` com observação, ação, recompensa e consequências, e `semantic_memory.record_outcome()` com observação, recompensa, indivíduo, geração, episódio e tick. Para proteger esse elo, foi acrescentado `test_real_episode_step_records_semantic_and_action_memory`, que executa um `step()` real e verifica as duas gravações por meio de repositórios espiões. O teste não injeta rota nem ação na rede; a ação é apenas a entrada normal do passo do episódio.
+
+- Commit do novo teste: `22fff5a5acad8eeb635a9bcca9a677b208398a2f`.
+- CI #306: execução automática disparada para validar o novo teste; resultado ainda pendente neste registro.
+
+**Estado da cadeia de memória:** o código de produção registra experiência por passo; o teste dedicado verifica essa chamada; testes anteriores verificam consolidação, herança no nascimento real do filho e sinais chegando à observação neural. Continua sem comprovação o elo mais importante: se o conhecimento herdado muda decisões e melhora comportamento ou sucesso. Não confundir integração técnica com aprendizagem demonstrada.
