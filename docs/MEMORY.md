@@ -146,33 +146,31 @@ A memória episódica completa continua disponível como infraestrutura para out
 
 ## Chat coletivo estruturado
 
-O EpisodeRunner oferece um canal de mensagens coletivo persistido em WorldKnowledgeMemory. Mensagens são append-only, identificadas por autor, geração, episódio, tick e destinatário. recipient_id=None transmite para toda a população; mensagens direcionadas só aparecem para o destinatário. Novas vidas consultam o mesmo histórico, portanto a morte do remetente não apaga suas descobertas.
+O EpisodeRunner oferece um canal de mensagens coletivo temporário no `WorldKnowledgeMemory`. Mensagens identificam autor, geração, episódio, tick e destinatário. `recipient_id=None` transmite para a população; mensagens dirigidas só aparecem ao destinatário.
 
-A API send_collective_chat() aceita mensagens estruturadas dos tipos:
+Tipos de mensagem:
+- `interaction-result`: objeto/ferramenta, alvo, resultado e consequência;
+- `object-property`: propriedade descoberta de um objeto;
+- `npc-dialogue`: diálogo, pergunta ou resposta de NPC;
+- `experience-note`: experiência parcial, sucesso ou fracasso;
+- `world-fact`: fato estruturado do mundo, incluindo posição e relações;
+- `green-discovery`: célula espacial nova com coordenadas.
 
-- area-discovery: área descoberta e classificação, como verde ou vermelha;
-- interaction-result: objeto/ferramenta, alvo, resultado e consequência;
-- object-property: propriedade descoberta de um objeto;
-- npc-dialogue: diálogo, pergunta ou resposta de NPC;
-- experience-note: experiência parcial, sucesso ou fracasso.
+Coordenadas são permitidas somente nos tipos factuais espaciais tipados (`world-fact` e `green-discovery`). Campos que representem comandos, vetores de ação, movimentos ou rotas continuam removidos. Ao receber uma mensagem factual com `area`, a vida pode apresentá-la como oferta espacial pendente; aceitar a oferta atualiza apenas seu mapa individual. O cérebro continua livre para ignorar a informação ou investigar outra oportunidade.
 
-A API collective_chat_history() consulta o histórico e collective_chat_knowledge expõe as mensagens recebidas pela vida atual. O executor A/B já publica automaticamente descobertas de novas células como mensagens area-discovery; eventos observados de coleta, abertura de portas e ativação de entidades são publicados como interaction-result.
+O TTL padrão é de duas rodadas globais da população. As mensagens são apagadas após a janela de leitura, e o executor arquiva as mensagens antes da exclusão. O catálogo geral não depende desse arquivo temporário: os fatos estruturados são persistidos separadamente em `world_facts` dentro do banco de conhecimento do mundo.
 
-O chat compartilha fatos e evidências, não comandos de movimento nem ações para copiar. A ingestão mantém a proveniência e não descarta experiências por morte do autor. Tipos como object-property e npc-dialogue já fazem parte do protocolo para expansão do ambiente; dependem de produtores de eventos/interações próprios para serem gerados automaticamente.
+## Catálogo geral de conhecimento do mundo
 
-**Interpretação semântica estruturada**
+`WorldKnowledgeMemory` mantém a tabela append-only `world_facts` para fatos estruturados por mapa/revisão. Cada evidência registra chave estável, categoria, payload, autor, geração, episódio, tick, confiança e estado. `record_world_fact()` acrescenta evidências; `read_world_facts()` devolve a versão mais recente de cada chave, preservando as versões anteriores para auditoria.
 
-O módulo `SemanticKnowledgeMemory` recebe as mensagens coletivas e as converte em relações normalizadas com proveniência: sujeito, relação, alvo, resultado, contexto, consequências, autor, geração, episódio e tick. A tabela é append-only e deduplica pelo ID da mensagem, mantendo evidências de sucesso, fracasso e resultado parcial mesmo após a morte do autor.
+As categorias são abertas, para representar mapa, missões, NPCs, inimigos, itens, habilidades, obstáculos, portas, chaves e relações. O método `EpisodeRunner.report_world_fact()` grava o fato no catálogo e publica a informação no chat para indivíduos vivos. Resultados estruturados enviados por `send_collective_chat()` também são consolidados no catálogo para que não desapareçam com o TTL do chat.
 
-Exemplos de consulta contextual:
-- chave + porta 83 = tentativa de abrir a porta; isso não é generalizado para “chave funciona em madeira”;
-- graveto + porta 83 = falha registrada, sem virar habilidade bem-sucedida;
-- machado + destruição + material madeira = hipótese específica de que o machado pode destruir madeira;
-- machado + monstro = evidência separada, com dano parcial e morte preservados.
+**Regra de distribuição 2+X:**
+- **Nascimento:** o indivíduo consulta uma vez o catálogo geral e materializa o snapshot como evidência em sua memória semântica individual.
+- **Vida ativa:** o snapshot não é atualizado por consulta ao SQL geral. Novas descobertas chegam pelo chat temporário e podem ser avaliadas pelo próprio indivíduo.
+- **Limpeza do chat:** apagar mensagens não apaga fatos já consolidados no catálogo geral.
 
-`query_relation()` permite recuperar as evidências e `hypothesize_tool_material()` apresenta uma hipótese limitada ao material observado, com confiança, sucessos, falhas, parciais e proveniência. A ausência de evidência para pedra não herda automaticamente a conclusão sobre madeira.
+O catálogo é uma biblioteca de fatos, não uma lista de ordens. Conhecer uma chave, uma porta, uma missão ou a posição de um inimigo não obriga o indivíduo a seguir uma rota nem a executar uma tarefa. Requisitos de vitória continuam sendo verificados pelo ambiente; missões opcionais ou obrigatórias devem ser descritas explicitamente pelos produtores de fatos e pelas regras do cenário.
 
-O novo `CollectiveSemanticSensor` acrescenta quatro entradas à rede neural: presença de conhecimento, proporção de sucessos, proporção de falhas e confiança média das evidências. O cérebro recebe esses sinais antes de escolher sua ação; o sistema não reproduz a ação do indivíduo que descobriu o fato. O snapshot serializa a dimensão do sensor sem copiar o banco semântico.
-
-**Limites desta etapa:** esses quatro sinais ainda são um resumo global da memória coletiva. A rede ainda não associa automaticamente cada entidade/material percebido no ambiente à consulta semântica correspondente, nem interpreta texto livre. A generalização contextual está disponível pela API, mas o elo entre percepção de objetos e recuperação contextual será uma próxima etapa. O protocolo aceita classificação verde/vermelha, mas o produtor automático atual ainda publica apenas novas células verdes. `npc-dialogue` é um tipo de mensagem disponível, não uma interação de NPC já ativa. Não se deve afirmar que o cérebro compreende linguagem ou que já resolve sozinho os exemplos completos da porta e do monstro.
-
+**Limite da integração atual:** o mecanismo genérico de armazenamento e distribuição está disponível, e descobertas espaciais verdes são registradas automaticamente. A publicação automática de missões, NPCs, inimigos, itens e habilidades depende de os respectivos produtores do ambiente chamarem `report_world_fact()` ou `send_collective_chat()` com os dados observados. A existência do catálogo, por si só, não inventa nem descobre entidades que o cenário ainda não reportou.
