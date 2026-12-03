@@ -69,3 +69,19 @@ A arquitetura deve preservar essa separação: conhecimento pode informar a deci
 Esta é uma auditoria estática do código. Não demonstra que a memória nunca influencia o comportamento por outros caminhos, nem prova falha geral de aprendizagem. Também não executa um benchmark novo. A conclusão segura é que os testes atuais não comprovam, de ponta a ponta, a influência causal do conhecimento armazenado nas decisões futuras.
 
 **Decisão:** não adicionar arquitetura nova nem desligar capacidades para comparação. Primeiro fechar a rastreabilidade e a prova de integração do cérebro existente.
+
+
+## Complemento: sensores de memória conectados à entrada neural
+
+A inspeção complementar de `run_a_to_b_population.py` e `domain/sensors.py` refinou a conclusão anterior:
+
+- `_make_life()` sempre acrescenta `SemanticMemorySensor`, `LearnedSkillSensor` e `CollectiveSemanticSensor` ao `SensorSuite`, tanto no fluxo legacy quanto no 2+X.
+- Portanto, os sinais semânticos, habilidades validadas e conhecimento semântico coletivo **já possuem um caminho direto para a observação neural**. Não é correto dizer que toda a memória está fora da decisão.
+- `SemanticMemorySensor` consulta resultados associados ao contexto sensorial atual e entrega três sinais normalizados.
+- `LearnedSkillSensor` entrega confiança e dois componentes da ação associada como sinais de contexto. Ele não substitui a ação neural.
+- `memory_decision_policy = None` desativa apenas o replay externo de ação no executor A→B. Isso é coerente com a regra de não impor comandos memorizados; não impede os sensores de memória de informar a rede.
+- A lacuna real é comprovar a cadeia completa no executor populacional e entre gerações: consolidação → herança → recuperação por contexto → presença na observação usada pela rede → mudança comportamental útil.
+
+Foi adicionado `tests/test_memory_sensor_integration.py` para provar que evidência semântica e habilidade validada aparecem na observação e que a ação continua sendo produzida pela rede neural. O teste entrou no CI #301; o resultado ainda está pendente nesta atualização.
+
+As entradas opcionais de mapa individual, contexto enriquecido de ofertas e planejamento contextual permanecem uma questão separada. Seus defaults/flags ainda precisam ser avaliados à luz da decisão ADR-016, sem alterar dimensões de rede ou compatibilidade de herança de forma apressada.
