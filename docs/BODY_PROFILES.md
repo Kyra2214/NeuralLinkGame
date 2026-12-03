@@ -66,3 +66,10 @@ Snapshots de indivíduo passam ao schema 2 e guardam tipo de corpo, dimensões v
 O SkillLedger registra, junto à evidência, o body_id, action_schema e schema ordenado dos sensores do indivíduo que demonstrou a habilidade. SkillTransferRegistry compara o perfil de origem com o perfil de destino usando regras explícitas. As regras iniciais cobrem navegação até objetivo, prevenção de perigos e aproximação de itens, desde que os dois perfis exponham os sensores e schemas de ação exigidos.
 
 A avaliação registra elegibilidade semântica, não uma transferência automática de pesos. Como o círculo tem 26 entradas e o retângulo 28, os parâmetros da MLP não são copiados diretamente. Um mecanismo de adaptação de política/representação entre topologias permanece pesquisa futura.
+
+
+## Adendo de validação — 2026-12-03
+
+As frases anteriores que diziam que os testes automatizados estavam “reservados para a validação final” descrevem o estado da documentação na data original e estão superadas quanto à execução da suíte Python. O CI #270 executou o conjunto completo de testes do repositório: 491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados ([execução](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)).
+
+O log não apresenta uma contagem individual por subsistema, portanto este resultado não deve ser interpretado como prova de que cada requisito descrito neste documento está coberto por um teste específico. O workflow não executa JUnit/Kotlin, testes instrumentados ou validação em aparelho. Experimentos empíricos, benchmarks e cenários físicos mais amplos continuam pendentes quando não houver evidência específica registrada.
