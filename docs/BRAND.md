@@ -44,3 +44,8 @@ O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e �
 ## Tom da documentação
 
 A documentação deve ser técnica, direta e explícita sobre o estado de validação. Distinguir sempre implementação escrita, integração executada e resultado experimental observado.
+
+
+## Adendo de status — 2026-12-03
+
+A documentação original dizia que os tokens de marca ainda não haviam sido aplicados ao tema Compose. A interface Android foi incluída nos builds debug aprovados pelos CI #267–#270, mas o workflow não executa testes visuais ou JUnit. A consistência visual e a experiência em aparelho continuam sem validação específica; não tratar a compilação como aprovação visual.
