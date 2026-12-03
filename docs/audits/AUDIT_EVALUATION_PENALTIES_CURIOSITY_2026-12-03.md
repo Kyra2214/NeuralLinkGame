@@ -1,0 +1,114 @@
+# Auditoria de avaliação, penalidades e curiosidade
+
+**Data:** 2026-12-03  
+**Escopo:** leitura estática da branch `main`; nenhuma alteração no comportamento do produto foi feita.  
+**Objetivo:** entender o que influencia a seleção evolutiva e se curiosidade, missão e ações intencionais são avaliadas de forma coerente.
+
+## 1. Resultado da avaliação evolutiva
+
+Arquivo: `src/neural_link_game/evolution/evaluation.py`
+
+O `PopulationEvaluator` monta o `fitness_key` nesta ordem:
+
+1. `score`;
+2. conclusão da missão (`completed`);
+3. sobrevivência;
+4. menos mortes;
+5. menos caminhos errados;
+6. menos passos;
+7. novidade genética.
+
+O ranking é ordenado por essa tupla em ordem decrescente. Portanto, **score é o critério primário**. Conclusão e sobrevivência não superam uma diferença de score; funcionam como desempate.
+
+O `SelectionOperator` conserva a fração superior do ranking. O padrão atual preserva também um genoma de elite sem mutação, mas isso protege o melhor colocado pelo ranking existente, não necessariamente o melhor aprendiz.
+
+## 2. Como o score é formado
+
+Arquivo: `src/neural_link_game/domain/scoring.py`
+
+Política padrão do `ScoreTracker`:
+
+| Evento | Variação |
+|---|---:|
+| Descoberta inédita | +2 |
+| Descoberta já conhecida | 0 |
+| Caminho explicitamente errado | -1 |
+| Morte | -1 |
+| Terceira entrada na mesma célula (regime legacy) | -30 |
+| Penalidade de progresso, quando chamada explicitamente | +1 ou -1 |
+
+O score é um acumulador de eventos. As métricas de passos, tempo, distância, colisões, caminhos errados, mortes e conclusão são armazenadas separadamente.
+
+## 3. Penalidades e intenção
+
+Arquivos: `src/neural_link_game/engine/episode.py`, `src/neural_link_game/evolution/exploration.py`, `src/neural_link_game/evolution/planning.py`.
+
+Há dois regimes distintos:
+
+### Regime legacy
+
+É o padrão do `EpisodeRunner` e também o padrão definido pelo CLI do experimento A→B quando `--penalty-regime` não é informado.
+
+- Terceira entrada na mesma célula: -30.
+- Dez passos consecutivos sem comando de ação e sem deslocamento: -50.
+- Pressão por ausência de descoberta espacial própria: começa após 150 passos e depois se repete pelo intervalo calculado a partir da distância da última descoberta (ou 50 passos na janela inicial).
+
+Essas condições são verificadas no fluxo de passos. Na implementação examinada, não encontrei uma condição explícita que suspenda essas penalidades apenas porque o agente está cumprindo uma missão ou declarou uma intenção. A penalidade de inatividade exige ausência de comando e movimento; já a pressão de exploração considera descoberta espacial própria, não toda forma possível de investigação.
+
+### Regime contextual
+
+Desliga as três penalidades legacy acima: -30 por terceira entrada, -50 por inatividade e pressão de exploração.
+
+A penalidade contextual de repetição improdutiva é um mecanismo separado: depende de `contextual_planning_enabled`, que é uma opção independente e vem desativada por padrão no exemplo A→B. Quando ativada, o agente declara um plano e o resultado é avaliado após a ação. O planejador usa novidade individual, informação produzida, coerência do plano e padrões de repetição; um obstáculo com comando de movimento é neutro, e a penalidade só é aplicada quando a repetição improdutiva é comprovada.
+
+**Ponto que exige confirmação da configuração usada nas execuções do usuário:** o exemplo A→B define `legacy` como padrão. Para afirmar que uma execução específica não pune investigação intencional, precisamos conferir os metadados/argumentos dessa execução: regime de penalidade e ativação do planejamento contextual. Não se deve inferir o regime apenas pelo fato de existir uma missão.
+
+## 4. CuriosityArchive: integração encontrada
+
+Arquivos: `src/neural_link_game/evolution/curiosity.py` e `src/neural_link_game/examples/run_a_to_b_population.py`.
+
+O `CuriosityArchive` é usado pelo executor específico do experimento A→B:
+
+- observa observação atual, ação e próxima observação;
+- calcula novidade de estado e de transição com base na frequência de assinaturas;
+- reduz o sinal conforme estados/transições são revisitados;
+- mantém arquivo coletivo persistente e limitado por quantidade de assinaturas.
+
+O sinal de recompensa intrínseca é acumulado por agente no executor A→B. Contudo:
+
+- não é adicionado ao `ScoreTracker.score`;
+- não é uma dimensão do `fitness_key` do `PopulationEvaluator`;
+- na ordenação de candidatos Alfa do executor A→B, curiosidade só desempata depois do score;
+- no `BehaviorArchive`, entra na qualidade como fração limitada a menos de 1 ponto, depois de descobertas e score;
+- o arquivo comportamental pode fornecer pais em uma fração dos renascimentos por piso de score.
+
+Assim, existe uma influência real, mas secundária e específica do executor A→B. Não é uma competência de curiosidade integrada de forma geral ao `EvolutionCoordinator`.
+
+A novidade observada é novidade estatística de estados/transições, não validação de que a informação descoberta seja útil, verdadeira, retida ou reutilizada. Uma transição nova não prova aprendizagem.
+
+## 5. O que já está instrumentado
+
+- `individual_diagnostics()` agrega penalidades por tipo.
+- `lab/learning_analysis.py` mede score, progresso espacial, células distintas, repetição, eficiência exploratória, descobertas, perdas e sinais de memória/chat.
+- O relatório de aprendizagem é somente leitura e não prova causalidade.
+- Os testes existentes cobrem partes do regime de penalidades, pressão de exploração, repetição contextual, análise de aprendizagem e progressão multi-geração.
+
+## 6. Lacunas e próximos testes recomendados
+
+Nenhuma dessas lacunas foi corrigida nesta auditoria. São próximos passos de investigação/teste:
+
+1. **Teste de ranking:** demonstrar explicitamente que score domina conclusão, sobrevivência e novidade genética, inclusive quando outra métrica favorece um agente diferente.
+2. **Matriz de penalidades:** testar legacy e contextual com os mesmos episódios e ações; confirmar precisamente quais penalidades entram em cada regime.
+3. **Intenção versus improdutividade:** com planejamento contextual ativado, testar exploração declarada que produz informação, investigação sem deslocamento, obstáculo, repetição sem informação e laço real. Confirmar que apenas repetição improdutiva comprovada é penalizada pelo mecanismo contextual.
+4. **Configuração real do A→B:** preservar no artefato do experimento os argumentos efetivos `penalty_regime` e `contextual_planning`; não depender apenas de defaults.
+5. **Curiosidade isolada:** testar novidade de estado/transição, revisitas e saturação do arquivo; confirmar que o sinal não altera score acidentalmente.
+6. **Influência evolutiva da curiosidade:** comparar, com seeds e condições iguais, execução com curiosidade habilitada/desabilitada e medir se o desempate/arquivo muda escolhas de pais e resultados comportamentais.
+7. **Aprendizagem útil:** medir se novidades recompensadas são retidas, recuperadas e reutilizadas em situações novas. Não usar número bruto de estados novos como prova de inteligência.
+
+## 7. Conclusão
+
+O projeto já separa parcialmente score, métricas de missão e sinal de curiosidade. Entretanto, a seleção continua score-first; curiosidade é um sinal auxiliar no executor A→B; e os regimes de penalidade dependem de configuração explícita.
+
+A principal questão em aberto não é adicionar mais pontos: é verificar se a avaliação atual distingue progresso, investigação intencional, repetição improdutiva e aprendizagem demonstrada.
+
+**Decisão desta auditoria: não alterar fitness, penalidades ou comportamento. Primeiro confirmar a configuração das execuções e adicionar testes controlados para as lacunas acima.**
