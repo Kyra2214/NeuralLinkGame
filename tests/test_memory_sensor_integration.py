@@ -328,3 +328,33 @@ def test_population_executor_wires_inherited_memory_into_real_child_life(tmp_pat
     finally:
         world_knowledge.close()
         manager.close()
+
+
+
+def test_real_episode_step_records_semantic_and_action_memory(tmp_path):
+    runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig())
+    base_observation = runner.observe()
+
+    class RecordingMemory:
+        def __init__(self):
+            self.records = []
+
+        def record_outcome(self, **kwargs):
+            self.records.append(kwargs)
+
+    semantic = RecordingMemory()
+    learning = RecordingMemory()
+    runner.semantic_memory = semantic
+    runner.learning_memory = learning
+
+    action = (0.0, 0.0)
+    runner.step(action)
+
+    assert len(semantic.records) == 1
+    assert len(learning.records) == 1
+    assert semantic.records[0]["observation"] == base_observation
+    assert learning.records[0]["observation"] == base_observation
+    assert learning.records[0]["action"] == action
+    assert learning.records[0]["individual_id"] == runner.agent_id
+    assert "reward" in semantic.records[0]
+    assert "reward" in learning.records[0]
