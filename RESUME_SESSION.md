@@ -247,3 +247,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Commit do novo teste: `22fff5a5acad8eeb635a9bcca9a677b208398a2f`; CI #306 ainda precisa terminar.
 - A cadeia técnica está melhor coberta: experiência por passo → consolidação/herança → nascimento real do descendente → sinais na observação neural. Ainda falta evidência comportamental de que o conhecimento herdado melhora escolhas, progresso ou taxa de conclusão.
 - Não desligar capacidades cognitivas, não injetar ações/rotas e não executar EXP-005 sem autorização explícita.
+
+
+### Capacidades A→B sempre ativas — CI #307/#308 pendente
+
+- O executor A→B foi alterado para usar sempre memória 2+X, sensor de mapa individual, decisão de chat enriquecida e planejamento contextual. Os argumentos CLI de liga/desliga dessas capacidades e a seleção legacy/2+X foram removidos do fluxo principal.
+- Dimensões adicionais esperadas: 28 entradas (20 mapa + 3 chat + 5 contexto de oferta) e 2 saídas (decisão de chat + modo de planejamento).
+- `expand_brain()` expande cérebros herdados antigos: entradas novas recebem peso zero e saídas novas são inicializadas deterministicamente; as saídas físicas antigas permanecem preservadas. Não há redução de dimensões. O fluxo fica estável porque todas as vidas novas usam a mesma configuração completa.
+- Regime de penalidade continua independente e não foi alterado; não implementar ainda a ideia futura de isentar ações durante missão.
+- Testes novos verificam capacidades sempre ativas no `_make_life()` e expansão de cérebro legado para as dimensões completas. Commits: `b706c8d4`, `0d8a0427`, `952697d2`. CI #307/#308 ainda em execução no momento deste registro.
