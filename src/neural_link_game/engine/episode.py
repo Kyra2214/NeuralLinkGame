@@ -208,6 +208,8 @@ class EpisodeRunner:
         self.collective_evidence_overlay = False
         # Linha de base do depósito durável carregada no nascimento (agregados e eventos, sem a própria linhagem).
         self.collective_baseline: dict[str, Any] | None = None
+        # Snapshot do catálogo coletivo carregado somente no nascimento desta vida.
+        self.collective_world_knowledge: tuple[dict[str, Any], ...] = ()
         # Remetentes cuja experiência já chega por herança (pai e ancestrais): fora do overlay coletivo.
         self.collective_excluded_senders: tuple[str, ...] = ()
         self._penalty_regime = "legacy"
@@ -1436,6 +1438,7 @@ class EpisodeRunner:
         """
         allowed = {
             "interaction-result", "object-property", "npc-dialogue", "experience-note",
+            "world-fact", "green-discovery",
         }
         if message_type not in allowed:
             raise ValueError(f"Tipo de mensagem coletiva não permitido: {message_type}")
@@ -1447,6 +1450,31 @@ class EpisodeRunner:
         self.collective_communication_stats["messages_sent"] += 1
         return message_id
 
+    def report_world_fact(
+        self, category: str, fact_key: str, payload: dict[str, Any], *,
+        confidence: float = 1.0, status: str = "observed",
+    ) -> int:
+        """Registra um fato no catálogo persistente e o anuncia aos indivíduos vivos.
+
+        Use categorias como map_cell, mission, npc, enemy, item, skill, obstacle
+        ou relationship. O payload pode conter posições factuais, nunca comandos.
+        """
+        if self.world_knowledge_memory is None:
+            raise RuntimeError("A memória coletiva compartilhada não está conectada.")
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("payload deve ser um objeto não vazio.")
+        fact_id = self.world_knowledge_memory.record_world_fact(
+            map_id=self.spatial_map_id, fact_key=fact_key, category=category,
+            payload=payload, individual_id=self.agent_id, generation=self.generation,
+            episode_id=self.episode_id, tick=self.world.tick,
+            confidence=confidence, status=status,
+        )
+        self.send_collective_chat("world-fact", {
+            "fact_id": fact_id, "fact_key": fact_key, "category": category,
+            "payload": payload, "status": status, "confidence": confidence,
+        })
+        return fact_id
+
     def collective_chat_history(
         self, *, limit: int = 100, include_self: bool = False
     ) -> tuple[dict[str, Any], ...]:
@@ -1454,7 +1482,7 @@ class EpisodeRunner:
         messages = self.recent_collective_messages(limit=limit)
         allowed = {
             "green-discovery", "interaction-result", "object-property",
-            "npc-dialogue", "experience-note",
+            "npc-dialogue", "experience-note", "world-fact",
         }
         # Mensagens espaciais antigas permanecem no banco para auditoria, mas não
         # voltam a ser distribuídas como coordenadas para indivíduos.
@@ -1485,7 +1513,7 @@ class EpisodeRunner:
             message_type = message["message_type"]
             chat_types = {
                 "green-discovery", "interaction-result", "object-property",
-                "npc-dialogue", "experience-note",
+                "npc-dialogue", "experience-note", "world-fact",
             }
             if message_type in chat_types:
                 if message["sender_id"] != self.agent_id:
@@ -1501,6 +1529,12 @@ class EpisodeRunner:
                             "message_type": message_type,
                             "payload": payload,
                         })
+                        area = payload.get("area") if isinstance(payload, dict) else None
+                        if isinstance(area, dict) and all(
+                            isinstance(area.get(axis), int) and not isinstance(area.get(axis), bool)
+                            for axis in ("x", "y")
+                        ):
+                            self._pending_collective_map_messages[message_id] = dict(message)
                         if self.semantic_knowledge_memory is not None:
                             interpreted = self.semantic_knowledge_memory.interpret(message)
                             if interpreted is not None:
@@ -1801,15 +1835,17 @@ class EpisodeRunner:
                 )
                 if self.world_knowledge_memory is not None:
                     previous_cell = details.get("consequence", {}).get("previous_cell", {})
-                    self.send_collective_chat("experience-note", {
-                        "subject": "spatial-cell-discovery",
-                        "result": "discovered",
-                        "outcome": "positive",
+                    cell_payload = {
+                        "area": {"x": x, "y": y},
                         "classification": "green",
-                        "discovery_tick": self.world.tick,
-                        "lesson": "a-new-cell-was-reached-by-this-individual",
+                        "result": "discovered",
+                        "previous_area": previous_cell if isinstance(previous_cell, dict) else {},
                         "evidence": "individual-entered-a-previously-unknown-cell",
-                    })
+                    }
+                    self.report_world_fact(
+                        "map_cell", f"map-cell:{self.spatial_map_id}:{x}:{y}",
+                        cell_payload, confidence=1.0, status="confirmed_traversed",
+                    )
 
     def report_wrong_path(
         self,
