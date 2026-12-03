@@ -76,4 +76,5 @@ def test_each_life_record_exposes_effective_penalty_and_planning_modes():
     assert _life_configuration_metadata(episode) == {
         "penalty_regime": "contextual",
         "contextual_planning_enabled": True,
+        "curiosity_enabled": True,
     }
