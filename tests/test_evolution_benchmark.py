@@ -1,4 +1,5 @@
-from neural_link_game.lab.evolution_benchmark import run_learning_benchmark
+from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+from neural_link_game.lab.evolution_benchmark import _random_baseline, run_learning_benchmark
 
 
 def test_multi_seed_benchmark_compares_evolution_with_random_control():
@@ -43,3 +44,17 @@ def test_multi_seed_benchmark_rejects_duplicate_seeds():
             population_size=2,
             max_steps=5,
         )
+
+
+
+def test_random_baseline_uses_the_same_life_policy_as_neural_population():
+    policy = IndividualLifePolicy(max_steps=1, minimum_score=-10**9)
+    report = _random_baseline(
+        seed=13,
+        population_size=2,
+        max_steps=12,
+        life_policy=policy,
+    )
+
+    assert report["life_policy"] == {"max_steps": 1, "minimum_score": -10**9}
+    assert all(individual["steps"] == 1 for individual in report["individuals"])
