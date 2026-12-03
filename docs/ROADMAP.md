@@ -13,7 +13,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 
 - O diálogo de novo experimento oferece Económico, Equilibrado e Desempenho, com limites máximos de população 8/16/32.
 - Os perfis são convertidos em `ExecutionBudget`: `max_workers=1` (execução serial deliberada até benchmark), `max_population_size`, `max_population_steps`, `max_wall_seconds` e `max_memory_bytes`.
-- O teto de memória é calculado no aparelho no momento da criação a partir de PSS do processo como linha de base e uma folga relativa à memória disponível, com piso de segurança; não usa `hard_memory_limit_bytes`/RLIMIT_AS.
+- O teto de memória é calculado no aparelho no momento da criação a partir de PSS do processo como linha de base e uma folga relativa à memória disponível, com piso desejado limitado ao teto de 35% da RAM física; não usa `hard_memory_limit_bytes`/RLIMIT_AS.
 - Battery Saver ou temperatura moderada reduzem um nível; temperatura severa força Económico. A UI aplica o teto efetivo também à validação do tamanho da população.
 - Os limites são persistidos no manifesto pelo contrato existente de `ExecutionBudget`; o núcleo aplica os limites por geração em execução rápida e ao vivo e recusa reproduzir uma geração parcial se tempo/passos/memória excederem o orçamento.
 - **Status:** presets Android, adaptação térmica/energia e integração no fluxo de criação escritos; sem build, teste, benchmark ou calibração em aparelho. Valores são heurísticos iniciais e permanecem `[~]`.
