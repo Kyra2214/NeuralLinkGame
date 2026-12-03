@@ -1,3 +1,15 @@
+## 2026-12-03 — Remoção de interruptor de curiosidade
+
+O usuário definiu que as capacidades cognitivas devem permanecer sempre ativas. Foram removidos `--curiosity`/`--no-curiosity`, o parâmetro interno correspondente e o metadado redundante `curiosity_enabled`. O `CuriosityArchive` continua sendo observado normalmente em todas as transições. O teste de metadados por vida voltou a validar apenas o regime de penalidade e o planejamento contextual.
+
+Commits: `0cfa8d5021a2da2a33647333291e21021d0dae19` e `f5bb7818cbee905f95f46c588c01cddcbb0c4667`.
+
+**Diretriz de projeto:** não criar interruptores para desligar capacidades cognitivas. Experimentos futuros devem observar o sistema com suas capacidades ativas, usando cenários, sementes e métricas para avaliar comportamento, sem desativar curiosidade, memória ou exploração.
+
+CI de validação desta correção: pendente no momento do registro.
+
+---
+
 ## 2026-12-03 — Controle de curiosidade no experimento A→B
 
 **Commits:** `4dc2762664a4681d0c9342179669496c959498de`, `7deabe879919e226134ca5ca2a8be9a85efabbc7`, `dac15499b9d8354bfc54855b89a8e6c8fac6ee0f` e correção de teste `f5ab0601642aeb43fa3fffe339e07bff8064904e`.
