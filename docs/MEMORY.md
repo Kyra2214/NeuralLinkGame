@@ -167,7 +167,7 @@ O TTL padrão é de duas rodadas globais da população. As mensagens são apaga
 As categorias são abertas, para representar mapa, missões, NPCs, inimigos, itens, habilidades, obstáculos, portas, chaves e relações. O método `EpisodeRunner.report_world_fact()` grava o fato no catálogo e publica a informação no chat para indivíduos vivos. Resultados estruturados enviados por `send_collective_chat()` também são consolidados no catálogo para que não desapareçam com o TTL do chat.
 
 **Regra de distribuição 2+X:**
-- **Nascimento:** o indivíduo consulta uma vez o catálogo geral e materializa o snapshot como evidência em sua memória semântica individual.
+- **Nascimento:** o indivíduo consulta uma vez o catálogo geral e materializa o snapshot como evidência em sua memória semântica individual. Até 128 fatos com localização também entram como ofertas espaciais pendentes; a ordem inicial é rotacionada deterministicamente pelo ID de cada indivíduo, permitindo que indivíduos diferentes comecem avaliando referências diferentes.
 - **Vida ativa:** o snapshot não é atualizado por consulta ao SQL geral. Novas descobertas chegam pelo chat temporário e podem ser avaliadas pelo próprio indivíduo.
 - **Limpeza do chat:** apagar mensagens não apaga fatos já consolidados no catálogo geral.
 
