@@ -168,3 +168,45 @@ def test_world_fact_requires_valid_provenance_and_confidence(tmp_path):
             map_id="map", fact_key="bad", category="npc", payload={"name": "shop"},
             individual_id="a", generation=0, episode_id="ep", tick=1, confidence=1.5,
         )
+
+
+def test_report_world_fact_persists_for_newborn_and_reaches_living_population(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    sender = _episode(memory, "explorer")
+    receiver = _episode(memory, "living-agent")
+
+    sender.report_world_fact(
+        "mission",
+        "mission:activate-switch:3:4",
+        {
+            "name": "activate-switch",
+            "area": {"x": 3, "y": 4},
+            "required_for_goal": True,
+            "status": "undiscovered",
+        },
+    )
+
+    facts = memory.read_world_facts(map_id=sender.spatial_map_id)
+    assert len(facts) == 1
+    assert facts[0]["category"] == "mission"
+    assert facts[0]["payload"]["area"] == {"x": 3, "y": 4}
+
+    receiver._ingest_collective_messages()
+    received = receiver.collective_chat_knowledge
+    assert len(received) == 1
+    assert received[0]["message_type"] == "world-fact"
+    assert received[0]["payload"]["payload"]["area"] == {"x": 3, "y": 4}
+    assert receiver._offer_cell(receiver.pending_collective_map_messages()[0]) == (3, 4)
+
+
+def test_structured_chat_facts_are_also_consolidated_for_future_births(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    sender = _episode(memory, "explorer")
+    sender.send_collective_chat(
+        "npc-dialogue",
+        {"npc_id": "merchant-1", "topic": "shop", "response": "sells-sword"},
+    )
+    facts = memory.read_world_facts(map_id=sender.spatial_map_id)
+    assert len(facts) == 1
+    assert facts[0]["category"] == "npc_dialogue"
+    assert facts[0]["payload"]["response"] == "sells-sword"
