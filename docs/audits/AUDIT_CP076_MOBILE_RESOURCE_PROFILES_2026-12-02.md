@@ -55,6 +55,7 @@ Os valores são limites iniciais heurísticos, não recomendações calibradas p
 - `abc7bd44` converte falha de validação em `Result.failure`.
 - `93ca6bb5`, `74cb6d7b`, `db79d268`, `d1f15021` aplicam ExecutionBudget também à geração ao vivo.
 - `1151d3b5`, `4cc22b00`, `8f373d0e` atualizam a documentação do estimador para refletir a base PSS atual.
+- `d2fed89a` faz o teto de 35% da RAM física prevalecer sobre o piso desejado de 384 MiB em aparelhos de pouca memória.
 
 ## Limites e validação
 
