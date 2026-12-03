@@ -28,7 +28,7 @@ from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.topology import EvolvableTopologyMutator, TopologyMutationConfig
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
-from neural_link_game.examples.exp005_maps import create_exp005_scenarios
+from neural_link_game.examples.scenario_maps import create_scenarios
 from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.semantic_memory import SemanticMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
@@ -483,7 +483,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.scenario is None:
         phase = create_single_goal_400_phase()
     else:
-        phase = next(item for item in create_exp005_scenarios() if item.metadata.get("scenario") == args.scenario)
+        phase = next(item for item in create_scenarios() if item.metadata.get("scenario") == args.scenario)
     goal_entity = next(entity for entity in phase.entities if entity.entity_type == "goal")
     goal = goal_entity.transform.position
     config = SimulationConfig(
