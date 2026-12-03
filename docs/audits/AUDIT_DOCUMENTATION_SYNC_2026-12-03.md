@@ -64,11 +64,15 @@ O workflow atual não executa JUnit, testes instrumentados, testes físicos, ben
 - `docs/TEST_RESULTS.md`
 - `docs/ROADMAP.md`
 - `docs/ANDROID.md`
+- `docs/ARCHITECTURE.md`
+- `docs/PROJECT_VISION.md`
 - `docs/audits/AUDIT_CP060_CP071_2026-12-02.md` (adendo)
 - `docs/audits/AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md` (adendo)
 - `docs/audits/AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md` (adendo)
 - `README.md`
 - `CHANGELOG.md`
 - `RESUME_SESSION.md`
+
+A visão e a arquitetura também foram atualizadas para retirar afirmações de fundação que já não descreviam o código atual e alinhar a prioridade ao motor agnóstico de jogos.
 
 Esta auditoria não afirma que cada uma das dezenas de páginas técnicas do repositório foi reescrita. Ela identifica o conjunto de documentos centrais com afirmações de estado que precisavam de sincronização e registra explicitamente o que permanece histórico ou pendente.
