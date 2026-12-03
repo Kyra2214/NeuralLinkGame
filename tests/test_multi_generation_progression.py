@@ -37,6 +37,13 @@ def test_descendants_execute_generation_one_and_two():
     assert second_cycle.execution_summary["all_finished"] is True
     assert second_cycle.execution_summary["population_steps"] >= 3
     assert all(member.episode.world.tick == 3 for member in generation_one.members)
+    # Além de avançar ticks, a saída neural deve chegar à física e produzir
+    # deslocamento observável em cada descendente desta amostra determinística.
+    for member in generation_one.members:
+        assert member.episode.last_neural_action is not None
+        assert sum(value * value for value in member.episode.last_neural_action) > 1e-8
+        assert member.episode.last_displacement is not None
+        assert sum(value * value for value in member.episode.last_displacement) > 1e-12
     assert generation_two.generation == 2
     assert len(generation_two.members) == 4
     assert all(member.generation == 2 for member in generation_two.members)
