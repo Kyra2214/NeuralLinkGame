@@ -171,3 +171,21 @@ O usuário definiu que não quer interruptores para ligar/desligar capacidades c
 A opção temporária `--curiosity/--no-curiosity` foi removida nos commits `0cfa8d5` e `f5bb781`; o `CuriosityArchive` continua observando todas as transições. O metadado redundante `curiosity_enabled` foi retirado. A documentação foi corrigida para remover o plano de A/B com curiosidade desligada.
 
 Próximo foco: observar o comportamento natural do agente em um experimento integrado, com capacidades ativas, registrando curiosidade, progresso, retenção e reutilização. Comparar cenários e seeds sem desligar subsistemas.
+
+
+## Decisão arquitetural: autonomia dentro da missão — 2026-12-03
+
+- ADR-016 registra o fluxo definitivo: usuário prepara/seleciona o mapa, define o objetivo e pressiona **GO**; o Neural decide sozinho como tentar cumprir a missão.
+- O usuário não ensina rotas, ações, sequências ou estratégias e não precisa controlar cada decisão.
+- **Todas as capacidades cognitivas ficam sempre ativas.** Não criar flags, opções, modos ou configurações para desligar curiosidade, memória, exploração, descoberta ou aprendizagem.
+- A autonomia é cognitiva e operacional **dentro do escopo autorizado**. O Neural não inicia missões sozinho, não muda o mapa/objetivo/configuração e não ultrapassa permissões definidas pelo usuário.
+- Avaliar com ambientes, objetivos, seeds e métricas, mantendo o cérebro completo ativo. Se não chegar a B, investigar a causa sem ensinar o caminho.
+- Esta decisão substitui qualquer plano anterior de A/B com curiosidade ligada/desligada. Não executar comparações que desliguem capacidades.
+- Referência: [ADR-016](docs/decisions/ADR-016-autonomia-dentro-da-missao.md).
+
+## CI mais recente confirmado — execução #299
+
+- [GitHub Actions 47019726389](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019726389), commit `f5bb7818cbee905f95f46c588c01cddcbb0c4667`: **510 testes Python aprovados, 9 subtests aprovados, zero falhas**.
+- APK debug compilado com sucesso e artefato publicado; 1 APK antigo removido, preservando o atual.
+- Há avisos de depreciação das actions/Node no workflow, mas nenhum warning de pytest foi reportado na saída da suíte.
+- Limite: build debug não substitui testes Kotlin/JUnit, instrumentação ou validação em aparelho físico.
