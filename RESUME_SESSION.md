@@ -38,7 +38,7 @@ Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/A
 - Todos usam `max_workers=1` até benchmark comprovar vantagem e segurança térmica do paralelismo.
 - `max_memory_bytes` usa PSS atual do processo como linha de base e folga calculada pela memória disponível, com piso de 384 MiB e teto proporcional à memória física; não usa RLIMIT_AS.
 - Battery Saver/temperatura moderada reduz um nível; temperatura severa força Econômico. A UI mostra o perfil efetivo e limita a população; o repositório repete a validação imediatamente antes de criar o experimento.
-- Orçamento é enviado em `experiments.create` e persistido pelo `ExperimentMetadataBuilder`. O núcleo aplica limites de passos, tempo, população e RSS por geração.
+- Orçamento é enviado em `experiments.create` e persistido pelo `ExperimentMetadataBuilder`. O núcleo aplica limites de passos, tempo, população e RSS por geração tanto em execução rápida quanto em LiveRun.
 - Commits principais: `d4c6f47`, `7bf229d`, `226f138`, `b917ce7`, `3ebeac6`, `39e240a`, `df82da9`, `1603aa1`, `26c22f5`, `8ba4565`, `abc7bd4`.
 - **Validação pendente:** sem build, testes ou benchmark; limites são heurísticos e precisam de calibração em aparelho.
 
