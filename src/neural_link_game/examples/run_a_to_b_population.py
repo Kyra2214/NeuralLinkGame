@@ -486,7 +486,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
     print("Seleção: morte por -30 pode herdar Alfa ou representante do arquivo; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
-    print("Vida: 400 passos ou pontuação -30. Renascimento automático em A.")
+    print(f"Vida: até {args.life_max_steps} passos ou pontuação -30. Renascimento automático em A.")
+    if args.max_generations is not None:
+        print(f"Limite de linhagem: geração {args.max_generations}; ao criá-la, cessam os nascimentos.")
     print("Memória episódica privada por indivíduo; arquivo completo reservado ao observatório.")
     print("Memória espacial coletiva conectada; observações ambientais preservam origem e histórico.")
     print("Memória semântica: consolida resultados por contexto sensorial e alimenta três entradas do cérebro.")
@@ -575,6 +577,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
                 if episode.status == "success":
                     winner = episode
+                    stop_reason = "victory"
                     break
 
                 if episode.status != "running":
@@ -609,8 +612,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                         }, ensure_ascii=False) + "\n")
                     if len(completed_lives) > 100:
                         completed_lives.pop(0)
-                    if generation_limit_reached:
-                        continue
                     if (
                         isinstance(episode.agent.brain, NeuralNetwork)
                         and (
@@ -629,6 +630,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                             generation=episode.generation,
                             curiosity_score=curiosity_scores.get(episode.agent_id, 0.0),
                         )
+
+                    if generation_limit_reached:
+                        if population_memory is not None:
+                            population_memory.consolidate_and_release(
+                                individual_id=episode.agent_id,
+                                generation=episode.generation,
+                                episode_id=episode.episode_id,
+                            )
+                        continue
 
                     alpha = None
                     if episode.reason == "score_floor":
