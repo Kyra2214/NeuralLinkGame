@@ -14,7 +14,7 @@ A proposta combina três ideias centrais:
 
 O projeto começa com um ambiente mínimo: uma bola precisa encontrar a linha de chegada em um percurso desconhecido. Depois, os desafios evoluem para mapas variáveis, armadilhas, obstáculos, inimigos, teletransportes, enigmas, objetos manipuláveis e objetivos de longo prazo.
 
-O app é **Android**: o núcleo (Python) roda embarcado e a interface (Kotlin/Compose) fala com ele por uma fachada de serviço em JSON. As fases são documentos JSON versionados, que o editor por toque (em desenvolvimento, Fase 24) monta sobre uma grade, sem alterar o código do cérebro neural.
+O protótipo atual combina um núcleo Python de simulação, percepção, redes neurais, população/evolução e memória com uma interface Android Kotlin/Compose conectada por uma fachada JSON. O foco principal é o motor/cérebro: receber um objetivo e permitir que os agentes descubram como agir, sem receber trajetórias ou estratégias prontas. O editor e a visualização são ferramentas de laboratório, não o produto final.
 
 ## Princípios
 
@@ -61,7 +61,10 @@ O app é **Android**: o núcleo (Python) roda embarcado e a interface (Kotlin/Co
 - [Perfis corporais e interfaces sensório-motoras](docs/BODY_PROFILES.md)
 - [Integridade, backup e restauração](docs/DATA_INTEGRITY_BACKUP.md)
 - [Requisitos de hardware](docs/HARDWARE_REQUIREMENTS.md)
-- [Benchmark e robustez operacional](docs/DATA_INTEGRITY_BACKUP.md)
+- [Benchmark e robustez operacional](docs/PERFORMANCE.md)
+- [Resultados de testes](docs/TEST_RESULTS.md)
+- [Guia de testes automatizados e cobertura](docs/AUTOMATED_TESTS.md)
+- [Auditoria de sincronização documental](docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md)
 - [Migrações de dados](docs/DATA_INTEGRITY_BACKUP.md#migração-de-documentos-versionados)
 - [Cooperação multi-indivíduo](docs/COOPERATION.md)
 - [Evolução de topologias neurais](docs/TOPOLOGY_EVOLUTION.md)
@@ -102,11 +105,11 @@ O objetivo de longo prazo é investigar até onde uma população de agentes com
 
 ## Plataformas
 
-Android: núcleo Python (Chaquopy) com interface Kotlin/Compose (Fase 24, em desenvolvimento). Veja `docs/ANDROID.md`.
+Android: protótipo de laboratório com núcleo Python (Chaquopy) e interface Kotlin/Compose. O CI compila o APK debug; testes em aparelho e validação física continuam pendentes. Veja `docs/ANDROID.md`.
 
 ---
 
-Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md) e o [arquivo de retomada](RESUME_SESSION.md) para o estado detalhado.
+Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md), o [guia de testes automatizados](docs/AUTOMATED_TESTS.md), os [resultados de testes](docs/TEST_RESULTS.md) e o [arquivo de retomada](RESUME_SESSION.md) para o estado detalhado.
 
 
 ## Experimentos controlados
