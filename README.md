@@ -73,6 +73,7 @@ O protótipo atual combina um núcleo Python de simulação, percepção, redes 
 - [Desafios avançados e interações](docs/ADVANCED_CHALLENGES.md)
 - [Dependências e licenças](docs/DEPENDENCIES.md)
 - [Visão do projeto](docs/PROJECT_VISION.md)
+- [Futuras ideias](docs/FUTURAS_IDEIAS.md): perfis especializados de agentes e possível camada cognitiva, registrados como propostas para depois da validação do sistema atual.
 - [Roadmap](docs/ROADMAP.md)
 - [Identidade visual](docs/BRAND.md)
 - [Fases demonstrativas](docs/EXAMPLE_PHASES.md)
