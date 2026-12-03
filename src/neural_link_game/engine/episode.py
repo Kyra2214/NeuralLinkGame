@@ -1356,11 +1356,15 @@ class EpisodeRunner:
                     "layer_id": "default",
                     "block_id": f"{x}:{y}",
                     "cell": {"x": x, "y": y},
-                    "last_entry_from": dict(area.get("previous_cell", {})) if isinstance(area.get("previous_cell"), dict) else None,
-                    "entry_direction": area.get("entry_direction"),
+                    "last_entry_from": (
+                        dict(fact_payload.get("previous_area", fact_payload.get("previous_cell", {})))
+                        if isinstance(fact_payload.get("previous_area", fact_payload.get("previous_cell", {})), dict)
+                        else None
+                    ),
+                    "entry_direction": fact_payload.get("entry_direction"),
                     "shared_by": message["sender_id"],
                     "shared_at_tick": message["tick"],
-                    "classification": payload.get("classification"),
+                    "classification": fact_payload.get("classification"),
                 },
                 individual_id=self.agent_id,
                 generation=self.generation,
