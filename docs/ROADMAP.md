@@ -21,7 +21,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 ## CP-075: execução Android em primeiro plano e retomada por checkpoint
 
 - Serviço Android `ExperimentForegroundService` declarado como foreground service `specialUse`, com notificação persistente, `PARTIAL_WAKE_LOCK` durante a execução, ação para parar após a geração atual e restauração do identificador em caso de recriação do processo.
-- A tela de Experimentos oferece **Segundo plano** para iniciar a execução sem manter a Activity visível; estado é sincronizado por broadcast/SharedPreferences, e o cartão permite solicitar parada sem abrir a notificação.
+- A tela de Experimentos oferece **Segundo plano** para iniciar a execução sem manter a Activity visível; estado é sincronizado por broadcast/SharedPreferences com PID para ignorar estado fantasma após force-stop, e o cartão permite solicitar parada sem abrir a notificação.
 - O serviço consulta o estado no núcleo; reativa sessões inativas com `experiments.resume`; avança gerações rápidas com `experiments.run_generation` ou continua uma geração ao vivo por `experiments.live_step` em lotes, sem exigir renderização.
 - O núcleo grava checkpoint de entrada e diário de recuperação antes da geração e persiste a próxima população ao concluir. Se o processo for encerrado durante a geração, a retomada recomeça da última fronteira íntegra; a geração parcial não é declarada concluída.
 - A ação de parar solicita encerramento após a geração em curso; o pedido é persistido para sobreviver a recriação do processo.
