@@ -1,4 +1,13 @@
 ## [Unreleased] - 2026-12-03
+### Catálogo coletivo de conhecimento do mundo
+- Adicionada a tabela append-only `world_facts` ao banco geral, com categoria, chave estável, payload, proveniência, confiança e estado; migração automática do schema 2 para 3.
+- Recém-nascidos consultam um snapshot do catálogo e materializam os fatos em sua memória semântica individual. Vidas ativas não atualizam esse snapshot pelo SQL geral.
+- Mensagens tipadas `world-fact` e `green-discovery` podem transmitir localizações; comandos, vetores de ação e rotas continuam filtrados.
+- Descobertas espaciais verdes passam a ser persistidas no catálogo e anunciadas aos indivíduos vivos como ofertas espaciais opcionais.
+- Resultados estruturados de chat também são consolidados no catálogo para sobreviver à expiração das mensagens.
+- Adicionados testes para persistência, proveniência, distribuição espacial e filtragem de comandos. Execução da suíte e CI ainda pendentes nesta alteração.
+
+## [Unreleased] - 2026-12-03
 ### Sincronização documental e validação multi-geração
 - Criado `docs/AUTOMATED_TESTS.md`, com escopo do workflow, mapa da suíte Python, resultado mais recente e lacunas de cobertura.
 - Criada auditoria de sincronização documental em `docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md`.
