@@ -299,3 +299,23 @@ Novos testes:
 A execução valida a remoção do interruptor temporário de curiosidade e a correção da expectativa de metadados. A suíte não reportou warnings de pytest. Permanecem avisos de depreciação de ferramentas/actions no workflow. O build é debug e não substitui validação Kotlin/JUnit, instrumentação ou aparelho físico.
 
 **Decisão de projeto:** todas as capacidades cognitivas permanecem ativas. Não criar comparações A/B desligando curiosidade ou qualquer outra capacidade. Avaliar por cenários, objetivos, seeds e métricas com o cérebro completo.
+
+
+## 2026-12-03 — CI #301: integração dos sensores de memória
+
+**Execução:** [47020837006](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47020837006), commit `ea2eefae97d0a534bb0fffa526da0a43c25d13d3`.
+
+- Suíte Python: aprovada.
+- Build APK debug: aprovado.
+- Publicação do APK: aprovada.
+- Limpeza de APKs antigos: aprovada.
+
+O teste `tests/test_memory_sensor_integration.py` verifica que a memória semântica e habilidades validadas aparecem na observação neural e que a ação continua sendo gerada pela rede. Não prova, isoladamente, transferência entre gerações.
+
+## 2026-12-03 — CI #302: herança de conhecimento entre gerações
+
+**Execução:** [47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133), commit `7e9eb7b812f730d3f80069dadb8eeeef2822c82f).
+
+Foi adicionado um teste de integração que usa o fluxo real de memória populacional: geração 0 registra evidência semântica e uma habilidade validada; o conhecimento é consolidado; geração 1 herda os registros; os sensores recuperam o conhecimento no contexto correspondente e o incluem na observação neural. O teste também verifica que a rede continua decidindo a ação.
+
+**Estado no momento desta atualização:** execução enfileirada; resultado ainda não confirmado.
