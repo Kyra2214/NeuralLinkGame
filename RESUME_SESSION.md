@@ -1,179 +1,74 @@
 # NeuralLinkGame: retomada de sessão
 
-> **Regra inviolável (ler primeiro):** código e documentação não se misturam. Experimentos existem só em documentos; nada de experimento (IDs, perfis, configs, diretórios, comentários) entra em `src/`, `tests/`, `scripts/` ou `android/`. Verificar com `python scripts/check_code_docs_separation.py` antes de cada checkpoint.
+**Atualizado:** 2026-12-03  
+**Branch autorizada:** `main`  
+**Estado:** protótipo em desenvolvimento. Não há release publicada.
 
-**Atualizado em:** 2026-12-03 (CI #267 aprovado; regressão multi-geração adicionada e aguardando CI)
+## Regra de trabalho atual
 
-## Retomada prioritária: validação comportamental das gerações descendentes
+- O objetivo é desenvolver um motor/cérebro agnóstico de jogos. Recebe-se o objetivo; o agente deve descobrir como alcançá-lo. Não injetar trajetórias, direções ou estratégias prontas para fazê-lo passar.
+- O protótipo 10×10/A→B é um laboratório de comportamento, não o produto final. Pokémon FireRed é um benchmark futuro desejado, não uma capacidade já implementada.
+- Implementação diretamente no GitHub, sem depender de ZIP.
+- **Testes durante o desenvolvimento são permitidos e desejados.** O GitHub Actions é o laboratório de regressão; adicionar cobertura comportamental quando houver uma lacuna real.
+- Distinguir implementação, teste automatizado, build debug e validação física. Não declarar aprendizagem sem métricas de aprendizagem.
+- Não preparar release, assinatura ou publicação como prioridade. APK debug é apenas artefato de desenvolvimento.
+- Manter código e documentação separados conforme o verificador do projeto; configurações/relatos de experimentos pertencem à documentação, enquanto os testes automatizados do comportamento do produto permanecem em `tests/`.
 
-- **Regra atual de validação (2026-12-03):** testes podem e devem ser executados durante o desenvolvimento. O GitHub Actions é o laboratório de regressão; adicionar testes comportamentais ao workflow quando necessário. A regra antiga de adiar testes até 100% do roadmap está revogada.
-- CI #202 (commit anterior à CP-072): 38 falhas, 449 aprovados e 2 ignorados. CI #203 (CP-072): 39 falhas, 451 aprovados e 2 ignorados. O #203 revelou também uma regressão de round-trip no rascunho do editor; a serialização foi corrigida em `4b7485f`, ainda sem rerun.
-- Correções publicadas na `main`: `e93d074` alinha fixtures e contratos coletivos, corrige o payload do Observatório e compartilha alertas de repetição por identificador opaco sem coordenadas; `2a38b0b` corrige a conversão da velocidade mini-grid e o fator de velocidade do experimento A-B.
-- Contratos preservados: episódios permanecem privados por indivíduo; descobertas espaciais não são enviadas como mensagens com coordenadas; alertas coletivos não expõem células; mensagens precisam conter campos permitidos pelo sanitizador; tipos antigos de bloco não são reintroduzidos.
-- CI #204: 488 aprovados, 2 ignorados, 2 falhas (normalização de `layer_id` e cenário não determinístico do piso). CI #205/#206: 489 aprovados, 2 ignorados, 1 falha; o cenário do piso foi ajustado para iniciar a LiveRun antes de preparar a pontuação e considerar a recompensa de +2 pela primeira descoberta.
-- CI #207: 490 aprovados, 2 ignorados; suíte Python verde, mas compilação Android apontou referência anulável e conversões `Float`/ `Double` em `PhaseEditorScreen.kt`. Corrigido em `f263eee`.
-- **CI #208 aprovado:** 490 testes aprovados, 2 ignorados, 1 aviso e 9 subtestes; Gradle `BUILD SUCCESSFUL`; APK debug compilado e artefato `NeuralLinkGame-debug-apk` publicado. [Execução #208](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/46986553146).
-- **CI #267 aprovado em 2026-12-03:** commit `12e88fc4cd693a3912af7c960ceda2bfcbf13e8d`; suíte Python, compilação Android debug e publicação do artefato `NeuralLinkGame-debug-apk` concluídas. A configuração Chaquopy/ABI foi corrigida removendo splits redundantes e mantendo `ndk.abiFilters` em `defaultConfig`. [Execução #267](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47002938176). Isso não substitui teste físico nem validação comportamental de longa duração.
-- **Regressão multi-geração:** `tests/test_multi_generation_progression.py` executa gerações 0→1→2 sem injetar ações/estratégias. CI #268 aprovado: 491 testes Python passaram, 2 ignorados, APK debug compilado e artefato publicado. Commit base `5a49bba8998eeb12e7b0cf06d2ca954e93678068`. O teste foi fortalecido no commit `96d42ab5a95536f87e32a1ad62fe74063531a574` para exigir saída neural e deslocamento físico não nulos em cada descendente da amostra; CI #269 aprovado (491 testes Python, 2 ignorados, APK debug compilado e publicado). A cobertura foi ampliada para executar a geração 2, exigir ação neural e deslocamento físico em seus indivíduos e produzir a geração 3 no commit `3433888aa971676ec4ae04b4bfe79d21a340edce`; CI #270 aprovado: 491 testes Python passaram, 2 ignorados, APK debug compilado e artefato publicado. Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/audits/AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md). [CI #268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833) · [CI #269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583).
-- CP-074 iniciada e registrada: integração Android de importação/exportação NLGBundle via Storage Access Framework. Implementação Kotlin/Compose publicada; build e validação em dispositivo ficam reservados ao marco final.
-- CP-075 implementada: serviço Android em primeiro plano com notificação persistente, `PARTIAL_WAKE_LOCK`, execução rápida/ao vivo sem Activity, retomada por `experiments.resume`, estado sincronizado com a UI via broadcast e PID, parada na fronteira de geração (inclusive LiveRun), proteção contra estado fantasma após force-stop e reporte de falhas de execução no Snackbar/notificação e encerramento correto do serviço após a ação de parada. Build, testes, teste físico e revisão da política `specialUse` continuam pendentes; a notificação final preserva erros e o serviço encerra corretamente após a parada.
-- CP-076 implementada: presets Econômico/Equilibrado/Desempenho, conversão para `ExecutionBudget`, teto de população validado na UI e no repositório, memória baseada em PSS + folga (384 MiB desejados, sempre limitados a 35% da RAM física), redução por Battery Saver/temperatura e execução serial. Limites de passos/tempo/RSS agora também são aplicados por `LiveRun.advance`; números seguem heurísticos e aguardam benchmark/calibração em aparelho.
-- CP-077: protocolo de benchmark Android preparado em `docs/ANDROID_BENCHMARK_PROTOCOL.md`; nenhuma medição física foi executada. Não escolher hotspots nem portar algoritmos até coletar resultados nas três classes de aparelhos.
-- CP-078: Gradle configurado para APKs por ABI e assinatura via NLG_RELEASE_*; tarefas release são bloqueadas sem assinatura; SBOM ganhou `--android-gradle`; licenças diretas e procedimento de release documentados. O wrapper Gradle está incompleto (faltam scripts/JAR); sem keystore, build, assinatura, SBOM executado ou inventário real de bibliotecas por ABI.
-- Relatório específico: [docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md).
-- Auditoria CP-075: [AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md](docs/audits/AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md).
-- Auditoria CP-076: [AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md](docs/audits/AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md).
-- Auditoria CP-077: [AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md](docs/audits/AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md).
-- Auditoria CP-078: [AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md](docs/audits/AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md).
+## Estado atual confirmado
 
+### CI e build
 
-**Branch autorizada:** main  
-**Trabalho atual:** implementação diretamente no GitHub, sem ZIP. Últimas correções: serviço foreground agora honra parada após LiveRun terminar, usa `last_cycle.generation` na notificação e sincroniza status com o cartão; `LiveRun.advance` aplica os mesmos limites de ExecutionBudget da execução rápida. CP-072 publicado em `7befc44` com pareamento explícito de teletransportadores por ID; CP-073 (`1440614`) adiciona interpolação visual X/Y dos marcadores no mapa ao vivo, sem alterar o núcleo ou os ticks lógicos. CP-072 teve uma regressão de round-trip no campo `properties` vazio identificada pela execução automática #203 e corrigida em `4b7485f` (omissão condicional do campo); a correção foi revalidada no CI #208. A execução #203 falhou com 39 testes, contra 38 falhas já presentes na #202; build Android foi ignorado por falha na suíte Python. O CI #208 aprovou 490 testes Python e compilou o APK debug; não houve teste JUnit nem simulação manual em dispositivo. CP-060 está implementado em código: arraste subcelular, validação geométrica compartilhada, persistência de `metadata.grid_editor` e reabertura/atualização da mesma fase; regressões escritas, NÃO executadas. CP-065 adicionou `trap` e `safe_zone` circulares ao editor; CP-071 integrou `key`, `door`, `teleporter` e `crate` à paleta Android e à conversão do serviço, com propriedades editáveis e referências validadas. Teletransportadores agora aceitam `pair_id` explícito; todos devem usar ID quando o recurso é ativado e cada ID deve ocorrer exatamente duas vezes. Sem IDs, permanece o pareamento sequencial legado. CP-061 permanece como auditoria prioritária: a escala de movimento mini-grid foi corrigida e existe regressão que acompanha gerações 1→3, mas nenhuma execução confirmou a causa única do sintoma. CP-066 acrescentou velocidade física e contatos de colisão por indivíduo ao quadro ao vivo. CP-067 classifica a causa observável de imobilidade (`zero_action`, `collision_blocked`, `no_displacement`, `moving`, `not_observed`) e expõe se a penalidade de inatividade já foi aplicada. Auditoria estática: no regime `legacy`, a penalidade -50 exige 10 passos sem deslocamento e ação praticamente nula; ação não nula bloqueada por contato não aciona esse gatilho. `EpisodeRunner` inicia em `legacy`. Correção importante da auditoria: embora `EvolutionCoordinator` aceite `life_policy=None`, `CoreService` converte política ausente em `IndividualLifePolicy()` (padrões: 1000 passos e piso -30) na criação e na retomada; a política é ligada a cada indivíduo. O serviço não sobrescreve `penalty_regime`, então o padrão `legacy` do episódio permanece ativo. Assim, -50 por inatividade pode acionar `score_floor` no mesmo tick se a ação for praticamente nula e o indivíduo ficar parado por dez ticks. CP-068 expõe a política efetiva e o motivo de término no quadro ao vivo. CP-069 auditou estaticamente `forward_with_trace`, sensores padrão, clonagem/mutação, reprodução, conexão e conversão de ação: não foi encontrado caminho diferente por geração; o corpo circular normaliza ações acima de 1e-12, então saída pequena não significa movimento lento; o serviço desliga replay episódico e não injeta ações coletivas. CP-070 identificou outras rotas terminais: repetição de célula -30, pressão exploratória -10, armadilhas, teletransportadores perigosos e falha de objetivo. O motivo `episode_reason` e os eventos devem ser cruzados na execução final. A causa do sintoma ainda depende de observar ações e deslocamentos reais nas gerações 1→3. Últimos commits de estabilidade: `e93d074`, `2a38b0b`, `23f9882`, `4d4840a`, `6bdf35a`, `cfc1595`, `41ed5f0` e `f263eee`. CI #208 aprovado; regressões Python executadas, compilação principal Android aprovada, sem execução de JUnit, benchmark ou teste manual em dispositivo.
+- **CI #270 aprovado**, commit de código `3433888aa971676ec4ae04b4bfe79d21a340edce`: 491 testes Python aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados; Gradle 8.9 compilou o APK debug e publicou `NeuralLinkGame-debug-apk`. [Execução #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940).
+- CI #267 corrigiu a configuração ABI/Chaquopy e também compilou o APK debug. [Execução #267](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47002938176).
+- CI #268 e #269 foram etapas intermediárias da regressão multi-geração. [#268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833) · [#269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583).
+- O workflow executa pytest e compila APK debug. Não executa JUnit/Kotlin, instrumentação Android, instalação em aparelho, benchmark físico ou release.
+- Os commits documentais posteriores ao código testado não acionam CI porque o filtro do workflow não inclui mudanças somente em documentação. Não atribuir a eles uma nova execução.
 
+### Regressão multi-geração
 
-Relatório completo: [docs/audits/AUDIT_CP060_CP071_2026-12-02.md](docs/audits/AUDIT_CP060_CP071_2026-12-02.md), atualizado com CP-072/073 e auditoria do CI.
+Arquivo: `tests/test_multi_generation_progression.py`.
 
-## CP-076: perfis adaptativos de recursos móveis
+- Executa a geração 0, depois os descendentes da geração 1 e depois os descendentes da geração 2.
+- Verifica produção das gerações 1, 2 e 3, tamanho populacional, parentesco e encerramento dos ciclos.
+- Exige saída neural não nula e deslocamento físico não nulo em todos os indivíduos amostrados das gerações 1 e 2.
+- Não injeta ações nem estratégias.
+- **Limite:** comprova execução e movimento na amostra determinística, não aprendizagem de A→B, melhora de score, taxa de sucesso ou generalização.
 
-- Presets: Econômico (até 8 indivíduos, 50.000 passos por geração, 600 s), Equilibrado (até 16, 100.000 passos, 1.200 s) e Desempenho (até 32, 200.000 passos, 1.800 s).
-- Todos usam `max_workers=1` até benchmark comprovar vantagem e segurança térmica do paralelismo.
-- `max_memory_bytes` usa PSS atual do processo como linha de base e folga calculada pela memória disponível, com piso de 384 MiB e teto proporcional à memória física; não usa RLIMIT_AS.
-- Battery Saver/temperatura moderada reduz um nível; temperatura severa força Econômico. A UI mostra o perfil efetivo e limita a população; o repositório repete a validação imediatamente antes de criar o experimento.
-- Orçamento é enviado em `experiments.create` e persistido pelo `ExperimentMetadataBuilder`. O núcleo aplica limites de passos, tempo, população e RSS por geração tanto em execução rápida quanto em LiveRun.
-- Commits principais: `d4c6f47`, `7bf229d`, `226f138`, `b917ce7`, `3ebeac6`, `39e240a`, `df82da9`, `1603aa1`, `26c22f5`, `8ba4565`, `abc7bd4`.
-- **Validação pendente:** sem build, testes ou benchmark; limites são heurísticos e precisam de calibração em aparelho.
+Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/audits/AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md).
 
-## CP-075: execução Android em primeiro plano
+## Documentação de referência
 
-- `ExperimentForegroundService` mantém a execução em foreground service `specialUse`, com notificação de progresso, `PARTIAL_WAKE_LOCK` durante a execução e ação **Parar após geração**.
-- A tela de Experimentos expõe **Segundo plano** para sessões ativas.
-- O serviço consulta `experiments.status`, chama `experiments.resume` quando a sessão precisa ser reconstruída, executa `experiments.run_generation` ou continua uma sessão ao vivo com `experiments.live_step` em lotes de 500 passos.
-- O núcleo persiste checkpoint de entrada/diário de recuperação antes da geração e checkpoint da próxima população ao concluir. Se o processo for encerrado durante a geração, a retomada parte da última fronteira íntegra.
-- ID do experimento e pedido de parada ficam em SharedPreferences para recuperação após recriação do serviço. Uma segunda execução com outro ID não substitui a sessão ativa.
-- Manifesto: permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `WAKE_LOCK`; subtipo `specialUse` descrito. O app solicita permissão de notificação antes de iniciar; se negada, ainda pode executar, mas a notificação pode ficar restrita ao Gerenciador de tarefas. Elegibilidade/política de distribuição precisa de validação.
-- **Validação pendente:** nenhum build, teste, benchmark ou teste físico executado nesta etapa. Não declarar CP-075 validada antes do marco final.
+- [Guia de testes automatizados](docs/AUTOMATED_TESTS.md): o que a suíte verifica, o que o CI executa e lacunas.
+- [Resultados de testes](docs/TEST_RESULTS.md): números e histórico de execuções.
+- [Roadmap](docs/ROADMAP.md): planejamento e estado por checkpoint.
+- [Auditoria de sincronização documental](docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md): divergências e correções desta rodada.
+- [Visão do projeto](docs/PROJECT_VISION.md) e [arquitetura](docs/ARCHITECTURE.md).
+- [Protocolo de benchmark Android](docs/ANDROID_BENCHMARK_PROTOCOL.md): protocolo pronto, medições físicas pendentes.
 
-## CP-074: armazenamento Android e NLGBundle
+## Pendências técnicas prioritárias
 
-- Diretório privado preservado em `filesDir/nlg-project`.
-- Aba **Dados** adicionada à navegação inferior com exportação e importação via Storage Access Framework.
-- Importação: copia URI para `inbox/`, executa `bundles.verify`, chama `bundles.import` somente se a verificação passar e remove a cópia temporária no `finally`.
-- Exportação: cria pacote em `exports/`, confere o caminho canônico dentro da raiz privada e copia para a URI de destino escolhida pelo usuário.
-- Núcleo mantém validação de caminhos, integridade e recusa de sobrescrita. Não foi solicitada permissão ampla de armazenamento.
-- Commits de implementação: `b8e9300`, `eaff047`, `1424759`, `d0eb005`, `f361aa8`, `1098116`, `45fb296`, `78e5500`.
-- Documentação: CP-074 em `docs/ROADMAP.md`, `docs/ANDROID.md`, `CHANGELOG.md` e auditoria específica.
-- **Validação pendente:** nenhum teste, build, benchmark ou teste em dispositivo foi executado nesta etapa. Manter a validação para depois de 100% do roadmap.
+1. Medir aprendizagem real: score, distância ao objetivo, taxa de sucesso e diversidade ao longo de gerações, com múltiplas seeds e horizonte adequado.
+2. Criar baseline de controle sem ensinar estratégia e sem injetar trajetórias.
+3. Corrigir a lógica real se a avaliação revelar falha de reward, seleção, herança, mutação, observação ou ação.
+4. Validar em Android físico o editor, serviço foreground, recuperação, permissões, memória e estabilidade.
+5. Executar testes JUnit/Kotlin e instrumentados; o workflow atual apenas compila o app.
+6. Realizar benchmark em aparelhos reais antes de otimizar/portar hotspots.
 
-## CP-073: movimento visual contínuo
-- `LiveScreen` interpola X/Y dos indivíduos entre os estados recebidos do núcleo; duração adaptada ao modo de velocidade.
-- Apenas os marcadores são animados. Decisões, ticks, física, colisões, pontuação e trilhas reais não são alterados.
-- Implementação registrada em `1440614`; build Android não executado.
+## Estado Android
 
-## Auditoria prioritária: descendentes imóveis (CP-061)
+- CI #267–#270 compilou APK debug com sucesso.
+- CP-074/075/076 têm integração implementada, mas o comportamento real de importação/exportação, execução em segundo plano, retomada, orçamento e adaptação térmica ainda precisa de validação física.
+- CP-077 tem protocolo documental; não há medições reais.
+- CP-078 trata de infraestrutura futura de release/SBOM. Não é prioridade e não existe release assinada/publicada.
 
-- Sintoma reportado: indivíduos das gerações posteriores à 0 nascem, permanecem parados e morrem.
-- Auditoria estática: `PopulationBreeder.breed()` cria nova população, clona cérebros de elites e muta os demais; chama `child_member.episode.attach_brain(...)` para cada filho. `PopulationRunner` executa `observe()` → `decide()` → `step()` em cada membro ativo. `LiveRun` usa o mesmo runner após iniciar cada geração.
-- **Causa concreta encontrada e corrigida:** `_configure_mini_grid_movement()` dividia `max_speed` por 10. Com fator padrão 1 e `fixed_delta_seconds=1/60`, isso deslocava só 0,001667 unidade por tick, 60 vezes menos que uma mini-célula de 0,1 unidade. É um defeito concreto que pode explicar a aparência de imobilidade, mas ainda não está confirmado como causa única do sintoma geracional. Agora a velocidade-base é `1 / (MINI_GRID_SUBDIVISIONS * fixed_delta_seconds)`, multiplicada pelo fator configurado, para movimento direcional e diferencial.
-- CP-061 adicionou `EpisodeRunner.last_action`/`last_displacement` e expõe modo/velocidade efetiva, ação neural, origem de replay de memória, ação selecionada, magnitude, deslocamento e `stationary_steps` no quadro ao vivo. A regressão Python que acompanha gerações 1, 2 e 3 passou na suíte do CI #208; a simulação interativa/manual continua pendente.
-- Teste existente `test_episode_moves_one_mini_cell_per_tick` e novo teste com `fixed_delta_seconds` 1/30, 1/60 e 1/120 passaram no CI #208. A regressão de gerações 1→3 também passou na suíte Python; falta apenas observação manual/interativa no dispositivo.
-- Próximo passo: a auditoria estática de reprodução neural, seleção de ação, vida, reset, integração física e colisões está concluída (CP-068/069); o próximo passo é seguir para as pendências do roadmap e preservar a validação empírica para o marco final; não introduzir movimento forçado ou direção fixa. A confirmação empírica fica reservada à validação final após 100% do Roadmap.
-- CP-066: `service/live_run.py` expõe velocidade física e contatos de colisão associados ao indivíduo, além de `movement_blocked_by_contact`. É telemetria somente leitura; não altera cérebro, movimento, pontuação ou sobrevivência. NÃO executado.
+## Histórico
 
+Os detalhes históricos das fases e falhas anteriores foram preservados em:
+- [AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/audits/AUDIT_CI_REPAIR_202_203_2026-12-02.md)
+- [AUDIT_CP060_CP071_2026-12-02.md](docs/audits/AUDIT_CP060_CP071_2026-12-02.md)
+- [AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md](docs/audits/AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md)
+- [AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md](docs/audits/AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md)
+- [AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md](docs/audits/AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md)
+- [AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md](docs/audits/AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md)
 
-- CP-061 auditoria estática complementar: `PopulationBreeder` clona cérebros elite e muta cópias independentes; `NeuralNetwork.clone()` preserva arquitetura/pesos, mutação altera parâmetros sem mudar dimensões e `EpisodeRunner.attach_brain()` valida contrato de entradas/saídas antes de conectar. `PopulationRunner._step_member()` executa `observe()` → `decide()` → `step()` em cada geração. Não foi encontrado, nessa trilha, um defeito evidente de conexão/herança neural. Isso não comprova que as saídas sejam úteis nem substitui a regressão/simulação, que continuam proibidas até 100% do Roadmap.
-
-## CP-073: movimento visual contínuo
-- Android interpola as coordenadas visuais dos indivíduos entre quadros; duração adaptada à velocidade selecionada.
-- É exclusivamente visual, sem modificar estado lógico, decisões, física, colisões, pontuação ou trilhas do núcleo.
-- Não validado por build/testes/simulação.
-
-## CP-072: pareamento explícito de teletransportadores
-- Campo Android `pair_id` persistido/restaurado em `metadata.grid_editor`.
-- IDs explícitos: todos os teletransportadores precisam de ID e cada ID ocorre exatamente duas vezes; destinos recíprocos.
-- Sem IDs: compatibilidade com pareamento sequencial anterior.
-- A serialização omite o campo `properties` quando vazio, preservando o contrato dos rascunhos anteriores.
-- Regressões Python/Kotlin escritas, NÃO executadas.
-
-## CP-071: elementos interativos na grade
-- Android oferece key, door, teleporter, crate; propriedades são persistidas no grid_editor e convertidas pelo serviço para entidades reais.
-- Chave/porta compartilham key_id; portas fechadas bloqueiam e referências são validadas. Caixa suporta auto_pickup e maximum_impulse. O pareamento sequencial de teletransportadores foi mantido como fallback legado; CP-072 acrescentou IDs explícitos.
-- Regressões Python/Android escritas, NÃO executadas. Próximo: escolha de par por ID e propriedades avançadas de armadilhas/zonas.
-
-## CP-070: causas terminais e penalidades
-- Terceira entrada na mesma célula aplica -30; com piso padrão -30, pode encerrar no mesmo tick conforme saldo anterior.
-- Pressão exploratória: primeira cobrança no tick 150 sem descoberta própria, depois -10 por intervalo padrão de 50 passos.
-- Armadilhas podem matar por dano à saúde; teletransportadores perigosos e falhas de objetivo também encerram a vida fora do piso de score.
-- Classificar pela combinação de `episode_reason` e eventos, nunca só pela pontuação final. Inspeção estática, sem alterar regras.
-
-## CP-069: auditoria neural estática
-- `NeuralNetwork.clone()` preserva arquitetura/pesos; mutação atua em cópia independente (padrão 5% dos parâmetros, sigma 0,1 e ao menos um parâmetro alterado quando aplicável). `PopulationBreeder` conecta o cérebro ao novo episódio e `PopulationRunner` executa o mesmo ciclo observe/decide/step em cada geração.
-- Corpo circular normaliza qualquer vetor de ação com magnitude >1e-12; magnitude pequena não implica baixa velocidade. O gatilho legacy exige ação aplicada ≤1e-4 e deslocamento ≤1e-6 por dez passos.
-- `CoreService._build_coordinator()` define `memory_replay_enabled=False`; o replay episódico não substitui ações no caminho padrão do aplicativo.
-- Sensores padrão incluem estado próprio, raios, contato, objetivo e proximidade. A observação inicial com orientação zero inclui cos=1 no estado próprio.
-- `PhysicsSystem` integra velocity × delta em subpassos e resolve contatos; `EpisodeRunner.reset()` recria estado físico zerado, reconecta o mesmo cérebro e preserva política/regime. Nenhuma causa estática definitiva foi encontrada. A regressão em `tests/test_live_run.py` foi fortalecida para exigir que cada indivíduo das gerações 1, 2 e 3 se mova, e que não haja replay de memória no serviço. Escrita, NÃO executada. Falta observar saída neural, ação selecionada, deslocamento, contatos e pontuação dos descendentes em execução. Não alterar regras sem essa evidência.
-
-## CP-062: catálogo de elementos via API
-- `CoreService` agora expõe `elements.catalog`, com categoria, forma, cor, rotação e especificações de propriedades (tipo, obrigatório, default, mínimo e opções).
-- Android tem `ElementDefinitionInfo`/`ElementPropertySpec`, parser, método `NlgRepository.elementCatalog()` e `UiState.elementCatalog` carregado na inicialização.
-- Testes adicionados em `tests/test_element_catalog_api.py` e `ElementCatalogParsingTest`; NÃO executados.
-- CP-063 integrou a biblioteca visual ao `PhaseEditorScreen`: consulta os 16 itens do catálogo, mostra categoria, forma e contratos de propriedades, e habilita `wall`, `obstacle` e `damage_zone`; os demais ficam claramente identificados como “Em integração”. CP-064 adicionou piso/caminho/plataforma: `BlockType`, ferramentas, renderização, colisões, marcadores, payload e `grid_phase` reconhecem `floor`, `path`, `platform`. `floor`/`path` são overlays não bloqueantes; `platform` bloqueia passagem e colide com outros sólidos. `PhaseLoader` já tem factory para esses tipos. Regressões Python/JUnit escritas, NÃO executadas. CP-065 adicionou `trap` e `safe_zone` circulares ao modelo, paleta, renderização e payload; `damage_zone` também usa hit-test circular. Raios padrão seguem o catálogo (trap 0,5; damage/safe 0,75), limites são validados, círculos não têm rotação e não bloqueiam pathfinding. `PhaseLoader` já reconhece todos. Testes Python/JUnit escritos, NÃO executados. Próximo passo: inserir `key`, `door`, `teleporter` e `crate`, começando pelas interações com propriedades e referências.
-
-## Estado real do roadmap
-
-- Repositório: `Kyra2214/NeuralLinkGame`; roadmap oficial: `docs/ROADMAP.md`, fases 0 a 24.
-- Fase 0: especificação documental concluída.
-- Fases 1 a 19: implementação-base escrita em diferentes graus; integração e validação final permanecem pendentes. Fases 16 a 19 possuem subsistemas escritos/conectados, sem validação de execução.
-- Fase 5: parcial. CP-049 seleção/movimentação/duplicação/exclusão de blocos; CP-050 rotação de 90°; CP-051 seleção múltipla/operações em grupo; CP-052 copiar/colar; CP-053 painel de propriedades (tipo/dimensões); CP-054 camadas visuais criáveis/selecionáveis, visibilidade, bloqueio e persistência em `PhaseLayer`; CP-055 histórico simétrico undo/redo limitado a 100 snapshots; CP-056 seleção independente de células por toque/arraste, limitada a 10.000 células; CP-057 seleção, movimentação e exclusão dos pontos A/B; CP-058 rotação arbitrária dos blocos pelo campo numérico, passos de ±15° e zeragem, com geometria rotacionada no modelo, colisões, pathfinding e transform físico. CP-059 auditou o posicionamento livre. CP-060 introduziu `offsetX`/`offsetY` em `GridBlock`, intervalo canônico `[-0.5, 0.5)`, campos numéricos de propriedades, serialização JSON, renderização, validação geométrica no núcleo e posição física deslocada; pathfinding examina células vizinhas. Testes Kotlin/Python adicionados, NÃO executados. Ainda falta arraste subcelular, colisão/overlap consistente em todas as operações, round-trip de fases existentes e auditoria de clipboard/histórico. Testes JUnit/Python escritos, NÃO executados. Permanecem posicionamento livre, propriedades avançadas, operações dos demais elementos e edição de fases existentes; build/validação pendentes.
-- Fase 15: parcial. CP-047 isolou a consulta episódica por indivíduo e tornou a memória coletiva não diretiva, preservando evidências completas para auditoria. CP-048 ampliou o Observatório para ler o `record_json` durável de cada episódio e exibir observações, ações, eventos, traces neurais, métricas, resultados e estados inicial/final com filtros por indivíduo/geração/episódio. Testes escritos, NÃO executados. Validação final permanece pendente.
-- Fase 20: parcial. BodyProfile, corpo retangular experimental, RectangleCollider, ação diferencial, sensor de dimensões, adaptação da interface neural, snapshots schema 2 e colisões mistas estão escritos. SkillTransferRegistry avalia elegibilidade entre perfis, sem transferência automática de pesos/políticas. Novos corpos permanecem fora do escopo até validação dos fundamentos.
-- Fase 21: parcial. Scanner JSON somente leitura, PhaseValidator, verificação estrutural SQLite, auditoria lógica da memória coletiva, backup ZIP com manifesto/SHA-256, snapshot SQLite consistente, limites configuráveis por arquivo/total e rejeição de symlinks, restauração conservadora, diário de execução e recuperação por checkpoint de fronteira foram implementados. Sweep-and-prune AABB, ExecutionBudget e BinaryArtifactVerifier com manifesto SHA-256 para arquivos binários selecionados estão escritos. `ExecutionBudget.max_memory_bytes` amostra RSS/Working Set antes e depois de cada tick e aborta a geração se o teto operacional for excedido; isso não é uma quota rígida do kernel. Benchmarks reais, quota rígida de RAM imposta pelo sistema operacional e migrações adicionais continuam pendentes.
-- Fase 22: implementação integrada em código. Comunicação limitada/TTL, quadro de objetivos compartilhados com leases e commit na fronteira do tick, papéis one-hot, codec neural, lockstep de duas fases, mutação topológica, topologias heterogêneas, ObservationMask, replay/memória controlada, SkillTransferMatrixEvaluator, RoleSpecializationEvaluator e ResearchMatrixRunner estão escritos. ResearchMatrixRunner inclui análise pareada por seed com bootstrap 95% e permutação exata/Monte Carlo; sem correção múltipla e sem alegação causal. MemoryRetentionPolicy filtra consultas por idade, confiança e limite por contexto sem apagar histórico. Os parâmetros de distância máxima de estado do replay agora também são validados na configuração da variante. Especialização causal, consolidação/esquecimento físico, validação empírica da retenção e transferência efetiva dependem de experimentos/decisões. Nenhum experimento foi executado.
-- Fase 23: implementação principal avançada. CLI `nlg`/`neural-link-game`, inicializador não destrutivo, entry points, quatro mapas demonstrativos, galeria CLI somente leitura, validação semântica de fases, NLGBundle com manifesto/SHA-256, snapshots SQLite de `knowledge/`, `generations/` e `checkpoints/`, importação sem sobrescrita, backup completo, migrações copy-on-write, restauração em nova pasta, licença MIT, brand SVG, guias e scripts SPDX/release foram adicionados.
-- Pendências Fase 23: inventário de bibliotecas nativas por ABI Android; build do APK/AAB, gerar SBOM/checksums e preparar publicação após validação final. O SBOM possui modo `--include-installed` para inventariar as distribuições Python do venv isolado de build. Arquivos externos individuais podem ser selecionados via `--external-file NOME=CAMINHO` e mapeados para `knowledge/external/`; diretórios externos não são varridos automaticamente.
-- Percentual global: não calculado. Há módulos parciais e nenhuma validação final.
-- Testes: a suíte Python foi executada no CP-041 (394 aprovados, 2 ignorados, 0 falhas, por um executor substituto do pytest; ver `docs/TEST_RESULTS.md`). Nenhuma validação em aparelho Android foi reportada.
-
-## Checkpoints do ciclo atual (commits diretamente no GitHub)
-
-- CP-047 (2026-12-02, commits encadeados na `main`): memória episódica privada; `query_for_agent()` filtra estados, observações brutas, ações, vetores e dados espaciais; replay coletivo desativado; mensagens coletivas sanitizadas na escrita e leitura, inclusive registros antigos; `area-discovery` substituída por `experience-note` sem coordenadas; depósito coletivo sanitiza eventos arquivados e herança. Testes adicionados em `tests/test_collective_memory_boundaries.py`, NÃO executados. Arquivos: `memory/world_knowledge.py`, `memory/collective_memory.py`, `memory/experience_deposit.py`, `engine/episode.py`, `evolution/coordinator.py`, docs e testes. Último commit CP-047: `abd8e429803680a49c6cef27faf81bcfc2e9d2b3`. Próximo: Observatório com histórico completo de cada vida.
-- CP-048 (2026-12-02, commits encadeados na `main`): Observatório carrega o histórico completo do banco episódico em modo somente leitura; filtros por indivíduo, geração e episódio; timeline de observações, ações, eventos, traces neurais, estados e resultados. Arquivos: `examples/render_spatial_map.py`, `tests/test_spatial_map_observatory.py`, `docs/SPATIAL_MAP_OBSERVATORY.md`, `docs/ROADMAP.md`, `CHANGELOG.md`. Testes NÃO executados. Último commit CP-048: `3c324eb4bdd31b19b525427135dda2f40e20766c`.
-- CP-049 (2026-12-02, commits encadeados na `main`): seleção, arraste/movimentação, duplicação e exclusão de blocos no editor Compose; validação contra limites, A/B e sobreposição; testes JUnit escritos, NÃO executados. Arquivos: `android/app/src/main/kotlin/com/neurallinkgame/app/editor/EditorDraft.kt`, `ui/PhaseEditorScreen.kt`, `android/app/src/test/.../EditorDraftEditingTest.kt`, `android/app/build.gradle.kts`, Roadmap e Changelog. Último commit CP-049: `2a536550cf1c22bb36c5bd70d9f3f7350ecb5d4d`.
-- CP-050 (2026-12-02, commits encadeados na `main`): rotação 0/90/180/270 para blocos; footprint validada no editor e no pathfinding; transform físico recebe radianos; testes JUnit/Python escritos, NÃO executados. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `service/grid_phase.py`, `tests/test_grid_phase.py`, `EditorDraftEditingTest.kt`, Roadmap e Changelog. Último commit CP-050: `b88dfc125ef8edcda95717a05c3db2a96d4ead72`.
-- CP-051 (2026-12-02, commits encadeados na `main`): seleção múltipla de blocos, mover/duplicar/excluir em grupo com validação de limites e colisões; testes JUnit escritos, NÃO executados. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `EditorDraftEditingTest.kt`, Roadmap e Changelog. Último commit CP-051: `b912802bda1d77d9962abfb8963b318e62bd4d50`.
-- CP-052 (2026-12-02, commits encadeados na `main`): clipboard local, copiar/colar de conjuntos de blocos, preservando arranjo/rotação; colagem validada contra grade, A/B, colisões e limite. Testes JUnit escritos, NÃO executados. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `EditorDraftEditingTest.kt`, Roadmap e Changelog. Último commit CP-052: `d7924e95e3ac61bec01ef6dd223207a2145e47ec`.
-- CP-053 (2026-12-02, commits encadeados na `main`): painel contextual para editar tipo e dimensões dos blocos, com validação geométrica; testes JUnit escritos, NÃO executados. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `EditorDraftEditingTest.kt`, Roadmap e Changelog. Último commit CP-053: `db6b3294adfe89b14485a08a8bb73cd91054a943`.
-- CP-054 (2026-12-02, commits encadeados na `main`): painel de camadas com criação/seleção, ocultação/visibilidade, bloqueio/desbloqueio; blocos associados por `layer_id`; `grid_phase.py` valida e persiste propriedades em `PhaseLayer`; A/B pertencem à camada Principal. Ocultação é visual e não remove colisões; bloqueio protege edição sem mudar física. Testes Kotlin/Python escritos, NÃO executados; build não executado. Arquivos: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `EditorDraftEditingTest.kt`, `test_grid_phase.py`, docs. Último commit CP-054: `d8e5d91006d00fadc12b76b294bdff5008e9f4ce`.
-- CP-055 (2026-12-02, commits encadeados na `main`): `DraftHistory` com undo/redo simétricos e limite de 100 snapshots; edição nova limpa a trilha redo; `UiState`, `NlgViewModel`, `App` e `PhaseEditorScreen` conectados aos controles. Testes Kotlin escritos, NÃO executados; build não executado. Arquivos: `editor/DraftHistory.kt`, `NlgViewModel.kt`, `ui/App.kt`, `ui/PhaseEditorScreen.kt`, `editor/DraftHistoryTest.kt`, docs. Último commit CP-055: `db2532153a6915490db8936aa90178461c865590`.
-- CP-056 (2026-12-02, commits encadeados na `main`): ferramenta independente “Células”; toque alterna células e arraste seleciona retângulo inclusivo, recortado à grade, com limite de 10.000 células; overlay visual, contador e limpeza da seleção. Testes Kotlin escritos, NÃO executados; build não executado. Arquivos: `editor/GridCellSelection.kt`, `ui/PhaseEditorScreen.kt`, `editor/GridCellSelectionTest.kt`, docs. Último commit CP-056: `c26ea10cd1db05ac262c076c59c93d9bcc90aab1`.
-- CP-057 (2026-12-02, commits encadeados na `main`): ferramenta “Objetos” seleciona blocos e pontos A/B; A/B recebem destaque, podem ser movidos por arraste com validação do núcleo do rascunho e excluídos; pontos únicos não são duplicáveis. Testes Kotlin escritos, NÃO executados; build não executado. Arquivos: `ui/PhaseEditorScreen.kt`, `EditorDraftEditingTest.kt`, docs. Último commit CP-057: `141590b649f5a5851db1413dffdd548d5f95dac8`.
-- CP-058 (2026-12-02, commits encadeados na `main`): editor de blocos mantém entrada decimal de 0° a <360° e recebe controles −15°/+15°/zerar. A geometria rotacionada é usada na cobertura de células, validação de sobreposição, pathfinding e transformação física. Testes Kotlin/Python para ângulos arbitrários já existentes, NÃO executados; build não executado. Arquivos: `ui/PhaseEditorScreen.kt`, `editor/EditorDraft.kt`, `service/grid_phase.py`, `tests/test_grid_phase.py`, testes Kotlin e docs. Último commit CP-058: `ad6df48c6daa37e1a52c99169f171444167c33a6`.
-- CP-059 (2026-12-02, auditoria documental na `main`): rastreado o fluxo completo de posicionamento. Confirmado que o editor é grid-native, usa coordenadas inteiras no rascunho e serializa apenas `col`/`row`; o modelo de fase contínuo não é suficiente porque o adaptador de grade reconstrói posições pelo footprint. Registrado contrato técnico necessário para implementação integral, sem alegar suporte parcial/visual. Nenhum teste/build/benchmark executado.
-- CP-046 (2026-11-30, um ZIP): M3 e M4 de `docs/CORRECOES_CHAT_E_TURNOS.md`. C3 (remetente guarda antes de publicar; no serviço ao vivo a descoberta já vai ao banco geral pelo classificador), C1 (TTL de 2 rodadas com arquivamento antes de apagar: `configure_message_lifecycle`, ligado no serviço e no exemplo 2+X; conta rodadas, não o `tick` por vida), C2 (2+X em `continuous`, flag `collective_evidence_overlay` mantém a sobreposição somente leitura) e C4 (`read_recent_messages`). Testes escritos e NÃO executados: `tests/test_message_lifecycle.py`; ajustado `tests/test_integration_consolidation.py`. Separação código/documentação verificada. Próximo: M1 (medição antes/depois, V5 só após medir) e validação final; arquivos tocados: `memory/world_knowledge.py`, `engine/episode.py`, `service/core_service.py`, `examples/run_a_to_b_population.py`.
-
-- CP-044/CP-045 (2026-11-30, um ZIP): V1 a V4 do `CORRECOES_CHAT_E_TURNOS.md` (observação reaproveitada, uma leitura do chat por tick, uma consulta por rodada, evidência em lote). Testes escritos e NÃO executados: `tests/test_turn_cost.py`, `tests/test_chat_round_cache.py`. Próximo (feito no CP-046): C3, C1+C2, C4; resta V5 após medição.
-
-- CP-043 (2026-11-30): ponto 5 na tela do app: “Passos por vida” e “Piso de pontuação” no diálogo de criação, `life_policy` no status do serviço (aditivo), política exibida no cartão. 3 testes novos; 57/57 nos conjuntos relacionados. Kotlin NÃO compilado. Próximo: primeiro build, ponto 3 (CI/APK, exige autorização), causa do -1478.
-
-- CP-042 (2026-11-30): tela do app (Kotlin) para os pontos 1 e 2: interruptor “Decisão por chat” no diálogo de criação, `chat_decision` no status do serviço (aditivo), `experiments.learning` consumido no Laboratório (`ui/LearningSection.kt`, `parseLearning`). Seis testes novos em `tests/test_android_ui_contract.py`; 18/18 no arquivo e 52/52 com testes de serviço e separação. Kotlin NÃO compilado. Próximo: `life_policy` na tela, ponto 3 (CI/APK, exige autorização) e o primeiro build.
-
-- CP-041 (2026-11-30): ponto 4 (SQLite): conexão persistente, `synchronous=NORMAL`, uma transação por rodada, contadores (`WorldKnowledgeMemory.stats()`, campo `storage` no quadro ao vivo), `lab/storage_benchmark.py`, `tests/test_world_knowledge_round.py`. Suíte completa executada: 394 passaram, 2 ignorados. Próximo: ponto 3 (CI/APK, exige autorização) e a tela do app (Kotlin).
-- CP-040 (2026-11-30): ponto 2 (chat nas decisões): `evolution/brain_upgrade.py`, `PopulationFactory(spatial_chat_decision=...)`, `enable_spatial_chat_decision`, parâmetro `chat_decision` em `experiments.create`/`resume`, `tests/test_chat_decision_compat.py`. Suíte completa EXECUTADA: 380 passaram, 2 ignorados; também provou o piso de pontuação (ponto 5) no serviço. Próximo: ponto 4 (SQLite), depois 3 e a tela do app.
-- CP-039 (2026-11-30): ponto 1 (indicadores de aprendizado): `lab/learning_analysis.py`, campos `diagnostics`/`collective_communication` nas gerações gravadas, `experiments.learning`, `tests/test_learning_analysis.py`. Testes executados no CP-040 e passam. Próximo: ponto 2 (chat nas decisões), depois 4 e 3.
-- CP-038 (2026-11-30): ponto 5 (política de vida no serviço): `EvolutionCoordinator(life_policy=...)`, aplicação em `begin_generation`, parâmetro `life_policy` em `experiments.create`/`resume`, manifesto, `tests/test_service_life_policy.py`. Testes executados no CP-040 e passam. Próximos (ordem): ponto 1 (indicadores de aprendizado), ponto 2 (chat nas decisões; muda tamanho da entrada da rede), ponto 4 (SQLite em transação por rodada), ponto 3 (CI/APK; exige autorização para executar o workflow).
-
-## Próxima ação
-
-1. Continuar a auditoria CP-061 das camadas de colisão, velocidade/integração física, reset, observação, pontuação e encerramento de vida. CP-068 agora mostra política de vida efetiva e motivo terminal. Prioridade: observar futuramente se descendentes emitem ação praticamente nula por dez ticks (gatilho legacy -50 + piso padrão -30) ou se ficam imóveis apesar de ação não nula, indicando outro caminho. Não introduzir movimento forçado, direção fixa ou alteração de pontuação/sobrevivência sem causa comprovada. A confirmação por testes e simulação fica reservada à validação final após 100% do Roadmap.
-2. CP-060 está implementado em código, incluindo arraste subcelular, validação geométrica nas operações e reabertura/atualização da mesma fase via metadata; regressões escritas, NÃO executadas. Na Fase 5 permanecem propriedades específicas avançadas e edição abrangente de fases existentes. Na Fase 6, após CP-065 (armadilha e zonas circulares), o próximo incremento é key, door, teleporter e crate, com propriedades e referências configuráveis.
-3. Percentual global continua não calculado; não declarar conclusão enquanto houver itens [ ], [~], validação final ou dependências físicas pendentes. Não executar testes, builds, benchmarks ou simulações antes de 100% da implementação planejada.
-
-## Regras permanentes de desenvolvimento
-
-- Trabalhar somente na branch `main`; não fazer force push nem sobrescrever trabalho.
-- Seguir a ordem do roadmap e continuar após cada submódulo/commit.
-- Atualizar roadmap, changelog e retomada a cada submódulo.
-- Não executar testes, builds ou benchmarks antes da validação final.
-- Não declarar funcionamento validado sem execução comprovada.
-- Preservar fases, experimentos, snapshots, descobertas e dados.
-- Migrações devem ser explícitas, conservadoras e não destrutivas.
-- Não remover dados de usuário durante instalação, importação ou atualização.
+> Notas antigas que diziam que os testes seriam adiados até o final do roadmap estão superadas. A regra vigente é testar durante o desenvolvimento, sem confundir testes automatizados com validação em aparelho.
