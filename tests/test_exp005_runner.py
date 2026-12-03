@@ -20,7 +20,7 @@ def _option(arguments, name):
 def test_exp005_default_limits_and_cognitive_configuration():
     assert DEFAULT_POPULATION_SIZE == 10
     assert DEFAULT_MAX_GENERATIONS == 30
-    assert DEFAULT_LIFE_MAX_STEPS == 10_000
+    assert DEFAULT_LIFE_MAX_STEPS == 150
     assert DEFAULT_MAX_POPULATION_STEPS == 10_000
     assert DEFAULT_PENALTY_REGIME == "contextual"
 
@@ -34,7 +34,7 @@ def test_each_official_scenario_gets_isolated_storage_and_required_limits(tmp_pa
         scenario = phase.metadata["scenario"]
         arguments = build_scenario_arguments(scenario, tmp_path)
         assert _option(arguments, "--scenario") == scenario
-        assert _option(arguments, "--life-max-steps") == "10000"
+        assert _option(arguments, "--life-max-steps") == "150"
         assert _option(arguments, "--max-generations") == "30"
         assert _option(arguments, "--penalty-regime") == "contextual"
         memory_paths.add(_option(arguments, "--memory-dir"))
