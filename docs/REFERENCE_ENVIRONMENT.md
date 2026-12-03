@@ -35,3 +35,8 @@ Os mapas e comandos foram escritos, mas não executados nesta etapa. A validaç�
 ## Desafios compostos da Fase 17
 
 `examples/reference_maps.py` também fornece `create_exploration_return_phase()` e `create_compound_interaction_phase()`. Esses mapas são referências declarativas para explorar retorno e combinação de interações. Eles foram adicionados ao código, mas não executados; a validade operacional e o equilíbrio permanecem reservados para a etapa final de validação.
+
+
+## Adendo de validação — 2026-12-03
+
+A suíte Python completa foi executada no CI #270 (491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados; [execução](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)). Isso atualiza o estado de execução dos testes automatizados do repositório, mas não significa que todos os mapas de referência tenham sido executados como episódios completos nem que agentes tenham aprendido a resolvê-los. A regressão multi-geração específica está documentada em [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](audits/AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md).
