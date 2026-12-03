@@ -313,6 +313,14 @@ def _make_life(
             episode.collective_excluded_senders = lineage_sender_ids
             # Overlay somente leitura: o recém-nascido enxerga o que a população já viveu.
             semantic_memory.load_collective_baseline(episode.collective_baseline["contexts"])
+        # Snapshot do catálogo geral somente no nascimento. Vidas ativas recebem
+        # novas descobertas pelo chat, nunca por atualização automática deste catálogo.
+        episode.collective_world_knowledge = world_knowledge.read_world_facts(
+            map_id=birth_map_id
+        )
+        episode.recorder.set_metadata(
+            "collective_world_knowledge_count", len(episode.collective_world_knowledge)
+        )
         episode._collective_message_cursor = world_knowledge.latest_message_id(map_id=birth_map_id)
     # No modo 2+X, o chat só é consultado no fechamento de cada ciclo global de 100 rodadas.
     # 2+X: publica durante a vida e recebe em lote no fechamento do ciclo; legacy: publica e recebe a cada decisão.
