@@ -2,7 +2,7 @@
 ### Sincronização documental e validação multi-geração
 - Criado `docs/AUTOMATED_TESTS.md`, com escopo do workflow, mapa da suíte Python, resultado mais recente e lacunas de cobertura.
 - Criada auditoria de sincronização documental em `docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md`.
-- CI #267 corrigiu a configuração ABI/Chaquopy; CI #268–#270 aprovaram a regressão multi-geração e o build APK debug.
+- CI #267 corrigiu a configuração ABI/Chaquopy, mantendo `ndk.abiFilters` e removendo o bloco redundante de splits ABI; o APK debug atual inclui as ABIs selecionadas no `nlgAbis`, sem APKs separados por ABI. CI #268–#270 aprovaram a regressão multi-geração e o build APK debug.
 - CI #270: 491 testes Python aprovados, 2 ignorados, 1 aviso, 9 subtests aprovados; APK debug compilado e publicado.
 - A regressão verifica execução e deslocamento em descendentes das gerações 1 e 2, sem injetar estratégias. Não comprova aprendizagem do objetivo.
 - Atualizados README, roadmap, resultados de testes, Android e retomada. A regra vigente permite testes durante o desenvolvimento.
@@ -12,7 +12,7 @@
 
 ## [Unreleased] - 2026-12-02
 ### Release multi-ABI, assinatura e SBOM Android (CP-078)
-- Configurado split de APK por ABI e assinatura release opcional via NLG_RELEASE_*; nenhum segredo/keystore é armazenado no repositório.
+- Preparada seleção de ABIs via `nlgAbis`/`ndk.abiFilters` e assinatura release opcional via NLG_RELEASE_*; nenhum segredo/keystore é armazenado no repositório. O split de APK por ABI foi removido posteriormente por conflito com Chaquopy.
 - Criado procedimento de release em docs/ANDROID_RELEASE.md.
 - SBOM SPDX agora pode incluir plugins/bibliotecas diretos do version catalog Android, Kotlin stdlib, Chaquopy runtime e Gradle Wrapper via --android-gradle.
 - Compose BOM-managed e dependências transitivas ficam explicitamente não resolvidas até o grafo Gradle real; inventário nativo permanece por ABI e com licenças NOASSERTION até confirmação.
