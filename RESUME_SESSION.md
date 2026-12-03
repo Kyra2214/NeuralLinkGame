@@ -128,3 +128,13 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - O teste de ranking confirma score primário e conclusão/sobrevivência como desempate. Os testes de curiosidade cobrem novidade, revisitas, persistência e limite do arquivo.
 - A auditoria está em `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`; cobertura em `docs/AUTOMATED_TESTS.md`; resultado em `docs/TEST_RESULTS.md`.
 - Próximo foco: matriz de penalidades e validação da intenção declarada com planejamento contextual ligado. Depois, experimento controlado para saber se curiosidade altera a escolha de pais e melhora retenção/reutilização. Nenhuma alteração de fitness ou penalidades foi feita.
+
+
+## Auditoria adicional de penalidades e planejamento (2026-12-03)
+
+- Confirmado em `src/neural_link_game/examples/run_a_to_b_population.py`: `penalty_regime` tem padrão `legacy`; `contextual_planning` tem padrão `false`.
+- Os controles são independentes. Ligar `--contextual-planning` sem escolher `--penalty-regime contextual` pode manter ativas as penalidades legacy (-30 terceira entrada, -50 inatividade e pressão de exploração) junto com D8/D9.
+- `EpisodeRunner.step()` aplica as penalidades legacy com base nas condições físicas/descobertas, sem consultar se existe uma missão/intenção declarada. D8/D9 é executado separadamente quando o planejamento contextual está ligado.
+- Ambos os valores são registrados nos metadados/resumo do experimento; conferir os argumentos gravados antes de interpretar uma execução.
+- Auditoria detalhada: `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`, seção 8. Commit: `8ea1d2f3d4bf426452994ba545a25a6bebbf0f98`.
+- Próximo passo: adicionar testes de matriz para as quatro combinações (legacy/contextual × planejamento desligado/ligado) e teste de persistência dos parâmetros efetivos. Não alterar fitness ou penalidades de produção até esses testes e a análise das execuções existentes.
