@@ -8,8 +8,6 @@ Este documento explica o que a suíte verifica, o que foi efetivamente aprovado 
 
 ## 1. Resultado mais recente confirmado
 
-<|!-- status --|>
-
 - **CI #270: aprovado** em 2026-12-03.
 - Commit de código testado: `3433888aa971676ec4ae04b4bfe79d21a340edce`.
 - Suíte Python: **491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados**.
@@ -49,7 +47,7 @@ Os arquivos em `tests/` são executados pela mesma chamada do pytest. Os grupos 
 | Percepção e rede neural | Máscaras de observação, cálculos de referência, topologias e entradas/saídas neurais | `test_observation_mask.py`, `test_observation_mask_protocol.py`, `test_neural_reference_calculations.py`, `test_evolvable_topology.py`, `test_heterogeneous_topologies.py` |
 | Aprendizado e análise | Indicadores por vida/geração, tendência, progresso, feedback e memória de experiência | `test_learning_analysis.py`, `test_progress_feedback.py`, `test_learning_memory.py`, `test_experience_deposit.py` |
 | População e evolução | Criação, isolamento, execução cooperativa, papéis, seleção, reprodução e progressão entre gerações | `test_cooperative_population_runner.py`, `test_individual_lifecycle.py`, `test_role_specialization.py`, `test_multi_generation_progression.py`, `test_single_goal_experiment.py` |
-| Memória individual/coletiva | Retenção, integridade, consulta contextual, limites de compartilhamento, conhecimento e persistência | `test_collective_memory_boundaries.py` (quando presente no histórico), `test_collective_memory_integrity.py`, `test_memory_retention.py`, `test_population_memory.py`, `test_world_knowledge_memory.py`, `test_world_knowledge_round.py` |
+| Memória individual/coletiva | Retenção, integridade, consulta contextual, limites de compartilhamento, conhecimento e persistência | `test_collective_memory_integrity.py`, `test_memory_retention.py`, `test_population_memory.py`, `test_world_knowledge_memory.py`, `test_world_knowledge_round.py` |
 | Execução, orçamento e recuperação | Limites de execução, checkpoints, retomada, ciclo de vida de LiveRun e políticas de vida | `test_execution_budget.py`, `test_execution_budget_extended.py`, `test_run_recovery.py`, `test_checkpoint_execution_settings.py`, `test_live_run.py`, `test_service_life_policy.py` |
 | Integridade e distribuição | Backup, restauração, bundles, migrações, integridade binária e SBOM | `test_project_integrity.py`, `test_project_restore_flow.py`, `test_portable_bundle.py`, `test_document_migrations.py`, `test_binary_integrity.py`, `test_sbom_manifest.py` |
 | Laboratório e pesquisa | Benchmarks de episódio, protocolos, comparação de variantes e observabilidade | `test_episode_benchmark.py`, `test_research_protocol.py`, `test_research_memory_variant.py`, `test_skill_transfer_matrix.py`, `test_spatial_map_observatory.py` |
