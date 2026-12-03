@@ -8,13 +8,13 @@ Este documento explica o que a suíte verifica, o que foi efetivamente aprovado 
 
 ## 1. Resultado mais recente confirmado
 
-- **CI #279: aprovado** em 2026-12-03, commit `a1794c774acf3fb4f5ecac74b7a77f52aa87b7d2`.
-- Suíte Python: **495 aprovados, 0 ignorados, 0 avisos de pytest e 9 subtests aprovados** em 11,70 s.
-- Android: **APK debug compilado com sucesso**; Gradle registrou `BUILD SUCCESSFUL`.
-- Artefato: `NeuralLinkGame-debug-apk` publicado.
-- [Abrir execução CI #279](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47010056189).
+- **CI 47018466991: aprovado**, commit `9dcc357da487960360cc2ce026d4f918770df311`.
+- Suíte Python: **510 aprovados, 0 falhas e 9 subtests aprovados** em 10,60 s.
+- Android: APK debug compilado com `BUILD SUCCESSFUL`.
+- Artefato atual publicado; 1 APK antigo removido.
+- [Abrir execução mais recente](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991).
 
-O CI #279 é a execução mais recente confirmada. Ele executou os testes multiplataforma do limite rígido de memória, sem ignorados, e compilou/publicou o APK debug. O CI #278 falhou apenas por um erro nos valores padrão do fixture de teste; a correção foi aplicada no commit seguinte e validada no #279.
+A execução imediatamente anterior, [47018454242](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018454242), também passou: 509 testes e 9 subtests. A diferença de um teste corresponde ao teste de contrato de metadados por vida adicionado no commit seguinte. Ambas compilaram o APK debug e executaram a limpeza de artefatos antigos.
 
 ## 2. O que o workflow executa
 
@@ -157,3 +157,18 @@ Novos testes adicionados:
 **Validação:** CI [47016910963](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47016910963) aprovado: 502 testes e 9 subtests aprovados, sem falhas. O mesmo workflow compilou/publicou o APK debug e removeu um APK antigo.
 
 **Limite:** estes testes validam contratos do ranking e o funcionamento isolado do arquivo de curiosidade. Não demonstram que a curiosidade melhora a seleção de pais ou produz retenção/transferência de conhecimento. Esses experimentos continuam pendentes.
+
+
+## 13. Matriz de penalidades e metadados por vida (2026-12-03)
+
+Arquivos: `tests/test_contextual_planning_configuration.py` e `src/neural_link_game/examples/run_a_to_b_population.py`.
+
+A matriz cobre as quatro combinações independentes de `penalty_regime` (`legacy`/`contextual`) e `contextual_planning` (desligado/ligado), verificando os eventos negativos esperados em cada combinação. Também confirma que o planejamento contextual permanece ativo quando o regime de penalidade é contextual.
+
+O executor A→B agora registra os valores efetivos nos metadados do episódio e em cada registro individual de vida encerrada (`completed_lives` e evento JSON `life_ended`). Assim, o histórico de uma vida preserva o regime de penalidade e o estado do planejamento, sem depender apenas do resumo global.
+
+Validação:
+- [CI 47018454242](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018454242): **509 passed, 9 subtests passed**; APK debug compilado; 1 APK antigo removido.
+- [CI 47018466991](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991): **510 passed, 9 subtests passed**; APK debug compilado; 1 APK antigo removido.
+
+Limite: a matriz valida o contrato do executor e as regras de pontuação em episódios controlados. Não comprova que toda forma de investigação intencional seja sempre produtiva, nem substitui experimento comportamental multi-seed.
