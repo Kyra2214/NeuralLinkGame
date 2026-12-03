@@ -1,7 +1,19 @@
 """Contrato de configuração do planejamento contextual por episódio."""
 
+import pytest
+
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+
+def _episode(*, penalty_regime: str, contextual_planning: bool) -> EpisodeRunner:
+    episode = EpisodeRunner(
+        create_single_goal_400_phase(),
+        individual_id=f"matrix-{penalty_regime}-{contextual_planning}",
+    )
+    episode.penalty_regime = penalty_regime
+    episode.contextual_planning_enabled = contextual_planning
+    return episode
 
 
 def test_contextual_planning_is_opt_in_and_disabled_by_default():
@@ -11,4 +23,47 @@ def test_contextual_planning_is_opt_in_and_disabled_by_default():
     )
 
     assert episode.contextual_planning_enabled is False
+    assert episode.penalty_regime == "legacy"
     assert episode.planning_summary is None
+
+
+@pytest.mark.parametrize(
+    ("penalty_regime", "contextual_planning", "expected_penalties"),
+    [
+        ("legacy", False, {"inactivity.penalty": -50}),
+        ("legacy", True, {"inactivity.penalty": -50, "aimless_repetition": -1}),
+        ("contextual", False, {}),
+        ("contextual", True, {"aimless_repetition": -1}),
+    ],
+)
+def test_penalty_and_planning_controls_are_independent(
+    penalty_regime, contextual_planning, expected_penalties
+):
+    episode = _episode(
+        penalty_regime=penalty_regime,
+        contextual_planning=contextual_planning,
+    )
+
+    # Dez passos sem comando de movimento: o modo legacy pune inatividade;
+    # D8/D9, quando ativo, avalia separadamente a repetição improdutiva.
+    for _ in range(10):
+        episode.step((0.0, 0.0))
+
+    actual = {}
+    for event in episode.score_tracker.events:
+        if event.delta < 0:
+            actual[event.kind] = actual.get(event.kind, 0) + event.delta
+
+    assert actual == expected_penalties
+    assert (episode.planning_summary is not None) is contextual_planning
+
+
+def test_contextual_regime_does_not_disable_contextual_planning():
+    episode = _episode(penalty_regime="contextual", contextual_planning=True)
+
+    for _ in range(10):
+        episode.step((0.0, 0.0))
+
+    assert episode.penalty_regime == "contextual"
+    assert episode.planning_summary["penalties"] == 1
+    assert episode.score_tracker.score == -1
