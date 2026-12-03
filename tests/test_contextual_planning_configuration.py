@@ -4,6 +4,7 @@ import pytest
 
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+from neural_link_game.examples.run_a_to_b_population import _life_configuration_metadata
 
 
 def _episode(*, penalty_regime: str, contextual_planning: bool) -> EpisodeRunner:
@@ -67,3 +68,12 @@ def test_contextual_regime_does_not_disable_contextual_planning():
     assert episode.penalty_regime == "contextual"
     assert episode.planning_summary["penalties"] == 1
     assert episode.score_tracker.score == -1
+
+
+def test_each_life_record_exposes_effective_penalty_and_planning_modes():
+    episode = _episode(penalty_regime="contextual", contextual_planning=True)
+
+    assert _life_configuration_metadata(episode) == {
+        "penalty_regime": "contextual",
+        "contextual_planning_enabled": True,
+    }
