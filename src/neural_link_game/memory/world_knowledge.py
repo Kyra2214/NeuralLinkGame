@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 
 # Mensagens do chat vivem poucas rodadas: publicada na rodada r, some no fim da rodada r+TTL.
 DEFAULT_MESSAGE_TTL_ROUNDS = 2
@@ -41,18 +41,21 @@ _COLLECTIVE_PRIVATE_KEYS = frozenset({
 })
 
 
-def _sanitize_collective_payload(value: Any) -> Any:
-    """Remove recursivamente coordenadas, vetores e comandos do payload coletivo."""
+def _sanitize_collective_payload(value: Any, *, allow_spatial: bool = False) -> Any:
+    """Remove comandos; coordenadas só passam em mensagens factuais tipadas."""
     if isinstance(value, dict):
         sanitized = {}
         for key, item in value.items():
             normalized = str(key).strip().casefold().replace("-", "_").replace(" ", "_")
-            if normalized in _COLLECTIVE_PRIVATE_KEYS:
+            if normalized in _COLLECTIVE_PRIVATE_KEYS and not (allow_spatial and normalized in {
+                "coordinates", "coordinate", "position", "positions", "x", "y",
+                "cell", "cells", "area", "previous_cell", "entry_direction",
+            }):
                 continue
-            sanitized[str(key)] = _sanitize_collective_payload(item)
+            sanitized[str(key)] = _sanitize_collective_payload(item, allow_spatial=allow_spatial)
         return sanitized
     if isinstance(value, list):
-        return [_sanitize_collective_payload(item) for item in value]
+        return [_sanitize_collective_payload(item, allow_spatial=allow_spatial) for item in value]
     if isinstance(value, tuple):
         return [_sanitize_collective_payload(item) for item in value]
     return value
@@ -448,7 +451,7 @@ class WorldKnowledgeMemory:
             "message_id": row["message_id"], "map_id": row["map_id"],
             "sender_id": row["sender_id"], "generation": row["generation"],
             "episode_id": row["episode_id"], "tick": row["tick"],
-            "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
+            "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"]), allow_spatial=row["message_type"] in {"world-fact", "green-discovery"}),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
         } for row in rows)
 
@@ -564,6 +567,17 @@ class WorldKnowledgeMemory:
                     );
                 CREATE INDEX IF NOT EXISTS idx_cell_observations_author
                     ON cell_observations(individual_id, generation, episode_id);
+                CREATE TABLE IF NOT EXISTS world_facts (
+                    fact_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    map_id TEXT NOT NULL, fact_key TEXT NOT NULL, category TEXT NOT NULL,
+                    payload_json TEXT NOT NULL, individual_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL, episode_id TEXT NOT NULL, tick INTEGER NOT NULL,
+                    confidence REAL NOT NULL, status TEXT NOT NULL, recorded_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_world_facts_lookup
+                    ON world_facts(map_id, fact_key, fact_id);
+                CREATE INDEX IF NOT EXISTS idx_world_facts_category
+                    ON world_facts(map_id, category, fact_id);
                 CREATE TABLE IF NOT EXISTS collective_messages (
                     message_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     map_id TEXT NOT NULL,
@@ -594,7 +608,7 @@ class WorldKnowledgeMemory:
                     )
                 else:
                     current_version = int(row["value"])
-                    if current_version == 1:
+                    if current_version in (1, 2):
                         columns = {
                             item["name"] for item in connection.execute(
                                 "PRAGMA table_info(cell_observations)"
@@ -765,6 +779,76 @@ class WorldKnowledgeMemory:
             result["experiences"] = list(experience_groups.values())
         return result
 
+    def record_world_fact(
+        self, *, map_id: str, fact_key: str, category: str, payload: dict[str, Any],
+        individual_id: str, generation: int, episode_id: str, tick: int,
+        confidence: float = 1.0, status: str = "observed",
+    ) -> int:
+        """Acrescenta uma evidência factual ao catálogo durável do mundo."""
+        for name, value in (("map_id", map_id), ("fact_key", fact_key),
+                            ("category", category), ("individual_id", individual_id),
+                            ("episode_id", episode_id), ("status", status)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} deve ser texto não vazio.")
+        for name, value in (("generation", generation), ("tick", tick)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} deve ser inteiro não negativo.")
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("payload deve ser um objeto não vazio.")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+            raise ValueError("confidence deve ser numérico.")
+        confidence = float(confidence)
+        if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+            raise ValueError("confidence deve estar entre 0 e 1.")
+        with self._write() as connection:
+            cursor = connection.execute(
+                """INSERT INTO world_facts(map_id,fact_key,category,payload_json,
+                   individual_id,generation,episode_id,tick,confidence,status,recorded_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (map_id, fact_key, category, _encode(payload), individual_id,
+                 generation, episode_id, tick, confidence, status, time.time()),
+            )
+            return int(cursor.lastrowid)
+
+    def read_world_facts(
+        self, *, map_id: str, categories: tuple[str, ...] | None = None,
+        limit: int = 100_000,
+    ) -> tuple[dict[str, Any], ...]:
+        """Lê a versão mais recente de cada fato; evidências anteriores continuam no SQL."""
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit deve ser inteiro positivo.")
+        if categories is not None and (not categories or any(
+            not isinstance(item, str) or not item.strip() for item in categories
+        )):
+            raise ValueError("categories deve conter categorias não vazias.")
+        params: list[Any] = [map_id]
+        category_clause = ""
+        if categories is not None:
+            category_clause = " AND category IN (" + ",".join("?" for _ in categories) + ")"
+            params.extend(categories)
+        params.append(limit)
+        with self._read() as connection:
+            rows = connection.execute(
+                """SELECT f.* FROM world_facts f JOIN (
+                       SELECT fact_key, MAX(fact_id) AS latest_id FROM world_facts
+                       WHERE map_id=?""" + category_clause + """
+                       GROUP BY fact_key
+                   ) latest ON latest.latest_id=f.fact_id
+                   ORDER BY f.fact_id DESC LIMIT ?""",
+                tuple(params),
+            ).fetchall()
+        return tuple({
+            "fact_id": row["fact_id"], "map_id": row["map_id"],
+            "fact_key": row["fact_key"], "category": row["category"],
+            "payload": json.loads(row["payload_json"]),
+            "individual_id": row["individual_id"], "generation": row["generation"],
+            "episode_id": row["episode_id"], "tick": row["tick"],
+            "confidence": row["confidence"], "status": row["status"],
+            "recorded_at": row["recorded_at"],
+        } for row in rows)
+
     @staticmethod
     def _validate_message(
         map_id: Any, sender_id: Any, generation: Any, episode_id: Any, tick: Any,
@@ -791,7 +875,8 @@ class WorldKnowledgeMemory:
             )
         if not isinstance(payload, dict) or not payload:
             raise ValueError("payload deve conter a informação da mensagem.")
-        sanitized = _sanitize_collective_payload(payload)
+        allow_spatial = message_type in {"world-fact", "green-discovery"}
+        sanitized = _sanitize_collective_payload(payload, allow_spatial=allow_spatial)
         if not sanitized:
             raise ValueError(
                 "A mensagem ficou vazia após remover coordenadas, vetores e comandos."
@@ -892,7 +977,7 @@ class WorldKnowledgeMemory:
         return {
             "message_id": row[0], "map_id": row[1], "sender_id": row[2],
             "generation": row[3], "episode_id": row[4], "tick": row[5],
-            "message_type": row[6], "payload": _sanitize_collective_payload(json.loads(row[7])),
+            "message_type": row[6], "payload": _sanitize_collective_payload(json.loads(row[7]), allow_spatial=row[6] in {"world-fact", "green-discovery"}),
             "recipient_id": row[8], "created_at": row[9],
         }
 
