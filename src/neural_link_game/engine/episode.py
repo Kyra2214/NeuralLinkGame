@@ -1447,6 +1447,27 @@ class EpisodeRunner:
             raise ValueError(f"Tipo de mensagem coletiva não permitido: {message_type}")
         if not isinstance(payload, dict) or not payload:
             raise ValueError("A mensagem precisa conter um payload estruturado.")
+        # Resultados e relatos estruturados também alimentam o catálogo durável,
+        # para que recém-nascidos não dependam do chat temporário.
+        if message_type != "world-fact" and self.world_knowledge_memory is not None:
+            encoded = json.dumps(
+                payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                allow_nan=False,
+            )
+            fingerprint = hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:24]
+            category = message_type.replace("-", "_")
+            self.world_knowledge_memory.record_world_fact(
+                map_id=self.spatial_map_id,
+                fact_key=f"{category}:{fingerprint}",
+                category=category,
+                payload=payload,
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=self.episode_id,
+                tick=self.world.tick,
+                confidence=1.0,
+                status=str(payload.get("result") or payload.get("outcome") or "observed"),
+            )
         message_id = self.publish_collective_message(
             message_type, payload, recipient_id=recipient_id
         )
