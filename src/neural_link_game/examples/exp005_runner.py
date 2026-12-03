@@ -17,7 +17,7 @@ from neural_link_game.examples.run_a_to_b_population import main as run_populati
 DEFAULT_SEED = 7
 DEFAULT_POPULATION_SIZE = 10
 DEFAULT_MAX_GENERATIONS = 30
-DEFAULT_LIFE_MAX_STEPS = 10_000
+DEFAULT_LIFE_MAX_STEPS = 150
 DEFAULT_MAX_POPULATION_STEPS = 10_000
 DEFAULT_PENALTY_REGIME = "contextual"
 
