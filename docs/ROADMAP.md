@@ -13,7 +13,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 - **CI #271 aprovado:** 491 testes Python passaram, 2 foram ignorados, 1 aviso e 9 subtests passaram; APK debug compilado e artefato publicado. [Execução #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355). O commit executado apenas esclareceu o comentário de `nlgAbis` em `android/gradle.properties`; a regressão comportamental multi-geração foi aprovada no CI #270.
 - A regressão `tests/test_multi_generation_progression.py` executa gerações 0, 1 e 2, verifica descendentes das gerações 1 e 2 com saída neural e deslocamento físico não nulos, e produz gerações 2 e 3. Isso prova execução/movimento na amostra determinística, **não aprendizagem do objetivo**.
-- CI #267–#270 também compilaram o APK debug. Isso não equivale a JUnit, teste instrumentado ou validação em aparelho.
+- CI #267–#271 também compilaram o APK debug. Isso não equivale a JUnit, teste instrumentado ou validação em aparelho.
 - A regra antiga de adiar todos os testes até o fim do roadmap está revogada. Testes podem e devem ser executados durante o desenvolvimento.
 - CP-074/075/076 estão compiladas no build debug mais recente, mas integração Android e comportamento em aparelho continuam pendentes de validação física. CP-076 continua heurística até benchmark real.
 - CP-077: protocolo de benchmark pronto, sem medições físicas.
