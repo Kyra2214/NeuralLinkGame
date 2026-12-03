@@ -326,3 +326,23 @@ Foi adicionado um teste de integração que usa o fluxo real de memória populac
 O CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) falhou em uma asserção do teste: o sensor expõe recompensa média normalizada (0,4 para recompensa 4,0), e não o valor bruto. O encerramento do teste também não liberava a memória ativa do filho. O teste foi corrigido para respeitar a escala real e consolidar/liberar o filho antes de fechar o gerenciador.
 
 A correção está no commit `c32efbb38f6db63afd81b3361fc97bd252ecec7e`. CI #303 ([47021441765](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765)) foi enfileirado para validar a correção. Nenhum código de produção foi alterado.
+
+ 
+## 2026-12-03 — CI #303: herança contextual de memória entre gerações
+
+**Execução:** [GitHub Actions #303](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765)  
+**Commit testado:** `c32efbb38f6db63afd81b3361fc97bd252ecec7e`
+
+| Indicador | Resultado |
+|---|---:|
+| Testes Python aprovados | **513** |
+| Falhas | **0** |
+| Subtests aprovados | **9** |
+| Duração da suíte | 10,9 s |
+| Build Android debug | **BUILD SUCCESSFUL** |
+| Publicação do APK | Aprovada |
+| Limpeza de APKs antigos | Aprovada |
+
+O teste de integração exercita a consolidação de conhecimento semântico e habilidade validada na geração 0, a herança pela `PopulationMemoryManager` para a geração 1, a recuperação contextual pelos sensores e a chegada dos sinais à observação neural. Também verifica que a ação continua sendo produzida pela rede, sem replay de ação imposto pela memória.
+
+**Limite:** comprova o caminho técnico de transferência e recuperação. Não demonstra ainda melhora comportamental, maior progresso ou maior taxa de conclusão da missão.
