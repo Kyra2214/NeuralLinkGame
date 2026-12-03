@@ -18,7 +18,7 @@ A suíte Python passa em ambiente de desenvolvimento (380 aprovados, 2 ignorados
 - O sistema pode encerrar o app por pressão de memória, independentemente de `ExecutionBudget`.
 - Armazenamento: diretório privado do app; importação/exportação de bundles pelo seletor de arquivos do sistema.
 - Energia e temperatura: perfis de execução com menos workers e orçamento menor.
-- Distribuição: APK/AAB assinado por ABI (por exemplo arm64-v8a), com SBOM e inventário nativo por ABI.
+- Distribuição futura: APK/AAB assinado com as ABIs selecionadas em `nlgAbis`, acompanhado de SBOM e inventário nativo por ABI. A configuração atual não gera APKs separados por ABI.
 
 ## Pendências
 Ver Fase 24 em `docs/ROADMAP.md`.
@@ -31,7 +31,7 @@ O projeto permanece em `filesDir/nlg-project`, no armazenamento privado do aplic
 
 ## Release, assinatura e SBOM por ABI (CP-078)
 
-A configuração Gradle permite APKs separados pelas ABIs listadas em `android/gradle.properties` e assinatura de release por variáveis de ambiente `NLG_RELEASE_STORE_FILE`, `NLG_RELEASE_STORE_PASSWORD`, `NLG_RELEASE_KEY_ALIAS` e `NLG_RELEASE_KEY_PASSWORD`. Nenhum segredo é versionado; o procedimento está em `docs/ANDROID_RELEASE.md`. O SBOM aceita `scripts/create_sbom.py --android-gradle` para inventariar plugins/bibliotecas diretos do version catalog e Gradle Wrapper. Versões Compose geridas pelo BOM e dependências transitivas permanecem não resolvidas até build. O inventário de bibliotecas carregadas precisa ser executado por ABI e anexado ao SBOM. **Status:** configuração escrita, sem build, assinatura ou SBOM de release executados.
+A configuração Gradle seleciona as ABIs empacotadas via `ndk.abiFilters` a partir de `android/gradle.properties` (não gera APKs separados por ABI na configuração atual) e permite assinatura de release por variáveis de ambiente `NLG_RELEASE_STORE_FILE`, `NLG_RELEASE_STORE_PASSWORD`, `NLG_RELEASE_KEY_ALIAS` e `NLG_RELEASE_KEY_PASSWORD`. Nenhum segredo é versionado; o procedimento está em `docs/ANDROID_RELEASE.md`. O SBOM aceita `scripts/create_sbom.py --android-gradle` para inventariar plugins/bibliotecas diretos do version catalog e Gradle Wrapper. Versões Compose geridas pelo BOM e dependências transitivas permanecem não resolvidas até build. O inventário de bibliotecas carregadas precisa ser executado por ABI e anexado ao SBOM. **Status:** configuração escrita, sem build, assinatura ou SBOM de release executados.
 
 ## Benchmark em aparelhos reais (CP-077)
 
