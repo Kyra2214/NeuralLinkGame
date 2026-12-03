@@ -1,3 +1,20 @@
+## 2026-12-03 — Controle de curiosidade no experimento A→B
+
+**Commits:** `4dc2762664a4681d0c9342179669496c959498de`, `7deabe879919e226134ca5ca2a8be9a85efabbc7`, `dac15499b9d8354bfc54855b89a8e6c8fac6ee0f` e correção de teste `f5ab0601642aeb43fa3fffe339e07bff8064904e`.
+
+| Execução | Resultado da suíte | APK debug |
+|---|---|---|
+| [47018984864](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018984864) | 510 passed, 9 subtests passed | Aprovado |
+| [47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908) | 510 passed, 9 subtests passed | Aprovado |
+| [47019100492](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019100492) | 509 passed, 1 failed, 9 subtests passed | Não iniciado |
+| [47019221556](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556) | 510 passed, 9 subtests passed | Aprovado |
+
+A falha 47019100492 ocorreu porque o contrato de teste ainda esperava dois campos, enquanto o registro por vida passou a incluir também `curiosity_enabled`. A expectativa foi atualizada; a execução seguinte passou. A falha intermediária permanece registrada para transparência.
+
+O executor agora permite `--no-curiosity` para desativar o sinal de novidade sem alterar o padrão atual, que continua ligado. A configuração é gravada no resumo do experimento e nos metadados de cada vida. **Nenhum experimento A/B foi executado ainda**, portanto não há conclusão sobre a utilidade causal da curiosidade.
+
+---
+
 ## 2026-12-03 — Matriz de penalidades e metadados individuais
 
 **Commits:** `6bb92f52499fd1e5016f1d98805cd5c2f2a7b694` e `9dcc357da487960360cc2ce026d4f918770df311`.
