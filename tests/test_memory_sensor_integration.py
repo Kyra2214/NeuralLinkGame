@@ -12,7 +12,6 @@ from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import _make_life
 from neural_link_game.memory.collective_memory import CollectiveMemory
-from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.memory.population_memory import PopulationMemoryManager
