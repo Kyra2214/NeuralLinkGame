@@ -1,6 +1,6 @@
 # Arquitetura inicial do NeuralLinkGame
 
-**Estado:** fundação de código iniciada. Os pacotes e contratos descritos aqui existem; os subsistemas ainda serão implementados nas fases correspondentes.
+**Estado:** arquitetura evoluída além da fundação inicial. Este documento preserva a especificação original e registra implementações posteriores nas seções seguintes. Para o estado de validação mais recente, consulte [o roadmap](ROADMAP.md), [os testes automatizados](AUTOMATED_TESTS.md) e [os resultados](TEST_RESULTS.md).
 
 ## 1. Princípios
 
@@ -75,7 +75,7 @@ JSON é o formato portátil de fases e configurações. SQLite permanece a opç�
 
 ## 8. Limitações atuais
 
-Ainda não existem mundo executável, loop, entidades concretas, componentes, física, cérebro, população ou armazenamento em disco. Os contratos e utilitários desta fundação não devem ser confundidos com essas funcionalidades.
+**Nota histórica da fundação:** a frase original desta seção descrevia o estado antes da implementação do motor. Ela foi superada pelas seções 9 em diante: o repositório agora contém mundo/loop, entidades e componentes, física, episódios, sensores, rede neural, população/evolução, memória e persistência. A existência desses subsistemas não significa que todos estejam validados em aparelho ou que a aprendizagem do objetivo tenha sido comprovada. Consulte o roadmap e os relatórios de teste para distinguir implementação de evidência.
 
 
 A configuração central inicial é `ProjectConfig`, composta por `SimulationConfig`. A política de dependências e o registro de licenças estão em `docs/DEPENDENCIES.md`.
