@@ -20,7 +20,7 @@ Os valores são limites iniciais heurísticos, não recomendações calibradas p
 - `max_workers=1` em todos os perfis: o caminho Android permanece serial até que benchmark e testes de paridade demonstrem vantagem e segurança térmica do paralelismo.
 - `max_population_size`: teto por perfil, exibido e validado no diálogo de criação e validado novamente no repositório antes da chamada ao núcleo.
 - `max_population_steps` e `max_wall_seconds`: limites por geração; exceder o orçamento impede avaliação/reprodução de uma geração parcial, conforme o contrato existente.
-- `max_memory_bytes`: linha de base do PSS atual do processo mais uma folga proporcional à memória disponível, com piso de 384 MiB e teto de 35% da memória física. Não é usado `hard_memory_limit_bytes`/RLIMIT_AS.
+- `max_memory_bytes`: linha de base do PSS atual do processo mais uma folga proporcional à memória disponível, com piso desejado de 384 MiB, limitado a no máximo 35% da memória física (em aparelhos menores, o teto físico prevalece). Não é usado `hard_memory_limit_bytes`/RLIMIT_AS.
 - Sem limite fixo `max_entities_per_world`: a complexidade das fases varia e um teto arbitrário poderia rejeitar fases válidas sem medição.
 
 ## Energia e temperatura
