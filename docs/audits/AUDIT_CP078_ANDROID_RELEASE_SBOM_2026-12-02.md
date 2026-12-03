@@ -61,11 +61,13 @@
 - de5170fd: corrige regex de dependências inline.
 - 9442fc05: bloqueia release sem assinatura.
 - 7afb272b: corrige instruções para Gradle instalado sem wrapper.
-- de5170fd: corrige o parser das dependências inline.
 - 87f2f003: usa Google Maven para AGP/AndroidX e Maven Central para os demais artefatos.
 - a0ad75c0: quadro de licenças Android diretas.
 - 7603f00f: integração do inventário nativo por ABI ao fluxo SBOM.
 - f523b758: procedimento de release.
+- f92163e9: documenta o comando SBOM no procedimento de release.
+- 1c79fe06: atualiza a auditoria para cobrir dependências Gradle inline.
+- 0a095c76: cria a auditoria CP-078.
 - e37fe4a1 e c46acf0f: changelog e retomada.
 
 ## Limites e validação
