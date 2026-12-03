@@ -1,3 +1,27 @@
+## 2026-12-03 — Benchmark de aprendizagem #2 e auditoria de elitismo
+
+**Execução:** [GitHub Actions #2](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47012094119)  
+**Commit executado:** `13ec8d1ef93b6a65fbbe04b51d28ed7ffbed75b7`  
+**Configuração:** 3 seeds (11, 23, 37), 6 gerações, 8 indivíduos, 160 passos/episódio. Artefato JSON publicado (13.261 bytes).
+
+| Indicador | Resultado |
+|---|---:|
+| Progresso espacial médio inicial neural | 18,87% |
+| Progresso espacial médio do controle aleatório | 1,73% |
+| Taxa de conclusão neural | 0% |
+| Taxa de conclusão aleatória | 0% |
+| Vereditos por seed | 1 piorando, 1 inconclusiva, 1 melhorando |
+
+Scores médios da geração 0 para a geração 5: seed 11, 57,5 → 8,0; seed 23, 13,0 → -34,5; seed 37, -2,25 → -34,0. A tendência de score piora nas três seeds, enquanto o progresso espacial não apresenta tendência consistente. O progresso espacial inicial acima do controle é um sinal descritivo, não prova de aprendizagem ou conclusão.
+
+A auditoria do código identificou `SelectionPolicy.elite_count=0` como padrão: todos os indivíduos da geração seguinte eram mutados. Alterado para `elite_count=1`, preservando uma cópia intacta do melhor genoma segundo o ranking. Adicionado teste de regressão que verifica linhagem, marcação de elite, zero mutações e igualdade exata dos parâmetros. O ranking continua usando score como critério primário; portanto, a alteração não resolve eventual desalinhamento entre recompensa de descoberta e progresso do objetivo.
+
+A execução #2 validou a correção da política de encerramento equivalente do controle aleatório. A pontuação bruta ainda não é comparável diretamente, pois a população neural recebe recompensas de descoberta coletiva ausentes no controle. Os canais de conhecimento herdado, reutilização de ações e mensagens permaneceram inativos nesta configuração; isso não prova defeito desses subsistemas.
+
+**Validação pendente após esta alteração:** CI automático da branch main e nova execução do benchmark para medir o efeito do elitismo padrão. Não declarar aprendizagem até observar conclusão do objetivo e tendências consistentes em múltiplas seeds.
+
+---
+
 # Resultados de testes
 
 ## 2026-12-03 — CI #279: remoção dos dois skips e do warning de pytest
