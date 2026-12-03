@@ -18,7 +18,7 @@
 
 ### CI e build
 
-- **CI #271 aprovado**, commit `235456ba58757dcbb72c457060084d988ac23e90` (somente comentário em `android/gradle.properties`): 491 testes Python aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados; Gradle 8.9 compilou o APK debug e publicou `NeuralLinkGame-debug-apk`. [Execução #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355). O código funcional multi-geração foi validado anteriormente nos CI #268–#270.
+- **CI #273 aprovado**, commit `8af8edb80133c0ee74a5a42ea8c8c2f0256f383d`: 493 testes Python aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados; APK debug compilado e publicado. [Execução #273](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47008699729). O novo teste do benchmark multi-seed foi incluído nesta execução.
 - CI #267 corrigiu a configuração ABI/Chaquopy e também compilou o APK debug. [Execução #267](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47002938176).
 - CI #268 e #269 foram etapas intermediárias da regressão multi-geração. [#268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833) · [#269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583).
 - O workflow executa pytest e compila APK debug. Não executa JUnit/Kotlin, instrumentação Android, instalação em aparelho, benchmark físico ou release.
@@ -80,3 +80,12 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Adicionado `tests/test_evolution_benchmark.py`: cobre integração multi-seed, existência das métricas e rejeição de seeds duplicadas.
 - Adicionado `docs/LEARNING_BENCHMARK.md`: comando de execução, desenho do controle, métricas e limites de interpretação.
 - **Ainda não há resultado experimental completo.** A aprovação do teste smoke valida o harness, não demonstra aprendizagem. Próximo passo: confirmar CI, executar benchmark completo, comparar tendência entre seeds e investigar reward/seleção/herança caso não haja sinal consistente.
+
+
+## Benchmark multi-seed: estado atual
+
+- Harness: `src/neural_link_game/lab/evolution_benchmark.py`.
+- Testes: `tests/test_evolution_benchmark.py`, aprovados no CI #273.
+- Execução manual remota: workflow `.github/workflows/learning-benchmark.yml`, com artefato JSON.
+- Guia: `docs/LEARNING_BENCHMARK.md`.
+- **Pendente:** executar o benchmark de referência (padrão 3 seeds × 6 gerações × 8 indivíduos × 160 passos) e analisar o resultado. Não afirmar aprendizagem até comparar tendências, controle aleatório e resultados por seed.
