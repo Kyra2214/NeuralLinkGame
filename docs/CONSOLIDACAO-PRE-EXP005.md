@@ -56,3 +56,8 @@ Arquivo: `tests/test_integration_consolidation.py` (14 testes, escritos, não ex
 3. Medir o custo por passo (sensor de mapa e depósito) com um smoke curto.
 4. Comparar com a `main` remota (`git fetch`) e conferir divergências.
 5. Auditoria final; só depois o usuário libera o EXP-005.
+
+
+## Adendo de validação — 2026-12-03
+
+O registro original dizia que os 14 testes de integração estavam escritos, mas ainda não executados. Essa afirmação foi superada: o CI #270 executou a suíte Python completa e concluiu com 491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados ([execução](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)). Isso não substitui auditoria manual das oito seções nem validação em aparelho.
