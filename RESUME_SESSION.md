@@ -153,3 +153,12 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 ### Próxima etapa recomendada: experimento comportamental integrado
 
 Executar um cenário controlado e pequeno, com registros claros, para observar três comportamentos: (1) exploração declarada que obtém informação, (2) repetição sem informação e (3) tentativa bloqueada por obstáculo. Comparar avaliações e consequências sem ensinar rotas nem ações. Depois disso, avançar para um experimento A/B de curiosidade ligada/desligada, acompanhando seleção de pais, retenção e reutilização de conhecimento. Não iniciar o workflow remoto separado de benchmark sem autorização explícita.
+
+
+## Controle de curiosidade e próxima comparação A/B — 2026-12-03
+
+- `run_a_to_b_population.py` agora aceita `--curiosity` (padrão, mantém comportamento atual) e `--no-curiosity` (desliga apenas o sinal de novidade usado no desempate auxiliar e no `BehaviorArchive`).
+- A opção é registrada em `curiosity_enabled` no resumo do experimento, nos metadados do episódio e em cada registro individual de vida.
+- CIs [47018984864](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018984864), [47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908) e [47019221556](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556) passaram: 510 testes + 9 subtests cada; APK debug compilado. A tentativa [47019100492](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019100492) falhou por asserção desatualizada após adicionar o campo `curiosity_enabled`; corrigida no commit `f5ab060` e validada em seguida.
+- Documentação sincronizada em `docs/AUTOMATED_TESTS.md`, `docs/TEST_RESULTS.md` e `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`.
+- **A/B ainda não executado.** Próxima ação: executar pares com mesma seed/configuração e diretórios isolados, começando com uma seed como smoke; só depois ampliar para várias seeds. Comparar mudanças na escolha de progenitores, progresso, sucesso, retenção e reutilização. Não iniciar o workflow remoto separado de benchmark sem autorização explícita.
