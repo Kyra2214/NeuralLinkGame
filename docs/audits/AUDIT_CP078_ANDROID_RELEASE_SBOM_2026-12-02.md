@@ -83,3 +83,10 @@
 ## Próximo passo
 
 Concluir benchmark físico conforme CP-077, selecionar hotspots somente com evidência e realizar build de release no ambiente Android autorizado com keystore do publicador. Gerar SBOM e inventários a partir dos artefatos exatos, verificar assinatura e instalar por ABI.
+
+
+## Adendo técnico posterior — 2026-12-03
+
+A proposta original de `splits.abi` não permaneceu na configuração efetiva. O CI #266 falhou porque Chaquopy exigia `ndk.abiFilters` em `defaultConfig` e o bloco de splits produzia configuração conflitante. A correção publicada no commit `12e88fc4cd693a3912af7c960ceda2bfcbf13e8d` preservou `ndk.abiFilters += nlgAbis` e removeu `splits { abi { ... } }`. O CI #267 aprovou a compilação do APK debug.
+
+**Estado atual:** `nlgAbis` seleciona quais ABIs são incluídas no APK; não há APKs separados por ABI configurados neste momento. O AAB pode usar a distribuição otimizada do Android App Bundle, mas isso ainda não foi compilado nem verificado. Assinatura, keystore, SBOM real, inventário nativo e release permanecem pendentes. Consulte [ANDROID_RELEASE.md](../ANDROID_RELEASE.md).
