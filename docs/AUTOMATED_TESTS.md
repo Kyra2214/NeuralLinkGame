@@ -2,20 +2,19 @@
 
 **Atualizado:** 2026-12-03  
 **Branch de referência:** `main`  
-**Fonte de execução:** GitHub Actions, workflow `.github/workflows/android-apk.yml`
+**Fontes de execução:** GitHub Actions, workflows `.github/workflows/android-apk.yml` e `.github/workflows/learning-benchmark.yml`
 
 Este documento explica o que a suíte verifica, o que foi efetivamente aprovado e o que continua fora do alcance dos testes. Ele é o índice de leitura dos testes; os detalhes históricos de cada execução permanecem em [TEST_RESULTS.md](TEST_RESULTS.md) e nas auditorias específicas.
 
 ## 1. Resultado mais recente confirmado
 
-- **CI #271: aprovado** em 2026-12-03.
-- Commit executado: `235456ba58757dcbb72c457060084d988ac23e90` (ajuste de comentário documental em `android/gradle.properties`; sem alteração de comportamento do build).
-- Suíte Python: **491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados** em 18,77 s.
-- Android: **APK debug compilado com sucesso** usando Java 17, Android SDK 35 e Gradle 8.9.
-- Artefato: `NeuralLinkGame-debug-apk`, retenção de 14 dias.
-- [Abrir execução CI #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355).
+- **CI #273: aprovado** em 2026-12-03, commit `8af8edb80133c0ee74a5a42ea8c8c2f0256f383d`.
+- Suíte Python: **493 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados** em 10,83 s.
+- Android: **APK debug compilado com sucesso**; Gradle registrou `BUILD SUCCESSFUL`.
+- Artefato: `NeuralLinkGame-debug-apk` publicado.
+- [Abrir execução CI #273](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47008699729).
 
-O CI #271 é a execução mais recente confirmada. O commit que o disparou alterou somente um comentário em `android/gradle.properties`; as alterações documentais posteriores não modificaram código e não acionaram novo workflow.
+O CI #273 é a execução de código mais recente confirmada. Ele inclui o harness multi-seed e seus dois testes de integração. Commits posteriores de documentação/workflow manual não mudaram o código Python/Android coberto.
 
 ## 2. O que o workflow executa
 
@@ -126,3 +125,6 @@ O resultado local só deve ser registrado com ambiente, versão do Python/pytest
 Foi adicionado `src/neural_link_game/lab/evolution_benchmark.py`, com teste em `tests/test_evolution_benchmark.py`. O harness executa populações neurais por várias gerações em seeds independentes e compara episódios de controle usando `RandomController`, com o mesmo mapa e horizonte. O controle não recebe posição do objetivo nem trajetória. O relatório registra taxa de sucesso, score e progresso espacial para o controle, além das métricas por geração e tendências já fornecidas pelo analisador.
 
 O teste automatizado usa uma configuração pequena para validar integração e formato do relatório. **Ele não é o benchmark de referência e não comprova aprendizagem.** O experimento completo ainda precisa ser executado e analisado. Instruções, parâmetros e limitações: [LEARNING_BENCHMARK.md](LEARNING_BENCHMARK.md).
+
+
+O benchmark completo também pode ser disparado manualmente pelo workflow `.github/workflows/learning-benchmark.yml`: abra GitHub Actions, escolha **Benchmark de aprendizagem**, clique em **Run workflow**, informe seeds/gerações/tamanho/horizonte e baixe o artefato `NeuralLinkGame-learning-benchmark`. Esse workflow separado não roda em cada commit e não altera o CI de regressão normal.
