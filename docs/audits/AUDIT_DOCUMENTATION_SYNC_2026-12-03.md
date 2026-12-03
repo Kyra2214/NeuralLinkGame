@@ -69,6 +69,8 @@ O workflow atual não executa JUnit, testes instrumentados, testes físicos, ben
 - `docs/audits/AUDIT_CP060_CP071_2026-12-02.md` (adendo)
 - `docs/audits/AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md` (adendo)
 - `docs/audits/AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md` (adendo)
+- `docs/BODY_PROFILES.md`, `docs/COOPERATION.md`, `docs/DATA_INTEGRITY_BACKUP.md`, `docs/INDIVIDUAL_MAP_SENSOR.md`, `docs/NEURAL_NETWORK.md`, `docs/OBSERVABILITY.md`, `docs/PHYSICS.md` e `docs/RESEARCH_PROTOCOLS.md` (adendos de validação)
+- `docs/CONSOLIDACAO-PRE-EXP005.md`, `docs/CORRECOES_CHAT_E_TURNOS.md`, `docs/REFERENCE_ENVIRONMENT.md`, `docs/ADVANCED_CHALLENGES.md`, `docs/EXAMPLE_PHASES.md`, `docs/BRAND.md`, `docs/INDIVIDUAL_LEARNING.md` e `docs/POPULATION.md` (adendos de status)
 - `README.md`
 - `CHANGELOG.md`
 - `RESUME_SESSION.md`
