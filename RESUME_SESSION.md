@@ -72,3 +72,11 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - [AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md](docs/audits/AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md)
 
 > Notas antigas que diziam que os testes seriam adiados até o final do roadmap estão superadas. A regra vigente é testar durante o desenvolvimento, sem confundir testes automatizados com validação em aparelho.
+
+
+## Atualização de trabalho: benchmark de aprendizagem
+
+- Adicionado `src/neural_link_game/lab/evolution_benchmark.py`: harness multi-seed que executa o ciclo real de evolução e um controle aleatório reproduzível no mesmo mapa/horizonte.
+- Adicionado `tests/test_evolution_benchmark.py`: cobre integração multi-seed, existência das métricas e rejeição de seeds duplicadas.
+- Adicionado `docs/LEARNING_BENCHMARK.md`: comando de execução, desenho do controle, métricas e limites de interpretação.
+- **Ainda não há resultado experimental completo.** A aprovação do teste smoke valida o harness, não demonstra aprendizagem. Próximo passo: confirmar CI, executar benchmark completo, comparar tendência entre seeds e investigar reward/seleção/herança caso não haja sinal consistente.
