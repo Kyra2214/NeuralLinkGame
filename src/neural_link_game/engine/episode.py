@@ -1327,6 +1327,48 @@ class EpisodeRunner:
                  "sender_id": message["sender_id"], "decision_value": float(choice_value)},
             )
 
+    def seed_collective_world_knowledge(
+        self, facts: tuple[dict[str, Any], ...], *, max_location_offers: int = 128,
+    ) -> None:
+        """Carrega o snapshot de nascimento e expõe localizações como ofertas opcionais."""
+        if isinstance(max_location_offers, bool) or not isinstance(max_location_offers, int) or max_location_offers < 0:
+            raise ValueError("max_location_offers deve ser inteiro não negativo.")
+        self.collective_world_knowledge = tuple(dict(fact) for fact in facts)
+        self._pending_collective_map_messages.clear()
+        offers = 0
+        for fact in self.collective_world_knowledge:
+            payload = fact.get("payload", {})
+            if not isinstance(payload, dict):
+                continue
+            area = payload.get("area") or payload.get("position") or payload.get("coordinates")
+            if not isinstance(area, dict) or any(
+                isinstance(area.get(axis), bool) or not isinstance(area.get(axis), int)
+                for axis in ("x", "y")
+            ):
+                continue
+            fact_id = fact.get("fact_id")
+            if isinstance(fact_id, bool) or not isinstance(fact_id, int) or fact_id < 1:
+                continue
+            message_id = -fact_id
+            self._pending_collective_map_messages[message_id] = {
+                "message_id": message_id,
+                "sender_id": str(fact.get("individual_id", "collective-catalog")),
+                "generation": int(fact.get("generation", 0)),
+                "episode_id": str(fact.get("episode_id", "world-catalog")),
+                "tick": int(fact.get("tick", 0)),
+                "message_type": "world-fact",
+                "payload": {
+                    **payload,
+                    "fact_id": fact_id,
+                    "fact_key": fact.get("fact_key"),
+                    "category": fact.get("category"),
+                    "status": fact.get("status"),
+                },
+            }
+            offers += 1
+            if offers >= max_location_offers:
+                break
+
     def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
         """Mensagens espaciais recebidas, ainda não incorporadas ao mapa individual."""
         return tuple(dict(self._pending_collective_map_messages[key]) for key in sorted(self._pending_collective_map_messages))
