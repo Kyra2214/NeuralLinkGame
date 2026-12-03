@@ -27,6 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "com.neurallinkgame.app"
+        ndk { abiFilters += nlgAbis }
         minSdk = 24 // mínimo exigido pelo Chaquopy 17
         targetSdk = 35
         versionCode = 1
@@ -48,16 +49,6 @@ android {
         release {
             isMinifyEnabled = false
             if (releaseSigningConfigured) signingConfig = signingConfigs.getByName("release")
-        }
-    }
-
-    // assembleRelease gera APKs separados por ABI; bundleRelease usa splits nativos do AAB.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include(*nlgAbis.toTypedArray())
-            isUniversalApk = false
         }
     }
 
