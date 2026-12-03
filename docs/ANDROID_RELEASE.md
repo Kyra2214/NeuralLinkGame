@@ -17,14 +17,14 @@ A keystore deve ser criada e custodiada pelo responsável pela publicação. O p
 
 ## Artefatos
 
-ABIs padrão em android/gradle.properties: arm64-v8a e x86_64.
+ABIs selecionadas em `android/gradle.properties`: `arm64-v8a` e `x86_64`. A propriedade `nlgAbis` alimenta `ndk.abiFilters` em `defaultConfig`.
 
-- APKs separados por ABI: executar gradle :app:assembleRelease a partir da pasta android, usando Gradle 8.9.
+- APK: `gradle :app:assembleRelease` gera um APK com as ABIs selecionadas, não APKs separados por ABI na configuração atual.
 - Android App Bundle: executar gradle :app:bundleRelease a partir da pasta android, usando Gradle 8.9.
 - O repositório contém gradle-wrapper.properties, mas ainda não inclui gradlew/gradlew.bat e gradle-wrapper.jar; usar instalação Gradle 8.9 ou concluir o wrapper antes de depender de ./gradlew.
 - Para alterar ABIs, usar -PnlgAbis=arm64-v8a,x86_64 ou a lista autorizada para a distribuição.
 
-O bloco splits.abi separa APKs; o AAB usa os splits nativos entregues pelo Play/App Bundle. A saída real deve ser inspecionada após o primeiro build.
+**Importante:** o bloco Gradle `splits { abi { ... } }` foi removido em 2026-12-03 porque conflitava com o requisito `ndk.abiFilters` do Chaquopy. A configuração atual compila/empacota as ABIs listadas em `nlgAbis` no APK; o AAB pode ser otimizado pelo mecanismo de entrega do Android App Bundle. Não afirmar que APKs separados por ABI estão configurados até que isso seja reintroduzido e validado sem conflito.
 
 ## Verificação obrigatória de release
 
@@ -43,4 +43,4 @@ O bloco splits.abi separa APKs; o AAB usa os splits nativos entregues pelo Play/
 - O pacote de release deve incluir avisos de licenças e SBOM correspondente aos binários exatos.
 - A build de debug anterior não é evidência de release assinada.
 
-**Pendências:** fornecer/configurar keystore no ambiente do publicador, executar Gradle, validar assinatura, produzir APK/AAB por ABI, inventariar bibliotecas realmente empacotadas e validar em aparelhos.
+**Pendências:** fornecer/configurar keystore no ambiente do publicador, executar Gradle, validar assinatura, produzir APK/AAB com as ABIs selecionadas e verificar a distribuição efetiva, inventariar bibliotecas realmente empacotadas e validar em aparelhos.
