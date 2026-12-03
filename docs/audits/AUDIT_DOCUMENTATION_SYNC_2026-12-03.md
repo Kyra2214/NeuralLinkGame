@@ -1,0 +1,74 @@
+# Auditoria de sincronização da documentação
+
+**Data:** 2026-12-03  
+**Branch:** `main`  
+**Objetivo:** comparar as afirmações documentais com o código, os testes e as execuções CI disponíveis, corrigindo divergências sem apagar o histórico.
+
+## 1. Evidência usada
+
+- Inventário atual de `README.md`, `RESUME_SESSION.md`, `CHANGELOG.md`, `docs/**`, `tests/**` e `.github/workflows/android-apk.yml`.
+- Workflow atual: suíte Python via pytest e compilação/publicação do APK debug.
+- Execução de código mais recente: CI #270, commit `3433888aa971676ec4ae04b4bfe79d21a340edce`, conclusão `success`.
+- Resultado do CI #270: 491 testes aprovados, 2 ignorados, 1 aviso, 9 subtests aprovados; Gradle concluiu o build debug e publicou o artefato.
+- Commits posteriores de documentação não acionam o workflow, pois os filtros do workflow não incluem alterações somente em documentação.
+
+## 2. Divergências encontradas
+
+| Documento/área | Divergência | Tratamento nesta sincronização |
+|---|---|---|
+| `docs/TEST_RESULTS.md` | Último registro visível era 30/11, sem os CI #267 a #270 | Adicionado o estado atual e links para as execuções; histórico anterior preservado |
+| `RESUME_SESSION.md` | Cabeçalho dizia que a regressão aguardava CI, embora #270 já estivesse aprovado; repetia estados antigos e pendências já superadas | Substituído por um snapshot atual conciso, com histórico apontado para auditorias |
+| `README.md` | Link “Benchmark e robustez operacional” apontava para o documento de backup; apresentação não explicava com clareza o protótipo/motor | Corrigido o link e atualizado o resumo do estado atual |
+| `docs/ROADMAP.md` | CP-060 a CP-078 continham frases “não executado/sem build” que eram verdadeiras na data da auditoria, mas ficaram desatualizadas após CI posteriores; alguns estados antigos ainda descreviam a regra revogada de adiar testes | Adicionado snapshot de evidência atual que prevalece sobre notas históricas; histórico não foi apagado |
+| Auditorias CP-060–071, CP-075 e CP-076 | Declaravam que testes/build não haviam sido executados, sem registrar os CI posteriores | Adendos datados distinguem o estado original da validação posterior |
+| `CHANGELOG.md` | Entradas históricas descreviam corretamente o estado na data, mas faltava o resultado posterior de correção Android e regressão multi-geração | Adicionada entrada Unreleased de validação e documentação |
+| `docs/ANDROID.md` | Alguns trechos diziam que o código não havia sido compilado, embora CI #267–#270 compilassem o APK debug | Adicionado esclarecimento de que CI compilou debug, sem validar aparelho/JUnit/release |
+
+## 3. Estado confirmado após sincronização
+
+### Código e testes
+
+- CI #267 corrigiu a configuração ABI/Chaquopy e compilou o APK debug.
+- CI #268 executou a primeira regressão multi-geração.
+- CI #269 fortaleceu a regressão para exigir ação neural e deslocamento nos descendentes da geração 1.
+- CI #270 ampliou a execução à geração 2, exigindo ação e deslocamento e produzindo a geração 3.
+- O último resultado confirmado é o #270. Nenhum teste foi executado apenas por atualizar documentos.
+
+### Limites de evidência
+
+A regressão multi-geração comprova execução, ação neural não nula e deslocamento físico não nulo nas amostras verificadas. Não comprova que os agentes aprenderam a alcançar A→B, que a pontuação melhora ou que há generalização.
+
+O workflow atual não executa JUnit, testes instrumentados, testes físicos, benchmark em dispositivo ou build de release. O APK produzido é debug e artefato temporário, não release.
+
+## 4. Regras de interpretação documental
+
+- Auditorias antigas preservam o que era conhecido e executado na data em que foram escritas.
+- Adendos posteriores atualizam o estado sem reescrever o passado.
+- O estado atual do roadmap e do documento de testes prevalece quando uma nota histórica ficou desatualizada.
+- “Implementado”, “testado”, “aprovado no CI”, “compilado” e “validado em aparelho” são estados diferentes.
+- Nenhuma documentação deve afirmar aprendizagem, desempenho ou generalização sem experimento que meça essas propriedades.
+- A regra de adiar todos os testes até o fim do roadmap está revogada desde 2026-12-03; testes durante desenvolvimento são permitidos e desejados.
+- O projeto permanece protótipo em desenvolvimento. Não há release publicada nem trabalho de release autorizado como prioridade.
+
+## 5. Pendências documentais e técnicas
+
+- Continuar sincronizando o roadmap por checkpoint, removendo apenas afirmações efetivamente superadas e preservando o histórico.
+- Corrigir, em etapas futuras, docstrings de testes que ainda dizem “reservados para validação final”, pois os arquivos já são coletados pela suíte pytest atual.
+- Implementar avaliação quantitativa de aprendizagem e baseline sem injetar estratégias.
+- Adicionar execução JUnit/Kotlin e testes Android apropriados ao workflow quando houver ambiente e valor de cobertura.
+- Fazer validação física separada quando houver aparelho disponível.
+
+## 6. Arquivos sincronizados nesta auditoria
+
+- `docs/AUTOMATED_TESTS.md` (novo)
+- `docs/TEST_RESULTS.md`
+- `docs/ROADMAP.md`
+- `docs/ANDROID.md`
+- `docs/audits/AUDIT_CP060_CP071_2026-12-02.md` (adendo)
+- `docs/audits/AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md` (adendo)
+- `docs/audits/AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md` (adendo)
+- `README.md`
+- `CHANGELOG.md`
+- `RESUME_SESSION.md`
+
+Esta auditoria não afirma que cada uma das dezenas de páginas técnicas do repositório foi reescrita. Ela identifica o conjunto de documentos centrais com afirmações de estado que precisavam de sincronização e registra explicitamente o que permanece histórico ou pendente.
