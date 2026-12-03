@@ -256,3 +256,27 @@ def test_world_fact_is_interpreted_as_semantic_evidence(tmp_path):
     )
     assert evidence["evidence_count"] == 1
     assert evidence["evidence"][0]["context"]["fact_payload"]["area"] == {"x": 3, "y": 4}
+
+
+def test_individuals_start_with_different_collective_reference_positions(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    facts = (
+        {
+            "fact_id": 20, "fact_key": "mission:a", "category": "mission",
+            "payload": {"area": {"x": 3, "y": 4}},
+            "individual_id": "old-a", "generation": 0, "episode_id": "a", "tick": 1,
+        },
+        {
+            "fact_id": 10, "fact_key": "mission:b", "category": "mission",
+            "payload": {"area": {"x": 30, "y": 40}},
+            "individual_id": "old-b", "generation": 0, "episode_id": "b", "tick": 1,
+        },
+    )
+    first = _episode(memory, "agent-0")
+    second = _episode(memory, "agent-5")
+    first.seed_collective_world_knowledge(facts)
+    second.seed_collective_world_knowledge(facts)
+
+    assert first._offer_cell(first.pending_collective_map_messages()[0]) != (
+        second._offer_cell(second.pending_collective_map_messages()[0])
+    )
