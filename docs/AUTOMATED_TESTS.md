@@ -8,14 +8,14 @@ Este documento explica o que a suíte verifica, o que foi efetivamente aprovado 
 
 ## 1. Resultado mais recente confirmado
 
-- **CI #270: aprovado** em 2026-12-03.
-- Commit de código testado: `3433888aa971676ec4ae04b4bfe79d21a340edce`.
-- Suíte Python: **491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados**.
+- **CI #271: aprovado** em 2026-12-03.
+- Commit executado: `235456ba58757dcbb72c457060084d988ac23e90` (ajuste de comentário documental em `android/gradle.properties`; sem alteração de comportamento do build).
+- Suíte Python: **491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados** em 18,77 s.
 - Android: **APK debug compilado com sucesso** usando Java 17, Android SDK 35 e Gradle 8.9.
 - Artefato: `NeuralLinkGame-debug-apk`, retenção de 14 dias.
-- [Abrir execução CI #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940).
+- [Abrir execução CI #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355).
 
-A #270 é a execução de código mais recente confirmada nesta auditoria. Os commits posteriores na `main` até este documento são alterações de documentação; o workflow não é disparado por alterações somente em `docs/**`, README, changelog ou retomada. Portanto, não atribuímos um novo resultado de testes a esses commits documentais.
+O CI #271 é a execução mais recente confirmada. O commit que o disparou alterou somente um comentário em `android/gradle.properties`; as alterações documentais posteriores não modificaram código e não acionaram novo workflow.
 
 ## 2. O que o workflow executa
 
@@ -75,6 +75,7 @@ Resultados:
 - [CI #268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833): primeira cobertura multi-geração.
 - [CI #269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583): exigência de ação neural e deslocamento físico nos descendentes da geração 1.
 - [CI #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940): cobertura estendida à execução da geração 2 e produção da geração 3.
+- [CI #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355): repetiu a suíte Python e a compilação debug após ajuste de comentário da configuração ABI; aprovado.
 
 ## 5. Interpretação dos estados
 
