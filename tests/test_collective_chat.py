@@ -105,3 +105,66 @@ def test_collective_chat_rejects_unknown_message_types(tmp_path):
         pass
     else:
         raise AssertionError("Comandos de movimento não podem ser mensagens de chat.")
+
+
+def test_world_fact_keeps_location_for_living_agents_without_sharing_commands(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    sender = _episode(memory, "explorer")
+    receiver = _episode(memory, "receiver")
+
+    sender.send_collective_chat(
+        "world-fact",
+        {
+            "fact_key": "door:56:43",
+            "category": "door",
+            "payload": {
+                "area": {"x": 56, "y": 43},
+                "requires": "key",
+                "action": "must-not-be-shared-as-command",
+            },
+        },
+    )
+    receiver._ingest_collective_messages()
+
+    assert len(receiver.collective_chat_knowledge) == 1
+    message = receiver.collective_chat_knowledge[0]
+    assert message["payload"]["payload"]["area"] == {"x": 56, "y": 43}
+    assert "action" not in message["payload"]["payload"]
+    pending = receiver.pending_collective_map_messages()
+    assert len(pending) == 1
+    assert receiver._offer_cell(pending[0]) == (56, 43)
+
+
+def test_world_fact_catalog_is_append_only_and_reads_latest_fact(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    common = {
+        "map_id": "map-1", "fact_key": "enemy:20:32", "category": "enemy",
+        "individual_id": "explorer", "generation": 0, "episode_id": "life-1",
+        "tick": 10, "confidence": 1.0,
+    }
+    first = memory.record_world_fact(
+        **common, payload={"area": {"x": 20, "y": 32}, "hits_to_defeat": 3},
+        status="observed",
+    )
+    second = memory.record_world_fact(
+        **common, payload={"area": {"x": 20, "y": 32}, "hits_to_defeat": 3},
+        status="confirmed",
+    )
+
+    facts = memory.read_world_facts(map_id="map-1")
+    assert len(facts) == 1
+    assert facts[0]["fact_id"] == second
+    assert facts[0]["fact_id"] > first
+    assert facts[0]["category"] == "enemy"
+    assert facts[0]["payload"]["hits_to_defeat"] == 3
+    assert memory.read_world_facts(map_id="map-1", categories=("mission",)) == ()
+
+
+def test_world_fact_requires_valid_provenance_and_confidence(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    import pytest
+    with pytest.raises(ValueError):
+        memory.record_world_fact(
+            map_id="map", fact_key="bad", category="npc", payload={"name": "shop"},
+            individual_id="a", generation=0, episode_id="ep", tick=1, confidence=1.5,
+        )
