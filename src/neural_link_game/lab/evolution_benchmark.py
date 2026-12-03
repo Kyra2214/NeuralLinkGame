@@ -19,6 +19,7 @@ from neural_link_game.examples.reference_maps import create_simple_route_phase
 from neural_link_game.lab.learning_analysis import analyze_experiment, goal_position
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.service.core_service import CoreService
+from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 
 
 def _mean(values: Iterable[float]) -> float:
@@ -26,7 +27,10 @@ def _mean(values: Iterable[float]) -> float:
     return sum(items) / len(items) if items else 0.0
 
 
-def _random_baseline(seed: int, population_size: int, max_steps: int) -> dict:
+def _random_baseline(
+    seed: int, population_size: int, max_steps: int,
+    life_policy: IndividualLifePolicy,
+) -> dict:
     phase = create_simple_route_phase()
     goal = goal_position(phase)
     results = []
@@ -36,6 +40,8 @@ def _random_baseline(seed: int, population_size: int, max_steps: int) -> dict:
             SimulationConfig(seed=seed + index, max_steps_per_episode=max_steps),
             individual_id=f"random-{seed}-{index}",
         )
+        # O controle recebe exatamente a mesma regra de encerramento da população neural.
+        runner.life_policy = life_policy
         result = runner.run(RandomController(seed=seed * 10_000 + index))
         distances = (
             [hypot(point.x - goal[0], point.y - goal[1]) for point in result.trajectory]
@@ -54,6 +60,10 @@ def _random_baseline(seed: int, population_size: int, max_steps: int) -> dict:
         })
     return {
         "population_size": population_size,
+        "life_policy": {
+            "max_steps": life_policy.max_steps,
+            "minimum_score": life_policy.minimum_score,
+        },
         "success_rate": sum(item["status"] == "success" for item in results) / len(results),
         "mean_score": _mean(item["score"] for item in results),
         "mean_progress": _mean(item["progress"] for item in results),
@@ -79,6 +89,9 @@ def run_learning_benchmark(
 
     phase = create_simple_route_phase()
     goal = goal_position(phase)
+    # CoreService usa esta política por padrão; declarar e compartilhar evita
+    # comparar indivíduos neurais encerrados por score_floor com controles sem piso.
+    life_policy = IndividualLifePolicy()
     seed_reports = []
     with tempfile.TemporaryDirectory(prefix="nlg-learning-benchmark-") as folder:
         for seed in resolved_seeds:
@@ -93,6 +106,10 @@ def run_learning_benchmark(
                 "population_size": population_size,
                 "seed": seed,
                 "max_steps_per_episode": max_steps,
+                "life_policy": {
+                    "max_steps": life_policy.max_steps,
+                    "minimum_score": life_policy.minimum_score,
+                },
             })
             if not created["ok"]:
                 raise RuntimeError(f"Não foi possível criar experimento {seed}: {created['error']}")
@@ -113,7 +130,9 @@ def run_learning_benchmark(
                 "seed": seed,
                 "evolution": learning,
                 "evolution_history": history["result"],
-                "random_baseline": _random_baseline(seed, population_size, max_steps),
+                "random_baseline": _random_baseline(
+                    seed, population_size, max_steps, life_policy
+                ),
             })
             service.handle("experiments.finish", {"experiment_id": experiment_id})
 
@@ -141,6 +160,10 @@ def run_learning_benchmark(
             "generations": generations,
             "population_size": population_size,
             "max_steps_per_episode": max_steps,
+            "life_policy": {
+                "max_steps": life_policy.max_steps,
+                "minimum_score": life_policy.minimum_score,
+            },
             "phase_id": phase.phase_id,
             "goal": list(goal) if goal is not None else None,
             "selection_strategy_injected": False,
