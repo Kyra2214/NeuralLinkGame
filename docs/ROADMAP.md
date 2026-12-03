@@ -70,7 +70,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Serviço phases.create_from_grid converte chave para coletável, porta para barreira com estado, caixa para objeto empurrável/carregável e teletransportadores para pares com referências recíprocas. Pares incompletos são rejeitados.
 - Navegação considera porta/caixa sólidos e chave/teletransportador circulares não bloqueantes; raios de chave e teletransportador seguem o catálogo (0,2 e 0,4). A/B podem compartilhar célula com elementos não bloqueantes.
 - **Status atualizado:** a suíte Python foi executada e aprovada no CI #270, e o APK debug foi compilado. O workflow não executa JUnit/Kotlin nem teste em aparelho; a validação da integração do editor permanece parcial.
-- Limitação atual: teletransportadores são emparelhados em ordem de criação; escolha de par por ID e propriedades avançadas de armadilha/zona de dano continuam pendentes.
+- Compatibilidade: teletransportadores sem `pair_id` mantêm o pareamento sequencial legado; com IDs explícitos, cada ID precisa ocorrer exatamente duas vezes e os destinos são recíprocos. Propriedades avançadas de armadilhas/zonas continuam pendentes.
 
 ## CP-069: auditoria estática da saída neural até a ação física
 
