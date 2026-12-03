@@ -40,11 +40,18 @@ def _transaction(path: Path) -> Iterator[sqlite3.Connection]:
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 30000")
     try:
+        # BEGIN também precisa estar protegido: se falhar por SQLITE_BUSY,
+        # a conexão deve ser fechada do mesmo modo que nas falhas do corpo.
         connection.execute("BEGIN IMMEDIATE")
         yield connection
         connection.commit()
-    except Exception:
-        connection.rollback()
+    except BaseException:
+        # BEGIN pode falhar antes de existir uma transação ativa.
+        # rollback() é seguro nesse caso e mantém a conexão sempre fechada.
+        try:
+            connection.rollback()
+        except sqlite3.Error:
+            pass
         raise
     finally:
         connection.close()
