@@ -30,8 +30,8 @@ def _encode(value: Any) -> str:
     )
 
 
-# A memória coletiva transmite evidências e resultados, nunca instruções de movimento
-# nem referências espaciais que possam ser interpretadas como coordenadas de destino.
+# A memória coletiva transmite fatos e evidências, nunca instruções de movimento.
+# Localizações só passam em mensagens factuais explicitamente tipadas.
 _COLLECTIVE_PRIVATE_KEYS = frozenset({
     "action", "actions", "action_vector", "action_values", "command", "commands",
     "move", "movement", "movement_vector", "vector", "vectors",
@@ -57,7 +57,7 @@ def _sanitize_collective_payload(value: Any, *, allow_spatial: bool = False) -> 
     if isinstance(value, list):
         return [_sanitize_collective_payload(item, allow_spatial=allow_spatial) for item in value]
     if isinstance(value, tuple):
-        return [_sanitize_collective_payload(item) for item in value]
+        return [_sanitize_collective_payload(item, allow_spatial=allow_spatial) for item in value]
     return value
 
 
