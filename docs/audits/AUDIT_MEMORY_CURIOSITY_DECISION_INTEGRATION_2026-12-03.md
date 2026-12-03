@@ -94,3 +94,9 @@ As entradas opcionais de mapa individual, contexto enriquecido de ofertas e plan
 - Foi acrescentado um teste mais forte no commit `7e9eb7b812f730d3f80069dadb8eeeef2822c82f`: geração 0 registra evidência real nos repositórios de memória; `PopulationMemoryManager` consolida e entrega a herança à geração 1; sensores consultam o contexto do filho; os sinais herdados chegam à observação neural; a rede continua produzindo a ação.
 - CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) foi disparado, mas ainda estava enfileirado no momento do registro.
 - Limite: o teste prova transferência e recuperação contextual em integração automatizada. Não prova que a informação herdada melhora a trajetória, o progresso ou a conclusão da missão. Essa será a próxima prova comportamental, mantendo todas as capacidades ativas.
+
+### Correção do teste de herança após CI #302
+
+CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) identificou duas falhas no próprio teste: a média semântica do sensor é normalizada (recompensa 4,0 resulta em 0,4), e o teste precisava consolidar/liberar a memória do filho antes de encerrar o gerenciador. Asserção e cleanup corrigidos no commit `c32efbb38f6db63afd81b3361fc97bd252ecec7e`. Nenhum comportamento de produção foi alterado.
+
+CI #303 ([47021441765](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765)) está enfileirado para validar a correção. Até sua aprovação, a integração herança → recuperação contextual → observação neural permanece em validação, não concluída.
