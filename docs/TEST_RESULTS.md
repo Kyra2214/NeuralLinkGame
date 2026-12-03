@@ -1,13 +1,11 @@
 # Resultados de testes
 
-> **Estado atual em 2026-12-03:** o resultado de código mais recente confirmado é o CI #270. Consulte [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) para entender a cobertura e os limites do workflow.
+ > **Estado atual em 2026-12-03:** o resultado de código mais recente confirmado é o CI #271. Consulte [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) para entender a cobertura e os limites do workflow.
 
-## 2026-12-03 — CI #270: regressão multi-geração
+## 2026-12-03 — CI #271: confirmação após sincronização Android
 
-**Branch:** `main`  
-**Commit de código testado:** `3433888aa971676ec4ae04b4bfe79d21a340edce`  
-**Workflow:** [Android APK](../.github/workflows/android-apk.yml)  
-**Execução:** [GitHub Actions #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)
+**Commit executado:** `235456ba58757dcbb72c457060084d988ac23e90` (alteração somente de comentário em `android/gradle.properties`).  
+**Execução:** [GitHub Actions #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355)
 
 | Indicador | Resultado |
 |---|---:|
@@ -16,14 +14,11 @@
 | Falhas | 0 |
 | Avisos | 1 |
 | Subtests aprovados | 9 |
+| Duração da suíte | 18,77 s |
 | Compilação Android debug | **BUILD SUCCESSFUL** |
 | Publicação do APK debug | Aprovada |
 
-O job executou a suíte completa `PYTHONPATH=src python -m pytest -q`, configurou Java 17, Android SDK 35 e Gradle 8.9, compilou `:app:assembleDebug` e publicou `NeuralLinkGame-debug-apk`.
-
-A regressão multi-geração executa gerações 0, 1 e 2, verifica a produção das gerações 1, 2 e 3 e exige ação neural e deslocamento físico não nulos nos descendentes executados. Isso valida o ciclo de execução amostrado, não aprendizagem do objetivo A→B.
-
-**Limites:** o workflow não executa JUnit/Kotlin, testes instrumentados, instalação em aparelho, benchmark físico nem build de release. O aviso do pytest vem de `tests/test_project_integrity.py::ProjectIntegrityTests::test_backup_detects_tampered_archive_payload`: o teste cria uma entrada ZIP duplicada (`knowledge/facts.json`) para verificar a detecção de adulteração. A biblioteca `zipfile` emite o `UserWarning` esperado durante a preparação do arquivo; o teste passou. O log também contém avisos de manutenção do workflow para `actions/setup-java@v4` e Node.js 20.
+O CI #271 repetiu a suíte Python, compilou `:app:assembleDebug` e publicou `NeuralLinkGame-debug-apk`. O commit que disparou o workflow apenas esclareceu o comentário sobre `ndk.abiFilters`; não alterou o comportamento do aplicativo.
 
 ## 2026-12-03 — Histórico de CI recente
 
@@ -31,6 +26,7 @@ A regressão multi-geração executa gerações 0, 1 e 2, verifica a produção 
 - [CI #268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833): primeira regressão multi-geração aprovada.
 - [CI #269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583): regressão fortalecida para exigir saída neural e deslocamento físico nos descendentes da geração 1.
 - [CI #270](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940): regressão estendida para execução dos descendentes da geração 2 e produção da geração 3.
+- [CI #271](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47007323355): repetiu a suíte e o build debug após atualização de comentário da configuração Android.
 
 Os resultados detalhados e as limitações estão em [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](audits/AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md).
 
