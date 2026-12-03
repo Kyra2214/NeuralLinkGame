@@ -1,6 +1,8 @@
 from neural_link_game.domain.interactions import DoorState
 from neural_link_game.domain.scenario_components import BehaviorComponent, RuleSetComponent
 from neural_link_game.engine.phase_loader import PhaseLoader
+from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.examples.exp005_maps import (
     MAP_SIZE,
     create_exp005_combined_map,
@@ -50,6 +52,10 @@ def test_door_map_has_closed_door_and_real_proximity_switch_rule():
     rules = switch.components.get(RuleSetComponent).rules
     assert len(rules) == 1
     assert rules[0].once is True
+    agent = loaded.world.get_entity(loaded.agent_entity_id)
+    agent.transform = Transform2D(position=Vector2(27.0, 50.0))
+    ScenarioSystem().update(loaded.world, 0.016)
+    assert door.components.get(DoorState).is_open is True
 
 
 def test_guard_map_loads_patrol_behavior():
