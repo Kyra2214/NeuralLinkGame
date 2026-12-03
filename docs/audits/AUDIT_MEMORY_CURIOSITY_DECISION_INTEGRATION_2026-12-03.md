@@ -132,3 +132,19 @@ A inspeção de `EpisodeRunner.step()` confirmou que cada passo real chama `lear
 - CI #306: execução automática disparada para validar o novo teste; resultado ainda pendente neste registro.
 
 **Estado da cadeia de memória:** o código de produção registra experiência por passo; o teste dedicado verifica essa chamada; testes anteriores verificam consolidação, herança no nascimento real do filho e sinais chegando à observação neural. Continua sem comprovação o elo mais importante: se o conhecimento herdado muda decisões e melhora comportamento ou sucesso. Não confundir integração técnica com aprendizagem demonstrada.
+
+
+## Capacidades cognitivas sempre ativas no executor A→B — implementação em validação
+
+A auditoria confirmou que as três opções experimentais anteriores acrescentam dimensões neurais, mas são compatíveis com herança para a frente: `_make_life()` calcula a dimensão total antes de anexar o cérebro; `expand_brain()` acrescenta entradas com peso zero e novas saídas de forma determinística, preservando as entradas/saídas antigas. A expansão não consegue reduzir dimensões, mas o fluxo agora mantém uma configuração única durante toda a execução e só expande cérebros herdados antigos.
+
+O executor A→B foi alterado para manter sempre ativas as capacidades, sem argumentos CLI de liga/desliga:
+
+- mapa individual: 20 entradas;
+- decisão de chat espacial: 3 entradas e 1 saída, com memória populacional 2+X;
+- contexto enriquecido de ofertas: 5 entradas;
+- planejamento contextual D8/D9: 1 saída neural adicional.
+
+Assim, no executor A→B completo, as dimensões extras são 28 entradas e 2 saídas. A arquitetura 2+X passa a ser fixa no fluxo principal A→B, pois o chat e a herança populacional são parte da configuração completa. A opção de regime de penalidade continua separada; esta alteração não implementa a regra futura de isentar toda ação durante missão nem muda a pontuação legado.
+
+Foram adicionados testes para verificar que `_make_life()` mantém as quatro capacidades ativas e que um cérebro antigo menor pode ser expandido para as novas dimensões preservando exatamente as saídas físicas originais quando as novas entradas são zero. CI #307/#308 valida o novo estado; aguardar resultado final antes de marcar a alteração como aprovada.
