@@ -1,19 +1,21 @@
 """Integração ponta a ponta dos sensores de memória com a observação neural."""
 
 from neural_link_game.core.config import SimulationConfig
-from neural_link_game.domain.sensors import LearnedSkillSensor, SemanticMemorySensor
+from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
+from neural_link_game.domain.sensors import (
+    LearnedSkillSensor,
+    SemanticMemorySensor,
+    SensorSuite,
+)
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.memory.semantic_memory import SemanticMemory
-from neural_link_game.neural.network import NeuralNetwork, NeuralNetworkConfig
 
 
 def _runner_with_memory_sensors(tmp_path):
     runner = EpisodeRunner(create_single_goal_400_phase(), SimulationConfig())
-    suite = runner.agent.get_component(__import__(
-        "neural_link_game.domain.sensors", fromlist=["SensorSuite"]
-    ).SensorSuite)
+    suite = runner.agent.get_component(SensorSuite)
     base_sensors = tuple(suite.sensors)
     semantic = SemanticMemory(tmp_path / "semantic.sqlite3")
     skills = LearningMemoryRepository(tmp_path / "skills.sqlite3")
@@ -62,7 +64,7 @@ def test_semantic_and_validated_skill_memory_reach_the_neural_observation(tmp_pa
 
 
 def test_memory_context_is_not_used_as_a_prescribed_action(tmp_path):
-    runner, base_sensors, semantic, skills = _runner_with_memory_sensors(tmp_path)
+    runner, base_sensors, _semantic, skills = _runner_with_memory_sensors(tmp_path)
     base_context = tuple(
         value
         for sensor in base_sensors
