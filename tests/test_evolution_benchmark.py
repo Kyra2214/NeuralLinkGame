@@ -27,6 +27,7 @@ def test_multi_seed_benchmark_compares_evolution_with_random_control():
         assert all(value >= 0.0 for value in diversity)
         baseline = seed_report["random_baseline"]
         assert baseline["population_size"] == 3
+        assert baseline["life_policy"] == {"max_steps": 1000, "minimum_score": -30}
         assert 0.0 <= baseline["success_rate"] <= 1.0
         assert 0.0 <= baseline["mean_progress"] <= 1.0
         assert len(baseline["individuals"]) == 3
