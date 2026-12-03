@@ -1,0 +1,71 @@
+# Auditoria de integração entre curiosidade, memória e decisão
+
+**Data:** 2026-12-03  
+**Branch:** `main`  
+**Escopo:** leitura estática do executor A→B, do ciclo de decisão e dos módulos de memória. Nenhum código de produção foi alterado.
+
+## Resumo
+
+O projeto já possui arquivos persistentes de novidade, conhecimento espacial, evidência coletiva, habilidades e herança. Porém, armazenamento não equivale a aprendizagem operacional. A auditoria encontrou pontos em que os dados são registrados, mas não há evidência suficiente de que influenciem a percepção e a decisão neural em condições normais do executor A→B.
+
+## Evidências
+
+### 1. Curiosidade mede novidade, não utilidade
+
+`evolution/curiosity.py` calcula novidade estatística de observações e transições, com redução do sinal em revisitas. O arquivo não preserva uma descrição semântica do que foi descoberto nem valida se a informação ajudou a resolver uma situação.
+
+No executor A→B, o sinal é acumulado por indivíduo. Ele não entra diretamente no `ScoreTracker` nem no `PopulationEvaluator`. O `BehaviorArchive` usa curiosidade como fração inferior a um ponto na qualidade, depois de descobertas e score. Na amostragem de um pai arquivado, `sample_parent()` escolhe aleatoriamente entre as entradas, sem ponderar pela qualidade.
+
+**Conclusão:** curiosidade está ativa e influencia de forma auxiliar a preservação/seleção no executor A→B, mas ainda não representa conhecimento útil demonstrado.
+
+### 2. A memória é armazenada e consultável, mas o caminho até a decisão é parcial
+
+O executor A→B atribui às vidas referências para memórias semântica, de aprendizagem, coletiva e espacial. O `EpisodeRunner` consegue ingerir mensagens coletivas antes de calcular a observação e agrega evidências recebidas.
+
+Entretanto, no construtor de vida do executor A→B:
+- `memory_decision_policy = None`;
+- `episodic_replay_policy = None`.
+
+O ciclo `EpisodeRunner.decide()` só substitui a ação neural por uma ação validada quando uma política de replay está presente. Como as duas políticas são nulas no executor examinado, esse caminho de reutilização de ações não é usado ali.
+
+Isso não é necessariamente um defeito: evita que a memória dite comandos e preserva a decisão do próprio cérebro. Mas significa que precisamos provar outra forma de influência cognitiva, por exemplo por contexto semântico/espacial disponibilizado à observação ou usado pelo próprio processo de decisão.
+
+### 3. Entradas adicionais de contexto não estão ativadas por padrão
+
+No executor A→B:
+- `--individual-map-sensor` inicia desativado;
+- `--enriched-chat-decision` inicia desativado;
+- `--contextual-planning` inicia desativado.
+
+Essas opções alteram dimensões da rede ou saídas neurais. A observação só concatena mapa individual e contexto espacial/chat quando os respectivos recursos estão habilitados.
+
+**Incompatibilidade com a diretriz do usuário:** capacidades cognitivas devem permanecer ativas, sem interruptores para desligá-las. A configuração atual do executor ainda expõe opções de recursos cognitivos e defaults desativados. Não alterar às pressas: a remoção dessas opções e a ativação coerente dos recursos exigem revisar compatibilidade de dimensões de rede, herança de cérebros e migração dos experimentos existentes.
+
+### 4. Conhecimento espacial não é uma rota imposta
+
+`query_world_cell_knowledge()` restringe a consulta ao conhecimento conhecido pela vida, herdado ou explicitamente aceito. O sistema coletivo remove coordenadas, vetores, comandos e rotas dos payloads compartilhados. Isso é coerente com a regra de compartilhar evidências, não instruções de movimento.
+
+A arquitetura deve preservar essa separação: conhecimento pode informar a decisão, mas não fornecer uma sequência de ações pronta.
+
+## Lacunas que precisam ser comprovadas por comportamento
+
+1. Uma descoberta de uma vida chega a outra vida/geração com evidência e confiança preservadas.
+2. O agente consegue consultar esse conhecimento quando encontra contexto relevante.
+3. A informação altera a percepção/contexto neural ou a decisão de forma observável, sem executar uma ação prescrita por outro agente.
+4. A reutilização melhora desempenho em uma situação nova, não apenas repete o estado exato de origem.
+5. O sistema distingue informação recebida, assimilada, aplicada e validada.
+6. O resultado é replicável em mais de uma seed, sem desligar nenhuma capacidade cognitiva.
+
+## Próxima sequência recomendada
+
+1. Rastrear, recurso por recurso, quais dados de memória entram efetivamente em `_compute_observation()`, nos recursos de contexto e na decisão neural.
+2. Definir testes de integração que provem o caminho percepção → decisão → ação → consequência → atualização, mantendo todas as capacidades ativas.
+3. Corrigir a integração mínima necessária sem introduzir novos motores, perfis ou controles de liga/desliga.
+4. Executar um cenário A→B pequeno e registrar se conhecimento previamente adquirido é recuperado e usado em situação relevante.
+5. Só depois ampliar para várias seeds e ambientes.
+
+## Limites
+
+Esta é uma auditoria estática do código. Não demonstra que a memória nunca influencia o comportamento por outros caminhos, nem prova falha geral de aprendizagem. Também não executa um benchmark novo. A conclusão segura é que os testes atuais não comprovam, de ponta a ponta, a influência causal do conhecimento armazenado nas decisões futuras.
+
+**Decisão:** não adicionar arquitetura nova nem desligar capacidades para comparação. Primeiro fechar a rastreabilidade e a prova de integração do cérebro existente.
