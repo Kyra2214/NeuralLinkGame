@@ -53,3 +53,13 @@ python -m neural_link_game.examples.exp005_runner \
 ```
 
 Os testes de mapas e orquestração estão em `tests/test_exp005_maps.py` e `tests/test_exp005_runner.py`. O workflow `.github/workflows/exp005-autonomous.yml` executa esses testes antes das simulações e publica os relatórios/bancos de memória como artefato. Resultados comportamentais só devem ser considerados confirmados após a conclusão do workflow e a inspeção dos relatórios de cada cenário.
+
+## Isolamento dos bancos durante EXP-005
+
+A primeira execução real (#5) revelou `sqlite3.OperationalError: database is locked` ao consolidar uma vida em `heritage.sqlite3`.
+
+A causa estrutural foi identificada na inicialização do executor: `WorldKnowledgeMemory` usava o próprio `heritage.sqlite3` como banco principal e mantinha transações de escrita abertas durante cada rodada populacional. Ao mesmo tempo, `PopulationMemoryManager` precisava iniciar uma transação de consolidação no mesmo arquivo. Os dois gerenciadores possuem ciclos de transação independentes, portanto o timeout de 30 segundos não resolve a disputa.
+
+Correção aplicada no commit `f69fd6006f6d232c66588975c8ee0896ab6b0b0b`: o banco espacial foi separado em `world-knowledge.sqlite3`. O banco de herança permanece exclusivo do `PopulationMemoryManager`; o banco de chat continua em `chat.sqlite3`. Isso preserva a arquitetura de memória populacional 2+X e isola o armazenamento espacial, sem desativar memória, curiosidade ou comunicação.
+
+A correção foi aplicada no código, mas ainda precisa passar pelo workflow e por uma nova execução real. Não considerar o erro resolvido até validar a consolidação e o encerramento normal dos cinco cenários.
