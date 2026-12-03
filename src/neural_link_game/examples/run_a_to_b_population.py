@@ -380,8 +380,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         # em arquivo próprio evita competir com as transações de herança da
         # PopulationMemoryManager no mesmo SQLite.
         collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+        # A memória espacial mantém transações por rodada. Ela não pode
+        # compartilhar o SQLite de herança: a consolidação de indivíduos precisa
+        # conseguir escrever no heritage.sqlite3 enquanto o mundo registra
+        # observações. O chat continua isolado no banco próprio do PopulationMemory.
         world_knowledge = WorldKnowledgeMemory(
-            population_memory.heritage_path,
+            args.memory_dir / "world-knowledge.sqlite3",
             chat_database_path=population_memory.chat_path,
         )
         semantic_memory = None
