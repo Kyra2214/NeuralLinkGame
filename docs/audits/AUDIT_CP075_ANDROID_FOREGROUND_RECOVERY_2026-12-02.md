@@ -41,7 +41,8 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ExperimentForegroundService.kt`: serviço, loop de execução, notificação, parada e recuperação.
 - `android/app/src/main/AndroidManifest.xml`: declaração do serviço e permissões, incluindo `WAKE_LOCK`.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/MainActivity.kt`: solicita `POST_NOTIFICATIONS`, registra broadcast interno e restaura estado do serviço ao voltar à Activity.
-- `NlgViewModel.kt`, `ui/App.kt`, `ui/ExperimentsScreen.kt`: sincronizam o estado de execução em segundo plano e oferecem ação de parada na tela.
+- `NlgViewModel.kt`, `ui/App.kt`, `ui/ExperimentsScreen.kt`: sincronizam o estado de execução em segundo plano, bloqueiam ações concorrentes/exclusão e oferecem ação de parada na tela.
+- Falhas de orçamento/execução são enviadas pelo broadcast interno, exibidas no Snackbar e mantidas em notificação final que pode ser dispensada.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/App.kt`: passagem da ação para a tela.
 - `android/app/src/main/kotlin/com/neurallinkgame/app/ui/ExperimentsScreen.kt`: ação **Segundo plano** nos cartões de experimento.
 - `docs/ROADMAP.md`, `docs/ANDROID.md`, `CHANGELOG.md`, `RESUME_SESSION.md`: documentação da etapa.
@@ -61,7 +62,12 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 - `febb4577`, `c6c3ad15`, `644f9336`, `d109fb38`, `563c2719`, `5ca1dd31`, `f93871ea`, `31ecb5e4`, `d0a0d848`, `ff0ec6a0` sincronizam estado e controles do serviço com a UI.
 - `ba0825f5` adiciona o ciclo de vida do bloqueio parcial de CPU.
 - `38d18e0b` declara a permissão `WAKE_LOCK`.
-- Documentação CP-075: `619762fc`, `ef6adb20`, `04eca280`, `7d388885`.
+- `42cb8cbd` evita estado fantasma depois de force-stop, vinculando a execução ao PID do processo.
+- `96fbb02c` grava ID/PID e pedido de parada sincronamente.
+- `4dccc119` mantém LiveRun até a fronteira segura quando a parada é solicitada; `e47bad3e` corrige a geração exibida.
+- `febb4577`, `c6c3ad15`, `644f9336`, `d109fb38`, `563c2719`, `5ca1dd31`, `f93871ea`, `31ecb5e4`, `d0a0d848`, `ff0ec6a0` sincronizam estado e controles com a UI.
+- `19329844` preserva notificação de erro; `2354f5e6` exibe a falha no Snackbar; `1ffeb6d6` corrige a mensagem nullable.
+- Documentação CP-075: `619762fc`, `ef6adb20`, `04eca280`, `7d388885`, `7af4e43f`, `47efb1af`, `e1e10c67`, `66a67661`, `231ad41c`, `704e29c4`.
 
 ## Limites e riscos ainda abertos
 
