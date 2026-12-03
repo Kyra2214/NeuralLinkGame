@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   validate-and-build:
@@ -71,9 +72,53 @@ jobs:
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Publicar APK
+        id: publish-apk
         uses: actions/upload-artifact@v4
         with:
           name: NeuralLinkGame-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Remover APKs antigos
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/github-script@v7
+        env:
+          CURRENT_ARTIFACT_ID: ${{ steps.publish-apk.outputs.artifact-id }}
+        with:
+          script: |
+            const currentArtifactId = Number(process.env.CURRENT_ARTIFACT_ID);
+            if (!Number.isSafeInteger(currentArtifactId) || currentArtifactId <= 0) {
+              core.setFailed('Não foi possível identificar o artefato APK recém-publicado.');
+              return;
+            }
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                per_page: 100,
+              }
+            );
+
+            const oldApks = artifacts.filter(
+              artifact =>
+                artifact.name === 'NeuralLinkGame-debug-apk' &&
+                artifact.id !== currentArtifactId
+            );
+
+            for (const artifact of oldApks) {
+              await github.rest.actions.deleteArtifact({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                artifact_id: artifact.id,
+              });
+              core.info(`APK antigo removido: ${artifact.name} (ID ${artifact.id})`);
+            }
+
+            core.info(
+              oldApks.length
+                ? `Limpeza concluída. ${oldApks.length} APK(s) antigo(s) removido(s); o artefato atual foi preservado.`
+                : 'Nenhum APK antigo para remover. O artefato atual foi preservado.'
+            );
