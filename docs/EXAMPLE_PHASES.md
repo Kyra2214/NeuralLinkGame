@@ -30,3 +30,8 @@ neural-link-game validate-phase ./meu-projeto/phases/reference-compound-interact
 ```
 
 A presença de um exemplo demonstra a estrutura de autoria e os contratos de dados. Ela não comprova que um agente neural já aprendeu a resolver o desafio. Execução, treinamento e avaliação empírica pertencem à validação final e aos protocolos de pesquisa.
+
+
+## Adendo de validação — 2026-12-03
+
+A suíte Python passou no CI #270 (491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados). A ressalva principal deste documento continua válida: a existência e validação estrutural de uma fase não demonstram que um agente neural aprendeu a resolvê-la.
