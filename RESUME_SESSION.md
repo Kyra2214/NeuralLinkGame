@@ -189,3 +189,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - APK debug compilado com sucesso e artefato publicado; 1 APK antigo removido, preservando o atual.
 - Há avisos de depreciação das actions/Node no workflow, mas nenhum warning de pytest foi reportado na saída da suíte.
 - Limite: build debug não substitui testes Kotlin/JUnit, instrumentação ou validação em aparelho físico.
+
+
+## Auditoria de integração entre memória, curiosidade e decisão — 2026-12-03
+
+- Nova auditoria estática: `docs/audits/AUDIT_MEMORY_CURIOSITY_DECISION_INTEGRATION_2026-12-03.md`.
+- CuriosityArchive mede novidade estatística, não valida utilidade semântica. BehaviorArchive usa curiosidade como contribuição inferior a um ponto e escolhe pais arquivados aleatoriamente.
+- No executor A→B, `memory_decision_policy` e `episodic_replay_policy` são nulos; portanto, o caminho de replay de ações validadas não é usado nessa execução. Isso preserva a decisão neural, mas exige comprovar a influência do conhecimento por contexto/percepção.
+- O executor ainda inicia `individual_map_sensor`, `enriched_chat_decision` e `contextual_planning` desativados por padrão. Isso precisa ser reconciliado com a diretriz de capacidades sempre ativas. Não remover opções nem mudar dimensões de rede sem revisar herança e compatibilidade.
+- Nenhuma alteração de código de produção foi feita nesta auditoria. Próxima etapa: rastrear e testar a cadeia percepção → decisão → ação → consequência → atualização, mantendo todas as capacidades ativas e sem impor ações/rotas.
+- CI #299 permanece como última validação de código: 510 testes Python + 9 subtests; APK debug compilado; 1 APK antigo removido. Esta atualização é documental e não foi apresentada como novo CI.
