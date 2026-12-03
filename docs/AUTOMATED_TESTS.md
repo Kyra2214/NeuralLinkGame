@@ -114,6 +114,7 @@ O resultado local só deve ser registrado com ambiente, versão do Python/pytest
 
 - [Histórico de resultados](TEST_RESULTS.md)
 - [Auditoria da regressão multi-geração](audits/AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md)
+- [Auditoria da sincronização documental](audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md)
 - [Protocolo de benchmark Android](ANDROID_BENCHMARK_PROTOCOL.md)
 - [Retomada da sessão](../RESUME_SESSION.md)
 - [Workflow de CI](../.github/workflows/android-apk.yml)
