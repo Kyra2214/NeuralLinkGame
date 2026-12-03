@@ -8,13 +8,13 @@ Este documento explica o que a suíte verifica, o que foi efetivamente aprovado 
 
 ## 1. Resultado mais recente confirmado
 
-- **CI 47018466991: aprovado**, commit `9dcc357da487960360cc2ce026d4f918770df311`.
-- Suíte Python: **510 aprovados, 0 falhas e 9 subtests aprovados** em 10,60 s.
+- **CI 47019221556: aprovado**, commit `f5ab0601642aeb43fa3fffe339e07bff8064904e`.
+- Suíte Python: **510 aprovados, 0 falhas e 9 subtests aprovados** em 10,94 s.
 - Android: APK debug compilado com `BUILD SUCCESSFUL`.
 - Artefato atual publicado; 1 APK antigo removido.
-- [Abrir execução mais recente](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991).
+- [Abrir execução mais recente](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556).
 
-A execução imediatamente anterior, [47018454242](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018454242), também passou: 509 testes e 9 subtests. A diferença de um teste corresponde ao teste de contrato de metadados por vida adicionado no commit seguinte. Ambas compilaram o APK debug e executaram a limpeza de artefatos antigos.
+A execução imediatamente anterior, [47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908), também passou: 510 testes e 9 subtests. A tentativa [47019100492](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019100492) revelou uma expectativa desatualizada no teste dos metadados após a inclusão de `curiosity_enabled`; a asserção foi corrigida e o commit seguinte passou. O histórico da falha foi preservado.
 
 ## 2. O que o workflow executa
 
@@ -172,3 +172,15 @@ Validação:
 - [CI 47018466991](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991): **510 passed, 9 subtests passed**; APK debug compilado; 1 APK antigo removido.
 
 Limite: a matriz valida o contrato do executor e as regras de pontuação em episódios controlados. Não comprova que toda forma de investigação intencional seja sempre produtiva, nem substitui experimento comportamental multi-seed.
+
+
+## 14. Controle experimental de curiosidade (2026-12-03)
+
+O executor A→B agora aceita `--curiosity` e `--no-curiosity` (`--curiosity` é o padrão). A opção desliga somente o cálculo/acúmulo do sinal de novidade usado como critério auxiliar na seleção e no arquivo comportamental; não altera sensores, ações, mutações, memória ou regras de penalidade. O modo efetivo é registrado no resumo do experimento e nos metadados de cada vida.
+
+Validação do código:
+- [CI 47018984864](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018984864): 510 testes + 9 subtests aprovados; APK debug compilado.
+- [CI 47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908): 510 testes + 9 subtests aprovados; APK debug compilado.
+- [CI 47019221556](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556): 510 testes + 9 subtests aprovados; APK debug compilado; 1 APK antigo removido.
+
+**Ainda não foi executado o experimento A/B.** A existência do controle não prova que a curiosidade melhora seleção, retenção ou desempenho. Para uma comparação válida, manter seed, tamanho da população, horizonte, arquitetura de memória e penalidades idênticos; usar diretórios de saída e memória separados. O benchmark remoto separado não foi iniciado.
