@@ -41,7 +41,7 @@ jobs:
         run: python -m pip install --upgrade pip pytest
 
       - name: Executar suíte Python
-        run: PYTHONPATH=src python -m pytest -q
+        run: PYTHONPATH=src python -m pytest -q -rs
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
