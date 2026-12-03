@@ -119,3 +119,29 @@ O projeto já separa parcialmente score, métricas de missão e sinal de curiosi
 A principal questão em aberto não é adicionar mais pontos: é verificar se a avaliação atual distingue progresso, investigação intencional, repetição improdutiva e aprendizagem demonstrada.
 
 **Decisão desta auditoria: não alterar fitness, penalidades ou comportamento. Primeiro confirmar a configuração das execuções e adicionar testes controlados para as lacunas acima.**
+
+
+## 8. Verificação adicional: os dois controles são independentes
+
+A leitura de `run_a_to_b_population.py` e `EpisodeRunner.step()` confirmou uma distinção importante:
+
+- `--penalty-regime` controla as penalidades legacy de -30 por terceira entrada, -50 por inatividade e pressão de exploração. O padrão é `legacy`.
+- `--contextual-planning` ativa a saída neural `plan_mode` e o planejador individual D8/D9. O padrão é desligado.
+- Esses parâmetros são independentes. Ativar `--contextual-planning` sem selecionar `--penalty-regime contextual` pode deixar as penalidades legacy ativas ao mesmo tempo que o planejador contextual.
+- A avaliação D8/D9 é executada quando `contextual_planning_enabled` está ativo; ela não desliga por si só as penalidades legacy.
+- Os dois valores são gravados nos metadados e no resumo do experimento, permitindo auditar a configuração real de cada execução.
+
+### Consequência para os próximos testes
+
+Não basta testar isoladamente que o D8/D9 reconhece exploração intencional. A matriz precisa cobrir as combinações dos dois controles:
+
+| Regime de penalidade | Planejamento contextual | O que precisa ser verificado |
+|---|---|---|
+| legacy | desligado | comportamento histórico e penalidades brutas |
+| legacy | ligado | coexistência das penalidades legacy com D8/D9 |
+| contextual | desligado | ausência das penalidades legacy, sem proteção D8/D9 ativa |
+| contextual | ligado | exploração contextual e repetição improdutiva comprovada |
+
+Também é necessário um teste de metadados que garanta que os valores efetivos usados em cada execução permaneçam registrados. Nenhuma configuração deve ser presumida a partir do nome do experimento.
+
+**Nenhuma alteração de código de produção foi feita nesta etapa.**
