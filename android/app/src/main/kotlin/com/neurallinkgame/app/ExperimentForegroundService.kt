@@ -140,8 +140,9 @@ class ExperimentForegroundService : Service() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            failureMessage = "Execução pausada: " + (error.message ?: "erro desconhecido")
-            updateNotification(failureMessage, ongoing = false)
+            val message = "Execução pausada: " + (error.message ?: "erro desconhecido")
+            failureMessage = message
+            updateNotification(message, ongoing = false)
         } finally {
             getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().remove(KEY_EXPERIMENT_ID).remove(KEY_PROCESS_ID).putBoolean(KEY_STOP_REQUESTED, false).commit()
