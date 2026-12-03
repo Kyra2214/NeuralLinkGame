@@ -80,7 +80,7 @@ Resultados:
 
 - **Aprovado:** o teste foi executado e passou na revisão/execução citada.
 - **Ignorado (skipped):** o pytest reconheceu o teste, mas não o executou conforme sua condição; não conta como aprovação.
-- **Aviso (warning):** execução terminou, mas houve aviso registrado. A #270 teve um aviso; consultar o log para sua origem antes de tratá-lo como resolvido.
+- **Aviso (warning):** a #270 teve um `UserWarning` conhecido em `tests/test_project_integrity.py::ProjectIntegrityTests::test_backup_detects_tampered_archive_payload`. O teste cria uma entrada ZIP duplicada `knowledge/facts.json` para exercitar a detecção de adulteração; a biblioteca `zipfile` avisa ao montar esse arquivo de teste e o teste passa. O log também registra avisos de manutenção de `actions/setup-java@v4` e Node.js 20, sem falha do job.
 - **Build debug aprovado:** o Gradle compilou o APK debug. Isso não equivale a teste funcional em Android.
 - **Pendente:** não há evidência de execução correspondente ou o teste depende de aparelho/ambiente não usado pelo CI.
 
