@@ -800,12 +800,15 @@ class WorldKnowledgeMemory:
         confidence = float(confidence)
         if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
             raise ValueError("confidence deve estar entre 0 e 1.")
+        safe_payload = _sanitize_collective_payload(payload, allow_spatial=True)
+        if not safe_payload:
+            raise ValueError("payload não contém fatos permitidos.")
         with self._write() as connection:
             cursor = connection.execute(
                 """INSERT INTO world_facts(map_id,fact_key,category,payload_json,
                    individual_id,generation,episode_id,tick,confidence,status,recorded_at)
                    VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-                (map_id, fact_key, category, _encode(payload), individual_id,
+                (map_id, fact_key, category, _encode(safe_payload), individual_id,
                  generation, episode_id, tick, confidence, status, time.time()),
             )
             return int(cursor.lastrowid)
