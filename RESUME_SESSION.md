@@ -228,3 +228,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - O teste `test_parent_knowledge_is_inherited_retrieved_by_context_and_reaches_child_brain` comprova: registro pelo pai → consolidação → herança para filho → recuperação pelo contexto → sinais na observação neural. A rede ainda decide a ação; a memória não injeta uma ação.
 - Limite: teste comprova integração do dado, não ganho de desempenho ou conclusão de missão.
 - Próximo passo: auditar a integração de produção do executor A→B e planejar uma medição comportamental natural da utilidade do conhecimento herdado, sem desligar capacidades, injetar ações ou impor rotas. Não executar o benchmark remoto EXP-005 sem autorização explícita.
+
+ 
+### Prova adicional do executor real A→B — CI #305 em andamento
+
+- Após CI #303, foi acrescentado `test_population_executor_wires_inherited_memory_into_real_child_life` em `tests/test_memory_sensor_integration.py`.
+- Diferente do teste anterior, este usa a função real `_make_life()` do executor A→B para criar pai e filho. O pai registra evidência/habilidade, consolida sua memória; o filho nasce pelo mesmo caminho de produção, recebe herança e os sensores reais expõem os sinais no contexto observado.
+- Verifica também que a decisão permanece neural e não usa replay de ação.
+- Commit atual: `c06104902efeff7e7c125947699b56319c6ef97d`; [CI #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304) está em execução. Não declarar aprovado até o resultado final.
+- CI #304 foi disparado no commit imediatamente anterior, contendo o mesmo teste e uma importação depois removida por limpeza; #305 valida o commit final.
