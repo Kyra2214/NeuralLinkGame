@@ -82,6 +82,7 @@ def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     return {
         "penalty_regime": episode.penalty_regime,
         "contextual_planning_enabled": episode.contextual_planning_enabled,
+        "curiosity_enabled": getattr(episode, "curiosity_enabled", True),
     }
 
 
@@ -228,6 +229,7 @@ def _make_life(
     episode.recorder.set_metadata("contextual_planning_enabled", contextual_planning)
     episode.recorder.set_metadata("penalty_regime", penalty_regime)
     episode.recorder.set_metadata("curiosity_enabled", curiosity_enabled)
+    episode.curiosity_enabled = curiosity_enabled
     episode.semantic_memory = semantic_memory
     episode.learning_memory = learning_memory
     episode.semantic_knowledge_memory = semantic_knowledge
