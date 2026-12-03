@@ -1,0 +1,66 @@
+name: EXP-005 autonomous five-scenario experiment
+
+on:
+  push:
+    branches:
+      - experiment/exp-005-five-scenarios
+    paths:
+      - "src/neural_link_game/examples/exp005_maps.py"
+      - "src/neural_link_game/examples/run_a_to_b_population.py"
+      - "src/neural_link_game/examples/exp005_runner.py"
+      - "src/neural_link_game/engine/scenario.py"
+      - "tests/test_exp005_maps.py"
+      - "tests/test_exp005_runner.py"
+      - ".github/workflows/exp005-autonomous.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exp005-autonomous-five-scenarios
+  cancel-in-progress: false
+
+jobs:
+  experiment:
+    name: Run five independent neural populations
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout experiment branch
+        uses: actions/checkout@v4
+        with:
+          ref: experiment/exp-005-five-scenarios
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install project and test runner
+        run: |
+          python -m pip install --upgrade pip pytest
+          python -m pip install -e .
+
+      - name: Validate EXP-005 maps and orchestration
+        run: python -m pytest -q tests/test_exp005_maps.py tests/test_exp005_runner.py
+
+      - name: Run EXP-005
+        run: |
+          python -m neural_link_game.examples.exp005_runner \
+            --output-root artifacts/exp005-five-scenarios \
+            --seed 7 \
+            --population-size 10 \
+            --max-generations 30 \
+            --life-max-steps 10000 \
+            --max-population-steps 5000
+
+      - name: Upload experiment reports and memory databases
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exp005-five-scenarios-results
+          path: artifacts/exp005-five-scenarios/
+          if-no-files-found: warn
+          retention-days: 14
