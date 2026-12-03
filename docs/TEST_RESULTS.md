@@ -346,3 +346,13 @@ A correção está no commit `c32efbb38f6db63afd81b3361fc97bd252ecec7e`. CI #303
 O teste de integração exercita a consolidação de conhecimento semântico e habilidade validada na geração 0, a herança pela `PopulationMemoryManager` para a geração 1, a recuperação contextual pelos sensores e a chegada dos sinais à observação neural. Também verifica que a ação continua sendo produzida pela rede, sem replay de ação imposto pela memória.
 
 **Limite:** comprova o caminho técnico de transferência e recuperação. Não demonstra ainda melhora comportamental, maior progresso ou maior taxa de conclusão da missão.
+
+
+## 2026-12-03 — Cobertura do caminho real de nascimento no executor A→B
+
+Foi acrescentado `test_population_executor_wires_inherited_memory_into_real_child_life`. O teste cria pai e filho por meio da função de produção `_make_life()`, registra e consolida conhecimento do pai, deixa o executor carregar a herança no nascimento do filho e verifica os sinais recuperados pelos sensores reais na observação neural. Também confirma que a ação não é reproduzida como comando pela memória.
+
+Commit: `c06104902efeff7e7c125947699b56319c6ef97d`.  
+[CI #305](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021923304): em andamento; resultado ainda não confirmado.
+
+Este teste fecha uma lacuna do teste anterior, que montava os sensores manualmente. Ainda não mede ganho comportamental.
