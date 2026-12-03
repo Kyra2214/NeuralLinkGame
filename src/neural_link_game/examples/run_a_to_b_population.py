@@ -315,9 +315,8 @@ def _make_life(
             semantic_memory.load_collective_baseline(episode.collective_baseline["contexts"])
         # Snapshot do catálogo geral somente no nascimento. Vidas ativas recebem
         # novas descobertas pelo chat, nunca por atualização automática deste catálogo.
-        episode.collective_world_knowledge = world_knowledge.read_world_facts(
-            map_id=birth_map_id
-        )
+        birth_world_facts = world_knowledge.read_world_facts(map_id=birth_map_id)
+        episode.seed_collective_world_knowledge(birth_world_facts)
         # Materializa o snapshot como evidência semântica local do recém-nascido.
         # IDs negativos distinguem fatos do catálogo dos IDs do chat.
         for fact in episode.collective_world_knowledge:
