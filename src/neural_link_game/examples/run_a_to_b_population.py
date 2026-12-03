@@ -77,6 +77,14 @@ def _lineage_sender_ids(
     return tuple(chain)
 
 
+def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
+    """Expõe a configuração efetiva usada por uma vida nos registros individuais."""
+    return {
+        "penalty_regime": episode.penalty_regime,
+        "contextual_planning_enabled": episode.contextual_planning_enabled,
+    }
+
+
 def _make_life(
     *,
     phase,
@@ -217,6 +225,7 @@ def _make_life(
     episode.recorder.set_metadata("individual_map_sensor", individual_map_sensor)
     episode.recorder.set_metadata("enriched_chat_decision", enriched_chat_decision)
     episode.recorder.set_metadata("contextual_planning_enabled", contextual_planning)
+    episode.recorder.set_metadata("penalty_regime", penalty_regime)
     episode.semantic_memory = semantic_memory
     episode.learning_memory = learning_memory
     episode.semantic_knowledge_memory = semantic_knowledge
@@ -574,6 +583,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "status": episode.status,
                         "reason": episode.reason,
                         "distance_remaining": remaining,
+                        **_life_configuration_metadata(episode),
                         "planning": episode.planning_summary,
                         "diagnostics": episode.individual_diagnostics(),
                     })
@@ -587,6 +597,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                             "status": episode.status,
                             "reason": episode.reason,
                             "lineage_parent_id": lineage_parent_by_id.get(episode.agent_id),
+                            **_life_configuration_metadata(episode),
                             "planning": episode.planning_summary,
                             "diagnostics": episode.individual_diagnostics(),
                         }, ensure_ascii=False) + "\n")
