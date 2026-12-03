@@ -164,32 +164,10 @@ A matriz automatizada passou nas quatro combinações. Resultado: 509 testes + 9
 **Não ampliar em dezenas de testes unitários:** a próxima etapa será um experimento comportamental integrado e pequeno, comparando investigação declarada, repetição sem informação e obstáculo. O objetivo é observar o comportamento completo e recolher evidências, não multiplicar testes artificiais.
 
 
-## 10. Preparação para comparação A/B da curiosidade
+## 10. Diretriz: capacidades cognitivas sempre ativas
 
-A auditoria confirmou que o sinal de curiosidade tem dois pontos de influência no executor A→B: desempate auxiliar entre candidatos Alfa após o score e contribuição limitada à qualidade do `BehaviorArchive`. Para medir se isso ajuda, foi adicionado o controle `--no-curiosity`; o padrão permanece `--curiosity` (ativado).
+Decisão do usuário: não criar controles para ligar/desligar curiosidade ou outras capacidades cognitivas. O agente deve operar com todas as capacidades previstas ativas. A investigação deve avaliar o comportamento natural do motor, não comparar uma versão artificialmente privada de curiosidade.
 
-O controle desativa a observação/acumulação de novidade. Quando desligado, os scores de curiosidade permanecem zerados, portanto não influenciam o desempate nem a pontuação do arquivo comportamental. As descobertas e o restante do experimento continuam ativos. O modo é registrado no resumo e em cada vida encerrada.
+A opção temporária `--curiosity/--no-curiosity` foi removida. O acúmulo de novidade via `CuriosityArchive` permanece incondicional no ciclo de experiência; o metadado redundante `curiosity_enabled` também foi removido. Os registros continuam guardando métricas de curiosidade para análise, sem oferecer controle de desligamento.
 
-Validação do controle: CIs [47018984864](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018984864), [47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908) e [47019221556](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556) passaram com 510 testes e 9 subtests cada. A falha intermediária [47019100492](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019100492) foi causada por expectativa incompleta no teste de metadados e corrigida em seguida.
-
-### Protocolo A/B proposto (ainda não executado)
-
-Usar os mesmos valores de seed, população, limite de rodadas, arquitetura de memória, regime de penalidade e planejamento contextual. Separar diretórios de resultado e bancos de memória para evitar contaminação entre condições. Exemplo de execução controlada:
-
-```bash
-PYTHONPATH=src python -m neural_link_game.examples.run_a_to_b_population \
-  --seed 11 --population-size 5 --max-population-steps 5000 \
-  --memory-architecture legacy --penalty-regime contextual \
-  --experiment-id curiosity-on \
-  --output artifacts/curiosity-on/result.json \
-  --memory-dir artifacts/curiosity-on/memory
-
-PYTHONPATH=src python -m neural_link_game.examples.run_a_to_b_population \
-  --seed 11 --population-size 5 --max-population-steps 5000 \
-  --memory-architecture legacy --penalty-regime contextual \
-  --no-curiosity --experiment-id curiosity-off \
-  --output artifacts/curiosity-off/result.json \
-  --memory-dir artifacts/curiosity-off/memory
-```
-
-Uma seed isolada é apenas smoke comparativo. Para conclusão, repetir pares de condições com múltiplas seeds e comparar seleção de progenitores, progresso espacial, score, taxa de conclusão, retenção e reutilização. O experimento remoto separado não foi iniciado.
+Próxima avaliação: acompanhar a curiosidade naturalmente durante o experimento integrado, medindo seleção, retenção e reutilização de conhecimento. Não alterar a capacidade para construir grupo de controle; usar cenários e observações comparáveis.
