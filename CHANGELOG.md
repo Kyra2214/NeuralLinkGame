@@ -15,7 +15,7 @@
 - Preparada seleção de ABIs via `nlgAbis`/`ndk.abiFilters` e assinatura release opcional via NLG_RELEASE_*; nenhum segredo/keystore é armazenado no repositório. O split de APK por ABI foi removido posteriormente por conflito com Chaquopy.
 - Criado procedimento de release em docs/ANDROID_RELEASE.md.
 - SBOM SPDX agora pode incluir plugins/bibliotecas diretos do version catalog Android, Kotlin stdlib, Chaquopy runtime e Gradle Wrapper via --android-gradle.
-- Compose BOM-managed e dependências transitivas ficam explicitamente não resolvidas até o grafo Gradle real; inventário nativo permanece por ABI e com licenças NOASSERTION até confirmação.
+- O build debug já resolve o grafo Gradle, mas o gerador SBOM ainda não exporta BOM-managed/transitivas; inventário nativo permanece por ABI e com licenças NOASSERTION até confirmação.
 - Licenças diretas documentadas: AndroidX/Kotlin/Gradle/AGP Apache-2.0, Chaquopy MIT, JUnit EPL-1.0.
 - Sem build, assinatura, inventário de APK/AAB ou geração de SBOM executados.
 
