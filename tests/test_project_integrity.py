@@ -108,8 +108,12 @@ class ProjectIntegrityTests(unittest.TestCase):
             source.write_text('{"fact":"kept"}', encoding="utf-8")
             backup_file = Path(directory) / "backup.nlgbak"
             ProjectBackup(root).create(backup_file)
+            # A duplicate ZIP member is the deliberate corruption under test.
+            # Capture the standard-library warning so pytest reports only
+            # unexpected warnings while the test still verifies the attack.
             with zipfile.ZipFile(backup_file, "a") as archive:
-                archive.writestr("knowledge/facts.json", '{"fact":"tampered"}')
+                with self.assertWarnsRegex(UserWarning, "Duplicate name"):
+                    archive.writestr("knowledge/facts.json", '{"fact":"tampered"}')
             with self.assertRaises(ValueError):
                 ProjectBackup(root).inspect(backup_file)
 
