@@ -64,7 +64,7 @@ object MobileResourceProfiles {
         val baseline = Debug.getPss().toLong() * 1024L
         val availableHeadroom = (memory.availMem * effective.memoryHeadroomRatio).toLong()
         val physicalCap = (memory.totalMem * 0.35).toLong()
-        val headroom = max(384L * MIB, min(availableHeadroom, physicalCap))
+        val headroom = min(max(384L * MIB, availableHeadroom), physicalCap)
         val maxMemoryBytes = baseline + headroom
 
         return JSONObject()
