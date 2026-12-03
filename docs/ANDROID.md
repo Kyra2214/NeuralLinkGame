@@ -1,6 +1,6 @@
 # Android
 
-> **Atualização de validação — 2026-12-03:** os CI #267–#270 compilaram o APK debug com Java 17, Android SDK 35 e Gradle 8.9. O CI #270 também aprovou a suíte Python (491 aprovados, 2 ignorados, 1 aviso e 9 subtests). Isso corrige afirmações históricas abaixo que diziam “sem build” na data original, mas **não** significa que JUnit/Kotlin, testes instrumentados ou validação em aparelho tenham sido executados. A configuração de release/assinatura/SBOM continua sem uso; não há release publicada. Veja [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) e [TEST_RESULTS.md](TEST_RESULTS.md).
+> **Atualização de validação — 2026-12-03:** os CI #267–#271 compilaram o APK debug com Java 17, Android SDK 35 e Gradle 8.9. O CI #271 aprovou a suíte Python (491 aprovados, 2 ignorados, 1 aviso e 9 subtests). Isso corrige afirmações históricas abaixo que diziam “sem build” na data original, mas **não** significa que JUnit/Kotlin, testes instrumentados ou validação em aparelho tenham sido executados. A configuração de release/assinatura/SBOM continua sem uso; não há release publicada. Veja [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) e [TEST_RESULTS.md](TEST_RESULTS.md).
 
 Resumo operacional da Fase 24. Decisão: `docs/decisions/ADR-012-android-hybrid.md`.
 
