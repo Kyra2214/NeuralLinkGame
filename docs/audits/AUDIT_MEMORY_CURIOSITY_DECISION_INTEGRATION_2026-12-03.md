@@ -100,3 +100,12 @@ As entradas opcionais de mapa individual, contexto enriquecido de ofertas e plan
 CI #302 ([47021332133](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021332133)) identificou duas falhas no próprio teste: a média semântica do sensor é normalizada (recompensa 4,0 resulta em 0,4), e o teste precisava consolidar/liberar a memória do filho antes de encerrar o gerenciador. Asserção e cleanup corrigidos no commit `c32efbb38f6db63afd81b3361fc97bd252ecec7e`. Nenhum comportamento de produção foi alterado.
 
 CI #303 ([47021441765](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765)) está enfileirado para validar a correção. Até sua aprovação, a integração herança → recuperação contextual → observação neural permanece em validação, não concluída.
+
+ 
+## CI #303 — integração de herança aprovada
+
+[GitHub Actions #303](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47021441765), commit `c32efbb38f6db63afd81b3361fc97bd252ecec7e`, terminou com sucesso: 513 testes Python, 9 subtests, zero falhas; APK debug compilado e publicado; limpeza de APKs antigos aprovada.
+
+A prova integrada cobre registro e consolidação de evidência semântica e habilidade validada pelo pai, herança pela `PopulationMemoryManager`, recuperação contextual na memória do filho, sinais presentes na observação neural e decisão de ação pela rede. A correção de CI #302 limitou-se ao teste (escala normalizada e liberação da memória ativa); não alterou produção.
+
+**Conclusão limitada:** o canal de transferência de informação está coberto por teste automatizado. Ainda não há evidência de que a informação herdada melhore decisões, trajetória, progresso ou taxa de sucesso. O próximo trabalho deve auditar o caminho de produção do executor A→B e definir uma medição comportamental sem desligar capacidades ou fornecer ações/rotas.
