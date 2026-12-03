@@ -1,3 +1,20 @@
+## 2026-12-03 — Matriz de penalidades e metadados individuais
+
+**Commits:** `6bb92f52499fd1e5016f1d98805cd5c2f2a7b694` e `9dcc357da487960360cc2ce026d4f918770df311`.
+
+| Execução | Testes Python | Subtests | APK debug | Limpeza |
+|---|---:|---:|---|---|
+| [47018454242](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018454242) | 509 aprovados | 9 aprovados | Compilado | 1 APK antigo removido |
+| [47018466991](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991) | 510 aprovados | 9 aprovados | Compilado | 1 APK antigo removido |
+
+A primeira execução validou a persistência da configuração efetiva em cada vida. A segunda incluiu o teste que verifica explicitamente os valores retornados pelos metadados individuais (`penalty_regime` e `contextual_planning_enabled`). Ambas terminaram com sucesso, sem falhas. A suíte Python foi executada pelo workflow Android APK, que também compilou e publicou o APK debug.
+
+A matriz testa as quatro combinações entre regime legacy/contextual e planejamento contextual desligado/ligado. O registro individual evita que análises futuras confundam vidas executadas com configurações diferentes.
+
+**Limite:** aprovação de teste automatizado não prova aprendizagem, nem que qualquer investigação declarada será sempre recompensada. A próxima validação precisa observar comportamento em experimento integrado.
+
+---
+
 ## 2026-12-03 — Benchmark de aprendizagem #2 e auditoria de elitismo
 
 **Execução:** [GitHub Actions #2](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47012094119)  
