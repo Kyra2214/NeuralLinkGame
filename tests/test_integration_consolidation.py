@@ -303,10 +303,10 @@ def test_contextual_penalty_spares_exploration_return_and_cells_known_only_to_ot
 def test_runner_smoke_with_three_individuals_and_hundred_rounds(tmp_path):
     output = tmp_path / "out" / "result.json"
     code = main([
-        "--memory-architecture", "2+x", "--population-size", "3",
+        "--population-size", "3",
         "--max-population-steps", "100", "--seed", "7",
         "--experiment-id", "integration-check",
-        "--individual-map-sensor", "--contextual-planning", "--penalty-regime", "contextual",
+        "--penalty-regime", "contextual",
         "--output", str(output), "--memory-dir", str(tmp_path / "mem"),
     ])
     assert code in (0, 1)  # 0: alguém venceu; 1: sem vencedor nas rodadas do smoke
