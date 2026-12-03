@@ -1,4 +1,4 @@
-"""Orquestra as cinco execuções independentes do experimento EXP-005.
+"""Executa cenários independentes com memória e relatórios isolados.
 
 Cada cenário recebe bancos de memória, logs e relatório próprios. A missão não
 fornece rota; o destino só é usado pelo sistema de objetivos para verificar B.
@@ -42,13 +42,13 @@ def build_scenario_arguments(
         "--life-max-steps", str(life_max_steps),
         "--max-population-steps", str(max_population_steps),
         "--penalty-regime", DEFAULT_PENALTY_REGIME,
-        "--experiment-id", f"exp005-{scenario}",
+        "--experiment-id", f"scenario-{scenario}",
         "--output", str(scenario_root / "result.json"),
         "--memory-dir", str(scenario_root / "memory"),
     ]
 
 
-def run_exp005(
+def run_scenarios(
     *,
     output_root: Path,
     seed: int = DEFAULT_SEED,
@@ -73,7 +73,7 @@ def run_exp005(
             life_max_steps=life_max_steps,
             max_population_steps=max_population_steps,
         )
-        print(f"\n######## EXP-005 / {scenario.upper()} ########", flush=True)
+        print(f"\n######## CENÁRIO / {scenario.upper()} ########", flush=True)
         # Retorno 1 significa que a simulação terminou sem encontrar B; não
         # impede os demais cenários independentes de serem executados.
         exit_code = run_population(arguments)
@@ -94,7 +94,7 @@ def run_exp005(
         })
 
     summary = {
-        "experiment": "EXP-005",
+        "run_type": "independent-scenario-suite",
         "schema_version": 1,
         "configuration": {
             "seed": seed,
@@ -125,7 +125,7 @@ def run_exp005(
             "O teto de rodadas globais é apenas uma proteção adicional."
         ),
     }
-    summary_path = output_root / "exp005-summary.json"
+    summary_path = output_root / "summary.json"
     summary_path.write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
@@ -141,7 +141,7 @@ def run_exp005(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-root", type=Path, default=Path("artifacts/exp005-five-scenarios"))
+    parser.add_argument("--output-root", type=Path, default=Path("artifacts/scenario-runs"))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--population-size", type=int, default=DEFAULT_POPULATION_SIZE)
     parser.add_argument("--max-generations", type=int, default=DEFAULT_MAX_GENERATIONS)
@@ -149,7 +149,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-population-steps", type=int, default=DEFAULT_MAX_POPULATION_STEPS)
     args = parser.parse_args(argv)
     try:
-        run_exp005(
+        run_scenarios(
             output_root=args.output_root,
             seed=args.seed,
             population_size=args.population_size,
