@@ -82,7 +82,6 @@ def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     return {
         "penalty_regime": episode.penalty_regime,
         "contextual_planning_enabled": episode.contextual_planning_enabled,
-        "curiosity_enabled": getattr(episode, "curiosity_enabled", True),
     }
 
 
@@ -112,7 +111,6 @@ def _make_life(
     individual_map_sensor: bool = False,
     enriched_chat_decision: bool = False,
     contextual_planning: bool = False,
-    curiosity_enabled: bool = True,
     experience_deposit: CollectiveExperienceDeposit | None = None,
     lineage_sender_ids: tuple[str, ...] = (),
 ) -> EpisodeRunner:
@@ -228,8 +226,6 @@ def _make_life(
     episode.recorder.set_metadata("enriched_chat_decision", enriched_chat_decision)
     episode.recorder.set_metadata("contextual_planning_enabled", contextual_planning)
     episode.recorder.set_metadata("penalty_regime", penalty_regime)
-    episode.recorder.set_metadata("curiosity_enabled", curiosity_enabled)
-    episode.curiosity_enabled = curiosity_enabled
     episode.semantic_memory = semantic_memory
     episode.learning_memory = learning_memory
     episode.semantic_knowledge_memory = semantic_knowledge
@@ -323,10 +319,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--contextual-planning", action="store_true", default=False,
         help="Acrescenta a saída neural plan_mode, plano de 10 passos e penalidade -1 por repetição comprovada (muda o tamanho da rede).",
-    )
-    parser.add_argument(
-        "--curiosity", action=argparse.BooleanOptionalAction, default=True,
-        help="Ativa/desativa o sinal de curiosidade na avaliação auxiliar e no arquivo comportamental (padrão: ativado).",
     )
     parser.add_argument(
         "--experiment-id",
@@ -445,7 +437,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             individual_map_sensor=args.individual_map_sensor,
             enriched_chat_decision=args.enriched_chat_decision,
             contextual_planning=args.contextual_planning,
-            curiosity_enabled=args.curiosity,
             experience_deposit=experience_deposit,
         ))
         next_serial += 1
@@ -480,7 +471,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     print(f"Experimento: {experiment_id}")
     print("Regra única: sair de A e chegar a B.")
-    print(f"Curiosidade: {'ativada' if args.curiosity else 'desativada'} (sinal auxiliar e arquivo comportamental).")
     print("Pontuação: +2 por célula descoberta pela primeira vez na população; célula conhecida vale 0.")
     contextual = args.penalty_regime == "contextual"
     print(f"Regime de penalidades: {args.penalty_regime}.")
@@ -547,7 +537,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 observation = episode.observe()
                 action = episode.decide(observation)
                 episode.step(action)
-                if args.curiosity and episode.experience.steps:
+                if episode.experience.steps:
                     transition = episode.experience.steps[-1]
                     base_size = episode.semantic_memory_base_size or len(transition.observation)
                     novelty = curiosity_archive.observe_transition(
@@ -712,7 +702,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                         individual_map_sensor=args.individual_map_sensor,
                         enriched_chat_decision=args.enriched_chat_decision,
                         contextual_planning=args.contextual_planning,
-                        curiosity_enabled=args.curiosity,
                         experience_deposit=experience_deposit,
                         lineage_sender_ids=_lineage_sender_ids(parent_id, lineage_parent_by_id),
                     )
@@ -881,7 +870,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         "individual_map_sensor": args.individual_map_sensor,
         "enriched_chat_decision": args.enriched_chat_decision,
         "contextual_planning": args.contextual_planning,
-        "curiosity_enabled": args.curiosity,
         "memory_architecture": args.memory_architecture,
         "seed": args.seed,
         "population_size": args.population_size,
@@ -907,7 +895,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             },
             "behavior_archive": str(behavior_archive.path),
             "behavior_archive_entries": len(behavior_archive),
-            "curiosity": {"enabled": args.curiosity, **curiosity_archive.stats()},
+            "curiosity": curiosity_archive.stats(),
             "communication_active_lives": {
                 "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
@@ -919,7 +907,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "world_knowledge_database": str(world_knowledge.database_path),
             "behavior_archive": str(behavior_archive.path),
             "behavior_archive_entries": len(behavior_archive),
-            "curiosity": {"enabled": args.curiosity, **curiosity_archive.stats()},
+            "curiosity": curiosity_archive.stats(),
             "semantic": semantic_memory.stats(),
             "learned_skills": learning_memory.stats(),
             "interpreted_semantic_knowledge": semantic_knowledge.stats(),
