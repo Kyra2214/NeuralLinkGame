@@ -21,6 +21,7 @@
 ### Perfis adaptativos de recursos móveis (CP-076)
 - Adicionados os perfis Econômico, Equilibrado e Desempenho à criação de experimentos, com limites máximos de população 8/16/32.
 - Cada preset é convertido para `ExecutionBudget` com limite de população, passos, tempo por geração, memória residente e um worker serial.
+- A geração ao vivo também aplica os limites de passos/tempo/RSS e o ciclo de vida de RLIMIT_AS; uma geração parcial não chega à avaliação/reprodução.
 - O teto de memória usa PSS atual do processo e folga calculada pela memória disponível; Battery Saver/temperatura moderada reduzem um nível e temperatura severa força Econômico.
 - A UI valida a população contra o perfil efetivo aplicado. Os limites são persistidos nos metadados do experimento pelo núcleo.
 - Valores ainda são heurísticos, não calibrados por benchmark. Sem build/testes/teste físico nesta etapa.
