@@ -1055,7 +1055,7 @@ class WorldKnowledgeMemory:
             "episode_id": row["episode_id"],
             "tick": row["tick"],
             "message_type": row["message_type"],
-            "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
+            "payload": _sanitize_collective_payload(json.loads(row["payload_json"]), allow_spatial=row["message_type"] in {"world-fact", "green-discovery"}),
             "recipient_id": row["recipient_id"],
             "created_at": row["created_at"],
         } for row in rows)
