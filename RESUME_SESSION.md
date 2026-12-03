@@ -256,3 +256,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `expand_brain()` expande cérebros herdados antigos: entradas novas recebem peso zero e saídas novas são inicializadas deterministicamente; as saídas físicas antigas permanecem preservadas. Não há redução de dimensões. O fluxo fica estável porque todas as vidas novas usam a mesma configuração completa.
 - Regime de penalidade continua independente e não foi alterado; não implementar ainda a ideia futura de isentar ações durante missão.
 - Testes novos verificam capacidades sempre ativas no `_make_life()` e expansão de cérebro legado para as dimensões completas. Commits: `b706c8d4`, `0d8a0427`, `952697d2`. CI #307/#308 falharam porque `tests/test_integration_consolidation.py` ainda passava opções CLI antigas; o teste foi atualizado para usar os novos padrões. CI #310 (commit `21d53127f47a6890ecad58e6ea093d74edb11e69`) valida a correção.
+
+## Retomada após CI #310 — 2026-12-03
+
+- CI #310 ([47023089662](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47023089662)), commit `21d53127f47a6890ecad58e6ea093d74edb11e69`: **516 testes Python aprovados e 9 subtests aprovados**; APK debug compilado/publicado e limpeza de APKs antigos concluída.
+- A correção do teste de integração após CI #302 foi validada em CI #303; a herança de conhecimento do pai ao filho e sua recuperação contextual chegam à observação neural.
+- O teste de executor real confirma que o A→B usa memória 2+X, mapa individual, chat enriquecido e planejamento contextual sempre ativos. Cérebros herdados antigos são expandidos preservando as entradas/saídas físicas existentes.
+- O smoke de integração executa três indivíduos por até 100 rodadas e verifica a geração do resumo/logs. Ele é uma verificação curta de funcionamento, não um experimento de aprendizagem nem prova de conclusão A→B.
+- Atenção à configuração: o smoke passa explicitamente `--penalty-regime contextual`; o CLI ainda mantém `legacy` como padrão quando esse argumento é omitido. Não confundir o smoke contextual com uma validação do padrão legacy.
+- A cadeia de integração de memória está protegida por testes, mas a utilidade comportamental do conhecimento herdado ainda não foi demonstrada em escolhas, progresso ou taxa de conclusão.
+- Próxima etapa: planejar e executar a avaliação comportamental integrada com capacidades sempre ativas, sem rotas/ações prescritas. O experimento remoto EXP-005 continua aguardando autorização explícita; não o disparar automaticamente.
