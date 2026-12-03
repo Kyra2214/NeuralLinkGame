@@ -96,3 +96,84 @@ A avaliação de aprendizagem deve separar exploração, descoberta, retenção,
 **Primeiro validar o cérebro atual. Depois decidir se estas ideias resolvem um problema real.**
 
 Este documento é um estacionamento de ideias para consulta futura por colaboradores humanos ou agentes de IA. Sua presença no repositório não autoriza iniciar a implementação nem alterar o roadmap atual.
+
+
+## 1.1. Pontuação de perfis por ações demonstradas
+
+Uma possibilidade é desenvolver pontuações de especialização com base nas ações que cada agente realmente executa e na evidência produzida por elas. Os pontos seriam indicadores de competências demonstradas, não rótulos atribuídos previamente nem instruções obrigatórias de comportamento.
+
+Exemplos ilustrativos:
+
+- **Explorador:** encontrar células livres ainda não conhecidas, revelar regiões novas ou descobrir oportunidades de exploração. Evitar premiar deslocamento repetitivo ou revisitas sem informação nova.
+- **Curioso:** investigar objetos, eventos ou propriedades desconhecidas e formular perguntas ou experimentos úteis.
+- **Matemático:** descobrir relações numéricas, fórmulas, regularidades ou padrões que possam ser confirmados.
+- **Calculista:** realizar cálculos e previsões corretos, com precisão verificável.
+- **Analista:** comparar observações e identificar relações sustentadas por evidências.
+- **Estrategista:** encontrar sequências de ações eficientes e considerar consequências futuras.
+- **Adaptável:** ajustar uma abordagem quando as condições mudam e demonstrar melhora ou recuperação.
+- **Especialista:** acumular conhecimento confiável em um domínio e aplicá-lo corretamente em situações pertinentes.
+
+A lista não é fechada. Novas especializações podem ser reconhecidas quando aparecerem comportamentos consistentes que justifiquem uma competência ainda não prevista.
+
+### Regras para pontuação
+
+1. Pontuar a ação junto com sua qualidade, consequência e evidência, não apenas sua ocorrência.
+2. Evitar recompensar repetição mecânica, exploração sem descoberta ou cálculos sem precisão.
+3. Permitir que um mesmo agente desenvolva várias competências e que seus níveis mudem com a experiência.
+4. Manter inicialmente essas pontuações como métricas de observação. Não transformá-las automaticamente em recompensas de sobrevivência, fitness ou seleção genética.
+5. Registrar amostra, confiança e evidência junto à pontuação, para não confundir poucos casos com competência consolidada.
+
+## 6. Chat dos agentes como canal de inteligência coletiva
+
+Estudar o chat dos agentes como um mecanismo de comunicação e aprendizagem coletiva. A finalidade não seria apenas conversar ou copiar ações: agentes poderiam compartilhar perguntas, observações, descobertas, explicações e conhecimentos úteis para resolver objetivos.
+
+### Exemplo conceitual
+
+Em um futuro ambiente de jogo, um agente encontra um personagem na área 87 que solicita uma Pokébola. O agente ainda não sabe o que é uma Pokébola e pergunta no chat. Outro agente responde que Pokébola corresponde ao item 32 e explica para que serve. O primeiro agente então:
+
+1. interpreta a informação recebida;
+2. consulta seu próprio inventário para verificar se possui o item 32;
+3. caso não possua, investiga como obter o item;
+4. decide como prosseguir com o pedido do personagem;
+5. compartilha novas descobertas que possam ajudar os demais.
+
+O agente que respondeu fornece conhecimento, mas não controla as decisões do agente que perguntou. O receptor continua responsável por avaliar a informação, consultar seu contexto e descobrir como agir.
+
+### Aprendizagem por todos que recebem a conversa
+
+A proposta é que a informação compartilhada possa beneficiar **todos os agentes que captarem a conversa**, não somente quem perguntou ou respondeu. Um agente não precisaria ter vivido pessoalmente uma experiência para aprender algo sobre ela.
+
+A recepção deve permitir que cada agente incorpore a informação ao seu repertório e possa recuperá-la em situações futuras. Isso não significa obrigar todos a executar a mesma ação nem presumir que toda mensagem seja verdadeira.
+
+É importante distinguir:
+
+- **Exposição:** o agente recebeu a mensagem.
+- **Assimilação:** a informação foi interpretada e incorporada ao conhecimento disponível.
+- **Confiança:** a informação possui determinado grau de credibilidade, considerando origem, evidências e confirmações.
+- **Aplicação:** o agente recuperou e utilizou o conhecimento em uma situação pertinente.
+- **Validação:** o resultado da aplicação confirmou, corrigiu ou refutou a informação.
+
+### Procedência e confiabilidade
+
+Para evitar que erros se espalhem como fatos, estudar o registro de:
+
+- conteúdo da informação;
+- agente que descobriu originalmente;
+- agentes que retransmitiram e receberam;
+- contexto, ambiente, episódio e momento da descoberta;
+- evidências, confirmações, contradições e grau de confiança;
+- aplicações realizadas e respectivos resultados.
+
+Uma informação ainda não confirmada pode circular como hipótese ou relato, sem ser tratada como verdade garantida. Quando um agente testa a informação, o resultado pode atualizar a confiança e ser compartilhado com os demais.
+
+### Conhecimento coletivo sem comportamento obrigatório
+
+O chat deve permitir que o conhecimento circule e seja reutilizado, mas não deve impor uma estratégia coletiva única. Cada agente interpreta o que recebeu, considera sua situação atual e toma suas próprias decisões.
+
+O objetivo é que experiências individuais possam produzir conhecimento acessível à comunidade de agentes. Assim, um agente pode aprender sobre algo que nunca encontrou pessoalmente, e a comunidade pode combinar descobertas de vários agentes para resolver problemas que seriam difíceis para cada um isoladamente.
+
+Esse mecanismo deve ser avaliado por retenção, recuperação, uso correto, transferência para novos contextos e correção de informações, e não apenas pelo número de mensagens ou de agentes que receberam uma conversa.
+
+### Relação com os sistemas existentes
+
+Antes de criar uma infraestrutura nova, auditar o chat, WorldKnowledgeMemory, mensagens coletivas e canais de conhecimento já existentes. Verificar se uma conversa captada realmente chega à memória dos agentes, se pode ser recuperada depois e se influencia suas decisões. Preferir ampliar e integrar mecanismos existentes a duplicá-los.
