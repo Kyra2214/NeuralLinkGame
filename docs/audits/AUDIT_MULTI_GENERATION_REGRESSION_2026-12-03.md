@@ -27,7 +27,8 @@ O teste não injeta ações de movimento, não força direção e não prescreve
 
 - Commit do teste: `5a49bba8998eeb12e7b0cf06d2ca954e93678068`.
 - **CI #268 aprovado:** 491 testes passaram, 2 foram ignorados, 1 aviso e 9 subtestes passaram; Gradle compilou o APK debug e o artefato foi publicado. [Execução #268](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47004877833).
-- Em seguida, o teste foi fortalecido no commit `96d42ab5a95536f87e32a1ad62fe74063531a574`: além dos ticks, agora exige saída neural não nula e deslocamento físico não nulo em cada descendente da amostra determinística da geração 1. **CI #269 está em andamento**; essa verificação mais forte ainda não está aprovada.
+- O teste foi fortalecido no commit `96d42ab5a95536f87e32a1ad62fe74063531a574`: além dos ticks, exige saída neural não nula e deslocamento físico não nulo em cada descendente da amostra determinística da geração 1. **CI #269 aprovado:** 491 testes passaram, 2 foram ignorados, 1 aviso e 9 subtestes passaram; APK debug compilado e publicado. [Execução #269](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005123583).
+- Uma terceira rodada ampliou a cobertura para executar também a geração 2 e exigir ação neural/deslocamento em todos os seus indivíduos, produzindo a geração 3. Commit `3433888aa971676ec4ae04b4bfe79d21a340edce`. **CI #270 está em andamento**; aguardar a conclusão antes de marcar essa extensão como aprovada.
 
 ## Limites desta auditoria
 
