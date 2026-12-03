@@ -82,3 +82,10 @@ Para uma geração ao vivo, o mesmo princípio vale: o serviço avança o runner
 ## Próximo passo
 
 Continuar as demais pendências da Fase 24: perfis de recursos móveis mapeados para `ExecutionBudget`, benchmark em dispositivos reais, identificação de hotspots e portabilidade Kotlin somente após medição. Não executar testes/builds até concluir 100% do roadmap.
+
+
+## Adendo de validação posterior — 2026-12-03
+
+A regra original de adiar testes até o final do roadmap foi revogada. Os CI #267–#270 compilaram o APK debug; o CI #270 também aprovou a suíte Python (491 aprovados, 2 ignorados, 1 aviso e 9 subtests). Portanto, as afirmações deste relatório de “sem build” descrevem o estado em 2026-12-02 e não o estado atual do repositório.
+
+**Ainda não validado:** comportamento do serviço em aparelho real, tela apagada/Doze, wake lock, permissão de notificações, force-stop, recuperação após encerramento real do processo e restrições de fabricantes. A compilação debug não equivale a esses testes. CP-075 permanece parcialmente validada.
