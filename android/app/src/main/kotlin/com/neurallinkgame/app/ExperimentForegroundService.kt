@@ -97,21 +97,35 @@ class ExperimentForegroundService : Service() {
 
             var generation = current.optInt("generation", 0)
             updateNotification("Preparando experimento $experimentId…")
-            while (scope.isActive && !stopAfterGeneration) {
-                // Continua uma geração ao vivo pelo mesmo motor, sem depender da Activity.
+            while (scope.isActive) {
+                // Se a parada foi pedida, não inicia uma geração nova; se já existe LiveRun,
+                // continua os lotes até generation_finished para respeitar a fronteira segura.
                 val frame = checkedCall("experiments.live_frame", params)
-                val result = if (frame.optBoolean("live")) {
-                    checkedCall(
+                val liveActive = frame.optBoolean("live")
+                if (stopAfterGeneration && !liveActive) break
+
+                var generationFinished = true
+                val result = if (liveActive) {
+                    val liveResponse = checkedCall(
                         "experiments.live_step",
                         JSONObject().put("experiment_id", experimentId).put("steps", MAX_LIVE_STEPS),
-                    ).let { response -> response.optJSONObject("status") ?: response }
+                    )
+                    generationFinished = liveResponse.optBoolean("generation_finished", false)
+                    liveResponse.optJSONObject("status") ?: liveResponse
                 } else {
                     checkedCall("experiments.run_generation", params)
                 }
 
                 generation = result.optInt("generation", generation)
-                updateNotification("Experimento $experimentId · geração $generation concluída")
+                updateNotification(
+                    if (generationFinished) {
+                        "Experimento $experimentId · geração $generation concluída"
+                    } else {
+                        "Experimento $experimentId · executando geração $generation"
+                    },
+                )
                 if (!result.optBoolean("active", true)) break
+                if (stopAfterGeneration && generationFinished) break
             }
             updateNotification(
                 if (stopAfterGeneration) "Execução pausada após a geração $generation."
