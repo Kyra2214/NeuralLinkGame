@@ -119,3 +119,12 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - `CuriosityArchive` é integrado ao executor específico A→B: novidade de estados/transições não entra no `ScoreTracker`; desempata candidatos depois do score e influencia o `BehaviorArchive` com fração menor que um ponto. Não é uma competência de curiosidade integrada genericamente ao `EvolutionCoordinator`.
 - O executor A→B usa `legacy` como padrão quando o regime não é informado. O regime contextual desliga as penalidades legacy, enquanto o planejamento contextual é uma opção independente e vem desativada por padrão. A configuração efetiva de cada experimento precisa ser confirmada por seus metadados/argumentos.
 - **Nenhuma alteração de código ou comportamento foi feita nesta auditoria.** Próximo passo: testes controlados de ranking, matriz de penalidades, intenção versus repetição improdutiva, sinal de curiosidade e efeito sobre seleção de pais; depois medir retenção e reutilização.
+
+
+### Testes de avaliação e curiosidade — CI 2026-12-03
+
+- Adicionados `tests/test_evaluation_ranking.py` e `tests/test_curiosity_archive.py`.
+- [CI 47016910963](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47016910963) aprovado: 502 testes e 9 subtests aprovados, zero falhas; APK debug compilado/publicado; um APK antigo removido.
+- O teste de ranking confirma score primário e conclusão/sobrevivência como desempate. Os testes de curiosidade cobrem novidade, revisitas, persistência e limite do arquivo.
+- A auditoria está em `docs/audits/AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`; cobertura em `docs/AUTOMATED_TESTS.md`; resultado em `docs/TEST_RESULTS.md`.
+- Próximo foco: matriz de penalidades e validação da intenção declarada com planejamento contextual ligado. Depois, experimento controlado para saber se curiosidade altera a escolha de pais e melhora retenção/reutilização. Nenhuma alteração de fitness ou penalidades foi feita.
