@@ -210,3 +210,21 @@ def test_structured_chat_facts_are_also_consolidated_for_future_births(tmp_path)
     assert len(facts) == 1
     assert facts[0]["category"] == "npc_dialogue"
     assert facts[0]["payload"]["response"] == "sells-sword"
+
+
+def test_newborn_snapshot_exposes_known_locations_as_optional_neural_offers(tmp_path):
+    episode = _episode(WorldKnowledgeMemory(tmp_path / "world.sqlite3"), "newborn")
+    episode.seed_collective_world_knowledge((
+        {
+            "fact_id": 12, "fact_key": "mission:3:4", "category": "mission",
+            "payload": {"area": {"x": 3, "y": 4}, "required_for_goal": True},
+            "individual_id": "predecessor", "generation": 2,
+            "episode_id": "old-life", "tick": 80, "status": "discovered",
+        },
+    ))
+
+    assert len(episode.collective_world_knowledge) == 1
+    offers = episode.pending_collective_map_messages()
+    assert len(offers) == 1
+    assert episode._offer_cell(offers[0]) == (3, 4)
+    assert episode._spatial_chat_decision_features()[0] == 1.0
