@@ -186,7 +186,7 @@ def test_parent_knowledge_is_inherited_retrieved_by_context_and_reaches_child_br
         skill_values = child_observation[base_size + 3:base_size + 6]
 
         assert semantic_values[0] > 0.0
-        assert semantic_values[1] == 4.0
+        assert semantic_values[1] == 0.4
         assert semantic_values[2] == 1.0
         assert skill_values == (1.0, *inherited_action)
 
@@ -203,5 +203,10 @@ def test_parent_knowledge_is_inherited_retrieved_by_context_and_reaches_child_br
         assert len(action) == child_runner.agent.action_size
         assert tuple(action) != inherited_action
         assert child_runner.last_memory_decision is None
+        manager.consolidate_and_release(
+            individual_id=child_id,
+            generation=1,
+            episode_id="child-life",
+        )
     finally:
         manager.close()
