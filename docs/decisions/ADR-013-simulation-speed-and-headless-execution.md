@@ -44,11 +44,13 @@ O projeto já prevê relógio de passo fixo, runner, pausa/avanço de passo, sep
 
 ## Implementação parcial — CP-079 (2026-12-04)
 
-- `SimulationRunner.advance_ticks(tick_budget)` executa um orçamento explícito de passos lógicos em um ciclo de coordenação.
+- `SimulationRunner.advance_ticks(tick_budget)` executa um orçamento explícito de ticks lógicos em um ciclo de coordenação do runner de mundo.
 - Cada tick continua usando exatamente `clock.fixed_delta_seconds`; a aceleração não altera o delta temporal nem depende do tempo de parede.
-- `advance_frame(elapsed_seconds)` permanece como caminho de tempo real com acumulador; o modo headless existente permanece independente da interface.
+- `advance_frame(elapsed_seconds)` permanece como caminho de tempo real com acumulador. O caminho populacional já possuía orçamento equivalente: `LiveRun.advance(steps)` e `experiments.live_step` limitam a quantidade de rodadas por chamada (máximo 500).
+- No Android, `LiveSpeed` oferece lotes de 1, 5 e 25 ticks por chamada, com intervalos distintos; `LiveScreen` interpola a posição visual entre quadros. Portanto, o controle de velocidade e parte do desacoplamento visual já estavam integrados antes do CP-079.
+- O modo headless usa somente engine/world e não importa componentes gráficos. A fronteira de imports também é protegida por `scripts/check_core_boundaries.py`.
 - Foram adicionados testes de contrato para orçamento exato, pausa/retomada, orçamento zero e entradas inválidas. **Os testes não foram executados nesta missão** e ficam reservados à validação final.
-- Ainda pendentes nesta ADR: integração do orçamento com a coordenação/velocidade visual, política de descarte de quadros atrasados, auditoria completa de imports gráficos e medição comparável headless/visual.
+- Ainda pendentes nesta ADR: benchmark comparável headless/visual em aparelho e comprovação de comportamento sob atraso de renderização; não há medição física nesta etapa.
 
 ## Critérios de aceitação
 
