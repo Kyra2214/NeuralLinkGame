@@ -25,7 +25,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -1620,7 +1622,7 @@ fun PhaseEditorScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(editorToolHelp(tool), style = MaterialTheme.typography.bodyMedium)
-                    Divider()
+                    HorizontalDivider()
                     Text("Fluxo rápido", style = MaterialTheme.typography.titleSmall)
                     Text("1. Defina A e B na grade. 2. Escolha uma ferramenta e desenhe ou selecione entidades. 3. Use o inspetor para ajustar propriedades. 4. Salve a fase ou abra Testar fase para validar o rascunho sem persistir.")
                     Text("Seleção e grupos", style = MaterialTheme.typography.titleSmall)
