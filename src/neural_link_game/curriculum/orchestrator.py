@@ -170,6 +170,7 @@ class CurriculumTrainingOrchestrator:
                     source_phase_id=item["source_phase_id"],
                     demonstrated_generation=int(item["demonstrated_generation"]),
                     due_generation=int(item["due_generation"]),
+                    source_member_id=item.get("source_member_id", item["member_id"]),
                 )
                 self.retention_tracker.record(
                     due,
@@ -204,21 +205,45 @@ class CurriculumTrainingOrchestrator:
 
     @staticmethod
     def _retention_due_metadata(
-        due: tuple[RetentionDue, ...], selection: ReintroductionSelection
+        due: tuple[RetentionDue, ...],
+        selection: ReintroductionSelection,
+        population: Population,
     ) -> list[dict[str, object]]:
-        """Preserva o par indivíduo/habilidade ao agendar uma reavaliação."""
-        return [
-            {
-                "member_id": item.member_id,
-                "skill_id": item.skill_id,
-                "source_phase_id": item.source_phase_id,
-                "demonstrated_generation": item.demonstrated_generation,
-                "due_generation": item.due_generation,
-            }
-            for item in due
-            if item.source_phase_id == selection.phase_id
-            and item.skill_id in selection.skill_ids
-        ]
+        """Agenda cada habilidade somente aos descendentes diretos de seu demonstrador."""
+        metadata: list[dict[str, object]] = []
+        seen: set[tuple[str, str, str, int]] = set()
+        for item in due:
+            if (
+                item.source_phase_id != selection.phase_id
+                or item.skill_id not in selection.skill_ids
+            ):
+                continue
+            descendants = [
+                member for member in population.members
+                if item.member_id in getattr(member, "parent_ids", ())
+            ]
+            if not descendants:
+                descendants = [
+                    member for member in population.members
+                    if member.member_id == item.member_id
+                ]
+            for member in descendants:
+                key = (
+                    member.member_id, item.skill_id,
+                    item.source_phase_id, item.demonstrated_generation,
+                )
+                if key in seen:
+                    continue
+                seen.add(key)
+                metadata.append({
+                    "member_id": member.member_id,
+                    "source_member_id": item.member_id,
+                    "skill_id": item.skill_id,
+                    "source_phase_id": item.source_phase_id,
+                    "demonstrated_generation": item.demonstrated_generation,
+                    "due_generation": item.due_generation,
+                })
+        return metadata
 
     def run(
         self,
@@ -353,8 +378,19 @@ class CurriculumTrainingOrchestrator:
                     self.skill_ledger,
                     next_generation,
                 )
+                current_member_ids = {member.member_id for member in population.members}
+                inherited_member_ids = {
+                    parent_id
+                    for member in population.members
+                    for parent_id in getattr(member, "parent_ids", ())
+                }
+                eligible_due = tuple(
+                    item for item in due
+                    if item.member_id in current_member_ids
+                    or item.member_id in inherited_member_ids
+                )
                 selections = self.reintroduction_scheduler.select_due(
-                    due,
+                    eligible_due,
                     generation=next_generation,
                     seed=next_phase_seed,
                 )
@@ -363,7 +399,7 @@ class CurriculumTrainingOrchestrator:
                     next_phase = deepcopy(self.reintroduction_scheduler.phase_for(selection))
                     curriculum = next_phase.metadata.setdefault("curriculum", {})
                     curriculum["retention_due"] = self._retention_due_metadata(
-                        due, selection
+                        eligible_due, selection, population
                     )
                     next_role = "retention"
             if next_phase is None:
