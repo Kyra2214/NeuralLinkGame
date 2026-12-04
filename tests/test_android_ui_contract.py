@@ -293,3 +293,15 @@ def test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target()
     assert "selectedBlockIndices = listOf(index)" in screen
     assert "selectedBlockType = block.type" in screen
     assert "draft.isVisible(block) && !draft.isLocked(block)" in screen
+
+
+# --- Alinhamento e distribuição de blocos (CP-107) ---
+
+def test_editor_exposes_alignment_and_distribution_for_multi_selection():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    draft = (_KOTLIN / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
+    assert 'Text("Alinhamento"' in screen
+    assert 'it.alignBlocks(selectedIndices.toSet(), alignment)' in screen
+    assert 'it.distributeBlocks(selectedIndices.toSet(), "horizontal")' in screen
+    assert 'it.distributeBlocks(selectedIndices.toSet(), "vertical")' in screen
+    assert "fun alignBlocks(" in draft and "fun distributeBlocks(" in draft
