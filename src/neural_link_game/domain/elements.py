@@ -91,9 +91,11 @@ def builtin_elements() -> tuple[ElementDefinition, ...]:
     return (
         ElementDefinition("floor", "Piso", "terrain", "rect", "#39434f", (
             number("width", 1.0, 0.01), number("height", 1.0, 0.01),
+            PropertySpec("color", "string", default="#39434f"),
         ), False),
         ElementDefinition("path", "Caminho", "terrain", "rect", "#596675", (
             number("width", 1.0, 0.01), number("height", 0.25, 0.01),
+            PropertySpec("color", "string", default="#596675"),
         ), True),
         ElementDefinition("wall", "Parede", "collision", "rect", "#7d8794", (
             number("width", 1.0, 0.01), number("height", 1.0, 0.01),
