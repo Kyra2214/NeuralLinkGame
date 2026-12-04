@@ -796,3 +796,37 @@ def test_teleporter_direct_ids_reject_invalid_references(tmp_path, first_target,
     response = _create(tmp_path, blocks=blocks)
     assert response["ok"] is False
     assert message in response["error"]["message"]
+
+
+def test_path_overlay_keeps_continuous_thickness_without_blocking_navigation(tmp_path):
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    blocks = [{
+        "type": "path", "col": 2, "row": 4, "w": 5, "h": 1,
+        "properties": {"thickness": 0.25},
+    }]
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=blocks))
+    assert created["ok"], created
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    path_entity = next(entity for entity in phase.entities if entity.entity_type == "path")
+    assert path_entity.properties["width"] == 5.0
+    assert path_entity.properties["height"] == 0.25
+    assert phase.metadata["grid_editor"]["blocks"][0]["properties"]["thickness"] == 0.25
+
+
+@pytest.mark.parametrize("thickness, message", [
+    (0, "thickness"),
+    (-0.1, "thickness"),
+    (float("nan"), "thickness"),
+    (2.0, "limites da grade"),
+])
+def test_path_overlay_rejects_invalid_or_out_of_bounds_thickness(tmp_path, thickness, message):
+    block = {
+        "type": "path", "col": 2, "row": 0, "w": 4, "h": 1,
+        "properties": {"thickness": thickness},
+    }
+    response = _create(tmp_path, blocks=[block])
+    assert response["ok"] is False
+    assert message in response["error"]["message"]
