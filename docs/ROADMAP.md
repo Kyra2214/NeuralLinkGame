@@ -795,6 +795,14 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 
 **Entrega:** agentes que demonstram aprendizado transferível em mapas variados.
 
+## CP-105: auditoria da Fase 17 e contrato de armadilha temporizada (2026-12-04)
+
+- Confirmados loader/runtime de armadilhas, saúde, inventário, chaves/portas, teletransportadores, rotas, inimigos, CarrySystem, regras e grafo de objetivos.
+- Confirmado contrato documentado: armadilhas de contato/proximidade rearmam após a zona esvaziar; armadilhas temporizadas são de disparo único nesta versão. Teste de regressão adicionado para impedir mudança acidental dessa semântica.
+- Lacunas preservadas: interações manuais ainda dependem de regras; perseguição sem oclusão; patrulha/guarda cinemáticas; sem combate; mapas compostos e navegação ainda não executados.
+- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md](audits/AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md).
+- Próximo: auditoria da Fase 18, editor avançado e experiência de criação.
+
 ## Fase 17: desafios avançados e interações
 
 ### Objetivo
@@ -818,7 +826,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - [~] Criar desafios com múltiplas etapas e dependências por grafo de objetivos.
 - [ ] Verificar que habilidades antigas continuam funcionando em fases combinadas na validação final.
 
-**Estado:** adicionados estados de saúde e inventário persistíveis, armadilhas com três modos de acionamento, teletransportadores seguros/perigosos, rotas cíclicas, caixas carregáveis/empurráveis, ações de regra para pegar/soltar/empurrar/neutralizar e portas condicionais por chave. O grafo de objetivos já suporta sequências e transporte; a nova integração foi escrita, mas permanece sem testes/builds. Foram adicionados mapas de referência para exploração/retorno e enigma composto (chave/porta, guarda, caixa e saída). A execução desses mapas e a validação combinada de habilidades antigas continuam pendentes.
+**Estado:** CP-105 auditou o runtime e confirmou saúde/inventário persistíveis; armadilhas contact/proximity/timed (as temporizadas são deliberadamente de disparo único nesta versão); teletransportadores seguros/perigosos com cooldown/rearmamento; rotas cíclicas; inimigos patrol/pursue/guard; caixas carregáveis/empurráveis; regras de pickup/drop/push/neutralize; portas condicionais por chave; e ObjectiveGraph com dependências, grupos e detecção de ciclos. Foi adicionado teste de contrato para o ciclo de vida das armadilhas temporizadas, ainda não executado. Limites: interações manuais dependem de regras/coleta automática, perseguição não tem oclusão por paredes, patrulha/guarda são cinemáticas e não há sistema de combate. Mapas de referência para exploração/retorno e enigma composto existem, mas não foram executados; a validação combinada de habilidades antigas e navegabilidade física permanece pendente. Auditoria: [AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md](audits/AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md).
 
 **Entrega:** biblioteca de desafios que exige navegação, exploração, interação e planejamento.
 
