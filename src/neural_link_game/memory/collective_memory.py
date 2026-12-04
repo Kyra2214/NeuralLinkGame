@@ -938,4 +938,89 @@ class CollectiveMemory:
                             reward.get("applied_at"),
                         ),
                     )
+
+                # A importação pode juntar evidências de dois bancos que tinham
+                # apenas um candidato cada. Recalcular a validação após o merge.
+                current = connection.execute(
+                    "SELECT status FROM discoveries WHERE record_id=?",
+                    (item["record_id"],),
+                ).fetchone()
+                independent_rows = connection.execute(
+                    """
+                    SELECT individual_id, episode_id, tick, evidence_id, recorded_at
+                    FROM discovery_evidence
+                    WHERE record_id=? AND independent_confirmation=1
+                    ORDER BY recorded_at, evidence_id
+                    """,
+                    (item["record_id"],),
+                ).fetchall()
+                independent_sources = {
+                    str(row["individual_id"]) for row in independent_rows
+                    if str(row["individual_id"]).strip()
+                }
+                current_status = str(current["status"])
+                if len(independent_sources) >= 2 and current_status in {
+                    "candidate", "refuted", "disputed"
+                }:
+                    next_status = "validated" if current_status == "candidate" else "disputed"
+                    confidence = 1.0 if next_status == "validated" else 0.5
+                    connection.execute(
+                        """
+                        UPDATE discoveries SET status=?, confidence=?,
+                            last_seen_at=MAX(last_seen_at, ?),
+                            observation_count=MAX(observation_count, ?)
+                        WHERE record_id=?
+                        """,
+                        (
+                            next_status, confidence, float(item["last_seen_at"]),
+                            len(independent_rows), item["record_id"],
+                        ),
+                    )
+                    evidence_signature = ",".join(sorted(
+                        str(row["evidence_id"]) for row in independent_rows
+                    ))
+                    validation_id = _digest(
+                        f"import-independent-validation:{item['record_id']}:"
+                        f"{next_status}:{evidence_signature}"
+                    )
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO validation_history(
+                            validation_id, record_id, status, confidence,
+                            reviewer, reason, recorded_at
+                        ) VALUES(?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            validation_id, item["record_id"], next_status, confidence,
+                            "import-independent-evidence",
+                            "Evidências independentes de importações foram reunidas.",
+                            time.time(),
+                        ),
+                    )
+                    if next_status == "validated":
+                        first = independent_rows[0]
+                        connection.execute(
+                            """
+                            INSERT OR IGNORE INTO discovery_reward_claims(
+                                record_id, individual_id, episode_id, tick, amount, created_at
+                            ) VALUES(?, ?, ?, ?, 2, ?)
+                            """,
+                            (
+                                item["record_id"], first["individual_id"],
+                                first["episode_id"], int(first["tick"]), time.time(),
+                            ),
+                        )
+                else:
+                    connection.execute(
+                        """
+                        UPDATE discoveries SET
+                            last_seen_at=MAX(last_seen_at, ?),
+                            observation_count=MAX(observation_count, ?)
+                        WHERE record_id=?
+                        """,
+                        (
+                            float(item["last_seen_at"]), len(evidence_items),
+                            item["record_id"],
+                        ),
+                    )
         return imported
