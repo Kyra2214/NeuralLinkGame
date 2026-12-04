@@ -568,6 +568,15 @@ fun PhaseEditorScreen(
                 Text(draft.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text("${draft.cols} × ${draft.rows}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Button(onClick = onSave, enabled = draft.isReady && !saving && !testing) {
+                Text(if (saving) "Salvando…" else "Salvar")
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TextButton(onClick = { showElementCatalog = true }) {
                 Text("Biblioteca${if (catalogLoading) "…" else " (${catalog.size})"}")
             }
@@ -576,9 +585,8 @@ fun PhaseEditorScreen(
                 showPrefabLibrary = true
             }) { Text("Modelos (${prefabs.size})") }
             OutlinedButton(onClick = onStartTest, enabled = draft.isReady && !saving && !testing) {
-                Text(if (testing) "Preparando teste…" else "Testar fase")
+                Text(if (testing) "Preparando…" else "Testar fase")
             }
-            Button(onClick = onSave, enabled = draft.isReady && !saving && !testing) { Text(if (saving) "Salvando…" else "Salvar") }
         }
         if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (pendingPrefabBlocks != null) {
