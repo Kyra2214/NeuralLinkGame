@@ -88,8 +88,8 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 - `GridBlock` passou a distinguir a caixa de posicionamento em células das dimensões físicas do `path`; a espessura é contínua e independente do comprimento/orientação.
 - Android expõe espessura em unidades do mundo, mostra pré-visualização durante o posicionamento, desenha a faixa com dimensões físicas e preserva o valor no metadado `grid_editor`.
-- `grid_phase.py` valida espessura positiva, calcula largura/altura físicas, aplica limites rotacionados e gera `PhaseEntity` com dimensões físicas; `path` permanece overlay não bloqueante.
-- Testes Python/JUnit adicionados para round-trip, dimensões físicas, limites e não bloqueio. **Não executados** conforme a regra da missão.
+- `grid_phase.py` valida espessura positiva, calcula largura/altura físicas, aplica limites rotacionados e gera `PhaseEntity` com dimensões físicas; hit-test/culling usam centro físico mesmo após rotação; `path` permanece overlay não bloqueante.
+- Testes Python/JUnit adicionados para round-trip, dimensões físicas, limites, hit-test rotacionado e não bloqueio. **Não executados** conforme a regra da missão.
 - Propriedades avançadas de `floor` e paleta totalmente integrada ao canvas ainda pendentes.
 
 
