@@ -837,6 +837,16 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Adicionado contrato em `tests/test_android_ui_contract.py`, ainda não executado. Nenhum build ou validação em aparelho.
 - Próximo: alinhamento/distribuição e operações de grupo.
 
+## CP-107: alinhamento e distribuição de blocos (2026-12-04)
+
+- `EditorDraft` agora alinha por esquerda/centro X/direita/topo/centro Y/base e distribui uniformemente na horizontal/vertical.
+- As operações usam bounds físicos incluindo rotação e offsets; recusam colisões, saída da grade e cobertura de A/B sem alterar o rascunho.
+- UI mostra os comandos em seleção múltipla; distribuição exige três ou mais itens.
+- Corrigido argumento nomeado duplicado `targetEntityId` na atualização do bloco.
+- Testes JUnit e contratos Python adicionados, não executados. Nenhum build ou teste físico.
+- Auditoria: [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md).
+- Próximo: grupos persistentes e prefabs/modelos reutilizáveis.
+
 ## Fase 18: editor avançado e experiência de criação
 
 ### Objetivo
@@ -845,7 +855,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar hierarquia/lista de entidades da fase (CP-106: lista horizontal selecionável por bloco, sincronizada com o canvas e o inspetor; estrutura ainda plana).
 - [ ] Criar painel de camadas.
 - [ ] Criar painel de propriedades contextual.
-- [ ] Criar ferramenta de seleção, alinhamento e distribuição.
+- [~] Criar ferramenta de seleção, alinhamento e distribuição (CP-106/107: hierarquia selecionável, alinhamento por seis âncoras físicas e distribuição horizontal/vertical com validação de colisão/limites).
 - [ ] Criar grupos e prefabs/modelos reutilizáveis.
 - [ ] Criar duplicação e rotação de grupos.
 - [ ] Criar ferramentas de desenho de caminhos e paredes.
@@ -862,7 +872,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
 - [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** CP-106 adicionou a primeira hierarquia/lista de entidades ao `PhaseEditorScreen`: cada bloco é listado por índice/tipo; selecionar carrega o bloco no inspetor e destaca o canvas; camadas ocultas/bloqueadas não podem ser selecionadas. O editor já possui canvas, paleta, seleção, clipboard, undo/redo, camadas e propriedades. Ainda faltam hierarquia em árvore/grupos, alinhamento/distribuição, prefabs/grupos, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. A implementação CP-106 tem contrato automatizado adicionado, não executado. Auditoria: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md). Validação Android permanece pendente.
+**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos ao `PhaseEditorScreen`, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical, com validação de colisões, limites e pontos A/B; controles aparecem em seleção múltipla. Também foi removido um argumento nomeado duplicado no `GridBlock.copy()` do inspetor. Testes JUnit e contratos Python foram adicionados, não executados. Ainda faltam grupos persistentes/prefabs, hierarquia em árvore, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md) e [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md). Validação Android permanece pendente.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
