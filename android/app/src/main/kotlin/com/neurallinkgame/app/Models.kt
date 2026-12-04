@@ -66,9 +66,9 @@ private fun parsePhaseTestEntity(item: JSONObject): PhaseTestEntity {
         enabled = item.optBoolean("enabled", true),
         state = item.optString("state").takeIf { it.isNotBlank() && it != "null" },
         components = List(components.length()) { components.getString(it) },
-        radius = if (item.has("radius")) item.optDouble("radius") else null,
-        width = if (item.has("width")) item.optDouble("width") else null,
-        height = if (item.has("height")) item.optDouble("height") else null,
+        radius = if (!item.isNull("radius")) item.optDouble("radius") else null,
+        width = if (!item.isNull("width")) item.optDouble("width") else null,
+        height = if (!item.isNull("height")) item.optDouble("height") else null,
     )
 }
 
