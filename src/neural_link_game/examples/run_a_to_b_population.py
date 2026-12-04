@@ -1,4 +1,4 @@
-"""Executa o experimento A-B com cinco vidas ativas e renascimento contínuo.
+"""Executa o experimento A-B com dez vidas ativas por padrão e renascimento contínuo.
 
 O experimento não ensina direção ou rota. O objetivo é verificado pelo ambiente,
 mas a posição de B não gera feedback nem pontuação para os indivíduos.
