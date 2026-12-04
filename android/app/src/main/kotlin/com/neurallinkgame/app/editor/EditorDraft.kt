@@ -650,13 +650,53 @@ data class EditorDraft(
         return EditResult(copy(blocks = blocks.filterIndexed { index, _ -> index !in indices }))
     }
 
+    /** Insere um prefab no ponto âncora, mantendo offsets, camadas ativas e grupos internos. */
+    fun insertPrefab(prefabBlocks: List<GridBlock>, anchor: Cell): EditResult {
+        if (prefabBlocks.isEmpty()) return EditResult(this, "O modelo não contém blocos.")
+        if (!contains(anchor)) return EditResult(this, "O ponto de inserção está fora da grade.")
+        val minCol = prefabBlocks.minOf { it.col }
+        val minRow = prefabBlocks.minOf { it.row }
+        return pasteBlocks(prefabBlocks, anchor.col - minCol, anchor.row - minRow)
+    }
+
     /** Cola uma cópia do conjunto capturado, preservando a disposição e a rotação. */
     fun pasteBlocks(copied: List<GridBlock>, deltaCol: Int = 1, deltaRow: Int = 1): EditResult {
         if (copied.isEmpty()) return EditResult(this, "A área de transferência está vazia.")
         val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
         if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
         if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
-        val pasted = copied.map { it.copy(col = it.col + deltaCol, row = it.row + deltaRow, layerId = activeLayerId) }
+        val usedGroupIds = blocks.mapNotNull { it.groupId }.toMutableSet()
+        val groupIdMap = copied.mapNotNull { it.groupId }.distinct().associateWith { oldId ->
+            var suffix = 1
+            var candidate = "$oldId-copy-$suffix"
+            while (candidate in usedGroupIds) {
+                suffix += 1
+                candidate = "$oldId-copy-$suffix"
+            }
+            usedGroupIds.add(candidate)
+            candidate
+        }
+        val usedPairIds = blocks.mapNotNull { it.teleporterPairId.takeIf(String::isNotBlank) }.toMutableSet()
+        val pairIdMap = copied.mapNotNull { it.teleporterPairId.takeIf(String::isNotBlank) }.distinct().associateWith { oldId ->
+            var suffix = 1
+            var candidate = "$oldId-copy-$suffix"
+            while (candidate in usedPairIds) {
+                suffix += 1
+                candidate = "$oldId-copy-$suffix"
+            }
+            usedPairIds.add(candidate)
+            candidate
+        }
+        val pasted = copied.map { block ->
+            block.copy(
+                col = block.col + deltaCol,
+                row = block.row + deltaRow,
+                layerId = activeLayerId,
+                groupId = block.groupId?.let { groupIdMap[it] },
+                teleporterPairId = block.teleporterPairId.takeIf(String::isNotBlank)
+                    ?.let { pairIdMap[it] } ?: "",
+            )
+        }
         if (blocks.size + pasted.size > MAX_BLOCKS) {
             return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
         }
