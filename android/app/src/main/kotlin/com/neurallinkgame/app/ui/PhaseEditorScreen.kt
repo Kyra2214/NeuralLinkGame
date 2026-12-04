@@ -152,6 +152,7 @@ fun PhaseEditorScreen(
     var fovDegreesText by rememberSaveable { mutableStateOf("360") }
     var guardRadiusText by rememberSaveable { mutableStateOf("2") }
     var objectiveText by rememberSaveable { mutableStateOf("protect") }
+    var thicknessText by rememberSaveable { mutableStateOf("0.25") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
@@ -218,6 +219,7 @@ fun PhaseEditorScreen(
                         fovDegreesText = selected.fovDegrees.toString()
                         guardRadiusText = selected.guardRadius.toString()
                         objectiveText = selected.objective
+                        thicknessText = selected.thickness.toString()
                     }
                 } else {
                     selectedBlockIndices = emptyList()
@@ -499,6 +501,7 @@ fun PhaseEditorScreen(
                             val detectionRange = detectionRangeText.replace(',', '.').toDoubleOrNull() ?: selected.detectionRange
                             val fovDegrees = fovDegreesText.replace(',', '.').toDoubleOrNull() ?: selected.fovDegrees
                             val guardRadius = guardRadiusText.replace(',', '.').toDoubleOrNull() ?: selected.guardRadius
+                            val thickness = thicknessText.replace(',', '.').toDoubleOrNull() ?: selected.thickness
                             val error = onEdit {
                                 it.updateBlock(
                                     index, selectedBlockType, width, height, angle, offsetX, offsetY,
@@ -524,6 +527,7 @@ fun PhaseEditorScreen(
                                     fovDegrees = if (selectedBlockType == BlockType.Enemy) fovDegrees else null,
                                     guardRadius = if (selectedBlockType == BlockType.Enemy) guardRadius else null,
                                     objective = if (selectedBlockType == BlockType.Enemy) objectiveText else null,
+                                    thickness = if (selectedBlockType == BlockType.Path) thickness else null,
                                 )
                             }
                             report(error)
@@ -668,6 +672,16 @@ fun PhaseEditorScreen(
                             )
                         }
                     }
+                    BlockType.Path -> {
+                        OutlinedTextField(
+                            thicknessText, { thicknessText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                            label = { Text("Espessura contínua") },
+                            supportingText = { Text("Largura do caminho em unidades do mundo. Ex.: 0,25; 0,5; 0,8.") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     BlockType.Enemy -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             FilterChip(selected = behaviorText == "patrol", onClick = { behaviorText = "patrol" }, label = { Text("Patrulha") })
@@ -801,6 +815,7 @@ fun PhaseEditorScreen(
                                     BlockType.Enemy -> 0.4
                                     else -> selected.radius
                                 }
+                                if (type == BlockType.Path) thicknessText = "0.25"
                                 if (type in setOf(BlockType.Trap, BlockType.Hazard, BlockType.SafeZone)) {
                                     radiusText = defaultRadius.toString()
                                 }
@@ -1132,11 +1147,13 @@ private fun GridCanvas(
 
         draft.blocks.forEachIndexed { index, block ->
             if (!draft.isVisible(block)) return@forEachIndexed
+            val centerWidth = if (block.type == BlockType.Path) block.w else block.footprintWidth
+            val centerHeight = if (block.type == BlockType.Path) block.h else block.footprintHeight
             val center = Offset(
-                offset.x + (block.col + block.footprintWidth / 2f + block.offsetX.toFloat()) * scale,
-                offset.y + (block.row + block.footprintHeight / 2f + block.offsetY.toFloat()) * scale,
+                offset.x + (block.col + centerWidth / 2f + block.offsetX.toFloat()) * scale,
+                offset.y + (block.row + centerHeight / 2f + block.offsetY.toFloat()) * scale,
             )
-            val blockSize = Size(block.w * scale, block.h * scale)
+            val blockSize = Size(block.physicalWidth.toFloat() * scale, block.physicalHeight.toFloat() * scale)
             val topLeft = center - Offset(blockSize.width / 2f, blockSize.height / 2f)
             val boundsLeft = offset.x + block.col * scale
             val boundsTop = offset.y + block.row * scale
