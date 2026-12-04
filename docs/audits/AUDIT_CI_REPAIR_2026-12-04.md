@@ -97,3 +97,11 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - Falha de hierarquia: o teste exigia a expressão literal antiga `selectedBlockIndices = listOf(index)`; a implementação atual seleciona todos os membros visíveis/desbloqueados quando o bloco pertence a um grupo e usa `listOf(index)` como fallback. O contrato foi atualizado para verificar essa regra real, sem mudar a UI.
 - Falha de teletransportadores: combinação de um grupo com `pair_id` e entradas sem ID produzia mensagem genérica de grupo incompleto. A validação agora identifica explicitamente a mistura de teletransportadores com e sem IDs de par; grupos identificados ainda exigem exatamente dois membros.
 - CP-121 não altera reward/fitness/penalidades e não desativa testes. Aguardar nova execução CI no HEAD atualizado antes de declarar validação.
+
+
+## CI #598 — falha residual de capitalização e correção CP-122
+
+- Execução: [CI #598](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47376011478), branch `fix/ci-560-collective-memory`, commit testado `34aa14c0aa337cc0c20a6130f8f6a4e28257153e`.
+- Resultado: **646 testes aprovados, 1 falha e 14 subtests aprovados**. A falha única foi `test_teleporter_pair_ids_reject_incomplete_or_mixed_groups`: a regra rejeitou corretamente a mistura de IDs e entradas sem par, mas a mensagem iniciava com “Todos” maiúsculo enquanto o teste procura “todos” minúsculo.
+- CP-122 padroniza a inicial da mensagem para minúscula, preservando integralmente a regra de validação. Nenhuma alteração de reward/fitness/penalidades ou desativação de testes.
+- A suíte Python interrompeu o workflow antes da configuração/compilação Android. Nova CI obrigatória; validação ainda pendente.
