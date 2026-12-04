@@ -61,6 +61,7 @@ data class GridBlock(
     val fovDegrees: Double = 360.0,
     val guardRadius: Double = 2.0,
     val objective: String = "protect",
+    val thickness: Double = 0.25,
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -79,15 +80,22 @@ data class GridBlock(
         require(fovDegrees.isFinite() && fovDegrees in 0.0..360.0)
         require(guardRadius.isFinite() && guardRadius >= 0.0)
         require(objective.isNotBlank())
+        require(thickness.isFinite() && thickness > 0.0)
         if (type == BlockType.Key) require(keyId.isNotBlank())
     }
 
     // col/row representam o canto superior esquerdo da caixa delimitadora da forma rotacionada.
     private val radians: Double get() = Math.toRadians(rotationDegrees)
+    val physicalWidth: Double get() = if (type == BlockType.Path) {
+        if (w >= h) maxOf(w, h).toDouble() else thickness
+    } else w.toDouble()
+    val physicalHeight: Double get() = if (type == BlockType.Path) {
+        if (w >= h) thickness else maxOf(w, h).toDouble()
+    } else h.toDouble()
     val footprintWidth: Int get() = if (type.circular) w else
-        ceil(abs(w * cos(radians)) + abs(h * sin(radians)) - 1e-9).toInt().coerceAtLeast(1)
+        ceil(abs(physicalWidth * cos(radians)) + abs(physicalHeight * sin(radians)) - 1e-9).toInt().coerceAtLeast(1)
     val footprintHeight: Int get() = if (type.circular) h else
-        ceil(abs(w * sin(radians)) + abs(h * cos(radians)) - 1e-9).toInt().coerceAtLeast(1)
+        ceil(abs(physicalWidth * sin(radians)) + abs(physicalHeight * cos(radians)) - 1e-9).toInt().coerceAtLeast(1)
     val radius: Double get() = radiusOverride ?: when (type) {
         BlockType.Trap -> maxOf(0.5, minOf(w, h) / 2.0)
         BlockType.Key -> 0.2
@@ -99,8 +107,8 @@ data class GridBlock(
 
     /** Interseção da forma com a célula; círculos usam distância ao quadrado mais próximo. */
     fun covers(cell: Cell): Boolean {
-        val centerX = col + footprintWidth / 2.0 + offsetX
-        val centerY = row + footprintHeight / 2.0 + offsetY
+        val centerX = col + (if (type == BlockType.Path) w else footprintWidth) / 2.0 + offsetX
+        val centerY = row + (if (type == BlockType.Path) h else footprintHeight) / 2.0 + offsetY
         if (type.circular) {
             val radius = radius
             val nearestX = centerX.coerceIn(cell.col.toDouble(), cell.col + 1.0)
@@ -118,8 +126,8 @@ data class GridBlock(
         val sine = sin(radians)
         val dx = cell.col + 0.5 - (col + footprintWidth / 2.0 + offsetX)
         val dy = cell.row + 0.5 - (row + footprintHeight / 2.0 + offsetY)
-        val halfW = w / 2.0
-        val halfH = h / 2.0
+        val halfW = physicalWidth / 2.0
+        val halfH = physicalHeight / 2.0
         val cellHalf = 0.5
         val epsilon = 1e-9
         return abs(dx) < cellHalf + halfW * abs(cosine) + halfH * abs(sine) - epsilon &&
