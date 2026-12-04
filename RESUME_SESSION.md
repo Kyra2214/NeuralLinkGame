@@ -531,3 +531,14 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes escritos: `tests/test_generalization_evaluation.py` e `tests/test_generation_checkpoint_duration.py`. Não executados conforme a regra atual; nenhum build/benchmark/experimento executado.
 - Auditoria: `docs/audits/AUDIT_PHASE14_EVOLUTION_2026-12-04.md`.
 - Próximo: auditoria da Fase 15, memória individual e memória coletiva.
+
+
+## CP-103 — auditoria da Fase 15 (2026-12-04)
+
+- `CollectiveMemory.import_json()` agora exige fase/descoberta/contexto identificados; status `validated` exige duas fontes individuais distintas e state/action/consequence próprios em cada evidência independente.
+- Importação agora combina candidatos de bancos diferentes: ao atingir duas fontes, promove o registro, acrescenta histórico e cria reivindicação única de +2 para a primeira evidência. Reimportação é idempotente.
+- Promoção automática reconstrói payload inicial incompleto a partir da primeira evidência independente completa.
+- Documentada a estrutura: dois bancos centrais (`heritage.sqlite3`, `chat.sqlite3`), X slots individuais e `collective.sqlite3` auxiliar isolado por experimento; TTL do chat é duas rodadas e a ingestão é contínua.
+- Testes escritos: `tests/test_collective_memory_import_validation.py`, atualização de `tests/test_collective_discovery_two_source_validation.py` e `tests/test_population_memory_2_plus_x.py`. Não executados.
+- Auditoria: `docs/audits/AUDIT_PHASE15_MEMORY_2026-12-04.md`.
+- Próximo: auditoria da Fase 16, curriculum e generalização.
