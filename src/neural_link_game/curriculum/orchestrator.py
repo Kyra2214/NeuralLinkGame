@@ -201,6 +201,22 @@ class CurriculumTrainingOrchestrator:
                     source_member_ids=member.parent_ids,
                 )
 
+    @staticmethod
+    def _retention_due_metadata(due, selection) -> list[dict[str, object]]:
+        """Preserva o par indivíduo/habilidade ao agendar uma reavaliação."""
+        return [
+            {
+                "member_id": item.member_id,
+                "skill_id": item.skill_id,
+                "source_phase_id": item.source_phase_id,
+                "demonstrated_generation": item.demonstrated_generation,
+                "due_generation": item.due_generation,
+            }
+            for item in due
+            if item.source_phase_id == selection.phase_id
+            and item.skill_id in selection.skill_ids
+        ]
+
     def run(
         self,
         initial_population: Population,
@@ -343,18 +359,9 @@ class CurriculumTrainingOrchestrator:
                     selection = selections[0]
                     next_phase = deepcopy(self.reintroduction_scheduler.phase_for(selection))
                     curriculum = next_phase.metadata.setdefault("curriculum", {})
-                    curriculum["retention_due"] = [
-                        {
-                            "member_id": item.member_id,
-                            "skill_id": item.skill_id,
-                            "source_phase_id": item.source_phase_id,
-                            "demonstrated_generation": item.demonstrated_generation,
-                            "due_generation": item.due_generation,
-                        }
-                        for item in due
-                        if item.source_phase_id == selection.phase_id
-                        and item.skill_id in selection.skill_ids
-                    ]
+                    curriculum["retention_due"] = self._retention_due_metadata(
+                        due, selection
+                    )
                     next_role = "retention"
             if next_phase is None:
                 next_phase = self.phase_provider(
