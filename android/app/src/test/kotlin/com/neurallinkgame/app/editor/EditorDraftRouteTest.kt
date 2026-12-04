@@ -26,8 +26,8 @@ class EditorDraftRouteTest {
         val result = original.updateBlock(
             index = 0,
             type = BlockType.MovingObstacle,
-            w = 1,
-            h = 1,
+            width = 1,
+            height = 1,
             route = route,
         )
 
