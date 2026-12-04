@@ -594,3 +594,18 @@ Correção aplicada:
 - O teste de memória verifica que a herança recebe o proxy lazy e que a API paginada preserva as sete evidências.
 
 **Validação CI #567:** 627 testes passaram, 16 falharam e 14 subtests passaram. As duas falhas espaciais introduzidas na execução #563 desapareceram; permaneceram as 16 falhas preexistentes em outras áreas. O teste novo de herança paginada e os testes de proveniência espacial passaram. A etapa de compilação do APK foi pulada porque a suíte ainda terminou com falhas.
+
+
+## 17. Consolidação incremental de evidências (2026-12-04)
+
+**Implementado na mesma branch de trabalho:**
+
+- A reconstrução dos agregados em `consolidate_and_release()` não usa mais `fetchall()` para carregar todas as evidências canônicas de um registro.
+- As linhas são percorridas diretamente pelo cursor SQLite; cada JSON é decodificado individualmente e descartado após atualizar os acumuladores.
+- Foram preservadas as regras para `semantic-context`, `learned-skill`, `semantic-relation` e `transition-evidence`, incluindo contagens, somas, classificação de sucesso/falha/parcial, contribuidores, consequências e `last_seen`.
+- O histórico continua append-only. Nenhuma evidência foi apagada, compactada ou reescrita; nenhuma mudança de schema, identidade, pontuação ou política de aprendizagem foi introduzida.
+- Adicionado teste de regressão com múltiplas evidências para os quatro tipos agregados, verificando os valores consolidados.
+
+**Motivação:** reduzir o pico de memória da consolidação, que antes crescia com a quantidade total de evidências históricas de cada registro. A nova passagem mantém em memória apenas os acumuladores e os dados do item atual. O custo de CPU e o tempo de leitura continuam proporcionais ao número de evidências, pois todas ainda precisam participar da reconstrução idempotente.
+
+**Validação:** alteração enviada à branch após o CI #568. O CI anterior terminou com 627 testes aprovados e 16 falhas conhecidas; a nova alteração ainda aguarda sua própria execução automatizada. Não declarar esta otimização validada até o novo CI terminar.
