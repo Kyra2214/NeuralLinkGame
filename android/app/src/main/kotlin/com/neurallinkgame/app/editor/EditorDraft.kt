@@ -521,6 +521,7 @@ data class EditorDraft(
         fovDegrees: Double? = null,
         guardRadius: Double? = null,
         objective: String? = null,
+        thickness: Double? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -606,6 +607,10 @@ data class EditorDraft(
         val nextFov = if (type == BlockType.Enemy) fovDegrees ?: block.fovDegrees else 360.0
         val nextGuardRadius = if (type == BlockType.Enemy) guardRadius ?: block.guardRadius else 2.0
         val nextObjective = if (type == BlockType.Enemy) (objective ?: block.objective).trim() else "protect"
+        val nextThickness = if (type == BlockType.Path) thickness ?: if (block.type == BlockType.Path) block.thickness else 0.25 else 0.25
+        if (!nextThickness.isFinite() || nextThickness <= 0.0) {
+            return EditResult(this, "A espessura do caminho deve ser positiva e finita.")
+        }
         if (type == BlockType.Enemy) {
             if (nextBehavior !in setOf("patrol", "pursue", "guard")) {
                 return EditResult(this, "Comportamento inválido: use patrulha, perseguir ou proteger.")
@@ -658,14 +663,19 @@ data class EditorDraft(
             detectionRange = nextDetectionRange, fovDegrees = nextFov, guardRadius = nextGuardRadius,
             objective = nextObjective,
             targetEntityId = nextTargetId,
+            thickness = nextThickness,
         )
         val radians = Math.toRadians(angle)
+        val physicalWidth = if (updated.type == BlockType.Path) updated.physicalWidth else width.toDouble()
+        val physicalHeight = if (updated.type == BlockType.Path) updated.physicalHeight else height.toDouble()
         val halfX = if (updated.type.circular) updated.radius else
-            (width * abs(cos(radians)) + height * abs(sin(radians))) / 2.0
+            (physicalWidth * abs(cos(radians)) + physicalHeight * abs(sin(radians))) / 2.0
         val halfY = if (updated.type.circular) updated.radius else
-            (width * abs(sin(radians)) + height * abs(cos(radians))) / 2.0
-        val centerX = updated.col + updated.footprintWidth / 2.0 + nextX
-        val centerY = updated.row + updated.footprintHeight / 2.0 + nextY
+            (physicalWidth * abs(sin(radians)) + physicalHeight * abs(cos(radians))) / 2.0
+        val centerWidth = if (updated.type == BlockType.Path) width else updated.footprintWidth
+        val centerHeight = if (updated.type == BlockType.Path) height else updated.footprintHeight
+        val centerX = updated.col + centerWidth / 2.0 + nextX
+        val centerY = updated.row + centerHeight / 2.0 + nextY
         if (centerX - halfX < -1e-9 || centerY - halfY < -1e-9 ||
             centerX + halfX > cols + 1e-9 || centerY + halfY > rows + 1e-9
         ) {
