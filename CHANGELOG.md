@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Objetivos e lógica de fases: auditoria do grafo e runtime (CP-092)
+- Confirmada a cobertura de tipos de objetivos, grupos/dependências all/any, condições, eventos, validação de ciclos e sessão manual sem cérebro.
+- Documentadas as capacidades e a lacuna restante do editor visual de nós/inspeção Android.
+- Auditoria sem alteração no código de produção. Testes/build não executados.
+
+
 ### Entidades de cenário: auditoria de comportamentos e regras (CP-091)
 - Documentada a cobertura real do núcleo: patrulha, perseguição, guarda, estados, objetivos por entidade, condições de proximidade/inventário/evento e ações configuráveis.
 - Registradas as limitações reais: perseguição sem oclusão por paredes; construtor visual de regras e overlays permanecem na Fase 24.

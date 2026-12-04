@@ -473,6 +473,16 @@ Permitir que cada entidade do cenário tenha função própria sem confundir sua
 
 **Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados no núcleo. A edição visual de rotas, propriedades e regras será feita no editor por toque (Fase 24). Validação final pendente.
 
+## CP-092: auditoria do grafo de objetivos e runtime (2026-12-04)
+
+- Confirmado `ObjectiveGraph` serializável com objetivos reach/collect/activate/survive/eliminate/avoid/transport, grupos all/any, dependências, pré/pós-condições e conclusão global all/any.
+- Confirmado `ObjectiveSystem` com estados pending/active/completed/failed, progresso temporal, eventos de início/conclusão/falha, vitória/falha da fase e reinício.
+- Condições cobertas: proximidade, evento, estado de entidade, item coletado, porta aberta, tempo decorrido, colisão e entidade derrotada.
+- `PhaseValidator` verifica alvos, referências, valores temporais, condições e ciclos de dependência. `ManualPhaseSession` executa cenário e objetivos sem cérebro/população, com snapshot/restart.
+- Não foi identificado gap no núcleo/runtime nesta auditoria. O editor visual de nós e o painel Android de inspeção/edição do grafo continuam explicitamente pendentes; o formato canônico permanece JSON no documento de fase.
+- Documentação atualizada. Nenhum teste/build executado, conforme a instrução atual.
+- Próximo: auditoria da Fase 9 (ambiente de referência, controlador manual/aleatório, limites de episódio, eventos e registros).
+
 ## Fase 8: sistema de objetivos, eventos e lógica de fases
 
 ### Objetivo

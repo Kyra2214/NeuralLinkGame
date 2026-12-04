@@ -19,13 +19,20 @@ Tipos iniciais:
 - Objetivos sem dependência podem progredir simultaneamente.
 - Grupos usam modo all ou any para objetivos simultâneos ou alternativos.
 - O grafo define conclusão geral all/any.
-- Condições incluem proximidade, evento, estado de entidade, item coletado, porta aberta, tempo decorrido, colisão e entidade derrotada.
+- Condições implementadas incluem proximidade, evento (com filtro opcional por entidade), estado de entidade, item coletado, porta aberta, tempo decorrido, colisão e entidade derrotada. Os modos all/any são configuráveis separadamente para pré e pós-condições.
 
 O validador verifica referências, dependências inexistentes, ciclos, condições e valores temporais.
 
 ## Eventos de runtime
 
 O sistema emite `objective.started`, `objective.completed`, `objective.failed`, `phase.won`, `phase.failed` e `phase.restarted`. Morte do indivíduo e impossibilidade de satisfazer o grafo podem encerrar a fase como falha.
+
+## Validação e execução
+
+- O grafo valida IDs únicos, referências de pré-requisitos, grupos all/any e IDs de grupo.
+- O validador da fase verifica alvos por tipo, durações finitas, condições suportadas, referências e ciclos nas dependências.
+- O runtime avalia reach, collect, activate, survive, eliminate, avoid e transport; grupos e dependências controlam o estado final all/any.
+- A sessão manual executa cenário, física opcional e objetivos em ticks fixos, com snapshot e reinício.
 
 ## Teste sem população neural
 

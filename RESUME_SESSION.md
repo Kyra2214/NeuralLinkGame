@@ -432,3 +432,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Limites:** perseguição sem raycast/oclusão; regras continuam declaradas em JSON; construtor visual e overlays de rota/percepção ficam na Fase 24.
 - **Checkpoint documental:** CP-091. Testes e build não executados, reservados à validação final.
 - **Próximo:** auditoria da Fase 8 (ObjectiveGraph, ObjectiveSystem, pré/pós-condições, grupos, dependências, eventos e sessão manual).
+
+
+## CP-092 — auditoria da Fase 8 (2026-12-04)
+
+- **Resultado:** modelo declarativo, runtime, validação e sessão manual já implementados no núcleo.
+- **Arquivos auditados:** domain/objectives.py, engine/objectives.py, domain/phase.py, domain/phase_validation.py, engine/phase_loader.py, persistence/phase_codec.py, docs/OBJECTIVES.md e ADR-006.
+- **Cobertura:** 7 tipos de objetivo; grupos all/any; dependências; pré/pós-condições; 8 tipos de condição; eventos objective.started/completed/failed, phase.won/failed/restarted; ManualPhaseSession com snapshot e reinício.
+- **Pendência real:** editor visual de nós e painel Android de inspeção/edição do grafo. Não confundir a serialização JSON com interface visual concluída.
+- **Validação:** testes/build não executados, reservados à etapa final.
+- **Próximo:** auditoria da Fase 9, ambiente de referência.
