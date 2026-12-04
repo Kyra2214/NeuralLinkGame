@@ -120,14 +120,16 @@ data class GridBlock(
             return dx * dx + dy * dy < radius * radius - 1e-9
         }
         val angle = rotationDegrees % 90.0
-        if ((angle < 1e-9 || 90.0 - angle < 1e-9) && abs(offsetX) < 1e-9 && abs(offsetY) < 1e-9) {
+        if (type != BlockType.Path && (angle < 1e-9 || 90.0 - angle < 1e-9) && abs(offsetX) < 1e-9 && abs(offsetY) < 1e-9) {
             return cell.col in col until col + footprintWidth &&
                 cell.row in row until row + footprintHeight
         }
         val cosine = cos(radians)
         val sine = sin(radians)
-        val dx = cell.col + 0.5 - (col + footprintWidth / 2.0 + offsetX)
-        val dy = cell.row + 0.5 - (row + footprintHeight / 2.0 + offsetY)
+        val centerWidth = if (type == BlockType.Path) w else footprintWidth
+        val centerHeight = if (type == BlockType.Path) h else footprintHeight
+        val dx = cell.col + 0.5 - (col + centerWidth / 2.0 + offsetX)
+        val dy = cell.row + 0.5 - (row + centerHeight / 2.0 + offsetY)
         val halfW = physicalWidth / 2.0
         val halfH = physicalHeight / 2.0
         val cellHalf = 0.5
