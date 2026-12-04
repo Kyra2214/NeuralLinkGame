@@ -47,6 +47,7 @@ from neural_link_game.persistence.generation_checkpoint_repository import (
 from neural_link_game.persistence.phase_codec import decode_phase, encode_phase
 from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.persistence.prefab_repository import FilePrefabRepository
 from neural_link_game.persistence.run_recovery import RunRecoveryJournal
 from neural_link_game.service.grid_phase import build_grid_phase
 from neural_link_game.service.live_run import LiveRun
@@ -81,6 +82,7 @@ class CoreService:
         self.project_root = Path(project_root).expanduser().resolve()
         self.project_root.mkdir(parents=True, exist_ok=True)
         self._phases = FilePhaseRepository(self.project_root)
+        self._prefabs = FilePrefabRepository(self.project_root)
         self._experiments = ExperimentRepository(self.project_root)
         self._sessions: dict[str, _Session] = {}
         self._lock = threading.RLock()
@@ -93,6 +95,10 @@ class CoreService:
             "phases.validate": self._phases_validate,
             "phases.save": self._phases_save,
             "phases.create_from_grid": self._phases_create_from_grid,
+            "prefabs.list": self._prefabs_list,
+            "prefabs.get": self._prefabs_get,
+            "prefabs.save": self._prefabs_save,
+            "prefabs.delete": self._prefabs_delete,
             "bundles.export": self._bundles_export,
             "bundles.verify": self._bundles_verify,
             "bundles.import": self._bundles_import,
@@ -265,6 +271,27 @@ class CoreService:
             "phase_id": phase.phase_id, "revision": phase.revision, "saved": True,
             "entity_count": len(phase.entities), "reachable": reachable,
         }
+
+    def _prefabs_list(self, _params: dict[str, Any]) -> dict[str, Any]:
+        return {"prefabs": self._prefabs.list()}
+
+    def _prefabs_get(self, params: dict[str, Any]) -> dict[str, Any]:
+        return self._prefabs.get(_required_str(params, "prefab_id"))
+
+    def _prefabs_save(self, params: dict[str, Any]) -> dict[str, Any]:
+        return self._prefabs.save(
+            name=_required_str(params, "name"),
+            cols=params.get("cols"),
+            rows=params.get("rows"),
+            layers=params.get("layers"),
+            blocks=params.get("blocks"),
+            overwrite=_optional_bool(params, "overwrite", False),
+        )
+
+    def _prefabs_delete(self, params: dict[str, Any]) -> dict[str, Any]:
+        prefab_id = _required_str(params, "prefab_id")
+        self._prefabs.delete(prefab_id)
+        return {"prefab_id": prefab_id, "deleted": True}
 
     def _bundles_export(self, params: dict[str, Any]) -> dict[str, Any]:
         """Exporta um NLGBundle para ``exports/<nome>.nlgbundle`` dentro do projeto.
