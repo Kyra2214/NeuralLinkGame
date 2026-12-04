@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: árvore de entidades, camadas e referências (CP-116)
+- Lista de entidades virou árvore expansível por grupos.
+- Camadas podem ser reordenadas e excluídas com confirmação; blocos migram para Principal.
+- Exclusão de entidades remapeia referências válidas e marca alvos removidos; avisos aparecem na hierarquia.
+- Testes JUnit e contrato Python adicionados, não executados; sem build.
+
+
 ### Editor Android: playtest manual no próprio editor (CP-115)
 - Adicionada sessão temporária a partir do rascunho atual, sem salvar a fase.
 - Controles de executar/pausar, +1 tick, reiniciar, deslocamento manual e inspeção de entidades/objetivos.
