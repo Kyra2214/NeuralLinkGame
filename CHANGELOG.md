@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: alinhamento e distribuição (CP-107)
+- `EditorDraft` oferece alinhamento por seis âncoras e distribuição uniforme horizontal/vertical com validação de colisão, limites e A/B.
+- Controles aparecem em seleção múltipla; distribuição exige três blocos.
+- Removido argumento nomeado duplicado `targetEntityId` na cópia de bloco.
+- Testes JUnit e contratos Python adicionados, não executados; sem build.
+
+
 ### Editor Android: hierarquia de entidades (CP-106)
 - Adicionada lista horizontal selecionável de blocos por índice/tipo.
 - Seleção sincroniza canvas e inspetor de propriedades; entidades em camadas ocultas/bloqueadas não podem ser selecionadas.
