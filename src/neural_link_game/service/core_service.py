@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import sys
+from math import isfinite
 import threading
 from uuid import uuid4
 from dataclasses import dataclass, fields
@@ -366,6 +367,8 @@ class CoreService:
             "session_id": test.session_id,
             "phase_id": test.phase_id,
             "revision": test.revision,
+            "world_width": test.world_width,
+            "world_height": test.world_height,
             "tick": world.tick,
             "phase_state": test.session.objectives.phase_state,
             "agent_entity_id": test.agent_entity_id,
@@ -383,7 +386,7 @@ class CoreService:
             or isinstance(dy, bool) or not isinstance(dy, (int, float))
         ):
             raise ServiceError("dx e dy precisam ser números.")
-        if not all(__import__("math").isfinite(value) for value in (dx, dy)):
+        if not all(isfinite(value) for value in (dx, dy)):
             raise ServiceError("dx e dy precisam ser finitos.")
         agent = test.session.world.get_entity(test.agent_entity_id)
         position = agent.transform.position
