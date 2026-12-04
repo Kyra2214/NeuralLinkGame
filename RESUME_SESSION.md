@@ -564,3 +564,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Nenhuma alteração de produção nesta auditoria. Nenhum teste/build/benchmark/experimento executado.
 - Auditoria: `docs/audits/AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md`.
 - Próximo: auditoria da Fase 18, editor avançado e experiência de criação.
+
+
+## CP-106 — início da Fase 18: hierarquia de entidades (2026-12-04)
+
+- `PhaseEditorScreen.kt` agora mostra a faixa horizontal `Hierarquia de entidades`, com índice/tipo de cada bloco.
+- Seleção pela lista sincroniza o destaque no canvas e carrega todas as propriedades no inspetor; itens ocultos/bloqueados são desabilitados.
+- Adicionado contrato `test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target` em `tests/test_android_ui_contract.py`; não executado.
+- Auditoria: `docs/audits/AUDIT_PHASE18_EDITOR_2026-12-04.md`.
+- Próximo: alinhamento/distribuição e operações de grupo.
