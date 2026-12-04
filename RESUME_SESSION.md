@@ -593,3 +593,14 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Validação mantém limites, camadas editáveis, A/B e ausência de sobreposição; runtime não interpreta grupo.
 - Testes JUnit/Python e contratos adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_GROUPS_2026-12-04.md`.
 - Próximo: biblioteca de prefabs/modelos reutilizáveis.
+
+
+## CP-110 — biblioteca de prefabs reutilizáveis (2026-12-04)
+
+- Criado `FilePrefabRepository` em `prefabs/` (schema 1) e endpoints `prefabs.list/get/save/delete` no `CoreService`.
+- Android: salvar seleção como modelo, abrir biblioteca, inserir por toque na âncora da grade, excluir com confirmação.
+- `NlgRepository`/`NlgViewModel` carregam, salvam, removem e preparam inserção; `EditorDraft.insertPrefab()` coloca os blocos na camada ativa.
+- Inserção remapeia IDs de grupo e de pares de teletransportadores; salvamento converte links diretos em `pair_id` e exige o par completo. Geometria é validada no serviço; armazenamento não depende da camada de serviço.
+- Prefabs já entram em backup/NLGBundle. Testes Python/JUnit e contrato Android adicionados, não executados.
+- Auditoria: `docs/audits/AUDIT_PHASE18_PREFABS_2026-12-04.md`.
+- Próximo: desenho dedicado de caminhos/paredes e edição visual de sensores/áreas de percepção.
