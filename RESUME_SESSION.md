@@ -323,3 +323,14 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes Python/JUnit adicionados para round-trip, runtime e entradas inválidas. Não executados; nenhum build.
 - Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `tests/test_grid_phase.py`, novo `HazardPropertiesDraftTest.kt`, `docs/ANDROID.md`, `docs/ROADMAP.md`, `CHANGELOG.md` e este arquivo.
 - **Próximo submódulo:** Fase 6, inimigos (`enemy`) no editor: ferramenta, propriedades de comportamento patrol/pursue/guard, rota/alvo/alcance/FOV/raio de guarda/objetivo, persistência, validação e visualização da rota. Depois seguir para referências/entidades restantes e catálogo/paleta integrada.
+
+
+## Atualização Fase 6 — inimigos editáveis (CP-084)
+
+- **Último checkpoint:** `db8e8249ea5b820b30233f0b45a998290451dcc6`.
+- `enemy` adicionado ao catálogo/editor como entidade circular; a UI expõe patrulha, perseguição e guarda, com raio, rota, velocidade, ciclo, alvo, objeto protegido, alcance de detecção, FOV, raio de guarda e objetivo.
+- `EditorDraft` valida requisitos por comportamento, salva/restaura propriedades e bloqueia rotas inseguras. `grid_phase.py` valida os campos e gera entidades; `PhaseValidator` verifica FOV, rota, limites e referências.
+- `PhaseLoader` integra `PatrolBehavior`, `ProximityPursuitBehavior` e `GuardBehavior`; alias `$agent` é resolvido após criar o indivíduo quando `spawn_individual=True`.
+- Testes Python/JUnit adicionados para os três comportamentos, round-trip, referências, alias e erros. Não executados; nenhum build.
+- Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `phase_validation.py`, `phase_loader.py`, `tests/test_grid_phase.py`, novos `EnemyDraftTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
+- **Próximo submódulo Fase 6:** referências/seleção explícita de pares de teletransportador, depois overlays floor/path (espessura contínua) e paleta integrada ao canvas. Não avançar para Fase 7 antes de completar os itens pendentes da Fase 6.
