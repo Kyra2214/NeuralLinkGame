@@ -122,7 +122,7 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - Resultado: **647 testes aprovados e 14 subtests aprovados**; compilação Gradle concluída com `BUILD SUCCESSFUL`; artefato `NeuralLinkGame-debug-apk` publicado (ID 15860829265).
 - A execução passou, mas não cumpriu o critério de zero alertas: log registrou depreciação de `setup-java@v4`, runtime Node.js 20 em `setup-java@v4`, `setup-gradle@v4`, `upload-artifact@v4`, além de avisos `punycode` e `url.parse()`.
 - CP-124 atualiza essas três ações para versões atuais com Node.js 24: `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6` e `actions/upload-artifact@v6`. O upload-artifact v6 também atualiza a dependência de artefatos que emitia o aviso de `punycode`.
-- A alteração é somente de infraestrutura CI; mantém Java 17, Gradle 8.9, suíte Python, compilação APK e retenção de artefato. Não altera lógica do jogo, reward, fitness, penalidades ou testes.
+- A alteração é somente de infraestrutura CI; mantinha Java 17 e Gradle 8.9 naquela execução; CP-126 atualiza para Gradle 8.14.8. Preserva a suíte Python, compilação APK e retenção de artefato. Não altera lógica do jogo, reward, fitness, penalidades ou testes.
 - **Validação CP-124 pendente:** disparar nova CI na branch de correção e conferir logs completos. Não fazer merge até a execução terminar sem falhas e sem avisos.
 
 
@@ -133,3 +133,11 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - Os conflitos semânticos nos arquivos compartilhados (`RESUME_SESSION.md`, `PhaseEditorScreen.kt` e `tests/test_android_ui_contract.py`) foram reconciliados mantendo os dois conjuntos de alterações.
 - Comparação após sincronização: branch 51 commits à frente e 0 atrás; GitHub informa `mergeable=true`. A `main` não foi alterada.
 - **Validação pendente:** não há execução de CI associada ao novo HEAD nesta verificação. A CI #602 validou o ancestral anterior, não este merge commit. Não considerar a sincronização validada por testes nem fazer merge à `main` até nova CI verde e sem alertas.
+
+
+## CP-126 — atualização do Gradle para remover aviso de versão obsoleta (2026-12-04)
+
+- Atualizada a versão usada pelo workflow `gradle/actions/setup-gradle@v6` de Gradle 8.9 para 8.14.8.
+- Atualizado `android/gradle/wrapper/gradle-wrapper.properties` para `gradle-8.14.8-bin.zip` e fixado o SHA-256 oficial da distribuição binária (`94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651`).
+- Mantidos AGP 8.7.3, Kotlin 2.0.21 e Java 17. A documentação Android confirma Gradle 8.9 como mínimo para AGP 8.7; a atualização permanece na linha Gradle 8 para evitar migração de major.
+- **Validação pendente:** a atualização ainda precisa passar pela CI completa. Não afirmar que o aviso foi eliminado nem que o APK foi validado até a execução no novo HEAD terminar com sucesso.

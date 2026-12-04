@@ -448,7 +448,7 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 
 - Execução [CI #600](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47377016177), commit `5955b76f276dc68c3ff987d7e15d0849960e2a44`: **647 testes aprovados, 14 subtests aprovados**, `BUILD SUCCESSFUL` e APK debug publicado (artefato ID 15860829265).
 - O build passou, mas o log ainda mostrou alertas de depreciação de Node.js 20/ações antigas e avisos `punycode`/ `url.parse()`.
-- CP-124 atualiza `setup-java@v4` para `@v6`, `setup-gradle@v4` para `@v6` e `upload-artifact@v4` para `@v6`, mantendo Java 17 e Gradle 8.9.
+- CP-124 atualiza `setup-java@v4` para `@v6`, `setup-gradle@v4` para `@v6` e `upload-artifact@v4` para `@v6`, mantendo Java 17 e Gradle 8.9 naquele momento; CP-126 atualiza o Gradle para 8.14.8.
 - Aguardando nova execução para validar ausência de alertas; não confundir CI #600 verde com critério final de CI sem alertas.
 
 
@@ -459,3 +459,11 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 - Os conflitos semânticos nos arquivos compartilhados (`RESUME_SESSION.md`, `PhaseEditorScreen.kt` e `tests/test_android_ui_contract.py`) foram reconciliados mantendo os dois conjuntos de alterações.
 - Comparação após sincronização: branch 51 commits à frente e 0 atrás; GitHub informa `mergeable=true`. A `main` não foi alterada.
 - **Validação pendente:** não há execução de CI associada ao novo HEAD nesta verificação. A CI #602 validou o ancestral anterior, não este merge commit. Não considerar a sincronização validada por testes nem fazer merge à `main` até nova CI verde e sem alertas.
+
+
+## CP-126 — atualização do Gradle para remover aviso de versão obsoleta (2026-12-04)
+
+- Atualizada a versão usada pelo workflow `gradle/actions/setup-gradle@v6` de Gradle 8.9 para 8.14.8.
+- Atualizado `android/gradle/wrapper/gradle-wrapper.properties` para `gradle-8.14.8-bin.zip` e fixado o SHA-256 oficial da distribuição binária (`94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651`).
+- Mantidos AGP 8.7.3, Kotlin 2.0.21 e Java 17. A documentação Android confirma Gradle 8.9 como mínimo para AGP 8.7; a atualização permanece na linha Gradle 8 para evitar migração de major.
+- **Validação pendente:** a atualização ainda precisa passar pela CI completa. Não afirmar que o aviso foi eliminado nem que o APK foi validado até a execução no novo HEAD terminar com sucesso.
