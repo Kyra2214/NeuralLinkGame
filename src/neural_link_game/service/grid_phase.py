@@ -99,7 +99,7 @@ class GridBlock:
     def covers(self, cell: GridCell) -> bool:
         center_x = self.col + self.footprint_width / 2.0 + self.offset_x
         center_y = self.row + self.footprint_height / 2.0 + self.offset_y
-        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
+        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
             radius = self.radius
             nearest_x = min(max(center_x, float(cell.col)), cell.col + 1.0)
             nearest_y = min(max(center_y, float(cell.row)), cell.row + 1.0)
