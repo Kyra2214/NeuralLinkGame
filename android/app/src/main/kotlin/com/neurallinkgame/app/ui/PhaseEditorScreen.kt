@@ -71,10 +71,13 @@ import com.neurallinkgame.app.editor.EditorRuleCondition
 import com.neurallinkgame.app.editor.EditorScenarioRule
 import com.neurallinkgame.app.editor.GridBlock
 import com.neurallinkgame.app.editor.GridCellSelection
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /** Ferramentas do editor. `Mover` arrasta e dá zoom com pinça; as demais editam a grade. */
 private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Ponto B") }
