@@ -518,6 +518,43 @@ data class EditorDraft(
         return validateGroupPositions(indices, moved)
     }
 
+    /** Gira a seleção em 90 graus ao redor do centro do conjunto, preservando posições relativas. */
+    fun rotateBlocks(indices: Set<Int>): EditResult {
+        if (indices.size < 2 || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione ao menos dois blocos válidos para girar.")
+        }
+        if (indices.any { !editable(blocks[it]) }) {
+            return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        }
+        val bounds = indices.associateWith { blockBounds(blocks[it]) }
+        val centerX = (bounds.values.minOf { it[0] } + bounds.values.maxOf { it[2] }) / 2.0
+        val centerY = (bounds.values.minOf { it[1] } + bounds.values.maxOf { it[3] }) / 2.0
+        val moved = blocks.mapIndexed { index, block ->
+            val box = bounds[index] ?: return@mapIndexed block
+            val relativeX = box[4] - centerX
+            val relativeY = box[5] - centerY
+            // Coordenadas da grade crescem para baixo: esta matriz gira 90° no sentido horário.
+            val desiredX = centerX - relativeY
+            val desiredY = centerY + relativeX
+            val angle = if (block.type.circular) block.rotationDegrees
+                else (block.rotationDegrees + 90.0) % 360.0
+            val rotated = block.copy(rotationDegrees = angle)
+            val centerWidth = if (rotated.type == BlockType.Path) rotated.w else rotated.footprintWidth
+            val centerHeight = if (rotated.type == BlockType.Path) rotated.h else rotated.footprintHeight
+            val rawCol = desiredX - centerWidth / 2.0
+            val rawRow = desiredY - centerHeight / 2.0
+            val col = floor(rawCol + 0.5).toInt()
+            val row = floor(rawRow + 0.5).toInt()
+            rotated.copy(
+                col = col,
+                row = row,
+                offsetX = rawCol - col,
+                offsetY = rawRow - row,
+            )
+        }
+        return validateGroupPositions(indices, moved)
+    }
+
     private fun nextGroupId(): String {
         val used = blocks.mapNotNull { it.groupId }.toSet()
         var index = 1
