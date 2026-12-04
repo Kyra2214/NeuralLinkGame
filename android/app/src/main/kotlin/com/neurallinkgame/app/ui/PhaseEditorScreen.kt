@@ -1487,7 +1487,9 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
 @Composable
 private fun GridCanvas(
     draft: EditorDraft, move: Boolean, tool: Tool, pathThickness: Double, selectedBlockIndices: List<Int>,
-    selectedPoint: SelectedPoint?, selectedCells: Set<Cell>, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
+    selectedPoint: SelectedPoint?, selectedCells: Set<Cell>,
+    routePreviewIndex: Int?, routePreview: List<Cell>,
+    zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit,
     onDragContinuous: (Cell, Cell, Double, Double) -> Unit, onEraseCell: (Cell) -> Unit,
 ) {
@@ -1736,6 +1738,28 @@ private fun GridCanvas(
             drawCircle(Color.White, radius, center, style = Stroke(2.5f))
             val glyph = measurer.measure(letter, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             drawText(glyph, topLeft = center - Offset(glyph.size.width / 2f, glyph.size.height / 2f))
+        }
+        if (routePreviewIndex != null && routePreview.isNotEmpty()) {
+            val routeType = draft.blocks.getOrNull(routePreviewIndex)?.type
+            val routeColor = if (routeType == BlockType.Enemy) Color(0xFFFF8C8C) else Color(0xFF35C6F4)
+            val points = routePreview.map { point ->
+                Offset(offset.x + (point.col + 0.5f) * scale, offset.y + (point.row + 0.5f) * scale)
+            }
+            points.zipWithNext().forEach { (from, to) ->
+                drawLine(routeColor, from, to, strokeWidth = max(3f, scale * 0.055f))
+            }
+            points.forEachIndexed { index, point ->
+                drawCircle(
+                    if (index == 0) Color(0xFF64C56A) else routeColor,
+                    radius = max(4f, scale * 0.14f),
+                    center = point,
+                )
+                drawCircle(
+                    Color.White,
+                    radius = max(1.5f, scale * 0.045f),
+                    center = point,
+                )
+            }
         }
         if (draft.layers.firstOrNull { it.id == "default" }?.visible != false) {
             marker(draft.start, nlg.info, "A", selectedPoint == SelectedPoint.Start)
