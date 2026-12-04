@@ -643,6 +643,40 @@ fun PhaseEditorScreen(
                 }
             }
         }
+        if (tool == Tool.Select && selectedIndices.size >= 2) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Alinhamento", style = MaterialTheme.typography.labelLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(listOf(
+                        "left" to "Esquerda",
+                        "center_x" to "Centro X",
+                        "right" to "Direita",
+                        "top" to "Topo",
+                        "center_y" to "Centro Y",
+                        "bottom" to "Base",
+                    )) { (alignment, label) ->
+                        TextButton(onClick = {
+                            report(onEdit { it.alignBlocks(selectedIndices.toSet(), alignment) })
+                        }) { Text(label) }
+                    }
+                }
+                if (selectedIndices.size >= 3) {
+                    Text("Distribuição", style = MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        item {
+                            TextButton(onClick = {
+                                report(onEdit { it.distributeBlocks(selectedIndices.toSet(), "horizontal") })
+                            }) { Text("Distribuir horizontal") }
+                        }
+                        item {
+                            TextButton(onClick = {
+                                report(onEdit { it.distributeBlocks(selectedIndices.toSet(), "vertical") })
+                            }) { Text("Distribuir vertical") }
+                        }
+                    }
+                }
+            }
+        }
         if (tool == Tool.Select && selectedIndices.size == 1) {
             val index = selectedIndices.single()
             val selected = draft.blocks[index]
