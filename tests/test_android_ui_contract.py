@@ -316,3 +316,6 @@ def test_editor_groups_are_persisted_and_selected_as_a_unit():
     assert 'blockJson.put("group_id", it.groupId)' in draft
     assert "Selecionar grupo" in screen and "Agrupar" in screen and "Desagrupar" in screen
     assert "draft.blocks[index].groupId == groupId" in screen
+
+    assert "rotateBlocks(selectedIndices.toSet())" in screen
+    assert "fun rotateBlocks(" in draft
