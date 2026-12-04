@@ -1,5 +1,13 @@
 ## [Unreleased] - 2026-12-04
 
+### Curriculum: retenção por linhagem e checkpoints finais (CP-104)
+- Variações preservam metadados curriculares existentes, incluindo habilidades, coorte e transferência.
+- Retenção agora é atribuída a descendentes atuais do demonstrador por meio do grafo de genealogia, sem cruzar habilidades entre indivíduos ou repetir avaliações concluídas.
+- Estado curricular final (scheduler, habilidades, retenção, transferência e coortes) recebe checkpoint próprio.
+- Split de treino/avaliação rejeita identidades de fase/revisão duplicadas ou ligadas a fontes inconsistentes.
+- Testes de regressão adicionados, não executados; nenhum build/experimento realizado.
+
+
 ### Memória: importação, merge e validação de evidências (CP-103)
 - `CollectiveMemory.import_json()` agora rejeita status `validated` sem duas fontes individuais distintas e evidências completas de state/action/consequence.
 - Importações de candidatos agora combinam evidências de bancos distintos, recalculam validação e criam uma única reivindicação de +2 para a primeira evidência.
