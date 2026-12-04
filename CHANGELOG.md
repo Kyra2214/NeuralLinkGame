@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Auditoria da Fase 12: indivíduo neural e aprendizado individual (CP-100)
+- Confirmado o ciclo neural, experiência por transição, métricas separadas, snapshots e persistência do cérebro.
+- Documentados os produtores automáticos de descoberta e a ausência de chamadores de `report_wrong_path()`; colisões não são classificadas como erro semântico.
+- Registrada a lacuna de integração da comparação antes/depois no laboratório e a visualização individual reservada à Fase 24.
+- Auditoria estática, sem testes, builds, benchmarks ou experimentos.
+
+
 ### Cérebro neural: ciclo de vida e persistência (CP-099)
 - Adicionados testes dedicados para inicialização determinística, clone independente, serialização/restauração, FileBrainRepository e NetworkInspector.
 - Testes escritos, não executados conforme a instrução da missão.
