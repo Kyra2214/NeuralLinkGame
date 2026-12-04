@@ -689,6 +689,16 @@ Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáve
 
 **Estado:** fábrica de população com dez indivíduos por padrão, cérebros independentes e seeds determinísticas; mundos/episódios isolados; runner lockstep, lote headless e opção de threads; identidade, geração, pais e histórico. CP-101 alinhou também o executor A→B para iniciar com dez indivíduos ativos por padrão. A eliminação já possui estado de domínio, mas o mecanismo de seleção pertence à Fase 14. Checkpoints de gerações pertencem à Fase 14; visualização simultânea/seleção visual ficam na Fase 24. Validação final permanece pendente.
 
+## CP-102: auditoria da Fase 14 e correções de avaliação/checkpoint (2026-12-04)
+
+- Confirmados ranking, seleção, elitismo, mutação de parâmetros/topologia, diversidade, estagnação, genealogia, relatórios e checkpoints atômicos com SHA-256.
+- Corrigida a sobrescrita de execuções repetidas da mesma fase em `evaluate_generalization`; agora todas as repetições entram na taxa de sucesso e na média, com contagens explícitas por fase.
+- Corrigido o checkpoint para persistir `SimulationConfig.max_duration_seconds`; arquivos antigos sem o campo permanecem compatíveis.
+- Removida chave duplicada `hard_memory_limit_bytes` dos metadados do coordenador.
+- Testes de regressão adicionados, não executados. Nenhum build, benchmark ou experimento executado.
+- Auditoria: [AUDIT_PHASE14_EVOLUTION_2026-12-04.md](audits/AUDIT_PHASE14_EVOLUTION_2026-12-04.md).
+- Próximo: auditoria da Fase 15, memória individual e memória coletiva.
+
 ## Fase 14: avaliação, seleção e evolução
 
 ### Objetivo
@@ -713,7 +723,7 @@ Criar o ciclo de gerações e permitir que a população evolua.
 
 **Entrega:** ciclo completo de gerações com seleção, reprodução, mutação e histórico.
 
-**Estado:** avaliação/ranking, métricas separadas, seleção, elitismo configurável, mutação determinística, reprodução, diversidade, detecção de estagnação, genealogia, relatórios e checkpoints estão escritos e conectados pelo `EvolutionCoordinator`. A reprodução usa seleção farthest-first para formar um conjunto de até quatro progenitores geneticamente diversos entre os sobreviventes. O cruzamento foi deliberadamente desativado na primeira versão e essa configuração é registrada. Checkpoints são gravados antes da execução e na fronteira da próxima geração; restauram população, linhagem, histórico, estagnação e parâmetros de seleção, mutação e diversidade. Integração e validação final permanecem pendentes.
+**Estado:** avaliação/ranking, métricas separadas, seleção, elitismo configurável, mutação determinística, reprodução, diversidade, detecção de estagnação, genealogia, relatórios e checkpoints estão escritos e conectados pelo `EvolutionCoordinator`. A reprodução usa seleção farthest-first para formar um conjunto de até quatro progenitores geneticamente diversos entre os sobreviventes. O cruzamento foi deliberadamente desativado na primeira versão e essa configuração é registrada. CP-102 corrigiu a agregação de múltiplas execuções por fase na análise de generalização e a persistência de `max_duration_seconds` nos checkpoints; checkpoints antigos continuam usando `None`. Checkpoints são gravados antes da execução e na fronteira da próxima geração; restauram população, linhagem, histórico, estagnação e parâmetros de seleção, mutação e diversidade. Validação final e evidência comportamental permanecem pendentes.
 
 ## Fase 15: memória individual e memória coletiva
 
