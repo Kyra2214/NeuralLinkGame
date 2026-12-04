@@ -378,3 +378,16 @@ def test_editor_draws_connections_between_matching_emitted_and_received_events()
     assert 'rule.condition.type == "event"' in screen
     assert "PathEffect.dashPathEffect" in screen
     assert "Gatilhos e conexões" in screen
+
+# --- Playtest manual dentro do editor (CP-115) ---
+
+def test_editor_can_launch_pause_restart_and_inspect_manual_phase_test():
+    editor = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    playtest = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseTestScreen.kt").read_text(encoding="utf-8")
+    repository = (_KOTLIN / "NlgRepository.kt").read_text(encoding="utf-8")
+    view_model = (_KOTLIN / "NlgViewModel.kt").read_text(encoding="utf-8")
+    assert "Testar fase" in editor
+    assert "Pausar" in playtest and "Reiniciar" in playtest
+    assert "Inspecionar entidades" in playtest and "Controle manual" in playtest
+    assert '"phases.test.start"' in repository and '"phases.test.restart"' in repository
+    assert "togglePhaseTestPlay" in view_model and "inspectPhaseTest" in view_model
