@@ -84,6 +84,15 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - `PhaseValidator` já valida existência e tipo do destino. Testes Python/JUnit adicionados para vínculo direto, fallback, referências inválidas e unlink. **Não executados** conforme a regra da missão.
 
 
+## CP-086: espessura contínua para overlays de caminho (parcial)
+
+- `GridBlock` passou a distinguir a caixa de posicionamento em células das dimensões físicas do `path`; a espessura é contínua e independente do comprimento/orientação.
+- Android expõe espessura em unidades do mundo, mostra pré-visualização durante o posicionamento, desenha a faixa com dimensões físicas e preserva o valor no metadado `grid_editor`.
+- `grid_phase.py` valida espessura positiva, calcula largura/altura físicas, aplica limites rotacionados e gera `PhaseEntity` com dimensões físicas; `path` permanece overlay não bloqueante.
+- Testes Python/JUnit adicionados para round-trip, dimensões físicas, limites e não bloqueio. **Não executados** conforme a regra da missão.
+- Propriedades avançadas de `floor` e paleta totalmente integrada ao canvas ainda pendentes.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -348,8 +357,8 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 ### Objetivo
 Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
-- [~] Criar catálogo/paleta de elementos (catálogo declarativo, API `elements.catalog` e biblioteca visual Android conectados; CP-082/083/084 já permitem colocar e editar obstáculos móveis, armadilhas, zonas e inimigos. Ainda falta uma paleta totalmente integrada ao canvas, previews mais ricos e propriedades/estilos dos overlays floor/path).
-- [~] Implementar pisos e caminhos (CP-064: `floor` e `path` já podem ser inseridos, renderizados e persistidos como overlays não bloqueantes; ainda faltam espessura contínua e propriedades específicas).
+- [~] Criar catálogo/paleta de elementos (catálogo declarativo, API `elements.catalog` e biblioteca visual Android conectados; CP-082/083/084 permitem colocar e editar obstáculos móveis, armadilhas, zonas e inimigos; CP-086 adiciona espessura contínua a caminhos. Ainda falta paleta totalmente integrada ao canvas, previews mais ricos e propriedades/estilos de piso).
+- [~] Implementar pisos e caminhos (CP-064/086: `floor` e `path` são overlays não bloqueantes; `path` agora permite espessura contínua em unidades do mundo, com hit-test, desenho, persistência e validação física; propriedades avançadas de superfície/piso ainda pendentes).
 - [~] Implementar paredes.
 - [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
 - [~] Implementar obstáculos móveis (CP-082: ferramenta no editor, rota por centros de células, velocidade/ciclo, desenho da rota, conversão world-space, validação de limites e runtime `PatrolBehavior`/`PhysicsSystem`; testes adicionados, ainda não executados).
@@ -362,7 +371,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar chaves e itens coletáveis (CP-071: ferramenta de chave com key_id editável, coletável no loader e validação de referência da porta).
 - [~] Implementar teletransportadores com entrada e destino configuráveis (CP-071/085: pares automáticos por ordem e por `pair_id` mantidos; CP-085 adiciona seleção direta do teletransportador de destino por `block-XXXX`, vínculo recíproco e desvinculação; testes adicionados, não executados).
 - [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo (CP-064 adicionou `platform` retangular sólido ao editor, pathfinding e loader; áreas especiais restantes pendentes).
-- [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; CP-083 cobre armadilha e zonas; CP-084 cobre inimigo patrol/pursue/guard; seleção explícita de pares de teletransportador e propriedades restantes pendentes).
+- [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; CP-083 cobre armadilha e zonas; CP-084 cobre inimigo patrol/pursue/guard; CP-085 cobre destino explícito de teletransportador; CP-086 cobre espessura de caminho; propriedades restantes pendentes).
 - [~] Implementar identificadores e referências entre elementos.
 - [~] Implementar duplicação de grupos de elementos.
 - [~] Implementar pré-visualização de cada elemento na paleta.
@@ -370,7 +379,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
 
-**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda. Testes Python/JUnit adicionados, NÃO executados. Ainda faltam escolha explícita de pares de teletransportador, refinamento da paleta integrada ao canvas e propriedades/estilos avançados dos overlays; comportamentos autônomos completos permanecem nas fases seguintes.
+**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`. Testes Python/JUnit adicionados, NÃO executados. Ainda faltam refinamento da paleta integrada ao canvas, previews visuais mais ricos e propriedades/estilos avançados de `floor`; comportamentos autônomos completos permanecem nas fases seguintes.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
