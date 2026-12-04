@@ -1,4 +1,12 @@
 ## [Unreleased] - 2026-12-04
+### Editor de fases: obstáculos móveis (CP-082, parcial)
+- Adicionado `moving_obstacle` à ferramenta do editor, com rota por centros de células, velocidade e modo cíclico.
+- A rota aparece no canvas e é serializada em coordenadas do mundo; o rascunho valida quantidade, distinção dos pontos e folga segura nas bordas.
+- `grid_phase.py` aceita e valida o elemento; `PhaseValidator` verifica limites; `PhaseLoader` usa `PatrolPath`/`PatrolBehavior` já existentes.
+- Testes Python e JUnit adicionados para persistência, carregamento, movimento e rejeição de rotas/configurações inválidas. Não executados; build Android não executado.
+- `enemy` e propriedades específicas de armadilhas/zonas continuam pendentes.
+
+
 ### Editor de fases: auditoria de reabertura (CP-081)
 - Corrigido `docs/ANDROID.md`: fases criadas pelo editor podem ser reabertas e atualizadas preservando ID e incrementando revisão quando `metadata.grid_editor` está presente.
 - Fases antigas/externas sem o metadado canônico permanecem visualizáveis, mas não são reconstruídas por aproximação.
