@@ -226,7 +226,7 @@ private fun CanvasToolPalette(
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(Tool.values().toList(), key = { it.name }) { item ->
+            items(Tool.values().filter { it != Tool.Route }, key = { it.name }) { item ->
                 FilterChip(
                     selected = selectedTool == item,
                     onClick = { onSelect(item) },
@@ -642,6 +642,8 @@ fun PhaseEditorScreen(
                     onClick = {
                         tool = Tool.Select
                         selectedPoint = null
+                        routeEditIndex = null
+                        routeEditPoints = emptyList()
                         selectedBlockIndices = block.groupId?.let { groupId ->
                             draft.blocks.indices.filter { memberIndex ->
                                 draft.blocks[memberIndex].groupId == groupId &&
