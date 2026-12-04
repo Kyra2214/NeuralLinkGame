@@ -746,3 +746,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Validação:** testes e build ainda não executados nesta etapa; executar o contrato Python focado e a suíte Android/Python compatível antes de marcar a Fase 18 como concluída.
 - **Próximo:** revisar o contrato do editor e os documentos de extensão; depois executar a validação final da Fase 18, incluindo testes JUnit/Kotlin e build Android quando o ambiente permitir.
 
+
+
+## CP-125 — sincronização da branch com main (2026-12-04)
+
+- A branch `fix/ci-560-collective-memory` foi sincronizada com `main` por merge commit `118447d6f828ff0afb2e11075ffe7fccfda247ed`.
+- Preservadas as alterações da correção e incorporadas as atualizações da `main` em README, documentação Android, índice, guia do usuário, ajuda contextual do editor e contratos correspondentes.
+- Os conflitos semânticos nos arquivos compartilhados (`RESUME_SESSION.md`, `PhaseEditorScreen.kt` e `tests/test_android_ui_contract.py`) foram reconciliados mantendo os dois conjuntos de alterações.
+- Comparação após sincronização: branch 50 commits à frente e 0 atrás; GitHub informa `mergeable=true`. A `main` não foi alterada.
+- **Validação pendente:** não há execução de CI associada ao novo HEAD nesta verificação. A CI #602 validou o ancestral anterior, não este merge commit. Não considerar a sincronização validada por testes nem fazer merge à `main` até nova CI verde e sem alertas.

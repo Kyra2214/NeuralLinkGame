@@ -616,3 +616,12 @@
 
 - Atualizado `actions/setup-java` de v4 para v6, `gradle/actions/setup-gradle` de v4 para v6 e `actions/upload-artifact` de v4 para v6, removendo dependência de runtimes Node.js 20 dessas etapas e atualizando a cadeia de upload que emitia depreciação de `punycode`.
 - CI #600 passou com 647 testes, 14 subtests, build APK bem-sucedido e artefato publicado, mas ainda apresentou alertas; CP-124 aguarda nova CI para validar ausência de warnings. Sem alterações de lógica, reward, fitness ou penalidades.
+
+
+## CP-125 — sincronização da branch com main (2026-12-04)
+
+- A branch `fix/ci-560-collective-memory` foi sincronizada com `main` por merge commit `118447d6f828ff0afb2e11075ffe7fccfda247ed`.
+- Preservadas as alterações da correção e incorporadas as atualizações da `main` em README, documentação Android, índice, guia do usuário, ajuda contextual do editor e contratos correspondentes.
+- Os conflitos semânticos nos arquivos compartilhados (`RESUME_SESSION.md`, `PhaseEditorScreen.kt` e `tests/test_android_ui_contract.py`) foram reconciliados mantendo os dois conjuntos de alterações.
+- Comparação após sincronização: branch 50 commits à frente e 0 atrás; GitHub informa `mergeable=true`. A `main` não foi alterada.
+- **Validação pendente:** não há execução de CI associada ao novo HEAD nesta verificação. A CI #602 validou o ancestral anterior, não este merge commit. Não considerar a sincronização validada por testes nem fazer merge à `main` até nova CI verde e sem alertas.

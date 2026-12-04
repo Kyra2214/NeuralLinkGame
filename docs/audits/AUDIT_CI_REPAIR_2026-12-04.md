@@ -124,3 +124,12 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - CP-124 atualiza essas três ações para versões atuais com Node.js 24: `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6` e `actions/upload-artifact@v6`. O upload-artifact v6 também atualiza a dependência de artefatos que emitia o aviso de `punycode`.
 - A alteração é somente de infraestrutura CI; mantém Java 17, Gradle 8.9, suíte Python, compilação APK e retenção de artefato. Não altera lógica do jogo, reward, fitness, penalidades ou testes.
 - **Validação CP-124 pendente:** disparar nova CI na branch de correção e conferir logs completos. Não fazer merge até a execução terminar sem falhas e sem avisos.
+
+
+## CP-125 — sincronização da branch com main (2026-12-04)
+
+- A branch `fix/ci-560-collective-memory` foi sincronizada com `main` por merge commit `118447d6f828ff0afb2e11075ffe7fccfda247ed`.
+- Preservadas as alterações da correção e incorporadas as atualizações da `main` em README, documentação Android, índice, guia do usuário, ajuda contextual do editor e contratos correspondentes.
+- Os conflitos semânticos nos arquivos compartilhados (`RESUME_SESSION.md`, `PhaseEditorScreen.kt` e `tests/test_android_ui_contract.py`) foram reconciliados mantendo os dois conjuntos de alterações.
+- Comparação após sincronização: branch 50 commits à frente e 0 atrás; GitHub informa `mergeable=true`. A `main` não foi alterada.
+- **Validação pendente:** não há execução de CI associada ao novo HEAD nesta verificação. A CI #602 validou o ancestral anterior, não este merge commit. Não considerar a sincronização validada por testes nem fazer merge à `main` até nova CI verde e sem alertas.
