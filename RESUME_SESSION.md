@@ -355,3 +355,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes Python/JUnit adicionados para round-trip, dimensões, limites e não bloqueio. Não executados; nenhum build.
 - Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `tests/test_grid_phase.py`, novo `PathThicknessDraftTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
 - **Próximo submódulo Fase 6:** propriedades específicas de `floor` (material/surface/color ou propriedades previstas no catálogo) e depois refinamento da paleta visual integrada ao canvas e previews de todos os elementos.
+
+
+## Atualização Fase 6 — cores customizadas de piso/caminho (CP-087)
+
+- **Último checkpoint:** `3d0d32f3ca54003ae2579481ae37dd472b46c62d`.
+- `ElementCatalog` descreve `color` para `floor`/`path`; `EditorDraft` persiste `colorOverride`, valida `#RRGGBB` e serializa/restaura; `PhaseEditorScreen` oferece campo e renderiza a cor.
+- `grid_phase.py` valida e aplica a cor na entidade visual; `PhaseValidator` valida formato hexadecimal. `path` conserva a espessura contínua CP-086.
+- Testes Python/JUnit adicionados para round-trip e cores inválidas. Não executados; nenhum build.
+- Arquivos alterados: `elements.py`, `phase_validation.py`, `grid_phase.py`, `EditorDraft.kt`, `PhaseEditorScreen.kt`, `tests/test_grid_phase.py`, novo `SurfaceStyleDraftTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
+- **Próximo submódulo Fase 6:** paleta visual totalmente integrada ao canvas, com previews/ícones por tipo e seleção direta sem depender do diálogo Biblioteca. Depois revisar os itens restantes da Fase 6 antes de avançar.
