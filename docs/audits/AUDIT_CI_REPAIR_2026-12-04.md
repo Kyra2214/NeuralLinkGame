@@ -114,3 +114,13 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - Erros Kotlin em `PhaseEditorScreen.kt` nas linhas 2266–2267: referências não resolvidas a `abs`, `cos` e `sin`. O código usa funções matemáticas sem importar os símbolos.
 - CP-123 adiciona os imports explícitos `kotlin.math.abs`, `cos` e `sin`. Nenhuma alteração de lógica de jogo ou reward.
 - O log também contém alertas de depreciação Node.js 20 para `setup-java@v4` e `setup-gradle@v4`, além de `punycode`. Devem ser tratados antes do critério final de CI sem alertas. APK não foi produzido.
+
+
+## CI #600 — suíte e APK aprovados; limpeza de alertas CP-124
+
+- Execução: [CI #600](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47377016177), branch `fix/ci-560-collective-memory`, commit testado `5955b76f276dc68c3ff987d7e15d0849960e2a44`.
+- Resultado: **647 testes aprovados e 14 subtests aprovados**; compilação Gradle concluída com `BUILD SUCCESSFUL`; artefato `NeuralLinkGame-debug-apk` publicado (ID 15860829265).
+- A execução passou, mas não cumpriu o critério de zero alertas: log registrou depreciação de `setup-java@v4`, runtime Node.js 20 em `setup-java@v4`, `setup-gradle@v4`, `upload-artifact@v4`, além de avisos `punycode` e `url.parse()`.
+- CP-124 atualiza essas três ações para versões atuais com Node.js 24: `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6` e `actions/upload-artifact@v6`. O upload-artifact v6 também atualiza a dependência de artefatos que emitia o aviso de `punycode`.
+- A alteração é somente de infraestrutura CI; mantém Java 17, Gradle 8.9, suíte Python, compilação APK e retenção de artefato. Não altera lógica do jogo, reward, fitness, penalidades ou testes.
+- **Validação CP-124 pendente:** disparar nova CI na branch de correção e conferir logs completos. Não fazer merge até a execução terminar sem falhas e sem avisos.
