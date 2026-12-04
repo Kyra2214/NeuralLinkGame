@@ -75,6 +75,13 @@ private enum class Tool(val label: String) {
     Teleporter("Teletransporte"), Crate("Caixa"), MovingObstacle("Obstáculo móvel"), Enemy("Inimigo"), Erase("Borracha"),
 }
 
+private fun parseEditorColor(hex: String?, fallback: Color): Color {
+    val value = hex?.removePrefix("#") ?: return fallback
+    if (!Regex("^[0-9A-Fa-f]{6}$").matches(value)) return fallback
+    val rgb = value.toLong(16)
+    return Color(((rgb shr 16) and 0xFF).toFloat() / 255f, ((rgb shr 8) and 0xFF).toFloat() / 255f, (rgb and 0xFF).toFloat() / 255f)
+}
+
 private fun parseRouteCells(text: String): List<Cell>? {
     if (text.isBlank()) return emptyList()
     val points = text.split(';').map { it.trim() }.filter { it.isNotEmpty() }
@@ -153,6 +160,7 @@ fun PhaseEditorScreen(
     var guardRadiusText by rememberSaveable { mutableStateOf("2") }
     var objectiveText by rememberSaveable { mutableStateOf("protect") }
     var thicknessText by rememberSaveable { mutableStateOf("0.25") }
+    var colorText by rememberSaveable { mutableStateOf("#39434f") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
@@ -220,6 +228,7 @@ fun PhaseEditorScreen(
                         guardRadiusText = selected.guardRadius.toString()
                         objectiveText = selected.objective
                         thicknessText = selected.thickness.toString()
+                        colorText = selected.colorOverride ?: if (selected.type == BlockType.Path) "#596675" else "#39434f"
                     }
                 } else {
                     selectedBlockIndices = emptyList()
@@ -529,6 +538,7 @@ fun PhaseEditorScreen(
                                     guardRadius = if (selectedBlockType == BlockType.Enemy) guardRadius else null,
                                     objective = if (selectedBlockType == BlockType.Enemy) objectiveText else null,
                                     thickness = if (selectedBlockType == BlockType.Path) thickness else null,
+                                    color = if (selectedBlockType == BlockType.Floor || selectedBlockType == BlockType.Path) colorText else null,
                                 )
                             }
                             report(error)
@@ -673,6 +683,15 @@ fun PhaseEditorScreen(
                             )
                         }
                     }
+                    BlockType.Floor -> {
+                        OutlinedTextField(
+                            colorText, { colorText = it.filter { ch -> ch == '#' || ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(7) },
+                            label = { Text("Cor hexadecimal (#RRGGBB)") },
+                            supportingText = { Text("Cor visual do piso. Ex.: #39434f.") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     BlockType.Path -> {
                         OutlinedTextField(
                             thicknessText, { thicknessText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
@@ -680,6 +699,11 @@ fun PhaseEditorScreen(
                             supportingText = { Text("Largura do caminho em unidades do mundo. Ex.: 0,25; 0,5; 0,8.") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            colorText, { colorText = it.filter { ch -> ch == '#' || ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(7) },
+                            label = { Text("Cor hexadecimal (#RRGGBB)") }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -817,6 +841,8 @@ fun PhaseEditorScreen(
                                     else -> selected.radius
                                 }
                                 if (type == BlockType.Path) thicknessText = "0.25"
+                                if (type == BlockType.Floor) colorText = "#39434f"
+                                if (type == BlockType.Path) colorText = "#596675"
                                 if (type in setOf(BlockType.Trap, BlockType.Hazard, BlockType.SafeZone)) {
                                     radiusText = defaultRadius.toString()
                                 }
@@ -1166,8 +1192,9 @@ private fun GridCanvas(
                 drawCircle(blockColor(block.type).copy(alpha = 0.6f), radius, center)
                 drawCircle(blockColor(block.type), radius, center, style = Stroke(2f))
             } else {
+                val surfaceColor = parseEditorColor(block.colorOverride, blockColor(block.type))
                 rotate(block.rotationDegrees.toFloat(), pivot = center) {
-                    drawRect(blockColor(block.type), topLeft, blockSize)
+                    drawRect(surfaceColor, topLeft, blockSize)
                     if (scale >= 6f) drawRect(Color.Black.copy(alpha = 0.35f), topLeft, blockSize, style = Stroke(1f))
                     if (index in selectedBlockIndices) {
                         drawRect(Color(0xFF35C6F4), topLeft, blockSize, style = Stroke(3f))
