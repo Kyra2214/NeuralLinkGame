@@ -56,6 +56,17 @@ def test_import_accepts_validated_record_with_two_independent_sources(tmp_path):
     )) == 1
     assert target.import_json(exported) == 0
 
+def test_import_rejects_independent_confirmation_without_own_consequence(tmp_path):
+    source = CollectiveMemory(tmp_path / "source.sqlite3")
+    _report(source, "agent-a", "life-a", 10)
+    _report(source, "agent-b", "life-b", 12)
+    exported = json.loads(source.export_json())
+    exported["discoveries"][0]["evidence"][1]["consequence_json"] = None
+
+    target = CollectiveMemory(tmp_path / "target.sqlite3")
+    with pytest.raises(ValueError, match="Cada confirmação independente"):
+        target.import_json(json.dumps(exported))
+
 
 def test_import_rejects_validated_record_without_context(tmp_path):
     source = CollectiveMemory(tmp_path / "source.sqlite3")
