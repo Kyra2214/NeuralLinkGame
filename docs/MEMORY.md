@@ -72,7 +72,7 @@ is_new = memory.classify_and_record(
 )
 ```
 
-O `EpisodeRunner.report_discovery()` aceita o classificador conectado pelo `EvolutionCoordinator`. Quando a memória coletiva está configurada no coordenador, a novidade é decidida pelo repositório, não pelo booleano fornecido pelo chamador. O método de episódio registra uma confirmação observacional elegível, mas não valida sozinho a descoberta: a memória exige duas fontes individuais distintas no mesmo contexto. O método direto também permite registrar evidências não elegíveis com `validated=False`. Com memória conectada, a conclusão bem-sucedida de uma fase é o primeiro produtor automático; a solução permanece candidata até uma segunda confirmação independente. Outros tipos de descoberta continuam exigindo chamadas explícitas do sistema de regras.
+O `EpisodeRunner.report_discovery()` aceita o classificador conectado pelo `EvolutionCoordinator`. Quando a memória coletiva está configurada no coordenador, a novidade é decidida pelo repositório, não pelo booleano fornecido pelo chamador. O método de episódio registra uma confirmação observacional elegível, mas não valida sozinho a descoberta: a memória exige duas fontes individuais distintas no mesmo contexto. O método direto também permite registrar evidências não elegíveis com `validated=False`. Com memória conectada, o EpisodeRunner produz descobertas automaticamente para célula nova, item coletado, porta aberta, entidade ativada, objetivo concluído e solução da fase. A solução permanece candidata até uma segunda confirmação independente. Outras interações sem produtor automático continuam exigindo chamadas explícitas das regras.
 
 Validação posterior:
 
@@ -112,7 +112,7 @@ Se a validação ocorrer depois da seleção da geração, o registro histórico
 
 ## Limites desta versão
 
-- O motor ainda não produz automaticamente descobertas semânticas. O comportamento ou regra que identifica uma descoberta deve chamar explicitamente `report_discovery()` com contexto e evidências.
+- A produção automática não cobre todas as semânticas possíveis do mundo: os produtores existentes cobrem célula nova, item, porta, entidade, objetivo e solução da fase. Outras regras devem chamar explicitamente `report_discovery()` com contexto e evidências.
 - A validação semântica é responsabilidade do produtor/revisor; o repositório preserva estados e proveniência, mas não inventa que uma rota é segura. A recompensa +2 é aplicada quando o episódio reporta uma descoberta já validada; uma promoção manual posterior de candidato não reescreve retroativamente o score de um episódio encerrado.
 - O cérebro ainda não consulta automaticamente a memória coletiva para escolher ações. A consulta contextual está disponível como API e será integrada no fluxo de decisão em uma etapa posterior.
 - Os dados SQLite são locais ao caminho configurado. Backup, migração, recuperação e validação de integridade fazem parte das fases posteriores.
