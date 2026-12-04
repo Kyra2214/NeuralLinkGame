@@ -391,3 +391,15 @@ def test_editor_can_launch_pause_restart_and_inspect_manual_phase_test():
     assert "Inspecionar entidades" in playtest and "Controle manual" in playtest
     assert '"phases.test.start"' in repository and '"phases.test.restart"' in repository
     assert "togglePhaseTestPlay" in view_model and "inspectPhaseTest" in view_model
+
+# --- Hierarquia de entidades e organização de camadas (CP-116) ---
+
+def test_editor_exposes_expandable_group_tree_layer_order_and_broken_reference_warnings():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    draft = (_KOTLIN / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
+    assert "hierarchyRows" in screen and "expandedGroupIds" in screen
+    assert "Selecionar" in screen and "Excluir camada" in screen
+    assert "it.moveLayer(layer.id" in screen
+    assert "brokenReferenceCount(index)" in screen
+    assert "fun moveLayer(" in draft and "fun deleteLayer(" in draft
+    assert "fun brokenReferenceCount(" in draft and "__missing__:" in draft
