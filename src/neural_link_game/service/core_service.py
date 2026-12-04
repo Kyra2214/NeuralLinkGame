@@ -49,7 +49,7 @@ from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.persistence.prefab_repository import FilePrefabRepository
 from neural_link_game.persistence.run_recovery import RunRecoveryJournal
-from neural_link_game.service.grid_phase import build_grid_phase
+from neural_link_game.service.grid_phase import GridPhaseError, _block, _blocks_overlap, build_grid_phase
 from neural_link_game.service.live_run import LiveRun
 
 API_VERSION = 1
@@ -279,12 +279,50 @@ class CoreService:
         return self._prefabs.get(_required_str(params, "prefab_id"))
 
     def _prefabs_save(self, params: dict[str, Any]) -> dict[str, Any]:
+        name = _required_str(params, "name")
+        cols, rows = params.get("cols"), params.get("rows")
+        layers, blocks = params.get("layers"), params.get("blocks")
+        if (
+            isinstance(cols, bool) or not isinstance(cols, int)
+            or isinstance(rows, bool) or not isinstance(rows, int)
+        ):
+            raise ServiceError("cols e rows devem ser inteiros.")
+        if not isinstance(layers, list) or not isinstance(blocks, list):
+            raise ServiceError("layers e blocks devem ser listas.")
+        known_layers = {
+            item.get("layer_id") for item in layers
+            if isinstance(item, dict) and isinstance(item.get("layer_id"), str)
+        }
+        try:
+            parsed = [
+                _block(item, index, cols, rows, known_layers)
+                for index, item in enumerate(blocks)
+            ]
+        except (GridPhaseError, TypeError, ValueError) as exc:
+            raise ServiceError(f"Bloco inválido no prefab: {exc}") from exc
+        for index, block in enumerate(parsed):
+            if any(_blocks_overlap(block, other) for other in parsed[index + 1:]):
+                raise ServiceError("O prefab contém blocos sobrepostos.")
+        teleporter_pairs: dict[str, int] = {}
+        for block in blocks:
+            if block.get("type") != "teleporter":
+                continue
+            properties = block.get("properties", {})
+            if properties.get("target_entity_id"):
+                raise ServiceError(
+                    "Vínculos diretos de teletransportadores devem incluir o par e ser convertidos em pair_id."
+                )
+            pair_id = properties.get("pair_id")
+            if pair_id:
+                teleporter_pairs[pair_id] = teleporter_pairs.get(pair_id, 0) + 1
+        if any(count != 2 for count in teleporter_pairs.values()):
+            raise ServiceError("Cada pair_id de teletransportador precisa aparecer exatamente duas vezes.")
         return self._prefabs.save(
-            name=_required_str(params, "name"),
-            cols=params.get("cols"),
-            rows=params.get("rows"),
-            layers=params.get("layers"),
-            blocks=params.get("blocks"),
+            name=name,
+            cols=cols,
+            rows=rows,
+            layers=layers,
+            blocks=blocks,
             overwrite=_optional_bool(params, "overwrite", False),
         )
 
