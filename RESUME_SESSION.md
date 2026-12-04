@@ -612,3 +612,11 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Ferramenta Caminho usa toque para segmento curto e arraste para segmento entre células. Parede já desenha retângulo por arraste.
 - Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md`.
 - Próximo: edição visual de rotas de patrulha.
+
+
+## CP-112 — edição visual de rotas de patrulha (2026-12-04)
+
+- Inspetor de obstáculo móvel/inimigo inicia modo visual; toques adicionam pontos, canvas mostra prévia.
+- Desfazer ponto, limpar, cancelar e aplicar; validação de rota fica em `EditorDraft.updateBlock()`.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md`.
+- Próximo: edição visual de sensores/áreas de percepção.
