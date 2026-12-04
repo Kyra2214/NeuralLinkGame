@@ -16,7 +16,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterable, Iterator
 
 
 _SCHEMA_VERSION = 1
@@ -64,16 +64,38 @@ def _execute_script(connection: sqlite3.Connection, script: str) -> None:
         raise ValueError("Script SQL incompleto durante a inicialização do schema.")
 
 
+class LazyEvidence(Iterable[dict[str, Any]]):
+    """Sequência de evidências canônicas que só consulta o banco ao ser iterada."""
+
+    def __init__(self, manager: "PopulationMemoryManager", record_id: str) -> None:
+        self._manager = manager
+        self._record_id = record_id
+
+    def __iter__(self):
+        offset = 0
+        page_size = 500
+        while True:
+            page = self._manager.query_inherited_evidence(
+                self._record_id, limit=page_size, offset=offset
+            )
+            if not page:
+                break
+            yield from page
+            offset += len(page)
+            if len(page) < page_size:
+                break
+
+
 @dataclass(frozen=True, slots=True)
 class InheritedKnowledge:
-    """Visão imutável carregada uma única vez no nascimento."""
+    """Payload agregado mais referência; evidências canônicas são lazy."""
 
     record_id: str
     knowledge_key: str
     kind: str
     payload: dict[str, Any]
     original_source_id: str
-    evidence: tuple[dict[str, Any], ...] = ()
+    evidence: Iterable[dict[str, Any]] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -869,8 +891,7 @@ class PopulationMemoryManager:
                 kind=row["kind"],
                 payload=json.loads(row["payload_json"]),
                 original_source_id=row["original_source_id"],
-                # Evidências canônicas permanecem no banco de herança e são lidas sob demanda.
-                evidence=(),
+                evidence=LazyEvidence(self, str(row["record_id"])),
             )
             child_memory.add_inherited_reference(
                 row["record_id"], original_source_id=row["original_source_id"]
