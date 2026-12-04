@@ -216,6 +216,24 @@ class CollectiveMemory:
                             "independent_confirmation INTEGER NOT NULL DEFAULT 0 "
                             "CHECK(independent_confirmation IN (0, 1))"
                         )
+                    legacy_multi_source = connection.execute(
+                        """
+                        SELECT d.record_id
+                        FROM discoveries d
+                        WHERE d.status = 'validated'
+                          AND (
+                              SELECT COUNT(DISTINCT e.individual_id)
+                              FROM discovery_evidence e
+                              WHERE e.record_id = d.record_id
+                          ) >= 2
+                        """
+                    ).fetchall()
+                    for item in legacy_multi_source:
+                        connection.execute(
+                            "UPDATE discovery_evidence SET independent_confirmation=1 "
+                            "WHERE record_id=?",
+                            (str(item["record_id"]),),
+                        )
                     legacy_single_source = connection.execute(
                         """
                         SELECT d.record_id

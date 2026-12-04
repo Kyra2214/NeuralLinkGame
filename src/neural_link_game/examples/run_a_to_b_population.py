@@ -85,6 +85,57 @@ def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     }
 
 
+def _apply_pending_discovery_rewards(
+    collective_memory: CollectiveMemory,
+    active: list[EpisodeRunner],
+    completed_lives: list[dict[str, Any]],
+    log_path: Path,
+) -> tuple[str, ...]:
+    """Aplica validações tardias ao autor original, mesmo se sua vida já terminou."""
+    active_by_episode = {episode.episode_id: episode for episode in active}
+    completed_by_episode = {
+        str(item.get("episode_id")): item for item in completed_lives
+    }
+    applied_records: list[str] = []
+    for reward in collective_memory.pending_rewards():
+        record_id = str(reward["record_id"])
+        episode_id = str(reward["episode_id"])
+        tick = int(reward["tick"])
+        amount = int(reward["amount"])
+        episode = active_by_episode.get(episode_id)
+        if episode is not None:
+            applied = episode.score_tracker.apply_late_discovery_reward(
+                record_id=record_id, tick=tick, delta=amount
+            )
+        else:
+            life = completed_by_episode.get(episode_id)
+            if life is not None:
+                late_rewards = life.setdefault("late_rewards", [])
+                if not any(
+                    isinstance(item, dict) and item.get("record_id") == record_id
+                    for item in late_rewards
+                ):
+                    life["score"] = int(life.get("score", 0)) + amount
+                    late_rewards.append(
+                        {"record_id": record_id, "delta": amount, "tick": tick}
+                    )
+            # O log append-only preserva o ajuste mesmo se o resumo limitado já descartou a vida.
+            applied = True
+        if applied:
+            with log_path.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({
+                    "event": "late_discovery_reward",
+                    "record_id": record_id,
+                    "individual_id": reward["individual_id"],
+                    "episode_id": episode_id,
+                    "tick": tick,
+                    "delta": amount,
+                }, ensure_ascii=False) + "\n")
+            collective_memory.mark_reward_applied(record_id)
+            applied_records.append(record_id)
+    return tuple(applied_records)
+
+
 def _make_life(
     *,
     phase,
@@ -717,6 +768,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     curiosity_novel_transitions[replacement.agent_id] = 0
                     active[index] = replacement
 
+            _apply_pending_discovery_rewards(
+                collective_memory, active, completed_lives, log_path
+            )
             population_steps += 1
             if population_steps % 100 == 0:
                 # O chat já expira sozinho por rodada (arquivando antes de apagar); aqui só

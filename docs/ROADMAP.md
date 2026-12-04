@@ -27,6 +27,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - A validação automática exige evidências elegíveis de pelo menos dois individual_id distintos no mesmo contexto, com estado, ação e consequência próprios.
 - Repetições do mesmo indivíduo, mensagens herdadas e evidências explicitamente não elegíveis não contam como segunda confirmação.
 - A promoção cria uma única reivindicação de +2, atribuída à primeira evidência; a confirmação posterior não recebe recompensa duplicada.
+- O executor A→B processa reivindicações ao fim de cada rodada e registra ajustes tardios mesmo quando a vida autora já terminou.
 - set_validation(status="validated") também exige duas fontes independentes. A consulta ao cérebro continua limitada a registros validados.
 - A migração do schema v2 para v3 preserva o histórico e rebaixa registros legados validados com apenas uma fonte para candidatos; recompensas históricas já registradas não são apagadas.
 - Adicionado teste de regressão para duas fontes, repetição pelo mesmo indivíduo e bloqueio de validação manual prematura. Testes/builds não executados; reservados à validação final.

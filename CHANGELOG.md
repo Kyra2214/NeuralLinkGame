@@ -3,6 +3,7 @@
 - Descobertas permanecem candidatas até duas fontes individuais distintas confirmarem o mesmo contexto com evidências próprias.
 - Repetições do mesmo indivíduo não contam como confirmação independente; a validação manual também respeita o limiar.
 - A recompensa +2 é reivindicada uma única vez para a primeira evidência quando a descoberta é promovida.
+- O executor A→B aplica a reivindicação ao autor original e registra o ajuste tardio no log, inclusive após o encerramento da vida.
 - Schema v3 migra registros antigos de fonte única para candidatos sem apagar o histórico. Testes adicionados, não executados.
 
 ### Memória coletiva: identidade canônica de evidência semântica (CP-089, parcial)
