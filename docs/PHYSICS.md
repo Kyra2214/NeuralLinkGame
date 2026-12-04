@@ -6,15 +6,16 @@
 - `PhysicsBody` mantém massa, velocidade, aceleração, restituição, atrito e estado estático.
 - `CircleCollider` é independente do visual e acompanha o Transform.
 - `RectangleCollider` usa coordenadas locais e suporta rotação do Transform para testes círculo-retângulo.
-- Colisões iniciais: círculo-círculo, círculo-retângulo e círculo-limites do mundo.
+- Colisões implementadas: círculo-círculo, círculo-retângulo, retângulo-retângulo e limites do mundo para ambos os corpos.
 - Resolução por correção posicional e impulso normal; colisão círculo-círculo também aplica impulso tangencial de atrito.
+- Broad phase sweep-and-prune por AABB reduz os pares candidatos antes da narrow phase; `last_candidate_pairs` e `last_possible_pairs` expõem a redução para diagnóstico.
 - Zonas circulares emitem `zone.enter`, `entity.died` (perigo) e `goal.reached` (objetivo).
 - `PhysicsSystem.reset_entity` restaura Transform, velocidade, aceleração, direção e contatos de zona do indivíduo.
 
 ## Limites conhecidos
 
-- Não há detecção contínua de colisão; velocidades muito altas podem atravessar objetos finos.
-- Não há colisão retângulo-retângulo nem malha poligonal.
+- A detecção é discreta com subpassos limitados a 0,2 unidade de deslocamento estimado; isso reduz tunneling, mas não equivale a CCD analítica e ainda requer validação em velocidades extremas.
+- Não há malha poligonal arbitrária nem solver de empilhamento complexo.
 - O solver faz uma passagem por pares por passo; empilhamentos complexos ainda não são objetivo desta versão.
 - As zonas são circulares. Zonas retangulares e objetivos compostos pertencem às fases de entidades/objetivos.
 - O estado de morte é comunicado por evento; o sistema de objetivos será responsável por definir o ciclo de vida completo da tentativa.
