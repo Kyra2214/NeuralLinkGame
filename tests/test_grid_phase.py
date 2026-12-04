@@ -530,3 +530,47 @@ def test_teleporter_pair_ids_reject_incomplete_or_mixed_groups(tmp_path, pair_id
     response = _create(tmp_path, blocks=blocks)
     assert response["ok"] is False
     assert message in response["error"]["message"]
+
+
+def test_moving_obstacle_route_is_saved_and_loaded_into_patrol_behavior(tmp_path):
+    from neural_link_game.domain.interactions import PatrolPath
+    from neural_link_game.engine.phase_loader import PhaseLoader
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    blocks = [{
+        "type": "moving_obstacle", "col": 3, "row": 3, "w": 1, "h": 1,
+        "properties": {
+            "route": [{"x": 3.5, "y": 6.5}, {"x": 6.5, "y": 6.5}],
+            "speed": 1.5, "loop": True,
+        },
+    }]
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=blocks))
+    assert created["ok"], created
+
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    moving = next(item for item in phase.entities if item.entity_type == "moving_obstacle")
+    assert moving.properties["route"] == [{"x": 3.5, "y": 6.5}, {"x": 6.5, "y": 6.5}]
+    assert moving.properties["speed"] == 1.5
+    assert moving.properties["loop"] is True
+
+    loaded = PhaseLoader().load(phase)
+    obstacle = loaded.world.get_entity(moving.entity_id)
+    patrol = obstacle.components.get(PatrolPath)
+    assert patrol.points[0].x == 3.5 and patrol.points[0].y == 6.5
+    assert patrol.speed == 1.5 and patrol.loop is True
+
+
+@pytest.mark.parametrize("properties, message", [
+    ({"route": []}, "pelo menos dois pontos"),
+    ({"route": [{"x": 3.5, "y": 6.5}, {"x": 3.5, "y": 6.5}]}, "dois pontos diferentes"),
+    ({"route": [{"x": 0.1, "y": 6.5}, {"x": 6.5, "y": 6.5}]}, "limites seguros"),
+    ({"route": [{"x": 3.5, "y": 6.5}, {"x": 6.5, "y": 6.5}], "speed": -1}, "speed"),
+    ({"route": [{"x": 3.5, "y": 6.5}, {"x": 6.5, "y": 6.5}], "loop": "yes"}, "loop"),
+])
+def test_moving_obstacle_rejects_invalid_route_and_motion_settings(tmp_path, properties, message):
+    block = {"type": "moving_obstacle", "col": 3, "row": 3, "w": 1, "h": 1, "properties": properties}
+    response = _create(tmp_path, blocks=[block])
+    assert response["ok"] is False
+    assert message in response["error"]["message"]
