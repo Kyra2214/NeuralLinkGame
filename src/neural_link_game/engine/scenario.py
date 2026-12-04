@@ -452,9 +452,10 @@ class ScenarioSystem:
             # A armadilha só rearma quando todos os indivíduos saem da área.
             # Um indivíduo fora não pode rearmar a armadilha sob outro que continua dentro.
             if not eligible_agents:
-                if trap.trigger_mode != "timed":
-                    trap.armed = True
-                elif trap.armed:
+                # Todos os modos rearmam somente depois que a zona fica vazia.
+                # Armadilhas temporizadas também reiniciam o relógio para o próximo ciclo.
+                trap.armed = True
+                if trap.trigger_mode == "timed":
                     trap.elapsed_seconds = 0.0
                 continue
             if not trap.armed:
