@@ -428,3 +428,10 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 - [CI #597](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47375490440), commit `ce9db6dd9aaa9942ce4b934e01545e71b33ed807`: **645 aprovados, 2 falhas, 14 subtests aprovados**. A suíte Python falhou e as etapas Android/APK foram ignoradas.
 - CP-121 atualiza o contrato da hierarquia para refletir a seleção de grupo com fallback individual e melhora o erro para mistura de teletransportadores com e sem `pair_id`.
 - Correções aplicadas na branch `fix/ci-560-collective-memory`; nova execução ainda necessária. Nenhuma alteração em reward/fitness/penalidades; nenhum teste desativado.
+
+
+## 2026-12-04 — CI #598 e CP-122 (validação pendente)
+
+- [CI #598](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47376011478), commit `34aa14c0aa337cc0c20a6130f8f6a4e28257153e`: **646 aprovados, 1 falha, 14 subtests aprovados**.
+- A única falha foi diferença de capitalização na mensagem de erro da validação de teletransportadores; a rejeição funcional já estava correta.
+- CP-122 ajusta somente a capitalização inicial para corresponder ao contrato de teste. Build Android/APK não iniciado por interrupção na suíte Python. Aguardar nova CI.
