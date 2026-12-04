@@ -329,9 +329,20 @@ fun PhaseEditorScreen(
                 }
                 if (hit >= 0) {
                     selectedPoint = null
-                    val nextSelection = when {
-                        hit in selectedBlockIndices -> selectedBlockIndices - hit
-                        else -> selectedBlockIndices + hit
+                    val hitBlock = draft.blocks[hit]
+                    val groupIndices = hitBlock.groupId?.let { groupId ->
+                        draft.blocks.indices.filter { index ->
+                            draft.blocks[index].groupId == groupId &&
+                                draft.isVisible(draft.blocks[index]) &&
+                                !draft.isLocked(draft.blocks[index])
+                        }
+                    } ?: listOf(hit)
+                    val selectedSet = selectedBlockIndices.toSet()
+                    val groupSet = groupIndices.toSet()
+                    val nextSelection = if (groupSet.all { it in selectedSet }) {
+                        selectedBlockIndices.filterNot { it in groupSet }
+                    } else {
+                        (selectedBlockIndices + groupIndices).distinct()
                     }
                     selectedBlockIndices = nextSelection
                     nextSelection.singleOrNull()?.let { index ->
@@ -528,7 +539,13 @@ fun PhaseEditorScreen(
                     onClick = {
                         tool = Tool.Select
                         selectedPoint = null
-                        selectedBlockIndices = listOf(index)
+                        selectedBlockIndices = block.groupId?.let { groupId ->
+                            draft.blocks.indices.filter { memberIndex ->
+                                draft.blocks[memberIndex].groupId == groupId &&
+                                    draft.isVisible(draft.blocks[memberIndex]) &&
+                                    !draft.isLocked(draft.blocks[memberIndex])
+                            }
+                        } ?: listOf(index)
                         selectedBlockType = block.type
                         widthText = block.w.toString()
                         heightText = block.h.toString()
@@ -673,6 +690,39 @@ fun PhaseEditorScreen(
                                 report(onEdit { it.distributeBlocks(selectedIndices.toSet(), "vertical") })
                             }) { Text("Distribuir vertical") }
                         }
+                    }
+                }
+            }
+        }
+        if (tool == Tool.Select && (
+                selectedIndices.size >= 2 ||
+                    selectedIndices.any { draft.blocks[it].groupId != null }
+            )) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (selectedIndices.size >= 2) {
+                    item {
+                        TextButton(onClick = {
+                            report(onEdit { it.groupBlocks(selectedIndices.toSet()) })
+                        }) { Text("Agrupar") }
+                    }
+                }
+                if (selectedIndices.any { draft.blocks[it].groupId != null }) {
+                    item {
+                        TextButton(onClick = {
+                            report(onEdit { it.ungroupBlocks(selectedIndices.toSet()) })
+                        }) { Text("Desagrupar") }
+                    }
+                }
+                val oneSelected = draft.blocks.getOrNull(selectedIndices.singleOrNull() ?: -1)
+                if (oneSelected?.groupId != null) {
+                    item {
+                        TextButton(onClick = {
+                            selectedBlockIndices = draft.blocks.indices.filter { index ->
+                                draft.blocks[index].groupId == oneSelected.groupId &&
+                                    draft.isVisible(draft.blocks[index]) &&
+                                    !draft.isLocked(draft.blocks[index])
+                            }
+                        }) { Text("Selecionar grupo") }
                     }
                 }
             }
