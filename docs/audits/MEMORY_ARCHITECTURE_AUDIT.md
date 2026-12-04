@@ -572,11 +572,25 @@ As evidências desse snapshot participam do protocolo de consolidação e da pre
 - `PopulationMemoryManager.load_inheritance()` não consulta mais `knowledge_evidence` para materializar o histórico dos registros canônicos no nascimento.
 - Cada descendente continua recebendo as mesmas referências em `individual_knowledge_refs` e os mesmos payloads agregados de `knowledge_records`.
 - Foi adicionada `PopulationMemoryManager.query_inherited_evidence(record_id, limit, offset)`, com ordenação determinística por geração, episódio, tick e hash, limite máximo de 1000 linhas e validação dos parâmetros.
+- `InheritedKnowledge.evidence` usa `LazyEvidence`: a consulta ao banco só ocorre quando um consumidor itera sobre a proveniência. A leitura espacial foi ajustada para manter essa avaliação tardia até a consulta explícita da célula.
 - Evidências do snapshot transitório de um pai ainda vivo continuam sendo mantidas no objeto e em `inherited_snapshots`; a comparação com hashes já publicados não foi alterada.
 - Nenhum dado histórico foi apagado ou reescrito. Nenhuma tabela, schema de banco, pontuação, política de aprendizagem ou isolamento de experimento foi alterado.
 
-**Teste de regressão adicionado:** cria sete evidências para um registro, verifica que o nascimento não as materializa, recupera as sete em três páginas e confirma hashes distintos, ordem e validação de limites.
+**Testes de regressão adicionados:** criam sete evidências para um registro, verificam o proxy lazy no nascimento, recuperam as sete em três páginas e confirmam hashes distintos, ordem e validação de limites. Os testes de integração espacial também verificam que a proveniência ancestral continua acessível quando a célula é consultada.
 
 **Validação:** teste adicionado ao CI da branch. Resultado de execução ainda pendente no momento deste registro.
 
 **Limite da mudança:** a API de consulta sob demanda é explícita no gerenciador populacional. Os consumidores cognitivos continuam recebendo payloads agregados, sem acesso automático ao histórico.
+
+
+## 16. Ajuste após CI: compatibilidade da proveniência espacial (2026-12-04)
+
+A primeira execução do workflow Android APK (#563) apresentou 18 falhas: 16 já conhecidas em outras áreas e duas regressões novas nos testes de consulta espacial ancestral. A causa foi a remoção da materialização no nascimento sem adaptar o consumidor que solicita a proveniência de uma célula.
+
+Correção aplicada:
+- Introduzida a sequência `LazyEvidence`, que consulta `query_inherited_evidence()` somente durante iteração.
+- `EpisodeRunner.spatial_map_knowledge` deixa de converter a sequência lazy em tupla durante a montagem do mapa.
+- A consulta explícita `query_world_cell_knowledge()` continua materializando a proveniência solicitada, preservando o contrato observado nos testes.
+- O teste de memória verifica que a herança recebe o proxy lazy e que a API paginada preserva as sete evidências.
+
+**Estado:** correção enviada à branch; nova execução do CI ainda pendente. A execução #563 não valida a versão corrigida.
