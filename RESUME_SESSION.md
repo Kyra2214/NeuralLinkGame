@@ -302,3 +302,14 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Funcionalidades do editor já encontradas: grade, zoom/pan, A/B, seleção de células/objetos, edição individual e em grupo, rotação arbitrária, offsets subcelulares, clipboard, undo/redo, camadas, validação e salvamento.
 - Nenhum código de produção alterado no CP-081; testes e build Android não executados.
 - **Próximo submódulo:** Fase 6, biblioteca de elementos e entidades de cenário. Inspecionar catálogo declarativo, schemas de propriedades, tipos do editor, loader/runtime e integração visual; identificar o primeiro requisito realmente ausente e implementá-lo.
+
+
+## Atualização Fase 6 — obstáculos móveis (CP-082)
+
+- **Último checkpoint:** `6f67fb4f2f43e647af30f493c343ff5af4a99015`.
+- Implementado suporte `moving_obstacle` no editor: ferramenta, rota por células (coordenadas 1-based na UI), velocidade, loop, desenho no canvas e persistência canônica.
+- Núcleo `grid_phase.py` valida rota, velocidade, loop e limites seguros; `PhaseValidator` também verifica bounds; `PhaseLoader` já conecta `PatrolPath`/`PatrolBehavior` ao corpo retangular e à física.
+- Testes Python e JUnit adicionados para criação, round-trip, carregamento, movimento, rota curta/repetida, velocidade/loop inválidos e pontos fora dos limites. **Não executados**; builds não executados.
+- Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `phase_validation.py`, `tests/test_grid_phase.py`, novo `MovingObstacleDraftTest.kt`, `docs/ANDROID.md`, `docs/ROADMAP.md`, `CHANGELOG.md` e este arquivo.
+- **Próximo submódulo:** Fase 6, propriedades editáveis de armadilhas e zonas (raio, dano, trigger contact/proximity/timed, alcance e atraso; zona segura com raio). Depois continuar com inimigos e demais itens do catálogo.
+- Nenhuma suíte, build ou benchmark executado durante esta missão.
