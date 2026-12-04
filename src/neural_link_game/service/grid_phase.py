@@ -248,6 +248,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         "damage_zone": {"radius", "damage", "trigger", "trigger_range", "delay_seconds"},
         "safe_zone": {"radius"},
         "enemy": {"radius", "behavior", "route", "target_entity_id", "guard_target_id", "speed", "detection_range", "fov_degrees", "guard_radius", "objective", "loop"},
+        "path": {"thickness"},
     }.get(block_type, set())
     unknown = set(properties) - allowed_properties
     if unknown:
@@ -285,6 +286,11 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         if isinstance(impulse, bool) or not isinstance(impulse, (int, float)) or not isfinite(impulse) or impulse < 0:
             raise GridPhaseError(f"{label}: maximum_impulse deve ser número finito não negativo.")
         properties.update(auto_pickup=properties.get("auto_pickup", False), maximum_impulse=float(impulse))
+    if block_type == "path":
+        thickness = properties.get("thickness", 0.25)
+        if isinstance(thickness, bool) or not isinstance(thickness, (int, float)) or not isfinite(thickness) or thickness <= 0:
+            raise GridPhaseError(f"{label}: thickness deve ser positivo e finito.")
+        properties["thickness"] = float(thickness)
     if block_type in {"trap", "damage_zone", "safe_zone"}:
         default_radius = 0.5 if block_type == "trap" else 0.75
         radius = properties.get("radius", max(default_radius, min(_int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura")) / 2.0))
@@ -404,10 +410,14 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     if block.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
         half_x = half_y = block.radius
     else:
-        half_x = (block.width * abs(cos(angle)) + block.height * abs(sin(angle))) / 2.0
-        half_y = (block.width * abs(sin(angle)) + block.height * abs(cos(angle))) / 2.0
-    center_x = block.col + block.footprint_width / 2.0 + block.offset_x
-    center_y = block.row + block.footprint_height / 2.0 + block.offset_y
+        physical_width = block.physical_width
+        physical_height = block.physical_height
+        half_x = (physical_width * abs(cos(angle)) + physical_height * abs(sin(angle))) / 2.0
+        half_y = (physical_width * abs(sin(angle)) + physical_height * abs(cos(angle))) / 2.0
+    center_width = block.width if block.block_type == "path" else block.footprint_width
+    center_height = block.height if block.block_type == "path" else block.footprint_height
+    center_x = block.col + center_width / 2.0 + block.offset_x
+    center_y = block.row + center_height / 2.0 + block.offset_y
     epsilon = 1e-9
     if (
         center_x - half_x < -epsilon or center_y - half_y < -epsilon
@@ -625,6 +635,10 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                 "route": [], "speed": 1.0, "detection_range": 5.0,
                 "fov_degrees": 360.0, "guard_radius": 2.0,
                 "objective": "protect", "loop": False, **block.properties,
+            }
+        elif block.block_type == "path":
+            properties = {
+                "shape": "rect", "width": block.physical_width, "height": block.physical_height, "color": color,
             }
         else:
             properties = {
