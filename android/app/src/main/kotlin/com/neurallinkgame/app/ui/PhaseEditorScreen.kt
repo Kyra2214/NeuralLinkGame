@@ -228,7 +228,7 @@ private fun CanvasToolPalette(
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(Tool.values().filter { it != Tool.Route }, key = { it.name }) { item ->
+            items(Tool.values().filter { it != Tool.Route && it != Tool.Sensor }, key = { it.name }) { item ->
                 FilterChip(
                     selected = selectedTool == item,
                     onClick = { onSelect(item) },
@@ -561,6 +561,48 @@ fun PhaseEditorScreen(
                 }, enabled = routeEditPoints.distinct().size >= 2) { Text("Aplicar rota") }
             }
         }
+        if (sensorEditIndex != null) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Sensor", style = MaterialTheme.typography.labelLarge)
+                FilterChip(
+                    selected = sensorEditMode == SensorEditMode.Range,
+                    onClick = { sensorEditMode = SensorEditMode.Range },
+                    label = { Text("Raio") },
+                )
+                FilterChip(
+                    selected = sensorEditMode == SensorEditMode.FieldOfView,
+                    onClick = { sensorEditMode = SensorEditMode.FieldOfView },
+                    label = { Text("Campo de visão") },
+                )
+                TextButton(onClick = {
+                    sensorEditIndex = null
+                    tool = Tool.Select
+                }) { Text("Cancelar") }
+                Button(onClick = {
+                    val index = sensorEditIndex
+                    val block = index?.let { draft.blocks.getOrNull(it) }
+                    val range = detectionRangeText.replace(',', '.').toDoubleOrNull()
+                    val fov = fovDegreesText.replace(',', '.').toDoubleOrNull()
+                    if (index != null && block != null && range != null && fov != null) {
+                        val error = onEdit {
+                            it.updateBlock(
+                                index, block.type, block.w, block.h,
+                                detectionRange = range, fovDegrees = fov,
+                            )
+                        }
+                        report(error)
+                        if (error == null) {
+                            sensorEditIndex = null
+                            tool = Tool.Select
+                        }
+                    } else onNotify("Informe raio e campo de visão válidos.")
+                }) { Text("Aplicar sensor") }
+            }
+        }
         Text(
             when {
                 draft.start == null -> "1) Toque no quadrado de partida (A)."
@@ -576,6 +618,9 @@ fun PhaseEditorScreen(
                 selectedBlockIndices = selectedBlockIndices, selectedPoint = selectedPoint,
                 selectedCells = cellSelection.cells,
                 routePreviewIndex = routeEditIndex, routePreview = routeEditPoints,
+                sensorPreviewIndex = sensorEditIndex,
+                sensorPreviewRange = detectionRangeText.replace(',', '.').toDoubleOrNull() ?: 0.0,
+                sensorPreviewFov = fovDegreesText.replace(',', '.').toDoubleOrNull() ?: 360.0,
                 zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect,
                 onDragContinuous = { from, to, dx, dy ->
@@ -590,6 +635,26 @@ fun PhaseEditorScreen(
                             val selected = selectedBlockIndices.filter { it in draft.blocks.indices }
                             if (hit in selected && selected.isNotEmpty()) {
                                 report(onEdit { it.moveBlocksByOffset(selected.toSet(), dx, dy) })
+                            }
+                        }
+                    } else if (tool == Tool.Sensor) {
+                        val index = sensorEditIndex
+                        val block = index?.let { draft.blocks.getOrNull(it) }
+                        if (block != null) {
+                            val centerX = block.col + block.footprintWidth / 2.0 + block.offsetX
+                            val centerY = block.row + block.footprintHeight / 2.0 + block.offsetY
+                            val targetX = to.col + 0.5
+                            val targetY = to.row + 0.5
+                            if (sensorEditMode == SensorEditMode.Range) {
+                                val dx = targetX - centerX
+                                val dy = targetY - centerY
+                                detectionRangeText = kotlin.math.sqrt(dx * dx + dy * dy)
+                                    .coerceAtLeast(0.5).toString()
+                            } else {
+                                val angle = Math.toDegrees(kotlin.math.atan2(targetY - centerY, targetX - centerX))
+                                val difference = ((angle - block.rotationDegrees + 540.0) % 360.0) - 180.0
+                                fovDegreesText = (kotlin.math.abs(difference) * 2.0)
+                                    .coerceIn(1.0, 360.0).toString()
                             }
                         }
                     }
@@ -608,6 +673,7 @@ fun PhaseEditorScreen(
                     if (item != Tool.Select) selectedPoint = null
                     routeEditIndex = null
                     routeEditPoints = emptyList()
+                    sensorEditIndex = null
                 },
             )
         }
