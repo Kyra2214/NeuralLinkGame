@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: desenho contínuo de caminhos (CP-111)
+- Ferramenta Caminho desenha segmentos retos entre centros de células, inclusive diagonais, com espessura configurável.
+- Toque cria segmento curto; arraste cria o segmento entre células. Paredes continuam com desenho retangular por arraste.
+- Testes JUnit e contrato Python adicionados, não executados; sem build.
+
+
 ### Editor Android: biblioteca de prefabs reutilizáveis (CP-110)
 - Criado repositório de modelos em `prefabs/` e API `prefabs.list/get/save/delete`.
 - Android permite salvar seleção, listar, inserir por toque na grade e excluir com confirmação.
