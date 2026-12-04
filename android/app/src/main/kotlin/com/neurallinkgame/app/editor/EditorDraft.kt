@@ -332,6 +332,60 @@ data class EditorDraft(
         }
         return EditResult(copy(layers = updated))
     }
+    fun moveLayer(id: String, direction: Int): EditResult {
+        if (id == "default") return EditResult(this, "A camada Principal permanece no topo.")
+        if (direction != -1 && direction != 1) return EditResult(this, "Direção de reordenação inválida.")
+        val ordered = layers.sortedBy { it.order }.toMutableList()
+        val index = ordered.indexOfFirst { it.id == id }
+        if (index < 0) return EditResult(this, "Camada inexistente.")
+        val target = (index + direction).coerceIn(1, ordered.lastIndex)
+        if (target == index) return EditResult(this, "A camada já está nessa posição.")
+        val item = ordered.removeAt(index)
+        ordered.add(target, item)
+        return EditResult(copy(layers = ordered.mapIndexed { order, layer -> layer.copy(order = order) }))
+    }
+
+    fun deleteLayer(id: String, moveBlocksToLayerId: String = "default"): EditResult {
+        if (id == "default") return EditResult(this, "A camada Principal não pode ser excluída.")
+        if (id == moveBlocksToLayerId) return EditResult(this, "Escolha outra camada de destino.")
+        if (layer(id) == null) return EditResult(this, "Camada inexistente.")
+        if (layer(moveBlocksToLayerId) == null) return EditResult(this, "Camada de destino inexistente.")
+        val updatedLayers = layers.filterNot { it.id == id }.sortedBy { it.order }
+            .mapIndexed { order, item -> item.copy(order = order) }
+        val updatedBlocks = blocks.map { block ->
+            if (block.layerId == id) block.copy(layerId = moveBlocksToLayerId) else block
+        }
+        return EditResult(copy(
+            layers = updatedLayers,
+            blocks = updatedBlocks,
+            activeLayerId = if (activeLayerId == id) moveBlocksToLayerId else activeLayerId,
+        ))
+    }
+
+    fun brokenReferenceCount(blockIndex: Int): Int {
+        val block = blocks.getOrNull(blockIndex) ?: return 0
+        val validIds = blocks.indices.map { "block-" + (it + 1).toString().padStart(4, '0') }.toSet() +
+            setOf("start", "goal", "$" + "agent")
+        val references = buildList {
+            add(block.targetEntityId)
+            block.rules.forEach { rule ->
+                add(rule.condition.targetEntityId.orEmpty())
+                add(rule.condition.sourceEntityId.orEmpty())
+                rule.actions.forEach { add(it.targetEntityId.orEmpty()) }
+            }
+        }
+        val broken = references.count { reference ->
+            reference.startsWith("__missing__:") ||
+                (reference.startsWith("block-") && reference !in validIds)
+        }
+        val pairBroken = if (block.type == BlockType.Teleporter && block.teleporterPairId.isNotBlank()) {
+            blocks.count {
+                it.type == BlockType.Teleporter && it.teleporterPairId == block.teleporterPairId
+            } != 2
+        } else false
+        return broken + if (pairBroken) 1 else 0
+    }
+
     fun contains(cell: Cell): Boolean = cell.col in 0 until cols && cell.row in 0 until rows
 
     fun setPoint(isStart: Boolean, cell: Cell): EditResult {
@@ -823,7 +877,33 @@ data class EditorDraft(
             return EditResult(this, "Selecione blocos válidos.")
         }
         if (indices.any { !editable(blocks[it]) }) return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
-        return EditResult(copy(blocks = blocks.filterIndexed { index, _ -> index !in indices }))
+        val remainingIndices = blocks.indices.filterNot { it in indices }
+        val newIndexByOld = remainingIndices.withIndex().associate { it.value to it.index }
+        fun remapReference(reference: String?): String? {
+            if (reference.isNullOrBlank() || !reference.startsWith("block-")) return reference
+            val oldIndex = reference.removePrefix("block-").toIntOrNull()?.minus(1) ?: return reference
+            if (oldIndex !in blocks.indices || oldIndex in indices) return "__missing__:$reference"
+            val newIndex = newIndexByOld[oldIndex] ?: return "__missing__:$reference"
+            return "block-" + (newIndex + 1).toString().padStart(4, '0')
+        }
+        val remaining = remainingIndices.map { oldIndex ->
+            val block = blocks[oldIndex]
+            block.copy(
+                targetEntityId = remapReference(block.targetEntityId).orEmpty(),
+                rules = block.rules.map { rule ->
+                    rule.copy(
+                        condition = rule.condition.copy(
+                            targetEntityId = remapReference(rule.condition.targetEntityId),
+                            sourceEntityId = remapReference(rule.condition.sourceEntityId),
+                        ),
+                        actions = rule.actions.map { action ->
+                            action.copy(targetEntityId = remapReference(action.targetEntityId))
+                        },
+                    )
+                },
+            )
+        }
+        return EditResult(copy(blocks = remaining))
     }
 
     /** Insere um prefab no ponto âncora, mantendo offsets, camadas ativas e grupos internos. */
