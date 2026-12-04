@@ -78,7 +78,7 @@ class EnemyDraftTest {
         )
         val unsafeRoute = draft().updateBlock(
             0, BlockType.Enemy, 1, 1, behavior = "patrol",
-            route = listOf(Cell(0, 0), Cell(6, 6)),
+            route = listOf(Cell(0, 0), Cell(6, 6)), radius = 0.8,
         )
 
         listOf(missingPursuitTarget, missingGuardTarget, invalidFov, unsafeRoute).forEach {
