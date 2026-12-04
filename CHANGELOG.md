@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: edição visual de rotas (CP-112)
+- Obstáculos móveis e inimigos podem entrar em modo de rota visual, com pontos por toque e prévia no canvas.
+- Adicionados desfazer ponto, limpar, cancelar e aplicar; validação continua no `EditorDraft.updateBlock()`.
+- Testes JUnit e contrato Python adicionados, não executados; sem build.
+
+
 ### Editor Android: desenho contínuo de caminhos (CP-111)
 - Ferramenta Caminho desenha segmentos retos entre centros de células, inclusive diagonais, com espessura configurável.
 - Toque cria segmento curto; arraste cria o segmento entre células. Paredes continuam com desenho retangular por arraste.
