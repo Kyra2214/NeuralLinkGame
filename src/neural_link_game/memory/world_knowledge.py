@@ -507,9 +507,20 @@ class WorldKnowledgeMemory:
             if not doomed:
                 continue
             if self._message_archiver is not None:
-                self._message_archiver(map_id, doomed)
-                self._chat_stats["archived"] += len(doomed)
+                owner = getattr(self._message_archiver, "__self__", None)
+                archive_in_transaction = getattr(owner, "archive_in_transaction", None)
+            else:
+                archive_in_transaction = None
             with self._write("chat") as connection:
+                if callable(archive_in_transaction):
+                    # O depósito e o chat compartilham o mesmo SQLite: arquivar e
+                    # apagar usam a mesma conexão/savepoint e nunca deixam lacunas.
+                    archive_in_transaction(connection, map_id, doomed)
+                elif self._message_archiver is not None:
+                    # Compatibilidade com depósitos externos em outro arquivo.
+                    self._message_archiver(map_id, doomed)
+                if self._message_archiver is not None:
+                    self._chat_stats["archived"] += len(doomed)
                 cursor = connection.execute(
                     "DELETE FROM collective_messages WHERE map_id=? AND message_id<=?",
                     (map_id, horizon),
