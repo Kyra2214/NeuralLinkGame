@@ -93,7 +93,7 @@ fun PhaseTestScreen(
                             else -> "Em teste"
                         },
                         when (ui.phaseState) {
-                            "won" -> NlgTheme.colors.success
+                            "won" -> Color(0xFF4CAF50)
                             "failed" -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.primary
                         },
