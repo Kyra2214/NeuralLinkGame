@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from math import isfinite
+from math import cos, isfinite, sin
 from typing import Any
 
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
@@ -64,7 +64,7 @@ class PhaseValidator:
                     )
                 )
                 continue
-            issues.extend(self._validate_properties(entity, definition))
+            issues.extend(self._validate_properties(entity, definition, phase))
             issues.extend(self._validate_references(entity, by_id))
             issues.extend(self._validate_rules(entity, by_id))
 
@@ -80,6 +80,7 @@ class PhaseValidator:
         self,
         entity: PhaseEntity,
         definition: ElementDefinition,
+        phase: PhaseDocument,
     ) -> list[PhaseValidationIssue]:
         issues: list[PhaseValidationIssue] = []
         for spec in definition.properties:
@@ -159,6 +160,27 @@ class PhaseValidator:
                                 entity.entity_id,
                             )
                         )
+                        continue
+                    if entity.entity_type == "moving_obstacle":
+                        width = float(entity.properties.get("width", 1.0))
+                        height = float(entity.properties.get("height", 1.0))
+                        angle = entity.transform.rotation_radians
+                        half_x = (width * abs(cos(angle)) + height * abs(sin(angle))) / 2.0
+                        half_y = (width * abs(sin(angle)) + height * abs(cos(angle))) / 2.0
+                        x, y = float(point["x"]), float(point["y"])
+                        if (
+                            x < half_x - 1e-9 or y < half_y - 1e-9
+                            or x > phase.world_width - half_x + 1e-9
+                            or y > phase.world_height - half_y + 1e-9
+                        ):
+                            issues.append(
+                                PhaseValidationIssue(
+                                    "route.out_of_bounds",
+                                    IssueSeverity.ERROR,
+                                    f"Ponto {index} da rota ultrapassa os limites seguros do obstáculo móvel.",
+                                    entity.entity_id,
+                                )
+                            )
         return issues
 
     def _validate_references(
