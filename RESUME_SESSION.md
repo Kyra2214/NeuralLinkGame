@@ -1,6 +1,6 @@
 # NeuralLinkGame: retomada de sessão
 
-**Atualizado:** 2026-12-03  
+**Atualizado:** 2026-12-04  
 **Branch autorizada:** `main`  
 **Estado:** protótipo em desenvolvimento. Não há release publicada.
 
@@ -656,3 +656,16 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `removeBlocks()` remapeia referências de teleporte, guarda e regras; alvos removidos viram `__missing__:` e `brokenReferenceCount()` sinaliza no inspetor, inclusive pares de teletransportadores incompletos.
 - Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md`.
 - Próximo: ajuda contextual, documentação navegável e revisão final da Fase 18.
+
+
+## CP-117 — ajuda contextual e documentação navegável (2026-12-04)
+
+- A ajuda contextual do editor foi preservada e detalhada para cada ferramenta da paleta: seleção, células, sensores, pontos A/B, piso, caminho, parede, obstáculos, armadilhas, zonas, chaves, portas, teletransportadores, caixas, inimigos e rotas.
+- Os textos distinguem overlays não bloqueantes de entidades físicas e explicam ações importantes, como vínculo recíproco de teletransportadores, seleção temporária de células e aplicação de rota/sensor.
+- Criado `docs/INDEX.md`, índice navegável por tarefa e subsistema.
+- Reescrito `docs/USER_GUIDE.md` para refletir o fluxo atual do editor Android, playtest, camadas, hierarquia, prefabs e ferramentas CLI; removidas afirmações obsoletas de que o editor por toque não existe.
+- README agora aponta para o índice, guia do usuário e guia Android.
+- Adicionado contrato em `tests/test_android_ui_contract.py` para exigir ajuda específica em todas as ferramentas.
+- Arquivos alterados: `PhaseEditorScreen.kt`, `tests/test_android_ui_contract.py`, `docs/INDEX.md`, `docs/USER_GUIDE.md`, `README.md`, `RESUME_SESSION.md`.
+- **Validação:** testes e build ainda não executados nesta etapa; executar o contrato Python focado e a suíte Android/Python compatível antes de marcar a Fase 18 como concluída.
+- **Próximo:** revisar o contrato do editor e os documentos de extensão; depois executar a validação final da Fase 18, incluindo testes JUnit/Kotlin e build Android quando o ambiente permitir.
