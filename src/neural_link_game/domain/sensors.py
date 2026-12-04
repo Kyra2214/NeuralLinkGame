@@ -640,7 +640,7 @@ def build_sensors_from_config(
             if world_bounds is None:
                 raise ValueError("O sensor world_bounds exige os limites da fase.")
             max_distance = item.get("max_distance", 8.0)
-            sensors.append(WorldBoundarySensor(world_bounds, max_distance=float(max_distance)))
+            sensors.append(WorldBoundarySensor(world_bounds, max_distance=max_distance))
         elif sensor_type == "contact":
             sensors.append(ContactSensor())
         elif sensor_type == "body_dimensions":

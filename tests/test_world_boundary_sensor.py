@@ -21,6 +21,8 @@ class WorldBoundarySensorTests(unittest.TestCase):
     def test_sensor_requires_world_bounds_when_built_from_config(self):
         with self.assertRaises(ValueError):
             build_sensors_from_config([{"type": "world_bounds"}])
+        with self.assertRaises(ValueError):
+            build_sensors_from_config([{"type": "world_bounds", "max_distance": True}], world_bounds=(0, 0, 10, 10))
 
     def test_default_circle_sensor_contract_remains_26_values(self):
         loaded = PhaseLoader().load(create_simple_route_phase(), spawn_individual=True)

@@ -477,3 +477,9 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Arquivos:** domain/sensors.py, engine/phase_loader.py, tests/test_world_boundary_sensor.py, docs/SENSORS.md, docs/ROADMAP.md, CHANGELOG.md.
 - **Validação:** testes escritos, não executados; build não executado.
 - **Próximo:** completar auditoria da Fase 10.
+
+## CP-097 — validação estrita da configuração do sensor de bordas
+
+- Removida conversão prematura para float na fábrica do sensor, que transformava booleanos em números válidos antes da validação de domínio.
+- A validação do próprio WorldBoundarySensor agora recebe o valor original e rejeita bool/non-finite/non-positive.
+- Teste de regressão adicional escrito, não executado.
