@@ -512,3 +512,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `EpisodeComparison` compara score, conclusão, passos e distância; integração do fluxo de comparação no laboratório ainda pendente. Visualização individual fica na Fase 24.
 - Auditoria: `docs/audits/AUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md`.
 - Próximo: auditoria da Fase 13, população e execução paralela.
+
+
+## CP-101 — auditoria da Fase 13 (2026-12-04)
+
+- Corrigido `src/neural_link_game/examples/run_a_to_b_population.py`: população ativa padrão agora é 10, alinhada a `PopulationFactory.REFERENCE_SIZE` e à referência do Roadmap. `--population-size` ainda permite valor explícito.
+- Auditoria confirmou isolamento de indivíduos, seeds determinísticas, lockstep, lote headless, threads opcionais, execução cooperativa em duas fases, estados e limites de recursos.
+- Visualização simultânea/seleção visual permanece na Fase 24; nenhum benchmark de paralelismo foi executado.
+- Sem testes, builds ou experimentos. Auditoria: `docs/audits/AUDIT_PHASE13_POPULATION_2026-12-04.md`.
+- Próximo: auditoria da Fase 14, avaliação, seleção e evolução.
