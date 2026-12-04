@@ -2083,16 +2083,28 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
  * Linhas finas só aparecem quando há espaço (a cada 1, 5, 10… quadrados), para grades grandes continuarem legíveis.
  */
 private fun editorToolHelp(tool: Tool): String = when (tool) {
-    Tool.Select -> "Objetos: toque para selecionar blocos ou grupos. Arraste para mover; o inspetor permite alterar propriedades."
-    Tool.SelectCells -> "Células: selecione uma região da grade para operações de seleção e inspeção."
-    Tool.Move -> "Mover: arraste o mapa para navegar sem alterar a posição dos blocos."
-    Tool.Start -> "Partida A: toque em uma célula livre para definir o ponto inicial do agente."
-    Tool.Goal -> "Chegada B: toque em uma célula livre para definir o objetivo final."
-    Tool.Path -> "Caminho: arraste entre duas células para criar um segmento reto, inclusive diagonal. Ajuste a espessura antes de desenhar."
-    Tool.Route -> "Rota: no inspetor de um obstáculo móvel/inimigo, toque na grade para acrescentar pontos; aplique quando houver pelo menos dois pontos distintos."
-    Tool.Sensor -> "Sensor: no inspetor de um inimigo, arraste no modo Raio ou Campo de visão para ajustar a percepção."
-    Tool.Erase -> "Apagar: toque em um bloco para removê-lo. Referências a entidades removidas são remapeadas ou marcadas para correção."
-    else -> "Desenho: toque cria um bloco curto; arraste para definir sua área. O inspetor oferece dimensões, rotação, offsets e propriedades específicas."
+    Tool.Move -> "Mover: arraste o canvas para navegar sem alterar a fase. Use pinça para aproximar ou afastar; solte os gestos para voltar a editar."
+    Tool.Select -> "Objetos: toque em blocos para selecionar e arraste para mover. Use a hierarquia para selecionar grupos inteiros; o inspetor edita as propriedades da seleção."
+    Tool.SelectCells -> "Células: toque para alternar células individuais ou arraste para selecionar uma região retangular. A seleção é temporária e não altera o conteúdo da fase."
+    Tool.Sensor -> "Sensor: selecione um inimigo e abra Editar sensor visualmente no inspetor. Escolha Raio ou Campo de visão, arraste no canvas e toque em Aplicar sensor para gravar."
+    Tool.Start -> "Partida A: toque em uma célula livre para definir onde o agente começa. Existe apenas um ponto A; mova-o pela ferramenta Objetos."
+    Tool.Goal -> "Chegada B: toque em uma célula livre para definir o objetivo. Existe apenas um ponto B; mova-o pela ferramenta Objetos."
+    Tool.Floor -> "Piso: toque ou arraste para criar uma área visual de piso. O piso é um overlay não bloqueante; ajuste cor e dimensões no inspetor."
+    Tool.Path -> "Caminho: arraste entre células para criar um segmento contínuo, inclusive diagonal. Ajuste a espessura e a cor no inspetor; caminho é um overlay não bloqueante."
+    Tool.Route -> "Rota: selecione um obstáculo móvel ou inimigo e abra Editar rota visualmente. Toque na grade para adicionar pontos; desfaça ou limpe pontos e aplique uma rota com pelo menos dois pontos distintos."
+    Tool.Wall -> "Parede: toque para criar uma parede pequena ou arraste para desenhar um retângulo. A parede participa da colisão e pode bloquear a passagem entre A e B."
+    Tool.Obstacle -> "Obstáculo: toque ou arraste para posicionar e dimensionar. Use o inspetor para ajustar tamanho, rotação e offsets; confira colisões e alcançabilidade antes de salvar."
+    Tool.Platform -> "Plataforma: desenhe a área na grade e ajuste suas dimensões e propriedades no inspetor. Use Testar fase para observar como ela interage com o agente."
+    Tool.Trap -> "Armadilha: posicione a entidade e configure no inspetor raio, dano, modo de acionamento (contato, proximidade ou temporizado), alcance e atraso."
+    Tool.Hazard -> "Perigo: crie uma zona de dano e ajuste raio e dano no inspetor. Teste a fase para observar o efeito no agente."
+    Tool.SafeZone -> "Zona segura: posicione a área e ajuste seu raio no inspetor. A zona é uma entidade do cenário, separada do indivíduo neural."
+    Tool.Key -> "Chave: posicione o item e defina um ID estável no inspetor. Use o mesmo ID nas condições Possui item de regras que dependam dessa chave."
+    Tool.Door -> "Porta: posicione a porta e configure suas regras no painel Gatilhos e conexões. Ações de regra podem alterar o estado da entidade."
+    Tool.Teleporter -> "Teletransporte: crie os pontos e vincule cada um ao ID do outro no inspetor. O vínculo deve ser recíproco; referências incompletas aparecem como aviso na hierarquia."
+    Tool.Crate -> "Caixa: posicione e dimensione o objeto. Regras de cenário podem usar ações de carregar, soltar ou empurrar quando aplicáveis."
+    Tool.MovingObstacle -> "Obstáculo móvel: posicione o bloco, abra Editar rota visualmente e marque pelo menos dois pontos. Ajuste velocidade e repetição no inspetor."
+    Tool.Enemy -> "Inimigo: escolha patrulha, perseguição ou guarda no inspetor. Configure rota ou IDs de alvo exigidos pelo comportamento; raio e campo de visão podem ser ajustados visualmente."
+    Tool.Erase -> "Borracha: toque em um bloco para removê-lo. Referências a entidades removidas são remapeadas quando possível e sinalizadas para correção quando o alvo deixa de existir."
 }
 
 @Composable
