@@ -2185,6 +2185,51 @@ private fun GridCanvas(
             val glyph = measurer.measure(letter, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             drawText(glyph, topLeft = center - Offset(glyph.size.width / 2f, glyph.size.height / 2f))
         }
+        val eventConnections = buildSet {
+            draft.blocks.forEachIndexed { sourceIndex, source ->
+                source.rules.flatMap { it.actions }
+                    .filter { it.type == "emit_event" && !it.eventName.isNullOrBlank() }
+                    .forEach { action ->
+                        val eventName = action.eventName
+                        draft.blocks.forEachIndexed { targetIndex, target ->
+                            val receives = target.rules.any { rule ->
+                                rule.condition.type == "event" &&
+                                    rule.condition.eventName == eventName &&
+                                    (rule.condition.sourceEntityId == null ||
+                                        rule.condition.sourceEntityId == "block-${(sourceIndex + 1).toString().padStart(4, '0')}")
+                            }
+                            if (receives && (
+                                    selectedBlockIndices.isEmpty() ||
+                                        sourceIndex in selectedBlockIndices ||
+                                        targetIndex in selectedBlockIndices
+                                )
+                            ) add(sourceIndex to targetIndex)
+                        }
+                    }
+            }
+        }
+        eventConnections.forEach { (sourceIndex, targetIndex) ->
+            val source = draft.blocks[sourceIndex]
+            val target = draft.blocks[targetIndex]
+            val from = Offset(
+                offset.x + (source.col + source.footprintWidth / 2.0 + source.offsetX).toFloat() * scale,
+                offset.y + (source.row + source.footprintHeight / 2.0 + source.offsetY).toFloat() * scale,
+            )
+            val to = Offset(
+                offset.x + (target.col + target.footprintWidth / 2.0 + target.offsetX).toFloat() * scale,
+                offset.y + (target.row + target.footprintHeight / 2.0 + target.offsetY).toFloat() * scale,
+            )
+            val connectionColor = Color(0xFFB388FF)
+            drawLine(
+                connectionColor,
+                from,
+                to,
+                strokeWidth = max(2f, scale * 0.045f),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
+            )
+            drawCircle(connectionColor, radius = max(3f, scale * 0.09f), center = from)
+            drawCircle(connectionColor, radius = max(3f, scale * 0.09f), center = to)
+        }
         if (routePreviewIndex != null && routePreview.isNotEmpty()) {
             val routeType = draft.blocks.getOrNull(routePreviewIndex)?.type
             val routeColor = if (routeType == BlockType.Enemy) Color(0xFFFF8C8C) else Color(0xFF35C6F4)
