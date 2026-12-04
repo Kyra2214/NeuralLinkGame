@@ -1,4 +1,12 @@
 ## [Unreleased] - 2026-12-04
+### Editor de fases: inimigos editáveis (CP-084, parcial)
+- Adicionado `enemy` como ferramenta circular com comportamentos patrol, pursue e guard; propriedades de raio, rota, velocidade, ciclo, alvo, alvo protegido, alcance de detecção, FOV, raio de guarda e objetivo.
+- Rotas de patrulha são desenhadas no canvas; rascunho, serialização, validação do grid e PhaseValidator preservam e verificam configurações/referências.
+- `PhaseLoader` integra os comportamentos existentes e resolve `$agent` para o indivíduo criado quando solicitado.
+- Testes Python/JUnit adicionados para comportamentos, round-trip, referências, alias e rejeição de dados inválidos. Não executados; build Android não executado.
+- Permanecem pendentes: seleção explícita de pares de teletransportador e refinamento da paleta visual.
+
+
 ### Editor de fases: propriedades de armadilhas e zonas (CP-083, parcial)
 - `trap` e `damage_zone` agora permitem editar raio, dano, gatilho (contato/proximidade/temporizado), alcance e atraso; `safe_zone` permite editar raio.
 - Rascunho, serialização, validação do núcleo, hit-test, renderização e carregamento runtime preservam os valores; `TrapState`/`CircularZone` recebem as propriedades.
