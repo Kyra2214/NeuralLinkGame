@@ -75,6 +75,35 @@ private enum class Tool(val label: String) {
     Teleporter("Teletransporte"), Crate("Caixa"), MovingObstacle("Obstáculo móvel"), Enemy("Inimigo"), Erase("Borracha"),
 }
 
+private fun Tool.previewColor(): Color = when (this) {
+    Tool.Start -> Color(0xFF35C6F4)
+    Tool.Goal -> Color(0xFF64C56A)
+    Tool.Floor -> Color(0xFF39434F)
+    Tool.Path -> Color(0xFF596675)
+    Tool.Wall -> Color(0xFF7D8794)
+    Tool.Obstacle -> Color(0xFF8A6D4B)
+    Tool.Platform -> Color(0xFF648A9A)
+    Tool.Trap -> Color(0xFFBD594E)
+    Tool.Hazard -> Color(0xFFA94343)
+    Tool.SafeZone -> Color(0xFF438B70)
+    Tool.Key -> Color(0xFFD4B84C)
+    Tool.Door -> Color(0xFF9A8050)
+    Tool.Teleporter -> Color(0xFF8B68BD)
+    Tool.Crate -> Color(0xFF9A7656)
+    Tool.MovingObstacle -> Color(0xFFB18A4A)
+    Tool.Enemy -> Color(0xFFB84C54)
+    else -> Color(0xFF8A929C)
+}
+
+private fun Tool.previewGlyph(): String = when (this) {
+    Tool.Start, Tool.Goal, Tool.Trap, Tool.Hazard, Tool.SafeZone, Tool.Key, Tool.Teleporter, Tool.Enemy -> "●"
+    Tool.Path -> "━"
+    Tool.Erase -> "⌫"
+    Tool.Select -> "▣"
+    Tool.SelectCells -> "▦"
+    Tool.Move -> "✋"
+    else -> "■"
+}
 private fun parseEditorColor(hex: String?, fallback: Color): Color {
     val value = hex?.removePrefix("#") ?: return fallback
     if (!Regex("^[0-9A-Fa-f]{6}$").matches(value)) return fallback
@@ -351,7 +380,12 @@ fun PhaseEditorScreen(
                         if (item != Tool.SelectCells) cellSelection = GridCellSelection()
                         if (item != Tool.Select) selectedPoint = null
                     },
-                    label = { Text(item.label) },
+                    label = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(item.previewGlyph(), color = item.previewColor(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(item.label)
+                    }
+                },
                 )
             }
         }
@@ -924,13 +958,24 @@ fun PhaseEditorScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(element.label, style = MaterialTheme.typography.titleSmall)
+                                    Row(
+                                        Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            if (element.shape == "circle") "●" else "■",
+                                            color = parseEditorColor(element.previewColor, MaterialTheme.colorScheme.onSurface),
+                                            style = MaterialTheme.typography.titleLarge,
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(element.label, style = MaterialTheme.typography.titleSmall)
                                         Text(
                                             "${element.category} · ${element.shape}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
+                                        }
                                     }
                                     if (toolForElement != null) {
                                         Button(onClick = {
