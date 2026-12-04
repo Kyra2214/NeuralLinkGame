@@ -36,6 +36,31 @@ def _has_evidence(value: Any) -> bool:
     return value is not None and value != "" and value != [] and value != {}
 
 
+def _payload_from_first_independent_evidence(
+    connection: sqlite3.Connection, record_id: str
+) -> dict[str, Any] | None:
+    row = connection.execute(
+        """
+        SELECT state_json, action_json, consequence_json, metadata_json
+        FROM discovery_evidence
+        WHERE record_id=? AND independent_confirmation=1
+        ORDER BY recorded_at, evidence_id LIMIT 1
+        """,
+        (record_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return {
+        "state": None if row["state_json"] is None else json.loads(row["state_json"]),
+        "action": None if row["action_json"] is None else json.loads(row["action_json"]),
+        "consequence": (
+            None if row["consequence_json"] is None
+            else json.loads(row["consequence_json"])
+        ),
+        "metadata": json.loads(row["metadata_json"]),
+    }
+
+
 # Dados completos permanecem no acervo de auditoria. A consulta entregue ao cérebro
 # contém apenas resultados/evidências, nunca observações brutas, ações ou localização.
 _AGENT_PRIVATE_KEYS = frozenset({
@@ -409,16 +434,28 @@ class CollectiveMemory:
                     (record_id,),
                 ).fetchone()[0])
                 current = connection.execute(
-                    "SELECT status FROM discoveries WHERE record_id = ?",
+                    "SELECT status, payload_json FROM discoveries WHERE record_id = ?",
                     (record_id,),
                 ).fetchone()
                 current_status = str(current["status"])
                 if current_status == "candidate" and independent_sources >= 2:
                     was_candidate = True
+                    current_payload = json.loads(current["payload_json"])
+                    if any(
+                        not _has_evidence(current_payload.get(key))
+                        for key in ("state", "action", "consequence")
+                    ):
+                        current_payload = (
+                            _payload_from_first_independent_evidence(connection, record_id)
+                            or current_payload
+                        )
                     connection.execute(
-                        "UPDATE discoveries SET status='validated', confidence=1.0 "
-                        "WHERE record_id=?",
-                        (record_id,),
+                        """
+                        UPDATE discoveries
+                        SET status='validated', confidence=1.0, payload_json=?
+                        WHERE record_id=?
+                        """,
+                        (_json(current_payload), record_id),
                     )
                     validation_status = "validated"
                     reviewer = "independent-evidence"
@@ -955,7 +992,7 @@ class CollectiveMemory:
                 # A importação pode juntar evidências de dois bancos que tinham
                 # apenas um candidato cada. Recalcular a validação após o merge.
                 current = connection.execute(
-                    "SELECT status FROM discoveries WHERE record_id=?",
+                    "SELECT status, payload_json FROM discoveries WHERE record_id=?",
                     (item["record_id"],),
                 ).fetchone()
                 independent_rows = connection.execute(
@@ -977,16 +1014,27 @@ class CollectiveMemory:
                 }:
                     next_status = "validated" if current_status == "candidate" else "disputed"
                     confidence = 1.0 if next_status == "validated" else 0.5
+                    current_payload = json.loads(current["payload_json"])
+                    if next_status == "validated" and any(
+                        not _has_evidence(current_payload.get(key))
+                        for key in ("state", "action", "consequence")
+                    ):
+                        current_payload = (
+                            _payload_from_first_independent_evidence(
+                                connection, item["record_id"]
+                            ) or current_payload
+                        )
                     connection.execute(
                         """
-                        UPDATE discoveries SET status=?, confidence=?,
+                        UPDATE discoveries SET status=?, confidence=?, payload_json=?,
                             last_seen_at=MAX(last_seen_at, ?),
                             observation_count=MAX(observation_count, ?)
                         WHERE record_id=?
                         """,
                         (
-                            next_status, confidence, float(item["last_seen_at"]),
-                            len(independent_rows), item["record_id"],
+                            next_status, confidence, _json(current_payload),
+                            float(item["last_seen_at"]), len(independent_rows),
+                            item["record_id"],
                         ),
                     )
                     evidence_signature = ",".join(sorted(
