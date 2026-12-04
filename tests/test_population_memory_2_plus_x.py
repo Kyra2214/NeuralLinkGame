@@ -6,22 +6,23 @@ from neural_link_game.memory.population_memory import PopulationMemoryManager
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
-def test_collective_memory_and_chat_deposit_reuse_the_two_shared_databases(tmp_path):
+def test_two_core_databases_plus_experiment_scoped_collective_store(tmp_path):
     manager = PopulationMemoryManager(tmp_path)
-    collective = CollectiveMemory(manager.heritage_path)
+    collective_path = tmp_path / "collective.sqlite3"
+    collective = CollectiveMemory(collective_path)
     world = WorldKnowledgeMemory(
         manager.heritage_path,
         chat_database_path=manager.chat_path,
     )
-    deposit = CollectiveExperienceDeposit(manager.chat_path)
+    deposit = CollectiveExperienceDeposit(collective_path)
     manager.acquire("agent-1")
 
-    assert collective.database_path == manager.heritage_path
+    assert collective.database_path == collective_path
     assert world.database_path == manager.heritage_path
     assert world.chat_database_path == manager.chat_path
-    assert deposit.path == manager.chat_path
-    assert manager.database_count == 3
-    assert len(tuple(tmp_path.glob("*.sqlite3"))) == 2
+    assert deposit.path == collective_path
+    assert manager.database_count == 3  # dois centrais + um slot individual
+    assert len(tuple(tmp_path.glob("*.sqlite3"))) == 3  # inclui o auxiliar do experimento
     assert len(tuple((tmp_path / "individuals").glob("individual-*.sqlite3"))) == 1
 
 
