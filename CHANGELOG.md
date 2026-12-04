@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### População: padrão de dez indivíduos e auditoria da Fase 13 (CP-101)
+- Alinhado o executor A→B à população de referência: o padrão de `--population-size` passou de 5 para 10; valor explícito continua aceito.
+- Auditoria confirmou isolamento de mundos/cérebros, seeds determinísticas, lockstep, lote headless, threads opcionais, execução cooperativa em duas fases, estados e limites de recursos.
+- Visualização simultânea permanece na Fase 24; nenhum benchmark de paralelismo foi presumido.
+- Auditoria estática, sem testes, builds ou experimentos.
+
+
 ### Auditoria da Fase 12: indivíduo neural e aprendizado individual (CP-100)
 - Confirmado o ciclo neural, experiência por transição, métricas separadas, snapshots e persistência do cérebro.
 - Documentados os produtores automáticos de descoberta e a ausência de chamadores de `report_wrong_path()`; colisões não são classificadas como erro semântico.
