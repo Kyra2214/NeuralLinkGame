@@ -759,6 +759,7 @@ data class EditorDraft(
                             .put("damage", it.damage).put("trigger", it.triggerMode)
                             .put("trigger_range", it.triggerRange).put("delay_seconds", it.delaySeconds)
                         BlockType.SafeZone -> properties.put("radius", it.radius)
+                        BlockType.Path -> properties.put("thickness", it.thickness)
                         BlockType.Enemy -> {
                             properties.put("radius", it.radius).put("behavior", it.behavior)
                                 .put("speed", it.speed).put("detection_range", it.detectionRange)
@@ -859,6 +860,7 @@ data class EditorDraft(
                     fovDegrees = item.optJSONObject("properties")?.optDouble("fov_degrees", 360.0) ?: 360.0,
                     guardRadius = item.optJSONObject("properties")?.optDouble("guard_radius", 2.0) ?: 2.0,
                     objective = item.optJSONObject("properties")?.optString("objective", "protect") ?: "protect",
+                    thickness = item.optJSONObject("properties")?.optDouble("thickness", 0.25) ?: 0.25,
                 )
             }
             val activeLayer = params.optString("active_layer_id", "default")
