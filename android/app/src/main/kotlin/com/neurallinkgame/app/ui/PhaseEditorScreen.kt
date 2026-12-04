@@ -637,6 +637,82 @@ fun PhaseEditorScreen(
                             )
                         }
                     }
+                    BlockType.Enemy -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(selected = behaviorText == "patrol", onClick = { behaviorText = "patrol" }, label = { Text("Patrulha") })
+                            FilterChip(selected = behaviorText == "pursue", onClick = { behaviorText = "pursue" }, label = { Text("Perseguir") })
+                            FilterChip(selected = behaviorText == "guard", onClick = { behaviorText = "guard" }, label = { Text("Proteger") })
+                        }
+                        OutlinedTextField(
+                            radiusText, { radiusText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                            label = { Text("Raio") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (behaviorText == "patrol" || routeText.isNotBlank()) {
+                            OutlinedTextField(
+                                routeText, { routeText = it.take(1200) },
+                                label = { Text("Rota (coluna,linha; coluna,linha)") },
+                                placeholder = { Text("2,2; 6,2; 6,6") },
+                                supportingText = { Text("Patrulha exige dois pontos diferentes. Rota opcional para fallback.") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (behaviorText == "pursue" || behaviorText == "guard") {
+                            OutlinedTextField(
+                                targetEntityIdText, { targetEntityIdText = it.take(100) },
+                                label = { Text("ID do alvo (ex.: start, goal, block-0001 ou \$agent)") },
+                                singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (behaviorText == "guard") {
+                            OutlinedTextField(
+                                guardTargetIdText, { guardTargetIdText = it.take(100) },
+                                label = { Text("ID do objeto protegido") },
+                                singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                speedText, { speedText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Velocidade") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                detectionRangeText, { detectionRangeText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Alcance de detecção") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                fovDegreesText, { fovDegreesText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Campo de visão °") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                guardRadiusText, { guardRadiusText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Raio de guarda") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        OutlinedTextField(
+                            objectiveText, { objectiveText = it.take(80) },
+                            label = { Text("Objetivo do inimigo") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (behaviorText == "patrol") {
+                            FilterChip(
+                                selected = loopEnabled,
+                                onClick = { loopEnabled = !loopEnabled },
+                                label = { Text(if (loopEnabled) "Patrulha em ciclo" else "Vai e volta") },
+                            )
+                        }
+                    }
                     BlockType.Trap, BlockType.Hazard -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
@@ -691,6 +767,7 @@ fun PhaseEditorScreen(
                                 val defaultRadius = when (type) {
                                     BlockType.Trap -> maxOf(0.5, minOf(selected.w, selected.h) / 2.0)
                                     BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(selected.w, selected.h) / 2.0)
+                                    BlockType.Enemy -> 0.4
                                     else -> selected.radius
                                 }
                                 if (type in setOf(BlockType.Trap, BlockType.Hazard, BlockType.SafeZone)) {
@@ -765,6 +842,7 @@ fun PhaseEditorScreen(
                                 "teleporter" -> Tool.Teleporter
                                 "crate" -> Tool.Crate
                                 "moving_obstacle" -> Tool.MovingObstacle
+                                "enemy" -> Tool.Enemy
                                 else -> null
                             }
                             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -1018,6 +1096,7 @@ private fun GridCanvas(
             BlockType.Teleporter -> Color(0xFF8B68BD)
             BlockType.Crate -> Color(0xFF9A7656)
             BlockType.MovingObstacle -> Color(0xFFB18A4A)
+            BlockType.Enemy -> Color(0xFFB84C54)
         }
 
         draft.blocks.forEachIndexed { index, block ->
@@ -1046,18 +1125,18 @@ private fun GridCanvas(
                     }
                 }
             }
-            if (block.type == BlockType.MovingObstacle && block.route.isNotEmpty()) {
+            if ((block.type == BlockType.MovingObstacle || block.type == BlockType.Enemy) && block.route.isNotEmpty()) {
                 val routePoints = block.route.map { point ->
                     Offset(offset.x + (point.col + 0.5f) * scale, offset.y + (point.row + 0.5f) * scale)
                 }
                 routePoints.zipWithNext().forEach { (from, to) ->
-                    drawLine(Color(0xFFFFD166), from, to, strokeWidth = max(2f, scale * 0.035f))
+                    drawLine(if (block.type == BlockType.Enemy) Color(0xFFFF8C8C) else Color(0xFFFFD166), from, to, strokeWidth = max(2f, scale * 0.035f))
                 }
                 if (block.loop && routePoints.size > 2) {
-                    drawLine(Color(0xFFFFD166), routePoints.last(), routePoints.first(), strokeWidth = max(2f, scale * 0.035f))
+                    drawLine(if (block.type == BlockType.Enemy) Color(0xFFFF8C8C) else Color(0xFFFFD166), routePoints.last(), routePoints.first(), strokeWidth = max(2f, scale * 0.035f))
                 }
                 routePoints.forEachIndexed { routeIndex, point ->
-                    drawCircle(if (routeIndex == 0) Color(0xFF35C6F4) else Color(0xFFFFD166), max(3f, scale * 0.12f), point)
+                    drawCircle(if (routeIndex == 0) Color(0xFF35C6F4) else if (block.type == BlockType.Enemy) Color(0xFFFF8C8C) else Color(0xFFFFD166), max(3f, scale * 0.12f), point)
                 }
             }
             if (block.type.circular && index in selectedBlockIndices) {
