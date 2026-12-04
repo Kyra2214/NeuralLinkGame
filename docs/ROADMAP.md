@@ -30,6 +30,14 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - CP-079 permanece parcial até validação final e benchmark comparável visual/headless em aparelho; não há medição física nesta etapa.
 
 
+## CP-080: sincronização da documentação física (2026-12-04)
+
+- Auditoria do `PhysicsSystem` confirmou colisões círculo-círculo, círculo-retângulo, retângulo-retângulo e limites do mundo para ambos os corpos.
+- A broad phase usa sweep-and-prune por AABB antes da narrow phase e expõe contadores de pares possíveis/candidatos.
+- O integrador usa subpassos com deslocamento estimado máximo de 0,2 unidade; isso reduz tunneling, mas não é CCD analítica. A documentação foi corrigida para não declarar ausência de colisão retângulo-retângulo nem prometer CCD.
+- Nenhum código de produção foi alterado neste checkpoint; a implementação já existia. Testes e benchmarks não foram executados nesta missão.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
