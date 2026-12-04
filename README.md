@@ -45,6 +45,9 @@ O protótipo atual combina um núcleo Python de simulação, percepção, redes 
 
 ## Documentação
 
+- [Índice navegável da documentação](docs/INDEX.md)
+- [Guia do usuário Android e CLI](docs/USER_GUIDE.md)
+- [Guia Android](docs/ANDROID.md)
 - [Especificação funcional e técnica](docs/FOUNDATION_SPEC.md)
 - [Arquitetura inicial](docs/ARCHITECTURE.md)
 - [Catálogo de elementos](docs/ELEMENT_CATALOG.md)
