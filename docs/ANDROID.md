@@ -121,3 +121,5 @@ Escrita sem compilar (sem Android SDK/Gradle aqui). Camadas em `android/app/src/
 - **Caminhos com espessura contínua:** selecione `path` e ajuste a espessura em unidades do mundo (por exemplo, 0,25 ou 0,5). O editor preserva o comprimento e orientação do trecho, desenha a faixa com a espessura real, salva o valor no rascunho canônico e valida os limites físicos. `path` e `floor` continuam sendo overlays não bloqueantes para a navegação.
 
 - **Estilo de piso e caminho:** `floor` e `path` aceitam cor hexadecimal `#RRGGBB`, editável no painel e renderizada no canvas. `path` mantém também a espessura contínua. Cores inválidas são recusadas pelo editor e pela validação semântica.
+
+- **Paleta visual integrada:** a faixa de ferramentas do editor mostra uma amostra colorida e um glifo por elemento; a Biblioteca apresenta a forma e a cor de preview definidas pelo catálogo. Os tipos disponíveis na API e no editor usam a mesma definição declarativa, sem rótulos de integração para os tipos suportados.
