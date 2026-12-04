@@ -42,6 +42,14 @@ O projeto já prevê relógio de passo fixo, runner, pausa/avanço de passo, sep
 7. Medir escalabilidade populacional e workers, respeitando determinismo e limites de memória.
 8. Adicionar testes de pausa, retomada, passo único, velocidade acelerada, cancelamento e equivalência de estado lógico entre ritmos de apresentação.
 
+## Implementação parcial — CP-079 (2026-12-04)
+
+- `SimulationRunner.advance_ticks(tick_budget)` executa um orçamento explícito de passos lógicos em um ciclo de coordenação.
+- Cada tick continua usando exatamente `clock.fixed_delta_seconds`; a aceleração não altera o delta temporal nem depende do tempo de parede.
+- `advance_frame(elapsed_seconds)` permanece como caminho de tempo real com acumulador; o modo headless existente permanece independente da interface.
+- Foram adicionados testes de contrato para orçamento exato, pausa/retomada, orçamento zero e entradas inválidas. **Os testes não foram executados nesta missão** e ficam reservados à validação final.
+- Ainda pendentes nesta ADR: integração do orçamento com a coordenação/velocidade visual, política de descarte de quadros atrasados, auditoria completa de imports gráficos e medição comparável headless/visual.
+
 ## Critérios de aceitação
 
 - Mesmo seed, mesma fase e mesma sequência de ticks produzem o mesmo estado lógico, independentemente da taxa de renderização.
