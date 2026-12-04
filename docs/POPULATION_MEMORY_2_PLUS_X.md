@@ -2,14 +2,14 @@
 
 ## Estado da implementação
 
-A arquitetura 2+X está conectada ao executor A/B como modo opt-in; o modo legado continua padrão.
+A arquitetura 2+X é a arquitetura usada pelo executor A→B. O executor inicia com dez indivíduos ativos por padrão; o tamanho pode ser alterado explicitamente.
 
 A regra é:
 - um banco compartilhado de herança: `heritage.sqlite3`;
 - um banco compartilhado de chat: `chat.sqlite3`;
 - um banco SQLite por slot individual: `individuals/individual-NNNN.sqlite3`.
 
-Com cinco indivíduos ativos, a execução cria sete arquivos SQLite. A quantidade de slots individuais acompanha o pico de população simultânea e os slots limpos são reutilizados. O modo legado continua sendo o padrão para não alterar a execução EXP-002 nem seus caminhos de artefatos.
+Com dez indivíduos ativos, a execução cria doze arquivos SQLite: dois compartilhados e dez slots individuais. A quantidade de slots acompanha o pico de população simultânea e slots limpos são reutilizados. A memória coletiva de descobertas está nas tabelas do `heritage.sqlite3`; o depósito de experiências está nas tabelas do `chat.sqlite3`, sem criar arquivos SQLite compartilhados extras.
 
 ## Bancos compartilhados
 
@@ -20,14 +20,14 @@ Contém a memória canônica de herança, a classificação global de descoberta
 - `knowledge_evidence`: evidências append-only com origem, geração, episódio, tick, resultado e detalhes;
 - `individual_knowledge_refs`: referências dos indivíduos para registros canônicos;
 - `consolidation_batches`: protocolo idempotente de consolidação e recuperação;
-- tabelas da `CollectiveMemory`: classificação global de descobertas e evidências;
+- tabelas da `CollectiveMemory`: classificação global de descobertas, evidências, validação e reivindicações de recompensa;
 - tabelas de observação espacial do `WorldKnowledgeMemory`.
 
 A classificação global de descoberta continua sendo uma operação do ambiente para atribuir corretamente os +2 da primeira descoberta. Isso não fornece ao cérebro coordenadas, direção ou distância até B.
 
 ### `chat.sqlite3`
 
-Contém a tabela de mensagens coletivas do `WorldKnowledgeMemory`. O canal transmite resultados e evidências estruturadas, sem vetores de ação, coordenadas, posições, direções ou rotas. Descobertas espaciais são publicadas como `experience-note` (resultado factual, sem localização); mensagens antigas do tipo `area-discovery` permanecem no banco para auditoria, mas não são ingeridas nem distribuídas aos cérebros. As mensagens são lidas com cursor crescente e apagadas a cada 100 rodadas globais, depois de cada indivíduo ativo ter tido uma última oportunidade de ingestão.
+Contém as mensagens do `WorldKnowledgeMemory` e as tabelas do `CollectiveExperienceDeposit` (`archive_cursor`, `context_aggregates` e `discrete_events`). O canal transmite resultados e evidências estruturadas, sem vetores de ação, coordenadas, posições, direções ou rotas. Descobertas espaciais são publicadas como `experience-note` (resultado factual, sem localização); mensagens antigas do tipo `area-discovery` permanecem no banco para auditoria, mas não são ingeridas nem distribuídas aos cérebros. Os indivíduos leem continuamente com cursor crescente. O executor fecha uma rodada global depois de todos os passos e nascimentos; o TTL de duas rodadas arquiva e apaga mensagens antigas na mesma transação do chat.
 
 Um recém-nascido começa no maior ID de mensagem existente no instante do nascimento. Portanto, não recebe retroativamente mensagens publicadas antes de existir. Mensagens endereçadas a outro indivíduo não são entregues. Não há fila de pendências.
 
@@ -60,7 +60,7 @@ Durante a vida, as consultas contextuais dos sensores usam os dados locais e o s
 
 1. **Nascimento:** o executor reserva um slot individual, carrega uma vez as referências ancestrais e inicializa os módulos de memória no mesmo arquivo SQLite.
 2. **Vida:** o indivíduo grava seus resultados, habilidades, descobertas e mensagens interpretadas no próprio banco. O chat é consultado para novos resultados e evidências. A aceitação de conhecimento espacial por coordenada foi descontinuada: cada cérebro decide com base em sua própria percepção e nos fatos recebidos, sem receber uma posição para seguir.
-3. **Ciclo de comunicação:** a cada 100 rodadas globais, todos os indivíduos ainda ativos fazem a ingestão final. Só depois o executor limpa as mensagens daquele ciclo.
+3. **Ciclo de comunicação:** todos os indivíduos ativos consultam continuamente o chat. Ao fim de cada rodada global, o TTL avança; mensagens ficam disponíveis durante a rodada de publicação e as duas rodadas seguintes. Antes da expiração, o depósito arquiva os resultados na mesma transação que apaga as mensagens.
 4. **Morte:** o executor consolida as tabelas genéricas, contextuais, de habilidades e semânticas na herança, preservando evidências e procedência.
 5. **Limpeza:** após o commit da herança, as tabelas de dados do banco individual são limpas e o slot pode ser reutilizado.
 6. **Vitória:** a memória do vencedor também é consolidada. Vidas ainda ativas no encerramento por limite de rodadas ou interrupção mantêm seus bancos individuais intactos.
@@ -88,10 +88,10 @@ Receber, retransmitir ou herdar uma mensagem não equivale a produzir uma observ
 
 ## Como iniciar o modo 2+X
 
-O modo legado continua padrão. Para iniciar uma execução nova e separada:
+O executor A→B já usa 2+X por padrão. Para iniciar uma execução nova e separada:
 
 ```bash
-PYTHONPATH=src python -u -m neural_link_game.examples.run_a_to_b_population --memory-architecture 2+x
+PYTHONPATH=src python -u -m neural_link_game.examples.run_a_to_b_population
 ```
 
 Os caminhos padrão desse modo são:
@@ -103,9 +103,9 @@ O tamanho da população pode ser definido com `--population-size X`. A execuç�
 ## Validação pendente
 
 A integração foi conectada no código, mas ainda precisa passar pela validação automatizada e por uma execução experimental isolada. Não iniciar sobre diretórios de artefatos existentes. A primeira validação deve usar um diretório de artefatos vazio e conferir:
-1. criação de exatamente dois bancos compartilhados e X bancos individuais;
+1. criação de exatamente dois bancos compartilhados (`heritage.sqlite3` e `chat.sqlite3`) e X bancos individuais;
 2. leitura de herança no nascimento e ausência de leituras do banco de herança pelos sensores durante a vida;
 3. persistência local de descobertas, resultados, habilidades e mensagens interpretadas;
-4. limpeza do chat a cada 100 rodadas, sem mensagens antigas para recém-nascidos;
+4. consulta contínua do chat, expiração TTL após duas rodadas e arquivamento transacional antes da limpeza;
 5. consolidação idempotente e reutilização segura dos bancos individuais;
 6. preservação dos bancos das vidas ainda ativas se a execução for interrompida.
