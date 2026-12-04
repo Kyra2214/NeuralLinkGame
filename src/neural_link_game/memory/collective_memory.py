@@ -809,13 +809,26 @@ class CollectiveMemory:
                     confirmation = evidence.get("independent_confirmation", 0)
                     if confirmation not in (0, 1, False, True):
                         raise ValueError("Flag de confirmação independente inválida.")
+                    decoded_evidence: dict[str, Any] = {}
                     for key in ("state_json", "action_json", "consequence_json", "metadata_json"):
                         raw = evidence.get(key)
                         if raw is not None:
                             try:
-                                json.loads(raw)
+                                decoded_evidence[key] = json.loads(raw)
                             except (TypeError, json.JSONDecodeError) as exc:
                                 raise ValueError(f"JSON inválido na evidência: {key}.") from exc
+                    if confirmation in (1, True):
+                        if (
+                            not isinstance(evidence.get("individual_id"), str)
+                            or not evidence["individual_id"].strip()
+                            or any(
+                                not _has_evidence(decoded_evidence.get(key))
+                                for key in ("state_json", "action_json", "consequence_json")
+                            )
+                        ):
+                            raise ValueError(
+                                "Confirmação independente exige autor, state, action e consequence."
+                            )
                 if item["status"] == "validated":
                     independent_evidence = [
                         evidence for evidence in evidence_items
@@ -998,7 +1011,14 @@ class CollectiveMemory:
                         ),
                     )
                     if next_status == "validated":
-                        first = independent_rows[0]
+                        first = connection.execute(
+                            """
+                            SELECT individual_id, episode_id, tick
+                            FROM discovery_evidence WHERE record_id=?
+                            ORDER BY recorded_at, evidence_id LIMIT 1
+                            """,
+                            (item["record_id"],),
+                        ).fetchone()
                         connection.execute(
                             """
                             INSERT OR IGNORE INTO discovery_reward_claims(
