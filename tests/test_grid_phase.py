@@ -607,3 +607,64 @@ def test_phase_validator_rejects_moving_obstacle_route_outside_world_clearance(t
 
     result = PhaseValidator().validate(phase)
     assert any(issue.code == "route.out_of_bounds" for issue in result.errors)
+
+
+def test_trap_and_zone_properties_round_trip_into_runtime_components(tmp_path):
+    from neural_link_game.domain.interactions import TrapState
+    from neural_link_game.domain.zones import CircularZone
+    from neural_link_game.engine.phase_loader import PhaseLoader
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    blocks = [
+        {"type": "trap", "col": 2, "row": 2, "w": 1, "h": 1, "properties": {
+            "radius": 0.8, "damage": 2.5, "trigger": "proximity",
+            "trigger_range": 1.4, "delay_seconds": 0.7,
+        }},
+        {"type": "damage_zone", "col": 5, "row": 2, "w": 1, "h": 1, "properties": {
+            "radius": 1.1, "damage": 3.0, "trigger": "timed",
+            "trigger_range": 2.0, "delay_seconds": 1.5,
+        }},
+        {"type": "safe_zone", "col": 8, "row": 2, "w": 1, "h": 1, "properties": {
+            "radius": 1.25,
+        }},
+    ]
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=blocks))
+    assert created["ok"], created
+
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    loaded = PhaseLoader().load(phase)
+
+    trap = loaded.world.get_entity("block-0001")
+    trap_state = trap.components.get(TrapState)
+    trap_zone = trap.components.get(CircularZone)
+    assert trap_state.damage == 2.5
+    assert trap_state.trigger_mode == "proximity"
+    assert trap_state.trigger_range == 1.4
+    assert trap_state.delay_seconds == 0.7
+    assert trap_zone.radius == 0.8
+
+    damage_zone = loaded.world.get_entity("block-0002")
+    damage_state = damage_zone.components.get(TrapState)
+    assert damage_state.damage == 3.0
+    assert damage_state.trigger_mode == "timed"
+    assert damage_zone.components.get(CircularZone).radius == 1.1
+
+    safe_zone = loaded.world.get_entity("block-0003")
+    assert safe_zone.components.get(CircularZone).radius == 1.25
+
+
+@pytest.mark.parametrize("block_type, properties, message", [
+    ("trap", {"radius": 0}, "radius"),
+    ("damage_zone", {"damage": -1}, "damage"),
+    ("trap", {"trigger": "automatic"}, "trigger"),
+    ("damage_zone", {"trigger_range": -0.1}, "trigger_range"),
+    ("trap", {"delay_seconds": -1}, "delay_seconds"),
+    ("safe_zone", {"radius": -1}, "radius"),
+])
+def test_trap_and_zone_properties_reject_invalid_values(tmp_path, block_type, properties, message):
+    block = {"type": block_type, "col": 3, "row": 3, "w": 1, "h": 1, "properties": properties}
+    response = _create(tmp_path, blocks=[block])
+    assert response["ok"] is False
+    assert message in response["error"]["message"]
