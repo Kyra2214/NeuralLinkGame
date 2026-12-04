@@ -305,3 +305,14 @@ def test_editor_exposes_alignment_and_distribution_for_multi_selection():
     assert 'it.distributeBlocks(selectedIndices.toSet(), "horizontal")' in screen
     assert 'it.distributeBlocks(selectedIndices.toSet(), "vertical")' in screen
     assert "fun alignBlocks(" in draft and "fun distributeBlocks(" in draft
+
+
+# --- Grupos persistentes no editor (CP-108) ---
+
+def test_editor_groups_are_persisted_and_selected_as_a_unit():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    draft = (_KOTLIN / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
+    assert "fun groupBlocks(" in draft and "fun ungroupBlocks(" in draft
+    assert 'blockJson.put("group_id", it.groupId)' in draft
+    assert "Selecionar grupo" in screen and "Agrupar" in screen and "Desagrupar" in screen
+    assert "draft.blocks[index].groupId == groupId" in screen
