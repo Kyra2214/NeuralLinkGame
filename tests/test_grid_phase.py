@@ -561,6 +561,16 @@ def test_moving_obstacle_route_is_saved_and_loaded_into_patrol_behavior(tmp_path
     assert patrol.points[0].x == 3.5 and patrol.points[0].y == 6.5
     assert patrol.speed == 1.5 and patrol.loop is True
 
+    from neural_link_game.engine.physics import PhysicsSystem
+    from neural_link_game.engine.scenario import ScenarioSystem
+    initial_x = obstacle.transform.position.x
+    scenario = ScenarioSystem()
+    physics = PhysicsSystem()
+    scenario.update(loaded.world, 0.1)  # alcança o primeiro ponto e avança o alvo
+    scenario.update(loaded.world, 0.1)  # define a velocidade em direção ao próximo ponto
+    physics.update(loaded.world, 0.1)
+    assert obstacle.transform.position.x > initial_x
+
 
 @pytest.mark.parametrize("properties, message", [
     ({"route": []}, "pelo menos dois pontos"),
