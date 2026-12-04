@@ -320,11 +320,8 @@ def _make_life(
             # Overlay somente leitura: o recém-nascido enxerga o que a população já viveu.
             semantic_memory.load_collective_baseline(episode.collective_baseline["contexts"])
         episode._collective_message_cursor = world_knowledge.latest_message_id(map_id=birth_map_id)
-    # No modo 2+X, o chat só é consultado no fechamento de cada ciclo global de 100 rodadas.
-    # 2+X: publica durante a vida e recebe em lote no fechamento do ciclo; legacy: publica e recebe a cada decisão.
-    episode.collective_publish_enabled = True
-    # O chat vive poucas rodadas (TTL do WorldKnowledgeMemory): ler só no fechamento do ciclo
-    # perderia tudo. No 2+X a evidência recebida segue como sobreposição somente leitura.
+    # O indivíduo publica e consulta o chat continuamente; o TTL curto limita a retenção.
+    # Evidências coletivas entram como sobreposição somente leitura, nunca como comando.
     episode.collective_receive_mode = "continuous"
     episode.collective_evidence_overlay = population_memory is not None
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
@@ -418,10 +415,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.memory_architecture == "2+x" else None
     )
     if population_memory is not None:
-        # A memória coletiva tem transações concorrentes dos workers; mantê-la
-        # em arquivo próprio evita competir com as transações de herança da
-        # PopulationMemoryManager no mesmo SQLite.
-        collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+        # A classificação coletiva compartilha a herança; observações espaciais
+        # e chat compartilham os dois bancos centrais da arquitetura 2+X.
+        collective_memory = CollectiveMemory(population_memory.heritage_path)
         world_knowledge = WorldKnowledgeMemory(
             population_memory.heritage_path,
             chat_database_path=population_memory.chat_path,
@@ -436,15 +432,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
         semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
     experience_deposit = (
-        CollectiveExperienceDeposit(population_memory.root / "experience-deposit.sqlite3")
+        CollectiveExperienceDeposit(population_memory.chat_path)
         if population_memory is not None else None
     )
     # Ciclo de vida do chat: a mensagem dura TTL rodadas e é arquivada antes de ser apagada.
     world_knowledge.configure_message_lifecycle(
         ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
         archiver=(
-            (lambda map_id, messages: experience_deposit.archive(map_id, messages))
-            if experience_deposit is not None else None
+            experience_deposit.archive if experience_deposit is not None else None
         ),
     )
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
@@ -772,6 +767,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 collective_memory, active, completed_lives, log_path
             )
             population_steps += 1
+            # Fecha uma rodada global somente depois de todos os indivíduos e nascimentos.
+            # Isso ativa o TTL de duas rodadas e arquiva antes de apagar as mensagens.
+            with world_knowledge.round():
+                pass
             if population_steps % 100 == 0:
                 # O chat já expira sozinho por rodada (arquivando antes de apagar); aqui só
                 # se garante que nada fique sem arquivo no relatório periódico.
