@@ -41,6 +41,16 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Testes/builds não foram executados nesta etapa, conforme a instrução atual; permanecem reservados à validação final.
 - Próximos submódulos da frente de memória: confirmação independente de descobertas, consultas sob demanda sem copiar catálogo global para a vida, comunicação voluntária e escalonamento do ciclo de vida.
 
+## MEM-03: consolidação incremental de evidências (parcial)
+
+- A reconstrução dos agregados em `consolidate_and_release()` percorre o cursor SQLite sem materializar todas as evidências canônicas de um registro com `fetchall()`.
+- A decodificação JSON ocorre item a item; contadores, somas, conjuntos de contribuidores e consequências são mantidos como acumuladores.
+- Preservadas as regras de agregação de `semantic-context`, `learned-skill`, `semantic-relation` e `transition-evidence`.
+- O histórico continua append-only; sem remoção de evidências, mudança de schema, identidade, recompensa ou política de aprendizagem.
+- Teste de regressão cobre os quatro tipos e verifica os agregados após consolidação/herança.
+- CI #571: 628 testes passaram, 16 falharam e 14 subtests passaram. O novo teste passou; as 16 falhas existentes em outras áreas continuam impedindo a etapa de APK.
+- Estado parcial até a validação final e medição comparativa de pico de memória com volumes crescentes de evidências.
+
 ## CP-079: orçamento explícito de ticks lógicos (parcial)
 
 - `SimulationRunner.advance_ticks(tick_budget)` acrescenta ao runner de mundo um orçamento explícito de ticks lógicos por ciclo, mantendo `fixed_delta_seconds` invariável.
