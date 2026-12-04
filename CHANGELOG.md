@@ -1,4 +1,10 @@
 ## [Unreleased] - 2026-12-04
+### Editor de fases: seleção de pares de teletransportadores (CP-085, parcial)
+- Adicionado vínculo direto recíproco por ID entre teletransportadores, seleção visual de `block-XXXX` no painel e ação de desvincular.
+- O núcleo valida destinos diretos, preserva compatibilidade com `pair_id` e mantém pareamento automático por ordem para entradas restantes.
+- Testes Python/JUnit adicionados para seleção, round-trip, fallback, reciprocidade e referências inválidas. Não executados; build Android não executado.
+
+
 ### Editor de fases: inimigos editáveis (CP-084, parcial)
 - Adicionado `enemy` como ferramenta circular com comportamentos patrol, pursue e guard; propriedades de raio, rota, velocidade, ciclo, alvo, alvo protegido, alcance de detecção, FOV, raio de guarda e objetivo.
 - Rotas de patrulha são desenhadas no canvas; rascunho, serialização, validação do grid e PhaseValidator preservam e verificam configurações/referências.
