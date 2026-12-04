@@ -502,3 +502,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Limite arquitetural:** MLP feedforward sem estado recorrente; evolução dos pesos ocorre na Fase 14, sem backpropagation.
 - **Validação:** testes não executados, reservados à etapa final.
 - **Próximo:** auditoria da Fase 12, aprendizado individual.
+
+## CP-100 — auditoria da Fase 12 (2026-12-04)
+
+- Branch: `main`. Auditoria estática da Fase 12 concluída; sem testes, builds, benchmarks ou experimentos.
+- Núcleo confirmado: ciclo observar/decidir/agir/consequência, ExperienceBuffer, ScoreTracker e métricas independentes, gravação de trajetória/eventos/observações/ações/traces, snapshots individuais e persistência separada do cérebro.
+- Descobertas automáticas: célula nova, item coletado, porta aberta, entidade ativada, objetivo concluído e solução da fase. Classificação contextual depende da memória conectada.
+- `report_wrong_path()` existe, mas nenhum chamador foi localizado; não inferir erro a partir de colisão.
+- `EpisodeComparison` compara score, conclusão, passos e distância; integração do fluxo de comparação no laboratório ainda pendente. Visualização individual fica na Fase 24.
+- Auditoria: `docs/audits/AUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md`.
+- Próximo: auditoria da Fase 13, população e execução paralela.
