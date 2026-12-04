@@ -257,12 +257,12 @@ def _aimless(life):
 # 7 ----------------------------------------------------------------------------------------------
 def test_real_life_declares_plans_every_ten_steps_and_replanning_is_free(tmp_path):
     env = _Env(tmp_path)
-    life = _scripted_life(env, 0, lambda t: (1.0, 0.0, 0.0, -1.0))
+    life = _scripted_life(env, 0, lambda t: (1.0, 0.0, 0.0, -1.0, -1.0))
     _advance(life, 30)
     summary = life.planning_summary
     assert summary["plans_declared"] >= 3
     assert summary["penalties"] == 0
-    switching = _scripted_life(env, 1, lambda t: (1.0, 0.0, 0.0, -1.0 if t < 5 else 0.9))
+    switching = _scripted_life(env, 1, lambda t: (1.0, 0.0, 0.0, -1.0, -1.0 if t < 5 else 0.9))
     _advance(switching, 12)
     assert switching.planning_summary["replans"] >= 1
     assert switching.planning_summary["penalties"] == 0
@@ -271,7 +271,7 @@ def test_real_life_declares_plans_every_ten_steps_and_replanning_is_free(tmp_pat
 # 8 ----------------------------------------------------------------------------------------------
 def test_contextual_penalty_only_after_ten_repetitive_steps(tmp_path):
     env = _Env(tmp_path)
-    life = _scripted_life(env, 0, lambda t: (0.0, 0.0, 0.0, 0.0))
+    life = _scripted_life(env, 0, lambda t: (0.0, 0.0, 0.0, -1.0, 0.0))
     _advance(life, 9)
     assert _aimless(life) == []
     _advance(life, 1)
@@ -284,16 +284,16 @@ def test_contextual_penalty_only_after_ten_repetitive_steps(tmp_path):
 
 def test_contextual_penalty_spares_exploration_return_and_cells_known_only_to_others(tmp_path):
     env = _Env(tmp_path)
-    pioneer = _scripted_life(env, 0, lambda t: (1.0, 0.0, 0.0, -1.0))
+    pioneer = _scripted_life(env, 0, lambda t: (1.0, 0.0, 0.0, -1.0, -1.0))
     _advance(pioneer, 30)
     assert _aimless(pioneer) == []
     # Região já descoberta por outro: continua nova para o indivíduo, logo sem penalidade.
-    follower = _scripted_life(env, 1, lambda t: (1.0, 0.0, 0.0, -1.0))
+    follower = _scripted_life(env, 1, lambda t: (1.0, 0.0, 0.0, -1.0, -1.0))
     _advance(follower, 30)
     assert _aimless(follower) == []
     # Ida e volta pelo próprio caminho conhecido, para verificar: retorno não é repetição inútil.
     returner = _scripted_life(
-        env, 2, lambda t: (1.0, 0.0, 0.0, -1.0) if t <= 12 else (-1.0, 0.0, 0.0, 0.9),
+        env, 2, lambda t: (1.0, 0.0, 0.0, -1.0, -1.0) if t <= 12 else (-1.0, 0.0, 0.0, -1.0, 0.9),
     )
     _advance(returner, 24)
     assert _aimless(returner) == []
