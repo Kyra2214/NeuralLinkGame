@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: grupos persistentes e rotação de grupos (CP-108/109)
+- Adicionado `group_id` ao rascunho; IDs persistem em `metadata.grid_editor` e `PhaseEntity.group_id`.
+- Seleção de um membro seleciona o grupo; agrupar/desagrupar, duplicação com identidade independente e rotação de 90° em torno do centro comum.
+- Testes JUnit/Python e contratos adicionados, não executados; sem build.
+
+
 ### Editor Android: alinhamento e distribuição (CP-107)
 - `EditorDraft` oferece alinhamento por seis âncoras e distribuição uniforme horizontal/vertical com validação de colisão, limites e A/B.
 - Controles aparecem em seleção múltipla; distribuição exige três blocos.
