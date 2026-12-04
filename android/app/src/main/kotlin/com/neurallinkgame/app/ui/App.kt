@@ -86,11 +86,11 @@ fun NlgApp(
                             playing = state.phaseTestPlaying,
                             loading = state.phaseTestLoading,
                             onBack = { viewModel.stopPhaseTest() },
-                            onTogglePlay = viewModel::togglePhaseTestPlay,
-                            onStep = viewModel::stepPhaseTest,
-                            onRestart = viewModel::restartPhaseTest,
-                            onMove = viewModel::movePhaseTest,
-                            onInspect = viewModel::inspectPhaseTest,
+                            onTogglePlay = { viewModel.togglePhaseTestPlay() },
+                            onStep = { viewModel.stepPhaseTest() },
+                            onRestart = { viewModel.restartPhaseTest() },
+                            onMove = { dx, dy -> viewModel.movePhaseTest(dx, dy) },
+                            onInspect = { entityId -> viewModel.inspectPhaseTest(entityId) },
                         )
                         state.draft != null -> PhaseEditorScreen(
                             draft = state.draft!!, canUndo = state.draftHistory.canUndo,
