@@ -472,6 +472,17 @@ data class EditorDraft(
             if (nextRoute.any { !contains(it) }) {
                 return EditResult(this, "Todos os pontos da rota precisam ficar dentro da grade.")
             }
+            val routeRadians = Math.toRadians(angle)
+            val routeHalfX = (width * abs(cos(routeRadians)) + height * abs(sin(routeRadians))) / 2.0
+            val routeHalfY = (width * abs(sin(routeRadians)) + height * abs(cos(routeRadians))) / 2.0
+            if (nextRoute.any { point ->
+                    val x = point.col + 0.5
+                    val y = rows - point.row - 0.5
+                    x < routeHalfX - 1e-9 || y < routeHalfY - 1e-9 ||
+                        x > cols - routeHalfX + 1e-9 || y > rows - routeHalfY + 1e-9
+                }) {
+                return EditResult(this, "A rota ultrapassaria os limites seguros do obstáculo móvel.")
+            }
         }
         val updated = block.copy(
             type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY,
