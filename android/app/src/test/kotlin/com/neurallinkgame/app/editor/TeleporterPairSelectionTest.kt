@@ -44,7 +44,7 @@ class TeleporterPairSelectionTest {
     fun linkRejectsSameBlockNonTeleportersAndExistingLinks() {
         val original = draft()
         assertNotNull(original.linkTeleporters(0, 0).error)
-        assertNotNull(original.linkTeleporters(0, 2).error.not()) // both are teleporters; valid pair
+        assertNull(original.linkTeleporters(0, 2).error) // both are teleporters; valid pair
 
         val linked = original.linkTeleporters(0, 1).draft
         assertNotNull(linked.linkTeleporters(0, 2).error)
