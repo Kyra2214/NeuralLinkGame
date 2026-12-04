@@ -66,6 +66,16 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Inimigos (`enemy`) e catálogo/paleta totalmente integrada continuam pendentes.
 
 
+## CP-084: inimigos editáveis no editor de fases (parcial)
+
+- Adicionado `enemy` como ferramenta circular no catálogo/editor; a UI permite selecionar `patrol`, `pursue` ou `guard`.
+- Propriedades editáveis: raio, rota, velocidade, ciclo, alvo, objeto protegido, alcance de detecção, FOV, raio de guarda e objetivo. As rotas são desenhadas no canvas.
+- `EditorDraft` valida requisitos por comportamento e serializa/restaura os dados; `grid_phase.py` valida propriedades, rota e limites; `PhaseValidator` verifica rota, FOV e referências.
+- `PhaseLoader` usa os comportamentos já existentes e agora resolve o alias `$agent` para o indivíduo efetivamente criado quando `spawn_individual=True`.
+- Testes Python/JUnit adicionados para os três comportamentos, persistência, referências, alias `$agent` e configurações inválidas. **Não executados** conforme a regra da missão.
+- A Fase 6 continua parcial: seleção explícita de pares de teletransportador, paleta totalmente integrada ao canvas e refinamentos restantes do catálogo ainda pendentes.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -330,7 +340,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 ### Objetivo
 Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
-- [~] Criar catálogo/paleta de elementos (catálogo declarativo no domínio; API `elements.catalog` fornece definições e schemas de propriedades; Android já consome o catálogo via repositório/estado. Ainda falta paleta visual integrada ao canvas e colocação/edição dos tipos além dos três blocos atuais).
+- [~] Criar catálogo/paleta de elementos (catálogo declarativo, API `elements.catalog` e biblioteca visual Android conectados; CP-082/083/084 já permitem colocar e editar obstáculos móveis, armadilhas, zonas e inimigos. Ainda falta uma paleta totalmente integrada ao canvas, previews mais ricos e propriedades/estilos dos overlays floor/path).
 - [~] Implementar pisos e caminhos (CP-064: `floor` e `path` já podem ser inseridos, renderizados e persistidos como overlays não bloqueantes; ainda faltam espessura contínua e propriedades específicas).
 - [~] Implementar paredes.
 - [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
@@ -344,7 +354,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar chaves e itens coletáveis (CP-071: ferramenta de chave com key_id editável, coletável no loader e validação de referência da porta).
 - [~] Implementar teletransportadores com entrada e destino configuráveis (CP-071: pares recíprocos automáticos por ordem de criação, destino perigoso e recarga editáveis; seleção de par por ID pendente).
 - [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo (CP-064 adicionou `platform` retangular sólido ao editor, pathfinding e loader; áreas especiais restantes pendentes).
-- [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; CP-083 cobre armadilha e zonas; propriedades de inimigo e demais entidades pendentes).
+- [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; CP-083 cobre armadilha e zonas; CP-084 cobre inimigo patrol/pursue/guard; seleção explícita de pares de teletransportador e propriedades restantes pendentes).
 - [~] Implementar identificadores e referências entre elementos.
 - [~] Implementar duplicação de grupos de elementos.
 - [~] Implementar pré-visualização de cada elemento na paleta.
@@ -352,7 +362,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
 
-**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android (models/parser, repository e estado do app); CP-063 conectou o catálogo à biblioteca visual do editor e permite selecionar os três tipos já implementados. Regressões Python/JUnit adicionadas, NÃO executadas. CP-071 ampliou a paleta Android com chave, porta, teletransportador e caixa, incluindo persistência e conversão para os componentes de runtime já existentes. Ainda faltam escolha explícita de pares de teletransportador, propriedades avançadas de armadilhas/zonas e integração visual dos demais tipos do catálogo; comportamentos autônomos completos permanecem nas fases seguintes.
+**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda. Testes Python/JUnit adicionados, NÃO executados. Ainda faltam escolha explícita de pares de teletransportador, refinamento da paleta integrada ao canvas e propriedades/estilos avançados dos overlays; comportamentos autônomos completos permanecem nas fases seguintes.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
