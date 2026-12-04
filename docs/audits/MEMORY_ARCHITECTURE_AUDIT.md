@@ -454,3 +454,25 @@ A arquitetura deve evitar consultas completas ao banco coletivo em cada tick e e
 8. Só então propor migração ou limpeza dos dados antigos, mantendo a decisão de não importar automaticamente conhecimento entre experimentos.
 
 **Nota de escopo:** o trabalho de implementação do roadmap que não altera nem explica a arquitetura de memória deve permanecer em seus próprios registros de checkpoint. Esta auditoria integra apenas implementações, decisões e propostas que afetam memória, evidências, herança, chat, conhecimento coletivo, isolamento de experimentos ou o custo dessas operações no motor.
+
+## 12. Implementação iniciada: colisão de identidade de mensagem (2026-12-04)
+
+### IMP-01 — Rejeitar reutilização conflitante de `message_id`
+
+**Arquivos alterados:**
+- `src/neural_link_game/memory/semantic_knowledge.py`
+- `tests/test_semantic_knowledge.py`
+
+**Problema confirmado no código anterior:** `SemanticKnowledgeMemory.interpret()` usava `INSERT OR IGNORE` com `message_id` como chave única local. Uma repetição idêntica era corretamente ignorada, mas uma mensagem diferente reutilizando o mesmo ID também era ignorada silenciosamente. Nesse segundo caso, o método ainda devolvia a interpretação recém-calculada, embora o banco mantivesse a primeira linha. Isso criava divergência entre o retorno da API e a evidência persistida.
+
+**Correção aplicada:** após a inserção idempotente, o método lê a linha associada ao ID e compara remetente, geração, episódio, tick, tipo, relação normalizada, resultado, contexto, consequências e confiança. Se qualquer campo divergir, levanta `ValueError` indicando colisão de identidade. Repetições integralmente idênticas continuam aceitas sem criar nova evidência.
+
+**Teste acrescentado:** `test_reused_message_id_with_different_origin_or_content_is_rejected`, que grava uma mensagem e tenta reutilizar o ID com outro remetente e conteúdo. O teste exige erro explícito e confirma que a evidência original permanece intacta.
+
+**Commits:**
+- Código: `a48e9df098c3c88f63989d81806327945400bf2e`
+- Teste: `615a7d0355273a66e9ee626133ed9d99ebe28ddc`
+
+**Estado da validação:** alteração e teste foram gravados na branch padrão do GitHub. A suíte não foi executada neste ambiente; portanto, o teste está adicionado, mas seu resultado permanece pendente.
+
+**Escopo e limite:** esta correção protege a integridade da identidade dentro de cada banco individual. Ela não é apresentada como causa raiz dos milhões de registros observados e não implementa ainda o catálogo canônico global, as regras de confirmação independente ou a consolidação por referências. Esses pontos continuam sendo etapas seguintes, guiadas pelas evidências já registradas nesta auditoria.
