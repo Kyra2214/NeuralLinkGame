@@ -415,9 +415,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.memory_architecture == "2+x" else None
     )
     if population_memory is not None:
-        # A classificação coletiva compartilha a herança; observações espaciais
-        # e chat compartilham os dois bancos centrais da arquitetura 2+X.
-        collective_memory = CollectiveMemory(population_memory.heritage_path)
+        # O catálogo de descobertas é local ao experimento: isolá-lo da herança
+        # evita contenção entre gravações paralelas do chat/observações e validação.
+        collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
         world_knowledge = WorldKnowledgeMemory(
             population_memory.heritage_path,
             chat_database_path=population_memory.chat_path,
@@ -432,14 +432,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
         semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
     experience_deposit = (
-        CollectiveExperienceDeposit(population_memory.chat_path)
+        CollectiveExperienceDeposit(args.memory_dir / "collective.sqlite3")
         if population_memory is not None else None
     )
     # Ciclo de vida do chat: a mensagem dura TTL rodadas e é arquivada antes de ser apagada.
     world_knowledge.configure_message_lifecycle(
         ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
         archiver=(
-            experience_deposit.archive if experience_deposit is not None else None
+            (lambda map_id, messages: experience_deposit.archive(map_id, messages))
+            if experience_deposit is not None else None
         ),
     )
     behavior_archive = BehaviorArchive(args.memory_dir / "behavior-archive.json")
@@ -767,10 +768,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 collective_memory, active, completed_lives, log_path
             )
             population_steps += 1
-            # Fecha uma rodada global somente depois de todos os indivíduos e nascimentos.
-            # Isso ativa o TTL de duas rodadas e arquiva antes de apagar as mensagens.
-            with world_knowledge.round():
-                pass
             if population_steps % 100 == 0:
                 # O chat já expira sozinho por rodada (arquivando antes de apagar); aqui só
                 # se garante que nada fique sem arquivo no relatório periódico.
