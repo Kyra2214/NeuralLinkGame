@@ -125,7 +125,8 @@ class PhaseValidator:
                         f"{spec.key} possui valor não permitido.",
                         entity.entity_id,
                     )
-                )            if spec.key == "color" and isinstance(value, str) and not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+                )
+            if spec.key == "color" and isinstance(value, str) and not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
                 issues.append(
                     PhaseValidationIssue(
                         "property.color",
