@@ -13,6 +13,10 @@ class PhaseOutcome:
     success: bool
 
     def __post_init__(self) -> None:
+        if not isinstance(self.member_id, str) or not self.member_id.strip():
+            raise ValueError("member_id não pode ser vazio.")
+        if not isinstance(self.phase_id, str) or not self.phase_id.strip():
+            raise ValueError("phase_id não pode ser vazio.")
         if self.cohort not in {"training", "evaluation", "novel"}:
             raise ValueError("cohort deve ser training, evaluation ou novel.")
         if not isinstance(self.success, bool):
@@ -60,6 +64,8 @@ class OverfittingDetector:
 
     def evaluate(self, outcomes: Iterable[PhaseOutcome]) -> GeneralizationReport:
         items = tuple(outcomes)
+        if any(not isinstance(item, PhaseOutcome) for item in items):
+            raise TypeError("outcomes deve conter somente PhaseOutcome.")
         rates: dict[str, float | None] = {}
         counts: dict[str, int] = {}
         for cohort in ("training", "evaluation", "novel"):
