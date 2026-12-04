@@ -830,12 +830,19 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 
 **Entrega:** biblioteca de desafios que exige navegação, exploração, interação e planejamento.
 
+## CP-106: hierarquia de entidades no editor Android (2026-12-04)
+
+- Adicionada lista horizontal de blocos/entidades com seleção direta.
+- Selecionar um item sincroniza seleção do canvas e carrega as propriedades do bloco no inspetor; itens ocultos/bloqueados permanecem indisponíveis.
+- Adicionado contrato em `tests/test_android_ui_contract.py`, ainda não executado. Nenhum build ou validação em aparelho.
+- Próximo: alinhamento/distribuição e operações de grupo.
+
 ## Fase 18: editor avançado e experiência de criação
 
 ### Objetivo
 Transformar o editor em uma ferramenta completa para construir, testar e organizar cenários.
 
-- [ ] Criar hierarquia/lista de entidades da fase.
+- [~] Criar hierarquia/lista de entidades da fase (CP-106: lista horizontal selecionável por bloco, sincronizada com o canvas e o inspetor; estrutura ainda plana).
 - [ ] Criar painel de camadas.
 - [ ] Criar painel de propriedades contextual.
 - [ ] Criar ferramenta de seleção, alinhamento e distribuição.
@@ -855,7 +862,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
 - [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** permanecem no núcleo templates, prefabs, metadados, organização por pastas/categorias, importação/exportação versionada e registry de migrações. As ferramentas visuais de edição serão refeitas por toque no app Android (Fase 24). Nenhum fluxo foi executado ou validado.
+**Estado:** CP-106 adicionou a primeira hierarquia/lista de entidades ao `PhaseEditorScreen`: cada bloco é listado por índice/tipo; selecionar carrega o bloco no inspetor e destaca o canvas; camadas ocultas/bloqueadas não podem ser selecionadas. O editor já possui canvas, paleta, seleção, clipboard, undo/redo, camadas e propriedades. Ainda faltam hierarquia em árvore/grupos, alinhamento/distribuição, prefabs/grupos, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. A implementação CP-106 tem contrato automatizado adicionado, não executado. Auditoria: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md). Validação Android permanece pendente.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
