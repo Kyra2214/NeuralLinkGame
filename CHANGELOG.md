@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: biblioteca de prefabs reutilizáveis (CP-110)
+- Criado repositório de modelos em `prefabs/` e API `prefabs.list/get/save/delete`.
+- Android permite salvar seleção, listar, inserir por toque na grade e excluir com confirmação.
+- IDs de grupos/pares de teletransportadores são remapeados ao inserir; referências externas/incompletas são recusadas.
+- Testes Python/JUnit e contrato Android adicionados, não executados; sem build.
+
+
 ### Editor Android: grupos persistentes e rotação de grupos (CP-108/109)
 - Adicionado `group_id` ao rascunho; IDs persistem em `metadata.grid_editor` e `PhaseEntity.group_id`.
 - Seleção de um membro seleciona o grupo; agrupar/desagrupar, duplicação com identidade independente e rotação de 90° em torno do centro comum.
