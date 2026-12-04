@@ -248,7 +248,8 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         "damage_zone": {"radius", "damage", "trigger", "trigger_range", "delay_seconds"},
         "safe_zone": {"radius"},
         "enemy": {"radius", "behavior", "route", "target_entity_id", "guard_target_id", "speed", "detection_range", "fov_degrees", "guard_radius", "objective", "loop"},
-        "path": {"thickness"},
+        "path": {"thickness", "color"},
+        "floor": {"color"},
     }.get(block_type, set())
     unknown = set(properties) - allowed_properties
     if unknown:
@@ -286,6 +287,11 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         if isinstance(impulse, bool) or not isinstance(impulse, (int, float)) or not isfinite(impulse) or impulse < 0:
             raise GridPhaseError(f"{label}: maximum_impulse deve ser número finito não negativo.")
         properties.update(auto_pickup=properties.get("auto_pickup", False), maximum_impulse=float(impulse))
+    if block_type in {"floor", "path"} and "color" in properties:
+        color = properties["color"]
+        if not isinstance(color, str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+            raise GridPhaseError(f"{label}: color deve usar o formato hexadecimal #RRGGBB.")
+        properties["color"] = color.lower()
     if block_type == "path":
         thickness = properties.get("thickness", 0.25)
         if isinstance(thickness, bool) or not isinstance(thickness, (int, float)) or not isfinite(thickness) or thickness <= 0:
@@ -600,7 +606,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             block.col + block.footprint_width / 2 + block.offset_x,
             block.row + block.footprint_height / 2 + block.offset_y,
         )
-        color = BLOCK_TYPES[block.block_type][0]
+        color = block.properties.get("color", BLOCK_TYPES[block.block_type][0])
         if block.block_type in {"trap", "damage_zone"}:
             properties: dict[str, Any] = {
                 "radius": block.radius,
