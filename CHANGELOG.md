@@ -16,6 +16,7 @@
 - `path` agora mantém comprimento/orientação da seleção em grade e usa espessura física contínua configurável em unidades do mundo.
 - UI expõe o campo, mostra prévia durante posicionamento e desenha o overlay com dimensões físicas; rascunho e metadado preservam a espessura.
 - `grid_phase.py` valida espessura, calcula dimensões físicas/limites rotacionados e gera o overlay sem bloquear navegação.
+- Corrigido hit-test e culling de caminhos rotacionados para usar o centro e os limites físicos, sem confundir a caixa de seleção em grade com a faixa desenhada.
 - Testes Python/JUnit adicionados para round-trip, dimensões, limites e não bloqueio. Não executados; build Android não executado.
 - Propriedades avançadas de `floor` e paleta integrada ao canvas continuam pendentes.
 
