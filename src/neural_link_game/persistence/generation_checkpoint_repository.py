@@ -62,6 +62,7 @@ class FileGenerationCheckpointRepository:
                 "seed": config.seed,
                 "fixed_delta_seconds": config.fixed_delta_seconds,
                 "max_steps_per_episode": config.max_steps_per_episode,
+                "max_duration_seconds": config.max_duration_seconds,
             },
             "metadata": population.metadata,
             "members": [
