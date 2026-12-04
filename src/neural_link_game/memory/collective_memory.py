@@ -877,7 +877,16 @@ class CollectiveMemory:
                         raise ValueError("Metadados da evidência exportada ausentes.") from exc
                     if evidence["record_id"] != item["record_id"] or (
                         not isinstance(evidence["evidence_id"], str)
-                        or evidence["evidence_id"] != _digest(_json(canonical_evidence))
+                        or (
+                            evidence["evidence_id"] != _digest(_json(canonical_evidence))
+                            and not (
+                                confirmation in (1, True)
+                                and any(
+                                    not _has_evidence(decoded_evidence.get(key))
+                                    for key in ("state_json", "action_json", "consequence_json")
+                                )
+                            )
+                        )
                     ):
                         raise ValueError("Identidade canônica da evidência inválida na exportação.")
                     if confirmation in (1, True):
