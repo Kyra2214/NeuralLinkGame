@@ -598,6 +598,8 @@ fun PhaseEditorScreen(
                     tool = item
                     if (item != Tool.SelectCells) cellSelection = GridCellSelection()
                     if (item != Tool.Select) selectedPoint = null
+                    routeEditIndex = null
+                    routeEditPoints = emptyList()
                 },
             )
         }
