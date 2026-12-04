@@ -19,14 +19,21 @@ from __future__ import annotations
 import json
 import sys
 import threading
+from uuid import uuid4
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Callable
 
 from neural_link_game.core.config import SimulationConfig
+from neural_link_game.core.coordinates import Vector2
 from neural_link_game.distribution.portable import PortableBundleManager
 from neural_link_game.domain.phase_validation import PhaseValidator
 from neural_link_game.domain.elements import ElementCatalog
+from neural_link_game.domain.scenario_components import ScenarioStateComponent
+from neural_link_game.engine.objectives import ManualPhaseSession, ObjectiveSystem
+from neural_link_game.engine.phase_loader import PhaseLoader
+from neural_link_game.engine.physics import PhysicsSystem
+from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
@@ -65,6 +72,17 @@ class ServiceError(Exception):
 
 
 @dataclass(slots=True)
+class _ManualTest:
+    session_id: str
+    phase_id: str
+    revision: int
+    world_width: float
+    world_height: float
+    agent_entity_id: str
+    session: ManualPhaseSession
+
+
+@dataclass(slots=True)
 class _Session:
     experiment_id: str
     phase_id: str
@@ -85,6 +103,7 @@ class CoreService:
         self._prefabs = FilePrefabRepository(self.project_root)
         self._experiments = ExperimentRepository(self.project_root)
         self._sessions: dict[str, _Session] = {}
+        self._phase_tests: dict[str, _ManualTest] = {}
         self._lock = threading.RLock()
         self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "api.info": self._api_info,
@@ -95,6 +114,12 @@ class CoreService:
             "phases.validate": self._phases_validate,
             "phases.save": self._phases_save,
             "phases.create_from_grid": self._phases_create_from_grid,
+            "phases.test.start": self._phases_test_start,
+            "phases.test.move": self._phases_test_move,
+            "phases.test.step": self._phases_test_step,
+            "phases.test.restart": self._phases_test_restart,
+            "phases.test.inspect": self._phases_test_inspect,
+            "phases.test.stop": self._phases_test_stop,
             "prefabs.list": self._prefabs_list,
             "prefabs.get": self._prefabs_get,
             "prefabs.save": self._prefabs_save,
@@ -271,6 +296,137 @@ class CoreService:
             "phase_id": phase.phase_id, "revision": phase.revision, "saved": True,
             "entity_count": len(phase.entities), "reachable": reachable,
         }
+
+    def _phases_test_start(self, params: dict[str, Any]) -> dict[str, Any]:
+        if "draft" in params:
+            draft = params.get("draft")
+            if not isinstance(draft, dict):
+                raise ServiceError("draft precisa ser um objeto.")
+            phase, _ = build_grid_phase(draft, [])
+        else:
+            phase = self._phases.load(_required_str(params, "phase_id"))
+        loaded = PhaseLoader().load(
+            phase, spawn_individual=True, individual_id="playtest-agent",
+        )
+        if loaded.agent_entity_id is None:
+            raise ServiceError("A fase precisa ter um ponto A para iniciar o teste.")
+        objective_system = ObjectiveSystem(loaded.objective_graph, loaded.agent_entity_id)
+        session = ManualPhaseSession(
+            loaded.world,
+            loaded.agent_entity_id,
+            objective_system,
+            scenario_system=ScenarioSystem(),
+            physics_system=PhysicsSystem(),
+        )
+        session_id = "playtest-" + uuid4().hex[:16]
+        test = _ManualTest(
+            session_id=session_id,
+            phase_id=phase.phase_id,
+            revision=phase.revision,
+            world_width=phase.world_width,
+            world_height=phase.world_height,
+            agent_entity_id=loaded.agent_entity_id,
+            session=session,
+        )
+        with self._lock:
+            self._phase_tests[session_id] = test
+        return self._phase_test_snapshot(test)
+
+    def _phase_test(self, params: dict[str, Any]) -> _ManualTest:
+        session_id = _required_str(params, "session_id")
+        with self._lock:
+            test = self._phase_tests.get(session_id)
+        if test is None:
+            raise ServiceError(f"Sessão de teste inexistente: {session_id!r}.")
+        return test
+
+    @staticmethod
+    def _phase_test_snapshot(test: _ManualTest) -> dict[str, Any]:
+        world = test.session.world
+        entities = []
+        for entity in world.entities:
+            state = entity.components.try_get(ScenarioStateComponent)
+            components = [type(component).__name__ for component in entity.components.values()]
+            entities.append({
+                "entity_id": entity.entity_id,
+                "entity_type": entity.entity_type,
+                "x": entity.transform.position.x,
+                "y": entity.transform.position.y,
+                "rotation_radians": entity.transform.rotation_radians,
+                "enabled": entity.enabled,
+                "state": state.state.value if state is not None else None,
+                "components": components,
+            })
+        objectives = {
+            objective_id: status.value
+            for objective_id, status in test.session.objectives.statuses.items()
+        }
+        agent = world.get_entity(test.agent_entity_id)
+        return {
+            "session_id": test.session_id,
+            "phase_id": test.phase_id,
+            "revision": test.revision,
+            "tick": world.tick,
+            "phase_state": test.session.objectives.phase_state,
+            "agent_entity_id": test.agent_entity_id,
+            "agent_x": agent.transform.position.x,
+            "agent_y": agent.transform.position.y,
+            "objectives": objectives,
+            "entities": entities,
+        }
+
+    def _phases_test_move(self, params: dict[str, Any]) -> dict[str, Any]:
+        test = self._phase_test(params)
+        dx, dy = params.get("dx", 0.0), params.get("dy", 0.0)
+        if (
+            isinstance(dx, bool) or not isinstance(dx, (int, float))
+            or isinstance(dy, bool) or not isinstance(dy, (int, float))
+        ):
+            raise ServiceError("dx e dy precisam ser números.")
+        if not all(__import__("math").isfinite(value) for value in (dx, dy)):
+            raise ServiceError("dx e dy precisam ser finitos.")
+        agent = test.session.world.get_entity(test.agent_entity_id)
+        position = agent.transform.position
+        target = Vector2(position.x + float(dx), position.y + float(dy))
+        if not (0.0 <= target.x <= test.world_width and 0.0 <= target.y <= test.world_height):
+            raise ServiceError("O movimento ultrapassaria os limites do mundo.")
+        test.session.move_agent(target)
+        test.session.step(1)
+        return self._phase_test_snapshot(test)
+
+    def _phases_test_step(self, params: dict[str, Any]) -> dict[str, Any]:
+        test = self._phase_test(params)
+        count = params.get("count", 1)
+        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 500:
+            raise ServiceError("count deve ser inteiro entre 1 e 500.")
+        test.session.step(count)
+        return self._phase_test_snapshot(test)
+
+    def _phases_test_restart(self, params: dict[str, Any]) -> dict[str, Any]:
+        test = self._phase_test(params)
+        test.session.restart()
+        return self._phase_test_snapshot(test)
+
+    def _phases_test_inspect(self, params: dict[str, Any]) -> dict[str, Any]:
+        test = self._phase_test(params)
+        snapshot = self._phase_test_snapshot(test)
+        entity_id = params.get("entity_id")
+        if entity_id is not None:
+            if not isinstance(entity_id, str) or not entity_id:
+                raise ServiceError("entity_id inválido.")
+            entity = next((item for item in snapshot["entities"] if item["entity_id"] == entity_id), None)
+            if entity is None:
+                raise ServiceError(f"Entidade inexistente: {entity_id!r}.")
+            snapshot["selected_entity"] = entity
+        return snapshot
+
+    def _phases_test_stop(self, params: dict[str, Any]) -> dict[str, Any]:
+        session_id = _required_str(params, "session_id")
+        with self._lock:
+            removed = self._phase_tests.pop(session_id, None)
+        if removed is None:
+            raise ServiceError(f"Sessão de teste inexistente: {session_id!r}.")
+        return {"session_id": session_id, "stopped": True}
 
     def _prefabs_list(self, _params: dict[str, Any]) -> dict[str, Any]:
         return {"prefabs": self._prefabs.list()}
