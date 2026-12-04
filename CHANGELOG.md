@@ -1,4 +1,10 @@
 ## [Unreleased] - 2026-12-04
+### Memória coletiva: confirmação independente de descobertas (CP-090, parcial)
+- Descobertas permanecem candidatas até duas fontes individuais distintas confirmarem o mesmo contexto com evidências próprias.
+- Repetições do mesmo indivíduo não contam como confirmação independente; a validação manual também respeita o limiar.
+- A recompensa +2 é reivindicada uma única vez para a primeira evidência quando a descoberta é promovida.
+- Schema v3 migra registros antigos de fonte única para candidatos sem apagar o histórico. Testes adicionados, não executados.
+
 ### Memória coletiva: identidade canônica de evidência semântica (CP-089, parcial)
 - A consolidação agora identifica a evidência pela mensagem de origem (`sender_id`, `episode_id` e `message_id`), não pelo receptor que a interpretou.
 - Receber a mesma mensagem em vários indivíduos deixa de multiplicar a contagem global de evidências; mensagens de origem diferentes permanecem independentes.

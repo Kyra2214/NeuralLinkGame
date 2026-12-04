@@ -63,8 +63,15 @@ def test_legacy_area_discovery_is_rejected_for_new_publications(tmp_path):
 
 def test_collective_agent_query_exposes_results_not_actions_or_coordinates(tmp_path):
     memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    discovery = "safe-door-interaction"
+    first_evidence = {
+        "state": {"x": 12, "y": 8, "sensor": [0.1, 0.2]},
+        "action": {"move": [0.0, 1.0]},
+        "consequence": {"event": "door.opened", "position": {"x": 12, "y": 8}},
+        "lesson": "the key opened this door",
+    }
     memory.classify_and_record(
-        "safe-door-interaction",
+        discovery,
         phase_id="phase",
         phase_revision=1,
         context_id="door-context",
@@ -72,14 +79,22 @@ def test_collective_agent_query_exposes_results_not_actions_or_coordinates(tmp_p
         generation=2,
         episode_id="episode-a",
         tick=20,
+        metadata=first_evidence,
+        validated=True,
+    )
+    memory.classify_and_record(
+        discovery,
+        phase_id="phase",
+        phase_revision=1,
+        context_id="door-context",
+        individual_id="agent-b",
+        generation=2,
+        episode_id="episode-b",
+        tick=21,
         metadata={
-            "state": {"x": 12, "y": 8, "sensor": [0.1, 0.2]},
-            "action": {"move": [0.0, 1.0]},
-            "consequence": {
-                "event": "door.opened",
-                "position": {"x": 12, "y": 8},
-            },
-            "lesson": "the key opened this door",
+            **first_evidence,
+            "state": {"x": 13, "y": 8, "sensor": [0.2, 0.1]},
+            "action": {"move": [0.1, 0.9]},
         },
         validated=True,
     )

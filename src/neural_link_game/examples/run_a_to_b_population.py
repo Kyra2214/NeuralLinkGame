@@ -248,6 +248,7 @@ def _make_life(
     # Todos os indivíduos consultam os mesmos bancos persistentes.
     episode.collective_memory = collective_memory
     episode.discovery_classifier = collective_memory.classify_and_record
+    episode.discovery_validation_checker = collective_memory.is_validated
     # Experiências são preservadas, mas não reproduzidas como comandos: cada cérebro decide.
     episode.memory_decision_policy = None
     episode.world_knowledge_memory = world_knowledge

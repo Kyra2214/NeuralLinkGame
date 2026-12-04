@@ -21,6 +21,16 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Índice da cobertura e escopo real do workflow: [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md). Histórico de números: [TEST_RESULTS.md](TEST_RESULTS.md).
 
 
+## CP-090: confirmação independente de descobertas coletivas (parcial)
+
+- A descoberta começa como candidata; um único relato não a promove automaticamente a validated.
+- A validação automática exige evidências elegíveis de pelo menos dois individual_id distintos no mesmo contexto, com estado, ação e consequência próprios.
+- Repetições do mesmo indivíduo, mensagens herdadas e evidências explicitamente não elegíveis não contam como segunda confirmação.
+- A promoção cria uma única reivindicação de +2, atribuída à primeira evidência; a confirmação posterior não recebe recompensa duplicada.
+- set_validation(status="validated") também exige duas fontes independentes. A consulta ao cérebro continua limitada a registros validados.
+- A migração do schema v2 para v3 preserva o histórico e rebaixa registros legados validados com apenas uma fonte para candidatos; recompensas históricas já registradas não são apagadas.
+- Adicionado teste de regressão para duas fontes, repetição pelo mesmo indivíduo e bloqueio de validação manual prematura. Testes/builds não executados; reservados à validação final.
+
 ## CP-089: identidade canônica da evidência semântica coletiva (parcial)
 
 - A consolidação de `interpreted_semantic_evidence` agora usa a identidade da mensagem de origem (`sender_id + episode_id + message_id`) como identidade estável da evidência.

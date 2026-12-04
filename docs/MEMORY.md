@@ -45,7 +45,7 @@ Cada registro inclui:
 
 A chave de deduplicação combina fase, revisão, contexto e ID da descoberta. O contexto é obrigatório na classificação coletiva para impedir que um fato local seja tratado como universal. A mesma descoberta em outra fase/revisão/contexto forma outro registro. Uma descoberta reportada como validada precisa conter evidências não vazias de estado, ação e consequência; a validação posterior também rejeita registros sem esses três elementos. Esses dados completos são preservados no acervo de auditoria do pesquisador. A interface de consulta dos agentes filtra estados/observações brutas, ações, vetores e dados espaciais antes de disponibilizar os resultados.
 
-A classificação e a inserção da evidência são transacionais. A primeira ocorrência contextual retorna `True`; ocorrências posteriores retornam `False` e acrescentam evidência, sem apagar a origem. A memória não consulta score, status de vida ou flag de eliminação do autor.
+A classificação e a inserção da evidência são transacionais. A primeira ocorrência contextual retorna `True`, mas permanece como candidata e não é disponibilizada ao cérebro. A promoção para `validated` exige evidências elegíveis de pelo menos dois indivíduos distintos; repetição do mesmo indivíduo não conta como segunda fonte. A consulta do agente só expõe o registro depois da promoção. A recompensa +2 é criada uma única vez e atribuída à primeira evidência, não ao segundo confirmador. A memória não consulta score, status de vida ou flag de eliminação do autor.
 
 Exemplo:
 
@@ -72,7 +72,7 @@ is_new = memory.classify_and_record(
 )
 ```
 
-O `EpisodeRunner.report_discovery()` aceita o classificador conectado pelo `EvolutionCoordinator`. Quando a memória coletiva está configurada no coordenador, a novidade é decidida pelo repositório, não pelo booleano fornecido pelo chamador. O método de episódio representa uma descoberta já validada pelo produtor; o método direto da memória permite registrar candidatos com `validated=False`. Com memória conectada, a conclusão bem-sucedida de uma fase é o primeiro produtor automático: registra a solução da fase/revisão como descoberta contextual. Outros tipos de descoberta continuam exigindo chamadas explícitas do sistema de regras.
+O `EpisodeRunner.report_discovery()` aceita o classificador conectado pelo `EvolutionCoordinator`. Quando a memória coletiva está configurada no coordenador, a novidade é decidida pelo repositório, não pelo booleano fornecido pelo chamador. O método de episódio registra uma confirmação observacional elegível, mas não valida sozinho a descoberta: a memória exige duas fontes individuais distintas no mesmo contexto. O método direto também permite registrar evidências não elegíveis com `validated=False`. Com memória conectada, a conclusão bem-sucedida de uma fase é o primeiro produtor automático; a solução permanece candidata até uma segunda confirmação independente. Outros tipos de descoberta continuam exigindo chamadas explícitas do sistema de regras.
 
 Validação posterior:
 

@@ -367,6 +367,7 @@ class EvolutionCoordinator:
             member.episode.recorder.set_metadata("population_id", population.population_id)
             if self.collective_memory is not None:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
+                member.episode.discovery_validation_checker = self.collective_memory.is_validated
                 member.episode.collective_memory = self.collective_memory
             member.episode.memory_decision_policy = None
             member.episode.memory_context_resolver = self.memory_context_resolver

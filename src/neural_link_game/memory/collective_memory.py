@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 _VALID_STATUSES = {"candidate", "validated", "refuted", "disputed"}
 
 
@@ -137,6 +137,8 @@ class CollectiveMemory:
                     action_json TEXT,
                     consequence_json TEXT,
                     metadata_json TEXT NOT NULL,
+                    independent_confirmation INTEGER NOT NULL DEFAULT 0
+                        CHECK(independent_confirmation IN (0, 1)),
                     recorded_at REAL NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_evidence_record
@@ -172,37 +174,92 @@ class CollectiveMemory:
                     "INSERT INTO memory_metadata(key, value) VALUES('schema_version', ?)",
                     (str(_SCHEMA_VERSION),),
                 )
-            elif int(row["value"]) == 1 and _SCHEMA_VERSION == 2:
-                connection.execute(
-                    """
-                    INSERT OR IGNORE INTO discovery_reward_claims(
-                        record_id, individual_id, episode_id, tick, amount, created_at
+            else:
+                version = int(row["value"])
+                if version == 1:
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO discovery_reward_claims(
+                            record_id, individual_id, episode_id, tick, amount, created_at
+                        )
+                        SELECT d.record_id, e.individual_id, e.episode_id, e.tick, 2, e.recorded_at
+                        FROM discoveries d
+                        JOIN discovery_evidence e ON e.record_id = d.record_id
+                        WHERE d.status = 'validated'
+                          AND EXISTS (
+                              SELECT 1 FROM validation_history h
+                              WHERE h.record_id = d.record_id
+                                AND h.status = 'validated'
+                                AND h.reviewer != 'episode-reporter'
+                          )
+                          AND NOT EXISTS (
+                              SELECT 1 FROM validation_history h
+                              WHERE h.record_id = d.record_id
+                                AND h.status = 'validated'
+                                AND h.reviewer = 'episode-reporter'
+                          )
+                        ORDER BY e.recorded_at, e.evidence_id
+                        """
                     )
-                    SELECT d.record_id, e.individual_id, e.episode_id, e.tick, 2, e.recorded_at
-                    FROM discoveries d
-                    JOIN discovery_evidence e ON e.record_id = d.record_id
-                    WHERE d.status = 'validated'
-                      AND EXISTS (
-                          SELECT 1 FROM validation_history h
-                          WHERE h.record_id = d.record_id
-                            AND h.status = 'validated'
-                            AND h.reviewer != 'episode-reporter'
-                      )
-                      AND NOT EXISTS (
-                          SELECT 1 FROM validation_history h
-                          WHERE h.record_id = d.record_id
-                            AND h.status = 'validated'
-                            AND h.reviewer = 'episode-reporter'
-                      )
-                    ORDER BY e.recorded_at, e.evidence_id
-                    """
-                )
-                connection.execute(
-                    "UPDATE memory_metadata SET value = ? WHERE key = 'schema_version'",
-                    (str(_SCHEMA_VERSION),),
-                )
-            elif int(row["value"]) != _SCHEMA_VERSION:
-                raise ValueError("Versão do banco de memória não suportada.")
+                    version = 2
+                    connection.execute(
+                        "UPDATE memory_metadata SET value = '2' WHERE key = 'schema_version'"
+                    )
+                if version == 2:
+                    columns = {
+                        str(item[1])
+                        for item in connection.execute("PRAGMA table_info(discovery_evidence)")
+                    }
+                    if "independent_confirmation" not in columns:
+                        connection.execute(
+                            "ALTER TABLE discovery_evidence ADD COLUMN "
+                            "independent_confirmation INTEGER NOT NULL DEFAULT 0 "
+                            "CHECK(independent_confirmation IN (0, 1))"
+                        )
+                    legacy_single_source = connection.execute(
+                        """
+                        SELECT d.record_id
+                        FROM discoveries d
+                        WHERE d.status = 'validated'
+                          AND (
+                              SELECT COUNT(DISTINCT e.individual_id)
+                              FROM discovery_evidence e
+                              WHERE e.record_id = d.record_id
+                          ) < 2
+                        """
+                    ).fetchall()
+                    for item in legacy_single_source:
+                        record_id = str(item["record_id"])
+                        now = time.time()
+                        validation_id = _digest(
+                            f"migration-independent-confirmation:{record_id}"
+                        )
+                        connection.execute(
+                            "UPDATE discoveries SET status='candidate', confidence=0.0 "
+                            "WHERE record_id=?",
+                            (record_id,),
+                        )
+                        connection.execute(
+                            """
+                            INSERT OR IGNORE INTO validation_history(
+                                validation_id, record_id, status, confidence,
+                                reviewer, reason, recorded_at
+                            ) VALUES(?, ?, 'candidate', 0.0, ?, ?, ?)
+                            """,
+                            (
+                                validation_id, record_id,
+                                "independent-confirmation-migration",
+                                "Registro legado rebaixado a candidato: havia menos de "
+                                "duas fontes individuais distintas.",
+                                now,
+                            ),
+                        )
+                    version = 3
+                    connection.execute(
+                        "UPDATE memory_metadata SET value = '3' WHERE key = 'schema_version'"
+                    )
+                if version != _SCHEMA_VERSION:
+                    raise ValueError("Versão do banco de memória não suportada.")
 
     def classify_and_record(
         self,
@@ -218,7 +275,11 @@ class CollectiveMemory:
         metadata: dict[str, Any] | None = None,
         validated: bool = True,
     ) -> bool:
-        """Registra evidência e retorna True somente na primeira ocorrência contextual."""
+        """Registra evidência; a promoção exige duas fontes individuais distintas.
+
+        validated=True indica que esta observação está elegível para confirmação.
+        Repetições do mesmo indivíduo não contam como uma segunda fonte.
+        """
         required = {
             "discovery_id": discovery_id,
             "phase_id": phase_id,
@@ -244,7 +305,7 @@ class CollectiveMemory:
             for key in ("state", "action", "consequence")
         ):
             raise ValueError(
-                "Descoberta validada exige state, action e consequence como evidências."
+                "Confirmação independente exige state, action e consequence como evidências."
             )
         metadata_json = _json(details)
         phase_version = str(phase_revision)
@@ -283,20 +344,11 @@ class CollectiveMemory:
                     record_id, discovery_id, context_key, phase_id, phase_revision,
                     context_id, status, confidence, payload_json,
                     first_seen_at, last_seen_at, observation_count
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                ) VALUES(?, ?, ?, ?, ?, ?, 'candidate', 0.0, ?, ?, ?, 1)
                 """,
                 (
-                    record_id,
-                    discovery_id,
-                    context_key,
-                    phase_id,
-                    phase_version,
-                    context_id,
-                    'validated' if validated else 'candidate',
-                    1.0 if validated else 0.0,
-                    _json(payload),
-                    now,
-                    now,
+                    record_id, discovery_id, context_key, phase_id, phase_version,
+                    context_id, _json(payload), now, now,
                 ),
             )
             is_new = cursor.rowcount == 1
@@ -309,64 +361,85 @@ class CollectiveMemory:
                     """,
                     (now, record_id),
                 )
-            was_candidate = False
-            if validated:
-                current = connection.execute(
-                    "SELECT status FROM discoveries WHERE record_id = ?",
-                    (record_id,),
-                ).fetchone()
-                validation_status = current["status"]
-                if validation_status == "candidate":
-                    was_candidate = not is_new
-                    validation_status = "validated"
-                    connection.execute(
-                        "UPDATE discoveries SET status = 'validated', confidence = 1.0 WHERE record_id = ?",
-                        (record_id,),
-                    )
-                elif validation_status in {"refuted", "disputed"}:
-                    validation_status = "disputed"
-                    connection.execute(
-                        "UPDATE discoveries SET status = 'disputed', confidence = 0.5 WHERE record_id = ?",
-                        (record_id,),
-                    )
-                validation_id = _digest(f"{record_id}:{evidence_id}:{validation_status}")
-                connection.execute(
-                    """
-                    INSERT OR IGNORE INTO validation_history(
-                        validation_id, record_id, status, confidence, reviewer, reason, recorded_at
-                    ) VALUES(?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        validation_id,
-                        record_id,
-                        validation_status,
-                        1.0 if validation_status == "validated" else 0.5,
-                        "episode-reporter",
-                        "Evidência reportada pelo produtor como descoberta validada.",
-                        now,
-                    ),
-                )
+
             connection.execute(
                 """
                 INSERT OR IGNORE INTO discovery_evidence(
                     evidence_id, record_id, individual_id, generation, episode_id,
-                    tick, state_json, action_json, consequence_json, metadata_json, recorded_at
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    tick, state_json, action_json, consequence_json, metadata_json,
+                    independent_confirmation, recorded_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    evidence_id,
-                    record_id,
-                    individual_id,
-                    generation,
-                    episode_id,
+                    evidence_id, record_id, individual_id, generation, episode_id,
                     tick,
                     None if evidence["state"] is None else _json(evidence["state"]),
                     None if evidence["action"] is None else _json(evidence["action"]),
                     None if evidence["consequence"] is None else _json(evidence["consequence"]),
-                    metadata_json,
-                    now,
+                    metadata_json, int(validated), now,
                 ),
             )
+
+            was_candidate = False
+            if validated:
+                independent_sources = int(connection.execute(
+                    """
+                    SELECT COUNT(DISTINCT individual_id)
+                    FROM discovery_evidence
+                    WHERE record_id = ? AND independent_confirmation = 1
+                    """,
+                    (record_id,),
+                ).fetchone()[0])
+                current = connection.execute(
+                    "SELECT status FROM discoveries WHERE record_id = ?",
+                    (record_id,),
+                ).fetchone()
+                current_status = str(current["status"])
+                if current_status == "candidate" and independent_sources >= 2:
+                    was_candidate = True
+                    connection.execute(
+                        "UPDATE discoveries SET status='validated', confidence=1.0 "
+                        "WHERE record_id=?",
+                        (record_id,),
+                    )
+                    validation_status = "validated"
+                    reviewer = "independent-evidence"
+                    reason = (
+                        "Duas fontes individuais distintas forneceram evidências "
+                        "observacionais próprias no mesmo contexto."
+                    )
+                elif current_status in {"refuted", "disputed"} and independent_sources >= 2:
+                    connection.execute(
+                        "UPDATE discoveries SET status='disputed', confidence=0.5 "
+                        "WHERE record_id=?",
+                        (record_id,),
+                    )
+                    validation_status = "disputed"
+                    reviewer = "independent-evidence"
+                    reason = (
+                        "Duas fontes distintas apresentaram novas evidências para "
+                        "um registro anteriormente refutado ou disputado."
+                    )
+                else:
+                    validation_status = None
+                if validation_status is not None:
+                    validation_id = _digest(
+                        f"{record_id}:{evidence_id}:{validation_status}:{reviewer}"
+                    )
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO validation_history(
+                            validation_id, record_id, status, confidence,
+                            reviewer, reason, recorded_at
+                        ) VALUES(?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            validation_id, record_id, validation_status,
+                            1.0 if validation_status == "validated" else 0.5,
+                            reviewer, reason, now,
+                        ),
+                    )
+
             if was_candidate:
                 connection.execute(
                     """
@@ -382,6 +455,32 @@ class CollectiveMemory:
                     (now, record_id),
                 )
             return is_new
+
+    def is_validated(
+        self,
+        discovery_id: str,
+        *,
+        phase_id: str,
+        phase_revision: str | int,
+        context_id: str,
+    ) -> bool:
+        """Informa se a descoberta já alcançou o limiar de duas fontes independentes."""
+        if not all(isinstance(value, str) and value.strip() for value in (
+            discovery_id, phase_id, context_id
+        )):
+            raise ValueError("IDs da consulta de validação não podem ser vazios.")
+        context_key = _digest(_json({
+            "phase_id": phase_id,
+            "phase_revision": str(phase_revision),
+            "context_id": context_id,
+        }))
+        record_id = _digest(f"{context_key}:{discovery_id}")
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT status FROM discoveries WHERE record_id=?",
+                (record_id,),
+            ).fetchone()
+        return row is not None and row["status"] == "validated"
 
     def query_for_agent(
         self,
@@ -461,6 +560,19 @@ class CollectiveMemory:
             if current is None:
                 raise KeyError(f"Descoberta não encontrada: {record_id}")
             if status == "validated":
+                independent_sources = int(connection.execute(
+                    """
+                    SELECT COUNT(DISTINCT individual_id)
+                    FROM discovery_evidence
+                    WHERE record_id = ? AND independent_confirmation = 1
+                    """,
+                    (record_id,),
+                ).fetchone()[0])
+                if independent_sources < 2:
+                    raise ValueError(
+                        "Não é possível validar descoberta sem duas confirmações "
+                        "de indivíduos distintos."
+                    )
                 payload = json.loads(current["payload_json"])
                 if any(
                     not _has_evidence(payload.get(key))
@@ -572,7 +684,8 @@ class CollectiveMemory:
                 evidence_rows = connection.execute(
                     """
                     SELECT individual_id, generation, episode_id, tick, state_json,
-                           action_json, consequence_json, metadata_json, recorded_at
+                           action_json, consequence_json, metadata_json,
+                           independent_confirmation, recorded_at
                     FROM discovery_evidence WHERE record_id = ? ORDER BY recorded_at, evidence_id
                     """,
                     (row["record_id"],),
@@ -699,14 +812,16 @@ class CollectiveMemory:
                         """
                         INSERT OR IGNORE INTO discovery_evidence(
                             evidence_id, record_id, individual_id, generation, episode_id,
-                            tick, state_json, action_json, consequence_json, metadata_json, recorded_at
-                        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            tick, state_json, action_json, consequence_json, metadata_json,
+                            independent_confirmation, recorded_at
+                        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             evidence["evidence_id"], item["record_id"], evidence["individual_id"],
                             int(evidence["generation"]), evidence["episode_id"], int(evidence["tick"]),
                             evidence.get("state_json"), evidence.get("action_json"),
                             evidence.get("consequence_json"), evidence["metadata_json"],
+                            int(evidence.get("independent_confirmation", 0)),
                             float(evidence["recorded_at"]),
                         ),
                     )

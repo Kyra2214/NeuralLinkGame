@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+import pytest
+
+from neural_link_game.memory.collective_memory import CollectiveMemory
+
+
+def _report(memory, individual_id, episode_id, tick):
+    return memory.classify_and_record(
+        "safe-route",
+        phase_id="phase-a",
+        phase_revision=1,
+        individual_id=individual_id,
+        generation=0,
+        episode_id=episode_id,
+        tick=tick,
+        context_id="sector-a",
+        metadata={
+            "state": {"sensor": [0.1, 0.2], "sample": tick},
+            "action": {"move": [0.0, 1.0]},
+            "consequence": {"event": "safe-passage"},
+        },
+        validated=True,
+    )
+
+
+def test_two_distinct_individuals_are_required_for_validation_and_reward(tmp_path):
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+
+    assert _report(memory, "agent-a", "life-a", 10) is True
+    assert memory.is_validated(
+        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) is False
+    assert memory.query_for_agent(
+        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) == ()
+
+    # Uma segunda observação da mesma vida não é uma fonte independente.
+    assert _report(memory, "agent-a", "life-a", 11) is False
+    assert memory.is_validated(
+        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) is False
+
+    # Um segundo indivíduo confirma e promove a descoberta.
+    assert _report(memory, "agent-b", "life-b", 12) is False
+    assert memory.is_validated(
+        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) is True
+    visible = memory.query_for_agent(
+        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    )
+    assert len(visible) == 1
+    rewards = memory.pending_rewards()
+    assert len(rewards) == 1
+    assert rewards[0]["individual_id"] == "agent-a"
+    assert rewards[0]["episode_id"] == "life-a"
+    assert rewards[0]["amount"] == 2
+
+
+def test_manual_validation_cannot_bypass_two_independent_sources(tmp_path):
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    _report(memory, "agent-a", "life-a", 10)
+    record = memory.search(
+        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    )[0]
+
+    with pytest.raises(ValueError, match="duas confirmações"):
+        memory.set_validation(
+            record["record_id"],
+            status="validated",
+            confidence=1.0,
+            reviewer="manual-review",
+            reason="Uma única observação não basta.",
+        )
+
+
+def test_non_eligible_candidate_does_not_count_as_confirmation(tmp_path):
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory.classify_and_record(
+        "safe-route",
+        phase_id="phase-a",
+        phase_revision=1,
+        individual_id="agent-a",
+        generation=0,
+        episode_id="life-a",
+        tick=10,
+        context_id="sector-a",
+        metadata={"note": "relato sem evidência observacional completa"},
+        validated=False,
+    )
+    _report(memory, "agent-b", "life-b", 12)
+
+    assert memory.is_validated(
+        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) is False

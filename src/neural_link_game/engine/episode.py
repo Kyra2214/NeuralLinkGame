@@ -172,6 +172,7 @@ class EpisodeRunner:
         self.reason: str | None = None
         self._finished = False
         self.discovery_classifier: Callable[..., bool] | None = None
+        self.discovery_validation_checker: Callable[..., bool] | None = None
         self.collective_memory: Any | None = None
         self.completion_handler: Callable[[], None] | None = None
         self.episode_memory_repository: Any | None = None
@@ -1743,6 +1744,13 @@ class EpisodeRunner:
                 context_id=context_id,
                 metadata=details,
             )
+            if is_new and self.discovery_validation_checker is not None:
+                is_new = self.discovery_validation_checker(
+                    discovery_id,
+                    phase_id=self.phase.phase_id,
+                    phase_revision=self.phase.revision,
+                    context_id=context_id,
+                )
         if not isinstance(is_new, bool):
             raise ValueError(
                 "is_new deve ser booleano ou uma memória coletiva deve classificar a descoberta."
