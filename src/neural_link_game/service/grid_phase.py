@@ -124,14 +124,16 @@ class GridBlock:
             return dx * dx + dy * dy < radius * radius - 1e-9
         angle = radians(self.rotation_degrees)
         quarter_turn = self.rotation_degrees % 90.0
-        if (quarter_turn < 1e-9 or 90.0 - quarter_turn < 1e-9) and abs(self.offset_x) < 1e-9 and abs(self.offset_y) < 1e-9:
+        if self.block_type != "path" and (quarter_turn < 1e-9 or 90.0 - quarter_turn < 1e-9) and abs(self.offset_x) < 1e-9 and abs(self.offset_y) < 1e-9:
             return (
                 self.col <= cell.col < self.col + self.footprint_width
                 and self.row <= cell.row < self.row + self.footprint_height
             )
         cosine, sine = cos(angle), sin(angle)
-        dx = cell.col + 0.5 - (self.col + self.footprint_width / 2.0 + self.offset_x)
-        dy = cell.row + 0.5 - (self.row + self.footprint_height / 2.0 + self.offset_y)
+        center_width = self.width if self.block_type == "path" else self.footprint_width
+        center_height = self.height if self.block_type == "path" else self.footprint_height
+        dx = cell.col + 0.5 - (self.col + center_width / 2.0 + self.offset_x)
+        dy = cell.row + 0.5 - (self.row + center_height / 2.0 + self.offset_y)
         half_width, half_height, cell_half = self.physical_width / 2.0, self.physical_height / 2.0, 0.5
         epsilon = 1e-9
         return (
