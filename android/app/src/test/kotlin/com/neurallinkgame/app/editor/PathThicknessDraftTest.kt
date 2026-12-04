@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PathThicknessDraftTest {
@@ -37,5 +38,15 @@ class PathThicknessDraftTest {
         assertNotNull(invalid.error)
         assertNotNull(outside.error)
         assertFalse(outside.draft.blocks.single().thickness == 2.0)
+    }
+
+    @Test
+    fun rotatedThinPathHitTestUsesPhysicalCenterAndThickness() {
+        val path = GridBlock(
+            BlockType.Path, 0, 0, 5, 1, rotationDegrees = 90.0, thickness = 0.25,
+        )
+        assertTrue(path.covers(Cell(2, 0)))
+        assertTrue(path.covers(Cell(2, 2)))
+        assertFalse(path.covers(Cell(0, 0)))
     }
 }
