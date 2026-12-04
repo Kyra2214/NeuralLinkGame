@@ -638,3 +638,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Payload JSON e ações adicionais são preservados ao editar a ação principal. `PhaseValidator` continua responsável pela validação final.
 - Testes JUnit/Python e contrato adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md`.
 - Próximo: ferramenta de teste da fase dentro do editor, com pausa, reinício e inspeção.
+
+
+## CP-115 — playtest manual dentro do editor (2026-12-04)
+
+- Criada API `phases.test.start/move/step/restart/inspect/stop`; sessão temporária baseada no rascunho atual, sem persistir a fase.
+- Núcleo usa PhaseLoader, ManualPhaseSession, PhysicsSystem, ScenarioSystem e ObjectiveSystem.
+- Android: executar/pausar, +1 tick, reiniciar, D-pad em passos de 0,25, canvas com entidades/colisores, inspeção e objetivos.
+- Testes Python de API e contrato Android adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_PLAYTEST_2026-12-04.md`.
+- Próximo: hierarquia em árvore, reorganização de camadas e referências após exclusão.
