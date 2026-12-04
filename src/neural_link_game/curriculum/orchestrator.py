@@ -204,10 +204,27 @@ class CurriculumTrainingOrchestrator:
                 )
 
     @staticmethod
+    def _is_descendant(member, ancestor_id: str, genealogy=None) -> bool:
+        if member.member_id == ancestor_id:
+            return True
+        if ancestor_id in getattr(member, "parent_ids", ()):
+            return True
+        if genealogy is not None:
+            try:
+                return any(
+                    node.member_id == ancestor_id
+                    for node in genealogy.ancestors(member.member_id)
+                )
+            except KeyError:
+                return False
+        return False
+
+    @staticmethod
     def _retention_due_metadata(
         due: tuple[RetentionDue, ...],
         selection: ReintroductionSelection,
         population: Population,
+        genealogy=None,
     ) -> list[dict[str, object]]:
         """Agenda cada habilidade somente aos descendentes diretos de seu demonstrador."""
         metadata: list[dict[str, object]] = []
@@ -220,13 +237,10 @@ class CurriculumTrainingOrchestrator:
                 continue
             descendants = [
                 member for member in population.members
-                if item.member_id in getattr(member, "parent_ids", ())
+                if CurriculumTrainingOrchestrator._is_descendant(
+                    member, item.member_id, genealogy
+                )
             ]
-            if not descendants:
-                descendants = [
-                    member for member in population.members
-                    if member.member_id == item.member_id
-                ]
             for member in descendants:
                 key = (
                     member.member_id, item.skill_id,
@@ -379,15 +393,13 @@ class CurriculumTrainingOrchestrator:
                     next_generation,
                 )
                 current_member_ids = {member.member_id for member in population.members}
-                inherited_member_ids = {
-                    parent_id
-                    for member in population.members
-                    for parent_id in getattr(member, "parent_ids", ())
-                }
+                genealogy = getattr(self.coordinator, "genealogy", None)
                 eligible_due = tuple(
                     item for item in due
-                    if item.member_id in current_member_ids
-                    or item.member_id in inherited_member_ids
+                    if any(
+                        self._is_descendant(member, item.member_id, genealogy)
+                        for member in population.members
+                    )
                 )
                 selections = self.reintroduction_scheduler.select_due(
                     eligible_due,
@@ -399,7 +411,7 @@ class CurriculumTrainingOrchestrator:
                     next_phase = deepcopy(self.reintroduction_scheduler.phase_for(selection))
                     curriculum = next_phase.metadata.setdefault("curriculum", {})
                     curriculum["retention_due"] = self._retention_due_metadata(
-                        eligible_due, selection, population
+                        eligible_due, selection, population, genealogy
                     )
                     next_role = "retention"
             if next_phase is None:
