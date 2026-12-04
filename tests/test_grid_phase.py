@@ -875,3 +875,36 @@ def test_rotated_thin_path_hit_test_uses_physical_center_and_thickness():
     assert path.covers(GridCell(2, 0))
     assert path.covers(GridCell(2, 2))
     assert not path.covers(GridCell(0, 0))
+
+
+def test_group_id_round_trips_from_editor_draft_to_phase_entities(tmp_path):
+    response = _create(
+        tmp_path,
+        blocks=[
+            {"type": "wall", "col": 2, "row": 2, "w": 1, "h": 1, "group_id": "group-0001"},
+            {"type": "obstacle", "col": 5, "row": 2, "w": 1, "h": 1, "group_id": "group-0001"},
+        ],
+    )
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )["payload"]
+    grouped = [item for item in payload["entities"] if item["entity_type"] in {"wall", "obstacle"}]
+    assert [item["group_id"] for item in grouped] == ["group-0001", "group-0001"]
+    assert [item["group_id"] for item in payload["metadata"]["grid_editor"]["blocks"]] == [
+        "group-0001", "group-0001",
+    ]
+
+
+@pytest.mark.parametrize("group_id", ["", " " * 2, "x" * 65, 7, True])
+def test_grid_editor_rejects_invalid_group_ids(tmp_path, group_id):
+    response = _create(
+        tmp_path,
+        blocks=[{
+            "type": "wall", "col": 2, "row": 2, "w": 1, "h": 1,
+            "group_id": group_id,
+        }],
+    )
+    assert response["ok"] is False
+    assert "group_id" in response["error"]["message"]
