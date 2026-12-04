@@ -52,6 +52,29 @@ def test_retention_due_is_tracked_independently_per_member():
         item.member_id for item in due if item.member_id != due[0].member_id
     ]
 
+def test_descendant_retention_assessment_completes_parent_due_item():
+    ledger = _ledger_for_two_members()
+    tracker = RetentionTracker(interval_generations=3)
+    due = tracker.due_from_ledger(ledger, generation=5)
+    parent_due = due[0]
+
+    tracker.record(
+        RetentionDue(
+            member_id="child-a",
+            skill_id=parent_due.skill_id,
+            source_phase_id=parent_due.source_phase_id,
+            demonstrated_generation=parent_due.demonstrated_generation,
+            due_generation=parent_due.due_generation,
+            source_member_id=parent_due.member_id,
+        ),
+        assessment_phase_id="phase-retention",
+        assessment_generation=5,
+        retained=True,
+    )
+
+    remaining = tracker.due_from_ledger(ledger, generation=5)
+    assert all(item.member_id != parent_due.member_id for item in remaining)
+
 
 def test_retention_metadata_does_not_cross_assign_skills_between_members():
     due = (
@@ -60,13 +83,21 @@ def test_retention_metadata_does_not_cross_assign_skills_between_members():
         RetentionDue("member-c", "skill-c", "phase-b", 3, 8),
     )
     selection = ReintroductionSelection("phase-a", ("skill-a", "skill-b"), 7)
+    population = SimpleNamespace(members=(
+        SimpleNamespace(member_id="child-a", parent_ids=("member-a",)),
+        SimpleNamespace(member_id="child-b", parent_ids=("member-b",)),
+        SimpleNamespace(member_id="child-c", parent_ids=("member-c",)),
+    ))
 
-    metadata = CurriculumTrainingOrchestrator._retention_due_metadata(due, selection)
+    metadata = CurriculumTrainingOrchestrator._retention_due_metadata(
+        due, selection, population
+    )
 
     assert {(item["member_id"], item["skill_id"]) for item in metadata} == {
-        ("member-a", "skill-a"),
-        ("member-b", "skill-b"),
+        ("child-a", "skill-a"),
+        ("child-b", "skill-b"),
     }
+    assert {item["source_member_id"] for item in metadata} == {"member-a", "member-b"}
     assert {item["due_generation"] for item in metadata} == {6, 7}
 
 
