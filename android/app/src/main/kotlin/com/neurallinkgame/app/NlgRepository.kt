@@ -47,12 +47,35 @@ class NlgRepository(private val bridge: CoreBridge) {
     ): Result<PrefabSummary> {
         val draftParams = draft.toParams()
         val allBlocks = draftParams.getJSONArray("blocks")
+        val selectedIndices = indices.sorted()
+        if (selectedIndices.size < 1 || selectedIndices.any { it !in 0 until allBlocks.length() }) {
+            return Result.failure(IllegalArgumentException("A seleção contém blocos inexistentes."))
+        }
+        val selectedSet = selectedIndices.toSet()
+        val selectedPosition = selectedIndices.withIndex().associate { it.value to it.index }
         val selectedBlocks = JSONArray()
-        indices.sorted().forEach { index ->
-            if (index !in 0 until allBlocks.length()) {
-                return Result.failure(IllegalArgumentException("A seleção contém um bloco inexistente."))
+        selectedIndices.forEach { index ->
+            val block = JSONObject(allBlocks.getJSONObject(index).toString())
+            if (block.optString("type") == "teleporter") {
+                val properties = block.optJSONObject("properties") ?: JSONObject()
+                val targetId = properties.optString("target_entity_id")
+                if (targetId.isNotBlank()) {
+                    val targetIndex = targetId.removePrefix("block-").toIntOrNull()?.minus(1)
+                    if (targetIndex == null || targetIndex !in selectedSet) {
+                        return Result.failure(
+                            IllegalArgumentException("Inclua os dois teletransportadores vinculados ao salvar o modelo."),
+                        )
+                    }
+                    val firstPosition = selectedPosition.getValue(index)
+                    val secondPosition = selectedPosition.getValue(targetIndex)
+                    val pairId = "prefab-pair-" + minOf(firstPosition, secondPosition) +
+                        "-" + maxOf(firstPosition, secondPosition)
+                    properties.remove("target_entity_id")
+                    properties.put("pair_id", pairId)
+                    block.put("properties", properties)
+                }
             }
-            selectedBlocks.put(allBlocks.getJSONObject(index))
+            selectedBlocks.put(block)
         }
         val params = JSONObject()
             .put("name", name)
