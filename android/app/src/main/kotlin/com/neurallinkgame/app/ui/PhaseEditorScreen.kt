@@ -74,7 +74,7 @@ private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Po
 
 private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
-    Floor("Piso"), Path("Caminho"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
+    Floor("Piso"), Path("Caminho"), Route("Editar rota"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
     Trap("Armadilha"), Hazard("Perigo"), SafeZone("Zona segura"), Key("Chave"), Door("Porta"),
     Teleporter("Teletransporte"), Crate("Caixa"), MovingObstacle("Obstáculo móvel"), Enemy("Inimigo"), Erase("Borracha"),
 }
@@ -84,6 +84,7 @@ private fun Tool.previewColor(): Color = when (this) {
     Tool.Goal -> Color(0xFF64C56A)
     Tool.Floor -> Color(0xFF39434F)
     Tool.Path -> Color(0xFF596675)
+    Tool.Route -> Color(0xFF35C6F4)
     Tool.Wall -> Color(0xFF7D8794)
     Tool.Obstacle -> Color(0xFF8A6D4B)
     Tool.Platform -> Color(0xFF648A9A)
@@ -102,6 +103,7 @@ private fun Tool.previewColor(): Color = when (this) {
 private fun Tool.previewGlyph(): String = when (this) {
     Tool.Start, Tool.Goal, Tool.Trap, Tool.Hazard, Tool.SafeZone, Tool.Key, Tool.Teleporter, Tool.Enemy -> "●"
     Tool.Path -> "━"
+    Tool.Route -> "↝"
     Tool.Erase -> "⌫"
     Tool.Select -> "▣"
     Tool.SelectCells -> "▦"
@@ -272,6 +274,8 @@ fun PhaseEditorScreen(
     }
     var selectedBlockIndices by rememberSaveable(draft.phaseId) { mutableStateOf(emptyList<Int>()) }
     var selectedPoint by rememberSaveable(draft.phaseId) { mutableStateOf<SelectedPoint?>(null) }
+    var routeEditIndex by rememberSaveable(draft.phaseId) { mutableStateOf<Int?>(null) }
+    var routeEditPoints by remember { mutableStateOf(emptyList<Cell>()) }
     var cellSelection by remember { mutableStateOf(GridCellSelection()) }
     var selectedBlockType by rememberSaveable { mutableStateOf(BlockType.Wall) }
     var clipboard by remember { mutableStateOf(emptyList<GridBlock>()) }
@@ -338,6 +342,15 @@ fun PhaseEditorScreen(
                 selectedPoint = null
                 tool = Tool.Select
                 onPrefabPlaced()
+            }
+        } else if (tool == Tool.Route) {
+            val index = routeEditIndex
+            if (index == null || index !in draft.blocks.indices) {
+                onNotify("Selecione um obstáculo móvel ou inimigo e inicie a edição visual da rota.")
+            } else if (!draft.contains(cell)) {
+                onNotify("O ponto da rota precisa ficar dentro da grade.")
+            } else if (routeEditPoints.lastOrNull() != cell) {
+                routeEditPoints = routeEditPoints + cell
             }
         } else when {
             tool == Tool.SelectCells -> {
