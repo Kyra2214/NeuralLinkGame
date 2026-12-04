@@ -161,12 +161,15 @@ class PhaseValidator:
                             )
                         )
                         continue
-                    if entity.entity_type == "moving_obstacle":
-                        width = float(entity.properties.get("width", 1.0))
-                        height = float(entity.properties.get("height", 1.0))
-                        angle = entity.transform.rotation_radians
-                        half_x = (width * abs(cos(angle)) + height * abs(sin(angle))) / 2.0
-                        half_y = (width * abs(sin(angle)) + height * abs(cos(angle))) / 2.0
+                    if entity.entity_type in {"moving_obstacle", "enemy"}:
+                        if entity.entity_type == "enemy":
+                            half_x = half_y = float(entity.properties.get("radius", 0.4))
+                        else:
+                            width = float(entity.properties.get("width", 1.0))
+                            height = float(entity.properties.get("height", 1.0))
+                            angle = entity.transform.rotation_radians
+                            half_x = (width * abs(cos(angle)) + height * abs(sin(angle))) / 2.0
+                            half_y = (width * abs(sin(angle)) + height * abs(cos(angle))) / 2.0
                         x, y = float(point["x"]), float(point["y"])
                         if (
                             x < half_x - 1e-9 or y < half_y - 1e-9
@@ -181,6 +184,17 @@ class PhaseValidator:
                                     entity.entity_id,
                                 )
                             )
+        if entity.entity_type == "enemy":
+            fov = entity.properties.get("fov_degrees", 360.0)
+            if isinstance(fov, bool) or not isinstance(fov, (int, float)) or not isfinite(fov) or not 0 <= fov <= 360:
+                issues.append(
+                    PhaseValidationIssue(
+                        "enemy.fov_range",
+                        IssueSeverity.ERROR,
+                        "fov_degrees deve estar entre 0 e 360.",
+                        entity.entity_id,
+                    )
+                )
         return issues
 
     def _validate_references(
