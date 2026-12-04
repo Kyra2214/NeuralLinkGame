@@ -476,3 +476,17 @@ A arquitetura deve evitar consultas completas ao banco coletivo em cada tick e e
 **Estado da validação:** alteração e teste foram gravados na branch padrão do GitHub. A suíte não foi executada neste ambiente; portanto, o teste está adicionado, mas seu resultado permanece pendente.
 
 **Escopo e limite:** esta correção protege a integridade da identidade dentro de cada banco individual. Ela não é apresentada como causa raiz dos milhões de registros observados e não implementa ainda o catálogo canônico global, as regras de confirmação independente ou a consolidação por referências. Esses pontos continuam sendo etapas seguintes, guiadas pelas evidências já registradas nesta auditoria.
+
+### 12.1 Resultado do CI após IMP-01
+
+O push do commit de código acionou o workflow Android APK, execução #539 (47326894045).
+
+Resultado observado:
+- suíte Python: 622 passaram, 16 falharam, 14 subtests passaram;
+- o job falhou na etapa de testes;
+- as etapas de configuração Android, compilação e publicação do APK foram ignoradas por consequência;
+- o teste novo de colisão de identidade não aparece entre as falhas listadas no log; a execução global, entretanto, não ficou verde.
+
+As falhas reportadas no log incluem áreas de editor de fases, regras de cenário, integração 2+X, importação/validação de memória e comportamento de patrulha. Elas não foram alteradas por IMP-01 e precisam ser tratadas como problemas independentes até comparação com a execução-base do commit anterior. Não atribuir essas falhas à alteração sem reproduzir a suíte no commit-base.
+
+**Decisão de validação:** não avançar para uma migração ampla do esquema ou compactação enquanto o CI geral estiver vermelho. A próxima implementação de memória deve permanecer isolada, com teste direcionado e comparação do CI contra a base para distinguir regressões novas de falhas já existentes.
