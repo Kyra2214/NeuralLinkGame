@@ -119,3 +119,5 @@ Escrita sem compilar (sem Android SDK/Gradle aqui). Camadas em `android/app/src/
 - **Pares de teletransportadores:** no painel do teletransportador, selecione diretamente o ID do outro bloco (`block-0002`, por exemplo). O editor grava referências recíprocas e permite desvincular o par. O campo legado `pair_id` continua disponível para compatibilidade; destinos automáticos por ordem permanecem como fallback para teletransportadores sem vínculo explícito.
 
 - **Caminhos com espessura contínua:** selecione `path` e ajuste a espessura em unidades do mundo (por exemplo, 0,25 ou 0,5). O editor preserva o comprimento e orientação do trecho, desenha a faixa com a espessura real, salva o valor no rascunho canônico e valida os limites físicos. `path` e `floor` continuam sendo overlays não bloqueantes para a navegação.
+
+- **Estilo de piso e caminho:** `floor` e `path` aceitam cor hexadecimal `#RRGGBB`, editável no painel e renderizada no canvas. `path` mantém também a espessura contínua. Cores inválidas são recusadas pelo editor e pela validação semântica.
