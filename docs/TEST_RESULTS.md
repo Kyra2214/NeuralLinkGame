@@ -402,3 +402,14 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 
 ---
 
+
+## 2026-12-04 — CP-119: correções de causa-raiz (validação pendente)
+
+- Commit: `f3953c6071946b6824e6491c324dbb1bd7f7ac8e`.
+- Corrigido o acúmulo de eventos publicados após o fechamento do passo, para que evidências relatadas sejam incluídas no conjunto recente do tick.
+- Corrigida a consulta de validação independente para fontes subsequentes.
+- Corrigidos contratos do envelope JSON, metadados, rascunho canônico do editor, regras de cenário, teletransportadores e orientação da patrulha.
+- Atualizado o teste de recompensa para verificar a criação de claim pendente em nome do primeiro observador somente após a segunda fonte independente.
+- Nenhuma alteração em reward/fitness/penalidades; nenhum teste desativado.
+- CI para o commit ainda não apareceu na lista de execuções. Aguardar execução antes de afirmar que os testes passaram.
+

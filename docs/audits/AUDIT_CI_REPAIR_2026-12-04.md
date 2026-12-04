@@ -64,3 +64,18 @@ Deixar o workflow Android APK verde: suíte Python sem falhas, sem testes ignora
 11. Patrulha não atualiza a orientação esperada no primeiro passo quando o primeiro waypoint coincide com a posição inicial.
 
 As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/runtime antes de escolher entre correção de produção e atualização legítima do teste. As falhas 8–10 exigem rastrear o ciclo de fila, arquivamento, confirmação independente e recompensa tardia. Não alterar fitness/reward/penalidades para satisfazer expectativas antigas.
+
+## Correção CP-119 — eventos tardios e contratos (commit `f3953c6071946b6824e6491c324dbb1bd7f7ac8e`)
+
+- `World.dispatch_reported_events()` passa a anexar ao conjunto recente do tick os eventos publicados após `finish_step`; `EpisodeRunner` usa esse caminho para relatórios e timeout.
+- `report_discovery` consulta o validador também quando a descoberta já existia como candidata, permitindo reconhecer a confirmação independente da segunda fonte.
+- O editor de grade aceita regras de cenário em propriedades de entidades genéricas, valida que `rules` seja uma lista e rejeita teletransportadores sem `pair_id` nem `target_entity_id`.
+- Patrulha orienta a entidade para o próximo waypoint ao alcançar o waypoint atual.
+- Testes agora leem o envelope `payload` do registro JSON, reconhecem propriedades padrão do rascunho canônico, incluem o flag de publicação neural nos metadados e verificam recompensa pendente para o primeiro observador após confirmação independente.
+- Validação remota do commit f395 ainda pendente; não declarar a suíte verde.
+
+## Alerta do runner
+
+- CI #592 foi executado no commit `fca53b05d7c6bec1c4958449fcb94b5b1ba7d7ae`, antes da correção final da dica do Git.
+- O log #592 manteve a dica `Using 'master' as the name for the initial branch`; a configuração anterior usou a chave incorreta.
+- Commit `b6b67b8bc9d6fcfe1162127940c1909bd3296d5a` altera a configuração para `advice.defaultBranchName=false`. Ainda precisa ser validado em uma execução de CI.

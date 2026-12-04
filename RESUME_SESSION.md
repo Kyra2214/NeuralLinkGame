@@ -677,3 +677,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - As 11 falhas remanescentes estão agrupadas em `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
 - Próximo passo: corrigir com ambiente de desenvolvimento que permita executar a suíte completa localmente e validar cada correção antes do novo CI. Não fazer merge enquanto houver qualquer falha.
 
+
+### CP-119 — correções de causa-raiz aplicadas, aguardando CI
+
+- Commit de código/testes: `f3953c6071946b6824e6491c324dbb1bd7f7ac8e`.
+- Eventos reportados após `finish_step` agora entram no histórico recente do tick; o validador de descobertas é consultado para a segunda fonte.
+- Regras de cenário, vínculo de teletransportadores, orientação de patrulha e contratos de serialização/editor foram corrigidos/alinhados.
+- O teste de descoberta valida recompensa pendente atribuída ao primeiro observador após confirmação independente.
+- A execução CI correspondente ainda não foi localizada; nenhum resultado local foi executado nesta sessão. Não integrar à `main` até CI verde.
+- Configuração para suprimir a dica de branch inicial do Git: commit `b6b67b8bc9d6fcfe1162127940c1909bd3296d5a`; validar em CI.
+
