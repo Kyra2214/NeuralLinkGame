@@ -60,4 +60,37 @@ class EditorDraftGroupingTest {
         assertNotNull(withGroupedCandidate.groupBlocks(setOf(0)).error)
         assertNotNull(withGroupedCandidate.groupBlocks(setOf(0, 3)).error)
     }
+    @Test
+    fun groupIdentityIsSerializedAndRestored() {
+        val grouped = draft().groupBlocks(setOf(0, 1)).draft
+        val params = grouped.toParams()
+        val restored = EditorDraft.fromParams(params)
+        assertEquals(grouped.blocks.map { it.groupId }, restored.blocks.map { it.groupId })
+    }
+
+    @Test
+    fun rotateBlocksTurnsTheWholeSelectionAroundItsSharedCenter() {
+        val original = EditorDraft(
+            name = "Rotação em grupo",
+            cols = 12,
+            rows = 10,
+            start = Cell(0, 0),
+            goal = Cell(11, 9),
+            blocks = listOf(
+                GridBlock(BlockType.Wall, 2, 2, 2, 1),
+                GridBlock(BlockType.Obstacle, 5, 2, 1, 2),
+            ),
+        )
+
+        val result = original.rotateBlocks(setOf(0, 1))
+
+        assertNull(result.error)
+        assertEquals(90.0, result.draft.blocks[0].rotationDegrees, 0.000001)
+        assertEquals(90.0, result.draft.blocks[1].rotationDegrees, 0.000001)
+        assertEquals(4, result.draft.blocks[0].col)
+        assertEquals(1, result.draft.blocks[0].row)
+        assertEquals(3, result.draft.blocks[1].col)
+        assertEquals(4, result.draft.blocks[1].row)
+    }
+
 }
