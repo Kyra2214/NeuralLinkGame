@@ -77,6 +77,12 @@ import kotlin.math.min
 /** Ferramentas do editor. `Mover` arrasta e dá zoom com pinça; as demais editam a grade. */
 private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Ponto B") }
 private enum class SensorEditMode { Range, FieldOfView }
+private data class HierarchyRow(
+    val key: String,
+    val groupId: String? = null,
+    val blockIndex: Int? = null,
+    val members: List<Int> = emptyList(),
+)
 
 private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Sensor("Sensor"), Start("A  Partida"), Goal("B  Chegada"),
@@ -318,6 +324,8 @@ fun PhaseEditorScreen(
     var colorText by rememberSaveable { mutableStateOf("#39434f") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
+    var layerToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedGroupIds by remember { mutableStateOf(emptySet<String>()) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
     var showPrefabLibrary by rememberSaveable { mutableStateOf(false) }
     var showSavePrefabDialog by rememberSaveable { mutableStateOf(false) }
@@ -383,6 +391,23 @@ fun PhaseEditorScreen(
             ruleAdditionalActions = existing.actions.drop(1)
         }
         showRuleEditor = true
+    }
+    val hierarchyRows = buildList {
+        val emittedGroups = mutableSetOf<String>()
+        draft.blocks.forEachIndexed { index, block ->
+            val groupId = block.groupId
+            if (groupId == null) {
+                add(HierarchyRow(key = "block-$index", blockIndex = index))
+            } else if (emittedGroups.add(groupId)) {
+                val members = draft.blocks.indices.filter { draft.blocks[it].groupId == groupId }
+                add(HierarchyRow(key = "group-$groupId", groupId = groupId, members = members))
+                if (groupId in expandedGroupIds) {
+                    members.forEach { memberIndex ->
+                        add(HierarchyRow(key = "member-$memberIndex", groupId = groupId, blockIndex = memberIndex))
+                    }
+                }
+            }
+        }
     }
     val dirty = draft.start != null || draft.goal != null || draft.blocks.isNotEmpty()
     LaunchedEffect(draft.layers, draft.blocks) {
@@ -768,13 +793,29 @@ fun PhaseEditorScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                             TextButton(
+                                onClick = { report(onEdit { it.moveLayer(layer.id, -1) }) },
+                                enabled = layer.id != "default" && layer.order > 1,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                            ) { Text("↑") }
+                            TextButton(
+                                onClick = { report(onEdit { it.moveLayer(layer.id, 1) }) },
+                                enabled = layer.id != "default" && layer.order < draft.layers.maxOf { it.order },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                            ) { Text("↓") }
+                            TextButton(
                                 onClick = { report(onEdit { it.updateLayer(layer.id, visible = !layer.visible) }) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
                             ) { Text(if (layer.visible) "Ocultar" else "Mostrar") }
                             TextButton(
                                 onClick = { report(onEdit { it.updateLayer(layer.id, locked = !layer.locked) }) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
                             ) { Text(if (layer.locked) "Desbloquear" else "Bloquear") }
+                            if (layer.id != "default") {
+                                TextButton(
+                                    onClick = { layerToDeleteId = layer.id },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                                ) { Text("Excluir") }
+                            }
                         }
                     }
                 }
@@ -782,58 +823,94 @@ fun PhaseEditorScreen(
             TextButton(onClick = { newLayerName = ""; showLayerDialog = true }) { Text("+") }
         }
         Text("Hierarquia de entidades · ${draft.blocks.size}", style = MaterialTheme.typography.labelLarge)
-        LazyRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        LazyColumn(
+            Modifier.fillMaxWidth().heightIn(max = 220.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            items(draft.blocks.indices.toList(), key = { it }) { index ->
-                val block = draft.blocks[index]
-                FilterChip(
-                    selected = index in selectedBlockIndices,
-                    enabled = draft.isVisible(block) && !draft.isLocked(block),
-                    onClick = {
-                        tool = Tool.Select
-                        selectedPoint = null
-                        routeEditIndex = null
-                        routeEditPoints = emptyList()
-                        selectedBlockIndices = block.groupId?.let { groupId ->
-                            draft.blocks.indices.filter { memberIndex ->
-                                draft.blocks[memberIndex].groupId == groupId &&
-                                    draft.isVisible(draft.blocks[memberIndex]) &&
-                                    !draft.isLocked(draft.blocks[memberIndex])
-                            }
-                        } ?: listOf(index)
-                        selectedBlockType = block.type
-                        widthText = block.w.toString()
-                        heightText = block.h.toString()
-                        rotationText = block.rotationDegrees.toString()
-                        offsetXText = block.offsetX.toString()
-                        offsetYText = block.offsetY.toString()
-                        keyIdText = block.keyId
-                        cooldownText = block.cooldownSteps.toString()
-                        impulseText = block.maximumImpulse.toString()
-                        teleporterPairIdText = block.teleporterPairId
-                        routeText = formatRouteCells(block.route)
-                        speedText = block.speed.toString()
-                        loopEnabled = block.loop
-                        radiusText = block.radius.toString()
-                        damageText = block.damage.toString()
-                        triggerModeText = block.triggerMode
-                        triggerRangeText = block.triggerRange.toString()
-                        delaySecondsText = block.delaySeconds.toString()
-                        behaviorText = block.behavior
-                        targetEntityIdText = block.targetEntityId
-                        guardTargetIdText = block.guardTargetId
-                        detectionRangeText = block.detectionRange.toString()
-                        fovDegreesText = block.fovDegrees.toString()
-                        guardRadiusText = block.guardRadius.toString()
-                        objectiveText = block.objective
-                        thicknessText = block.thickness.toString()
-                        colorText = block.colorOverride
-                            ?: if (block.type == BlockType.Path) "#596675" else "#39434f"
-                    },
-                    label = { Text("${index + 1}. ${block.type.label}", maxLines = 1) },
-                )
+            items(hierarchyRows, key = { it.key }) { row ->
+                if (row.groupId != null && row.blockIndex == null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        TextButton(onClick = {
+                            expandedGroupIds = if (row.groupId in expandedGroupIds) {
+                                expandedGroupIds - row.groupId
+                            } else expandedGroupIds + row.groupId
+                        }) { Text(if (row.groupId in expandedGroupIds) "▾" else "▸") }
+                        Text("Grupo ${row.groupId} · ${row.members.size}", modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            tool = Tool.Select
+                            selectedPoint = null
+                            routeEditIndex = null
+                            routeEditPoints = emptyList()
+                            sensorEditIndex = null
+                            selectedBlockIndices = row.members.filter { draft.isVisible(draft.blocks[it]) && !draft.isLocked(draft.blocks[it]) }
+                        }) { Text("Selecionar") }
+                    }
+                } else {
+                    val index = row.blockIndex ?: return@items
+                    val block = draft.blocks[index]
+                    val broken = draft.brokenReferenceCount(index)
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = if (row.groupId == null) 0.dp else 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            selected = index in selectedBlockIndices,
+                            enabled = draft.isVisible(block) && !draft.isLocked(block),
+                            onClick = {
+                                tool = Tool.Select
+                                selectedPoint = null
+                                routeEditIndex = null
+                                routeEditPoints = emptyList()
+                                sensorEditIndex = null
+                                selectedBlockIndices = block.groupId?.let { groupId ->
+                                    draft.blocks.indices.filter { memberIndex ->
+                                        draft.blocks[memberIndex].groupId == groupId &&
+                                            draft.isVisible(draft.blocks[memberIndex]) &&
+                                            !draft.isLocked(draft.blocks[memberIndex])
+                                    }
+                                } ?: listOf(index)
+                                selectedBlockType = block.type
+                                widthText = block.w.toString()
+                                heightText = block.h.toString()
+                                rotationText = block.rotationDegrees.toString()
+                                offsetXText = block.offsetX.toString()
+                                offsetYText = block.offsetY.toString()
+                                keyIdText = block.keyId
+                                cooldownText = block.cooldownSteps.toString()
+                                impulseText = block.maximumImpulse.toString()
+                                teleporterPairIdText = block.teleporterPairId
+                                routeText = formatRouteCells(block.route)
+                                speedText = block.speed.toString()
+                                loopEnabled = block.loop
+                                radiusText = block.radius.toString()
+                                damageText = block.damage.toString()
+                                triggerModeText = block.triggerMode
+                                triggerRangeText = block.triggerRange.toString()
+                                delaySecondsText = block.delaySeconds.toString()
+                                behaviorText = block.behavior
+                                targetEntityIdText = block.targetEntityId
+                                guardTargetIdText = block.guardTargetId
+                                detectionRangeText = block.detectionRange.toString()
+                                fovDegreesText = block.fovDegrees.toString()
+                                guardRadiusText = block.guardRadius.toString()
+                                objectiveText = block.objective
+                                thicknessText = block.thickness.toString()
+                                colorText = block.colorOverride
+                                    ?: if (block.type == BlockType.Path) "#596675" else "#39434f"
+                            },
+                            label = {
+                                Text(
+                                    "${index + 1}. ${block.type.label}" + if (broken > 0) " ⚠ $broken" else "",
+                                    maxLines = 1,
+                                )
+                            },
+                        )
+                    }
+                }
             }
         }
         val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
