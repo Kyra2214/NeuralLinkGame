@@ -291,7 +291,8 @@ def test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target()
     assert 'Text("Hierarquia de entidades · ${draft.blocks.size}"' in screen
     assert "items(hierarchyRows, key = { it.key })" in screen
     assert "val index = row.blockIndex ?: return@items" in screen
-    assert "selectedBlockIndices = listOf(index)" in screen
+    assert "} ?: listOf(index)" in screen
+    assert "selectedBlockIndices = block.groupId?.let { groupId ->" in screen
     assert "selectedBlockType = block.type" in screen
     assert "draft.isVisible(block) && !draft.isLocked(block)" in screen
 
