@@ -40,3 +40,27 @@ Deixar o workflow Android APK verde: suíte Python sem falhas, sem testes ignora
 - Um CI verde comprova os testes e o build executados pelo workflow; não comprova teste JUnit/Kotlin, instrumentação, instalação em aparelho ou validação física Android.
 - Nenhuma alteração de reward, fitness, penalidades ou critérios de aprendizagem está autorizada como atalho para corrigir CI.
 - Não remover, desativar ou marcar testes como xfail/skip para obter aprovação.
+
+## Atualização após CI #591
+
+- Commit testado: `d844bfe11b6f8c4db4588a07b73b92636c973b62`.
+- Resultado: 637 testes aprovados, 11 falhas e 14 subtests aprovados.
+- O aviso de depreciação Node.js 20 desapareceu após checkout v7/setup-python v7.
+- O log ainda continha apenas a dica do Git sobre nome inicial de branch `master`, não um aviso de pytest ou depreciação de Actions.
+- Commit `8761c17e9e58240207f37b7918b5f48bba1e0864` adiciona configuração de ambiente `GIT_CONFIG_COUNT` para definir `init.defaultBranch=main` durante o checkout. A validação desse ajuste ainda está pendente.
+
+### Falhas remanescentes observadas no CI #591
+
+1. Contrato de metadados da vida não contempla o campo `collective_publish_decision_enabled`.
+2. Registro do episódio não contém `events` esperado pelo teste de timeout.
+3. Registro do episódio não contém `trajectory` esperado pelo teste de trajetória.
+4. Persistência de `grid_editor.blocks` normaliza campos e propriedades, divergindo do rascunho original que o teste espera reabrir sem perda.
+5. Atualização de fase existente também devolve blocos normalizados, não a forma de entrada esperada.
+6. Mensagem de validação de teletransportadores não cobre claramente o caso de teletransportador sem `pair_id`.
+7. Validador de entidade genérica rejeita a propriedade `rules`, embora exista teste para preservação das regras.
+8. Evidência `transition-evidence` não está visível no histórico de mensagens após o cenário de teste.
+9. A linha de base do recém-nascido fica vazia após arquivamento do chat.
+10. Teste de descoberta ainda espera recompensa imediata +2, enquanto a implementação atual registra confirmação independente e recompensa pendente.
+11. Patrulha não atualiza a orientação esperada no primeiro passo quando o primeiro waypoint coincide com a posição inicial.
+
+As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/runtime antes de escolher entre correção de produção e atualização legítima do teste. As falhas 8–10 exigem rastrear o ciclo de fila, arquivamento, confirmação independente e recompensa tardia. Não alterar fitness/reward/penalidades para satisfazer expectativas antigas.
