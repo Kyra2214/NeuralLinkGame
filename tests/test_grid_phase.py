@@ -834,3 +834,32 @@ def test_path_overlay_rejects_invalid_or_out_of_bounds_thickness(tmp_path, thick
     response = _create(tmp_path, blocks=[block])
     assert response["ok"] is False
     assert message in response["error"]["message"]
+
+
+def test_floor_and_path_custom_colors_survive_phase_and_editor_metadata(tmp_path):
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    blocks = [
+        {"type": "floor", "col": 1, "row": 1, "w": 3, "h": 2,
+         "properties": {"color": "#123456"}},
+        {"type": "path", "col": 4, "row": 5, "w": 4, "h": 1,
+         "properties": {"thickness": 0.4, "color": "#ABCDEF"}},
+    ]
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=blocks))
+    assert created["ok"], created
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    floor = next(entity for entity in phase.entities if entity.entity_type == "floor")
+    path = next(entity for entity in phase.entities if entity.entity_type == "path")
+    assert floor.properties["color"] == "#123456"
+    assert path.properties["color"] == "#abcdef"
+    assert phase.metadata["grid_editor"]["blocks"][0]["properties"]["color"] == "#123456"
+
+
+@pytest.mark.parametrize("color", ["red", "#123", "#GGGGGG", "#12345678", ""])
+def test_floor_and_path_reject_invalid_custom_colors(tmp_path, color):
+    block = {"type": "floor", "col": 2, "row": 2, "w": 2, "h": 2, "properties": {"color": color}}
+    response = _create(tmp_path, blocks=[block])
+    assert response["ok"] is False
+    assert "color" in response["error"]["message"]
