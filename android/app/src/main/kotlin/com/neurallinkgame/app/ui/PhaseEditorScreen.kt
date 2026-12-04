@@ -1227,10 +1227,20 @@ private fun GridCanvas(
             )
             val blockSize = Size(block.physicalWidth.toFloat() * scale, block.physicalHeight.toFloat() * scale)
             val topLeft = center - Offset(blockSize.width / 2f, blockSize.height / 2f)
-            val boundsLeft = offset.x + block.col * scale
-            val boundsTop = offset.y + block.row * scale
-            val boundsRight = boundsLeft + block.footprintWidth * scale
-            val boundsBottom = boundsTop + block.footprintHeight * scale
+            val bounds = if (block.type == BlockType.Path) {
+                val angle = Math.toRadians(block.rotationDegrees)
+                val halfX = (block.physicalWidth * abs(cos(angle)) + block.physicalHeight * abs(sin(angle))).toFloat() * scale / 2f
+                val halfY = (block.physicalWidth * abs(sin(angle)) + block.physicalHeight * abs(cos(angle))).toFloat() * scale / 2f
+                listOf(center.x - halfX, center.y - halfY, center.x + halfX, center.y + halfY)
+            } else {
+                val left = offset.x + block.col * scale
+                val top = offset.y + block.row * scale
+                listOf(left, top, left + block.footprintWidth * scale, top + block.footprintHeight * scale)
+            }
+            val boundsLeft = bounds[0]
+            val boundsTop = bounds[1]
+            val boundsRight = bounds[2]
+            val boundsBottom = bounds[3]
             if (boundsLeft > size.width || boundsTop > size.height || boundsRight < 0f || boundsBottom < 0f) return@forEachIndexed
             if (block.type.circular) {
                 val radius = block.radius.toFloat() * scale
