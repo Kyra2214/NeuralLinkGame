@@ -142,6 +142,24 @@ class PhaseValidator:
                             entity.entity_id,
                         )
                     )
+                if route_required and len(value) >= 2:
+                    valid_route_points = {
+                        (float(point["x"]), float(point["y"]))
+                        for point in value
+                        if isinstance(point, dict)
+                        and isinstance(point.get("x"), (int, float)) and not isinstance(point.get("x"), bool)
+                        and isinstance(point.get("y"), (int, float)) and not isinstance(point.get("y"), bool)
+                        and isfinite(point.get("x")) and isfinite(point.get("y"))
+                    }
+                    if len(valid_route_points) < 2:
+                        issues.append(
+                            PhaseValidationIssue(
+                                "route.points_not_distinct",
+                                IssueSeverity.ERROR,
+                                "A rota precisa conter pelo menos dois pontos diferentes.",
+                                entity.entity_id,
+                            )
+                        )
                 for index, point in enumerate(value):
                     if (
                         not isinstance(point, dict)
