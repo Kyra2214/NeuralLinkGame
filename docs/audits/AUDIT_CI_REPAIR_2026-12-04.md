@@ -89,3 +89,11 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - Uma falha de recompensa: `report_discovery()` substituía o resultado “registro novo” pelo estado “memória já validada”. Assim, o segundo observador que concluía a confirmação emitia `discovery.new` e recebia +2 imediatamente. Agora a emissão de descoberta nova exige simultaneamente registro novo e confirmação independente; a confirmação do segundo observador não o transforma no autor. O claim continua pendente para o primeiro observador.
 - CP-120 alterou somente a lógica de classificação/fluxo do evento, a validação de teletransportadores e contratos de teste. Nenhum valor de reward, fitness ou penalidade foi modificado; nenhum teste foi removido, ignorado ou desativado.
 - Validação após CP-120: pendente de novo CI. Build APK ainda não executado. Não declarar correção concluída nem integrar à `main` antes de CI verde.
+
+## CI #597 — duas falhas residuais e correção CP-121
+
+- Execução: [CI #597](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47375490440), branch `fix/ci-560-collective-memory`, commit testado `ce9db6dd9aaa9942ce4b934e01545e71b33ed807`.
+- Resultado: **645 testes aprovados, 2 falhas e 14 subtests aprovados**. A suíte Python falhou; configuração Android, compilação e publicação do APK foram ignoradas.
+- Falha de hierarquia: o teste exigia a expressão literal antiga `selectedBlockIndices = listOf(index)`; a implementação atual seleciona todos os membros visíveis/desbloqueados quando o bloco pertence a um grupo e usa `listOf(index)` como fallback. O contrato foi atualizado para verificar essa regra real, sem mudar a UI.
+- Falha de teletransportadores: combinação de um grupo com `pair_id` e entradas sem ID produzia mensagem genérica de grupo incompleto. A validação agora identifica explicitamente a mistura de teletransportadores com e sem IDs de par; grupos identificados ainda exigem exatamente dois membros.
+- CP-121 não altera reward/fitness/penalidades e não desativa testes. Aguardar nova execução CI no HEAD atualizado antes de declarar validação.
