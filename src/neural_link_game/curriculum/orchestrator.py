@@ -234,21 +234,36 @@ class CurriculumTrainingOrchestrator:
         generations: list[EvolutionCycleResult] = []
         changes: list[DifficultyChange] = []
         outcomes_data = population.metadata.get("curriculum_phase_outcomes", [])
-        outcomes: list[PhaseOutcome] = [
-            PhaseOutcome(
-                member_id=item["member_id"],
-                phase_id=item["phase_id"],
-                cohort=item["cohort"],
-                success=bool(item["success"]),
+        outcomes: list[PhaseOutcome] = []
+        if isinstance(outcomes_data, list):
+            for item in outcomes_data:
+                if not isinstance(item, dict) or not isinstance(item.get("success"), bool):
+                    raise ValueError("Resultado de coorte serializado inválido.")
+                outcomes.append(PhaseOutcome(
+                    member_id=item["member_id"],
+                    phase_id=item["phase_id"],
+                    cohort=item["cohort"],
+                    success=item["success"],
+                ))
+        initial_phase = population.members[0].episode.phase
+        initial_curriculum = initial_phase.metadata.get("curriculum", {})
+        initial_role = (
+            initial_curriculum.get("cohort")
+            if isinstance(initial_curriculum, dict) else None
+        )
+        if initial_role is None:
+            initial_role = (
+                "novel"
+                if isinstance(initial_curriculum, dict)
+                and initial_curriculum.get("novel_evaluation_map")
+                else "training"
             )
-            for item in outcomes_data
-        ] if isinstance(outcomes_data, list) else []
         phase_history: list[dict[str, object]] = [{
             "generation": population.generation,
-            "phase_id": population.members[0].episode.phase.phase_id,
-            "phase_revision": population.members[0].episode.phase.revision,
+            "phase_id": initial_phase.phase_id,
+            "phase_revision": initial_phase.revision,
             "difficulty": self.scheduler.current,
-            "role": "training",
+            "role": initial_role,
         }]
 
         for index in range(generation_count):
@@ -330,18 +345,15 @@ class CurriculumTrainingOrchestrator:
                     curriculum = next_phase.metadata.setdefault("curriculum", {})
                     curriculum["retention_due"] = [
                         {
-                            "member_id": member.member_id,
-                            "skill_id": skill_id,
-                            "source_phase_id": selection.phase_id,
-                            "demonstrated_generation": next(
-                                item.demonstrated_generation for item in due
-                                if item.skill_id == skill_id
-                                and item.source_phase_id == selection.phase_id
-                            ),
-                            "due_generation": next_generation,
+                            "member_id": item.member_id,
+                            "skill_id": item.skill_id,
+                            "source_phase_id": item.source_phase_id,
+                            "demonstrated_generation": item.demonstrated_generation,
+                            "due_generation": item.due_generation,
                         }
-                        for member in population.members
-                        for skill_id in selection.skill_ids
+                        for item in due
+                        if item.source_phase_id == selection.phase_id
+                        and item.skill_id in selection.skill_ids
                     ]
                     next_role = "retention"
             if next_phase is None:
