@@ -285,8 +285,6 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
             raise GridPhaseError(f"{label}: pair_id deve ser texto não vazio quando informado.")
         if not isinstance(target_entity_id, str) or (target_entity_id and not target_entity_id.strip()):
             raise GridPhaseError(f"{label}: target_entity_id deve ser texto não vazio quando informado.")
-        if not pair_id.strip() and not target_entity_id.strip():
-            raise GridPhaseError(f"{label}: todos os teletransportadores devem informar pair_id ou target_entity_id.")
         properties.update(dangerous=properties.get("dangerous", False), cooldown_steps=cooldown)
         if pair_id.strip():
             properties["pair_id"] = pair_id.strip()
