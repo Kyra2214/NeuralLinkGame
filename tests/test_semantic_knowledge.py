@@ -100,6 +100,30 @@ def test_duplicate_message_is_not_counted_twice_and_new_life_inherits(tmp_path):
     assert hypothesis["provenance"][0]["generation"] == 0
 
 
+def test_reused_message_id_with_different_origin_or_content_is_rejected(tmp_path):
+    import pytest
+
+    memory = SemanticKnowledgeMemory(tmp_path / "semantic.sqlite3")
+    original = _message(
+        7, "sender-A",
+        {"tool": "axe", "target_material": "wood", "effect": "destroyed"},
+    )
+    memory.interpret(original)
+
+    conflicting = _message(
+        7, "sender-B",
+        {"tool": "stick", "target_material": "stone", "effect": "no-effect"},
+        result="failure",
+    )
+    with pytest.raises(ValueError, match="message_id já registrado"):
+        memory.interpret(conflicting)
+
+    assert memory.stats()["evidence"] == 1
+    assert memory.query_relation(
+        subject="axe", relation="can_destroy", object="wood"
+    )["evidence_count"] == 1
+
+
 def test_interpreter_ignores_nonsemantic_message_types(tmp_path):
     memory = SemanticKnowledgeMemory(tmp_path / "semantic.sqlite3")
     message = _message(1, "A", {"direction": "east"})
