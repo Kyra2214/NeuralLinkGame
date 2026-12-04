@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 from math import cos, isfinite, sin
+import re
 from typing import Any
 
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
@@ -122,6 +123,14 @@ class PhaseValidator:
                         "property.choice",
                         IssueSeverity.ERROR,
                         f"{spec.key} possui valor não permitido.",
+                        entity.entity_id,
+                    )
+                )            if spec.key == "color" and isinstance(value, str) and not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+                issues.append(
+                    PhaseValidationIssue(
+                        "property.color",
+                        IssueSeverity.ERROR,
+                        "color deve usar o formato hexadecimal #RRGGBB.",
                         entity.entity_id,
                     )
                 )
