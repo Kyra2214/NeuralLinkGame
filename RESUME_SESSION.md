@@ -365,3 +365,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes Python/JUnit adicionados para round-trip e cores inválidas. Não executados; nenhum build.
 - Arquivos alterados: `elements.py`, `phase_validation.py`, `grid_phase.py`, `EditorDraft.kt`, `PhaseEditorScreen.kt`, `tests/test_grid_phase.py`, novo `SurfaceStyleDraftTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
 - **Próximo submódulo Fase 6:** paleta visual totalmente integrada ao canvas, com previews/ícones por tipo e seleção direta sem depender do diálogo Biblioteca. Depois revisar os itens restantes da Fase 6 antes de avançar.
+
+
+## Atualização Fase 6 — previews visuais na paleta (CP-088)
+
+- **Último checkpoint:** `b71a16a1f5e97d7580e8ae50a7f18406893c6a8e`.
+- A faixa de ferramentas exibe glifo e amostra de cor por tipo; a Biblioteca usa `shape` e `previewColor` do catálogo para pré-visualizar cada elemento.
+- A faixa inclui formas circulares, retangulares e a linha de caminho; os tipos executáveis têm correspondência visual.
+- Validação visual em aparelho, testes e build não executados. O código está publicado na branch `main`.
+- Arquivos alterados: `PhaseEditorScreen.kt`, `docs/ANDROID.md`, `docs/ROADMAP.md`, `CHANGELOG.md` e este arquivo.
+- **Próximo submódulo:** revisar a Fase 6 linha a linha contra o código para identificar itens ainda parciais (paredes/obstáculos, plataformas/áreas especiais, identificadores e referências, duplicação de grupos, validação de referências e catálogo). Implementar pendências reais antes de avançar à Fase 7.
