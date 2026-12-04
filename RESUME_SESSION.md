@@ -647,3 +647,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Android: executar/pausar, +1 tick, reiniciar, D-pad em passos de 0,25, canvas com entidades/colisores, inspeção e objetivos.
 - Testes Python de API e contrato Android adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_PLAYTEST_2026-12-04.md`.
 - Próximo: hierarquia em árvore, reorganização de camadas e referências após exclusão.
+
+
+## CP-116 — hierarquia, camadas e referências (2026-12-04)
+
+- Lista de entidades substituída por árvore expansível por `group_id`, com seleção do grupo.
+- Camadas podem ser reordenadas; excluir camada move seus blocos para Principal e exige confirmação. Principal protegida.
+- `removeBlocks()` remapeia referências de teleporte, guarda e regras; alvos removidos viram `__missing__:` e `brokenReferenceCount()` sinaliza no inspetor, inclusive pares de teletransportadores incompletos.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md`.
+- Próximo: ajuda contextual, documentação navegável e revisão final da Fase 18.
