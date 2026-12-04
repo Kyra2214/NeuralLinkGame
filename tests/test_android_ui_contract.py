@@ -371,3 +371,10 @@ def test_editor_exposes_visual_rule_conditions_and_actions():
     assert "Emitir evento" in screen and "Abrir/fechar porta" in screen
     assert "fun parseEditorRules(" in draft or "private fun parseEditorRules(" in draft
     assert 'properties.put("rules"' in draft
+
+def test_editor_draws_connections_between_matching_emitted_and_received_events():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    assert 'it.type == "emit_event"' in screen
+    assert 'rule.condition.type == "event"' in screen
+    assert "PathEffect.dashPathEffect" in screen
+    assert "Gatilhos e conexões" in screen
