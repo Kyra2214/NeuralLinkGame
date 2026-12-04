@@ -863,3 +863,15 @@ def test_floor_and_path_reject_invalid_custom_colors(tmp_path, color):
     response = _create(tmp_path, blocks=[block])
     assert response["ok"] is False
     assert "color" in response["error"]["message"]
+
+
+def test_rotated_thin_path_hit_test_uses_physical_center_and_thickness():
+    from neural_link_game.service.grid_phase import GridBlock, GridCell
+
+    path = GridBlock(
+        "path", 0, 0, 5, 1, rotation_degrees=90,
+        properties={"thickness": 0.25},
+    )
+    assert path.covers(GridCell(2, 0))
+    assert path.covers(GridCell(2, 2))
+    assert not path.covers(GridCell(0, 0))
