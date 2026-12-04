@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import com.neurallinkgame.app.editor.EditorDraft
 import com.neurallinkgame.app.editor.DraftHistory
+import com.neurallinkgame.app.editor.GridBlock
+import org.json.JSONObject
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -27,6 +29,9 @@ data class UiState(
     val draft: EditorDraft? = null,
     val draftHistory: DraftHistory = DraftHistory(),
     val savingDraft: Boolean = false,
+    val prefabs: List<PrefabSummary> = emptyList(),
+    val prefabsLoading: Boolean = false,
+    val pendingPrefabBlocks: List<GridBlock>? = null,
     val preview: PhasePreview? = null,
     val previewIssues: List<PhaseIssue> = emptyList(),
     val experiments: List<ExperimentSummary> = emptyList(),
@@ -48,6 +53,7 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         refreshElementCatalog()
         refreshPhases()
         refreshExperiments()
+        refreshPrefabs()
     }
 
     fun refreshElementCatalog(category: String? = null) = viewModelScope.launch {
@@ -74,6 +80,60 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
     private fun fail(error: Throwable) = _state.update { it.copy(message = error.message ?: "Erro desconhecido.") }
+
+    fun refreshPrefabs() = viewModelScope.launch {
+        _state.update { it.copy(prefabsLoading = true) }
+        repository.prefabs()
+            .onSuccess { prefabs -> _state.update { it.copy(prefabs = prefabs) } }
+            .onFailure(::fail)
+        _state.update { it.copy(prefabsLoading = false) }
+    }
+
+    fun savePrefab(name: String, indices: Set<Int>) = viewModelScope.launch {
+        val draft = _state.value.draft ?: return@launch
+        repository.savePrefab(name, draft, indices)
+            .onSuccess { prefab ->
+                notify("Modelo “${prefab.name}” salvo com ${prefab.blockCount} blocos.")
+                refreshPrefabs()
+            }
+            .onFailure(::fail)
+    }
+
+    fun preparePrefabInsert(prefabId: String) = viewModelScope.launch {
+        repository.prefab(prefabId)
+            .onSuccess { prefab ->
+                val cols = prefab.getInt("cols")
+                val rows = prefab.getInt("rows")
+                val params = JSONObject()
+                    .put("name", prefab.getString("name"))
+                    .put("cols", cols)
+                    .put("rows", rows)
+                    .put("active_layer_id", "default")
+                    .put("start", JSONObject().put("col", 0).put("row", 0))
+                    .put("goal", JSONObject().put("col", cols - 1).put("row", rows - 1))
+                    .put("layers", prefab.getJSONArray("layers"))
+                    .put("blocks", prefab.getJSONArray("blocks"))
+                val prefabDraft = EditorDraft.fromParams(params)
+                _state.update {
+                    it.copy(
+                        pendingPrefabBlocks = prefabDraft.blocks,
+                        message = "Modelo carregado. Toque na grade para escolher o ponto de inserção.",
+                    )
+                }
+            }
+            .onFailure(::fail)
+    }
+
+    fun prefabPlaced() = _state.update { it.copy(pendingPrefabBlocks = null) }
+
+    fun deletePrefab(prefabId: String) = viewModelScope.launch {
+        repository.deletePrefab(prefabId)
+            .onSuccess {
+                notify("Modelo removido.")
+                refreshPrefabs()
+            }
+            .onFailure(::fail)
+    }
 
     fun refreshPhases() = viewModelScope.launch {
         _state.update { it.copy(phasesLoading = true) }
@@ -142,7 +202,9 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         it.copy(draft = step.draft, draftHistory = step.history)
     }
 
-    fun discardDraft() = _state.update { it.copy(draft = null, draftHistory = DraftHistory()) }
+    fun discardDraft() = _state.update {
+        it.copy(draft = null, draftHistory = DraftHistory(), pendingPrefabBlocks = null)
+    }
 
     fun saveDraft() = viewModelScope.launch {
         val draft = _state.value.draft ?: return@launch
@@ -155,6 +217,7 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
                     it.copy(
                         draft = null,
                         draftHistory = DraftHistory(),
+                        pendingPrefabBlocks = null,
                         message = if (draft.phaseId != null) {
                             "Fase “${draft.name}” atualizada (${saved.phaseId}).$warning"
                         } else {
