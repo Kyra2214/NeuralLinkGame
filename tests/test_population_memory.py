@@ -95,6 +95,71 @@ class PopulationMemoryTests(unittest.TestCase):
             )
             manager.close()
 
+    def test_inherited_evidence_is_loaded_only_when_requested_and_paginated(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            manager = PopulationMemoryManager(temporary)
+            parent = manager.acquire("parent")
+            for tick in range(1, 8):
+                parent.record_knowledge(
+                    knowledge_key="semantic-relation:shared",
+                    kind="semantic-relation",
+                    payload={"evidence_count": tick},
+                    individual_id="parent",
+                    generation=1,
+                    episode_id="parent-life",
+                    tick=tick,
+                    outcome="success",
+                    evidence={"observation": tick},
+                )
+            manager.consolidate_and_release(
+                individual_id="parent", generation=1, episode_id="parent-life"
+            )
+
+            child = manager.acquire("child")
+            inherited = manager.load_inheritance(
+                parent_id="parent", child_id="child", child_memory=child
+            )
+            self.assertEqual(len(inherited), 1)
+            self.assertEqual(inherited[0].evidence, ())
+
+            first_page = manager.query_inherited_evidence(
+                inherited[0].record_id, limit=3, offset=0
+            )
+            second_page = manager.query_inherited_evidence(
+                inherited[0].record_id, limit=3, offset=3
+            )
+            final_page = manager.query_inherited_evidence(
+                inherited[0].record_id, limit=3, offset=6
+            )
+            all_evidence = first_page + second_page + final_page
+
+            self.assertEqual(len(first_page), 3)
+            self.assertEqual(len(second_page), 3)
+            self.assertEqual(len(final_page), 1)
+            self.assertEqual(
+                [item["tick"] for item in all_evidence],
+                list(range(1, 8)),
+            )
+            self.assertEqual(
+                len({item["evidence_hash"] for item in all_evidence}), 7
+            )
+            with sqlite3.connect(manager.heritage_path) as db:
+                self.assertEqual(
+                    db.execute(
+                        "SELECT COUNT(*) FROM knowledge_evidence WHERE record_id=?",
+                        (inherited[0].record_id,),
+                    ).fetchone()[0],
+                    7,
+                )
+            with self.assertRaises(ValueError):
+                manager.query_inherited_evidence(inherited[0].record_id, limit=0)
+            with self.assertRaises(ValueError):
+                manager.query_inherited_evidence(inherited[0].record_id, offset=-1)
+            manager.consolidate_and_release(
+                individual_id="child", generation=2, episode_id="child-life"
+            )
+            manager.close()
+
     def test_chat_cycle_discards_unreceived_messages(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             manager = PopulationMemoryManager(temporary)
