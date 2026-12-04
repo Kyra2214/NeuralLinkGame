@@ -1519,6 +1519,288 @@ fun PhaseEditorScreen(
             },
         )
     }
+    if (showRuleEditor && ruleEditorBlockIndex != null) {
+        val index = ruleEditorBlockIndex!!
+        val block = draft.blocks.getOrNull(index)
+        if (block != null) {
+            val rules = block.rules
+            AlertDialog(
+                onDismissRequest = {
+                    showRuleEditor = false
+                    ruleEditorBlockIndex = null
+                },
+                title = { Text("Gatilhos e conexões · bloco ${index + 1}") },
+                text = {
+                    Column(
+                        Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Regras existentes", style = MaterialTheme.typography.labelLarge)
+                        if (rules.isEmpty()) {
+                            Text("Nenhuma regra configurada.")
+                        } else {
+                            rules.forEachIndexed { ruleIndex, rule ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("${ruleIndex + 1}. ${rule.condition.type}", style = MaterialTheme.typography.bodyMedium)
+                                        Text("${rule.actions.size} ação(ões) · ${if (rule.once) "uma vez" else "repetível"}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick = { beginRuleEdit(index, ruleIndex) }) { Text("Editar") }
+                                    TextButton(onClick = {
+                                        val updatedRules = rules.filterIndexed { itemIndex, _ -> itemIndex != ruleIndex }
+                                        val error = onEdit {
+                                            it.updateBlock(index, block.type, block.w, block.h, rules = updatedRules)
+                                        }
+                                        report(error)
+                                        if (error == null && ruleEditIndex == ruleIndex) beginRuleEdit(index, null)
+                                    }) { Text("Excluir") }
+                                }
+                            }
+                        }
+                        TextButton(onClick = { beginRuleEdit(index, null) }) { Text("＋ Nova regra") }
+                        Text("Quando", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(listOf(
+                                "proximity" to "Proximidade",
+                                "has_item" to "Possui item",
+                                "event" to "Evento recebido",
+                            )) { (type, label) ->
+                                FilterChip(
+                                    selected = ruleConditionType == type,
+                                    onClick = { ruleConditionType = type },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        when (ruleConditionType) {
+                            "proximity" -> {
+                                OutlinedTextField(
+                                    value = ruleConditionTarget,
+                                    onValueChange = { ruleConditionTarget = it.take(80) },
+                                    label = { Text("Alvo de proximidade") },
+                                    supportingText = { Text("Use \$agent ou um ID, por exemplo block-0002.") },
+                                    singleLine = true,
+                                )
+                                OutlinedTextField(
+                                    value = ruleConditionRadius,
+                                    onValueChange = { ruleConditionRadius = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(10) },
+                                    label = { Text("Raio") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                )
+                            }
+                            "has_item" -> OutlinedTextField(
+                                value = ruleConditionItem,
+                                onValueChange = { ruleConditionItem = it.take(80) },
+                                label = { Text("ID do item") },
+                                singleLine = true,
+                            )
+                            "event" -> {
+                                OutlinedTextField(
+                                    value = ruleConditionEvent,
+                                    onValueChange = { ruleConditionEvent = it.take(100) },
+                                    label = { Text("Nome do evento") },
+                                    singleLine = true,
+                                )
+                                OutlinedTextField(
+                                    value = ruleConditionSource,
+                                    onValueChange = { ruleConditionSource = it.take(80) },
+                                    label = { Text("Origem do evento (opcional)") },
+                                    singleLine = true,
+                                )
+                            }
+                        }
+                        Text("Então executar", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(listOf(
+                                "set_state" to "Mudar estado",
+                                "emit_event" to "Emitir evento",
+                                "open_door" to "Porta",
+                                "activate_entity" to "Ativar",
+                                "pickup" to "Coletar",
+                                "drop_carried" to "Soltar",
+                                "push" to "Empurrar",
+                                "neutralize" to "Neutralizar",
+                            )) { (type, label) ->
+                                FilterChip(
+                                    selected = ruleActionType == type,
+                                    onClick = { ruleActionType = type },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        when (ruleActionType) {
+                            "set_state" -> {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    items(listOf("inactive", "active", "alert", "defeated", "completed")) { state ->
+                                        FilterChip(
+                                            selected = ruleActionState == state,
+                                            onClick = { ruleActionState = state },
+                                            label = { Text(state) },
+                                        )
+                                    }
+                                }
+                            }
+                            "emit_event" -> OutlinedTextField(
+                                value = ruleActionEvent,
+                                onValueChange = { ruleActionEvent = it.take(100) },
+                                label = { Text("Evento a emitir") },
+                                singleLine = true,
+                            )
+                            "open_door" -> {
+                                OutlinedTextField(
+                                    value = ruleActionTarget,
+                                    onValueChange = { ruleActionTarget = it.take(80) },
+                                    label = { Text("ID da porta") },
+                                    singleLine = true,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    FilterChip(selected = ruleActionFlag, onClick = { ruleActionFlag = true }, label = { Text("Abrir") })
+                                    FilterChip(selected = !ruleActionFlag, onClick = { ruleActionFlag = false }, label = { Text("Fechar") })
+                                }
+                            }
+                            "activate_entity" -> {
+                                OutlinedTextField(
+                                    value = ruleActionTarget,
+                                    onValueChange = { ruleActionTarget = it.take(80) },
+                                    label = { Text("ID da entidade") },
+                                    singleLine = true,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    FilterChip(selected = ruleActionFlag, onClick = { ruleActionFlag = true }, label = { Text("Ativar") })
+                                    FilterChip(selected = !ruleActionFlag, onClick = { ruleActionFlag = false }, label = { Text("Desativar") })
+                                }
+                            }
+                            "push", "neutralize" -> {
+                                OutlinedTextField(
+                                    value = ruleActionTarget,
+                                    onValueChange = { ruleActionTarget = it.take(80) },
+                                    label = { Text("ID da entidade-alvo") },
+                                    singleLine = true,
+                                )
+                                if (ruleActionType == "push") {
+                                    OutlinedTextField(
+                                        value = ruleActionImpulse,
+                                        onValueChange = { ruleActionImpulse = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(10) },
+                                        label = { Text("Impulso") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    )
+                                }
+                            }
+                        }
+                        if (ruleAdditionalActions.isNotEmpty()) {
+                            Text(
+                                "${ruleAdditionalActions.size} ação(ões) adicional(is) da regra existente será(ão) preservada(s).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        FilterChip(
+                            selected = ruleOnce,
+                            onClick = { ruleOnce = !ruleOnce },
+                            label = { Text(if (ruleOnce) "Executar uma vez" else "Permitir repetição") },
+                        )
+                        Text(
+                            "Referências disponíveis: start, goal, " +
+                                draft.blocks.indices.joinToString { "block-${(it + 1).toString().padStart(4, '0')}" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val condition = when (ruleConditionType) {
+                            "proximity" -> {
+                                val radius = ruleConditionRadius.replace(',', '.').toDoubleOrNull()
+                                if (ruleConditionTarget.isBlank() || radius == null || !radius.isFinite() || radius <= 0.0) {
+                                    onNotify("Informe um alvo e raio de proximidade válidos.")
+                                    null
+                                } else EditorRuleCondition(
+                                    type = "proximity",
+                                    targetEntityId = ruleConditionTarget.trim(),
+                                    radius = radius,
+                                )
+                            }
+                            "has_item" -> if (ruleConditionItem.isBlank()) {
+                                onNotify("Informe o ID do item.")
+                                null
+                            } else EditorRuleCondition(type = "has_item", itemId = ruleConditionItem.trim())
+                            "event" -> if (ruleConditionEvent.isBlank()) {
+                                onNotify("Informe o nome do evento.")
+                                null
+                            } else EditorRuleCondition(
+                                type = "event",
+                                eventName = ruleConditionEvent.trim(),
+                                sourceEntityId = ruleConditionSource.trim().takeIf { it.isNotBlank() },
+                            )
+                            else -> null
+                        }
+                        val action = when (ruleActionType) {
+                            "set_state" -> EditorRuleAction(type = "set_state", state = ruleActionState)
+                            "emit_event" -> if (ruleActionEvent.isBlank()) null else EditorRuleAction(
+                                type = "emit_event",
+                                eventName = ruleActionEvent.trim(),
+                                payloadJson = ruleActionPayloadJson,
+                            )
+                            "open_door" -> if (ruleActionTarget.isBlank()) null else EditorRuleAction(
+                                type = "open_door", targetEntityId = ruleActionTarget.trim(), isOpen = ruleActionFlag,
+                            )
+                            "activate_entity" -> if (ruleActionTarget.isBlank()) null else EditorRuleAction(
+                                type = "activate_entity", targetEntityId = ruleActionTarget.trim(), enabled = ruleActionFlag,
+                            )
+                            "pickup", "drop_carried" -> EditorRuleAction(type = ruleActionType)
+                            "push" -> {
+                                val impulse = ruleActionImpulse.replace(',', '.').toDoubleOrNull()
+                                if (ruleActionTarget.isBlank() || impulse == null || !impulse.isFinite() || impulse < 0.0) null
+                                else EditorRuleAction(type = "push", targetEntityId = ruleActionTarget.trim(), impulse = impulse)
+                            }
+                            "neutralize" -> if (ruleActionTarget.isBlank()) null else EditorRuleAction(
+                                type = "neutralize", targetEntityId = ruleActionTarget.trim(),
+                            )
+                            else -> null
+                        }
+                        if (condition == null) return@TextButton
+                        if (action == null) {
+                            onNotify("Preencha os campos da ação selecionada.")
+                            return@TextButton
+                        }
+                        val updatedRule = EditorScenarioRule(
+                            condition = condition,
+                            actions = listOf(action) + ruleAdditionalActions,
+                            once = ruleOnce,
+                        )
+                        val updatedRules = rules.toMutableList().also { list ->
+                            val currentIndex = ruleEditIndex
+                            if (currentIndex != null && currentIndex in list.indices) list[currentIndex] = updatedRule
+                            else list.add(updatedRule)
+                        }
+                        val error = onEdit {
+                            it.updateBlock(index, block.type, block.w, block.h, rules = updatedRules)
+                        }
+                        report(error)
+                        if (error == null) {
+                            showRuleEditor = false
+                            ruleEditorBlockIndex = null
+                            ruleEditIndex = null
+                        }
+                    }) { Text("Salvar regra") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        showRuleEditor = false
+                        ruleEditorBlockIndex = null
+                        ruleEditIndex = null
+                    }) { Text("Fechar") }
+                },
+            )
+        }
+    }
     if (showPrefabLibrary) {
         AlertDialog(
             onDismissRequest = { showPrefabLibrary = false },
