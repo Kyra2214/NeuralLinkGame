@@ -12,6 +12,7 @@ from neural_link_game.curriculum.progression import DifficultyChange, Difficulty
 from neural_link_game.curriculum.skills import SkillDefinition, SkillLedger
 from neural_link_game.curriculum.assessment import (
     PhaseReintroductionScheduler,
+    ReintroductionSelection,
     RetentionDue,
     RetentionTracker,
     TransferTracker,
@@ -202,7 +203,9 @@ class CurriculumTrainingOrchestrator:
                 )
 
     @staticmethod
-    def _retention_due_metadata(due, selection) -> list[dict[str, object]]:
+    def _retention_due_metadata(
+        due: tuple[RetentionDue, ...], selection: ReintroductionSelection
+    ) -> list[dict[str, object]]:
         """Preserva o par indivíduo/habilidade ao agendar uma reavaliação."""
         return [
             {
