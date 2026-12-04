@@ -707,6 +707,14 @@ data class EditorDraft(
         val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
         if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
         if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
+        val copiedPairCounts = copied.filter { it.type == BlockType.Teleporter && it.teleporterPairId.isNotBlank() }
+            .groupingBy { it.teleporterPairId }.eachCount()
+        if (copiedPairCounts.values.any { it != 2 }) {
+            return EditResult(this, "O modelo precisa conter os dois teletransportadores de cada par.")
+        }
+        if (copied.any { it.type == BlockType.Teleporter && it.targetEntityId.isNotBlank() }) {
+            return EditResult(this, "Vínculos diretos de teletransportadores não podem ser colados sem o par completo.")
+        }
         val usedGroupIds = blocks.mapNotNull { it.groupId }.toMutableSet()
         val groupIdMap = copied.mapNotNull { it.groupId }.distinct().associateWith { oldId ->
             var suffix = 1
