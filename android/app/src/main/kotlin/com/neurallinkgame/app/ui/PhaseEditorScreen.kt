@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -62,6 +64,9 @@ import com.neurallinkgame.app.editor.BlockType
 import com.neurallinkgame.app.editor.Cell
 import com.neurallinkgame.app.editor.EditResult
 import com.neurallinkgame.app.editor.EditorDraft
+import com.neurallinkgame.app.editor.EditorRuleAction
+import com.neurallinkgame.app.editor.EditorRuleCondition
+import com.neurallinkgame.app.editor.EditorScenarioRule
 import com.neurallinkgame.app.editor.GridBlock
 import com.neurallinkgame.app.editor.GridCellSelection
 import kotlin.math.ceil
@@ -317,8 +322,64 @@ fun PhaseEditorScreen(
     var showSavePrefabDialog by rememberSaveable { mutableStateOf(false) }
     var prefabToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var prefabNameText by rememberSaveable { mutableStateOf("") }
+    var showRuleEditor by rememberSaveable(draft.phaseId) { mutableStateOf(false) }
+    var ruleEditorBlockIndex by rememberSaveable(draft.phaseId) { mutableStateOf<Int?>(null) }
+    var ruleEditIndex by rememberSaveable(draft.phaseId) { mutableStateOf<Int?>(null) }
+    var ruleConditionType by rememberSaveable { mutableStateOf("proximity") }
+    var ruleConditionTarget by rememberSaveable { mutableStateOf("$agent") }
+    var ruleConditionRadius by rememberSaveable { mutableStateOf("2.0") }
+    var ruleConditionItem by rememberSaveable { mutableStateOf("main-key") }
+    var ruleConditionEvent by rememberSaveable { mutableStateOf("entity.activated") }
+    var ruleConditionSource by rememberSaveable { mutableStateOf("") }
+    var ruleActionType by rememberSaveable { mutableStateOf("emit_event") }
+    var ruleActionTarget by rememberSaveable { mutableStateOf("") }
+    var ruleActionEvent by rememberSaveable { mutableStateOf("entity.activated") }
+    var ruleActionState by rememberSaveable { mutableStateOf("active") }
+    var ruleActionFlag by rememberSaveable { mutableStateOf(true) }
+    var ruleActionImpulse by rememberSaveable { mutableStateOf("1.0") }
+    var ruleOnce by rememberSaveable { mutableStateOf(true) }
+    var ruleAdditionalActions by remember { mutableStateOf(emptyList<EditorRuleAction>()) }
     var newLayerName by rememberSaveable { mutableStateOf("") }
     var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
+    val beginRuleEdit: (Int, Int?) -> Unit = { blockIndex, ruleIndex ->
+        val existing = ruleIndex?.let { draft.blocks.getOrNull(blockIndex)?.rules?.getOrNull(it) }
+        ruleEditorBlockIndex = blockIndex
+        ruleEditIndex = ruleIndex
+        if (existing == null) {
+            ruleConditionType = "proximity"
+            ruleConditionTarget = "$agent"
+            ruleConditionRadius = "2.0"
+            ruleConditionItem = "main-key"
+            ruleConditionEvent = "entity.activated"
+            ruleConditionSource = ""
+            ruleActionType = "emit_event"
+            ruleActionTarget = ""
+            ruleActionEvent = "entity.activated"
+            ruleActionState = "active"
+            ruleActionFlag = true
+            ruleActionImpulse = "1.0"
+            ruleOnce = true
+            ruleAdditionalActions = emptyList()
+        } else {
+            val condition = existing.condition
+            ruleConditionType = condition.type
+            ruleConditionTarget = condition.targetEntityId ?: "$agent"
+            ruleConditionRadius = (condition.radius ?: 2.0).toString()
+            ruleConditionItem = condition.itemId ?: "main-key"
+            ruleConditionEvent = condition.eventName ?: "entity.activated"
+            ruleConditionSource = condition.sourceEntityId ?: ""
+            val action = existing.actions.first()
+            ruleActionType = action.type
+            ruleActionTarget = action.targetEntityId ?: ""
+            ruleActionEvent = action.eventName ?: "entity.activated"
+            ruleActionState = action.state ?: "active"
+            ruleActionFlag = action.isOpen ?: action.enabled ?: true
+            ruleActionImpulse = (action.impulse ?: 1.0).toString()
+            ruleOnce = existing.once
+            ruleAdditionalActions = existing.actions.drop(1)
+        }
+        showRuleEditor = true
+    }
     val dirty = draft.start != null || draft.goal != null || draft.blocks.isNotEmpty()
     LaunchedEffect(draft.layers, draft.blocks) {
         selectedBlockIndices = selectedBlockIndices.filter { index ->
