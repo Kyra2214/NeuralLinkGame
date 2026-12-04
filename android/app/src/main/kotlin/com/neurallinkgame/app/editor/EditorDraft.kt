@@ -1042,14 +1042,14 @@ data class EditorDraft(
             else -> true
         } }
 
-    /** Corpo de `phases.create_from_grid`; só chamar com [isReady]. */
+    /** Corpo de `phases.create_from_grid`; a gravação de fase ainda exige [isReady]. Para exportar prefabs, A/B ausentes usam âncoras neutras. */
     fun toParams(): JSONObject = JSONObject()
         .put("name", name.trim()).put("cols", cols).put("rows", rows)
         .put("active_layer_id", activeLayerId)
         .put("overwrite", overwriteExisting)
         .also { if (!phaseId.isNullOrBlank()) it.put("phase_id", phaseId) }
-        .put("start", JSONObject().put("col", start!!.col).put("row", start.row))
-        .put("goal", JSONObject().put("col", goal!!.col).put("row", goal.row))
+        .put("start", JSONObject().put("col", start?.col ?: 0).put("row", start?.row ?: 0))
+        .put("goal", JSONObject().put("col", goal?.col ?: cols - 1).put("row", goal?.row ?: rows - 1))
         .put(
             "layers",
             JSONArray().also { array ->
