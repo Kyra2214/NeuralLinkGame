@@ -327,6 +327,7 @@ fun PhaseEditorScreen(
     var layerToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedGroupIds by remember { mutableStateOf(emptySet<String>()) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
+    var showHelp by rememberSaveable { mutableStateOf(false) }
     var showPrefabLibrary by rememberSaveable { mutableStateOf(false) }
     var showSavePrefabDialog by rememberSaveable { mutableStateOf(false) }
     var prefabToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -612,6 +613,7 @@ fun PhaseEditorScreen(
             OutlinedButton(onClick = onStartTest, enabled = draft.isReady && !saving && !testing) {
                 Text(if (testing) "Preparando…" else "Testar fase")
             }
+            TextButton(onClick = { showHelp = true }) { Text("Ajuda") }
         }
         if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (pendingPrefabBlocks != null) {
@@ -1608,6 +1610,40 @@ fun PhaseEditorScreen(
             },
         )
     }
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text("Ajuda do editor · ${tool.label}") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(editorToolHelp(tool), style = MaterialTheme.typography.bodyMedium)
+                    Divider()
+                    Text("Fluxo rápido", style = MaterialTheme.typography.titleSmall)
+                    Text("1. Defina A e B na grade. 2. Escolha uma ferramenta e desenhe ou selecione entidades. 3. Use o inspetor para ajustar propriedades. 4. Salve a fase ou abra Testar fase para validar o rascunho sem persistir.")
+                    Text("Seleção e grupos", style = MaterialTheme.typography.titleSmall)
+                    Text("Toque em blocos para selecionar. Grupos podem ser expandidos na hierarquia e selecionados como unidade. Alinhar, distribuir, duplicar, girar e agrupar atuam sobre a seleção.")
+                    Text("Camadas", style = MaterialTheme.typography.titleSmall)
+                    Text("Escolha a camada ativa, oculte ou bloqueie camadas. Use ↑/↓ para reordenar. Excluir uma camada move seus blocos para Principal; Principal não pode ser excluída.")
+                    Text("Modelos", style = MaterialTheme.typography.titleSmall)
+                    Text("Selecione blocos e use Salvar como modelo. Em Modelos, escolha Inserir e toque na grade para definir a âncora.")
+                    Text("Rotas e sensores", style = MaterialTheme.typography.titleSmall)
+                    Text("Obstáculos móveis/inimigos permitem editar rota visualmente. Inimigos também permitem ajustar raio e campo de visão arrastando no canvas.")
+                    Text("Gatilhos e eventos", style = MaterialTheme.typography.titleSmall)
+                    Text("Use Gatilhos e conexões no inspetor para criar condições e ações. Linhas tracejadas ligam eventos emitidos a condições que recebem o mesmo nome.")
+                    Text("Referências", style = MaterialTheme.typography.titleSmall)
+                    Text("Avisos ⚠ na hierarquia indicam alvos ausentes ou pares de teletransportadores incompletos. Corrija as referências antes de salvar.")
+                    Text("Playtest", style = MaterialTheme.typography.titleSmall)
+                    Text("Testar fase abre uma sessão temporária do rascunho. Execute, pause, avance um tick, mova o agente, inspecione entidades ou reinicie. Voltar ao editor encerra a sessão.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) { Text("Fechar") }
+            },
+        )
+    }
     if (showRuleEditor && ruleEditorBlockIndex != null) {
         val index = ruleEditorBlockIndex!!
         val block = draft.blocks.getOrNull(index)
@@ -2044,6 +2080,19 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
  * Grade com zoom e deslocamento. Quadrados em coordenadas de grade (`col`, `row`), pixels = offset + índice × escala.
  * Linhas finas só aparecem quando há espaço (a cada 1, 5, 10… quadrados), para grades grandes continuarem legíveis.
  */
+private fun editorToolHelp(tool: Tool): String = when (tool) {
+    Tool.Select -> "Objetos: toque para selecionar blocos ou grupos. Arraste para mover; o inspetor permite alterar propriedades."
+    Tool.SelectCells -> "Células: selecione uma região da grade para operações de seleção e inspeção."
+    Tool.Move -> "Mover: arraste o mapa para navegar sem alterar a posição dos blocos."
+    Tool.Start -> "Partida A: toque em uma célula livre para definir o ponto inicial do agente."
+    Tool.Goal -> "Chegada B: toque em uma célula livre para definir o objetivo final."
+    Tool.Path -> "Caminho: arraste entre duas células para criar um segmento reto, inclusive diagonal. Ajuste a espessura antes de desenhar."
+    Tool.Route -> "Rota: no inspetor de um obstáculo móvel/inimigo, toque na grade para acrescentar pontos; aplique quando houver pelo menos dois pontos distintos."
+    Tool.Sensor -> "Sensor: no inspetor de um inimigo, arraste no modo Raio ou Campo de visão para ajustar a percepção."
+    Tool.Erase -> "Apagar: toque em um bloco para removê-lo. Referências a entidades removidas são remapeadas ou marcadas para correção."
+    else -> "Desenho: toque cria um bloco curto; arraste para definir sua área. O inspetor oferece dimensões, rotação, offsets e propriedades específicas."
+}
+
 @Composable
 private fun GridCanvas(
     draft: EditorDraft, move: Boolean, tool: Tool, pathThickness: Double, selectedBlockIndices: List<Int>,
