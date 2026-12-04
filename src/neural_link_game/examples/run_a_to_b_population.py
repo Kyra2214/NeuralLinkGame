@@ -82,6 +82,7 @@ def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     return {
         "penalty_regime": episode.penalty_regime,
         "contextual_planning_enabled": episode.contextual_planning_enabled,
+        "collective_publish_decision_enabled": episode.collective_publish_decision_enabled,
     }
 
 
@@ -190,6 +191,11 @@ def _make_life(
         )
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
     episode.spatial_chat_decision_enabled = population_memory is not None
+    # Na arquitetura 2+X, cada indivíduo ganha uma saída neural própria para
+    # compartilhar ou reter a experiência pendente. Sem depósito individual,
+    # o modo legado permanece inalterado.
+    episode.collective_publish_enabled = population_memory is not None
+    episode.collective_publish_decision_enabled = population_memory is not None
     episode.individual_map_sensor_enabled = individual_map_sensor
     episode.spatial_chat_enriched_enabled = enriched_chat_decision and population_memory is not None
     episode.contextual_planning_enabled = contextual_planning
