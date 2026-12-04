@@ -31,6 +31,8 @@ from neural_link_game.distribution.portable import PortableBundleManager
 from neural_link_game.domain.phase_validation import PhaseValidator
 from neural_link_game.domain.elements import ElementCatalog
 from neural_link_game.domain.scenario_components import ScenarioStateComponent
+from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.engine.objectives import ManualPhaseSession, ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.physics import PhysicsSystem
@@ -348,6 +350,8 @@ class CoreService:
         for entity in world.entities:
             state = entity.components.try_get(ScenarioStateComponent)
             components = [type(component).__name__ for component in entity.components.values()]
+            circle = entity.components.try_get(CircleCollider)
+            rectangle = entity.components.try_get(RectangleCollider)
             entities.append({
                 "entity_id": entity.entity_id,
                 "entity_type": entity.entity_type,
@@ -357,6 +361,9 @@ class CoreService:
                 "enabled": entity.enabled,
                 "state": state.state.value if state is not None else None,
                 "components": components,
+                "radius": circle.radius if circle is not None else None,
+                "width": rectangle.width if rectangle is not None else None,
+                "height": rectangle.height if rectangle is not None else None,
             })
         objectives = {
             objective_id: status.value
