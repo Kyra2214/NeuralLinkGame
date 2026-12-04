@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Auditoria da Fase 17: desafios avançados e interações (CP-105)
+- Confirmados runtime de armadilhas, saúde, inventário, chaves/portas, teletransportadores, patrulha/perseguição/guarda, CarrySystem e ObjectiveGraph.
+- Registrada a semântica intencional de armadilha temporizada de disparo único e adicionado teste de contrato, ainda não executado.
+- Documentadas limitações de interação manual, oclusão, combate e validação dos mapas compostos.
+- Auditoria estática; sem testes, builds, benchmarks ou experimentos.
+
+
 ### Curriculum: retenção por linhagem e checkpoints finais (CP-104)
 - Variações preservam metadados curriculares existentes, incluindo habilidades, coorte e transferência.
 - Retenção agora é atribuída a descendentes atuais do demonstrador por meio do grafo de genealogia, sem cruzar habilidades entre indivíduos ou repetir avaliações concluídas.
