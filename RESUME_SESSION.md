@@ -554,3 +554,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes escritos: `tests/test_curriculum_phase16_regressions.py`. Não executados.
 - Auditoria: `docs/audits/AUDIT_PHASE16_CURRICULUM_2026-12-04.md`.
 - Próximo: auditoria da Fase 17, desafios avançados e interações.
+
+
+## CP-105 — auditoria da Fase 17 (2026-12-04)
+
+- Auditoria estática confirmou runtime de armadilhas/saúde, teletransportadores, rotas cíclicas, inimigos patrol/pursue/guard, chaves/portas, CarrySystem, regras e ObjectiveGraph com dependências/grupos/ciclos.
+- Armadilhas contact/proximity rearmam quando a zona esvazia; timed é deliberadamente single-shot nesta versão. Adicionado `tests/test_timed_trap_lifecycle.py` para preservar o contrato; não executado.
+- Limites: sem comandos neurais dedicados de pegar/soltar/empurrar; perseguição sem oclusão; patrulha/guarda cinemáticas; sem sistema de combate; mapas compostos/navegabilidade não executados.
+- Nenhuma alteração de produção nesta auditoria. Nenhum teste/build/benchmark/experimento executado.
+- Auditoria: `docs/audits/AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md`.
+- Próximo: auditoria da Fase 18, editor avançado e experiência de criação.
