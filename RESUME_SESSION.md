@@ -1,7 +1,19 @@
+## Atualização de retomada — CI e memória coletiva (2026-12-04)
+
+- Branch de correção ativa: `fix/ci-560-collective-memory`; PR de validação #15 aberto contra `main`.
+- Fluxo acordado: corrigir e documentar na branch de correção; executar a suíte e o build; integrar à `main` somente após CI verde e revisão.
+- Não trabalhar diretamente na `main` durante a correção.
+- Auditoria de CI: `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
+- Linha de base do PR antes desta atualização: CI #584 com 17 falhas; CI do PR #15 no commit `78e70175bb2bbc229d48d811ff539f172face86d` com 14 falhas.
+- Infra CI: `.github/workflows/android-apk.yml` atualizou checkout v4→v7 e setup-python v5→v7; commit `d844bfe11b6f8c4db4588a07b73b92636c973b62`. CI #591 está sendo executado; não considerar o alerta resolvido antes de ler o log.
+- Pendência: corrigir as falhas remanescentes por causa-raiz, sem alterar reward/fitness/penalidades nem desativar capacidades cognitivas.
+
+---
+
 # NeuralLinkGame: retomada de sessão
 
 **Atualizado:** 2026-12-03  
-**Branch autorizada:** `main`  
+**Branch autorizada para esta correção:** `fix/ci-560-collective-memory`  
 **Estado:** protótipo em desenvolvimento. Não há release publicada.
 
 ## Regra de trabalho atual
