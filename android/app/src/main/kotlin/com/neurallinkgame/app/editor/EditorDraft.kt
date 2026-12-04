@@ -368,6 +368,7 @@ data class EditorDraft(
             setOf("start", "goal", "$" + "agent")
         val references = buildList {
             add(block.targetEntityId)
+            add(block.guardTargetId)
             block.rules.forEach { rule ->
                 add(rule.condition.targetEntityId.orEmpty())
                 add(rule.condition.sourceEntityId.orEmpty())
@@ -890,6 +891,7 @@ data class EditorDraft(
             val block = blocks[oldIndex]
             block.copy(
                 targetEntityId = remapReference(block.targetEntityId).orEmpty(),
+                guardTargetId = remapReference(block.guardTargetId).orEmpty(),
                 rules = block.rules.map { rule ->
                     rule.copy(
                         condition = rule.condition.copy(
