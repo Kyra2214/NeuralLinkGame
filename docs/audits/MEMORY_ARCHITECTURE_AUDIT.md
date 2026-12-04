@@ -609,3 +609,20 @@ Correção aplicada:
 **Motivação:** reduzir o pico de memória da consolidação, que antes crescia com a quantidade total de evidências históricas de cada registro. A nova passagem mantém em memória apenas os acumuladores e os dados do item atual. O custo de CPU e o tempo de leitura continuam proporcionais ao número de evidências, pois todas ainda precisam participar da reconstrução idempotente.
 
 **Validação:** alteração enviada à branch após o CI #568. O CI anterior terminou com 627 testes aprovados e 16 falhas conhecidas; a nova alteração ainda aguarda sua própria execução automatizada. Não declarar esta otimização validada até o novo CI terminar.
+## 18. Publicação coletiva voluntária por decisão neural (2026-12-04)
+
+**Implementação inicial na branch de auditoria:**
+
+- Adicionada a opção collective_publish_decision_enabled, desligada por padrão e ativada no executor populacional 2+X.
+- Quando ativada, o cérebro recebe um sinal de contexto indicando se existe uma experiência pendente e ganha uma saída neural dedicada à decisão de compartilhar.
+- Valor positivo publica a primeira experiência pendente; valor zero ou negativo retém a mensagem. A fila é limitada a 32 oportunidades e processada em ordem FIFO.
+- Evidências locais do autor são registradas antes da decisão de publicação. Recusar o compartilhamento não deve apagar o aprendizado individual.
+- Transições, resultados de interação e descobertas espaciais podem gerar oportunidades de publicação; mensagens continuam contendo resultados/experiências, nunca coordenadas, comandos ou trajetórias.
+- Controladores externos sem saída neural preservam o comportamento de publicação anterior. A opção permanece desligada por padrão fora do executor populacional.
+- Adicionados testes para opt-in/reset, publicação/recusa e retenção privada quando o agente recusa.
+
+**Correção de compatibilidade:** a primeira CI da funcionalidade encontrou três falhas novas por cérebros/controladores de teste que não tinham a saída adicional. O fluxo foi ajustado para distinguir uma decisão neural real de um controlador externo, e os scripts de teste foram alinhados ao novo contrato. Essa correção ainda aguarda CI própria.
+
+**Limitações em aberto:** a fila atual é limitada por quantidade, mas ainda não possui política de expiração por idade nem métricas de descarte por saturação. A decisão é binária e cobre uma oportunidade por tick; não há seleção entre múltiplas mensagens. A persistência privada depende de individual_memory estar conectado pelo executor, o que deve ser confirmado por teste de integração populacional.
+
+**Validação:** pendente. Não considerar a comunicação voluntária concluída até CI verde, teste de integração 2+X com memória individual, e medição de impacto na taxa de publicação e no custo por tick.
