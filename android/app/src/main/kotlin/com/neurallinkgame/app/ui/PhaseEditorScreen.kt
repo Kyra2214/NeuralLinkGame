@@ -507,6 +507,44 @@ fun PhaseEditorScreen(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+        if (routeEditIndex != null) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Rota: ${routeEditPoints.size} pontos",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    if (routeEditPoints.isNotEmpty()) routeEditPoints = routeEditPoints.dropLast(1)
+                }, enabled = routeEditPoints.isNotEmpty()) { Text("Desfazer ponto") }
+                TextButton(onClick = {
+                    routeEditIndex = null
+                    routeEditPoints = emptyList()
+                    tool = Tool.Select
+                }) { Text("Cancelar") }
+                Button(onClick = {
+                    val index = routeEditIndex
+                    if (index != null) {
+                        val block = draft.blocks.getOrNull(index)
+                        if (block != null) {
+                            val error = onEdit {
+                                it.updateBlock(index, block.type, block.w, block.h, route = routeEditPoints)
+                            }
+                            report(error)
+                            if (error == null) {
+                                routeEditIndex = null
+                                routeEditPoints = emptyList()
+                                tool = Tool.Select
+                            }
+                        }
+                    }
+                }, enabled = routeEditPoints.distinct().size >= 2) { Text("Aplicar rota") }
+            }
+        }
         Text(
             when {
                 draft.start == null -> "1) Toque no quadrado de partida (A)."
@@ -520,7 +558,9 @@ fun PhaseEditorScreen(
                 draft = draft, move = tool == Tool.Move, tool = tool,
                 pathThickness = thicknessText.replace(',', '.').toDoubleOrNull() ?: 0.25,
                 selectedBlockIndices = selectedBlockIndices, selectedPoint = selectedPoint,
-                selectedCells = cellSelection.cells, zoomCommand = zoomCommand,
+                selectedCells = cellSelection.cells,
+                routePreviewIndex = routeEditIndex, routePreview = routeEditPoints,
+                zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect,
                 onDragContinuous = { from, to, dx, dy ->
                     if (tool == Tool.Select) {
@@ -797,6 +837,13 @@ fun PhaseEditorScreen(
             val index = selectedIndices.single()
             val selected = draft.blocks[index]
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (selected.type == BlockType.MovingObstacle || selected.type == BlockType.Enemy) {
+                    TextButton(onClick = {
+                        routeEditIndex = index
+                        routeEditPoints = selected.route
+                        tool = Tool.Route
+                    }) { Text("Editar rota visualmente") }
+                }
                 Text("Propriedades do bloco", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
