@@ -55,10 +55,24 @@ class PhaseDatasetSplitter:
             raise ValueError("É necessário fornecer ao menos uma fase.")
 
         grouped: dict[str, list[PhaseDocument]] = {}
+        source_by_phase_id: dict[str, str] = {}
+        phase_revisions: set[tuple[str, int]] = set()
         for phase in phases:
             if not isinstance(phase, PhaseDocument):
                 raise TypeError("O conjunto aceita somente PhaseDocument.")
-            grouped.setdefault(self.source_id(phase), []).append(phase)
+            source_id = self.source_id(phase)
+            previous_source = source_by_phase_id.setdefault(phase.phase_id, source_id)
+            if previous_source != source_id:
+                raise ValueError(
+                    f"A fase {phase.phase_id!r} aponta para fontes diferentes no mesmo conjunto."
+                )
+            identity = (phase.phase_id, phase.revision)
+            if identity in phase_revisions:
+                raise ValueError(
+                    f"A fase {phase.phase_id!r} revisão {phase.revision} está duplicada."
+                )
+            phase_revisions.add(identity)
+            grouped.setdefault(source_id, []).append(phase)
         source_ids = sorted(grouped)
         if len(source_ids) < 2:
             raise ValueError(
