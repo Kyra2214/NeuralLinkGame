@@ -413,3 +413,12 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 - Nenhuma alteração em reward/fitness/penalidades; nenhum teste desativado.
 - CI para o commit ainda não apareceu na lista de execuções. Aguardar execução antes de afirmar que os testes passaram.
 
+## 2026-12-04 — CI #596 e correções CP-120 (validação pendente)
+
+- [CI #596](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47368036480), commit `42a70d8af1f778c3f7644e2d6e212fb3546d1a0c`: **639 aprovados, 8 falhas, 14 subtests aprovados**. A suíte Python falhou e o build APK não iniciou.
+- As oito falhas foram agrupadas em três contratos Android desatualizados, quatro cenários de pareamento de teletransportadores e um caso de recompensa atribuída ao segundo observador antes da hora.
+- CP-120 removeu a validação prematura dos teletransportadores para permitir o pareamento automático já implementado; preserva a validação final de pares e referências.
+- CP-120 impede que a confirmação independente por um segundo indivíduo emita recompensa imediata para ele. A recompensa continua pendente em nome do primeiro observador, sem alterar o valor +2 ou qualquer regra de fitness/penalidade.
+- Os três contratos Android agora verificam a hierarquia agrupada, a inserção de prefab por toque e a ação `open_door` conforme o código Kotlin atual.
+- Alterações em `grid_phase.py`, `episode.py` e `test_android_ui_contract.py`. Nenhum teste desativado.
+- **Estado:** CP-120 ainda não validado por execução de CI. Build Android e validação física não realizados.
