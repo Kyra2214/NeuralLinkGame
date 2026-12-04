@@ -1074,32 +1074,76 @@ class PopulationMemoryManager:
                         (record_id,),
                     ).fetchone()
                     payload = json.loads(row["payload_json"])
-                    evidence_rows = db.execute(
+                    evidence_cursor = db.execute(
                         "SELECT evidence_json, recorded_at FROM knowledge_evidence WHERE record_id=?",
                         (record_id,),
-                    ).fetchall()
-                    evidence_payloads = [json.loads(entry["evidence_json"]) for entry in evidence_rows]
+                    )
+                    # Agrega em fluxo: o histórico permanece append-only, mas a
+                    # consolidação mantém apenas contadores e somas em memória.
+                    evidence_count = 0
+                    last_seen: float | None = None
+                    reward_count = 0
+                    reward_sum = 0.0
+                    positive_count = 0
+                    negative_count = 0
+                    success_count = 0
+                    failure_count = 0
+                    partial_count = 0
+                    confidence_sum = 0.0
+                    skill_evidence_count = 0
+                    skill_success_count = 0
+                    skill_failure_count = 0
+                    skill_reward_sum = 0.0
+                    contributors: set[str] = set()
+                    consequences: dict[str, int] = {}
+                    for evidence_row in evidence_cursor:
+                        evidence_count += 1
+                        recorded_at = float(evidence_row["recorded_at"])
+                        last_seen = recorded_at if last_seen is None else max(last_seen, recorded_at)
+                        entry = json.loads(evidence_row["evidence_json"])
+                        if kind == "semantic-context":
+                            reward = entry.get("reward")
+                            if reward is not None:
+                                value = float(reward)
+                                reward_count += 1
+                                reward_sum += value
+                                positive_count += value > 0
+                                negative_count += value < 0
+                        elif kind == "learned-skill":
+                            skill_evidence_count += int(entry.get("evidence_count", 0))
+                            skill_success_count += int(entry.get("success_count", 0))
+                            skill_failure_count += int(entry.get("failure_count", 0))
+                            skill_reward_sum += float(entry.get("reward_sum", 0.0))
+                            raw = entry.get("contributors_json", "[]")
+                            contributors.update(json.loads(raw) if isinstance(raw, str) else raw)
+                        elif kind == "semantic-relation":
+                            outcome = str(entry.get("outcome") or "").lower()
+                            success_count += outcome in {"success", "successful", "opened", "destroyed", "killed", "true"}
+                            failure_count += outcome in {"failure", "failed", "no_effect", "false"}
+                            partial_count += outcome in {"partial", "wounded", "partially_successful"}
+                            confidence_sum += float(entry.get("confidence") or 0.0)
+                        elif kind == "transition-evidence":
+                            reward = entry.get("reward")
+                            if reward is not None:
+                                reward_sum += float(reward)
+                            for consequence in entry.get("consequences", []):
+                                consequences[consequence] = consequences.get(consequence, 0) + 1
                     if kind == "semantic-context":
-                        rewards = [float(entry["reward"]) for entry in evidence_payloads if entry.get("reward") is not None]
-                        if rewards:
+                        if reward_count:
                             payload.update({
-                                "evidence_count": len(rewards),
-                                "reward_sum": sum(rewards),
-                                "positive_count": sum(value > 0 for value in rewards),
-                                "negative_count": sum(value < 0 for value in rewards),
-                                "last_seen": max(float(entry["recorded_at"]) for entry in evidence_rows),
+                                "evidence_count": reward_count,
+                                "reward_sum": reward_sum,
+                                "positive_count": positive_count,
+                                "negative_count": negative_count,
+                                "last_seen": last_seen,
                             })
                     elif kind == "learned-skill":
                         payload.update({
-                            "evidence_count": sum(int(entry.get("evidence_count", 0)) for entry in evidence_payloads),
-                            "success_count": sum(int(entry.get("success_count", 0)) for entry in evidence_payloads),
-                            "failure_count": sum(int(entry.get("failure_count", 0)) for entry in evidence_payloads),
-                            "reward_sum": sum(float(entry.get("reward_sum", 0.0)) for entry in evidence_payloads),
+                            "evidence_count": skill_evidence_count,
+                            "success_count": skill_success_count,
+                            "failure_count": skill_failure_count,
+                            "reward_sum": skill_reward_sum,
                         })
-                        contributors: set[str] = set()
-                        for entry in evidence_payloads:
-                            raw = entry.get("contributors_json", "[]")
-                            contributors.update(json.loads(raw) if isinstance(raw, str) else raw)
                         payload["contributors_json"] = _json(sorted(contributors))
                         successes = payload["success_count"]
                         failures = payload["failure_count"]
@@ -1108,29 +1152,20 @@ class PopulationMemoryManager:
                             else "refuted" if failures >= 3 and failures >= successes
                             else "candidate"
                         )
-                        if evidence_rows:
-                            payload["last_seen"] = max(float(entry["recorded_at"]) for entry in evidence_rows)
+                        if evidence_count:
+                            payload["last_seen"] = last_seen
                     elif kind == "semantic-relation":
-                        outcomes = [str(entry.get("outcome") or "").lower() for entry in evidence_payloads]
-                        confidence_sum = sum(float(entry.get("confidence") or 0.0) for entry in evidence_payloads)
                         payload.update({
-                            "evidence_count": len(evidence_payloads),
-                            "success_count": sum(value in {"success", "successful", "opened", "destroyed", "killed", "true"} for value in outcomes),
-                            "failure_count": sum(value in {"failure", "failed", "no_effect", "false"} for value in outcomes),
-                            "partial_count": sum(value in {"partial", "wounded", "partially_successful"} for value in outcomes),
+                            "evidence_count": evidence_count,
+                            "success_count": success_count,
+                            "failure_count": failure_count,
+                            "partial_count": partial_count,
                             "confidence_sum": confidence_sum,
                         })
                     elif kind == "transition-evidence":
-                        consequences: dict[str, int] = {}
-                        rewards: list[float] = []
-                        for entry in evidence_payloads:
-                            if entry.get("reward") is not None:
-                                rewards.append(float(entry["reward"]))
-                            for consequence in entry.get("consequences", []):
-                                consequences[consequence] = consequences.get(consequence, 0) + 1
                         payload.update({
-                            "count": len(evidence_payloads),
-                            "reward_sum": sum(rewards),
+                            "count": evidence_count,
+                            "reward_sum": reward_sum,
                             "consequences": consequences,
                         })
                     db.execute(
