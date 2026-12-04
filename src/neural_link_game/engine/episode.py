@@ -1732,12 +1732,21 @@ class EpisodeRunner:
         deferred: bool = True,
     ) -> None:
         """Guarda uma oportunidade de partilha; o cérebro decide no próximo tick."""
+        if local_record is not None:
+            # A recusa afeta somente o compartilhamento: o autor conserva sua evidência.
+            self._record_own_publication(
+                knowledge_key=str(local_record["knowledge_key"]),
+                kind=str(local_record["kind"]),
+                payload=dict(local_record["payload"]),
+                outcome=str(local_record["outcome"]),
+                evidence=dict(local_record["evidence"]),
+            )
         if len(self._pending_collective_publications) >= 32:
             self._pending_collective_publications.pop(0)
         self._pending_collective_publications.append({
             "message_type": message_type,
             "payload": dict(payload),
-            "local_record": dict(local_record) if local_record is not None else None,
+            "local_record": None,
             "deferred": bool(deferred),
         })
         self._touch_observation()
@@ -1934,7 +1943,7 @@ class EpisodeRunner:
                 )
                 if self.world_knowledge_memory is not None:
                     previous_cell = details.get("consequence", {}).get("previous_cell", {})
-                    self.send_collective_chat("experience-note", {
+                    message_payload = {
                         "subject": "spatial-cell-discovery",
                         "result": "discovered",
                         "outcome": "positive",
@@ -1942,7 +1951,16 @@ class EpisodeRunner:
                         "discovery_tick": self.world.tick,
                         "lesson": "a-new-cell-was-reached-by-this-individual",
                         "evidence": "individual-entered-a-previously-unknown-cell",
-                    })
+                    }
+                    if (
+                        self.collective_publish_decision_enabled
+                        and self._neural_decision_for_next_step
+                    ):
+                        self._queue_collective_publication(
+                            "experience-note", message_payload, deferred=False
+                        )
+                    else:
+                        self.send_collective_chat("experience-note", message_payload)
 
     def report_wrong_path(
         self,
