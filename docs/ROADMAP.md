@@ -593,6 +593,13 @@ Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
 
 **Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. `RaySensor.trace` é a única fonte da geometria dos raios, usada também por `read`, e `nearest_target` expõe o alvo escolhido, para a futura visualização de depuração. Escrita, sem execução; validação final pendente.
 
+## CP-099: cobertura de ciclo de vida do cérebro neural (2026-12-04)
+
+- Auditoria confirmou MLP feedforward autoral, ativações tanh/relu/sigmoid/linear, inicialização Xavier com seed, traços de propagação, clone, vetor plano de parâmetros, atualização de parâmetros, serialização e inspector.
+- FileBrainRepository salva por escrita atômica e restaura rede versionada.
+- Criada suíte dedicada para seed determinística, independência de clone, round-trip serializado, persistência em arquivo e inspeção de pesos/biases/ativações.
+- Os testes foram escritos, não executados. A estratégia de aprendizagem permanece evolução de parâmetros, implementada na Fase 14; não há backpropagation nem recorrência nesta arquitetura.
+- Próximo: auditoria da Fase 12, conexão cérebro-indivíduo e aprendizado individual.
 ## Fase 11: cérebro neural autoral
 
 ### Objetivo

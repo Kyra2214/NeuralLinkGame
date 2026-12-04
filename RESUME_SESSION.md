@@ -493,3 +493,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Observações:** máscara/codec/expansões ocorrem em ordem definida; recorder armazena o vetor que alimenta a decisão.
 - **Validação:** testes/build não executados, reservados à fase final.
 - **Próximo:** auditoria da Fase 11, cérebro neural autoral.
+
+## CP-099 — auditoria e testes de ciclo de vida da MLP (2026-12-04)
+
+- **Resultado:** núcleo da MLP, propagação, ativações, inicialização, mutação de parâmetros, cópia, serialização, persistência atômica e inspeção implementados.
+- **Arquivos auditados:** domain/brain.py, domain/brain_inspector.py, persistence/brain_repository.py, tests/test_neural_reference_calculations.py e docs/NEURAL_NETWORK.md.
+- **Novos testes:** tests/test_neural_network_lifecycle.py (seed, clone, round-trip, repositório e inspector).
+- **Limite arquitetural:** MLP feedforward sem estado recorrente; evolução dos pesos ocorre na Fase 14, sem backpropagation.
+- **Validação:** testes não executados, reservados à etapa final.
+- **Próximo:** auditoria da Fase 12, aprendizado individual.

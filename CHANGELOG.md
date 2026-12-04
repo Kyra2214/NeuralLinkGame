@@ -1,5 +1,10 @@
 ## [Unreleased] - 2026-12-04
 
+### Cérebro neural: ciclo de vida e persistência (CP-099)
+- Adicionados testes dedicados para inicialização determinística, clone independente, serialização/restauração, FileBrainRepository e NetworkInspector.
+- Testes escritos, não executados conforme a instrução da missão.
+
+
 ### Sensores: auditoria de observação e registro (CP-098)
 - Confirmada dimensão padrão de 26 entradas, configuração declarativa, máscaras determinísticas e registro da observação efetivamente entregue ao cérebro.
 - Registrado que o overlay visual Android permanece pendente na Fase 24.

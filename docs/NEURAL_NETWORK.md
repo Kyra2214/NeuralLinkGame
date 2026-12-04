@@ -25,6 +25,10 @@ A rede inicial não tem estado recorrente. Memória temporal será avaliada depo
 
 `FileBrainRepository` salva JSON versionado em `brains/<brain_id>.json` por escrita atômica. `NetworkInspector` expõe tamanhos de camadas, pesos, biases, pré-ativações e ativações.
 
+## Cobertura de ciclo de vida
+
+Os contratos de inicialização determinística, clone independente, serialização/restauração, persistência atômica e inspeção de ativações possuem testes dedicados em tests/test_neural_network_lifecycle.py. Os cálculos numéricos e a referência independente permanecem em tests/test_neural_reference_calculations.py. Ambos ficam reservados à validação final desta execução.
+
 ## Limites
 
 - Não existe aprendizado online ou backpropagation nesta primeira arquitetura.
