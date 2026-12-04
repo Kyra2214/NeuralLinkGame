@@ -181,7 +181,13 @@ class PhaseValidator:
                         continue
                     if entity.entity_type in {"moving_obstacle", "enemy"}:
                         if entity.entity_type == "enemy":
-                            half_x = half_y = float(entity.properties.get("radius", 0.4))
+                            raw_radius = entity.properties.get("radius", 0.4)
+                            if (
+                                isinstance(raw_radius, bool) or not isinstance(raw_radius, (int, float))
+                                or not isfinite(raw_radius) or raw_radius <= 0
+                            ):
+                                continue
+                            half_x = half_y = float(raw_radius)
                         else:
                             width = float(entity.properties.get("width", 1.0))
                             height = float(entity.properties.get("height", 1.0))
