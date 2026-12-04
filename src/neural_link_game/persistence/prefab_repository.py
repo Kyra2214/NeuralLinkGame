@@ -46,12 +46,19 @@ class FilePrefabRepository:
                 raise PrefabRepositoryError(f"Camada {index + 1}: layer_id inválido.")
             if not isinstance(layer_name, str) or not layer_name.strip():
                 raise PrefabRepositoryError(f"Camada {index + 1}: name inválido.")
+            order = layer.get("order", index)
+            visible = layer.get("visible", True)
+            locked = layer.get("locked", False)
+            if isinstance(order, bool) or not isinstance(order, int):
+                raise PrefabRepositoryError(f"Camada {index + 1}: order deve ser inteiro.")
+            if not isinstance(visible, bool) or not isinstance(locked, bool):
+                raise PrefabRepositoryError(f"Camada {index + 1}: visible/locked devem ser booleanos.")
             normalized_layers.append({
                 "layer_id": layer_id.strip(),
                 "name": layer_name.strip(),
-                "order": int(layer.get("order", index)),
-                "visible": bool(layer.get("visible", True)),
-                "locked": bool(layer.get("locked", False)),
+                "order": order,
+                "visible": visible,
+                "locked": locked,
             })
         layer_ids = {item["layer_id"] for item in normalized_layers}
         if len(layer_ids) != len(normalized_layers) or "default" not in layer_ids:
