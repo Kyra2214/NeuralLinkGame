@@ -422,3 +422,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - A Fase 6 está implementada em código até CP-090, mas continua [~] até validação final de testes, build e inspeção em aparelho.
 - Próximo: auditar Fase 7 requisito por requisito, identificar lacunas de entidades, estados, regras, objetivos e comportamentos, e implementar as pendências reais.
 - Testes/build não executados conforme instrução atual.
+
+
+## CP-091 — auditoria da Fase 7 (2026-12-04)
+
+- **Resultado:** núcleo de entidades de cenário implementado; nenhum gap de produção foi confirmado nesta auditoria.
+- **Arquivos auditados:** domain/scenario_components.py, engine/entity.py, engine/scenario.py, engine/scenario_rules.py, engine/phase_loader.py, domain/phase_validation.py, tests/test_scenario_interaction_actions.py e docs/SCENARIO_ENTITIES.md.
+- **Capacidades:** entidade separada do indivíduo; estados; objetivos próprios; patrulha, perseguição com alcance/FOV/fallback, guarda com retorno; condições proximity/has_item/event; ações set_state/emit_event/open_door/activate_entity/pickup/drop_carried/push/neutralize.
+- **Limites:** perseguição sem raycast/oclusão; regras continuam declaradas em JSON; construtor visual e overlays de rota/percepção ficam na Fase 24.
+- **Checkpoint documental:** CP-091. Testes e build não executados, reservados à validação final.
+- **Próximo:** auditoria da Fase 8 (ObjectiveGraph, ObjectiveSystem, pré/pós-condições, grupos, dependências, eventos e sessão manual).

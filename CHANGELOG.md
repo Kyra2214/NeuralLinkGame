@@ -1,4 +1,10 @@
 ## [Unreleased] - 2026-12-04
+
+### Entidades de cenário: auditoria de comportamentos e regras (CP-091)
+- Documentada a cobertura real do núcleo: patrulha, perseguição, guarda, estados, objetivos por entidade, condições de proximidade/inventário/evento e ações configuráveis.
+- Registradas as limitações reais: perseguição sem oclusão por paredes; construtor visual de regras e overlays permanecem na Fase 24.
+- Auditoria não exigiu alteração no código de produção. Testes/build não executados.
+
 ### Memória coletiva: confirmação independente de descobertas (MEM-02, parcial)
 - Descobertas permanecem candidatas até duas fontes individuais distintas confirmarem o mesmo contexto com evidências próprias.
 - Repetições do mesmo indivíduo não contam como confirmação independente; a validação manual também respeita o limiar.

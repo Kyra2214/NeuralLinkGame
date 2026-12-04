@@ -435,6 +435,17 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087/090 fecham as propriedades catalogadas de piso/caminho; CP-088/089 integram previews e seleção direta na paleta sobre o canvas. A auditoria CP-090 não encontrou propriedade de material/surface definida; o contrato de piso existente (width, height, color) está integralmente exposto e validado. Testes Python/JUnit adicionados, NÃO executados conforme a instrução atual; integração e validação visual/física permanecem reservadas à etapa final. Comportamentos autônomos completos permanecem na Fase 7.
 
+## CP-091: auditoria de implementação das entidades de cenário (2026-12-04)
+
+- A auditoria confirmou o modelo separado `ScenarioEntity`/`ScenarioSystem` em relação a `ModularIndividual`; estados e objetivos próprios são componentes da entidade.
+- Confirmados os comportamentos de patrulha por pontos, perseguição por alcance/FOV com fallback para patrulha e guarda de entidade/posição com retorno ao raio protegido.
+- Confirmadas condições configuráveis de proximidade, inventário e evento; ações de estado, evento, porta, ativação, pickup, drop, push e neutralização.
+- O carregador injeta componentes, comportamentos e regras a partir das propriedades da fase. A validação semântica verifica estruturas, referências, estados e parâmetros.
+- A ordem de atualização é estável pela ordem das entidades do mundo. Limitações mantidas: perseguição sem oclusão por paredes; movimento de patrulha/guarda cinemático; construtor visual de regras e overlays continuam na Fase 24.
+- Nenhum código de produção precisou ser criado neste submódulo: as capacidades do núcleo já estavam implementadas. Documentação foi alinhada aos contratos efetivamente encontrados.
+- Testes/build não executados, conforme a instrução atual; ficam reservados à validação final.
+- Próximo submódulo: auditoria da Fase 8, com foco em cobertura do grafo de objetivos, eventos, transições, validação e sessão manual sem cérebro/população.
+
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
 ### Objetivo
