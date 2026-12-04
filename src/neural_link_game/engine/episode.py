@@ -778,7 +778,7 @@ class EpisodeRunner:
                     "max_steps_per_episode": self.config.max_steps_per_episode,
                 },
             )
-            timeout_events = self.world.events.dispatch_pending()
+            timeout_events = self.world.dispatch_reported_events()
             self.score_tracker.consume(timeout_events, self.world)
         elif life_end == LifeEndReason.STEP_LIMIT or self.world.tick >= self.config.max_steps_per_episode:
             self.status = "timeout"
@@ -1892,7 +1892,7 @@ class EpisodeRunner:
                 "Descoberta válida exige evidências de state, action e consequence."
             )
         if self.discovery_classifier is not None:
-            is_new = self.discovery_classifier(
+            classified_as_new = self.discovery_classifier(
                 discovery_id,
                 phase_id=self.phase.phase_id,
                 phase_revision=self.phase.revision,
@@ -1903,13 +1903,19 @@ class EpisodeRunner:
                 context_id=context_id,
                 metadata=details,
             )
-            if is_new and self.discovery_validation_checker is not None:
-                is_new = self.discovery_validation_checker(
+            if self.discovery_validation_checker is not None:
+                independently_validated = self.discovery_validation_checker(
                     discovery_id,
                     phase_id=self.phase.phase_id,
                     phase_revision=self.phase.revision,
                     context_id=context_id,
                 )
+                # A confirmação da segunda fonte consolida a memória, mas não
+                # transforma o segundo observador no autor da descoberta.
+                # A recompensa continua pendente para o primeiro observador.
+                is_new = bool(classified_as_new and independently_validated)
+            else:
+                is_new = classified_as_new
         if not isinstance(is_new, bool):
             raise ValueError(
                 "is_new deve ser booleano ou uma memória coletiva deve classificar a descoberta."
@@ -2024,7 +2030,7 @@ class EpisodeRunner:
 
     def _dispatch_reported_events(self) -> None:
         """Não perde eventos explícitos reportados no último passo do episódio."""
-        events = self.world.events.dispatch_pending()
+        events = self.world.dispatch_reported_events()
         self.score_tracker.consume(events, self.world)
 
     def attach_brain(

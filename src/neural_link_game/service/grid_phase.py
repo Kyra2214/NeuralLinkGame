@@ -258,10 +258,12 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         "enemy": {"radius", "behavior", "route", "target_entity_id", "guard_target_id", "speed", "detection_range", "fov_degrees", "guard_radius", "objective", "loop"},
         "path": {"thickness", "color"},
         "floor": {"color"},
-    }.get(block_type, set())
+    }.get(block_type, set()) | {"rules"}
     unknown = set(properties) - allowed_properties
     if unknown:
         raise GridPhaseError(f"{label}: propriedades não permitidas: {', '.join(sorted(unknown))}.")
+    if "rules" in properties and not isinstance(properties["rules"], list):
+        raise GridPhaseError(f"{label}: rules deve ser uma lista.")
     if block_type in {"key", "door"}:
         key_id = properties.get("key_id", "main-key" if block_type == "key" else "")
         if not isinstance(key_id, str) or (block_type == "key" and not key_id.strip()):
@@ -575,6 +577,8 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             groups.setdefault(pair_id, []).append(entity_index)
         else:
             unpaired.append(entity_index)
+    if groups and unpaired:
+        raise GridPhaseError("todos os teletransportadores devem usar IDs de par ou nenhum deles; não misture grupos identificados e entradas sem par.")
     invalid = [pair_id for pair_id, indices in groups.items() if len(indices) != 2]
     if invalid:
         raise GridPhaseError("Cada ID de par deve identificar exatamente dois teletransportadores: " + ", ".join(sorted(invalid)) + ".")

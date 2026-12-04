@@ -79,10 +79,10 @@ class CollectiveMemoryIntegrityAuditor:
             version = connection.execute(
                 "SELECT value FROM memory_metadata WHERE key='schema_version'"
             ).fetchone()
-            if version is None or str(version["value"]) != "2":
+            if version is None or str(version["value"]) != "3":
                 issues.append(KnowledgeIntegrityIssue(
                     "schema.version", None,
-                    f"Esperado schema 2, encontrado {version['value'] if version else 'ausente'}.",
+                    f"Esperado schema 3, encontrado {version['value'] if version else 'ausente'}.",
                 ))
             for row in connection.execute("SELECT * FROM discoveries"):
                 discoveries_checked += 1

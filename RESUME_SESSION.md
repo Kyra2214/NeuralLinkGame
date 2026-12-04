@@ -1,7 +1,19 @@
+## Atualização de retomada — CI e memória coletiva (2026-12-04)
+
+- Branch de correção ativa: `fix/ci-560-collective-memory`; PR de validação #15 aberto contra `main`.
+- Fluxo acordado: corrigir e documentar na branch de correção; executar a suíte e o build; integrar à `main` somente após CI verde e revisão.
+- Não trabalhar diretamente na `main` durante a correção.
+- Auditoria de CI: `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
+- Linha de base do PR antes desta atualização: CI #584 com 17 falhas; CI do PR #15 no commit `78e70175bb2bbc229d48d811ff539f172face86d` com 14 falhas.
+- Infra CI: `.github/workflows/android-apk.yml` atualizou checkout v4→v7 e setup-python v5→v7; commit `d844bfe11b6f8c4db4588a07b73b92636c973b62`. CI #591 está sendo executado; não considerar o alerta resolvido antes de ler o log.
+- Pendência: corrigir as falhas remanescentes por causa-raiz, sem alterar reward/fitness/penalidades nem desativar capacidades cognitivas.
+
+---
+
 # NeuralLinkGame: retomada de sessão
 
 **Atualizado:** 2026-12-04  
-**Branch autorizada:** `main`  
+**Branch autorizada para esta correção:** `fix/ci-560-collective-memory`  
 **Estado:** protótipo em desenvolvimento. Não há release publicada.
 
 ## Regra de trabalho atual
@@ -657,6 +669,70 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md`.
 - Próximo: ajuda contextual, documentação navegável e revisão final da Fase 18.
 
+### Evidência mais recente de CI
+
+- CI #591 no commit `d844bfe11b6f8c4db4588a07b73b92636c973b62`: 637 aprovados, 11 falhas e 14 subtests aprovados. Build Android não iniciou.
+- A atualização de Actions removeu o alerta de depreciação Node.js 20.
+- O commit `8761c17e9e58240207f37b7918b5f48bba1e0864` configura o nome inicial de branch do Git no runner para eliminar a dica de `master`; aguardar execução de validação.
+- As 11 falhas remanescentes estão agrupadas em `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
+- Próximo passo: corrigir com ambiente de desenvolvimento que permita executar a suíte completa localmente e validar cada correção antes do novo CI. Não fazer merge enquanto houver qualquer falha.
+
+
+### CP-119 — correções de causa-raiz aplicadas, aguardando CI
+
+- Commit de código/testes: `f3953c6071946b6824e6491c324dbb1bd7f7ac8e`.
+- Eventos reportados após `finish_step` agora entram no histórico recente do tick; o validador de descobertas é consultado para a segunda fonte.
+- Regras de cenário, vínculo de teletransportadores, orientação de patrulha e contratos de serialização/editor foram corrigidos/alinhados.
+- O teste de descoberta valida recompensa pendente atribuída ao primeiro observador após confirmação independente.
+- A execução CI correspondente ainda não foi localizada; nenhum resultado local foi executado nesta sessão. Não integrar à `main` até CI verde.
+- Configuração para suprimir a dica de branch inicial do Git: commit `b6b67b8bc9d6fcfe1162127940c1909bd3296d5a`; validar em CI.
+
+## CP-120 — correções após CI #596 (2026-12-04)
+
+- Branch de trabalho: `fix/ci-560-collective-memory`; a `main` permanece intocada.
+- CI #596 executado na branch correta, commit `42a70d8af1f778c3f7644e2d6e212fb3546d1a0c`: 639 aprovados, 8 falhas, 14 subtests aprovados. O build Android foi ignorado porque a suíte Python falhou.
+- Causas confirmadas:
+  1. Três contratos Android ainda exigiam strings/estrutura anteriores à hierarquia agrupada e aos fluxos atuais de prefab/porta.
+  2. `_block()` barrava teletransportadores sem IDs explícitos antes do pareamento automático, embora a etapa final já suporte auto-pair em pares.
+  3. `report_discovery()` confundia confirmação coletiva com descoberta inédita individual, permitindo ao segundo observador receber +2 imediatamente.
+- CP-120 aplicado:
+  - `src/neural_link_game/service/grid_phase.py`: removida a rejeição prematura; pares e referências continuam validados em `build_grid_phase()`.
+  - `src/neural_link_game/engine/episode.py`: `discovery.new` exige que o registro seja novo e já tenha confirmação independente. A confirmação pelo segundo observador não gera score imediato; claim fica com o primeiro.
+  - `tests/test_android_ui_contract.py`: asserts atualizados para `hierarchyRows`, inserção real de prefab por toque e ação `open_door` com Abrir/Fechar.
+- Não houve alteração dos valores de reward/fitness/penalidades e nenhum teste foi removido ou desativado.
+- Documentação CP-120: `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`, `docs/TEST_RESULTS.md`, `CHANGELOG.md`.
+- **Validação pendente:** novo CI na branch CP-120. Não houve execução local nesta sessão. O APK não foi compilado. Não fazer merge à `main` até testes sem falhas/avisos relevantes, build debug aprovado e revisão da divergência do PR.
+
+## CP-121 — correções após CI #597 (2026-12-04)
+
+- CI #597: branch correta `fix/ci-560-collective-memory`, commit testado `ce9db6dd9aaa9942ce4b934e01545e71b33ed807`; **645 aprovados, 2 falhas e 14 subtests aprovados**. Falha na suíte Python impediu build Android/APK.
+- Hierarquia: o teste literal estava desatualizado; o código seleciona o grupo inteiro quando aplicável e usa seleção individual como fallback. Contrato atualizado sem alterar a interface.
+- Teletransportadores: mensagem agora diferencia mistura de entradas com e sem `pair_id`; grupo nomeado continua exigindo exatamente dois membros.
+- Commits CP-121 aplicados na mesma branch. Nova CI obrigatória; não integrar à `main` até CI verde e sem alertas. Sem mudanças em reward/fitness/penalidades e sem desativar testes.
+
+
+## CP-122 — ajuste após CI #598 (2026-12-04)
+
+- CI #598 executou o commit `34aa14c0aa337cc0c20a6130f8f6a4e28257153e`: 646 aprovados, 1 falha, 14 subtests aprovados.
+- Falha única: comparação sensível a maiúsculas/minúsculas na mensagem de erro para mistura de teletransportadores identificados e sem par. A regra de validação estava correta.
+- CP-122 altera a inicial da mensagem para minúscula, preservando o comportamento. Nova CI pendente; build APK ainda não executado. Não fazer merge à `main` até CI verde e sem alertas.
+
+
+## CP-123 — compilação Android após CI #599
+
+- CI #599: suíte Python aprovada; compilação APK debug falhou com referências Kotlin não resolvidas a `abs`, `cos` e `sin` em `PhaseEditorScreen.kt`.
+- CP-123 adiciona imports de `kotlin.math.abs`, `kotlin.math.cos` e `kotlin.math.sin` usados pelo cálculo geométrico do editor.
+- Alertas observados no log: depreciação Node.js 20 em `actions/setup-java@v4` e `gradle/actions/setup-gradle@v4`, além de aviso `punycode`. Ainda é necessário eliminar alertas e validar nova CI. Não fazer merge.
+
+
+## Retomada CI #600 / CP-124 (2026-12-04)
+
+- CI #600 aprovada na branch `fix/ci-560-collective-memory`, SHA `5955b76f276dc68c3ff987d7e15d0849960e2a44`: 647 testes e 14 subtests aprovados; APK debug compilado e publicado (artefato ID 15860829265).
+- Ainda havia alertas no log: `setup-java@v4` depreciada, Node.js 20 em setup-java/setup-gradle/upload-artifact e depreciações `punycode`/ `url.parse()`.
+- CP-124 atualiza workflow para `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6` e `actions/upload-artifact@v6`. Nenhuma mudança de código do jogo.
+- Próximo passo obrigatório: executar workflow Android APK selecionando `fix/ci-560-collective-memory`, depois inspecionar o log completo e confirmar zero falhas e zero warnings. Não integrar à main antes disso.
+- PR #15 permanece draft: https://github.com/Kyra2214/NeuralLinkGame/pull/15
+
 
 ## CP-117 — ajuda contextual e documentação navegável (2026-12-04)
 
@@ -669,3 +745,48 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Arquivos alterados: `PhaseEditorScreen.kt`, `tests/test_android_ui_contract.py`, `docs/INDEX.md`, `docs/USER_GUIDE.md`, `README.md`, `RESUME_SESSION.md`.
 - **Validação:** testes e build ainda não executados nesta etapa; executar o contrato Python focado e a suíte Android/Python compatível antes de marcar a Fase 18 como concluída.
 - **Próximo:** revisar o contrato do editor e os documentos de extensão; depois executar a validação final da Fase 18, incluindo testes JUnit/Kotlin e build Android quando o ambiente permitir.
+
+
+
+## CP-125 — sincronização da branch com main (2026-12-04)
+
+- A branch `fix/ci-560-collective-memory` foi sincronizada com `main` por merge commit `118447d6f828ff0afb2e11075ffe7fccfda247ed`.
+- Preservadas as alterações da correção e incorporadas as atualizações da `main` em README, documentação Android, índice, guia do usuário, ajuda contextual do editor e contratos correspondentes.
+- Os conflitos semânticos nos arquivos compartilhados (`RESUME_SESSION.md`, `PhaseEditorScreen.kt` e `tests/test_android_ui_contract.py`) foram reconciliados mantendo os dois conjuntos de alterações.
+- Comparação após sincronização: branch 51 commits à frente e 0 atrás; GitHub informa `mergeable=true`. A `main` não foi alterada.
+- **Validação pendente:** não há execução de CI associada ao novo HEAD nesta verificação. A CI #602 validou o ancestral anterior, não este merge commit. Não considerar a sincronização validada por testes nem fazer merge à `main` até nova CI verde e sem alertas.
+
+
+## CP-126 — atualização do Gradle para remover aviso de versão obsoleta (2026-12-04)
+
+- Atualizada a versão usada pelo workflow `gradle/actions/setup-gradle@v6` de Gradle 8.9 para 8.14.8.
+- Atualizado `android/gradle/wrapper/gradle-wrapper.properties` para `gradle-8.14.8-bin.zip` e fixado o SHA-256 oficial da distribuição binária (`94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651`).
+- Mantidos AGP 8.7.3, Kotlin 2.0.21 e Java 17. A documentação Android confirma Gradle 8.9 como mínimo para AGP 8.7; a atualização permanece na linha Gradle 8 para evitar migração de major.
+- **Validação pendente:** a atualização ainda precisa passar pela CI completa. Não afirmar que o aviso foi eliminado nem que o APK foi validado até a execução no novo HEAD terminar com sucesso.
+
+
+## CP-127 — remoção da anotação do setup-gradle e uso do Wrapper (2026-12-04)
+
+- A execução CI #606 confirmou que `gradle/actions/setup-gradle@v6` ainda emite uma anotação de versão fora de data para Gradle 8.14.8: a action compara a linha 8.x com a linha principal 9.x e não oferece opção para suprimir a anotação. A opção `add-job-summary` não controla essas anotações.
+- Para evitar mascarar o aviso ou fazer migração major de AGP/Kotlin/Chaquopy sem testes, removido `gradle/actions/setup-gradle@v6` do workflow.
+- A compilação passa a usar diretamente `./gradlew`, com distribuição 8.14.8 e SHA-256 fixado no Wrapper; `actions/setup-java@v6` passa a gerenciar cache Gradle (`cache: gradle`).
+- A CI #606 executou 648 testes Python com sucesso, mas a compilação falhou ao resolver o marcador `org.jetbrains.kotlin.android:2.0.21` nos repositórios de plugins. O erro não identificou incompatibilidade Gradle/AGP; a resolução será reavaliada na próxima execução.
+- A atualização para Gradle 9 e AGP/Kotlin compatíveis permanece fora do escopo desta correção porque exige migração de plugins e validação específica do Chaquopy.
+- **Validação pendente:** a nova execução deve confirmar resolução de dependências, build APK e ausência de anotações. Não considerar o aviso eliminado antes da CI terminar.
+
+
+## CP-128 — instalação verificada do Gradle sem anotação de versão (2026-12-04)
+
+- A CI #607 falhou porque o repositório não contém o script `android/gradlew`; não se deve presumir que o Wrapper executável exista apenas porque `gradle-wrapper.properties` existe.
+- Substituída a tentativa de chamar `./gradlew` por download explícito da distribuição oficial Gradle 8.14.8, validação do SHA-256 oficial e execução do binário `gradle` instalado no runner.
+- `actions/setup-java@v6` mantém o cache de dependências Gradle. `gradle/actions/setup-gradle@v6` permanece removido porque sua anotação de versão fora de data é sempre emitida para versões da linha 8 quando a linha principal 9 está disponível.
+- Não houve alteração de AGP, Kotlin, Chaquopy, lógica do jogo ou testes.
+- **Validação pendente:** executar a CI completa no novo HEAD; confirmar 648+ testes, APK debug publicado e ausência da anotação. A falha #607 foi somente `./gradlew: No such file or directory`, após os 648 testes Python passarem.
+
+
+## CP-129 — identificar avisos Gradle antes de corrigir (2026-12-04)
+
+- CI #608: SHA `7962ff5f0535d3c5f5d41ffd348e17a1e0b95de2`; 648 testes + 14 subtests passaram, `BUILD SUCCESSFUL`, APK debug publicado (artefato `15879375831`). Check sem annotations.
+- Ainda assim, o log de build reportou APIs obsoletas incompatíveis com Gradle 9.0. O aviso resumido não identifica origem.
+- Workflow agora usa `--warning-mode all` para expor cada depreciação na próxima CI. Inspecionar o log e corrigir apenas causas demonstradas; não migrar versões de plugins por tentativa.
+- PR #15 continua aberto e draft; branch deve permanecer `fix/ci-560-collective-memory`. Não fazer merge até nova CI verde, sem avisos e branch atualizada.

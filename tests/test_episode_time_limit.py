@@ -22,7 +22,7 @@ class EpisodeTimeLimitTests(unittest.TestCase):
         self.assertEqual(result.status, "timeout")
         self.assertEqual(result.reason, "time_limit")
         self.assertEqual(result.final_tick, 3)
-        record = json.loads(result.record_json)
+        record = json.loads(result.record_json)["payload"]
         timeout = next(event for event in record["events"] if event["name"] == "episode.timeout")
         self.assertEqual(timeout["payload"]["reason"], "time_limit")
         self.assertAlmostEqual(timeout["payload"]["elapsed_seconds"], 0.3)

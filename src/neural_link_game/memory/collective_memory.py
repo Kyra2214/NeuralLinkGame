@@ -854,18 +854,44 @@ class CollectiveMemory:
                                 decoded_evidence[key] = json.loads(raw)
                             except (TypeError, json.JSONDecodeError) as exc:
                                 raise ValueError(f"JSON inválido na evidência: {key}.") from exc
-                    if confirmation in (1, True):
-                        if (
-                            not isinstance(evidence.get("individual_id"), str)
-                            or not evidence["individual_id"].strip()
-                            or any(
-                                not _has_evidence(decoded_evidence.get(key))
-                                for key in ("state_json", "action_json", "consequence_json")
-                            )
-                        ):
-                            raise ValueError(
-                                "Confirmação independente exige autor, state, action e consequence."
-                            )
+                    required_evidence_fields = {
+                        "evidence_id", "record_id", "individual_id", "generation",
+                        "episode_id", "tick", "state_json", "action_json",
+                        "consequence_json", "metadata_json", "recorded_at",
+                    }
+                    if not required_evidence_fields.issubset(evidence):
+                        raise ValueError("Evidência exportada incompleta.")
+                    if confirmation in (1, True) and (
+                        not isinstance(evidence.get("individual_id"), str)
+                        or not evidence["individual_id"].strip()
+                        or any(
+                            not _has_evidence(decoded_evidence.get(key))
+                            for key in ("state_json", "action_json", "consequence_json")
+                        )
+                    ):
+                        raise ValueError(
+                            "Cada confirmação independente exige autor, state, action e consequence."
+                        )
+                    try:
+                        canonical_evidence = {
+                            "record_id": evidence["record_id"],
+                            "individual_id": evidence["individual_id"],
+                            "generation": evidence["generation"],
+                            "episode_id": evidence["episode_id"],
+                            "tick": evidence["tick"],
+                            "state": decoded_evidence.get("state_json"),
+                            "action": decoded_evidence.get("action_json"),
+                            "consequence": decoded_evidence.get("consequence_json"),
+                            "metadata": decoded_evidence["metadata_json"],
+                        }
+                    except KeyError as exc:
+                        raise ValueError("Metadados da evidência exportada ausentes.") from exc
+                    if (
+                        evidence["record_id"] != item["record_id"]
+                        or not isinstance(evidence["evidence_id"], str)
+                        or evidence["evidence_id"] != _digest(_json(canonical_evidence))
+                    ):
+                        raise ValueError("Identidade canônica da evidência inválida na exportação.")
                 if item["status"] == "validated":
                     independent_evidence = [
                         evidence for evidence in evidence_items

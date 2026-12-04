@@ -76,7 +76,7 @@ Estrutura: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `grad
 - A tarefa `syncNlgPython` copia `src/` (somente núcleo Python) para `app/build/nlg-python` e é ligada a `preBuild`.
 - Ponte: `CoreBridge.kt` chama `neural_link_game.service.android_entry.handle_json(projeto, json)`; o projeto fica em `filesDir/nlg-project`. A `MainActivity` hospeda a navegação Compose e as telas do laboratório; `CoreBridge` permanece a fronteira de integração com o núcleo.
 
-**Limitações.** O CI já compilou APKs debug com Java 17, Android SDK 35 e Gradle 8.9. Isso confirma o build, não a qualidade visual, testes Kotlin/JUnit, instrumentação, instalação ou comportamento em aparelho. Assinatura/release publicada não é prioridade; medições físicas e validação do serviço em primeiro plano continuam pendentes.
+**Limitações.** O CI já compilou APKs debug com Java 17, Android SDK 35 e Gradle 8.14.8. Isso confirma o build, não a qualidade visual, testes Kotlin/JUnit, instrumentação, instalação ou comportamento em aparelho. Assinatura/release publicada não é prioridade; medições físicas e validação do serviço em primeiro plano continuam pendentes.
 
 ## Notas de portabilidade (Termux, Python 3.14.10)
 
@@ -123,3 +123,14 @@ Camadas da interface Compose em `android/app/src/main/kotlin/com/neurallinkgame/
 - **Estilo de piso e caminho:** `floor` e `path` aceitam cor hexadecimal `#RRGGBB`, editável no painel e renderizada no canvas. `path` mantém também a espessura contínua. Cores inválidas são recusadas pelo editor e pela validação semântica.
 
 - **Paleta visual integrada (CP-089):** a seleção de ferramentas fica em uma faixa flutuante sobre a parte inferior do canvas, com rolagem horizontal e seleção direta. Cada ferramenta de elemento usa forma e cor de preview do catálogo declarativo; a Biblioteca continua disponível para consultar propriedades, mas não é necessária para selecionar uma ferramenta.
+
+
+**Gradle do projeto:** o workflow e o Wrapper usam Gradle 8.14.8, com SHA-256 fixado em `gradle-wrapper.properties`. O AGP 8.7.3 exige no mínimo Gradle 8.9; a atualização permanece na linha 8.x.
+
+
+**CI e cache Gradle:** a CI baixa a distribuição oficial Gradle 8.14.8, valida seu SHA-256 antes de executar e usa `gradle` no build. O cache de dependências é gerenciado por `actions/setup-java`. Não usamos `gradle/actions/setup-gradle`, cuja anotação de versão fora de data é emitida mesmo quando o resumo está desativado.
+
+
+## Diagnóstico de depreciações Gradle (CP-129)
+
+A tarefa `:app:assembleDebug` é executada com `--warning-mode all` para identificar a origem e a localização de cada uso de API Gradle obsoleta. O aviso agregado de incompatibilidade com Gradle 9.0 não identifica sozinho o plugin ou script responsável; não se deve atualizar AGP, Kotlin ou Chaquopy por tentativa. A correção deve ser baseada nas mensagens detalhadas do build e validada por nova CI.

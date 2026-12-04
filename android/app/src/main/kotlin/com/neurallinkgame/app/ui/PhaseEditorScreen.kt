@@ -1,4 +1,7 @@
 package com.neurallinkgame.app.ui
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas

@@ -208,14 +208,21 @@ def test_hidden_goal_position_never_reaches_the_neural_inputs(tmp_path):
 
 
 # 10 ---------------------------------------------------------------------------------------------
-def test_new_discovery_scores_only_for_the_first_individual_globally(tmp_path):
+def test_new_discovery_reward_is_deferred_to_first_individual_until_independent_confirmation(tmp_path):
     env = _Env(tmp_path)
     first, second = env.life(0), env.life(1)
     before_first, before_second = first.score_tracker.score, second.score_tracker.score
+
     _discovery(first, 20, 200)
+    assert first.score_tracker.score == before_first
+    assert env.collective_memory.pending_rewards() == ()
+
     _discovery(second, 20, 200)
-    assert first.score_tracker.score - before_first == 2
-    assert second.score_tracker.score - before_second == 0
+    pending = env.collective_memory.pending_rewards()
+    assert len(pending) == 1
+    assert pending[0]["individual_id"] == first.agent_id
+    assert first.score_tracker.score == before_first
+    assert second.score_tracker.score == before_second
 
 
 class _ScriptedBrain:

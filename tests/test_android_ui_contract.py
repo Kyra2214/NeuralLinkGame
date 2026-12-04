@@ -290,6 +290,8 @@ def test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target()
     screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
     assert 'Text("Hierarquia de entidades · ${draft.blocks.size}"' in screen
     assert "items(hierarchyRows, key = { it.key })" in screen
+    assert "val index = row.blockIndex ?: return@items" in screen
+    assert "} ?: listOf(index)" in screen
     assert "selectedBlockIndices = block.groupId?.let { groupId ->" in screen
     assert "selectedBlockIndices = row.members.filter" in screen
     assert "selectedBlockType = block.type" in screen
@@ -328,7 +330,10 @@ def test_editor_exposes_prefab_save_library_and_click_to_place():
     repository = (_KOTLIN / "NlgRepository.kt").read_text(encoding="utf-8")
     view_model = (_KOTLIN / "NlgViewModel.kt").read_text(encoding="utf-8")
     assert "Salvar como modelo" in screen and "Modelos (" in screen
-    assert "Modelos reutilizáveis" in screen and "Toque na grade" in screen
+    assert "Modelos reutilizáveis" in screen
+    assert "pendingPrefabBlocks != null" in screen
+    assert "it.insertPrefab(pendingPrefabBlocks, cell)" in screen
+    assert "onPrefabPlaced()" in screen
     assert '"prefabs.save"' in repository and '"prefabs.get"' in repository
     assert "preparePrefabInsert" in view_model and "insertPrefab(pendingPrefabBlocks, cell)" in screen
 
@@ -370,7 +375,8 @@ def test_editor_exposes_visual_rule_conditions_and_actions():
     assert "Gatilhos e conexões" in screen
     assert "Proximidade" in screen and "Possui item" in screen and "Evento recebido" in screen
     assert '"emit_event" to "Emitir evento"' in screen and '"open_door" to "Porta"' in screen
-    assert 'label = { Text("Abrir") }' in screen and 'label = { Text("Fechar") }' in screen
+    assert "Emitir evento" in screen and '"open_door"' in screen
+    assert 'Text("Abrir")' in screen and 'Text("Fechar")' in screen
     assert "fun parseEditorRules(" in draft or "private fun parseEditorRules(" in draft
     assert 'properties.put("rules"' in draft
 

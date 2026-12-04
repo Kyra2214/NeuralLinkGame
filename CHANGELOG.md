@@ -1,5 +1,21 @@
 ## [Unreleased] - 2026-12-04
 
+### CP-119 — eventos tardios, confirmação independente e contratos de editor
+- Eventos reportados após `finish_step` passam a integrar o histórico recente do tick; a validação independente é consultada também para evidências posteriores.
+- Regras de cenário em entidades genéricas e vínculos de teletransportador são validados pelo editor de grade; patrulha orienta para o próximo waypoint.
+- Testes atualizados para o envelope JSON, metadados efetivos, rascunho canônico e recompensa pendente do primeiro observador.
+- Commit de implementação: `f3953c6071946b6824e6491c324dbb1bd7f7ac8e`; CI ainda pendente.
+
+## [Unreleased] - 2026-12-04
+
+### CI: atualização de Actions e auditoria das falhas (CP-118)
+- Atualizadas `actions/checkout` v4→v7 e `actions/setup-python` v5→v7 para remover o alerta de runtime Node.js 20.
+- Registrada a linha de base de falhas e os critérios de encerramento em `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
+- CI #591 disparado no PR #15 para validar a atualização; resultado pendente no momento deste registro.
+- Nenhuma falha de teste foi mascarada e nenhum comportamento de reward/fitness/penalidades foi alterado.
+
+## [Unreleased] - 2026-12-04
+
 ### Editor Android: árvore de entidades, camadas e referências (CP-116)
 - Lista de entidades virou árvore expansível por grupos.
 - Camadas podem ser reordenadas e excluídas com confirmação; blocos migram para Principal.
@@ -569,3 +585,78 @@
 - Nascimento e herança: dentro de uma geração a vida encerrada permanece encerrada; o descendente nasce na reprodução da geração seguinte, com a herança já existente. Experiências e descobertas continuam sendo gravadas na memória coletiva durante a vida.
 - Testes: `tests/test_service_life_policy.py`, incluindo a prova em execução de que o piso de pontuação encerra vidas no serviço.
 - Pendente: demonstrar em execução que o piso encerra vidas no app, medir o efeito sobre a distribuição de pontuações (ponto 1) e confirmar que a regra por geração não penaliza descobertas tardias.
+
+## [Unreleased] — CP-120: correções de CI após execução #596 (2026-12-04)
+
+- `grid_phase.py`: removida a exigência prematura de `pair_id` ou `target_entity_id` individual; dois teletransportadores sem vínculo explícito podem chegar ao pareamento automático. A validação final continua rejeitando quantidade ímpar, grupos incompletos, destino inexistente, autorreferência e vínculo direto não recíproco.
+- `episode.py`: confirmação independente agora é separada da autoria da descoberta. O segundo observador pode validar a memória, mas não recebe a recompensa +2 imediata; o claim permanece associado ao primeiro observador e segue o fluxo de recompensa tardia.
+- Contratos Android ajustados à hierarquia agrupada `hierarchyRows`, à inserção de prefab acionada pelo toque na grade e à ação de porta `open_door` com controles Abrir/Fechar.
+- CI #596: 639 aprovados, 8 falhas, 14 subtests; falhas diagnosticadas antes desta correção. CP-120 aguarda novo CI. Sem alteração de reward/fitness/penalidades e sem desativar testes.
+
+## [Unreleased] — CP-121: correções residuais após CI #597 (2026-12-04)
+
+- Atualizado o contrato de hierarquia Android para verificar a seleção de grupos e o fallback de seleção individual, sem modificar a UI.
+- Melhorada a mensagem de validação para teletransportadores que misturam entradas com e sem `pair_id`; grupos identificados ainda exigem exatamente dois membros.
+- CI #597 registrou 645 testes aprovados, 2 falhas e 14 subtests aprovados; build Android não executado devido à falha Python. Aguardar nova CI.
+
+
+## [Unreleased] — CP-122: ajuste residual após CI #598 (2026-12-04)
+
+- Ajustada a capitalização inicial da mensagem de validação de teletransportadores para corresponder ao contrato de teste (`todos` minúsculo); a regra de validação permanece inalterada.
+- CI #598: 646 aprovados, 1 falha e 14 subtests aprovados. A suíte Python falhou e o build Android não foi iniciado. CP-122 aguarda nova CI.
+
+
+## [Unreleased] — CP-123: corrigir imports Kotlin após CI #599
+
+- `PhaseEditorScreen.kt`: adicionados imports explícitos de `kotlin.math.abs`, `cos` e `sin`, usados no cálculo geométrico do editor.
+- CI #599: suíte Python aprovada, compilação APK debug falhou por referências matemáticas não importadas. Alertas de depreciação Node.js 20 (`setup-java@v4`, `setup-gradle@v4`) e `punycode` também registrados. Aguardar CI sem falhas/alertas.
+
+
+## [Unreleased] — CP-124: atualizar Actions para Node.js 24
+
+- Atualizado `actions/setup-java` de v4 para v6, `gradle/actions/setup-gradle` de v4 para v6 e `actions/upload-artifact` de v4 para v6, removendo dependência de runtimes Node.js 20 dessas etapas e atualizando a cadeia de upload que emitia depreciação de `punycode`.
+- CI #600 passou com 647 testes, 14 subtests, build APK bem-sucedido e artefato publicado, mas ainda apresentou alertas; CP-124 aguarda nova CI para validar ausência de warnings. Sem alterações de lógica, reward, fitness ou penalidades.
+
+
+## CP-125 — sincronização da branch com main (2026-12-04)
+
+- A branch `fix/ci-560-collective-memory` foi sincronizada com `main` por merge commit `118447d6f828ff0afb2e11075ffe7fccfda247ed`.
+- Preservadas as alterações da correção e incorporadas as atualizações da `main` em README, documentação Android, índice, guia do usuário, ajuda contextual do editor e contratos correspondentes.
+- Os conflitos semânticos nos arquivos compartilhados (`RESUME_SESSION.md`, `PhaseEditorScreen.kt` e `tests/test_android_ui_contract.py`) foram reconciliados mantendo os dois conjuntos de alterações.
+- Comparação após sincronização: branch 51 commits à frente e 0 atrás; GitHub informa `mergeable=true`. A `main` não foi alterada.
+- **Validação pendente:** não há execução de CI associada ao novo HEAD nesta verificação. A CI #602 validou o ancestral anterior, não este merge commit. Não considerar a sincronização validada por testes nem fazer merge à `main` até nova CI verde e sem alertas.
+
+
+## CP-126 — atualização do Gradle para remover aviso de versão obsoleta (2026-12-04)
+
+- Atualizada a versão usada pelo workflow `gradle/actions/setup-gradle@v6` de Gradle 8.9 para 8.14.8.
+- Atualizado `android/gradle/wrapper/gradle-wrapper.properties` para `gradle-8.14.8-bin.zip` e fixado o SHA-256 oficial da distribuição binária (`94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651`).
+- Mantidos AGP 8.7.3, Kotlin 2.0.21 e Java 17. A documentação Android confirma Gradle 8.9 como mínimo para AGP 8.7; a atualização permanece na linha Gradle 8 para evitar migração de major.
+- **Validação pendente:** a atualização ainda precisa passar pela CI completa. Não afirmar que o aviso foi eliminado nem que o APK foi validado até a execução no novo HEAD terminar com sucesso.
+
+
+## CP-127 — remoção da anotação do setup-gradle e uso do Wrapper (2026-12-04)
+
+- A execução CI #606 confirmou que `gradle/actions/setup-gradle@v6` ainda emite uma anotação de versão fora de data para Gradle 8.14.8: a action compara a linha 8.x com a linha principal 9.x e não oferece opção para suprimir a anotação. A opção `add-job-summary` não controla essas anotações.
+- Para evitar mascarar o aviso ou fazer migração major de AGP/Kotlin/Chaquopy sem testes, removido `gradle/actions/setup-gradle@v6` do workflow.
+- A compilação passa a usar diretamente `./gradlew`, com distribuição 8.14.8 e SHA-256 fixado no Wrapper; `actions/setup-java@v6` passa a gerenciar cache Gradle (`cache: gradle`).
+- A CI #606 executou 648 testes Python com sucesso, mas a compilação falhou ao resolver o marcador `org.jetbrains.kotlin.android:2.0.21` nos repositórios de plugins. O erro não identificou incompatibilidade Gradle/AGP; a resolução será reavaliada na próxima execução.
+- A atualização para Gradle 9 e AGP/Kotlin compatíveis permanece fora do escopo desta correção porque exige migração de plugins e validação específica do Chaquopy.
+- **Validação pendente:** a nova execução deve confirmar resolução de dependências, build APK e ausência de anotações. Não considerar o aviso eliminado antes da CI terminar.
+
+
+## CP-128 — instalação verificada do Gradle sem anotação de versão (2026-12-04)
+
+- A CI #607 falhou porque o repositório não contém o script `android/gradlew`; não se deve presumir que o Wrapper executável exista apenas porque `gradle-wrapper.properties` existe.
+- Substituída a tentativa de chamar `./gradlew` por download explícito da distribuição oficial Gradle 8.14.8, validação do SHA-256 oficial e execução do binário `gradle` instalado no runner.
+- `actions/setup-java@v6` mantém o cache de dependências Gradle. `gradle/actions/setup-gradle@v6` permanece removido porque sua anotação de versão fora de data é sempre emitida para versões da linha 8 quando a linha principal 9 está disponível.
+- Não houve alteração de AGP, Kotlin, Chaquopy, lógica do jogo ou testes.
+- **Validação pendente:** executar a CI completa no novo HEAD; confirmar 648+ testes, APK debug publicado e ausência da anotação. A falha #607 foi somente `./gradlew: No such file or directory`, após os 648 testes Python passarem.
+
+
+## [Unreleased] — CP-129: diagnóstico explícito de avisos Gradle (2026-12-04)
+
+- CI #608 passou com 648 testes, 14 subtests, `BUILD SUCCESSFUL` e APK publicado, mas o Gradle informou uso de APIs obsoletas para Gradle 9.0.
+- O workflow passa a executar o build com `--warning-mode all` para revelar cada depreciação e permitir corrigir a origem real, sem mascarar o aviso nem atualizar plugins às cegas.
+- Documentado o resultado e o critério de bloqueio de merge em `docs/ANDROID.md`, `docs/TEST_RESULTS.md`, `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md` e `RESUME_SESSION.md`.
+- Próximo passo: analisar a nova CI e aplicar correções pontuais comprovadas. Nenhuma mudança em lógica do jogo ou testes.
