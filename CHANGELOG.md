@@ -610,3 +610,9 @@
 
 - `PhaseEditorScreen.kt`: adicionados imports explícitos de `kotlin.math.abs`, `cos` e `sin`, usados no cálculo geométrico do editor.
 - CI #599: suíte Python aprovada, compilação APK debug falhou por referências matemáticas não importadas. Alertas de depreciação Node.js 20 (`setup-java@v4`, `setup-gradle@v4`) e `punycode` também registrados. Aguardar CI sem falhas/alertas.
+
+
+## [Unreleased] — CP-124: atualizar Actions para Node.js 24
+
+- Atualizado `actions/setup-java` de v4 para v6, `gradle/actions/setup-gradle` de v4 para v6 e `actions/upload-artifact` de v4 para v6, removendo dependência de runtimes Node.js 20 dessas etapas e atualizando a cadeia de upload que emitia depreciação de `punycode`.
+- CI #600 passou com 647 testes, 14 subtests, build APK bem-sucedido e artefato publicado, mas ainda apresentou alertas; CP-124 aguarda nova CI para validar ausência de warnings. Sem alterações de lógica, reward, fitness ou penalidades.
