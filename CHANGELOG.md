@@ -598,3 +598,9 @@
 - Atualizado o contrato de hierarquia Android para verificar a seleção de grupos e o fallback de seleção individual, sem modificar a UI.
 - Melhorada a mensagem de validação para teletransportadores que misturam entradas com e sem `pair_id`; grupos identificados ainda exigem exatamente dois membros.
 - CI #597 registrou 645 testes aprovados, 2 falhas e 14 subtests aprovados; build Android não executado devido à falha Python. Aguardar nova CI.
+
+
+## [Unreleased] — CP-122: ajuste residual após CI #598 (2026-12-04)
+
+- Ajustada a capitalização inicial da mensagem de validação de teletransportadores para corresponder ao contrato de teste (`todos` minúsculo); a regra de validação permanece inalterada.
+- CI #598: 646 aprovados, 1 falha e 14 subtests aprovados. A suíte Python falhou e o build Android não foi iniciado. CP-122 aguarda nova CI.
