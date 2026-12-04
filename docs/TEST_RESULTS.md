@@ -1,3 +1,16 @@
+## 2026-12-04 — auditoria e atualização do runtime do CI (CP-118)
+
+- PR de validação: [#15](https://github.com/Kyra2214/NeuralLinkGame/pull/15), branch `fix/ci-560-collective-memory`.
+- Linha de base do PR no commit `78e70175bb2bbc229d48d811ff539f172face86d`: 633 testes aprovados, 14 falhas e 14 subtests aprovados. A suíte falhou antes das etapas Android.
+- O log apontou aviso de depreciação Node.js 20 em `actions/checkout@v4` e `actions/setup-python@v5`.
+- Atualização para checkout v7 e setup-python v7 no commit `d844bfe11b6f8c4db4588a07b73b92636c973b62`.
+- CI #591 disparado para esse commit; resultado ainda não validado neste registro.
+- Auditoria e agrupamento das falhas: [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_CI_REPAIR_2026-12-04.md).
+
+**Estado:** CI ainda vermelho na linha de base; não declarar correção concluída. O APK debug não foi compilado nessa execução porque a suíte Python falhou. Nenhuma alteração em reward, fitness ou penalidades.
+
+---
+
 ## 2026-12-03 — Remoção de interruptor de curiosidade
 
 O usuário definiu que as capacidades cognitivas devem permanecer sempre ativas. Foram removidos `--curiosity`/`--no-curiosity`, o parâmetro interno correspondente e o metadado redundante `curiosity_enabled`. O `CuriosityArchive` continua sendo observado normalmente em todas as transições. O teste de metadados por vida voltou a validar apenas o regime de penalidade e o planejamento contextual.
