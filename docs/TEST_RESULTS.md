@@ -422,3 +422,9 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 - Os três contratos Android agora verificam a hierarquia agrupada, a inserção de prefab por toque e a ação `open_door` conforme o código Kotlin atual.
 - Alterações em `grid_phase.py`, `episode.py` e `test_android_ui_contract.py`. Nenhum teste desativado.
 - **Estado:** CP-120 ainda não validado por execução de CI. Build Android e validação física não realizados.
+
+## 2026-12-04 — CI #597 e correções CP-121 (validação pendente)
+
+- [CI #597](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47375490440), commit `ce9db6dd9aaa9942ce4b934e01545e71b33ed807`: **645 aprovados, 2 falhas, 14 subtests aprovados**. A suíte Python falhou e as etapas Android/APK foram ignoradas.
+- CP-121 atualiza o contrato da hierarquia para refletir a seleção de grupo com fallback individual e melhora o erro para mistura de teletransportadores com e sem `pair_id`.
+- Correções aplicadas na branch `fix/ci-560-collective-memory`; nova execução ainda necessária. Nenhuma alteração em reward/fitness/penalidades; nenhum teste desativado.
