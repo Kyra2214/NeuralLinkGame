@@ -687,3 +687,18 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - A execução CI correspondente ainda não foi localizada; nenhum resultado local foi executado nesta sessão. Não integrar à `main` até CI verde.
 - Configuração para suprimir a dica de branch inicial do Git: commit `b6b67b8bc9d6fcfe1162127940c1909bd3296d5a`; validar em CI.
 
+## CP-120 — correções após CI #596 (2026-12-04)
+
+- Branch de trabalho: `fix/ci-560-collective-memory`; a `main` permanece intocada.
+- CI #596 executado na branch correta, commit `42a70d8af1f778c3f7644e2d6e212fb3546d1a0c`: 639 aprovados, 8 falhas, 14 subtests aprovados. O build Android foi ignorado porque a suíte Python falhou.
+- Causas confirmadas:
+  1. Três contratos Android ainda exigiam strings/estrutura anteriores à hierarquia agrupada e aos fluxos atuais de prefab/porta.
+  2. `_block()` barrava teletransportadores sem IDs explícitos antes do pareamento automático, embora a etapa final já suporte auto-pair em pares.
+  3. `report_discovery()` confundia confirmação coletiva com descoberta inédita individual, permitindo ao segundo observador receber +2 imediatamente.
+- CP-120 aplicado:
+  - `src/neural_link_game/service/grid_phase.py`: removida a rejeição prematura; pares e referências continuam validados em `build_grid_phase()`.
+  - `src/neural_link_game/engine/episode.py`: `discovery.new` exige que o registro seja novo e já tenha confirmação independente. A confirmação pelo segundo observador não gera score imediato; claim fica com o primeiro.
+  - `tests/test_android_ui_contract.py`: asserts atualizados para `hierarchyRows`, inserção real de prefab por toque e ação `open_door` com Abrir/Fechar.
+- Não houve alteração dos valores de reward/fitness/penalidades e nenhum teste foi removido ou desativado.
+- Documentação CP-120: `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`, `docs/TEST_RESULTS.md`, `CHANGELOG.md`.
+- **Validação pendente:** novo CI na branch CP-120. Não houve execução local nesta sessão. O APK não foi compilado. Não fazer merge à `main` até testes sem falhas/avisos relevantes, build debug aprovado e revisão da divergência do PR.
