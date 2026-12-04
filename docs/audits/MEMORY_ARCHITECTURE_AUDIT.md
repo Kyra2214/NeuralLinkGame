@@ -482,7 +482,9 @@ A arquitetura deve evitar consultas completas ao banco coletivo em cada tick e e
 O push do commit de código acionou o workflow Android APK, execução #539 (47326894045).
 
 Resultado observado:
-- suíte Python: 622 passaram, 16 falharam, 14 subtests passaram;
+- primeira execução (#539): 622 passaram, 16 falharam, 14 subtests passaram;
+- após a inclusão do teste de regressão, a execução #541 registrou 623 passaram, 16 falharam e 14 subtests passaram;
+- o teste de colisão de identidade foi incluído na execução #541 e não aparece entre as 16 falhas;
 - o job falhou na etapa de testes;
 - as etapas de configuração Android, compilação e publicação do APK foram ignoradas por consequência;
 - o teste novo de colisão de identidade não aparece entre as falhas listadas no log; a execução global, entretanto, não ficou verde.
