@@ -1,11 +1,45 @@
 # Guia do usuário
 
-Este guia apresenta o fluxo mínimo da linha de comando do núcleo (usada no Termux e na validação do app Android) para trabalhar com fases e experimentos. A interface do app é Kotlin/Compose e fala com o núcleo pela fachada de serviço (`docs/ANDROID.md`). O projeto ainda é uma versão experimental: recursos avançados podem estar implementados sem validação empírica final.
+Este guia cobre os dois caminhos de uso do NeuralLinkGame: o aplicativo Android (interface Kotlin/Compose) e a linha de comando do núcleo Python. O projeto continua experimental; implementação de uma função não significa que ela já tenha sido validada em aparelhos ou que a aprendizagem neural esteja comprovada.
+
+## Escolha seu fluxo
+
+- **Android:** use o app para criar fases visualmente, editar entidades, testar rascunhos, executar experimentos e observar métricas.
+- **Termux/CLI:** use a linha de comando para inicializar projetos, validar fases, transportar dados e criar backups.
+- **Desenvolvimento:** consulte [ANDROID.md](ANDROID.md), [ARCHITECTURE.md](ARCHITECTURE.md), [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md) e [ROADMAP.md](ROADMAP.md).
+
+## Editor Android: fluxo inicial
+
+1. Abra a criação de uma nova fase e escolha as dimensões da grade.
+2. Defina o ponto A (partida) e o ponto B (chegada).
+3. Escolha uma ferramenta na paleta sobre o canvas. Toque para inserir elementos ou arraste para desenhar áreas e segmentos.
+4. Selecione um elemento na grade ou na hierarquia para abrir o inspetor e ajustar propriedades.
+5. Organize o cenário com grupos e camadas. Camadas ocultas são apenas visuais; continuam participando da simulação. Camadas bloqueadas não podem ser editadas.
+6. Use **Modelos** para salvar uma seleção como prefab e inserir modelos em outras fases.
+7. Use **Testar fase** para executar um rascunho temporário, pausar, avançar ticks, mover o agente, inspecionar entidades e reiniciar. O playtest não salva automaticamente a fase.
+8. Corrija avisos de referências quebradas e valide a fase antes de salvar.
+
+### Ferramentas e edição avançada
+
+- **Objetos:** selecionar, mover e editar blocos ou grupos.
+- **Células:** selecionar células individuais ou uma região; a seleção é temporária.
+- **Piso e caminho:** overlays visuais não bloqueantes; caminho aceita segmentos contínuos, espessura e cor.
+- **Parede e obstáculos:** desenhar geometrias que participam da simulação e das colisões.
+- **Armadilhas e zonas:** configurar raio, dano e gatilhos.
+- **Inimigos e obstáculos móveis:** configurar patrulha, perseguição/guarda, rotas, velocidade e sensores quando aplicável.
+- **Teletransportadores:** vincular pares pelo ID do outro elemento; os vínculos precisam ser recíprocos.
+- **Gatilhos e conexões:** definir condições e ações de cenário; eventos correspondentes são indicados por linhas tracejadas.
+- **Hierarquia:** expandir grupos, selecionar membros e identificar referências ausentes.
+- **Camadas:** reordenar; excluir uma camada move seus blocos para Principal. A camada Principal não pode ser removida.
+- **Ajuda:** o botão **Ajuda** apresenta instruções da ferramenta atualmente selecionada e orientações gerais do editor.
+
+A edição visual avançada e o playtest estão implementados no código Android. A compilação do APK debug não substitui testes JUnit/Kotlin, testes instrumentados nem validação em aparelho.
 
 ## Requisitos
 
-- Android com Termux (Python 3.11 ou superior) para a linha de comando; o app embarca o Python 3.13 via Chaquopy.
-- Espaço em disco para fases, experimentos, checkpoints e pacotes exportados.
+- Android compatível com a versão mínima configurada no projeto.
+- O aplicativo embarca Python 3.13 por meio do Chaquopy.
+- Para a CLI no Termux, Python 3.11 ou superior e espaço para fases, experimentos, checkpoints, conhecimento e pacotes exportados.
 
 ## Instalação no Termux a partir do repositório
 
@@ -21,19 +55,19 @@ Para instalação editável durante desenvolvimento:
 python -m pip install -e .
 ```
 
-A instalação declara os comandos de terminal do projeto. O backend de build é setuptools.
+O backend de build é setuptools.
 
-## Primeiro projeto
+## Primeiro projeto pela CLI
 
-Inicialize a estrutura local e instale nela as quatro fases demonstrativas:
+Inicialize a estrutura local e instale as fases demonstrativas:
 
 ```bash
 neural-link-game init --project-dir ./meu-projeto --examples
 ```
 
-O comando cria as pastas de fases, experimentos, checkpoints, conhecimento, templates e prefabs, além dos metadados locais do projeto. Ele preserva metadados existentes e não sobrescreve fases de exemplo. Para criar somente a estrutura, remova `--examples`. O comando `neural-link-game examples --project-dir ./meu-projeto` também pode ser usado depois para adicionar as fases.
+Para criar somente a estrutura, remova `--examples`. O comando `neural-link-game examples --project-dir ./meu-projeto` também pode adicionar exemplos depois.
 
-Confira as fases em modo somente leitura:
+Liste e valide as fases sem modificá-las:
 
 ```bash
 neural-link-game gallery --project-dir ./meu-projeto
@@ -45,104 +79,77 @@ Valide um documento específico:
 neural-link-game validate-phase ./meu-projeto/phases/reference-simple-route.json
 ```
 
-O comando `gallery` apenas lista e valida os documentos, sem modificá-los.
-
 ## Pacotes portáteis
 
-Exporte fases, experimentos e os dados globais de conhecimento, gerações e checkpoints:
+Exporte fases, experimentos, gerações, checkpoints e conhecimento:
 
 ```bash
 neural-link-game bundle export --project-dir ./meu-projeto --output ./meu-projeto.nlgbundle
 ```
 
-Os bancos SQLite dentro de `knowledge/` são copiados por snapshot consistente. Para transportar apenas fases e experimentos, sem os dados globais, use `--no-project-data`.
+Para transportar apenas fases e experimentos, sem dados globais do projeto, use `--no-project-data`. É possível selecionar itens com `--phase` e `--experiment`.
 
-Selecione somente alguns itens usando opções repetíveis:
-
-```bash
-neural-link-game bundle export --project-dir ./meu-projeto --output ./amostra.nlgbundle --phase reference-simple-route --experiment experimento-01 --no-project-data
-```
-
-Verifique o pacote antes de importar:
+Verifique antes de importar:
 
 ```bash
 neural-link-game bundle verify --source ./meu-projeto.nlgbundle
-```
-
-Importe o pacote em outro projeto:
-
-```bash
 neural-link-game bundle import --project-dir ./outro-projeto --source ./meu-projeto.nlgbundle
 ```
 
-A importação valida o manifesto, os caminhos e os hashes SHA-256 antes de gravar os arquivos. O pacote inclui `generations/`, `knowledge/` e `checkpoints/` quando presentes, salvo quando `--no-project-data` é usado. Ela não sobrescreve dados existentes. Se houver conflito de IDs ou arquivos, importe em uma pasta de projeto vazia ou resolva o conflito manualmente.
+A importação valida manifesto, caminhos e hashes SHA-256 e não sobrescreve dados existentes. Em caso de conflito, use uma pasta vazia ou resolva-o manualmente.
 
 ## Atualização, migração e backup
 
-Planeje a atualização sem modificar o projeto:
+Planeje migrações sem alterar o projeto:
 
 ```bash
 neural-link-game update-check --project-dir ./meu-projeto
 ```
 
-A saída lista os documentos elegíveis para migração e eventuais bloqueios. Migre somente os arquivos selecionados:
+Migre apenas os arquivos selecionados:
 
 ```bash
 neural-link-game migrate --project-dir ./meu-projeto --file checkpoints/checkpoint.json
 ```
 
-Os arquivos originais permanecem intactos. As versões migradas são gravadas em `.neural_link_game/migrations/`; um backup é criado antes da gravação.
+Os originais permanecem intactos; cópias migradas são gravadas em `.neural_link_game/migrations/` e um backup é criado antes da gravação.
 
-Crie e verifique um backup completo:
+Crie e verifique um backup:
 
 ```bash
 neural-link-game backup create --project-dir ./meu-projeto --output ./meu-projeto.nlgbak
 neural-link-game backup verify --source ./meu-projeto.nlgbak
-```
-
-Restaure o backup em uma nova pasta, sem mesclar nem sobrescrever um projeto existente:
-
-```bash
 neural-link-game restore-backup --source ./meu-projeto.nlgbak --destination ./meu-projeto-restaurado
 ```
 
-O backup inclui fases, experimentos, checkpoints, gerações, conhecimento, prefabs, templates e metadados do projeto. Bancos SQLite são copiados por snapshot consistente. Guarde o backup fora da pasta original.
+A restauração exige uma pasta de destino nova. Guarde backups fora do projeto original.
 
-## Comandos disponíveis
+## Comandos CLI
 
 | Comando | Finalidade |
 |---|---|
 | `neural-link-game --version` | Exibe a versão instalada |
-| `neural-link-game init` | Inicializa a estrutura de um projeto |
-| `neural-link-game init --examples` | Inicializa o projeto e instala exemplos |
-| `neural-link-game gallery` | Lista fases locais sem modificá-las |
-| `neural-link-game validate-phase` | Valida um documento de fase |
-| `neural-link-game bundle verify` | Verifica um pacote sem importá-lo |
+| `neural-link-game init` | Inicializa um projeto |
+| `neural-link-game gallery` | Lista e valida fases |
+| `neural-link-game validate-phase` | Valida uma fase |
 | `neural-link-game examples` | Instala fases demonstrativas |
-| `neural-link-game bundle export` | Cria pacote portátil |
-| `neural-link-game bundle import` | Importa pacote portátil |
-| `neural-link-game update-check` | Planeja migrações sem alterar dados |
-| `neural-link-game migrate` | Migra cópias de documentos selecionados |
-| `neural-link-game backup create/verify` | Cria/verifica backup completo |
-| `neural-link-game restore-backup` | Restaura em uma nova pasta |
+| `neural-link-game bundle export/verify/import` | Transporta dados |
+| `neural-link-game update-check` | Planeja migrações |
+| `neural-link-game migrate` | Migra documentos selecionados |
+| `neural-link-game backup create/verify` | Cria e verifica backups |
+| `neural-link-game restore-backup` | Restaura em nova pasta |
 
-Todos os comandos que operam sobre um projeto aceitam `--project-dir`. O padrão é o diretório atual. O atalho `nlg` oferece a mesma interface do comando `neural-link-game`.
+Os comandos que operam sobre um projeto aceitam `--project-dir`; o padrão é o diretório atual. O atalho `nlg` oferece a mesma interface.
 
-## Preservação de dados
+## Preservação de dados e limites
 
 - Não remova manualmente `experiments/`, `phases/`, `checkpoints/` ou bancos de memória sem backup.
-- Pacotes portáteis são cópias de transporte, não substituem o backup operacional.
-- Guarde o manifesto e os checksums junto do pacote.
+- Pacotes portáteis são cópias de transporte e não substituem o backup operacional.
 - A importação recusa caminhos inseguros, links simbólicos, arquivos duplicados e versões de pacote desconhecidas.
-
-## Limitações conhecidas da versão experimental
-
-- A estabilidade de aprendizado, especialização cooperativa e transferência entre corpos depende de experimentos ainda não executados.
-- O editor por toque e a interface de laboratório (Kotlin/Compose) ainda não existem; ver Fase 24 no roadmap.
-- O formato de pacote portátil está na versão 1; futuras versões poderão exigir migrações explícitas.
+- A estabilidade do aprendizado, especialização cooperativa, retenção e transferência depende de experimentos controlados e métricas.
+- O APK debug não equivale a release assinada/publicada, teste instrumentado ou validação física.
 - Não há promessa de compatibilidade binária entre versões experimentais.
 
+## Próximas referências
 
-## Modelos reutilizáveis no editor Android
-
-No editor de fases, selecione um ou mais blocos e toque em **Salvar como modelo** para criar um prefab do projeto. Abra **Modelos** para inserir um modelo: escolha **Inserir** e toque na grade para definir a âncora. O modelo é colocado na camada ativa e passa pelas validações de limite e colisão. A biblioteca fica em `prefabs/`, é incluída em backups e NLGBundle e pode ser removida com confirmação. Excluir um modelo não altera fases que já o utilizaram. Consulte [Biblioteca de prefabs do editor](EDITOR_PREFABS.md) para o contrato e os limites.
+Consulte o [índice de documentação](INDEX.md), o [roadmap](ROADMAP.md), os [testes automatizados](AUTOMATED_TESTS.md) e o [arquivo de retomada](../RESUME_SESSION.md) para acompanhar o estado técnico.

@@ -293,6 +293,7 @@ def test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target()
     assert "val index = row.blockIndex ?: return@items" in screen
     assert "} ?: listOf(index)" in screen
     assert "selectedBlockIndices = block.groupId?.let { groupId ->" in screen
+    assert "selectedBlockIndices = row.members.filter" in screen
     assert "selectedBlockType = block.type" in screen
     assert "draft.isVisible(block) && !draft.isLocked(block)" in screen
 
@@ -373,6 +374,7 @@ def test_editor_exposes_visual_rule_conditions_and_actions():
     draft = (_KOTLIN / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
     assert "Gatilhos e conexões" in screen
     assert "Proximidade" in screen and "Possui item" in screen and "Evento recebido" in screen
+    assert '"emit_event" to "Emitir evento"' in screen and '"open_door" to "Porta"' in screen
     assert "Emitir evento" in screen and '"open_door"' in screen
     assert 'Text("Abrir")' in screen and 'Text("Fechar")' in screen
     assert "fun parseEditorRules(" in draft or "private fun parseEditorRules(" in draft
@@ -409,3 +411,20 @@ def test_editor_exposes_expandable_group_tree_layer_order_and_broken_reference_w
     assert "brokenReferenceCount(index)" in screen
     assert "fun moveLayer(" in draft and "fun deleteLayer(" in draft
     assert "fun brokenReferenceCount(" in draft and "__missing__:" in draft
+
+
+# --- Ajuda contextual por ferramenta (CP-117) ---
+
+def test_editor_contextual_help_covers_every_tool_with_specific_guidance():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    help_body = screen.split("private fun editorToolHelp(tool: Tool): String = when (tool)", 1)[1].split("\n}\n", 1)[0]
+    for tool in (
+        "Move", "Select", "SelectCells", "Sensor", "Start", "Goal", "Floor", "Path",
+        "Route", "Wall", "Obstacle", "Platform", "Trap", "Hazard", "SafeZone",
+        "Key", "Door", "Teleporter", "Crate", "MovingObstacle", "Enemy", "Erase",
+    ):
+        assert f"Tool.{tool} ->" in help_body, tool
+    assert "Tool.Enemy ->" in help_body and "patrulha, perseguição ou guarda" in help_body
+    assert "Tool.Teleporter ->" in help_body and "recíproco" in help_body
+    assert "Tool.SelectCells ->" in help_body and "temporária" in help_body
+    assert "Tool.Path ->" in help_body and "overlay não bloqueante" in help_body
