@@ -492,3 +492,21 @@ Resultado observado:
 As falhas reportadas no log incluem áreas de editor de fases, regras de cenário, integração 2+X, importação/validação de memória e comportamento de patrulha. Elas não foram alteradas por IMP-01 e precisam ser tratadas como problemas independentes até comparação com a execução-base do commit anterior. Não atribuir essas falhas à alteração sem reproduzir a suíte no commit-base.
 
 **Decisão de validação:** não avançar para uma migração ampla do esquema ou compactação enquanto o CI geral estiver vermelho. A próxima implementação de memória deve permanecer isolada, com teste direcionado e comparação do CI contra a base para distinguir regressões novas de falhas já existentes.
+
+## 13. Implementação IMP-02: identidade estruturada da evidência coletiva (2026-12-04)
+
+**Arquivo alterado:** `src/neural_link_game/memory/population_memory.py`
+
+**Problema confirmado:** a identidade canônica da mensagem coletiva era formada por concatenação textual com dois-pontos: remetente, episódio e ID da mensagem. Identificadores contendo dois-pontos podiam tornar duas origens diferentes indistinguíveis. Exemplo: remetente `origin:agent` + episódio `origin-episode` e remetente `origin` + episódio `agent:origin-episode`, com o mesmo ID, produziam a mesma string concatenada.
+
+**Correção aplicada:** a identidade agora é serializada como objeto JSON canônico, com namespace explícito e campos separados (`sender_id`, `episode_id`, `message_id`), e então recebe SHA-256. Isso remove a ambiguidade dos delimitadores sem mudar a regra de que a mesma mensagem recebida por vários indivíduos representa uma única evidência.
+
+**Teste acrescentado:** `test_structured_identity_keeps_colon_delimited_origins_independent`. Ele cria as duas origens que colidiam na concatenação antiga, consolida cada uma e exige duas evidências independentes para a mesma relação semântica. O teste anterior `test_same_collective_message_received_by_two_individuals_is_one_evidence` continua protegendo a deduplicação da mesma mensagem entre receptores.
+
+**Commits:**
+- Código: `76664bb88ad49d26d1fb9fb72b6f3265e0a593a1`
+- Teste: `e697ce0cfdc77b83cddddfa71fd833514bd9c52c`
+
+**Validação:** workflow Android APK #559 (código) e #560 (teste) foi acionado. No momento do registro, #559 estava em execução e #560 na fila; nenhum resultado final é declarado aqui.
+
+**Limite:** IMP-02 corrige uma ambiguidade real da chave de evidência. Não altera registros históricos nem prova que essa ambiguidade tenha causado o crescimento observado dos bancos.
