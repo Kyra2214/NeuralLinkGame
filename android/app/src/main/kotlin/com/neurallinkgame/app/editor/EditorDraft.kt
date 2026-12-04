@@ -598,9 +598,22 @@ data class EditorDraft(
             return EditResult(this, "Selecione blocos válidos.")
         }
         if (indices.any { !editable(blocks[it]) }) return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
-        val copiedGroupIds = indices.mapNotNull { blocks[it].groupId }.distinct()
+        val selectedIndices = indices.sorted()
+        val selectedPairs = selectedIndices.mapNotNull {
+            blocks[it].teleporterPairId.takeIf { pairId ->
+                blocks[it].type == BlockType.Teleporter && pairId.isNotBlank()
+            }
+        }.toSet()
+        if (selectedPairs.any { pairId ->
+                blocks.indices.any { index ->
+                    blocks[index].type == BlockType.Teleporter &&
+                        blocks[index].teleporterPairId == pairId && index !in indices
+                }
+            }) {
+            return EditResult(this, "Duplique os dois teletransportadores vinculados no mesmo conjunto.")
+        }
         val usedGroupIds = blocks.mapNotNull { it.groupId }.toMutableSet()
-        val newGroupIds = copiedGroupIds.associateWith { oldId ->
+        val newGroupIds = selectedIndices.mapNotNull { blocks[it].groupId }.distinct().associateWith { oldId ->
             var suffix = 1
             var candidate = "$oldId-copy-$suffix"
             while (candidate in usedGroupIds) {
@@ -610,14 +623,34 @@ data class EditorDraft(
             usedGroupIds.add(candidate)
             candidate
         }
-        val copies = indices.sorted().map { index ->
-            blocks[index].let { block ->
-                block.copy(
-                    col = block.col + 1,
-                    row = block.row + 1,
-                    groupId = block.groupId?.let { newGroupIds[it] },
-                )
+        val usedPairIds = blocks.mapNotNull {
+            it.teleporterPairId.takeIf { pairId -> it.type == BlockType.Teleporter && pairId.isNotBlank() }
+        }.toMutableSet()
+        val newPairIds = selectedPairs.associateWith { oldId ->
+            var suffix = 1
+            var candidate = "$oldId-copy-$suffix"
+            while (candidate in usedPairIds) {
+                suffix += 1
+                candidate = "$oldId-copy-$suffix"
             }
+            usedPairIds.add(candidate)
+            candidate
+        }
+        val newIndexByOld = selectedIndices.withIndex().associate { it.value to (blocks.size + it.index) }
+        val copies = selectedIndices.map { index ->
+            val block = blocks[index]
+            val targetIndex = block.targetEntityId.removePrefix("block-").toIntOrNull()?.minus(1)
+            val remappedTarget = if (targetIndex != null && targetIndex in newIndexByOld) {
+                "block-" + (newIndexByOld.getValue(targetIndex) + 1).toString().padStart(4, '0')
+            } else block.targetEntityId
+            block.copy(
+                col = block.col + 1,
+                row = block.row + 1,
+                groupId = block.groupId?.let { newGroupIds[it] },
+                teleporterPairId = block.teleporterPairId.takeIf { block.type == BlockType.Teleporter && it.isNotBlank() }
+                    ?.let { newPairIds[it] } ?: block.teleporterPairId,
+                targetEntityId = remappedTarget,
+            )
         }
         if (blocks.size + copies.size > MAX_BLOCKS) {
             return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
