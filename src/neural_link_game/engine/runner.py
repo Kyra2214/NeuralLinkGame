@@ -53,9 +53,30 @@ class SimulationRunner:
         self.clock.reset()
 
     def advance_frame(self, elapsed_seconds: float) -> int:
+        """Avança em tempo real, preservando o passo fixo e o acumulador."""
         if self.state != RunnerState.RUNNING:
             return 0
         return self.clock.advance(elapsed_seconds, self._fixed_update)
+
+    def advance_ticks(self, tick_budget: int) -> int:
+        """Executa um orçamento explícito de ticks lógicos em um ciclo.
+
+        Diferente de ``advance_frame``, este caminho não depende do tempo de
+        parede nem altera ``fixed_delta_seconds``. A interface/coordenador pode
+        solicitar mais ticks por ciclo para acelerar a simulação sem mudar a
+        física ou a sequência lógica de decisões.
+        """
+        if (
+            isinstance(tick_budget, bool)
+            or not isinstance(tick_budget, int)
+            or tick_budget < 0
+        ):
+            raise ValueError("tick_budget deve ser um inteiro não negativo.")
+        if self.state != RunnerState.RUNNING or tick_budget == 0:
+            return 0
+        for _ in range(tick_budget):
+            self._fixed_update(self.clock.fixed_delta_seconds)
+        return tick_budget
 
     def step_once(self) -> None:
         if self.state == RunnerState.RUNNING:
