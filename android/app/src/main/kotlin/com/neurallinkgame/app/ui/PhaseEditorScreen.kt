@@ -139,6 +139,11 @@ fun PhaseEditorScreen(
     var routeText by rememberSaveable { mutableStateOf("") }
     var speedText by rememberSaveable { mutableStateOf("1") }
     var loopEnabled by rememberSaveable { mutableStateOf(false) }
+    var radiusText by rememberSaveable { mutableStateOf("0.5") }
+    var damageText by rememberSaveable { mutableStateOf("1") }
+    var triggerModeText by rememberSaveable { mutableStateOf("contact") }
+    var triggerRangeText by rememberSaveable { mutableStateOf("1") }
+    var delaySecondsText by rememberSaveable { mutableStateOf("1") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
@@ -193,6 +198,11 @@ fun PhaseEditorScreen(
                         routeText = formatRouteCells(selected.route)
                         speedText = selected.speed.toString()
                         loopEnabled = selected.loop
+                        radiusText = selected.radius.toString()
+                        damageText = selected.damage.toString()
+                        triggerModeText = selected.triggerMode
+                        triggerRangeText = selected.triggerRange.toString()
+                        delaySecondsText = selected.delaySeconds.toString()
                     }
                 } else {
                     selectedBlockIndices = emptyList()
@@ -467,6 +477,10 @@ fun PhaseEditorScreen(
                             onNotify("Rota inválida. Use coluna,linha; coluna,linha (coordenadas a partir de 1).")
                         } else {
                             val speed = speedText.replace(',', '.').toDoubleOrNull() ?: selected.speed
+                            val radius = radiusText.replace(',', '.').toDoubleOrNull() ?: selected.radius
+                            val damage = damageText.replace(',', '.').toDoubleOrNull() ?: selected.damage
+                            val triggerRange = triggerRangeText.replace(',', '.').toDoubleOrNull() ?: selected.triggerRange
+                            val delaySeconds = delaySecondsText.replace(',', '.').toDoubleOrNull() ?: selected.delaySeconds
                             val error = onEdit {
                                 it.updateBlock(
                                     index, selectedBlockType, width, height, angle, offsetX, offsetY,
@@ -480,6 +494,11 @@ fun PhaseEditorScreen(
                                     route = route,
                                     speed = if (selectedBlockType == BlockType.MovingObstacle) speed else null,
                                     loop = if (selectedBlockType == BlockType.MovingObstacle) loopEnabled else null,
+                                    radius = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard, BlockType.SafeZone)) radius else null,
+                                    damage = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) damage else null,
+                                    triggerMode = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) triggerModeText else null,
+                                    triggerRange = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) triggerRange else null,
+                                    delaySeconds = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) delaySeconds else null,
                                 )
                             }
                             report(error)
@@ -593,13 +612,66 @@ fun PhaseEditorScreen(
                             )
                         }
                     }
+                    BlockType.Trap, BlockType.Hazard -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                radiusText, { radiusText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Raio") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                damageText, { damageText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Dano") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(selected = triggerModeText == "contact", onClick = { triggerModeText = "contact" }, label = { Text("Contato") })
+                            FilterChip(selected = triggerModeText == "proximity", onClick = { triggerModeText = "proximity" }, label = { Text("Proximidade") })
+                            FilterChip(selected = triggerModeText == "timed", onClick = { triggerModeText = "timed" }, label = { Text("Temporizado") })
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                triggerRangeText, { triggerRangeText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Alcance") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                delaySecondsText, { delaySecondsText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Atraso (s)") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    BlockType.SafeZone -> {
+                        OutlinedTextField(
+                            radiusText, { radiusText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                            label = { Text("Raio da zona segura") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     else -> Unit
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BlockType.values().forEach { type ->
                         FilterChip(
                             selected = selectedBlockType == type,
-                            onClick = { selectedBlockType = type },
+                            onClick = {
+                                selectedBlockType = type
+                                val defaultRadius = when (type) {
+                                    BlockType.Trap -> maxOf(0.5, minOf(selected.w, selected.h) / 2.0)
+                                    BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(selected.w, selected.h) / 2.0)
+                                    else -> selected.radius
+                                }
+                                if (type in setOf(BlockType.Trap, BlockType.Hazard, BlockType.SafeZone)) {
+                                    radiusText = defaultRadius.toString()
+                                }
+                            },
                             label = { Text(type.label) },
                         )
                     }
