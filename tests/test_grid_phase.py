@@ -574,3 +574,26 @@ def test_moving_obstacle_rejects_invalid_route_and_motion_settings(tmp_path, pro
     response = _create(tmp_path, blocks=[block])
     assert response["ok"] is False
     assert message in response["error"]["message"]
+
+
+def test_phase_validator_rejects_moving_obstacle_route_outside_world_clearance(tmp_path):
+    from neural_link_game.domain.phase_validation import PhaseValidator
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    block = {
+        "type": "moving_obstacle", "col": 3, "row": 3, "w": 1, "h": 1,
+        "properties": {
+            "route": [{"x": 3.5, "y": 6.5}, {"x": 6.5, "y": 6.5}],
+            "speed": 1.0, "loop": False,
+        },
+    }
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=[block]))
+    assert created["ok"], created
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    moving = next(item for item in phase.entities if item.entity_type == "moving_obstacle")
+    moving.properties["route"][0] = {"x": 0.1, "y": 6.5}
+
+    result = PhaseValidator().validate(phase)
+    assert any(issue.code == "route.out_of_bounds" for issue in result.errors)
