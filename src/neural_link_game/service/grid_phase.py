@@ -67,6 +67,7 @@ class GridBlock:
     offset_x: float = 0.0
     offset_y: float = 0.0
     properties: dict[str, Any] = field(default_factory=dict)
+    group_id: str | None = None
 
     @property
     def thickness(self) -> float:
@@ -229,6 +230,11 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     layer_id = data.get("layer_id", "default")
     if not isinstance(layer_id, str) or layer_id not in known_layers:
         raise GridPhaseError(f"{label}: camada inexistente ou inválida.")
+    group_id = data.get("group_id")
+    if group_id is not None and (
+        not isinstance(group_id, str) or not group_id.strip() or len(group_id) > 64
+    ):
+        raise GridPhaseError(f"{label}: group_id deve ser nulo ou texto não vazio de até 64 caracteres.")
     offset_x = data.get("offset_x", 0.0)
     offset_y = data.get("offset_y", 0.0)
     for value, axis in ((offset_x, "X"), (offset_y, "Y")):
@@ -410,7 +416,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     block = GridBlock(
         block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
         _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
-        rotation, layer_id, float(offset_x), float(offset_y), properties,
+        rotation, layer_id, float(offset_x), float(offset_y), properties, group_id,
     )
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
@@ -657,7 +663,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         entities.append(PhaseEntity(
             f"block-{index:04d}", block.block_type,
             Transform2D(position=position, rotation_radians=radians(block.rotation_degrees)),
-            layer_id=block.layer_id, properties=properties,
+            layer_id=block.layer_id, properties=properties, group_id=block.group_id,
         ))
 
     objectives = ObjectiveGraph(objectives=[
@@ -695,6 +701,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                         "w": block.width, "h": block.height,
                         "rotation_degrees": block.rotation_degrees, "layer_id": block.layer_id,
                         "offset_x": block.offset_x, "offset_y": block.offset_y,
+                        **({"group_id": block.group_id} if block.group_id is not None else {}),
                         **({"properties": dict(block.properties)} if block.properties else {}),
                     }
                     for block in blocks
