@@ -403,3 +403,20 @@ def test_editor_exposes_expandable_group_tree_layer_order_and_broken_reference_w
     assert "brokenReferenceCount(index)" in screen
     assert "fun moveLayer(" in draft and "fun deleteLayer(" in draft
     assert "fun brokenReferenceCount(" in draft and "__missing__:" in draft
+
+
+# --- Ajuda contextual por ferramenta (CP-117) ---
+
+def test_editor_contextual_help_covers_every_tool_with_specific_guidance():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    help_body = screen.split("private fun editorToolHelp(tool: Tool): String = when (tool)", 1)[1].split("\n}\n", 1)[0]
+    for tool in (
+        "Move", "Select", "SelectCells", "Sensor", "Start", "Goal", "Floor", "Path",
+        "Route", "Wall", "Obstacle", "Platform", "Trap", "Hazard", "SafeZone",
+        "Key", "Door", "Teleporter", "Crate", "MovingObstacle", "Enemy", "Erase",
+    ):
+        assert f"Tool.{tool} ->" in help_body, tool
+    assert "Tool.Enemy ->" in help_body and "patrulha, perseguição ou guarda" in help_body
+    assert "Tool.Teleporter ->" in help_body and "recíproco" in help_body
+    assert "Tool.SelectCells ->" in help_body and "temporária" in help_body
+    assert "Tool.Path ->" in help_body and "overlay não bloqueante" in help_body
