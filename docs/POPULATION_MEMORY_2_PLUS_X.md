@@ -65,6 +65,17 @@ Durante a vida, as consultas contextuais dos sensores usam os dados locais e o s
 5. **Limpeza:** após o commit da herança, as tabelas de dados do banco individual são limpas e o slot pode ser reutilizado.
 6. **Vitória:** a memória do vencedor também é consolidada. Vidas ainda ativas no encerramento por limite de rodadas ou interrupção mantêm seus bancos individuais intactos.
 
+## Identidade da evidência semântica recebida
+
+Uma mensagem publicada possui uma única identidade de origem no banco de chat do experimento. Quando vários indivíduos a recebem e a interpretam, cada banco individual pode manter sua interpretação local, mas a consolidação deve preservar a identidade da mensagem original:
+
+- a evidência canônica usa remetente, episódio de origem e `message_id`;
+- o receptor não integra a identidade da evidência nem é contado como novo autor;
+- a primeira consolidação registra a evidência; consolidações posteriores da mesma mensagem não aumentam contagens;
+- mensagens diferentes do mesmo remetente continuam sendo evidências distintas.
+
+Receber, retransmitir ou herdar uma mensagem não equivale a produzir uma observação independente. A identidade canônica não substitui os critérios futuros de validação por fontes independentes.
+
 ## Segurança e recuperação
 
 - `knowledge_key` identifica o fato; `evidence_hash` identifica cada evidência.

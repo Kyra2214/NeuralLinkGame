@@ -21,6 +21,15 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Índice da cobertura e escopo real do workflow: [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md). Histórico de números: [TEST_RESULTS.md](TEST_RESULTS.md).
 
 
+## CP-089: identidade canônica da evidência semântica coletiva (parcial)
+
+- A consolidação de `interpreted_semantic_evidence` agora usa a identidade da mensagem de origem (`sender_id + episode_id + message_id`) como identidade estável da evidência.
+- O receptor não é incluído no hash nem na proveniência canônica. Vários indivíduos podem manter interpretações locais da mesma mensagem, mas a herança global registra uma única evidência.
+- As agregações semânticas continuam sendo reconstruídas a partir das evidências únicas persistidas, evitando somar snapshots repetidos.
+- Adicionado teste de regressão cobrindo a mesma mensagem interpretada por dois indivíduos e consolidada em sequência.
+- Testes/builds não foram executados nesta etapa, conforme a instrução atual; permanecem reservados à validação final.
+- Próximos submódulos da frente de memória: confirmação independente de descobertas, consultas sob demanda sem copiar catálogo global para a vida, comunicação voluntária e escalonamento do ciclo de vida.
+
 ## CP-079: orçamento explícito de ticks lógicos (parcial)
 
 - `SimulationRunner.advance_ticks(tick_budget)` acrescenta ao runner de mundo um orçamento explícito de ticks lógicos por ciclo, mantendo `fixed_delta_seconds` invariável.

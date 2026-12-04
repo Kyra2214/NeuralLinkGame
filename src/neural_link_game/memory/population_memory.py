@@ -428,13 +428,23 @@ class IndividualMemory:
                         "partial_count": int(outcome in {"partial", "wounded", "partially_successful"}),
                         "confidence_sum": float(item.get("confidence") or 0.0),
                     })
-                    add_record(key, "semantic-relation", payload, {
+                    # A mensagem coletiva é a unidade de evidência, não cada receptor.
+                    # O message_id é global no banco de chat deste experimento; por isso,
+                    # todos os indivíduos que interpretam a mesma mensagem produzem o
+                    # mesmo hash canônico durante a consolidação.
+                    source = {
                         **item,
                         "individual_id": item.get("sender_id", individual_id),
-                        "receiver_id": individual_id,
-                        "receiver_generation": generation,
-                        "receiver_episode_id": episode_id,
-                    }, outcome or "observed")
+                    }
+                    source_message_id = (
+                        f"collective-message:{source['sender_id']}:"
+                        f"{source['episode_id']}:{source['message_id']}"
+                    )
+                    add_record(
+                        key, "semantic-relation", payload, source,
+                        outcome or "observed",
+                        stable_evidence_id=source_message_id,
+                    )
         # One canonical row per key; evidence remains independent and append-only.
         unique_knowledge: dict[str, dict[str, Any]] = {}
         for item in knowledge:

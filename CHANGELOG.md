@@ -1,4 +1,9 @@
 ## [Unreleased] - 2026-12-04
+### Memória coletiva: identidade canônica de evidência semântica (CP-089, parcial)
+- A consolidação agora identifica a evidência pela mensagem de origem (`sender_id`, `episode_id` e `message_id`), não pelo receptor que a interpretou.
+- Receber a mesma mensagem em vários indivíduos deixa de multiplicar a contagem global de evidências; mensagens de origem diferentes permanecem independentes.
+- Adicionado teste de regressão para dois receptores consolidando a mesma mensagem. Não executado; reservado à validação final.
+
 ### Editor de fases: previews visuais na paleta (CP-088, parcial)
 - A faixa de ferramentas exibe glifos e amostras de cor por tipo; a Biblioteca mostra forma e cor do catálogo declarativo.
 - Os previews usam `shape` e `preview_color` do catálogo, mantendo a representação visual alinhada com os tipos do núcleo.
