@@ -375,3 +375,19 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Validação visual em aparelho, testes e build não executados. O código está publicado na branch `main`.
 - Arquivos alterados: `PhaseEditorScreen.kt`, `docs/ANDROID.md`, `docs/ROADMAP.md`, `CHANGELOG.md` e este arquivo.
 - **Próximo submódulo:** revisar a Fase 6 linha a linha contra o código para identificar itens ainda parciais (paredes/obstáculos, plataformas/áreas especiais, identificadores e referências, duplicação de grupos, validação de referências e catálogo). Implementar pendências reais antes de avançar à Fase 7.
+
+
+## Retomada da execução autônoma — 2026-12-04 (CP-089/CP-090)
+
+- **Branch autorizada:** main.
+- **Último checkpoint de código/documentação:** 98655d1abe3cf5de7dc36c74544c6cc219830c80.
+- **CP-089:** consolidação de relações semânticas usa remetente + episódio de origem + message_id como identidade estável. A mesma mensagem recebida por vários indivíduos deixa de se multiplicar como evidência global. Teste de regressão adicionado.
+- **CP-090:** memória coletiva schema v3. Descobertas começam como candidatas e só são promovidas após evidências elegíveis de dois individual_id distintos no mesmo contexto. Repetições do mesmo indivíduo não confirmam; validação manual também respeita o limiar.
+- O EpisodeRunner consulta o estado validado antes de emitir discovery.new, evitando recompensa prematura. A reivindicação de +2 é criada uma vez para a primeira evidência e aplicada pelo EvolutionCoordinator ou pelo executor A→B, inclusive quando a vida autora já terminou.
+- A migração v2→v3 preserva o histórico, marca evidências antigas de registros com duas fontes distintas e rebaixa registros legados de fonte única para candidate. Recompensas históricas não são apagadas.
+- **Arquivos CP-089:** src/neural_link_game/memory/population_memory.py; tests/test_semantic_message_evidence_identity.py; docs/POPULATION_MEMORY_2_PLUS_X.md; docs/ROADMAP.md; CHANGELOG.md.
+- **Arquivos CP-090:** src/neural_link_game/memory/collective_memory.py; src/neural_link_game/engine/episode.py; src/neural_link_game/evolution/coordinator.py; src/neural_link_game/examples/run_a_to_b_population.py; tests/test_collective_memory_boundaries.py; tests/test_collective_discovery_two_source_validation.py; docs/MEMORY.md; docs/ROADMAP.md; CHANGELOG.md.
+- **Validação:** nenhum teste, build ou benchmark foi executado nesta etapa, conforme a instrução atual. Testes CP-089/CP-090, migração v2→v3, fluxo de recompensa tardia e regressões relacionadas permanecem reservados à validação final.
+- **Percentual:** não declarado. O Roadmap contém fases parciais e pendências de integração/validação que ainda precisam ser auditadas integralmente.
+- **Próximo submódulo:** auditar e implementar consulta sob demanda da memória individual/herdada, sem copiar todo o catálogo global para cada vida e sem converter informação herdada/recebida em nova evidência. Depois avançar para comunicação voluntária e escalonamento de encerramentos/nascimentos.
+- **Dados de experimentos:** não foram lidos, alterados, importados ou reutilizados. A branch divergente do PR #12 permanece intocada.
