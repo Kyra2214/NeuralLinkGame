@@ -791,6 +791,44 @@ class CollectiveMemory:
                     raise ValueError("Status inválido na exportação.")
                 if not 0.0 <= float(item["confidence"]) <= 1.0:
                     raise ValueError("Confiança inválida na exportação.")
+                if (
+                    not isinstance(item.get("phase_id"), str)
+                    or not item["phase_id"].strip()
+                    or not isinstance(item.get("discovery_id"), str)
+                    or not item["discovery_id"].strip()
+                    or not isinstance(item.get("context_id"), str)
+                    or not item["context_id"].strip()
+                ):
+                    raise ValueError("Fase, descoberta e contexto precisam ser identificados.")
+                evidence_items = item.get("evidence", [])
+                if not isinstance(evidence_items, list):
+                    raise ValueError("Evidências exportadas precisam ser uma lista.")
+                for evidence in evidence_items:
+                    if not isinstance(evidence, dict):
+                        raise ValueError("Evidência exportada inválida.")
+                    confirmation = evidence.get("independent_confirmation", 0)
+                    if confirmation not in (0, 1, False, True):
+                        raise ValueError("Flag de confirmação independente inválida.")
+                if item["status"] == "validated":
+                    independent_sources = {
+                        evidence.get("individual_id")
+                        for evidence in evidence_items
+                        if evidence.get("independent_confirmation") in (1, True)
+                        and isinstance(evidence.get("individual_id"), str)
+                        and evidence["individual_id"].strip()
+                    }
+                    payload = item.get("payload")
+                    if len(independent_sources) < 2:
+                        raise ValueError(
+                            "Descoberta validada exige duas fontes individuais distintas."
+                        )
+                    if not isinstance(payload, dict) or any(
+                        not _has_evidence(payload.get(key))
+                        for key in ("state", "action", "consequence")
+                    ):
+                        raise ValueError(
+                            "Descoberta validada exige state, action e consequence."
+                        )
                 expected_context_key = _digest(
                     _json(
                         {
