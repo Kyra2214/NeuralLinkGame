@@ -487,8 +487,8 @@ fun PhaseEditorScreen(
                         val offsetY = offsetYText.replace(',', '.').toDoubleOrNull() ?: selected.offsetY
                         val cooldown = cooldownText.toIntOrNull() ?: selected.cooldownSteps
                         val impulse = impulseText.replace(',', '.').toDoubleOrNull() ?: selected.maximumImpulse
-                        val route = if (selectedBlockType == BlockType.MovingObstacle) parseRouteCells(routeText) else null
-                        if (selectedBlockType == BlockType.MovingObstacle && route == null) {
+                        val route = if (selectedBlockType == BlockType.MovingObstacle || selectedBlockType == BlockType.Enemy) parseRouteCells(routeText) else null
+                        if ((selectedBlockType == BlockType.MovingObstacle || selectedBlockType == BlockType.Enemy) && route == null) {
                             onNotify("Rota inválida. Use coluna,linha; coluna,linha (coordenadas a partir de 1).")
                         } else {
                             val speed = speedText.replace(',', '.').toDoubleOrNull() ?: selected.speed
@@ -496,6 +496,9 @@ fun PhaseEditorScreen(
                             val damage = damageText.replace(',', '.').toDoubleOrNull() ?: selected.damage
                             val triggerRange = triggerRangeText.replace(',', '.').toDoubleOrNull() ?: selected.triggerRange
                             val delaySeconds = delaySecondsText.replace(',', '.').toDoubleOrNull() ?: selected.delaySeconds
+                            val detectionRange = detectionRangeText.replace(',', '.').toDoubleOrNull() ?: selected.detectionRange
+                            val fovDegrees = fovDegreesText.replace(',', '.').toDoubleOrNull() ?: selected.fovDegrees
+                            val guardRadius = guardRadiusText.replace(',', '.').toDoubleOrNull() ?: selected.guardRadius
                             val error = onEdit {
                                 it.updateBlock(
                                     index, selectedBlockType, width, height, angle, offsetX, offsetY,
@@ -507,13 +510,20 @@ fun PhaseEditorScreen(
                                     maximumImpulse = if (selectedBlockType == BlockType.Crate) impulse else null,
                                     teleporterPairId = if (selectedBlockType == BlockType.Teleporter) teleporterPairIdText else null,
                                     route = route,
-                                    speed = if (selectedBlockType == BlockType.MovingObstacle) speed else null,
-                                    loop = if (selectedBlockType == BlockType.MovingObstacle) loopEnabled else null,
-                                    radius = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard, BlockType.SafeZone)) radius else null,
+                                    speed = if (selectedBlockType == BlockType.MovingObstacle || selectedBlockType == BlockType.Enemy) speed else null,
+                                    loop = if (selectedBlockType == BlockType.MovingObstacle || selectedBlockType == BlockType.Enemy) loopEnabled else null,
+                                    radius = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard, BlockType.SafeZone, BlockType.Enemy)) radius else null,
                                     damage = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) damage else null,
                                     triggerMode = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) triggerModeText else null,
                                     triggerRange = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) triggerRange else null,
                                     delaySeconds = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) delaySeconds else null,
+                                    behavior = if (selectedBlockType == BlockType.Enemy) behaviorText else null,
+                                    targetEntityId = if (selectedBlockType == BlockType.Enemy) targetEntityIdText else null,
+                                    guardTargetId = if (selectedBlockType == BlockType.Enemy) guardTargetIdText else null,
+                                    detectionRange = if (selectedBlockType == BlockType.Enemy) detectionRange else null,
+                                    fovDegrees = if (selectedBlockType == BlockType.Enemy) fovDegrees else null,
+                                    guardRadius = if (selectedBlockType == BlockType.Enemy) guardRadius else null,
+                                    objective = if (selectedBlockType == BlockType.Enemy) objectiveText else null,
                                 )
                             }
                             report(error)
