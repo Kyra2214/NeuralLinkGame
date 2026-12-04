@@ -23,7 +23,7 @@ A política padrão mantém os valores definidos no projeto:
 
 Colisões são contadas como métrica separada e **não** são automaticamente tratadas como erro de caminho. Um contato com parede, isoladamente, não prova que o indivíduo escolheu uma rota errada. O motor ou sistema de conhecimento deve emitir `path.wrong` quando houver evidência semântica de erro.
 
-O score tracker consome `discovery.new`, `discovery.known`, `path.wrong` e `entity.died`. Os produtores/validadores de descoberta ainda serão construídos junto da memória coletiva. Assim, os valores de descoberta estão previstos no contrato, mas ainda não são gerados automaticamente.
+O ScoreTracker consome `discovery.new`, `discovery.known`, `path.wrong` e `entity.died`. O EpisodeRunner já produz automaticamente descobertas para nova célula, item coletado, porta aberta, entidade ativada, objetivo concluído e solução da fase. A novidade é classificada pela memória coletiva quando conectada; sem classificador, o produtor deve informar explicitamente `is_new`. `report_wrong_path()` publica erro semântico explícito, mas ainda não possui chamadores identificados no código. Colisão não é erro de caminho.
 
 Métricas independentes: passos, tempo simulado, distância percorrida, colisões, erros explícitos, mortes e conclusão.
 
@@ -31,7 +31,7 @@ Métricas independentes: passos, tempo simulado, distância percorrida, colisõe
 
 Cada passo gera uma transição com observação, ação, recompensa incremental, próxima observação e flag terminal. O buffer valida dimensões, finitude dos valores e ordem crescente dos ticks.
 
-`EpisodeComparison` compara score, conclusão, passos e distância entre dois resultados. O fluxo de laboratório ainda precisará oferecer a interface para selecionar e comparar execuções. O núcleo de episódio já expõe `report_discovery(...)` e `report_wrong_path(...)` para produtores semânticos publicarem eventos; a validação de novidade/contexto continua pertencendo à memória coletiva.
+`EpisodeComparison` compara score, conclusão, passos e distância entre dois resultados. O fluxo de laboratório ainda precisará oferecer a interface para selecionar e comparar execuções. O núcleo de episódio expõe `report_discovery(...)` e `report_wrong_path(...)`. Os produtores automáticos cobrem interações e objetivos listados acima; outros eventos exigem regra semântica explícita. A validação de novidade/contexto continua pertencendo à memória coletiva.
 
 ## Estado individual
 
@@ -46,14 +46,18 @@ Cada passo gera uma transição com observação, ação, recompensa incremental
 
 A restauração exige um indivíduo já criado com os mesmos componentes-base e o mesmo ID. Sensores, visual/collider e identidade de fase não são reconstruídos por esse snapshot.
 
+## Comparação antes/depois
+
+`EpisodeComparison.from_results()` compara score, conclusão, passos e distância de dois resultados. Ainda não existe fluxo integrado no laboratório para selecionar execuções e apresentar essa comparação. A visualização de uma execução individual permanece na Fase 24.
+
 ## Reprodutibilidade
 
 O runner mantém a fase e a configuração/semente do episódio. `reset()` recria o episódio com a mesma fase e configuração. A equivalência efetiva dos resultados ainda precisa de validação na etapa final.
 
 ## Limites conhecidos
 
-- Descobertas podem ser reportadas por API explícita, mas ainda não são detectadas, deduplicadas nem validadas por um sistema de conhecimento.
-- O evento `path.wrong` precisa ser produzido por regra explícita; colisões não o substituem.
+- A cobertura automática de descobertas não é universal: eventos sem produtor semântico continuam exigindo chamada explícita. A memória coletiva faz classificação contextual e validação independente.
+- O evento `path.wrong` possui API de publicação, mas nenhum chamador foi localizado na auditoria CP-100; colisões não o substituem.
 - Comparação está disponível como estrutura de domínio, mas ainda não tem visualização.
 - O visualizador de episódio será implementado na interface Kotlin/Compose (Fase 24).
 - Testes e validação foram reservados para a etapa final, conforme a instrução de execução.
