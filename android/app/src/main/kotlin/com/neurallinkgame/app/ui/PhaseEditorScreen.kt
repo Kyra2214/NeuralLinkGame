@@ -518,7 +518,7 @@ fun PhaseEditorScreen(
                                     triggerRange = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) triggerRange else null,
                                     delaySeconds = if (selectedBlockType in setOf(BlockType.Trap, BlockType.Hazard)) delaySeconds else null,
                                     behavior = if (selectedBlockType == BlockType.Enemy) behaviorText else null,
-                                    targetEntityId = if (selectedBlockType == BlockType.Enemy) targetEntityIdText else null,
+                                    targetEntityId = if (selectedBlockType == BlockType.Enemy || selectedBlockType == BlockType.Teleporter) targetEntityIdText else null,
                                     guardTargetId = if (selectedBlockType == BlockType.Enemy) guardTargetIdText else null,
                                     detectionRange = if (selectedBlockType == BlockType.Enemy) detectionRange else null,
                                     fovDegrees = if (selectedBlockType == BlockType.Enemy) fovDegrees else null,
@@ -593,12 +593,43 @@ fun PhaseEditorScreen(
                                 label = { Text(if (selected.dangerous) "Destino perigoso" else "Destino seguro") },
                             )
                         }
-                        OutlinedTextField(
-                            teleporterPairIdText, { teleporterPairIdText = it.take(64) },
-                            label = { Text("ID do par (ex.: portal-a)") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                        Text(
+                            if (selected.targetEntityId.isNotBlank()) "Destino atual: ${selected.targetEntityId}" else "Escolha outro teletransportador pelo ID:",
+                            style = MaterialTheme.typography.labelSmall,
                         )
-                        Text("Use o mesmo ID em exatamente dois teletransportadores. Se todos ficarem vazios, mantém-se o pareamento antigo por ordem.", style = MaterialTheme.typography.labelSmall)
+                        if (selected.targetEntityId.isNotBlank()) {
+                            Button(onClick = {
+                                report(onEdit { it.unlinkTeleporter(index) })
+                                targetEntityIdText = ""
+                            }) { Text("Desvincular destino") }
+                        } else if (selected.teleporterPairId.isBlank()) {
+                            draft.blocks.forEachIndexed { candidateIndex, candidate ->
+                                if (candidateIndex != index && candidate.type == BlockType.Teleporter &&
+                                    candidate.teleporterPairId.isBlank() && candidate.targetEntityId.isBlank()) {
+                                    val candidateId = "block-" + (candidateIndex + 1).toString().padStart(4, '0')
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = {
+                                            val error = onEdit { it.linkTeleporters(index, candidateIndex) }
+                                            report(error)
+                                            if (error == null) {
+                                                targetEntityIdText = candidateId
+                                                teleporterPairIdText = ""
+                                            }
+                                        },
+                                        label = { Text(candidateId) },
+                                    )
+                                }
+                            }
+                        }
+                        if (selected.targetEntityId.isBlank()) {
+                            OutlinedTextField(
+                                teleporterPairIdText, { teleporterPairIdText = it.take(64) },
+                                label = { Text("Ou ID manual do par (ex.: portal-a)") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text("O vínculo por ID seleciona dois destinos recíprocos. O ID manual continua disponível para compatibilidade; sem IDs, o núcleo mantém o pareamento por ordem.", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     BlockType.Crate -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
