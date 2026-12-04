@@ -392,7 +392,6 @@ class CurriculumTrainingOrchestrator:
                     self.skill_ledger,
                     next_generation,
                 )
-                current_member_ids = {member.member_id for member in population.members}
                 genealogy = getattr(self.coordinator, "genealogy", None)
                 eligible_due = tuple(
                     item for item in due
