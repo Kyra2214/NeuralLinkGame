@@ -424,6 +424,10 @@ class ScenarioSystem:
             if not eligible_agents:
                 if trap.trigger_mode != "timed":
                     trap.armed = True
+                elif trap.armed:
+                    trap.elapsed_seconds = 0.0
+                continue
+            if not trap.armed:
                 continue
             if trap.trigger_mode == "timed":
                 # O relógio é global por armadilha e avança uma vez por tick,
@@ -431,8 +435,6 @@ class ScenarioSystem:
                 trap.elapsed_seconds += delta_seconds
                 if trap.elapsed_seconds < trap.delay_seconds:
                     continue
-            if not trap.armed:
-                continue
 
             # Uma armadilha representa um disparo por ciclo de ocupação.
             agent = eligible_agents[0]
