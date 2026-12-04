@@ -1,0 +1,117 @@
+"""Regressões do curriculum: retenção por indivíduo e metadados preservados."""
+
+from copy import deepcopy
+
+import pytest
+
+from neural_link_game.curriculum.assessment import (
+    ReintroductionSelection,
+    RetentionDue,
+    RetentionTracker,
+    TransferTracker,
+)
+from neural_link_game.curriculum.dataset import PhaseDatasetSplitter
+from neural_link_game.curriculum.orchestrator import CurriculumTrainingOrchestrator
+from neural_link_game.curriculum.skills import SkillDefinition, SkillLedger
+from neural_link_game.curriculum.variants import PhaseVariationGenerator
+from neural_link_game.examples.reference_maps import create_simple_route_phase
+
+
+def _ledger_for_two_members():
+    ledger = SkillLedger()
+    definition = SkillDefinition("navigate-door", ("door-opened",))
+    for member_id in ("member-a", "member-b"):
+        ledger.record_episode(
+            member_id=member_id,
+            phase_id="phase-source",
+            phase_revision=1,
+            generation=2,
+            episode_id=f"life-{member_id}",
+            definitions=(definition,),
+            objective_statuses={"door-opened": "completed"},
+        )
+    return ledger
+
+
+def test_retention_due_is_tracked_independently_per_member():
+    ledger = _ledger_for_two_members()
+    tracker = RetentionTracker(interval_generations=3)
+
+    due = tracker.due_from_ledger(ledger, generation=5)
+    assert {item.member_id for item in due} == {"member-a", "member-b"}
+
+    tracker.record(
+        due[0],
+        assessment_phase_id="phase-retention",
+        assessment_generation=5,
+        retained=True,
+    )
+    remaining = tracker.due_from_ledger(ledger, generation=5)
+    assert [item.member_id for item in remaining] == [
+        item.member_id for item in due if item.member_id != due[0].member_id
+    ]
+
+
+def test_retention_metadata_does_not_cross_assign_skills_between_members():
+    due = (
+        RetentionDue("member-a", "skill-a", "phase-a", 1, 6),
+        RetentionDue("member-b", "skill-b", "phase-a", 2, 7),
+        RetentionDue("member-c", "skill-c", "phase-b", 3, 8),
+    )
+    selection = ReintroductionSelection("phase-a", ("skill-a", "skill-b"), 7)
+
+    metadata = CurriculumTrainingOrchestrator._retention_due_metadata(due, selection)
+
+    assert {(item["member_id"], item["skill_id"]) for item in metadata} == {
+        ("member-a", "skill-a"),
+        ("member-b", "skill-b"),
+    }
+    assert {item["due_generation"] for item in metadata} == {6, 7}
+
+
+def test_phase_variation_preserves_existing_curriculum_metadata():
+    phase = create_simple_route_phase()
+    phase.metadata["curriculum"] = {
+        "cohort": "evaluation",
+        "skills": [{"skill_id": "open-door", "objective_ids": ["door-opened"]}],
+        "transfer_from_phase_id": "phase-source",
+    }
+
+    variant = PhaseVariationGenerator().generate(
+        phase, seed=42, variation_index=1, difficulty=0.5
+    ).variant
+
+    curriculum = variant.metadata["curriculum"]
+    assert curriculum["cohort"] == "evaluation"
+    assert curriculum["skills"] == phase.metadata["curriculum"]["skills"]
+    assert curriculum["transfer_from_phase_id"] == "phase-source"
+    assert curriculum["source_phase_id"] == phase.phase_id
+
+
+def test_dataset_split_rejects_same_phase_identity_pointing_to_two_sources():
+    first = create_simple_route_phase()
+    first.phase_id = "duplicate-phase"
+    first.metadata["curriculum"] = {"source_phase_id": "source-a"}
+    second = deepcopy(first)
+    second.metadata["curriculum"]["source_phase_id"] = "source-b"
+    other = deepcopy(first)
+    other.phase_id = "other-phase"
+    other.metadata["curriculum"]["source_phase_id"] = "source-c"
+
+    with pytest.raises(ValueError, match="fontes diferentes"):
+        PhaseDatasetSplitter().split((first, second, other), seed=9)
+
+
+def test_curriculum_restore_rejects_non_boolean_retention_and_transfer_flags():
+    with pytest.raises(ValueError, match="retained serializado"):
+        RetentionTracker.from_dict({
+            "interval_generations": 3,
+            "observations": [{"retained": "false"}],
+        })
+    with pytest.raises(ValueError, match="booleanos"):
+        TransferTracker.from_dict({
+            "observations": [{
+                "source_demonstrated": "false",
+                "transferred": False,
+            }],
+        })
