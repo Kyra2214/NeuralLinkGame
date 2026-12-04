@@ -53,6 +53,11 @@ class PatrolBehavior:
             body.velocity = Vector2()
             self._advance_target()
         elif distance > 0:
+            entity.transform = Transform2D(
+                position=entity.transform.position,
+                rotation_radians=atan2(offset.y, offset.x),
+                scale=entity.transform.scale,
+            )
             body.velocity = offset.scaled(self.speed / distance)
 
     def _advance_target(self) -> None:
@@ -91,6 +96,11 @@ class ProximityPursuitBehavior:
         if body is None:
             body = entity.add_component(PhysicsBody())
         if distance > 1e-9:
+            entity.transform = Transform2D(
+                position=entity.transform.position,
+                rotation_radians=atan2(offset.y, offset.x),
+                scale=entity.transform.scale,
+            )
             body.velocity = offset.scaled(self.speed / distance)
         else:
             body.velocity = Vector2()
@@ -134,6 +144,12 @@ class GuardBehavior:
         try:
             protected = world.get_entity(self.protected_entity_id)
         except KeyError:
+            body = entity.components.try_get(PhysicsBody)
+            if body is not None:
+                body.velocity = Vector2()
+            state = entity.components.try_get(ScenarioStateComponent)
+            if state is not None:
+                state.state = ScenarioState.INACTIVE
             return
         anchor = protected.transform.position
         target = None
@@ -141,6 +157,8 @@ class GuardBehavior:
             target = world.get_entity(self.target_entity_id)
         except KeyError:
             pass
+        if target is not None and not target.enabled:
+            target = None
 
         state = entity.components.try_get(ScenarioStateComponent)
         if target is not None:
@@ -158,7 +176,14 @@ class GuardBehavior:
             if state is not None:
                 state.state = ScenarioState.ALERT
             if target_distance > 1e-9:
+                entity.transform = Transform2D(
+                    position=entity.transform.position,
+                    rotation_radians=atan2(target_offset.y, target_offset.x),
+                    scale=entity.transform.scale,
+                )
                 body.velocity = target_offset.scaled(self.speed / target_distance)
+            else:
+                body.velocity = Vector2()
             return
 
         home_offset = anchor - entity.transform.position
@@ -166,6 +191,11 @@ class GuardBehavior:
         if home_distance > self.guard_radius and home_distance > 1e-9:
             if state is not None:
                 state.state = ScenarioState.ACTIVE
+            entity.transform = Transform2D(
+                position=entity.transform.position,
+                rotation_radians=atan2(home_offset.y, home_offset.x),
+                scale=entity.transform.scale,
+            )
             body.velocity = home_offset.scaled(self.speed / home_distance)
         else:
             if state is not None:
