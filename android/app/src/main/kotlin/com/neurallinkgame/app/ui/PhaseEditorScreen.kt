@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.neurallinkgame.app.ElementDefinitionInfo
+import com.neurallinkgame.app.PrefabSummary
 import com.neurallinkgame.app.editor.BlockType
 import com.neurallinkgame.app.editor.Cell
 import com.neurallinkgame.app.editor.EditResult
@@ -255,6 +256,13 @@ private fun CanvasToolPalette(
 fun PhaseEditorScreen(
     draft: EditorDraft, canUndo: Boolean, canRedo: Boolean, saving: Boolean,
     catalog: List<ElementDefinitionInfo>, catalogLoading: Boolean,
+    prefabs: List<PrefabSummary>, prefabsLoading: Boolean,
+    pendingPrefabBlocks: List<GridBlock>?,
+    onRefreshPrefabs: () -> Unit,
+    onSavePrefab: (String, Set<Int>) -> Unit,
+    onInsertPrefab: (String) -> Unit,
+    onPrefabPlaced: () -> Unit,
+    onDeletePrefab: (String) -> Unit,
     onEdit: ((EditorDraft) -> EditResult) -> String?, onNotify: (String) -> Unit,
     onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit, onExit: () -> Unit,
 ) {
