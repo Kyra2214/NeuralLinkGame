@@ -599,10 +599,9 @@ data class EditorDraft(
         }
         if (indices.any { !editable(blocks[it]) }) return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
         val selectedIndices = indices.sorted()
-        val selectedPairs = selectedIndices.mapNotNull {
-            blocks[it].teleporterPairId.takeIf { pairId ->
-                blocks[it].type == BlockType.Teleporter && pairId.isNotBlank()
-            }
+        val selectedPairs = selectedIndices.mapNotNull { index ->
+            val block = blocks[index]
+            block.teleporterPairId.takeIf { block.type == BlockType.Teleporter && it.isNotBlank() }
         }.toSet()
         if (selectedPairs.any { pairId ->
                 blocks.indices.any { index ->
@@ -623,8 +622,8 @@ data class EditorDraft(
             usedGroupIds.add(candidate)
             candidate
         }
-        val usedPairIds = blocks.mapNotNull {
-            it.teleporterPairId.takeIf { pairId -> it.type == BlockType.Teleporter && pairId.isNotBlank() }
+        val usedPairIds = blocks.mapNotNull { block ->
+            block.teleporterPairId.takeIf { block.type == BlockType.Teleporter && it.isNotBlank() }
         }.toMutableSet()
         val newPairIds = selectedPairs.associateWith { oldId ->
             var suffix = 1
@@ -635,6 +634,16 @@ data class EditorDraft(
             }
             usedPairIds.add(candidate)
             candidate
+        }
+        if (selectedIndices.any { index ->
+                val block = blocks[index]
+                if (block.type != BlockType.Teleporter) false
+                else {
+                    val targetIndex = block.targetEntityId.removePrefix("block-").toIntOrNull()?.minus(1)
+                    targetIndex != null && targetIndex in blocks.indices && targetIndex !in indices
+                }
+            }) {
+            return EditResult(this, "Duplique os dois teletransportadores vinculados no mesmo conjunto.")
         }
         val newIndexByOld = selectedIndices.withIndex().associate { it.value to (blocks.size + it.index) }
         val copies = selectedIndices.map { index ->
