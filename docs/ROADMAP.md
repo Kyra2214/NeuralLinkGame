@@ -76,6 +76,14 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - A Fase 6 continua parcial: seleção explícita de pares de teletransportador, paleta totalmente integrada ao canvas e refinamentos restantes do catálogo ainda pendentes.
 
 
+## CP-085: seleção explícita de pares de teletransportadores (parcial)
+
+- `GridBlock`/`EditorDraft` reutilizam `targetEntityId` para persistir destinos diretos e oferecem `linkTeleporters`/`unlinkTeleporter` com vínculos recíprocos por ID.
+- O painel Android lista os outros teletransportadores disponíveis (`block-XXXX`) e permite selecionar ou remover o vínculo; o campo legado `pair_id` continua compatível.
+- `grid_phase.py` valida referências diretas, exige reciprocidade, preserva grupos `pair_id` e mantém pareamento automático por ordem para os teletransportadores restantes sem vínculo explícito.
+- `PhaseValidator` já valida existência e tipo do destino. Testes Python/JUnit adicionados para vínculo direto, fallback, referências inválidas e unlink. **Não executados** conforme a regra da missão.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -352,7 +360,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar linha/área de chegada.
 - [~] Implementar portas abertas e fechadas (CP-071: ferramenta de porta na paleta, estado aberto/fechado editável e key_id opcional; porta fechada bloqueia o caminho e exige referência de chave válida quando configurada).
 - [~] Implementar chaves e itens coletáveis (CP-071: ferramenta de chave com key_id editável, coletável no loader e validação de referência da porta).
-- [~] Implementar teletransportadores com entrada e destino configuráveis (CP-071: pares recíprocos automáticos por ordem de criação, destino perigoso e recarga editáveis; seleção de par por ID pendente).
+- [~] Implementar teletransportadores com entrada e destino configuráveis (CP-071/085: pares automáticos por ordem e por `pair_id` mantidos; CP-085 adiciona seleção direta do teletransportador de destino por `block-XXXX`, vínculo recíproco e desvinculação; testes adicionados, não executados).
 - [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo (CP-064 adicionou `platform` retangular sólido ao editor, pathfinding e loader; áreas especiais restantes pendentes).
 - [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; CP-083 cobre armadilha e zonas; CP-084 cobre inimigo patrol/pursue/guard; seleção explícita de pares de teletransportador e propriedades restantes pendentes).
 - [~] Implementar identificadores e referências entre elementos.
