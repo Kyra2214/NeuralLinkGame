@@ -47,6 +47,16 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Não houve alteração de código de produção. Testes JUnit/Python e build Android não foram executados nesta missão.
 
 
+## CP-082: obstáculos móveis no editor de grade (parcial)
+
+- O catálogo do editor agora mapeia `moving_obstacle` para uma ferramenta utilizável; o rascunho guarda rota em células, velocidade e ciclo.
+- A interface permite informar pontos como `coluna,linha; coluna,linha`, desenha a rota no canvas e edita velocidade/loop.
+- `EditorDraft` converte os centros de células para coordenadas de mundo, restaura o metadado canônico e impede salvar rotas curtas, repetidas ou fora da folga segura do corpo.
+- `grid_phase.py` aceita `moving_obstacle`, valida propriedades/rota/limites e grava entidade retangular com rota; `PhaseValidator` também rejeita pontos fora dos limites seguros.
+- O `PhaseLoader` já cria `PatrolPath` e `PatrolBehavior`; testes adicionados para criação, persistência, carregamento, movimento, configurações inválidas e limites. **Não executados**, conforme a instrução desta missão.
+- Inimigos (`enemy`) continuam sem ferramenta editável e permanecem como próximo item de integração do catálogo; propriedades específicas de armadilhas/zonas também seguem pendentes.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -315,7 +325,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar pisos e caminhos (CP-064: `floor` e `path` já podem ser inseridos, renderizados e persistidos como overlays não bloqueantes; ainda faltam espessura contínua e propriedades específicas).
 - [~] Implementar paredes.
 - [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
-- [~] Implementar obstáculos móveis.
+- [~] Implementar obstáculos móveis (CP-082: ferramenta no editor, rota por centros de células, velocidade/ciclo, desenho da rota, conversão world-space, validação de limites e runtime `PatrolBehavior`/`PhysicsSystem`; testes adicionados, ainda não executados).
 - [~] Implementar caixas interativas (CP-071: crate configurável com coleta automática e impulso máximo, renderização/colisor/runtime já disponíveis no loader).
 - [~] Implementar armadilhas (CP-065: `trap` circular já pode ser inserida, selecionada, renderizada e persistida; usa raio padrão de 0,5 e `TrapState` no loader. Ainda faltam edição específica de gatilho/dano e demais propriedades).
 - [~] Implementar zonas de dano e zonas seguras (CP-065: `damage_zone` e `safe_zone` têm hit-test circular, raios padrão de 0,75, persistência e conversão para `CircularZone`; propriedades específicas ainda pendentes).
