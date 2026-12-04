@@ -504,9 +504,11 @@ data class EditorDraft(
             BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(width, height) / 2.0)
             else -> null
         }
-        val nextRadius = if (type.circular) {
-            radius ?: if (type == block.type) block.radius else (circularRadius ?: block.radius)
-        } else null
+        val nextRadius = when (type) {
+            BlockType.Trap, BlockType.Hazard, BlockType.SafeZone ->
+                radius ?: if (type == block.type) block.radius else circularRadius
+            else -> null
+        }
         val nextDamage = if (type == BlockType.Trap || type == BlockType.Hazard) damage ?: block.damage else 1.0
         val nextTrigger = if (type == BlockType.Trap || type == BlockType.Hazard) triggerMode ?: block.triggerMode else "contact"
         val nextTriggerRange = if (type == BlockType.Trap || type == BlockType.Hazard) triggerRange ?: block.triggerRange else 1.0
