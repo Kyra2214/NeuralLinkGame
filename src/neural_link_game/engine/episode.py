@@ -208,6 +208,10 @@ class EpisodeRunner:
         self.shared_episodic_memory = False
         self.world_knowledge_memory: Any | None = None
         self.collective_publish_enabled = False
+        # Quando ativo, uma saída neural decide se a experiência pendente será compartilhada.
+        self.collective_publish_decision_enabled = False
+        self._pending_collective_publications: list[dict[str, Any]] = []
+        self._neural_decision_for_next_step = False
         self.collective_receive_mode = "off"
         # 2+X: a evidência recebida vira sobreposição somente leitura, qualquer que seja o modo
         # de recebimento (o modo ``batch`` já tinha esse efeito).
@@ -319,6 +323,8 @@ class EpisodeRunner:
             self.spatial_chat_decision_enabled,
             self.individual_map_sensor_enabled,
             self.spatial_chat_enriched_enabled,
+            self.collective_publish_decision_enabled,
+            len(self._pending_collective_publications),
             id(self.observation_mask),
             id(self.cooperative_codec),
         )
@@ -362,6 +368,10 @@ class EpisodeRunner:
             values = tuple(values) + self._individual_map_features()
         if self._enriched_offer_enabled:
             values = tuple(values) + self._spatial_offer_context_features()
+        if self.collective_publish_decision_enabled:
+            values = tuple(values) + (
+                1.0 if self._pending_collective_publications else 0.0,
+            )
         return tuple(values)
 
     def _observation_for_step(self) -> tuple[float, ...]:
@@ -382,13 +392,16 @@ class EpisodeRunner:
             (MAP_FEATURE_COUNT if self.individual_map_sensor_enabled else 0)
             + (3 if self.spatial_chat_decision_enabled else 0)
             + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
+            + (1 if self.collective_publish_decision_enabled else 0)
         )
 
     @property
     def extra_output_size(self) -> int:
-        """Saídas neurais adicionais além da ação: decisão do chat e modo de plano, nessa ordem."""
-        return (1 if self.spatial_chat_decision_enabled else 0) + (
-            1 if self.contextual_planning_enabled else 0
+        """Saídas extras: aceitar chat, publicar experiência e modo de plano, nessa ordem."""
+        return (
+            (1 if self.spatial_chat_decision_enabled else 0)
+            + (1 if self.collective_publish_decision_enabled else 0)
+            + (1 if self.contextual_planning_enabled else 0)
         )
 
     @property
@@ -802,9 +815,7 @@ class EpisodeRunner:
                 consequences=learning_effects,
             )
         if self.collective_publish_enabled and self.world_knowledge_memory is not None:
-            # Compartilha evidência do resultado, nunca coordenadas ou comandos.
-            # No regime contextual só entram consequências relevantes (D5): sem discovery.known
-            # nem consequências de penalidades antigas.
+            # Compartilha resultados sem coordenadas, comandos ou trajetórias.
             relevant_events = {
                 "collision.resolved", "discovery.new", "item.collected",
                 "door.opened", "entity.activated",
@@ -821,9 +832,9 @@ class EpisodeRunner:
                     self.semantic_memory.signature(observation[:base_size])
                     if self.semantic_memory is not None else None
                 )
-                self.publish_collective_message(
-                    "transition-evidence",
-                    {
+                candidate = {
+                    "message_type": "transition-evidence",
+                    "payload": {
                         "context_signature": context_signature,
                         "reward": float(reward),
                         "consequences": consequence_kinds,
@@ -834,11 +845,38 @@ class EpisodeRunner:
                         "step": self.world.tick,
                         "evidence_scope": "observed_transition_without_action_or_coordinates",
                     },
-                    deferred=True,
-                )
-                self.collective_communication_stats["messages_sent"] += 1
-            # Interações observadas viram mensagens estruturadas. O histórico guarda
-            # o resultado, não uma ordem para que os outros repitam a ação.
+                    "local_record": {
+                        "knowledge_key": f"transition:{context_signature}:{self.world.tick}",
+                        "kind": "transition-evidence",
+                        "payload": {
+                            "context_signature": context_signature,
+                            "reward": float(reward),
+                            "consequences": consequence_kinds,
+                            "outcome": (
+                                "positive" if reward > 0 else
+                                "negative" if reward < 0 else "neutral"
+                            ),
+                        },
+                        "outcome": (
+                            "positive" if reward > 0 else
+                            "negative" if reward < 0 else "neutral"
+                        ),
+                        "evidence": {
+                            "sender_id": self.agent_id,
+                            "origin": "own-observation",
+                            "step": self.world.tick,
+                        },
+                    },
+                    "deferred": True,
+                }
+                if (
+                    self.collective_publish_decision_enabled
+                    and self._neural_decision_for_next_step
+                ):
+                    self._queue_collective_publication(**candidate)
+                else:
+                    # Controladores externos não possuem saída neural de publicação.
+                    self._dispatch_collective_publication(candidate)
             for event in self.world.recent_events:
                 if event.name not in {"item.collected", "door.opened", "entity.activated"}:
                     continue
@@ -854,22 +892,34 @@ class EpisodeRunner:
                     or event.payload.get("key_id")
                     or "unknown-target"
                 )
-                self._record_own_publication(
-                    knowledge_key=f"interaction-result:{target_id}:{event.name}",
-                    kind="interaction-result",
-                    payload={"target_id": str(target_id), "interaction": event.name,
-                             "result": "success"},
-                    outcome="success",
-                    evidence={"sender_id": self.agent_id, "origin": "own-publication",
-                              "consequence": dict(event.payload)},
-                )
-                self.send_collective_chat("interaction-result", {
-                    "target_id": str(target_id),
-                    "interaction": event.name,
-                    "result": "success",
-                    "consequence": dict(event.payload),
-                    "evidence_scope": "observed-event",
-                })
+                local_record = {
+                    "knowledge_key": f"interaction-result:{target_id}:{event.name}",
+                    "kind": "interaction-result",
+                    "payload": {"target_id": str(target_id), "interaction": event.name,
+                                "result": "success"},
+                    "outcome": "success",
+                    "evidence": {"sender_id": self.agent_id, "origin": "own-publication",
+                                 "consequence": dict(event.payload)},
+                }
+                candidate = {
+                    "message_type": "interaction-result",
+                    "payload": {
+                        "target_id": str(target_id),
+                        "interaction": event.name,
+                        "result": "success",
+                        "consequence": dict(event.payload),
+                        "evidence_scope": "observed-event",
+                    },
+                    "local_record": local_record,
+                    "deferred": False,
+                }
+                if (
+                    self.collective_publish_decision_enabled
+                    and self._neural_decision_for_next_step
+                ):
+                    self._queue_collective_publication(**candidate)
+                else:
+                    self._dispatch_collective_publication(candidate)
         if self.semantic_memory is not None:
             base_size = self.semantic_memory_base_size or len(observation)
             self.semantic_memory.record_outcome(
@@ -880,6 +930,7 @@ class EpisodeRunner:
                 episode_id=self.episode_id,
                 tick=self.world.tick,
             )
+        self._neural_decision_for_next_step = False
         done = self.status != "running"
         self.experience.append(
             ExperienceStep(
@@ -999,6 +1050,7 @@ class EpisodeRunner:
             self._chat_ingested_tick = self.world.tick
             self._ingest_collective_messages()
             self._touch_observation()
+        self._neural_decision_for_next_step = True
         if hasattr(self.agent.brain, "forward_with_trace"):
             trace = self.agent.brain.forward_with_trace(observation)
             self.recorder.record_network_trace(
@@ -1013,11 +1065,14 @@ class EpisodeRunner:
             if len(neural_outputs) != self.agent.action_size + self.extra_output_size:
                 raise RuntimeError(
                     "Cérebro precisa de uma saída extra para cada decisão adicional "
-                    "(chat espacial e modo de plano)."
+                    "(aceite do chat, publicação voluntária e modo de plano)."
                 )
             extra = self.agent.action_size
             if self.spatial_chat_decision_enabled:
                 self._resolve_spatial_chat_choice(neural_outputs[extra])
+                extra += 1
+            if self.collective_publish_decision_enabled:
+                self._resolve_collective_publication_choice(neural_outputs[extra])
                 extra += 1
             neural_action = tuple(neural_outputs[:self.agent.action_size])
             if self.contextual_planning_enabled:
@@ -1203,7 +1258,7 @@ class EpisodeRunner:
                     "payload": dict(inherited.payload),
                     "source": "ancestral",
                     "original_source_id": inherited.original_source_id,
-                    "evidence": tuple(getattr(inherited, "evidence", ())),
+                    "evidence": getattr(inherited, "evidence", ()),
                 }
         memory = getattr(self, "individual_memory", None)
         if memory is not None:
@@ -1693,6 +1748,73 @@ class EpisodeRunner:
             recipient_id=recipient_id,
         )
 
+    def _queue_collective_publication(
+        self,
+        message_type: str,
+        payload: dict[str, Any],
+        *,
+        local_record: dict[str, Any] | None = None,
+        deferred: bool = True,
+    ) -> None:
+        """Guarda uma oportunidade de partilha; o cérebro decide no próximo tick."""
+        if local_record is not None:
+            # A recusa afeta somente o compartilhamento: o autor conserva sua evidência.
+            self._record_own_publication(
+                knowledge_key=str(local_record["knowledge_key"]),
+                kind=str(local_record["kind"]),
+                payload=dict(local_record["payload"]),
+                outcome=str(local_record["outcome"]),
+                evidence=dict(local_record["evidence"]),
+            )
+        if len(self._pending_collective_publications) >= 32:
+            self._pending_collective_publications.pop(0)
+        self._pending_collective_publications.append({
+            "message_type": message_type,
+            "payload": dict(payload),
+            "local_record": None,
+            "deferred": bool(deferred),
+        })
+        self._touch_observation()
+
+    def _dispatch_collective_publication(self, candidate: dict[str, Any]) -> int:
+        """Publica somente após decisão afirmativa do próprio indivíduo."""
+        local_record = candidate.get("local_record")
+        if isinstance(local_record, dict):
+            self._record_own_publication(
+                knowledge_key=str(local_record["knowledge_key"]),
+                kind=str(local_record["kind"]),
+                payload=dict(local_record["payload"]),
+                outcome=str(local_record["outcome"]),
+                evidence=dict(local_record["evidence"]),
+            )
+        message_id = self.publish_collective_message(
+            str(candidate["message_type"]),
+            dict(candidate["payload"]),
+            deferred=bool(candidate.get("deferred", True)),
+        )
+        self.collective_communication_stats["messages_sent"] += 1
+        return message_id
+
+    def _resolve_collective_publication_choice(self, choice_value: float) -> None:
+        """Saída neural: valor positivo compartilha a evidência pendente; zero/negativo descarta."""
+        if not self._pending_collective_publications:
+            return
+        candidate = self._pending_collective_publications.pop(0)
+        if float(choice_value) > 0.0:
+            self._dispatch_collective_publication(candidate)
+            decision = "published"
+        else:
+            decision = "withheld"
+        self.world.emit_event(
+            "collective_publication." + decision,
+            {
+                "individual_id": self.agent_id,
+                "message_type": candidate["message_type"],
+                "decision_value": float(choice_value),
+            },
+        )
+        self._touch_observation()
+
     def read_collective_messages(
         self,
         *,
@@ -1846,7 +1968,7 @@ class EpisodeRunner:
                 )
                 if self.world_knowledge_memory is not None:
                     previous_cell = details.get("consequence", {}).get("previous_cell", {})
-                    self.send_collective_chat("experience-note", {
+                    message_payload = {
                         "subject": "spatial-cell-discovery",
                         "result": "discovered",
                         "outcome": "positive",
@@ -1854,7 +1976,28 @@ class EpisodeRunner:
                         "discovery_tick": self.world.tick,
                         "lesson": "a-new-cell-was-reached-by-this-individual",
                         "evidence": "individual-entered-a-previously-unknown-cell",
-                    })
+                    }
+                    if (
+                        self.collective_publish_decision_enabled
+                        and self._neural_decision_for_next_step
+                    ):
+                        self._queue_collective_publication(
+                            "experience-note",
+                            message_payload,
+                            local_record={
+                                "knowledge_key": f"spatial-discovery:{self.agent_id}:{self.world.tick}",
+                                "kind": "experience-note",
+                                "payload": dict(message_payload),
+                                "outcome": "positive",
+                                "evidence": {
+                                    "sender_id": self.agent_id,
+                                    "origin": "own-observation",
+                                },
+                            },
+                            deferred=False,
+                        )
+                    else:
+                        self.send_collective_chat("experience-note", message_payload)
 
     def report_wrong_path(
         self,
@@ -1989,6 +2132,7 @@ class EpisodeRunner:
             fresh_suite = fresh.agent.get_component(SensorSuite)
             fresh_suite.sensors = self.agent.get_component(SensorSuite).sensors
         fresh.spatial_chat_decision_enabled = self.spatial_chat_decision_enabled
+        fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
         fresh.individual_map_sensor_enabled = individual_map_sensor_enabled
         fresh.contextual_planning_enabled = contextual_planning_enabled
         fresh.planning_penalty = planning_penalty
@@ -2013,6 +2157,9 @@ class EpisodeRunner:
         fresh.shared_episodic_memory = shared_episodic_memory
         fresh.world_knowledge_memory = world_knowledge_memory
         fresh.collective_publish_enabled = collective_publish_enabled
+        fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
+        fresh._pending_collective_publications = []
+        fresh._neural_decision_for_next_step = False
         fresh.collective_receive_mode = collective_receive_mode
         fresh.collective_evidence_overlay = collective_evidence_overlay
         fresh.collective_baseline = collective_baseline

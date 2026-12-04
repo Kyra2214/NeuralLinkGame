@@ -16,7 +16,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterable, Iterator
 
 
 _SCHEMA_VERSION = 1
@@ -64,16 +64,38 @@ def _execute_script(connection: sqlite3.Connection, script: str) -> None:
         raise ValueError("Script SQL incompleto durante a inicialização do schema.")
 
 
+class LazyEvidence(Iterable[dict[str, Any]]):
+    """Sequência de evidências canônicas que só consulta o banco ao ser iterada."""
+
+    def __init__(self, manager: "PopulationMemoryManager", record_id: str) -> None:
+        self._manager = manager
+        self._record_id = record_id
+
+    def __iter__(self):
+        offset = 0
+        page_size = 500
+        while True:
+            page = self._manager.query_inherited_evidence(
+                self._record_id, limit=page_size, offset=offset
+            )
+            if not page:
+                break
+            yield from page
+            offset += len(page)
+            if len(page) < page_size:
+                break
+
+
 @dataclass(frozen=True, slots=True)
 class InheritedKnowledge:
-    """Visão imutável carregada uma única vez no nascimento."""
+    """Payload agregado mais referência; evidências canônicas são lazy."""
 
     record_id: str
     knowledge_key: str
     kind: str
     payload: dict[str, Any]
     original_source_id: str
-    evidence: tuple[dict[str, Any], ...] = ()
+    evidence: Iterable[dict[str, Any]] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -797,6 +819,38 @@ class PopulationMemoryManager:
             merged["consequences"] = consequences
         return merged
 
+    def query_inherited_evidence(
+        self, record_id: str, *, limit: int = 100, offset: int = 0
+    ) -> tuple[dict[str, Any], ...]:
+        """Consulta evidências canônicas paginadas, sem carregá-las no nascimento."""
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise ValueError("record_id deve ser texto não vazio.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("limit deve ser inteiro entre 1 e 1000.")
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("offset deve ser inteiro não negativo.")
+        with sqlite3.connect(self.heritage_path) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT evidence_hash, individual_id, generation, episode_id,
+                          tick, outcome, evidence_json, recorded_at
+                   FROM knowledge_evidence
+                   WHERE record_id=?
+                   ORDER BY generation, episode_id, tick, evidence_hash
+                   LIMIT ? OFFSET ?""",
+                (record_id, limit, offset),
+            ).fetchall()
+        return tuple({
+            "evidence_hash": row["evidence_hash"],
+            "individual_id": row["individual_id"],
+            "generation": int(row["generation"]),
+            "episode_id": row["episode_id"],
+            "tick": int(row["tick"]),
+            "outcome": row["outcome"],
+            "evidence": json.loads(row["evidence_json"]),
+            "recorded_at": float(row["recorded_at"]),
+        } for row in rows)
+
     def load_inheritance(
         self, *, parent_id: str | None, child_id: str,
         child_memory: IndividualMemory, parent_generation: int = 0,
@@ -830,28 +884,6 @@ class PopulationMemoryManager:
                 ],
             )
 
-        evidence_by_record: dict[str, list[dict[str, Any]]] = {}
-        record_ids = [str(row["record_id"]) for row in rows]
-        with sqlite3.connect(self.heritage_path) as evidence_db:
-            for offset in range(0, len(record_ids), 900):
-                chunk = record_ids[offset:offset + 900]
-                if not chunk:
-                    continue
-                placeholders = ",".join("?" for _ in chunk)
-                evidence_rows = evidence_db.execute(
-                    f"SELECT evidence_hash, record_id, individual_id, generation, episode_id, tick, outcome, evidence_json, recorded_at "
-                    f"FROM knowledge_evidence WHERE record_id IN ({placeholders}) ORDER BY generation, episode_id, tick, evidence_hash",
-                    chunk,
-                ).fetchall()
-                for evidence_row in evidence_rows:
-                    evidence_by_record.setdefault(str(evidence_row[1]), []).append({
-                        "evidence_hash": evidence_row[0], "individual_id": evidence_row[2],
-                        "generation": int(evidence_row[3]), "episode_id": evidence_row[4],
-                        "tick": int(evidence_row[5]), "outcome": evidence_row[6],
-                        "evidence": json.loads(evidence_row[7]),
-                        "recorded_at": float(evidence_row[8]),
-                    })
-
         for row in rows:
             inherited_by_key[row["knowledge_key"]] = InheritedKnowledge(
                 record_id=row["record_id"],
@@ -859,7 +891,7 @@ class PopulationMemoryManager:
                 kind=row["kind"],
                 payload=json.loads(row["payload_json"]),
                 original_source_id=row["original_source_id"],
-                evidence=tuple(evidence_by_record.get(str(row["record_id"]), ())),
+                evidence=LazyEvidence(self, str(row["record_id"])),
             )
             child_memory.add_inherited_reference(
                 row["record_id"], original_source_id=row["original_source_id"]
@@ -1042,32 +1074,76 @@ class PopulationMemoryManager:
                         (record_id,),
                     ).fetchone()
                     payload = json.loads(row["payload_json"])
-                    evidence_rows = db.execute(
+                    evidence_cursor = db.execute(
                         "SELECT evidence_json, recorded_at FROM knowledge_evidence WHERE record_id=?",
                         (record_id,),
-                    ).fetchall()
-                    evidence_payloads = [json.loads(entry["evidence_json"]) for entry in evidence_rows]
+                    )
+                    # Agrega em fluxo: o histórico permanece append-only, mas a
+                    # consolidação mantém apenas contadores e somas em memória.
+                    evidence_count = 0
+                    last_seen: float | None = None
+                    reward_count = 0
+                    reward_sum = 0.0
+                    positive_count = 0
+                    negative_count = 0
+                    success_count = 0
+                    failure_count = 0
+                    partial_count = 0
+                    confidence_sum = 0.0
+                    skill_evidence_count = 0
+                    skill_success_count = 0
+                    skill_failure_count = 0
+                    skill_reward_sum = 0.0
+                    contributors: set[str] = set()
+                    consequences: dict[str, int] = {}
+                    for evidence_row in evidence_cursor:
+                        evidence_count += 1
+                        recorded_at = float(evidence_row["recorded_at"])
+                        last_seen = recorded_at if last_seen is None else max(last_seen, recorded_at)
+                        entry = json.loads(evidence_row["evidence_json"])
+                        if kind == "semantic-context":
+                            reward = entry.get("reward")
+                            if reward is not None:
+                                value = float(reward)
+                                reward_count += 1
+                                reward_sum += value
+                                positive_count += value > 0
+                                negative_count += value < 0
+                        elif kind == "learned-skill":
+                            skill_evidence_count += int(entry.get("evidence_count", 0))
+                            skill_success_count += int(entry.get("success_count", 0))
+                            skill_failure_count += int(entry.get("failure_count", 0))
+                            skill_reward_sum += float(entry.get("reward_sum", 0.0))
+                            raw = entry.get("contributors_json", "[]")
+                            contributors.update(json.loads(raw) if isinstance(raw, str) else raw)
+                        elif kind == "semantic-relation":
+                            outcome = str(entry.get("outcome") or "").lower()
+                            success_count += outcome in {"success", "successful", "opened", "destroyed", "killed", "true"}
+                            failure_count += outcome in {"failure", "failed", "no_effect", "false"}
+                            partial_count += outcome in {"partial", "wounded", "partially_successful"}
+                            confidence_sum += float(entry.get("confidence") or 0.0)
+                        elif kind == "transition-evidence":
+                            reward = entry.get("reward")
+                            if reward is not None:
+                                reward_sum += float(reward)
+                            for consequence in entry.get("consequences", []):
+                                consequences[consequence] = consequences.get(consequence, 0) + 1
                     if kind == "semantic-context":
-                        rewards = [float(entry["reward"]) for entry in evidence_payloads if entry.get("reward") is not None]
-                        if rewards:
+                        if reward_count:
                             payload.update({
-                                "evidence_count": len(rewards),
-                                "reward_sum": sum(rewards),
-                                "positive_count": sum(value > 0 for value in rewards),
-                                "negative_count": sum(value < 0 for value in rewards),
-                                "last_seen": max(float(entry["recorded_at"]) for entry in evidence_rows),
+                                "evidence_count": reward_count,
+                                "reward_sum": reward_sum,
+                                "positive_count": positive_count,
+                                "negative_count": negative_count,
+                                "last_seen": last_seen,
                             })
                     elif kind == "learned-skill":
                         payload.update({
-                            "evidence_count": sum(int(entry.get("evidence_count", 0)) for entry in evidence_payloads),
-                            "success_count": sum(int(entry.get("success_count", 0)) for entry in evidence_payloads),
-                            "failure_count": sum(int(entry.get("failure_count", 0)) for entry in evidence_payloads),
-                            "reward_sum": sum(float(entry.get("reward_sum", 0.0)) for entry in evidence_payloads),
+                            "evidence_count": skill_evidence_count,
+                            "success_count": skill_success_count,
+                            "failure_count": skill_failure_count,
+                            "reward_sum": skill_reward_sum,
                         })
-                        contributors: set[str] = set()
-                        for entry in evidence_payloads:
-                            raw = entry.get("contributors_json", "[]")
-                            contributors.update(json.loads(raw) if isinstance(raw, str) else raw)
                         payload["contributors_json"] = _json(sorted(contributors))
                         successes = payload["success_count"]
                         failures = payload["failure_count"]
@@ -1076,29 +1152,20 @@ class PopulationMemoryManager:
                             else "refuted" if failures >= 3 and failures >= successes
                             else "candidate"
                         )
-                        if evidence_rows:
-                            payload["last_seen"] = max(float(entry["recorded_at"]) for entry in evidence_rows)
+                        if evidence_count:
+                            payload["last_seen"] = last_seen
                     elif kind == "semantic-relation":
-                        outcomes = [str(entry.get("outcome") or "").lower() for entry in evidence_payloads]
-                        confidence_sum = sum(float(entry.get("confidence") or 0.0) for entry in evidence_payloads)
                         payload.update({
-                            "evidence_count": len(evidence_payloads),
-                            "success_count": sum(value in {"success", "successful", "opened", "destroyed", "killed", "true"} for value in outcomes),
-                            "failure_count": sum(value in {"failure", "failed", "no_effect", "false"} for value in outcomes),
-                            "partial_count": sum(value in {"partial", "wounded", "partially_successful"} for value in outcomes),
+                            "evidence_count": evidence_count,
+                            "success_count": success_count,
+                            "failure_count": failure_count,
+                            "partial_count": partial_count,
                             "confidence_sum": confidence_sum,
                         })
                     elif kind == "transition-evidence":
-                        consequences: dict[str, int] = {}
-                        rewards: list[float] = []
-                        for entry in evidence_payloads:
-                            if entry.get("reward") is not None:
-                                rewards.append(float(entry["reward"]))
-                            for consequence in entry.get("consequences", []):
-                                consequences[consequence] = consequences.get(consequence, 0) + 1
                         payload.update({
-                            "count": len(evidence_payloads),
-                            "reward_sum": sum(rewards),
+                            "count": evidence_count,
+                            "reward_sum": reward_sum,
                             "consequences": consequences,
                         })
                     db.execute(

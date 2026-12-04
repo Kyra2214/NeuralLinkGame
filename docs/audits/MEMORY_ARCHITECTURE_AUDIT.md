@@ -492,3 +492,137 @@ Resultado observado:
 As falhas reportadas no log incluem áreas de editor de fases, regras de cenário, integração 2+X, importação/validação de memória e comportamento de patrulha. Elas não foram alteradas por IMP-01 e precisam ser tratadas como problemas independentes até comparação com a execução-base do commit anterior. Não atribuir essas falhas à alteração sem reproduzir a suíte no commit-base.
 
 **Decisão de validação:** não avançar para uma migração ampla do esquema ou compactação enquanto o CI geral estiver vermelho. A próxima implementação de memória deve permanecer isolada, com teste direcionado e comparação do CI contra a base para distinguir regressões novas de falhas já existentes.
+
+## 13. Implementação IMP-02: identidade estruturada da evidência coletiva (2026-12-04)
+
+**Arquivo alterado:** `src/neural_link_game/memory/population_memory.py`
+
+**Problema confirmado:** a identidade canônica da mensagem coletiva era formada por concatenação textual com dois-pontos: remetente, episódio e ID da mensagem. Identificadores contendo dois-pontos podiam tornar duas origens diferentes indistinguíveis. Exemplo: remetente `origin:agent` + episódio `origin-episode` e remetente `origin` + episódio `agent:origin-episode`, com o mesmo ID, produziam a mesma string concatenada.
+
+**Correção aplicada:** a identidade agora é serializada como objeto JSON canônico, com namespace explícito e campos separados (`sender_id`, `episode_id`, `message_id`), e então recebe SHA-256. Isso remove a ambiguidade dos delimitadores sem mudar a regra de que a mesma mensagem recebida por vários indivíduos representa uma única evidência.
+
+**Teste acrescentado:** `test_structured_identity_keeps_colon_delimited_origins_independent`. Ele cria as duas origens que colidiam na concatenação antiga, consolida cada uma e exige duas evidências independentes para a mesma relação semântica. O teste anterior `test_same_collective_message_received_by_two_individuals_is_one_evidence` continua protegendo a deduplicação da mesma mensagem entre receptores.
+
+**Commits:**
+- Código: `76664bb88ad49d26d1fb9fb72b6f3265e0a593a1`
+- Teste: `e697ce0cfdc77b83cddddfa71fd833514bd9c52c`
+
+**Validação:** workflow Android APK #560 concluiu a suíte com **626 aprovados, 16 falhas e 14 subtests aprovados**. Os dois testes de identidade semântica (deduplicação entre receptores e separação de origens com delimitadores) não aparecem entre as falhas. O job continua vermelho por 16 falhas em outras áreas; por isso a compilação Android foi ignorada. A execução #559 também terminou com 625 aprovados e as mesmas 16 falhas.
+
+**Limite:** IMP-02 corrige uma ambiguidade real da chave de evidência. Não altera registros históricos nem prova que essa ambiguidade tenha causado o crescimento observado dos bancos.
+
+
+## 14. Herança de evidências: materialização desnecessária e consulta sob demanda (2026-12-04)
+
+### 14.1 Comportamento confirmado no código
+
+Arquivo principal: `src/neural_link_game/memory/population_memory.py`, método `PopulationMemoryManager.load_inheritance()`.
+
+Ao carregar a herança já consolidada de um indivíduo, o método:
+
+1. consulta as referências do pai em `individual_knowledge_refs` e os respectivos registros em `knowledge_records`;
+2. replica somente as referências canônicas para o filho;
+3. em seguida, consulta **todas** as linhas de `knowledge_evidence` dos registros herdados, em blocos de até 900 IDs;
+4. converte cada linha e seu JSON em dicionários Python, acumula tudo em `evidence_by_record` e materializa uma tupla completa em cada `InheritedKnowledge.evidence`.
+
+O passo 3 e a materialização do passo 4 fazem o custo de nascimento crescer com o histórico acumulado, mesmo quando o indivíduo precisa apenas dos agregados do conhecimento.
+
+### 14.2 Consumidor verificado
+
+Foram verificados os três consumidores de `inherited_records` ligados pelo executor populacional:
+
+- `SemanticKnowledgeMemory` em `memory/semantic_knowledge.py`: seleciona `semantic-relation` e copia apenas o payload agregado; `features()` usa contagem, sucessos, falhas e confiança.
+- `SemanticMemory` em `memory/semantic_memory.py`: seleciona `semantic-context` e copia apenas os agregados de contexto (contagem, soma de recompensa e contadores positivo/negativo).
+- `LearningMemoryRepository` em `memory/learning_memory.py`: seleciona `learned-skill` e usa apenas os campos agregados da habilidade (ação, status, contagens, recompensa e contribuidores).
+
+Nenhum desses três construtores lê `InheritedKnowledge.evidence`; os métodos de consulta usam os payloads agregados. O executor populacional entrega o mesmo conjunto de registros herdados aos três consumidores. A inspeção estática, portanto, não encontrou dependência funcional da tupla histórica no caminho cognitivo atualmente conectado. Ainda assim, a remoção da materialização deve ser coberta por testes de integração, inclusive para impedir regressões em consumidores futuros.
+
+### 14.3 Caminho diferente: pai ainda vivo
+
+O snapshot de conhecimento local de um pai ainda ativo é outro fluxo. `load_inheritance()` obtém `inherited_snapshot_records()`, compara hashes publicados e não publicados, exporta o aprendizado ainda não consolidado e persiste o snapshot no banco individual do filho.
+
+As evidências desse snapshot participam do protocolo de consolidação e da prevenção de dupla contagem. Portanto, **não** se deve remover ou esvaziar indiscriminadamente `source_evidence`, `evidence_json` ou a comparação de hashes desse caminho. A otimização inicial deve separar a herança canônica já consolidada do snapshot transitório do pai vivo.
+
+### 14.4 Proposta de otimização, ainda não implementada
+
+- Manter `knowledge_records`, `knowledge_evidence` e `individual_knowledge_refs` como fonte canônica; não apagar nem compactar o histórico.
+- Na herança consolidada, carregar o payload agregado e a referência/ID do registro, sem selecionar todas as evidências.
+- Disponibilizar uma consulta explícita e paginada/limitada por `record_id` para auditoria ou inspeção de procedência, executada somente quando solicitada.
+- Preservar inicialmente a forma pública de `InheritedKnowledge` ou introduzir uma API compatível, após verificar todos os consumidores. Não substituir silenciosamente uma tupla de evidências por um proxy ou por uma tupla vazia sem testes.
+- Manter o fluxo do pai vivo e a lógica de exclusão de hashes publicados até que testes específicos demonstrem uma alternativa equivalente.
+- Não alterar pontuação, decisões, cérebro, política de aprendizagem, identidade de evidência ou isolamento dos experimentos.
+
+### 14.5 Validação obrigatória antes da implementação
+
+1. Teste com um registro canônico e muitas evidências: carregar herança deve preservar payload, referência e acesso posterior às evidências, sem materializar o histórico no nascimento.
+2. Teste de consulta sob demanda: recuperar todas as páginas/limites deve produzir as mesmas evidências, hashes e ordenação da consulta atual.
+3. Teste com dois descendentes: ambos recebem a mesma referência canônica; nenhuma linha de evidência é copiada ou alterada.
+4. Teste de pai vivo: evidências ainda não publicadas continuam disponíveis no snapshot e são consolidadas uma única vez.
+5. Teste de regressão do sensor semântico: as quatro features herdadas devem permanecer idênticas antes e depois da otimização.
+6. Testes de consolidação, recuperação após interrupção e identidade MEM-01/IMP-02 devem continuar válidos.
+7. Medir tempo e memória de `load_inheritance()` com volume crescente de evidências, separando custo por número de registros de conhecimento e por número de evidências históricas.
+
+**Estado:** gargalo de leitura confirmado; otimização documentada como proposta; nenhuma alteração de código, schema ou banco de experimento nesta etapa.
+
+
+## 15. Implementação: evidências herdadas sob demanda (2026-12-04)
+
+**Implementado na branch `audit/lazy-inherited-evidence-2026-12-04`:**
+
+- `PopulationMemoryManager.load_inheritance()` não consulta mais `knowledge_evidence` para materializar o histórico dos registros canônicos no nascimento.
+- Cada descendente continua recebendo as mesmas referências em `individual_knowledge_refs` e os mesmos payloads agregados de `knowledge_records`.
+- Foi adicionada `PopulationMemoryManager.query_inherited_evidence(record_id, limit, offset)`, com ordenação determinística por geração, episódio, tick e hash, limite máximo de 1000 linhas e validação dos parâmetros.
+- `InheritedKnowledge.evidence` usa `LazyEvidence`: a consulta ao banco só ocorre quando um consumidor itera sobre a proveniência. A leitura espacial foi ajustada para manter essa avaliação tardia até a consulta explícita da célula.
+- Evidências do snapshot transitório de um pai ainda vivo continuam sendo mantidas no objeto e em `inherited_snapshots`; a comparação com hashes já publicados não foi alterada.
+- Nenhum dado histórico foi apagado ou reescrito. Nenhuma tabela, schema de banco, pontuação, política de aprendizagem ou isolamento de experimento foi alterado.
+
+**Testes de regressão adicionados:** criam sete evidências para um registro, verificam o proxy lazy no nascimento, recuperam as sete em três páginas e confirmam hashes distintos, ordem e validação de limites. Os testes de integração espacial também verificam que a proveniência ancestral continua acessível quando a célula é consultada.
+
+**Validação:** teste adicionado ao CI da branch. Resultado de execução ainda pendente no momento deste registro.
+
+**Limite da mudança:** a API de consulta sob demanda é explícita no gerenciador populacional. Os consumidores cognitivos continuam recebendo payloads agregados, sem acesso automático ao histórico.
+
+
+## 16. Ajuste após CI: compatibilidade da proveniência espacial (2026-12-04)
+
+A primeira execução do workflow Android APK (#563) apresentou 18 falhas: 16 já conhecidas em outras áreas e duas regressões novas nos testes de consulta espacial ancestral. A causa foi a remoção da materialização no nascimento sem adaptar o consumidor que solicita a proveniência de uma célula.
+
+Correção aplicada:
+- Introduzida a sequência `LazyEvidence`, que consulta `query_inherited_evidence()` somente durante iteração.
+- `EpisodeRunner.spatial_map_knowledge` deixa de converter a sequência lazy em tupla durante a montagem do mapa.
+- A consulta explícita `query_world_cell_knowledge()` continua materializando a proveniência solicitada, preservando o contrato observado nos testes.
+- O teste de memória verifica que a herança recebe o proxy lazy e que a API paginada preserva as sete evidências.
+
+**Validação CI #567:** 627 testes passaram, 16 falharam e 14 subtests passaram. As duas falhas espaciais introduzidas na execução #563 desapareceram; permaneceram as 16 falhas preexistentes em outras áreas. O teste novo de herança paginada e os testes de proveniência espacial passaram. A etapa de compilação do APK foi pulada porque a suíte ainda terminou com falhas.
+
+
+## 17. Consolidação incremental de evidências (2026-12-04)
+
+**Implementado na mesma branch de trabalho:**
+
+- A reconstrução dos agregados em `consolidate_and_release()` não usa mais `fetchall()` para carregar todas as evidências canônicas de um registro.
+- As linhas são percorridas diretamente pelo cursor SQLite; cada JSON é decodificado individualmente e descartado após atualizar os acumuladores.
+- Foram preservadas as regras para `semantic-context`, `learned-skill`, `semantic-relation` e `transition-evidence`, incluindo contagens, somas, classificação de sucesso/falha/parcial, contribuidores, consequências e `last_seen`.
+- O histórico continua append-only. Nenhuma evidência foi apagada, compactada ou reescrita; nenhuma mudança de schema, identidade, pontuação ou política de aprendizagem foi introduzida.
+- Adicionado teste de regressão com múltiplas evidências para os quatro tipos agregados, verificando os valores consolidados.
+
+**Motivação:** reduzir o pico de memória da consolidação, que antes crescia com a quantidade total de evidências históricas de cada registro. A nova passagem mantém em memória apenas os acumuladores e os dados do item atual. O custo de CPU e o tempo de leitura continuam proporcionais ao número de evidências, pois todas ainda precisam participar da reconstrução idempotente.
+
+**Validação:** alteração enviada à branch após o CI #568. O CI anterior terminou com 627 testes aprovados e 16 falhas conhecidas; a nova alteração ainda aguarda sua própria execução automatizada. Não declarar esta otimização validada até o novo CI terminar.
+## 18. Publicação coletiva voluntária por decisão neural (2026-12-04)
+
+**Implementação inicial na branch de auditoria:**
+
+- Adicionada a opção collective_publish_decision_enabled, desligada por padrão e ativada no executor populacional 2+X.
+- Quando ativada, o cérebro recebe um sinal de contexto indicando se existe uma experiência pendente e ganha uma saída neural dedicada à decisão de compartilhar.
+- Valor positivo publica a primeira experiência pendente; valor zero ou negativo retém a mensagem. A fila é limitada a 32 oportunidades e processada em ordem FIFO.
+- Evidências locais do autor são registradas antes da decisão de publicação. Recusar o compartilhamento não deve apagar o aprendizado individual.
+- Transições, resultados de interação e descobertas espaciais podem gerar oportunidades de publicação; mensagens continuam contendo resultados/experiências, nunca coordenadas, comandos ou trajetórias.
+- Controladores externos sem saída neural preservam o comportamento de publicação anterior. A opção permanece desligada por padrão fora do executor populacional.
+- Adicionados testes para opt-in/reset, publicação/recusa e retenção privada quando o agente recusa.
+
+**Correção de compatibilidade:** a primeira CI da funcionalidade encontrou três falhas novas por cérebros/controladores de teste que não tinham a saída adicional. O fluxo foi ajustado para distinguir uma decisão neural real de um controlador externo, e os scripts de teste foram alinhados ao novo contrato. Essa correção ainda aguarda CI própria.
+
+**Limitações em aberto:** a fila atual é limitada por quantidade, mas ainda não possui política de expiração por idade nem métricas de descarte por saturação. A decisão é binária e cobre uma oportunidade por tick; não há seleção entre múltiplas mensagens. A persistência privada depende de individual_memory estar conectado pelo executor, o que deve ser confirmado por teste de integração populacional.
+
+**Validação:** pendente. Não considerar a comunicação voluntária concluída até CI verde, teste de integração 2+X com memória individual, e medição de impacto na taxa de publicação e no custo por tick.
