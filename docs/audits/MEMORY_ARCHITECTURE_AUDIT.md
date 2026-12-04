@@ -323,3 +323,134 @@ Esta seção recupera os resultados e decisões registrados na conversa de 2026-
 
 Antes de conclusões quantitativas finais, é necessário reabrir as cópias preservadas, confirmar seus hashes/identificadores, consultar novamente as tabelas e reproduzir as contagens. Nenhum dado original deve ser apagado ou sobrescrito durante essa etapa.
 
+
+
+## 11. Histórico ampliado da investigação de 2026-12-03 a 2026-12-04
+
+Esta seção consolida decisões, medições e propostas discutidas nas conversas desde 2026-12-03. Ela complementa o snapshot do exp005 e a análise estática da seção anterior. Os números são registros históricos da investigação, não uma nova leitura dos bancos.
+
+### 11.1 Inventário geral do projeto enviado para auditoria
+
+Em 2026-12-03, o projeto completo foi enviado ao Dropbox para análise, sem empacotar tudo em um ZIP. O tamanho reportado foi aproximadamente **1,9 GB** (em outra medição, 1,877 GiB / 2.015.236.268 bytes para o conteúdo remoto).
+
+O inventário preliminar reportado para a cópia analisada foi:
+
+| Componente | Tamanho aproximado |
+|---|---:|
+| `heritage.sqlite3` | 1,7 GB |
+| `collective.sqlite3` | 76 MB |
+| `world-knowledge.sqlite3` | 25 MB |
+| 10 bancos individuais | 69 MB |
+| Logs | 20 MB |
+
+Esses valores são aproximados e podem refletir momentos ou critérios de medição diferentes. Não devem ser somados sem conferir se os arquivos e diretórios pertencem ao mesmo snapshot. O dado mais importante para a investigação é a concentração de armazenamento no banco de herança, que motivou rastrear a geração e a consolidação de evidências antes de propor qualquer limpeza.
+
+### 11.2 Execução exp005 e preservação da auditoria
+
+A execução `exp005-open-audit` foi interrompida na rodada 2100. **Não foi uma conclusão natural do experimento.** O snapshot reportado na conversa continha:
+
+| Área | Contagem reportada |
+|---|---:|
+| Chat | 19 mensagens |
+| Memória coletiva | 8.603 descobertas |
+| Memória coletiva | 10.704 evidências |
+| Reivindicações de recompensa | 0 |
+| Conhecimento de mundo | 21.428 observações |
+| Experiência | 8.601 eventos |
+| Agregados de experiência | 1.932 |
+| Herança | 0 lotes de consolidação |
+| Herança | 0 registros |
+
+A auditoria também registrou dez agentes com milhares de registros e sem herança inicial naquele experimento. Esses números complementam a tabela da seção 10. Eles descrevem categorias e tabelas diferentes e não são contagens de eventos únicos.
+
+Foi criada/considerada uma branch isolada `audit/exp005-open-2100` para preservar bancos SQLite, chat, conhecimento coletivo e mundial, dados de curiosidade e logs. A intenção era analisar decisões, movimentos, pontuação e comunicação, documentar as conclusões e só então remover a branch temporária, conforme a decisão operacional daquele momento.
+
+**Evolução da decisão de preservação:** em conversa posterior, o usuário pediu limpeza dos dados, históricos, bancos e resultados, preservando somente código-fonte e pastas Git, e determinou que cada experimento começasse sem herança automática de dados anteriores. Essa instrução posterior altera o destino dos dados operacionais para novos experimentos. Ela não autoriza apagar evidências da auditoria antes de garantir que o histórico necessário foi preservado/documentado. O procedimento exato de limpeza deve ser tratado como tarefa separada, com escopo e confirmação próprios.
+
+### 11.3 Divergência de clones e branches
+
+A investigação local relatou duas cópias/repositórios aninhados (`~/NeuralLinkGame` e `~/NeuralLinkGame/NeuralLinkGame`). Isso foi associado à divergência entre arquivos presentes no dispositivo e arquivos disponíveis na branch `main`.
+
+Também foram identificadas, naquele momento:
+- branch de auditoria `audit/exp005-open-2100`;
+- branch de implementação `feature/collective-world-knowledge-final`;
+- commit observado na branch de implementação começando por `6132942`.
+
+A proposta operacional foi preservar os artefatos não rastreados, reconstruir um clone limpo a partir do Git e depois restaurar apenas o que fosse necessário para a auditoria. O estado final dessa reconstrução não está confirmado neste documento. A ausência local do teste `tests/test_semantic_message_evidence_identity.py`, apesar de sua presença na `main` consultada no GitHub, reforça a necessidade de registrar o commit exato de cada clone e experimento.
+
+### 11.4 Direção arquitetural discutida para conter o crescimento
+
+As conversas de 2026-12-04 convergiram para uma direção de arquitetura. Esta seção separa o que foi aceito como princípio do que ainda precisa de especificação técnica.
+
+**Direção aceita pelo usuário:**
+
+1. **Herança básica, não cópia indiscriminada:** descendentes recebem referências e conhecimento herdável necessário, sem clonar o banco inteiro, o cérebro ou todas as memórias do ancestral.
+2. **Consulta sob demanda:** o indivíduo consulta o conhecimento coletivo quando seu contexto ou necessidade justificar; não precisa carregar ou varrer todo o acervo em cada passo.
+3. **Sem retransmissão automática em cadeia:** receber uma mensagem ou conhecimento não deve gerar automaticamente uma nova publicação que multiplique cópias e referências.
+4. **Evitar cópias crescentes:** a arquitetura deve manter uma fonte canônica e referências estáveis, em vez de replicar o mesmo conteúdo em cada indivíduo e geração.
+5. **Experimentos isolados:** cada experimento inicia sem importar automaticamente dados, herança ou aprendizagem de experimentos anteriores. Qualquer compartilhamento entre experimentos exige política explícita, não herança implícita.
+6. **Separação entre cérebro individual e conhecimento coletivo:** conhecimento compartilhado não transfere pesos neurais, política de ação, trajetória ou estratégia pronta de outro indivíduo.
+
+**Propostas técnicas discutidas, ainda sujeitas à especificação e validação:**
+
+- manter um catálogo global canônico dentro do escopo de cada experimento, organizado por categorias/tipos de conhecimento;
+- registrar a descoberta uma vez e associar confirmações independentes à mesma identidade canônica;
+- não contar retransmissão, herança, repetição do mesmo indivíduo ou múltiplos receptores da mesma mensagem como novas confirmações independentes;
+- consolidar o conhecimento herdável no evento de morte/encerramento da vida, com operação idempotente;
+- no nascimento, carregar referências mínimas e disponibilizar consultas ao conteúdo canônico, sem copiar payloads ancestrais em massa;
+- manter a memória episódica individual separada do catálogo coletivo;
+- investigar uma política de escalonamento/consulta em janelas de cinco ticks, sem adotar esse intervalo como regra antes de medir seu efeito.
+
+A proposta de validação por descoberta e confirmações independentes precisa ser reconciliada com o contrato já documentado em `docs/MEMORY.md`, que exige evidências elegíveis de pelo menos dois indivíduos distintos para promover uma descoberta coletiva. A auditoria deve decidir, com base no requisito do usuário e nos testes, se a descoberta inicial mais uma confirmação independente já satisfaz a regra ou se são necessárias duas confirmações adicionais. Não alterar essa regra por inferência.
+
+### 11.5 Limites de aprendizagem e conhecimento entre experimentos
+
+Foi reafirmado que a aprendizagem de um experimento não deve vazar para o seguinte. Isso inclui bancos de memória, conhecimento coletivo, evidências, estratégias e referências herdadas. O código pode manter mecanismos reutilizáveis, mas os dados de execução devem ser isolados por experimento.
+
+A arquitetura pode oferecer compartilhamento entre indivíduos de uma mesma população/experimento, desde que:
+- a informação compartilhada seja conhecimento factual elegível, não uma cópia de cérebro ou plano de ação;
+- a procedência seja preservada;
+- a identidade da evidência permaneça estável;
+- a consulta seja contextual e sob demanda;
+- a transferência não crie novas confirmações por mera retransmissão.
+
+### 11.6 Relação entre volume, desempenho e motor neural
+
+O usuário destacou que a prioridade do projeto é o motor/cérebro e não tornar a camada de banco de dados cada vez mais pesada. A auditoria deve, portanto, avaliar as soluções também pelo custo de leitura, escrita, consolidação e consulta por passo/indivíduo.
+
+A redução de duplicação não pode ser obtida sacrificando:
+- a aprendizagem individual autêntica;
+- a independência das decisões dos agentes;
+- a procedência e auditabilidade das evidências;
+- a possibilidade de reproduzir experimentos;
+- o isolamento entre experimentos.
+
+A arquitetura deve evitar consultas completas ao banco coletivo em cada tick e evitar que o custo de herança cresça proporcionalmente ao número de ancestrais ou receptores.
+
+## 12. Registro de decisões e estado de implementação
+
+| Item | Estado registrado | Próxima validação necessária |
+|---|---|---|
+| Herança básica por referência | Direção aceita | Confirmar todos os caminhos de nascimento e leitura |
+| Consulta sob demanda | Direção aceita | Medir consultas, latência e custo por tick |
+| Evitar retransmissão automática | Direção aceita | Rastrear todos os produtores/consumidores de mensagens |
+| Fonte canônica e referências estáveis | Proposta técnica | Definir identidade por categoria e migração sem perda |
+| Consolidação na morte/encerramento | Proposta alinhada à arquitetura documentada | Testar idempotência, interrupção e recuperação |
+| Descoberta + confirmações independentes | Regra conceitual em discussão | Resolver a contagem exata de confirmações e alinhar com `docs/MEMORY.md` |
+| Isolamento total entre experimentos | Restrição explícita do usuário | Auditar caminhos de inicialização, configuração e importação |
+| Consulta/janela de cinco ticks | Ideia a investigar | Benchmark antes de decidir |
+| Limpeza dos dados operacionais antigos | Pedido registrado, execução não comprovada aqui | Definir escopo e preservar evidências necessárias antes de apagar |
+| Alterações no código de memória decorrentes desta auditoria | Não implementadas por esta auditoria | Só implementar após causa raiz, especificação e testes |
+
+## 13. Próxima sequência da investigação integrada
+
+1. Fixar o commit produtor do `exp005-open-audit` e identificar o schema dos bancos daquele snapshot.
+2. Reabrir os bancos preservados e reproduzir as contagens de cada tabela, incluindo o banco de 1,7 GB.
+3. Rastrear produtores e consumidores de `interpreted_semantic_evidence`, `semantic_evidence`, `knowledge_evidence`, `semantic-relation`, `discovery` e `world_facts`.
+4. Verificar se o crescimento vem de eventos independentes, múltiplas representações, retransmissão, herança, consolidação ou reprocessamento.
+5. Comparar a arquitetura efetiva do experimento com a direção aceita em 11.4 e com a documentação 2+X.
+6. Definir um contrato canônico de evidência e confirmação sem alterar dados existentes.
+7. Medir o custo no motor neural e testar a arquitetura em experimento novo, isolado e reproduzível.
+8. Só então propor migração ou limpeza dos dados antigos, mantendo a decisão de não importar automaticamente conhecimento entre experimentos.
+
+**Nota de escopo:** o trabalho de implementação do roadmap que não altera nem explica a arquitetura de memória deve permanecer em seus próprios registros de checkpoint. Esta auditoria integra apenas implementações, decisões e propostas que afetam memória, evidências, herança, chat, conhecimento coletivo, isolamento de experimentos ou o custo dessas operações no motor.
