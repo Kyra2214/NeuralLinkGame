@@ -344,3 +344,14 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes Python/JUnit adicionados para pares diretos, round-trip, fallback automático, destino inválido e desvinculação. Não executados.
 - Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `tests/test_grid_phase.py`, novo `TeleporterPairSelectionTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
 - **Próximo submódulo Fase 6:** propriedades e espessura contínua de `floor`/`path` (overlays não bloqueantes), depois refinamento da paleta e pré-visualizações. A Fase 6 permanece aberta até fechar esses itens.
+
+
+## Atualização Fase 6 — espessura contínua de caminhos (CP-086)
+
+- **Último checkpoint:** `d3e66dd68b844fc62746c5b931a86a74c2cb154a`.
+- `GridBlock` distingue dimensões de seleção em células das dimensões físicas de `path`; espessura configurável em unidades do mundo.
+- `EditorDraft` valida, serializa e restaura espessura; `grid_phase.py` valida, calcula dimensões físicas, aplica limites rotacionados e gera `PhaseEntity` com largura/altura reais. `path` continua não bloqueante.
+- Android expõe o campo, pré-visualiza a espessura durante posicionamento e desenha o overlay usando dimensões físicas.
+- Testes Python/JUnit adicionados para round-trip, dimensões, limites e não bloqueio. Não executados; nenhum build.
+- Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `tests/test_grid_phase.py`, novo `PathThicknessDraftTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
+- **Próximo submódulo Fase 6:** propriedades específicas de `floor` (material/surface/color ou propriedades previstas no catálogo) e depois refinamento da paleta visual integrada ao canvas e previews de todos os elementos.
