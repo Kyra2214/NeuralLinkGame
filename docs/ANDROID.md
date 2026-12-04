@@ -111,3 +111,5 @@ Escrita sem compilar (sem Android SDK/Gradle aqui). Camadas em `android/app/src/
 - Se o processo for encerrado no meio, `experiments.resume` volta ao início da geração (checkpoint de fronteira).
 
 - **Obstáculos móveis no editor:** a biblioteca permite selecionar `moving_obstacle`; depois de posicionar e selecionar o bloco, informe a rota como `coluna,linha; coluna,linha` (centros de células, coordenadas a partir de 1), velocidade e opção de ciclo. A rota é desenhada no canvas, convertida para coordenadas do mundo e validada contra os limites seguros do corpo antes de salvar. O núcleo cria `PatrolPath`/`PatrolBehavior` e o motor físico integra o movimento. Inimigos continuam identificados como “Em integração” no catálogo.
+
+- **Propriedades de armadilhas e zonas:** ao selecionar `trap` ou `damage_zone`, é possível editar raio, dano, acionamento por contato/proximidade/temporizado, alcance e atraso em segundos. `safe_zone` permite editar o raio. Os valores são persistidos no rascunho, enviados ao núcleo e carregados como `TrapState`/`CircularZone`; o raio personalizado também controla hit-test e desenho.
