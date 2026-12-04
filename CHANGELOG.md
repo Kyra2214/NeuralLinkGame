@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: hierarquia de entidades (CP-106)
+- Adicionada lista horizontal selecionável de blocos por índice/tipo.
+- Seleção sincroniza canvas e inspetor de propriedades; entidades em camadas ocultas/bloqueadas não podem ser selecionadas.
+- Contrato automatizado adicionado, ainda não executado; sem build/validação física.
+
+
 ### Auditoria da Fase 17: desafios avançados e interações (CP-105)
 - Confirmados runtime de armadilhas, saúde, inventário, chaves/portas, teletransportadores, patrulha/perseguição/guarda, CarrySystem e ObjectiveGraph.
 - Registrada a semântica intencional de armadilha temporizada de disparo único e adicionado teste de contrato, ainda não executado.
