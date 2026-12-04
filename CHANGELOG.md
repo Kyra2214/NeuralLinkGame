@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: gatilhos e conexões visuais (CP-114)
+- Adicionado construtor de regras por entidade com condições de proximidade, item e evento.
+- Ações visuais para estado, evento, porta, ativação, coleta, soltar, empurrar e neutralização.
+- Regras são preservadas em todos os tipos de entidade e conexões de eventos correspondentes aparecem tracejadas no canvas.
+- Testes JUnit/Python e contrato adicionados, não executados; sem build.
+
+
 ### Editor Android: edição visual de sensores (CP-113)
 - Inimigos exibem raio de detecção e cone FOV no canvas.
 - Modos de arraste ajustam raio/ângulo com prévia; aplicar persiste os valores, cancelar descarta.
