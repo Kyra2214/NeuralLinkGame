@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: edição visual de sensores (CP-113)
+- Inimigos exibem raio de detecção e cone FOV no canvas.
+- Modos de arraste ajustam raio/ângulo com prévia; aplicar persiste os valores, cancelar descarta.
+- Testes JUnit e contrato Python adicionados, não executados; sem build.
+
+
 ### Editor Android: edição visual de rotas (CP-112)
 - Obstáculos móveis e inimigos podem entrar em modo de rota visual, com pontos por toque e prévia no canvas.
 - Adicionados desfazer ponto, limpar, cancelar e aplicar; validação continua no `EditorDraft.updateBlock()`.
