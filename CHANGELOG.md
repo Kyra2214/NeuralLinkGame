@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Evolução: generalização multi-execução e checkpoint temporal (CP-102)
+- `PopulationEvaluator.evaluate_generalization()` agora agrega todas as repetições por fase, sem sobrescrever resultados de seeds/episódios anteriores; expõe contagens de execuções/sucessos e médias.
+- Checkpoints de geração agora preservam `SimulationConfig.max_duration_seconds`; checkpoints antigos continuam compatíveis com o default `None`.
+- Removida chave duplicada `hard_memory_limit_bytes` dos metadados de execução.
+- Testes de regressão adicionados, não executados. Nenhum build ou experimento realizado.
+
+
 ### População: padrão de dez indivíduos e auditoria da Fase 13 (CP-101)
 - Alinhado o executor A→B à população de referência: o padrão de `--population-size` passou de 5 para 10; valor explícito continua aceito.
 - Auditoria confirmou isolamento de mundos/cérebros, seeds determinísticas, lockstep, lote headless, threads opcionais, execução cooperativa em duas fases, estados e limites de recursos.
