@@ -1001,6 +1001,9 @@ fun PhaseEditorScreen(
                         tool = Tool.Sensor
                     }) { Text("Editar sensor visualmente") }
                 }
+                TextButton(onClick = { beginRuleEdit(index, null) }) {
+                    Text("Gatilhos e conexões (${selected.rules.size})")
+                }
                 Text("Propriedades do bloco", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
