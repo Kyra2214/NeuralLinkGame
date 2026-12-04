@@ -122,4 +122,4 @@ Escrita sem compilar (sem Android SDK/Gradle aqui). Camadas em `android/app/src/
 
 - **Estilo de piso e caminho:** `floor` e `path` aceitam cor hexadecimal `#RRGGBB`, editável no painel e renderizada no canvas. `path` mantém também a espessura contínua. Cores inválidas são recusadas pelo editor e pela validação semântica.
 
-- **Paleta visual integrada:** a faixa de ferramentas do editor mostra uma amostra colorida e um glifo por elemento; a Biblioteca apresenta a forma e a cor de preview definidas pelo catálogo. Os tipos disponíveis na API e no editor usam a mesma definição declarativa, sem rótulos de integração para os tipos suportados.
+- **Paleta visual integrada (CP-089):** a seleção de ferramentas fica em uma faixa flutuante sobre a parte inferior do canvas, com rolagem horizontal e seleção direta. Cada ferramenta de elemento usa forma e cor de preview do catálogo declarativo; a Biblioteca continua disponível para consultar propriedades, mas não é necessária para selecionar uma ferramenta.

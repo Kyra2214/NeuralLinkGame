@@ -1,15 +1,21 @@
 ## [Unreleased] - 2026-12-04
-### Memória coletiva: confirmação independente de descobertas (CP-090, parcial)
+### Memória coletiva: confirmação independente de descobertas (MEM-02, parcial)
 - Descobertas permanecem candidatas até duas fontes individuais distintas confirmarem o mesmo contexto com evidências próprias.
 - Repetições do mesmo indivíduo não contam como confirmação independente; a validação manual também respeita o limiar.
 - A recompensa +2 é reivindicada uma única vez para a primeira evidência quando a descoberta é promovida.
 - O executor A→B aplica a reivindicação ao autor original e registra o ajuste tardio no log, inclusive após o encerramento da vida.
 - Schema v3 migra registros antigos de fonte única para candidatos sem apagar o histórico. Testes adicionados, não executados.
 
-### Memória coletiva: identidade canônica de evidência semântica (CP-089, parcial)
+### Memória coletiva: identidade canônica de evidência semântica (MEM-01, parcial)
 - A consolidação agora identifica a evidência pela mensagem de origem (`sender_id`, `episode_id` e `message_id`), não pelo receptor que a interpretou.
 - Receber a mesma mensagem em vários indivíduos deixa de multiplicar a contagem global de evidências; mensagens de origem diferentes permanecem independentes.
 - Adicionado teste de regressão para dois receptores consolidando a mesma mensagem. Não executado; reservado à validação final.
+
+### Editor de fases: paleta integrada ao canvas (CP-089, parcial)
+- A faixa de ferramentas agora flutua sobre a parte inferior do canvas, com rolagem horizontal e seleção direta.
+- A Biblioteca permanece como consulta de detalhes, mas não é necessária para escolher ferramentas.
+- Previews de forma e cor são derivados do catálogo declarativo, com fallback para ferramentas sem entidade.
+- Contrato estático adicionado. Testes e build não executados.
 
 ### Editor de fases: previews visuais na paleta (CP-088, parcial)
 - A faixa de ferramentas exibe glifos e amostras de cor por tipo; a Biblioteca mostra forma e cor do catálogo declarativo.

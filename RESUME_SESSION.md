@@ -377,7 +377,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Próximo submódulo:** revisar a Fase 6 linha a linha contra o código para identificar itens ainda parciais (paredes/obstáculos, plataformas/áreas especiais, identificadores e referências, duplicação de grupos, validação de referências e catálogo). Implementar pendências reais antes de avançar à Fase 7.
 
 
-## Retomada da execução autônoma — 2026-12-04 (CP-089/CP-090)
+## Retomada da execução autônoma — 2026-12-04 (MEM-01/MEM-02)
 
 - **Branch autorizada:** main.
 - **Último checkpoint de código/documentação:** 98655d1abe3cf5de7dc36c74544c6cc219830c80.
@@ -391,3 +391,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Percentual:** não declarado. O Roadmap contém fases parciais e pendências de integração/validação que ainda precisam ser auditadas integralmente.
 - **Próximo submódulo:** auditar e implementar consulta sob demanda da memória individual/herdada, sem copiar todo o catálogo global para cada vida e sem converter informação herdada/recebida em nova evidência. Depois avançar para comunicação voluntária e escalonamento de encerramentos/nascimentos.
 - **Dados de experimentos:** não foram lidos, alterados, importados ou reutilizados. A branch divergente do PR #12 permanece intocada.
+
+
+## Fase 6 — paleta integrada ao canvas (CP-089, implementação publicada)
+
+- A faixa de ferramentas foi movida para dentro do canvas, como dock flutuante inferior com rolagem horizontal.
+- Seleção de ferramenta permanece direta e acessível; a Biblioteca não é necessária para escolher.
+- Forma/cor de preview são lidas do catálogo declarativo para ferramentas com entidade; ferramentas de edição usam fallback visual.
+- Próximo: propriedades avançadas de floor.
+- Testes/build não executados; contrato estático adicionado e reservado à validação final.

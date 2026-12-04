@@ -7,7 +7,7 @@ Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do
 **Legenda:** `[x]` concluído com evidência; `[~]` implementação escrita, integração/validação final pendente; `[ ]` pendente.
 
 
-## Estado documental vigente — 2026-12-03
+## Estado documental vigente — 2026-12-04
 
 Este bloco é a referência mais recente e prevalece sobre notas históricas abaixo quando estas ainda dizem que testes/build não foram executados. Os registros de cada checkpoint preservam o que era conhecido na data original.
 
@@ -21,7 +21,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Índice da cobertura e escopo real do workflow: [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md). Histórico de números: [TEST_RESULTS.md](TEST_RESULTS.md).
 
 
-## CP-090: confirmação independente de descobertas coletivas (parcial)
+## MEM-02: confirmação independente de descobertas coletivas (parcial)
 
 - A descoberta começa como candidata; um único relato não a promove automaticamente a validated.
 - A validação automática exige evidências elegíveis de pelo menos dois individual_id distintos no mesmo contexto, com estado, ação e consequência próprios.
@@ -32,7 +32,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - A migração do schema v2 para v3 preserva o histórico e rebaixa registros legados validados com apenas uma fonte para candidatos; recompensas históricas já registradas não são apagadas.
 - Adicionado teste de regressão para duas fontes, repetição pelo mesmo indivíduo e bloqueio de validação manual prematura. Testes/builds não executados; reservados à validação final.
 
-## CP-089: identidade canônica da evidência semântica coletiva (parcial)
+## MEM-01: identidade canônica da evidência semântica coletiva (parcial)
 
 - A consolidação de `interpreted_semantic_evidence` agora usa a identidade da mensagem de origem (`sender_id + episode_id + message_id`) como identidade estável da evidência.
 - O receptor não é incluído no hash nem na proveniência canônica. Vários indivíduos podem manter interpretações locais da mesma mensagem, mas a herança global registra uma única evidência.
@@ -122,6 +122,14 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 
 ## CP-088: previews visuais na paleta do editor (parcial)
+## CP-089: paleta de ferramentas integrada ao canvas (parcial)
+
+- A seleção de ferramentas foi movida para uma faixa flutuante sobre o próprio canvas, ancorada na parte inferior e com rolagem horizontal.
+- Cada chip mantém seleção direta e acessível, sem abrir a Biblioteca; a Biblioteca continua disponível para consultar detalhes e propriedades do catálogo.
+- Glifos e cores de preview das ferramentas de elementos passam a usar shape e preview_color do catálogo declarativo, com fallback visual para ferramentas de edição sem entidade.
+- Adicionado contrato estático da UI para garantir a presença da paleta sobre o canvas e o uso dos previews do catálogo. Testes/builds não executados, reservados à validação final.
+- Próximo submódulo da Fase 6: propriedades avançadas de floor.
+
 
 - A faixa de ferramentas agora exibe glifo e amostra de cor por ferramenta, incluindo formas circulares, retangulares e a linha fina de `path`.
 - A Biblioteca usa `shape` e `preview_color` do catálogo declarativo para mostrar uma amostra visual junto aos dados de cada elemento.

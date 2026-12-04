@@ -8,12 +8,14 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -146,6 +149,107 @@ private fun Tool.blockType(): BlockType? = when (this) {
     Tool.Enemy -> BlockType.Enemy
     else -> null
 }
+
+private fun Tool.catalogEntityType(): String? = when (this) {
+    Tool.Floor -> "floor"
+    Tool.Path -> "path"
+    Tool.Wall -> "wall"
+    Tool.Obstacle -> "obstacle"
+    Tool.Platform -> "platform"
+    Tool.Trap -> "trap"
+    Tool.Hazard -> "damage_zone"
+    Tool.SafeZone -> "safe_zone"
+    Tool.Key -> "key"
+    Tool.Door -> "door"
+    Tool.Teleporter -> "teleporter"
+    Tool.Crate -> "crate"
+    Tool.MovingObstacle -> "moving_obstacle"
+    Tool.Enemy -> "enemy"
+    else -> null
+}
+
+private fun toolForElement(entityType: String): Tool? = when (entityType) {
+    "floor" -> Tool.Floor
+    "path" -> Tool.Path
+    "wall" -> Tool.Wall
+    "obstacle" -> Tool.Obstacle
+    "platform" -> Tool.Platform
+    "trap" -> Tool.Trap
+    "damage_zone" -> Tool.Hazard
+    "safe_zone" -> Tool.SafeZone
+    "key" -> Tool.Key
+    "door" -> Tool.Door
+    "teleporter" -> Tool.Teleporter
+    "crate" -> Tool.Crate
+    "moving_obstacle" -> Tool.MovingObstacle
+    "enemy" -> Tool.Enemy
+    else -> null
+}
+
+private fun Tool.previewColor(catalog: List<ElementDefinitionInfo>): Color {
+    val catalogColor = catalogEntityType()?.let { type ->
+        catalog.firstOrNull { it.entityType == type }?.previewColor
+    }
+    return parseEditorColor(catalogColor, previewColor())
+}
+
+private fun Tool.previewGlyph(catalog: List<ElementDefinitionInfo>): String {
+    val catalogShape = catalogEntityType()?.let { type ->
+        catalog.firstOrNull { it.entityType == type }?.shape
+    }
+    return when (catalogShape) {
+        "circle" -> "●"
+        "line" -> "━"
+        "rect", "rectangle" -> "■"
+        else -> previewGlyph()
+    }
+}
+
+@Composable
+private fun CanvasToolPalette(
+    selectedTool: Tool,
+    catalog: List<ElementDefinitionInfo>,
+    modifier: Modifier = Modifier,
+    onSelect: (Tool) -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        tonalElevation = 4.dp,
+        shadowElevation = 5.dp,
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(Tool.values().toList(), key = { it.name }) { item ->
+                FilterChip(
+                    selected = selectedTool == item,
+                    onClick = { onSelect(item) },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Selecionar ferramenta: ${item.label}"
+                    },
+                    label = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                item.previewGlyph(catalog),
+                                color = item.previewColor(catalog),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(item.label, maxLines = 1)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 fun PhaseEditorScreen(
@@ -370,24 +474,18 @@ fun PhaseEditorScreen(
                 },
                 onEraseCell = eraseCell,
             )
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(Tool.values().toList()) { item ->
-                FilterChip(
-                    selected = tool == item,
-                    onClick = {
-                        tool = item
-                        if (item != Tool.SelectCells) cellSelection = GridCellSelection()
-                        if (item != Tool.Select) selectedPoint = null
-                    },
-                    label = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(item.previewGlyph(), color = item.previewColor(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(item.label)
-                    }
+            CanvasToolPalette(
+                selectedTool = tool,
+                catalog = catalog,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                onSelect = { item ->
+                    tool = item
+                    if (item != Tool.SelectCells) cellSelection = GridCellSelection()
+                    if (item != Tool.Select) selectedPoint = null
                 },
-                )
-            }
+            )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Camadas", style = MaterialTheme.typography.labelLarge)
@@ -935,23 +1033,7 @@ fun PhaseEditorScreen(
                 } else {
                     LazyColumn(Modifier.heightIn(max = 440.dp)) {
                         items(catalog, key = { it.entityType }) { element ->
-                            val toolForElement = when (element.entityType) {
-                                "floor" -> Tool.Floor
-                                "path" -> Tool.Path
-                                "wall" -> Tool.Wall
-                                "obstacle" -> Tool.Obstacle
-                                "platform" -> Tool.Platform
-                                "trap" -> Tool.Trap
-                                "damage_zone" -> Tool.Hazard
-                                "safe_zone" -> Tool.SafeZone
-                                "key" -> Tool.Key
-                                "door" -> Tool.Door
-                                "teleporter" -> Tool.Teleporter
-                                "crate" -> Tool.Crate
-                                "moving_obstacle" -> Tool.MovingObstacle
-                                "enemy" -> Tool.Enemy
-                                else -> null
-                            }
+                            val toolForElement = toolForElement(element.entityType)
                             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                                 Row(
                                     Modifier.fillMaxWidth(),
