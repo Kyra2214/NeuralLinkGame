@@ -75,4 +75,15 @@ class MovingObstacleDraftTest {
         assertNotNull(result.error)
         assertFalse(result.draft.isReady)
     }
+
+    @Test
+    fun routeRespectsTheRotatedObstacleClearanceAtWorldEdges() {
+        val result = draft().updateBlock(
+            0, BlockType.MovingObstacle, 2, 1,
+            route = listOf(Cell(0, 0), Cell(6, 6)),
+        )
+        assertNotNull(result.error)
+        assertFalse(result.draft.isReady)
+    }
+
 }
