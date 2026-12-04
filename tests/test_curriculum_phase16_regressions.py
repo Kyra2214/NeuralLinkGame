@@ -1,6 +1,7 @@
 """Regressões do curriculum: retenção por indivíduo e metadados preservados."""
 
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
@@ -100,6 +101,52 @@ def test_dataset_split_rejects_same_phase_identity_pointing_to_two_sources():
 
     with pytest.raises(ValueError, match="fontes diferentes"):
         PhaseDatasetSplitter().split((first, second, other), seed=9)
+
+def test_final_curriculum_metadata_is_written_to_a_checkpoint():
+    phase = create_simple_route_phase()
+    episode = SimpleNamespace(
+        phase=phase,
+        status="success",
+        objectives=SimpleNamespace(statuses={}),
+    )
+    member = SimpleNamespace(member_id="member-a", episode=episode, generation=0)
+    initial = SimpleNamespace(members=[member], metadata={}, generation=0)
+    final_population = SimpleNamespace(members=[member], metadata={}, generation=1)
+
+    class Checkpoints:
+        def __init__(self):
+            self.calls = []
+
+        def save(self, checkpoint_id, population, **kwargs):
+            self.calls.append((checkpoint_id, population, kwargs))
+
+    checkpoints = Checkpoints()
+    stagnation = SimpleNamespace(is_stagnant=False)
+    cycle = SimpleNamespace(
+        next_population=final_population,
+        evaluation=SimpleNamespace(ranked=(SimpleNamespace(completed=True),)),
+        stagnation=stagnation,
+    )
+    coordinator = SimpleNamespace(
+        checkpoints=checkpoints,
+        genealogy=object(),
+        history=[],
+        run_generation=lambda population, seed, parallel: cycle,
+    )
+    orchestrator = CurriculumTrainingOrchestrator(
+        coordinator,
+        phase_provider=lambda difficulty, generation, seed: phase,
+    )
+
+    result = orchestrator.run(initial, generation_count=1, seed=11)
+
+    assert result.final_population is final_population
+    assert len(checkpoints.calls) == 1
+    checkpoint_id, saved_population, metadata = checkpoints.calls[0]
+    assert checkpoint_id == "curriculum-final-generation-0001"
+    assert saved_population.metadata["curriculum_scheduler"]["current"] == 0.0
+    assert "curriculum_skill_ledger" in saved_population.metadata
+    assert metadata["stagnation"] is stagnation
 
 
 def test_curriculum_restore_rejects_non_boolean_retention_and_transfer_flags():
