@@ -908,3 +908,36 @@ def test_grid_editor_rejects_invalid_group_ids(tmp_path, group_id):
     )
     assert response["ok"] is False
     assert "group_id" in response["error"]["message"]
+
+
+def test_scenario_rules_are_preserved_on_generic_grid_entities(tmp_path):
+    rules = [{
+        "condition": {
+            "type": "event",
+            "event_name": "switch.activated",
+            "source_entity_id": "block-0002",
+        },
+        "actions": [{
+            "type": "activate_entity",
+            "target_entity_id": "block-0002",
+            "enabled": True,
+        }],
+        "once": False,
+    }]
+    response = _create(
+        tmp_path,
+        blocks=[
+            {
+                "type": "wall", "col": 2, "row": 2, "w": 1, "h": 1,
+                "properties": {"rules": rules},
+            },
+            {"type": "obstacle", "col": 5, "row": 2, "w": 1, "h": 1},
+        ],
+    )
+    assert response["ok"], response
+    service = CoreService(tmp_path / "project")
+    payload = json.loads(
+        service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    )["payload"]
+    wall = next(item for item in payload["entities"] if item["entity_type"] == "wall")
+    assert wall["properties"]["rules"] == rules
