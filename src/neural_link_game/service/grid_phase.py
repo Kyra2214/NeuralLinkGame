@@ -40,6 +40,7 @@ BLOCK_TYPES: dict[str, tuple[str, bool]] = {
     "teleporter": ("#8b68bd", False),
     "crate": ("#9a7656", True),
     "moving_obstacle": ("#b18a4a", True),
+    "enemy": ("#b84c54", False),
 }
 
 
@@ -69,7 +70,7 @@ class GridBlock:
 
     @property
     def footprint_width(self) -> int:
-        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
+        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
             return self.width
         angle = radians(self.rotation_degrees)
         return max(1, ceil(abs(self.width * cos(angle)) + abs(self.height * sin(angle)) - 1e-9))
@@ -90,6 +91,8 @@ class GridBlock:
         if self.block_type == "key":
             return 0.2
         if self.block_type == "teleporter":
+            return 0.4
+        if self.block_type == "enemy":
             return 0.4
         return max(0.5 if self.block_type == "trap" else 0.75, minimum)
 
@@ -227,6 +230,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         "trap": {"radius", "damage", "trigger", "trigger_range", "delay_seconds"},
         "damage_zone": {"radius", "damage", "trigger", "trigger_range", "delay_seconds"},
         "safe_zone": {"radius"},
+        "enemy": {"radius", "behavior", "route", "target_entity_id", "guard_target_id", "speed", "detection_range", "fov_degrees", "guard_radius", "objective", "loop"},
     }.get(block_type, set())
     unknown = set(properties) - allowed_properties
     if unknown:
