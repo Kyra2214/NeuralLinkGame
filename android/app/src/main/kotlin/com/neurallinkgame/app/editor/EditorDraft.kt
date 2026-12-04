@@ -63,6 +63,8 @@ data class GridBlock(
     val objective: String = "protect",
     val thickness: Double = 0.25,
     val colorOverride: String? = null,
+    /** Identidade persistente do grupo visual ao qual este bloco pertence. */
+    val groupId: String? = null,
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -83,6 +85,7 @@ data class GridBlock(
         require(objective.isNotBlank())
         require(thickness.isFinite() && thickness > 0.0)
         require(colorOverride == null || Regex("^#[0-9A-Fa-f]{6}$").matches(colorOverride))
+        require(groupId == null || (groupId.isNotBlank() && groupId.length <= 64))
         if (type == BlockType.Key) require(keyId.isNotBlank())
     }
 
@@ -515,14 +518,69 @@ data class EditorDraft(
         return validateGroupPositions(indices, moved)
     }
 
+    private fun nextGroupId(): String {
+        val used = blocks.mapNotNull { it.groupId }.toSet()
+        var index = 1
+        while ("group-" + index.toString().padStart(4, '0') in used) index += 1
+        return "group-" + index.toString().padStart(4, '0')
+    }
+
+    /** Agrupa dois ou mais blocos editáveis; o identificador é persistido no rascunho da fase. */
+    fun groupBlocks(indices: Set<Int>): EditResult {
+        if (indices.size < 2 || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione ao menos dois blocos válidos para agrupar.")
+        }
+        if (indices.any { !editable(blocks[it]) }) {
+            return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        }
+        val groupId = nextGroupId()
+        return EditResult(copy(blocks = blocks.mapIndexed { index, block ->
+            if (index in indices) block.copy(groupId = groupId) else block
+        }))
+    }
+
+    /** Remove o vínculo de grupo apenas dos blocos selecionados. */
+    fun ungroupBlocks(indices: Set<Int>): EditResult {
+        if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione blocos válidos para desagrupar.")
+        }
+        if (indices.any { !editable(blocks[it]) }) {
+            return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        }
+        if (indices.none { blocks[it].groupId != null }) {
+            return EditResult(this, "A seleção não contém blocos agrupados.")
+        }
+        return EditResult(copy(blocks = blocks.mapIndexed { index, block ->
+            if (index in indices) block.copy(groupId = null) else block
+        }))
+    }
+
     /** Duplica um conjunto de blocos como grupo, com deslocamento de uma célula. */
     fun duplicateBlocks(indices: Set<Int>): EditResult {
         if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
             return EditResult(this, "Selecione blocos válidos.")
         }
         if (indices.any { !editable(blocks[it]) }) return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        val copiedGroupIds = indices.mapNotNull { blocks[it].groupId }.distinct()
+        val usedGroupIds = blocks.mapNotNull { it.groupId }.toMutableSet()
+        val newGroupIds = copiedGroupIds.associateWith { oldId ->
+            var suffix = 1
+            var candidate = "$oldId-copy-$suffix"
+            while (candidate in usedGroupIds) {
+                suffix += 1
+                candidate = "$oldId-copy-$suffix"
+            }
+            usedGroupIds.add(candidate)
+            candidate
+        }
         val copies = indices.sorted().map { index ->
-            blocks[index].let { it.copy(col = it.col + 1, row = it.row + 1) }
+            blocks[index].let { block ->
+                block.copy(
+                    col = block.col + 1,
+                    row = block.row + 1,
+                    groupId = block.groupId?.let { newGroupIds[it] },
+                )
+            }
         }
         if (blocks.size + copies.size > MAX_BLOCKS) {
             return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
@@ -923,8 +981,14 @@ data class EditorDraft(
                         }
                         else -> Unit
                     }
-                    array.put(JSONObject().put("type", it.type.wire).put("col", it.col).put("row", it.row).put("w", it.w).put("h", it.h).put("rotation_degrees", it.rotationDegrees).put("layer_id", it.layerId)
-                        .put("offset_x", it.offsetX).put("offset_y", it.offsetY).put("properties", properties))
+                    val blockJson = JSONObject()
+                        .put("type", it.type.wire).put("col", it.col).put("row", it.row)
+                        .put("w", it.w).put("h", it.h)
+                        .put("rotation_degrees", it.rotationDegrees).put("layer_id", it.layerId)
+                        .put("offset_x", it.offsetX).put("offset_y", it.offsetY)
+                        .put("properties", properties)
+                    if (it.groupId != null) blockJson.put("group_id", it.groupId)
+                    array.put(blockJson)
                 }
             },
         )
@@ -964,6 +1028,7 @@ data class EditorDraft(
                     h = item.getInt("h"),
                     rotationDegrees = item.optDouble("rotation_degrees", 0.0),
                     layerId = item.optString("layer_id", "default"),
+                    groupId = item.optString("group_id").takeIf { it.isNotBlank() },
                     offsetX = item.optDouble("offset_x", 0.0),
                     offsetY = item.optDouble("offset_y", 0.0),
                     keyId = item.optJSONObject("properties")?.optString("key_id")
