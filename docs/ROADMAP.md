@@ -856,6 +856,16 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Auditoria: [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md).
 - Próximo: biblioteca de prefabs/modelos reutilizáveis.
 
+## CP-110: biblioteca de prefabs reutilizáveis (2026-12-04)
+
+- Criado `FilePrefabRepository` em `prefabs/` com schema 1 e IDs seguros; operações `prefabs.list/get/save/delete` expostas pelo `CoreService`.
+- Android permite salvar seleção, listar modelos, inserir por toque na âncora e excluir com confirmação.
+- Geometria validada pelo serviço; grupos e pares de teletransportadores recebem IDs independentes ao inserir. Vínculos externos/incompletos são recusados.
+- Backup e NLGBundle já incluem `prefabs/`.
+- Testes Python/JUnit e contrato Android adicionados, não executados; sem build ou validação em aparelho.
+- Auditoria: [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md).
+- Próximo: desenho dedicado de caminhos/paredes e edição visual de sensores/áreas de percepção.
+
 ## Fase 18: editor avançado e experiência de criação
 
 ### Objetivo
@@ -881,7 +891,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
 - [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical com validação geométrica. CP-108/109 adicionaram grupos persistentes por `group_id`, seleção do grupo como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo em torno do centro comum. IDs são preservados no `metadata.grid_editor` e em `PhaseEntity.group_id`; o runtime não interpreta grupos. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam biblioteca de prefabs reutilizáveis, hierarquia em árvore, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md) e [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md). Validação Android permanece pendente.
+**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. Grupos e pares de teletransportadores recebem IDs novos ao inserir. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam hierarquia em árvore, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md). Validação Android permanece pendente.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
