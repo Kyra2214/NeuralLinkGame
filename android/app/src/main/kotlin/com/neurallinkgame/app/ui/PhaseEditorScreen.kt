@@ -307,6 +307,7 @@ fun PhaseEditorScreen(
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
     var showPrefabLibrary by rememberSaveable { mutableStateOf(false) }
     var showSavePrefabDialog by rememberSaveable { mutableStateOf(false) }
+    var prefabToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var prefabNameText by rememberSaveable { mutableStateOf("") }
     var newLayerName by rememberSaveable { mutableStateOf("") }
     var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
@@ -1304,7 +1305,7 @@ fun PhaseEditorScreen(
                                     showPrefabLibrary = false
                                 }) { Text("Inserir") }
                                 TextButton(onClick = {
-                                    onDeletePrefab(prefab.prefabId)
+                                    prefabToDeleteId = prefab.prefabId
                                 }) { Text("Excluir") }
                             }
                         }
@@ -1313,6 +1314,22 @@ fun PhaseEditorScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showPrefabLibrary = false }) { Text("Fechar") }
+            },
+        )
+    }
+    if (prefabToDeleteId != null) {
+        AlertDialog(
+            onDismissRequest = { prefabToDeleteId = null },
+            title = { Text("Excluir modelo?") },
+            text = { Text("O modelo será removido da biblioteca do projeto. As fases que já o utilizaram não serão alteradas.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    prefabToDeleteId?.let(onDeletePrefab)
+                    prefabToDeleteId = null
+                }) { Text("Excluir") }
+            },
+            dismissButton = {
+                TextButton(onClick = { prefabToDeleteId = null }) { Text("Cancelar") }
             },
         )
     }
