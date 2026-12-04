@@ -405,6 +405,7 @@ class ScenarioSystem:
                 abs(trap_entity.transform.scale.x),
                 abs(trap_entity.transform.scale.y),
             )
+            eligible_agents = []
             for agent in agents:
                 collider = agent.components.try_get(CircleCollider)
                 agent_radius = collider.world_radius(agent.transform) if collider is not None else 0.0
@@ -412,51 +413,55 @@ class ScenarioSystem:
                 distance = hypot(offset.x, offset.y)
                 touching = distance <= zone_radius + agent_radius
                 in_proximity = distance <= max(zone_radius, trap.trigger_range) + agent_radius
+                eligible = (
+                    in_proximity if trap.trigger_mode == "proximity" else touching
+                )
+                if eligible:
+                    eligible_agents.append(agent)
 
-                if trap.trigger_mode == "contact":
-                    eligible = touching
-                elif trap.trigger_mode == "proximity":
-                    eligible = in_proximity
-                else:
-                    eligible = touching
-                    if eligible:
-                        trap.elapsed_seconds += delta_seconds
+            # A armadilha só rearma quando todos os indivíduos saem da área.
+            # Um indivíduo fora não pode rearmar a armadilha sob outro que continua dentro.
+            if not eligible_agents:
+                if trap.trigger_mode != "timed":
+                    trap.armed = True
+                continue
+            if trap.trigger_mode == "timed":
+                # O relógio é global por armadilha e avança uma vez por tick,
+                # independentemente de quantos indivíduos estejam sobrepostos.
+                trap.elapsed_seconds += delta_seconds
+                if trap.elapsed_seconds < trap.delay_seconds:
+                    continue
+            if not trap.armed:
+                continue
 
-                if not eligible:
-                    if trap.trigger_mode != "timed":
-                        trap.armed = True
-                    continue
-                if not trap.armed:
-                    continue
-                if trap.trigger_mode == "timed" and trap.elapsed_seconds < trap.delay_seconds:
-                    continue
-
-                health = agent.components.try_get(Health)
-                remaining = health.current if health is not None else None
-                defeated = health.apply_damage(trap.damage) if health is not None else trap.damage > 0
-                remaining = health.current if health is not None else remaining
-                trap.armed = False
+            # Uma armadilha representa um disparo por ciclo de ocupação.
+            agent = eligible_agents[0]
+            health = agent.components.try_get(Health)
+            remaining = health.current if health is not None else None
+            defeated = health.apply_damage(trap.damage) if health is not None else trap.damage > 0
+            remaining = health.current if health is not None else remaining
+            trap.armed = False
+            world.emit_event(
+                "trap.triggered",
+                {
+                    "entity_id": trap_entity.entity_id,
+                    "agent_id": agent.entity_id,
+                    "trigger_mode": trap.trigger_mode,
+                    "damage": trap.damage,
+                    "health_remaining": remaining,
+                },
+            )
+            if defeated:
                 world.emit_event(
-                    "trap.triggered",
+                    "entity.died",
                     {
-                        "entity_id": trap_entity.entity_id,
-                        "agent_id": agent.entity_id,
-                        "trigger_mode": trap.trigger_mode,
-                        "damage": trap.damage,
-                        "health_remaining": remaining,
+                        "entity_id": agent.entity_id,
+                        "cause": "trap",
+                        "trap_id": trap_entity.entity_id,
                     },
                 )
-                if defeated:
-                    world.emit_event(
-                        "entity.died",
-                        {
-                            "entity_id": agent.entity_id,
-                            "cause": "trap",
-                            "trap_id": trap_entity.entity_id,
-                        },
-                    )
-                if trap.trigger_mode == "timed":
-                    trap.elapsed_seconds = 0.0
+            if trap.trigger_mode == "timed":
+                trap.elapsed_seconds = 0.0
 
     @staticmethod
     def _process_teleporters(world: World) -> None:
