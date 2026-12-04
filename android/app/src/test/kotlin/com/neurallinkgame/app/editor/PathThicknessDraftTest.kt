@@ -32,10 +32,8 @@ class PathThicknessDraftTest {
     @Test
     fun pathThicknessMustBePositiveAndFitTheWorld() {
         val invalid = draft().updateBlock(0, BlockType.Path, 5, 1, thickness = 0.0)
-        val outside = draft().updateBlock(
-            0, BlockType.Path, 5, 1, thickness = 2.0,
-            offsetY = -0.4,
-        )
+        val edgeDraft = draft().copy(blocks = listOf(GridBlock(BlockType.Path, 2, 0, 5, 1)))
+        val outside = edgeDraft.updateBlock(0, BlockType.Path, 5, 1, thickness = 2.0)
         assertNotNull(invalid.error)
         assertNotNull(outside.error)
         assertFalse(outside.draft.blocks.single().thickness == 2.0)
