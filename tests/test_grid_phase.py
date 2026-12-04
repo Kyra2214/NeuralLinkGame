@@ -668,3 +668,54 @@ def test_trap_and_zone_properties_reject_invalid_values(tmp_path, block_type, pr
     response = _create(tmp_path, blocks=[block])
     assert response["ok"] is False
     assert message in response["error"]["message"]
+
+
+@pytest.mark.parametrize("properties, behavior_type", [
+    ({
+        "behavior": "patrol",
+        "route": [{"x": 3.5, "y": 6.5}, {"x": 6.5, "y": 6.5}],
+        "speed": 1.5, "loop": True,
+    }, "PatrolBehavior"),
+    ({
+        "behavior": "pursue", "target_entity_id": "start",
+        "route": [], "speed": 1.7, "detection_range": 7.0, "fov_degrees": 120.0,
+    }, "ProximityPursuitBehavior"),
+    ({
+        "behavior": "guard", "target_entity_id": "start", "guard_target_id": "goal",
+        "route": [], "speed": 1.2, "detection_range": 4.0, "guard_radius": 2.5,
+    }, "GuardBehavior"),
+])
+def test_enemy_behaviors_are_created_and_loaded_from_grid_editor(tmp_path, properties, behavior_type):
+    from neural_link_game.domain.scenario_components import BehaviorComponent
+    from neural_link_game.engine.phase_loader import PhaseLoader
+    from neural_link_game.engine.scenario import GuardBehavior, PatrolBehavior, ProximityPursuitBehavior
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    block = {"type": "enemy", "col": 3, "row": 3, "w": 1, "h": 1, "properties": properties}
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=[block]))
+    assert created["ok"], created
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    loaded = PhaseLoader().load(phase)
+    enemy = loaded.world.get_entity("block-0001")
+    behavior = enemy.components.get(BehaviorComponent).behavior
+    expected = {
+        "PatrolBehavior": PatrolBehavior,
+        "ProximityPursuitBehavior": ProximityPursuitBehavior,
+        "GuardBehavior": GuardBehavior,
+    }[behavior_type]
+    assert isinstance(behavior, expected)
+
+
+@pytest.mark.parametrize("properties, message", [
+    ({"behavior": "patrol", "route": []}, "dois pontos"),
+    ({"behavior": "pursue", "target_entity_id": "missing", "route": []}, "referenciar alvo"),
+    ({"behavior": "guard", "target_entity_id": "start", "guard_target_id": "missing", "route": []}, "referenciar objeto protegido"),
+    ({"behavior": "pursue", "target_entity_id": "start", "fov_degrees": 361, "route": []}, "fov_degrees"),
+])
+def test_enemy_grid_editor_rejects_invalid_behavior_configuration(tmp_path, properties, message):
+    block = {"type": "enemy", "col": 3, "row": 3, "w": 1, "h": 1, "properties": properties}
+    response = _create(tmp_path, blocks=[block])
+    assert response["ok"] is False
+    assert message in response["error"]["message"]
