@@ -33,6 +33,86 @@ enum class BlockType(
     Enemy("enemy", "Inimigo", false, true),
 }
 
+data class EditorRuleCondition(
+    val type: String,
+    val targetEntityId: String? = null,
+    val radius: Double? = null,
+    val itemId: String? = null,
+    val eventName: String? = null,
+    val sourceEntityId: String? = null,
+)
+
+data class EditorRuleAction(
+    val type: String,
+    val state: String? = null,
+    val eventName: String? = null,
+    val targetEntityId: String? = null,
+    val isOpen: Boolean? = null,
+    val enabled: Boolean? = null,
+    val impulse: Double? = null,
+)
+
+data class EditorScenarioRule(
+    val condition: EditorRuleCondition,
+    val actions: List<EditorRuleAction>,
+    val once: Boolean = true,
+)
+
+private fun EditorScenarioRule.toJson(): JSONObject {
+    val conditionJson = JSONObject().put("type", condition.type)
+    condition.targetEntityId?.let { conditionJson.put("target_entity_id", it) }
+    condition.radius?.let { conditionJson.put("radius", it) }
+    condition.itemId?.let { conditionJson.put("item_id", it) }
+    condition.eventName?.let { conditionJson.put("event_name", it) }
+    condition.sourceEntityId?.let { conditionJson.put("source_entity_id", it) }
+    val actionsJson = JSONArray()
+    actions.forEach { action ->
+        val item = JSONObject().put("type", action.type)
+        action.state?.let { item.put("state", it) }
+        action.eventName?.let { item.put("event_name", it) }
+        action.targetEntityId?.let {
+            if (action.type == "open_door") item.put("door_entity_id", it)
+            else item.put("target_entity_id", it)
+        }
+        action.isOpen?.let { item.put("is_open", it) }
+        action.enabled?.let { item.put("enabled", it) }
+        action.impulse?.let { item.put("impulse", it) }
+        actionsJson.put(item)
+    }
+    return JSONObject().put("condition", conditionJson).put("actions", actionsJson).put("once", once)
+}
+
+private fun parseEditorRules(array: JSONArray?): List<EditorScenarioRule> {
+    if (array == null) return emptyList()
+    return List(array.length()) { index ->
+        val rule = array.getJSONObject(index)
+        val rawCondition = rule.getJSONObject("condition")
+        val condition = EditorRuleCondition(
+            type = rawCondition.getString("type"),
+            targetEntityId = rawCondition.optString("target_entity_id").takeIf { it.isNotBlank() },
+            radius = if (rawCondition.has("radius")) rawCondition.optDouble("radius") else null,
+            itemId = rawCondition.optString("item_id").takeIf { it.isNotBlank() },
+            eventName = rawCondition.optString("event_name").takeIf { it.isNotBlank() },
+            sourceEntityId = rawCondition.optString("source_entity_id").takeIf { it.isNotBlank() },
+        )
+        val rawActions = rule.optJSONArray("actions") ?: JSONArray()
+        val actions = List(rawActions.length()) { actionIndex ->
+            val item = rawActions.getJSONObject(actionIndex)
+            EditorRuleAction(
+                type = item.getString("type"),
+                state = item.optString("state").takeIf { it.isNotBlank() },
+                eventName = item.optString("event_name").takeIf { it.isNotBlank() },
+                targetEntityId = (item.optString("target_entity_id")
+                    .ifBlank { item.optString("door_entity_id") }).takeIf { it.isNotBlank() },
+                isOpen = if (item.has("is_open")) item.optBoolean("is_open") else null,
+                enabled = if (item.has("enabled")) item.optBoolean("enabled") else null,
+                impulse = if (item.has("impulse")) item.optDouble("impulse") else null,
+            )
+        }
+        EditorScenarioRule(condition, actions, rule.optBoolean("once", true))
+    }
+}
+
 /** Retângulo de quadrados: [w] × [h] a partir de ([col], [row]). */
 data class GridBlock(
     val type: BlockType, val col: Int, val row: Int, val w: Int, val h: Int,
@@ -67,6 +147,8 @@ data class GridBlock(
     val colorOverride: String? = null,
     /** Identidade persistente do grupo visual ao qual este bloco pertence. */
     val groupId: String? = null,
+    /** Regras visuais de condição → ações anexadas à entidade. */
+    val rules: List<EditorScenarioRule> = emptyList(),
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -88,6 +170,7 @@ data class GridBlock(
         require(thickness.isFinite() && thickness > 0.0)
         require(colorOverride == null || Regex("^#[0-9A-Fa-f]{6}$").matches(colorOverride))
         require(groupId == null || (groupId.isNotBlank() && groupId.length <= 64))
+        require(rules.all { it.actions.isNotEmpty() })
         if (type == BlockType.Key) require(keyId.isNotBlank())
     }
 
@@ -882,6 +965,7 @@ data class EditorDraft(
         objective: String? = null,
         thickness: Double? = null,
         color: String? = null,
+        rules: List<EditorScenarioRule>? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -1030,6 +1114,7 @@ data class EditorDraft(
             objective = nextObjective,
             thickness = nextThickness,
             colorOverride = nextColor,
+            rules = rules ?: block.rules,
         )
         val radians = Math.toRadians(angle)
         val physicalWidth = if (updated.type == BlockType.Path) updated.physicalWidth else width.toDouble()
@@ -1161,6 +1246,11 @@ data class EditorDraft(
                         .put("offset_x", it.offsetX).put("offset_y", it.offsetY)
                         .put("properties", properties)
                     if (it.groupId != null) blockJson.put("group_id", it.groupId)
+                    if (it.rules.isNotEmpty()) {
+                        properties.put("rules", JSONArray().also { ruleArray ->
+                            it.rules.forEach { ruleArray.put(it.toJson()) }
+                        })
+                    }
                     array.put(blockJson)
                 }
             },
@@ -1202,6 +1292,7 @@ data class EditorDraft(
                     rotationDegrees = item.optDouble("rotation_degrees", 0.0),
                     layerId = item.optString("layer_id", "default"),
                     groupId = item.optString("group_id").takeIf { it.isNotBlank() },
+                    rules = parseEditorRules(item.optJSONObject("properties")?.optJSONArray("rules")),
                     offsetX = item.optDouble("offset_x", 0.0),
                     offsetY = item.optDouble("offset_y", 0.0),
                     keyId = item.optJSONObject("properties")?.optString("key_id")
