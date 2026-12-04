@@ -285,6 +285,68 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
                 damage=float(damage), trigger=trigger,
                 trigger_range=float(trigger_range), delay_seconds=float(delay_seconds),
             )
+    if block_type == "enemy":
+        radius = properties.get("radius", 0.4)
+        behavior = properties.get("behavior", "patrol")
+        route = properties.get("route", [])
+        speed = properties.get("speed", 1.0)
+        detection_range = properties.get("detection_range", 5.0)
+        fov_degrees = properties.get("fov_degrees", 360.0)
+        guard_radius = properties.get("guard_radius", 2.0)
+        objective = properties.get("objective", "protect")
+        loop = properties.get("loop", False)
+        if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not isfinite(radius) or radius <= 0:
+            raise GridPhaseError(f"{label}: radius do inimigo deve ser positivo e finito.")
+        if not isinstance(behavior, str) or behavior not in {"patrol", "pursue", "guard"}:
+            raise GridPhaseError(f"{label}: comportamento deve ser patrol, pursue ou guard.")
+        if not isinstance(route, list):
+            raise GridPhaseError(f"{label}: route deve ser uma lista de pontos.")
+        if behavior == "patrol" and len(route) < 2:
+            raise GridPhaseError(f"{label}: patrulha precisa de pelo menos dois pontos.")
+        normalized_route: list[dict[str, float]] = []
+        for point_index, point in enumerate(route):
+            if not isinstance(point, dict):
+                raise GridPhaseError(f"{label}: ponto {point_index} da rota deve ser um objeto x/y.")
+            x, y = point.get("x"), point.get("y")
+            if (
+                isinstance(x, bool) or not isinstance(x, (int, float)) or not isfinite(x)
+                or isinstance(y, bool) or not isinstance(y, (int, float)) or not isfinite(y)
+            ):
+                raise GridPhaseError(f"{label}: ponto {point_index} da rota precisa de coordenadas x/y finitas.")
+            normalized_route.append({"x": float(x), "y": float(y)})
+        if behavior == "patrol" and len({(point["x"], point["y"]) for point in normalized_route}) < 2:
+            raise GridPhaseError(f"{label}: patrulha precisa de dois pontos diferentes.")
+        if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not isfinite(speed) or speed < 0:
+            raise GridPhaseError(f"{label}: speed deve ser finita e não negativa.")
+        for key, value in (("detection_range", detection_range), ("fov_degrees", fov_degrees), ("guard_radius", guard_radius)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
+                raise GridPhaseError(f"{label}: {key} deve ser finito e não negativo.")
+        if fov_degrees > 360:
+            raise GridPhaseError(f"{label}: fov_degrees não pode exceder 360.")
+        if not isinstance(objective, str) or not objective.strip():
+            raise GridPhaseError(f"{label}: objective deve ser um texto não vazio.")
+        if not isinstance(loop, bool):
+            raise GridPhaseError(f"{label}: loop deve ser booleano.")
+        target_entity_id = properties.get("target_entity_id", "")
+        guard_target_id = properties.get("guard_target_id", "")
+        if behavior == "pursue" and (not isinstance(target_entity_id, str) or not target_entity_id.strip()):
+            raise GridPhaseError(f"{label}: comportamento pursue exige target_entity_id.")
+        if behavior == "guard" and (
+            not isinstance(target_entity_id, str) or not target_entity_id.strip()
+            or not isinstance(guard_target_id, str) or not guard_target_id.strip()
+        ):
+            raise GridPhaseError(f"{label}: comportamento guard exige target_entity_id e guard_target_id.")
+        properties.update(
+            radius=float(radius), behavior=behavior, route=normalized_route,
+            speed=float(speed), detection_range=float(detection_range),
+            fov_degrees=float(fov_degrees), guard_radius=float(guard_radius),
+            objective=objective.strip(), loop=loop,
+        )
+        if behavior in {"pursue", "guard"}:
+            properties["target_entity_id"] = target_entity_id.strip()
+        if behavior == "guard":
+            properties["guard_target_id"] = guard_target_id.strip()
+
     if block_type == "moving_obstacle":
         speed = properties.get("speed", 1.0)
         route = properties.get("route")
