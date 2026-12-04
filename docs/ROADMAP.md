@@ -883,6 +883,14 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Auditoria: [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md).
 - Próximo: edição visual de sensores e áreas de percepção.
 
+## CP-113: edição visual de sensores e percepção (2026-12-04)
+
+- Inimigos oferecem modo Sensor visual: raio de detecção e cone FOV são desenhados no canvas.
+- Arraste ajusta raio ou ângulo; aplicar salva `detection_range`/`fov_degrees`, cancelar descarta a prévia.
+- Testes JUnit e contrato Python adicionados, não executados. Sem build.
+- Auditoria: [AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md).
+- Próximo: editor visual de gatilhos e conexões entre eventos.
+
 ## Fase 18: editor avançado e experiência de criação
 
 ### Objetivo
@@ -896,7 +904,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar duplicação e rotação de grupos (CP-108/109: duplicação preserva composição com novos IDs de grupo; rotação em torno do centro comum com validação geométrica).
 - [~] Criar ferramentas de desenho de caminhos e paredes (CP-111: segmento reto contínuo horizontal/vertical/diagonal por arraste, espessura configurável; paredes já aceitam retângulo por arraste).
 - [~] Criar edição de rotas de patrulha visualmente (CP-112: adicionar pontos por toque, prévia no canvas, desfazer/limpar/cancelar/aplicar; arrastar/reordenar pontos e validação física pendentes).
-- [ ] Criar edição de sensores e áreas de percepção de entidades.
+- [~] Criar edição de sensores e áreas de percepção de entidades (CP-113: raio de detecção e cone FOV de inimigos com prévia/ajuste por arraste; outras entidades e oclusão ainda pendentes).
 - [ ] Criar edição visual de gatilhos e conexões entre eventos.
 - [ ] Criar ferramenta de teste da fase dentro do editor.
 - [ ] Permitir pausar, reiniciar e inspecionar entidades durante o teste.
@@ -908,7 +916,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
 - [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. CP-111 adicionou desenho de caminhos retos contínuos por arraste, incluindo diagonais e espessura configurável; paredes já são desenhadas como retângulos por arraste. CP-112 adicionou edição visual de rotas de patrulha com pontos por toque e prévia no canvas. Os controles de camadas e o inspetor contextual já existem, mas ainda não cobrem reordenação/exclusão avançada nem todos os contratos do catálogo. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam hierarquia em árvore, sensores/áreas de percepção, gatilhos e conexões, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md) e [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md) e [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md). Validação Android permanece pendente.
+**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. CP-111 adicionou desenho de caminhos retos contínuos por arraste, incluindo diagonais e espessura configurável; paredes já são desenhadas como retângulos por arraste. CP-112 adicionou edição visual de rotas de patrulha com pontos por toque e prévia no canvas. CP-113 adicionou edição visual do raio de detecção e cone FOV dos inimigos, com ajuste por arraste e prévia em tempo real. Os controles de camadas e o inspetor contextual já existem, mas ainda não cobrem reordenação/exclusão avançada nem todos os contratos do catálogo. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam hierarquia em árvore, sensores de outras entidades/oclusão, gatilhos e conexões, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md) e [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md) e [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md) e [AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md). Validação Android permanece pendente.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
