@@ -620,3 +620,11 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Desfazer ponto, limpar, cancelar e aplicar; validação de rota fica em `EditorDraft.updateBlock()`.
 - Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md`.
 - Próximo: edição visual de sensores/áreas de percepção.
+
+
+## CP-113 — edição visual de sensores (2026-12-04)
+
+- Inimigos têm modo Sensor visual com raio de detecção e cone FOV desenhados no canvas.
+- Modos Raio/Campo de visão ajustam por arraste; aplicar salva `detection_range`/`fov_degrees`, cancelar descarta.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md`.
+- Próximo: editor visual de gatilhos e conexões entre eventos.
