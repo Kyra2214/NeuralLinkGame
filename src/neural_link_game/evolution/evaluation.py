@@ -81,7 +81,10 @@ class GeneralizationResult:
     completed_phases: int
     success_rate: float
     mean_score: float
-    scores_by_phase: dict[str, int]
+    scores_by_phase: dict[str, float]
+    run_count: int
+    runs_by_phase: dict[str, int]
+    successes_by_phase: dict[str, int]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -91,6 +94,9 @@ class GeneralizationResult:
             "success_rate": self.success_rate,
             "mean_score": self.mean_score,
             "scores_by_phase": dict(self.scores_by_phase),
+            "run_count": self.run_count,
+            "runs_by_phase": dict(self.runs_by_phase),
+            "successes_by_phase": dict(self.successes_by_phase),
         }
 
 
@@ -160,26 +166,44 @@ class PopulationEvaluator:
         self,
         runs_by_member: Mapping[str, Iterable[Any]],
     ) -> tuple[GeneralizationResult, ...]:
+        """Agrega todas as repetições por fase, sem sobrescrever seeds/episódios."""
         reports: list[GeneralizationResult] = []
         for member_id, runs in sorted(runs_by_member.items()):
-            scores_by_phase: dict[str, int] = {}
-            completed_phases: set[str] = set()
+            scores: dict[str, list[int]] = {}
+            successes: dict[str, int] = {}
             for result in runs:
-                phase_id = str(result.phase_id)
-                scores_by_phase[phase_id] = int(result.score)
+                phase_id = result.phase_id
+                if not isinstance(phase_id, str) or not phase_id.strip():
+                    raise ValueError("Cada resultado de generalização precisa de phase_id não vazio.")
+                scores.setdefault(phase_id, []).append(int(result.score))
+                successes.setdefault(phase_id, 0)
                 if result.status == "success":
-                    completed_phases.add(phase_id)
-            phase_count = len(scores_by_phase)
+                    successes[phase_id] += 1
+            phase_count = len(scores)
             if phase_count == 0:
                 continue
+            runs_by_phase = {phase_id: len(values) for phase_id, values in scores.items()}
+            scores_by_phase = {
+                phase_id: sum(values) / len(values)
+                for phase_id, values in scores.items()
+            }
+            run_count = sum(runs_by_phase.values())
+            success_count = sum(successes.values())
+            completed_phases = sum(
+                successes[phase_id] == runs_by_phase[phase_id]
+                for phase_id in runs_by_phase
+            )
             reports.append(
                 GeneralizationResult(
                     member_id=member_id,
                     phase_count=phase_count,
-                    completed_phases=len(completed_phases),
-                    success_rate=len(completed_phases) / phase_count,
-                    mean_score=sum(scores_by_phase.values()) / phase_count,
+                    completed_phases=completed_phases,
+                    success_rate=success_count / run_count,
+                    mean_score=sum(sum(values) for values in scores.values()) / run_count,
                     scores_by_phase=scores_by_phase,
+                    run_count=run_count,
+                    runs_by_phase=runs_by_phase,
+                    successes_by_phase=successes,
                 )
             )
         return tuple(reports)
