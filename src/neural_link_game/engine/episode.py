@@ -211,6 +211,7 @@ class EpisodeRunner:
         # Quando ativo, uma saída neural decide se a experiência pendente será compartilhada.
         self.collective_publish_decision_enabled = False
         self._pending_collective_publications: list[dict[str, Any]] = []
+        self._neural_decision_for_next_step = False
         self.collective_receive_mode = "off"
         # 2+X: a evidência recebida vira sobreposição somente leitura, qualquer que seja o modo
         # de recebimento (o modo ``batch`` já tinha esse efeito).
@@ -846,9 +847,13 @@ class EpisodeRunner:
                     },
                     "deferred": True,
                 }
-                if self.collective_publish_decision_enabled:
+                if (
+                    self.collective_publish_decision_enabled
+                    and self._neural_decision_for_next_step
+                ):
                     self._queue_collective_publication(**candidate)
                 else:
+                    # Controladores externos não possuem saída neural de publicação.
                     self._dispatch_collective_publication(candidate)
             for event in self.world.recent_events:
                 if event.name not in {"item.collected", "door.opened", "entity.activated"}:
@@ -900,6 +905,7 @@ class EpisodeRunner:
                 episode_id=self.episode_id,
                 tick=self.world.tick,
             )
+        self._neural_decision_for_next_step = False
         done = self.status != "running"
         self.experience.append(
             ExperienceStep(
@@ -1019,6 +1025,7 @@ class EpisodeRunner:
             self._chat_ingested_tick = self.world.tick
             self._ingest_collective_messages()
             self._touch_observation()
+        self._neural_decision_for_next_step = True
         if hasattr(self.agent.brain, "forward_with_trace"):
             trace = self.agent.brain.forward_with_trace(observation)
             self.recorder.record_network_trace(
@@ -1033,7 +1040,7 @@ class EpisodeRunner:
             if len(neural_outputs) != self.agent.action_size + self.extra_output_size:
                 raise RuntimeError(
                     "Cérebro precisa de uma saída extra para cada decisão adicional "
-                    "(chat espacial e modo de plano)."
+                    "(aceite do chat, publicação voluntária e modo de plano)."
                 )
             extra = self.agent.action_size
             if self.spatial_chat_decision_enabled:
@@ -2097,6 +2104,7 @@ class EpisodeRunner:
         fresh.collective_publish_enabled = collective_publish_enabled
         fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
         fresh._pending_collective_publications = []
+        fresh._neural_decision_for_next_step = False
         fresh.collective_receive_mode = collective_receive_mode
         fresh.collective_evidence_overlay = collective_evidence_overlay
         fresh.collective_baseline = collective_baseline
