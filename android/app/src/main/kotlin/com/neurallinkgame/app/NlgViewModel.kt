@@ -32,6 +32,9 @@ data class UiState(
     val prefabs: List<PrefabSummary> = emptyList(),
     val prefabsLoading: Boolean = false,
     val pendingPrefabBlocks: List<GridBlock>? = null,
+    val phaseTest: PhaseTestUi? = null,
+    val phaseTestPlaying: Boolean = false,
+    val phaseTestLoading: Boolean = false,
     val preview: PhasePreview? = null,
     val previewIssues: List<PhaseIssue> = emptyList(),
     val experiments: List<ExperimentSummary> = emptyList(),
@@ -48,6 +51,7 @@ data class UiState(
 class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+    private var phaseTestJob: Job? = null
 
     init {
         refreshElementCatalog()
@@ -202,8 +206,102 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
         it.copy(draft = step.draft, draftHistory = step.history)
     }
 
-    fun discardDraft() = _state.update {
-        it.copy(draft = null, draftHistory = DraftHistory(), pendingPrefabBlocks = null)
+    fun discardDraft() {
+        if (_state.value.phaseTest != null) stopPhaseTest()
+        _state.update {
+            it.copy(draft = null, draftHistory = DraftHistory(), pendingPrefabBlocks = null)
+        }
+    }
+
+    fun startPhaseTest(draft: EditorDraft) = viewModelScope.launch {
+        if (!draft.isReady) {
+            notify("Defina os pontos A e B antes de testar a fase.")
+            return@launch
+        }
+        phaseTestJob?.cancel()
+        _state.update { it.copy(phaseTestLoading = true, phaseTest = null, phaseTestPlaying = false) }
+        repository.startPhaseTest(draft)
+            .onSuccess { test ->
+                _state.update { it.copy(phaseTest = test, phaseTestLoading = false) }
+            }
+            .onFailure {
+                fail(it)
+                _state.update { current -> current.copy(phaseTestLoading = false) }
+            }
+    }
+
+    fun movePhaseTest(dx: Double, dy: Double) = viewModelScope.launch {
+        val test = _state.value.phaseTest ?: return@launch
+        if (_state.value.phaseTestPlaying || _state.value.phaseTestLoading) return@launch
+        _state.update { it.copy(phaseTestLoading = true) }
+        repository.movePhaseTest(test.sessionId, dx, dy)
+            .onSuccess { result -> _state.update { it.copy(phaseTest = result) } }
+            .onFailure(::fail)
+        _state.update { it.copy(phaseTestLoading = false) }
+    }
+
+    fun stepPhaseTest() = viewModelScope.launch {
+        val test = _state.value.phaseTest ?: return@launch
+        if (_state.value.phaseTestPlaying || _state.value.phaseTestLoading) return@launch
+        _state.update { it.copy(phaseTestLoading = true) }
+        repository.stepPhaseTest(test.sessionId, 1)
+            .onSuccess { result -> _state.update { it.copy(phaseTest = result) } }
+            .onFailure(::fail)
+        _state.update { it.copy(phaseTestLoading = false) }
+    }
+
+    fun togglePhaseTestPlay() {
+        val current = _state.value
+        if (current.phaseTest == null) return
+        if (current.phaseTestPlaying) {
+            phaseTestJob?.cancel()
+            _state.update { it.copy(phaseTestPlaying = false) }
+            return
+        }
+        val sessionId = current.phaseTest.sessionId
+        _state.update { it.copy(phaseTestPlaying = true) }
+        phaseTestJob = viewModelScope.launch {
+            while (isActive) {
+                val test = _state.value.phaseTest ?: break
+                if (!test.phaseState.equals("running", ignoreCase = true)) break
+                val result = repository.stepPhaseTest(sessionId, 1)
+                if (result.isFailure) {
+                    result.exceptionOrNull()?.let(::fail)
+                    break
+                }
+                val updated = result.getOrThrow()
+                _state.update { it.copy(phaseTest = updated) }
+                if (!updated.phaseState.equals("running", ignoreCase = true)) break
+                delay(100)
+            }
+            _state.update { it.copy(phaseTestPlaying = false) }
+        }
+    }
+
+    fun restartPhaseTest() = viewModelScope.launch {
+        val test = _state.value.phaseTest ?: return@launch
+        phaseTestJob?.cancel()
+        _state.update { it.copy(phaseTestPlaying = false, phaseTestLoading = true) }
+        repository.restartPhaseTest(test.sessionId)
+            .onSuccess { result -> _state.update { it.copy(phaseTest = result) } }
+            .onFailure(::fail)
+        _state.update { it.copy(phaseTestLoading = false) }
+    }
+
+    fun inspectPhaseTest(entityId: String) = viewModelScope.launch {
+        val test = _state.value.phaseTest ?: return@launch
+        repository.inspectPhaseTest(test.sessionId, entityId)
+            .onSuccess { result -> _state.update { it.copy(phaseTest = result) } }
+            .onFailure(::fail)
+    }
+
+    fun stopPhaseTest() = viewModelScope.launch {
+        val test = _state.value.phaseTest ?: return@launch
+        phaseTestJob?.cancel()
+        repository.stopPhaseTest(test.sessionId).onFailure(::fail)
+        _state.update {
+            it.copy(phaseTest = null, phaseTestPlaying = false, phaseTestLoading = false)
+        }
     }
 
     fun saveDraft() = viewModelScope.launch {
