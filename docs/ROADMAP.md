@@ -660,6 +660,14 @@ Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experi�
 
 **Estado:** núcleo implementado: ciclo neural, episódios, observações/ações, recompensas incrementais, métricas independentes, experiência por transição, traces e snapshots/restauração. O episódio produz descobertas para novas células, coleta de itens, abertura de portas, ativação de entidades, conclusão de objetivos e solução da fase; a classificação contextual é delegada à memória. `report_wrong_path()` existe, mas a auditoria CP-100 não encontrou chamadores; erros continuam exigindo produtor semântico explícito, sem inferência por colisão. `EpisodeComparison` compara score, conclusão, passos e distância, porém falta o fluxo de seleção/apresentação no laboratório. A visualização individual permanece na Fase 24. Fase parcial até integração do laboratório e validação final.
 
+## CP-101: auditoria da Fase 13 e população padrão A→B (2026-12-04)
+
+- Auditoria confirmou fábrica, IDs/seeds distintos, mundos e cérebros isolados, runner lockstep, lote headless, threads opcionais, execução cooperativa em duas fases, estados e limites de recursos.
+- Corrigida divergência: o executor A→B usava 5 indivíduos por padrão embora a referência da fábrica e do Roadmap seja 10. Agora o padrão e a ajuda da CLI indicam 10; tamanho explícito continua permitido.
+- Visualização simultânea e acompanhamento visual pertencem à Fase 24. Threads não são declaradas mais rápidas sem benchmark.
+- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE13_POPULATION_2026-12-04.md](audits/AUDIT_PHASE13_POPULATION_2026-12-04.md).
+- Próximo: auditoria da Fase 14, avaliação, seleção e evolução.
+
 ## Fase 13: população e execução paralela
 
 ### Objetivo
@@ -679,7 +687,7 @@ Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáve
 
 **Entrega:** população observável, configurável e executável em lote.
 
-**Estado:** fábrica de população com dez indivíduos por padrão, cérebros independentes e seeds determinísticas; mundos/episódios isolados; runner lockstep, lote headless e opção de threads; identidade, geração, pais e histórico. A eliminação já possui estado de domínio, mas o mecanismo de seleção pertence à Fase 14. Persistência/checkpoints de população e validação final permanecem pendentes.
+**Estado:** fábrica de população com dez indivíduos por padrão, cérebros independentes e seeds determinísticas; mundos/episódios isolados; runner lockstep, lote headless e opção de threads; identidade, geração, pais e histórico. CP-101 alinhou também o executor A→B para iniciar com dez indivíduos ativos por padrão. A eliminação já possui estado de domínio, mas o mecanismo de seleção pertence à Fase 14. Checkpoints de gerações pertencem à Fase 14; visualização simultânea/seleção visual ficam na Fase 24. Validação final permanece pendente.
 
 ## Fase 14: avaliação, seleção e evolução
 
