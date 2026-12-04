@@ -1,4 +1,10 @@
 ## [Unreleased] - 2026-12-04
+### Editor de fases: auditoria de reabertura (CP-081)
+- Corrigido `docs/ANDROID.md`: fases criadas pelo editor podem ser reabertas e atualizadas preservando ID e incrementando revisão quando `metadata.grid_editor` está presente.
+- Fases antigas/externas sem o metadado canônico permanecem visualizáveis, mas não são reconstruídas por aproximação.
+- Inspecionados fluxo Compose, rascunho, histórico, ViewModel, repositório Android, conversão Python, validação e codec. Nenhuma alteração de produção; testes/build não executados.
+
+
 ### Física 2D: sincronização da documentação (CP-080)
 - `docs/PHYSICS.md` foi corrigido após inspeção do `PhysicsSystem`: colisão retângulo-retângulo e limites para corpos retangulares já existem; broad phase usa sweep-and-prune por AABB.
 - Documentada a distinção entre subpassos de até 0,2 unidade e CCD analítica, que ainda não existe.
