@@ -563,3 +563,20 @@ As evidências desse snapshot participam do protocolo de consolidação e da pre
 7. Medir tempo e memória de `load_inheritance()` com volume crescente de evidências, separando custo por número de registros de conhecimento e por número de evidências históricas.
 
 **Estado:** gargalo de leitura confirmado; otimização documentada como proposta; nenhuma alteração de código, schema ou banco de experimento nesta etapa.
+
+
+## 15. Implementação: evidências herdadas sob demanda (2026-12-04)
+
+**Implementado na branch `audit/lazy-inherited-evidence-2026-12-04`:**
+
+- `PopulationMemoryManager.load_inheritance()` não consulta mais `knowledge_evidence` para materializar o histórico dos registros canônicos no nascimento.
+- Cada descendente continua recebendo as mesmas referências em `individual_knowledge_refs` e os mesmos payloads agregados de `knowledge_records`.
+- Foi adicionada `PopulationMemoryManager.query_inherited_evidence(record_id, limit, offset)`, com ordenação determinística por geração, episódio, tick e hash, limite máximo de 1000 linhas e validação dos parâmetros.
+- Evidências do snapshot transitório de um pai ainda vivo continuam sendo mantidas no objeto e em `inherited_snapshots`; a comparação com hashes já publicados não foi alterada.
+- Nenhum dado histórico foi apagado ou reescrito. Nenhuma tabela, schema de banco, pontuação, política de aprendizagem ou isolamento de experimento foi alterado.
+
+**Teste de regressão adicionado:** cria sete evidências para um registro, verifica que o nascimento não as materializa, recupera as sete em três páginas e confirma hashes distintos, ordem e validação de limites.
+
+**Validação:** teste adicionado ao CI da branch. Resultado de execução ainda pendente no momento deste registro.
+
+**Limite da mudança:** a API de consulta sob demanda é explícita no gerenciador populacional. Os consumidores cognitivos continuam recebendo payloads agregados, sem acesso automático ao histórico.
