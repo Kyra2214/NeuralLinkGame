@@ -289,8 +289,9 @@ def test_editor_palette_is_overlaid_on_canvas_and_uses_catalog_previews():
 def test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target():
     screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
     assert 'Text("Hierarquia de entidades · ${draft.blocks.size}"' in screen
-    assert "items(draft.blocks.indices.toList(), key = { it })" in screen
-    assert "selectedBlockIndices = listOf(index)" in screen
+    assert "items(hierarchyRows, key = { it.key })" in screen
+    assert "selectedBlockIndices = block.groupId?.let { groupId ->" in screen
+    assert "selectedBlockIndices = row.members.filter" in screen
     assert "selectedBlockType = block.type" in screen
     assert "draft.isVisible(block) && !draft.isLocked(block)" in screen
 
@@ -368,7 +369,8 @@ def test_editor_exposes_visual_rule_conditions_and_actions():
     draft = (_KOTLIN / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
     assert "Gatilhos e conexões" in screen
     assert "Proximidade" in screen and "Possui item" in screen and "Evento recebido" in screen
-    assert "Emitir evento" in screen and "Abrir/fechar porta" in screen
+    assert '"emit_event" to "Emitir evento"' in screen and '"open_door" to "Porta"' in screen
+    assert 'label = { Text("Abrir") }' in screen and 'label = { Text("Fechar") }' in screen
     assert "fun parseEditorRules(" in draft or "private fun parseEditorRules(" in draft
     assert 'properties.put("rules"' in draft
 
