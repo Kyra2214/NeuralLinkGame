@@ -310,6 +310,7 @@ fun PhaseEditorScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             GridCanvas(
                 draft = draft, move = tool == Tool.Move, tool = tool,
+                pathThickness = thicknessText.replace(',', '.').toDoubleOrNull() ?: 0.25,
                 selectedBlockIndices = selectedBlockIndices, selectedPoint = selectedPoint,
                 selectedCells = cellSelection.cells, zoomCommand = zoomCommand,
                 onZoomHandled = { zoomCommand = null }, onTap = tapCell, onDragRect = dragRect,
@@ -994,7 +995,7 @@ private val LineSteps = listOf(1, 5, 10, 50, 100, 500)
  */
 @Composable
 private fun GridCanvas(
-    draft: EditorDraft, move: Boolean, tool: Tool, selectedBlockIndices: List<Int>,
+    draft: EditorDraft, move: Boolean, tool: Tool, pathThickness: Double, selectedBlockIndices: List<Int>,
     selectedPoint: SelectedPoint?, selectedCells: Set<Cell>, zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit,
     onDragContinuous: (Cell, Cell, Double, Double) -> Unit, onEraseCell: (Cell) -> Unit,
@@ -1205,15 +1206,19 @@ private fun GridCanvas(
             val topLeft = Offset(offset.x + c0 * scale, offset.y + r0 * scale)
             val previewWidth = c1 - c0 + 1
             val previewHeight = r1 - r0 + 1
-            val previewSize = Size(previewWidth * scale, previewHeight * scale)
-            val previewCenter = topLeft + Offset(previewSize.width / 2f, previewSize.height / 2f)
+            val previewSize = if (previewType == BlockType.Path) {
+                if (previewWidth >= previewHeight) Size(previewWidth * scale, pathThickness.toFloat() * scale)
+                else Size(pathThickness.toFloat() * scale, previewHeight * scale)
+            } else Size(previewWidth * scale, previewHeight * scale)
+            val previewCenter = topLeft + Offset(previewWidth * scale / 2f, previewHeight * scale / 2f)
+            val previewTopLeft = previewCenter - Offset(previewSize.width / 2f, previewSize.height / 2f)
             if (previewType.circular) {
                 val previewBlock = GridBlock(previewType, c0, r0, previewWidth, previewHeight)
                 drawCircle(blockColor(previewType).copy(alpha = 0.45f), previewBlock.radius.toFloat() * scale, previewCenter)
                 drawCircle(border, previewBlock.radius.toFloat() * scale, previewCenter, style = Stroke(3f))
             } else {
-                drawRect(blockColor(previewType).copy(alpha = 0.45f), topLeft, previewSize)
-                drawRect(border, topLeft, previewSize, style = Stroke(3f))
+                drawRect(blockColor(previewType).copy(alpha = 0.45f), previewTopLeft, previewSize)
+                drawRect(border, previewTopLeft, previewSize, style = Stroke(3f))
             }
             val label = measurer.measure("${previewWidth}×${previewHeight}", TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             drawRect(Color.Black.copy(alpha = 0.6f), topLeft, Size(label.size.width + 12f, label.size.height + 6f))
