@@ -584,3 +584,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Removido argumento nomeado duplicado `targetEntityId` no `GridBlock.copy()` do inspetor.
 - Testes JUnit e contratos Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md`.
 - Próximo: grupos persistentes e prefabs/modelos reutilizáveis.
+
+
+## CP-108/109 — grupos persistentes e rotação (2026-12-04)
+
+- `GridBlock.groupId` é persistido em `toParams()/fromParams()`, `metadata.grid_editor` e `PhaseEntity.group_id` via `grid_phase.py`.
+- Agrupar/desagrupar, seleção de grupo como unidade, duplicação com novos IDs de grupo e rotação de 90° ao redor do centro comum.
+- Validação mantém limites, camadas editáveis, A/B e ausência de sobreposição; runtime não interpreta grupo.
+- Testes JUnit/Python e contratos adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_GROUPS_2026-12-04.md`.
+- Próximo: biblioteca de prefabs/modelos reutilizáveis.
