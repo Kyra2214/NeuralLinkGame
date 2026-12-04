@@ -28,6 +28,7 @@ enum class BlockType(
     Teleporter("teleporter", "Teletransporte", false, true),
     Crate("crate", "Caixa", true),
     MovingObstacle("moving_obstacle", "Obstáculo móvel", true),
+    Enemy("enemy", "Inimigo", false, true),
 }
 
 /** Retângulo de quadrados: [w] × [h] a partir de ([col], [row]). */
@@ -53,6 +54,13 @@ data class GridBlock(
     val triggerMode: String = "contact",
     val triggerRange: Double = 1.0,
     val delaySeconds: Double = 1.0,
+    val behavior: String = "patrol",
+    val targetEntityId: String = "",
+    val guardTargetId: String = "",
+    val detectionRange: Double = 5.0,
+    val fovDegrees: Double = 360.0,
+    val guardRadius: Double = 2.0,
+    val objective: String = "protect",
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -66,6 +74,11 @@ data class GridBlock(
         require(triggerMode in setOf("contact", "proximity", "timed"))
         require(triggerRange.isFinite() && triggerRange >= 0.0)
         require(delaySeconds.isFinite() && delaySeconds >= 0.0)
+        require(behavior in setOf("patrol", "pursue", "guard"))
+        require(detectionRange.isFinite() && detectionRange >= 0.0)
+        require(fovDegrees.isFinite() && fovDegrees in 0.0..360.0)
+        require(guardRadius.isFinite() && guardRadius >= 0.0)
+        require(objective.isNotBlank())
         if (type == BlockType.Key) require(keyId.isNotBlank())
     }
 
@@ -79,6 +92,7 @@ data class GridBlock(
         BlockType.Trap -> maxOf(0.5, minOf(w, h) / 2.0)
         BlockType.Key -> 0.2
         BlockType.Teleporter -> 0.4
+        BlockType.Enemy -> 0.4
         BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(w, h) / 2.0)
         else -> 0.0
     }
