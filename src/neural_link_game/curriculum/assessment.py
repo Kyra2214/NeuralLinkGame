@@ -13,12 +13,17 @@ class RetentionDue:
     source_phase_id: str
     demonstrated_generation: int
     due_generation: int
+    source_member_id: str | None = None
 
     def __post_init__(self) -> None:
         if any(not isinstance(value, str) or not value.strip() for value in (
             self.member_id, self.skill_id, self.source_phase_id
         )):
             raise ValueError("Identidades de retenção devem ser textos não vazios.")
+        if self.source_member_id is not None and (
+            not isinstance(self.source_member_id, str) or not self.source_member_id.strip()
+        ):
+            raise ValueError("source_member_id deve ser texto não vazio quando informado.")
         for name, value in (
             ("demonstrated_generation", self.demonstrated_generation),
             ("due_generation", self.due_generation),
@@ -38,12 +43,17 @@ class RetentionObservation:
     demonstrated_generation: int
     assessment_generation: int
     retained: bool
+    source_member_id: str | None = None
 
     def __post_init__(self) -> None:
         if any(not isinstance(value, str) or not value.strip() for value in (
             self.member_id, self.skill_id, self.source_phase_id, self.assessment_phase_id
         )):
             raise ValueError("Identidades de avaliação de retenção devem ser textos não vazios.")
+        if self.source_member_id is not None and (
+            not isinstance(self.source_member_id, str) or not self.source_member_id.strip()
+        ):
+            raise ValueError("source_member_id deve ser texto não vazio quando informado.")
         for name, value in (
             ("demonstrated_generation", self.demonstrated_generation),
             ("assessment_generation", self.assessment_generation),
@@ -62,6 +72,7 @@ class RetentionObservation:
     def to_dict(self) -> dict[str, Any]:
         return {
             "member_id": self.member_id,
+            "source_member_id": self.source_member_id or self.member_id,
             "skill_id": self.skill_id,
             "source_phase_id": self.source_phase_id,
             "assessment_phase_id": self.assessment_phase_id,
@@ -98,8 +109,8 @@ class RetentionTracker:
                 latest[key] = evidence
         completed_keys = {
             (
-                item.member_id, item.skill_id, item.source_phase_id,
-                item.demonstrated_generation,
+                item.source_member_id or item.member_id, item.skill_id,
+                item.source_phase_id, item.demonstrated_generation,
             )
             for item in self.observations
         }
@@ -117,6 +128,7 @@ class RetentionTracker:
                     source_phase_id=evidence.phase_id,
                     demonstrated_generation=evidence.generation,
                     due_generation=due_generation,
+                    source_member_id=evidence.member_id,
                 ))
         return tuple(sorted(due, key=lambda item: (
             item.due_generation, item.skill_id, item.member_id, item.source_phase_id
@@ -144,6 +156,7 @@ class RetentionTracker:
             demonstrated_generation=due.demonstrated_generation,
             assessment_generation=assessment_generation,
             retained=retained,
+            source_member_id=due.source_member_id or due.member_id,
         )
         identity = (
             observation.member_id, observation.skill_id,
@@ -185,6 +198,7 @@ class RetentionTracker:
                 source_phase_id=item["source_phase_id"],
                 demonstrated_generation=int(item["demonstrated_generation"]),
                 due_generation=int(item["demonstrated_generation"]) + tracker.interval_generations,
+                source_member_id=item.get("source_member_id", item["member_id"]),
             )
             tracker.record(
                 due,
