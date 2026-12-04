@@ -272,7 +272,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
             delay_seconds = properties.get("delay_seconds", 1.0)
             if isinstance(damage, bool) or not isinstance(damage, (int, float)) or not isfinite(damage) or damage < 0:
                 raise GridPhaseError(f"{label}: damage deve ser finito e não negativo.")
-            if trigger not in {"contact", "proximity", "timed"}:
+            if not isinstance(trigger, str) or trigger not in {"contact", "proximity", "timed"}:
                 raise GridPhaseError(f"{label}: trigger deve ser contact, proximity ou timed.")
             for key, value in (("trigger_range", trigger_range), ("delay_seconds", delay_seconds)):
                 if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
