@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -26,6 +27,7 @@ enum class BlockType(
     Door("door", "Porta", true),
     Teleporter("teleporter", "Teletransporte", false, true),
     Crate("crate", "Caixa", true),
+    MovingObstacle("moving_obstacle", "Obstáculo móvel", true),
 }
 
 /** Retângulo de quadrados: [w] × [h] a partir de ([col], [row]). */
@@ -43,6 +45,9 @@ data class GridBlock(
     val autoPickup: Boolean = false,
     val maximumImpulse: Double = 5.0,
     val teleporterPairId: String = "",
+    val route: List<Cell> = emptyList(),
+    val speed: Double = 1.0,
+    val loop: Boolean = false,
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -50,6 +55,7 @@ data class GridBlock(
         require(offsetY.isFinite() && offsetY >= -0.5 && offsetY < 0.5)
         require(cooldownSteps >= 0)
         require(maximumImpulse.isFinite() && maximumImpulse >= 0.0)
+        require(speed.isFinite() && speed >= 0.0)
         if (type == BlockType.Key) require(keyId.isNotBlank())
     }
 
@@ -430,6 +436,9 @@ data class EditorDraft(
         autoPickup: Boolean? = null,
         maximumImpulse: Double? = null,
         teleporterPairId: String? = null,
+        route: List<Cell>? = null,
+        speed: Double? = null,
+        loop: Boolean? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -450,6 +459,20 @@ data class EditorDraft(
         if (type == BlockType.Key && nextKeyId.isBlank()) {
             return EditResult(this, "A chave precisa de um identificador.")
         }
+        val nextRoute = if (type == BlockType.MovingObstacle) route ?: block.route else emptyList()
+        val nextSpeed = if (type == BlockType.MovingObstacle) speed ?: block.speed else 1.0
+        val nextLoop = if (type == BlockType.MovingObstacle) loop ?: block.loop else false
+        if (!nextSpeed.isFinite() || nextSpeed < 0.0) {
+            return EditResult(this, "A velocidade deve ser finita e não negativa.")
+        }
+        if (type == BlockType.MovingObstacle) {
+            if (nextRoute.size < 2 || nextRoute.distinct().size < 2) {
+                return EditResult(this, "A rota do obstáculo móvel precisa de pelo menos dois pontos diferentes.")
+            }
+            if (nextRoute.any { !contains(it) }) {
+                return EditResult(this, "Todos os pontos da rota precisam ficar dentro da grade.")
+            }
+        }
         val updated = block.copy(
             type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY,
             keyId = nextKeyId,
@@ -459,6 +482,7 @@ data class EditorDraft(
             autoPickup = autoPickup ?: block.autoPickup,
             maximumImpulse = maximumImpulse ?: block.maximumImpulse,
             teleporterPairId = (teleporterPairId ?: block.teleporterPairId).trim(),
+            route = nextRoute, speed = nextSpeed, loop = nextLoop,
         )
         val radians = Math.toRadians(angle)
         val halfX = if (updated.type.circular) updated.radius else
@@ -501,7 +525,8 @@ data class EditorDraft(
     private fun editableDefaultLayer(): Boolean =
         layer("default")?.let { it.visible && !it.locked } == true
 
-    val isReady: Boolean get() = start != null && goal != null && name.isNotBlank()
+    val isReady: Boolean get() = start != null && goal != null && name.isNotBlank() &&
+        blocks.all { it.type != BlockType.MovingObstacle || (it.route.size >= 2 && it.route.distinct().size >= 2) }
 
     /** Corpo de `phases.create_from_grid`; só chamar com [isReady]. */
     fun toParams(): JSONObject = JSONObject()
@@ -535,6 +560,16 @@ data class EditorDraft(
                             if (it.teleporterPairId.isNotBlank()) properties.put("pair_id", it.teleporterPairId)
                         }
                         BlockType.Crate -> properties.put("auto_pickup", it.autoPickup).put("maximum_impulse", it.maximumImpulse)
+                        BlockType.MovingObstacle -> {
+                            properties.put("speed", it.speed).put("loop", it.loop)
+                            properties.put("route", JSONArray().also { routeArray ->
+                                it.route.forEach { cell ->
+                                    routeArray.put(JSONObject()
+                                        .put("x", cell.col + 0.5)
+                                        .put("y", rows - cell.row - 0.5))
+                                }
+                            })
+                        }
                         else -> Unit
                     }
                     array.put(JSONObject().put("type", it.type.wire).put("col", it.col).put("row", it.row).put("w", it.w).put("h", it.h).put("rotation_degrees", it.rotationDegrees).put("layer_id", it.layerId)
@@ -588,6 +623,17 @@ data class EditorDraft(
                     autoPickup = item.optJSONObject("properties")?.optBoolean("auto_pickup", false) ?: false,
                     maximumImpulse = item.optJSONObject("properties")?.optDouble("maximum_impulse", 5.0) ?: 5.0,
                     teleporterPairId = item.optJSONObject("properties")?.optString("pair_id", "") ?: "",
+                    route = item.optJSONObject("properties")?.optJSONArray("route")?.let { routeArray ->
+                        List(routeArray.length()) { routeIndex ->
+                            val point = routeArray.getJSONObject(routeIndex)
+                            val x = point.getDouble("x")
+                            val y = point.getDouble("y")
+                            require(x.isFinite() && y.isFinite()) { "Ponto da rota inválido." }
+                            Cell(floor(x).toInt(), floor(rows - y).toInt())
+                        }
+                    } ?: emptyList(),
+                    speed = item.optJSONObject("properties")?.optDouble("speed", 1.0) ?: 1.0,
+                    loop = item.optJSONObject("properties")?.optBoolean("loop", false) ?: false,
                 )
             }
             val activeLayer = params.optString("active_layer_id", "default")
