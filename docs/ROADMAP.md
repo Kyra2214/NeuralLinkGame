@@ -38,6 +38,15 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Nenhum código de produção foi alterado neste checkpoint; a implementação já existia. Testes e benchmarks não foram executados nesta missão.
 
 
+## CP-081: auditoria do editor de fases e reabertura (2026-12-04)
+
+- Inspecionados `PhaseEditorScreen`, `EditorDraft`, `DraftHistory`, `NlgViewModel`, `NlgRepository`, `grid_phase.py`, `PhaseValidator`, `PhaseGallery` e o codec de fase.
+- Confirmada a edição de fases existentes criadas pelo editor: `phaseDraft` lê `metadata.grid_editor`, `EditorDraft` reconstrói o rascunho canônico e `phases.create_from_grid` atualiza a mesma identidade com revisão incrementada.
+- Fases legadas/externas sem `metadata.grid_editor` não são reconstruídas por aproximação; continuam disponíveis para visualização. `docs/ANDROID.md` foi corrigido para refletir essa limitação.
+- O editor já possui zoom/pan, grade, A/B, seleção, operações individuais/em grupo, rotação, offsets contínuos, clipboard, undo/redo, camadas e salvamento/validação no núcleo. Propriedades avançadas de entidades pertencem à Fase 6.
+- Não houve alteração de código de produção. Testes JUnit/Python e build Android não foram executados nesta missão.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
