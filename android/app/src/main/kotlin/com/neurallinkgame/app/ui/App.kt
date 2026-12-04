@@ -81,12 +81,25 @@ fun NlgApp(
             Box(Modifier.padding(padding)) {
                 when (tab) {
                     Tab.Phases -> when {
+                        state.draft != null && state.phaseTest != null -> PhaseTestScreen(
+                            ui = state.phaseTest!!,
+                            playing = state.phaseTestPlaying,
+                            loading = state.phaseTestLoading,
+                            onBack = { viewModel.stopPhaseTest() },
+                            onTogglePlay = viewModel::togglePhaseTestPlay,
+                            onStep = viewModel::stepPhaseTest,
+                            onRestart = viewModel::restartPhaseTest,
+                            onMove = viewModel::movePhaseTest,
+                            onInspect = viewModel::inspectPhaseTest,
+                        )
                         state.draft != null -> PhaseEditorScreen(
                             draft = state.draft!!, canUndo = state.draftHistory.canUndo,
                             canRedo = state.draftHistory.canRedo, saving = state.savingDraft,
                             catalog = state.elementCatalog, catalogLoading = state.elementCatalogLoading,
                             prefabs = state.prefabs, prefabsLoading = state.prefabsLoading,
                             pendingPrefabBlocks = state.pendingPrefabBlocks,
+                            testing = state.phaseTestLoading,
+                            onStartTest = { state.draft?.let { viewModel.startPhaseTest(it) } },
                             onRefreshPrefabs = { viewModel.refreshPrefabs() },
                             onSavePrefab = { name, indices -> viewModel.savePrefab(name, indices) },
                             onInsertPrefab = { prefabId -> viewModel.preparePrefabInsert(prefabId) },
