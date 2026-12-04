@@ -9,7 +9,7 @@
 - geração, lista de progenitores e histórico de episódios;
 - estado de eliminação reservado ao ciclo de seleção.
 
-A fábrica rejeita IDs de população inválidos e dimensões neurais incompatíveis com os sensores. O padrão é dez indivíduos, conforme a referência inicial do projeto. Cada membro também registra geração, progenitores, histórico de episódios e flag de eliminação.
+A fábrica rejeita IDs de população inválidos e dimensões neurais incompatíveis com os sensores. O padrão é dez indivíduos, conforme a referência inicial do projeto. O executor A→B (`run_a_to_b_population`) também usa dez indivíduos ativos por padrão; o tamanho pode ser substituído explicitamente na linha de comando. Cada membro também registra geração, progenitores, histórico de episódios e flag de eliminação.
 
 ## Seeds e condições comparáveis
 
