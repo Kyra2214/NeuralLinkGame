@@ -65,7 +65,7 @@ class EditorDraftHierarchyTest {
         val secondId = withLayers.layers.last().id
         val moved = withLayers.moveLayer(secondId, -1)
         assertNull(moved.error)
-        assertNotEquals(withLayers.layers.last().order, moved.draft.layers.last().order)
+        assertEquals("layer-3", moved.draft.layers.sortedBy { it.order }[1].id)
 
         val deleted = moved.draft.deleteLayer(secondId)
         assertNull(deleted.error)
