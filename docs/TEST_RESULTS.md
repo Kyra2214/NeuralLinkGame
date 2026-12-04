@@ -380,3 +380,25 @@ Este teste fecha uma lacuna do teste anterior, que montava os sensores manualmen
 Foi adicionado `test_real_episode_step_records_semantic_and_action_memory`. Ele executa `EpisodeRunner.step()` e verifica que o caminho real chama os gravadores semântico e de habilidade com observação, ação/recompensa e identidade da vida. O teste usa gravadores espiões, sem alterar a lógica de produção.
 
 Commit: `22fff5a5acad8eeb635a9bcca9a677b208398a2f`. CI #306 foi disparado automaticamente; aguardar o resultado antes de marcar o teste como aprovado.
+
+## 2026-12-04 — CI #591: runtime atualizado, regressões remanescentes
+
+**Commit:** `d844bfe11b6f8c4db4588a07b73b92636c973b62`  
+**Execução:** [GitHub Actions #591](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47364914639)
+
+| Indicador | Resultado |
+|---|---:|
+| Testes Python aprovados | 637 |
+| Falhas | 11 |
+| Subtests aprovados | 14 |
+| Aviso Node.js 20 em Actions | Não apareceu |
+| Build Android debug | Não iniciado; suíte falhou |
+
+A atualização de checkout v7 e setup-python v7 eliminou o alerta de runtime Node.js 20. O log ainda exibiu a dica do Git sobre o nome inicial `master`; a configuração para `init.defaultBranch=main` foi adicionada no commit `8761c17e9e58240207f37b7918b5f48bba1e0864`, aguardando CI próprio.
+
+As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_CI_REPAIR_2026-12-04.md). Não houve alterações em reward, fitness ou penalidades e nenhum teste foi desativado.
+
+**Estado:** vermelho; correção ainda em andamento. Não integrar o PR à `main`.
+
+---
+
