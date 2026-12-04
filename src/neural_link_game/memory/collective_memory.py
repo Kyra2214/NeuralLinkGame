@@ -864,7 +864,7 @@ class CollectiveMemory:
                             )
                         ):
                             raise ValueError(
-                                "Confirmação independente exige autor, state, action e consequence."
+                                "Cada confirmação independente exige autor, state, action e consequence."
                             )
                 if item["status"] == "validated":
                     independent_evidence = [
