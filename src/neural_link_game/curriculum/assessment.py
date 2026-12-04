@@ -67,13 +67,19 @@ class RetentionTracker:
             if current is None or evidence.generation > current.generation:
                 latest[key] = evidence
         completed_keys = {
-            (item.skill_id, item.source_phase_id, item.demonstrated_generation)
+            (
+                item.member_id, item.skill_id, item.source_phase_id,
+                item.demonstrated_generation,
+            )
             for item in self.observations
         }
         due = []
         for evidence in latest.values():
             due_generation = evidence.generation + self.interval_generations
-            key = (evidence.skill_id, evidence.phase_id, evidence.generation)
+            key = (
+                evidence.member_id, evidence.skill_id, evidence.phase_id,
+                evidence.generation,
+            )
             if due_generation <= generation and key not in completed_keys:
                 due.append(RetentionDue(
                     member_id=evidence.member_id,
@@ -90,6 +96,12 @@ class RetentionTracker:
                assessment_generation: int, retained: bool) -> RetentionObservation:
         if not isinstance(retained, bool):
             raise TypeError("retained deve ser booleano.")
+        if (
+            isinstance(assessment_generation, bool)
+            or not isinstance(assessment_generation, int)
+            or assessment_generation < 0
+        ):
+            raise ValueError("assessment_generation deve ser inteiro não negativo.")
         if assessment_generation < due.due_generation:
             raise ValueError("A retenção não pode ser avaliada antes do intervalo programado.")
         if not assessment_phase_id:
@@ -131,6 +143,8 @@ class RetentionTracker:
     def from_dict(cls, data: dict[str, Any]) -> "RetentionTracker":
         tracker = cls(interval_generations=int(data["interval_generations"]))
         for item in data.get("observations", []):
+            if not isinstance(item.get("retained"), bool):
+                raise ValueError("retained serializado deve ser booleano.")
             due = RetentionDue(
                 member_id=item["member_id"],
                 skill_id=item["skill_id"],
@@ -142,7 +156,7 @@ class RetentionTracker:
                 due,
                 assessment_phase_id=item["assessment_phase_id"],
                 assessment_generation=int(item["assessment_generation"]),
-                retained=bool(item["retained"]),
+                retained=item["retained"],
             )
         return tracker
 
@@ -156,6 +170,18 @@ class TransferObservation:
     generation: int
     source_demonstrated: bool
     transferred: bool
+
+    def __post_init__(self) -> None:
+        if any(not isinstance(value, str) or not value.strip() for value in (
+            self.member_id, self.skill_id, self.source_phase_id, self.target_phase_id
+        )):
+            raise ValueError("Identidades da transferência devem ser textos não vazios.")
+        if isinstance(self.generation, bool) or not isinstance(self.generation, int) or self.generation < 0:
+            raise ValueError("generation deve ser inteiro não negativo.")
+        if not isinstance(self.source_demonstrated, bool) or not isinstance(self.transferred, bool):
+            raise TypeError("Estados da transferência devem ser booleanos.")
+        if self.transferred and not self.source_demonstrated:
+            raise ValueError("Transferência exige demonstração prévia na fase-fonte.")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -248,14 +274,18 @@ class TransferTracker:
     def from_dict(cls, data: dict[str, Any]) -> "TransferTracker":
         tracker = cls()
         for item in data.get("observations", []):
+            if not isinstance(item.get("source_demonstrated"), bool) or not isinstance(
+                item.get("transferred"), bool
+            ):
+                raise ValueError("Estados de transferência serializados devem ser booleanos.")
             tracker.record(TransferObservation(
                 member_id=item["member_id"],
                 skill_id=item["skill_id"],
                 source_phase_id=item["source_phase_id"],
                 target_phase_id=item["target_phase_id"],
                 generation=int(item["generation"]),
-                source_demonstrated=bool(item["source_demonstrated"]),
-                transferred=bool(item["transferred"]),
+                source_demonstrated=item["source_demonstrated"],
+                transferred=item["transferred"],
             ))
         return tracker
 
@@ -302,6 +332,10 @@ class PhaseReintroductionScheduler:
             raise ValueError("seed deve ser inteiro.")
         grouped: dict[str, set[str]] = {}
         for item in due:
+            if not isinstance(item, RetentionDue):
+                raise TypeError("due deve conter somente RetentionDue.")
+            if item.due_generation > generation:
+                raise ValueError("Não é possível reintroduzir uma retenção ainda não vencida.")
             if item.source_phase_id in self.phase_archive:
                 if self._last_selected.get(item.source_phase_id, -1) < generation:
                     grouped.setdefault(item.source_phase_id, set()).add(item.skill_id)
