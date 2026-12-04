@@ -751,3 +751,48 @@ def test_enemy_agent_alias_resolves_after_spawned_individual_is_added(tmp_path):
     assert behavior.target_entity_id == "goal"
     assert behavior.protected_entity_id == "agent-42"
     assert objective.target_entity_id == "agent-42"
+
+
+def test_teleporter_direct_ids_create_reciprocal_pairs_and_preserve_automatic_fallback(tmp_path):
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    blocks = [
+        {"type": "teleporter", "col": 1, "row": 1, "w": 1, "h": 1,
+         "properties": {"target_entity_id": "block-0002"}},
+        {"type": "teleporter", "col": 3, "row": 1, "w": 1, "h": 1,
+         "properties": {"target_entity_id": "block-0001"}},
+        {"type": "teleporter", "col": 5, "row": 1, "w": 1, "h": 1, "properties": {}},
+        {"type": "teleporter", "col": 7, "row": 1, "w": 1, "h": 1, "properties": {}},
+    ]
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=blocks))
+    assert created["ok"], created
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    targets = {
+        entity.entity_id: entity.properties["target_entity_id"]
+        for entity in phase.entities if entity.entity_type == "teleporter"
+    }
+    assert targets == {
+        "block-0001": "block-0002",
+        "block-0002": "block-0001",
+        "block-0003": "block-0004",
+        "block-0004": "block-0003",
+    }
+
+
+@pytest.mark.parametrize("first_target, second_target, message", [
+    ("block-0002", "", "recíprocos"),
+    ("block-9999", "block-0001", "inexistente"),
+    ("goal", "block-0001", "inexistente"),
+])
+def test_teleporter_direct_ids_reject_invalid_references(tmp_path, first_target, second_target, message):
+    blocks = [
+        {"type": "teleporter", "col": 2, "row": 2, "w": 1, "h": 1,
+         "properties": {"target_entity_id": first_target}},
+        {"type": "teleporter", "col": 5, "row": 2, "w": 1, "h": 1,
+         "properties": {"target_entity_id": second_target}},
+    ]
+    response = _create(tmp_path, blocks=blocks)
+    assert response["ok"] is False
+    assert message in response["error"]["message"]
