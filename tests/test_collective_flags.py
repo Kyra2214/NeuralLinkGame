@@ -95,3 +95,39 @@ def test_neural_publication_choice_publishes_or_withholds_pending_experience():
     assert runner._pending_collective_publications == []
     assert runner.collective_communication_stats["messages_sent"] == 1
 
+def test_declining_publication_keeps_evidence_in_private_memory():
+    class _WorldKnowledge:
+        def __init__(self):
+            self.sent = []
+
+        def publish_message(self, **kwargs):
+            self.sent.append(kwargs)
+            return len(self.sent)
+
+    runner = _runner()
+    runner.collective_publish_enabled = True
+    runner.collective_publish_decision_enabled = True
+    runner.world_knowledge_memory = _WorldKnowledge()
+    private_records = []
+    runner._record_own_publication = lambda **record: private_records.append(record)
+
+    local_record = {
+        "knowledge_key": "lesson:private",
+        "kind": "experience-note",
+        "payload": {"lesson": "found a safe route"},
+        "outcome": "positive",
+        "evidence": {"origin": "own-observation"},
+    }
+    runner._queue_collective_publication(
+        "experience-note",
+        {"lesson": "found a safe route"},
+        local_record=local_record,
+        deferred=False,
+    )
+    runner._resolve_collective_publication_choice(-0.7)
+
+    assert private_records == [local_record]
+    assert runner.world_knowledge_memory.sent == []
+    assert runner.collective_communication_stats["messages_sent"] == 0
+    assert runner._pending_collective_publications == []
+
