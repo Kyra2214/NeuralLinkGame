@@ -23,10 +23,11 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 ## CP-079: orçamento explícito de ticks lógicos (parcial)
 
-- `SimulationRunner.advance_ticks(tick_budget)` permite que um coordenador solicite vários ticks lógicos por ciclo, mantendo o passo fixo de `fixed_delta_seconds`.
+- `SimulationRunner.advance_ticks(tick_budget)` acrescenta ao runner de mundo um orçamento explícito de ticks lógicos por ciclo, mantendo `fixed_delta_seconds` invariável.
+- O caminho populacional já possui orçamento por chamada em `LiveRun.advance(steps)`/`experiments.live_step` (limite de 500); no Android, `LiveSpeed` solicita lotes de 1, 5 ou 25 ticks e `LiveScreen` interpola os marcadores entre quadros.
 - O caminho de tempo real `advance_frame` e o acumulador do relógio foram preservados; a aceleração não é simulada aumentando o delta temporal.
-- Testes de contrato foram adicionados para orçamento exato, pausa/retomada, zero e valores inválidos. **Não executados**, conforme a instrução desta missão de reservar validação para o final.
-- Ainda não há integração do orçamento com a UI/coordenação visual, política de descarte de quadros atrasados ou benchmark comparável visual/headless. CP-079 permanece parcial.
+- Testes de contrato do novo método foram adicionados, mas **não executados** conforme a instrução desta missão. CI anterior cobre o serviço ao vivo, não o novo método.
+- CP-079 permanece parcial até validação final e benchmark comparável visual/headless em aparelho; não há medição física nesta etapa.
 
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
@@ -208,7 +209,7 @@ Criar o mundo independente da inteligência que irá controlá-lo.
 
 **Entrega:** mundo 2D funcional que pode ser executado visualmente ou em simulação acelerada.
 
-**Estado:** implementação-base escrita em `engine/`: entidades, mundo, eventos, relógio de passo fixo, runner, modo headless, gravação de episódios, câmera e grade lógica. CP-079 acrescenta orçamento explícito de ticks lógicos sem alterar o passo fixo. A integração com a coordenação visual, o descarte de quadros atrasados e a validação final permanecem pendentes.
+**Estado:** implementação-base escrita em `engine/`: entidades, mundo, eventos, relógio de passo fixo, runner, modo headless, gravação de episódios, câmera e grade lógica. A execução populacional ao vivo já aceita lotes de ticks e a interface Android possui velocidades e interpolação visual. CP-079 acrescenta a API de orçamento ao runner de mundo. A validação final e o benchmark visual/headless em aparelho permanecem pendentes.
 
 ## Fase 3: sistema de componentes e indivíduo modular
 
