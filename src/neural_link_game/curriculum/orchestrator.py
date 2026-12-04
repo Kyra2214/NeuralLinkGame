@@ -408,6 +408,16 @@ class CurriculumTrainingOrchestrator:
                     history=self.coordinator.history,
                 )
 
+        if self.coordinator.checkpoints is not None and generations:
+            final_cycle = generations[-1]
+            self.coordinator.checkpoints.save(
+                f"curriculum-final-generation-{population.generation:04d}",
+                population,
+                genealogy=self.coordinator.genealogy,
+                stagnation=final_cycle.stagnation,
+                history=self.coordinator.history,
+            )
+
         return CurriculumTrainingResult(
             final_population=population,
             generations=tuple(generations),
