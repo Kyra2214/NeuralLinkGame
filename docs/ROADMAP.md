@@ -627,6 +627,15 @@ Implementar o mecanismo neural do projeto sem delegar o cérebro a uma bibliotec
 
 **Estado:** MLP autoral, propagação, ativações, Xavier, cópia, persistência e inspeção implementados. A atualização evolutiva dos parâmetros é feita por `ParameterMutation`/reprodução (Fase 14). Foram escritos experimentos numéricos com resultados calculados à mão e comparação com referência independente (`tests/test_neural_reference_calculations.py`), ainda não executados; validação final pendente.
 
+## CP-100: auditoria da Fase 12 (2026-12-04)
+
+- Auditoria confirmou o ciclo observar/decidir/agir/consequência, gravação de experiência, score e métricas separados, snapshots individuais e persistência do cérebro.
+- Identificados produtores automáticos de descoberta para célula nova, item, porta, entidade, objetivo e solução da fase.
+- `report_wrong_path()` não possui chamadores identificados; colisões não são promovidas a erro semântico.
+- `EpisodeComparison` existe, mas o fluxo do laboratório para selecionar e apresentar comparação antes/depois ainda não está integrado. Visualização individual pertence à Fase 24.
+- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md](audits/AUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md).
+- Próximo: auditoria da Fase 13, população e execução paralela.
+
 ## Fase 12: indivíduo neural e aprendizado individual
 
 ### Objetivo
@@ -649,7 +658,7 @@ Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experi�
 
 **Entrega:** um círculo com cérebro próprio aprende e seus resultados podem ser analisados.
 
-**Estado:** ciclo neural, episódios, observações/ações, score tracker, métricas, trace de experiência e captura/restauração do estado individual implementados em código. Eventos de descoberta e erro precisam de produtores/validação do sistema de conhecimento; comparação pré/pós está disponível como estrutura, mas falta integrá-la ao fluxo de laboratório. A visualização individual será feita na interface Android (Fase 24); validação final permanece pendente. Nenhum teste ou build executado.
+**Estado:** núcleo implementado: ciclo neural, episódios, observações/ações, recompensas incrementais, métricas independentes, experiência por transição, traces e snapshots/restauração. O episódio produz descobertas para novas células, coleta de itens, abertura de portas, ativação de entidades, conclusão de objetivos e solução da fase; a classificação contextual é delegada à memória. `report_wrong_path()` existe, mas a auditoria CP-100 não encontrou chamadores; erros continuam exigindo produtor semântico explícito, sem inferência por colisão. `EpisodeComparison` compara score, conclusão, passos e distância, porém falta o fluxo de seleção/apresentação no laboratório. A visualização individual permanece na Fase 24. Fase parcial até integração do laboratório e validação final.
 
 ## Fase 13: população e execução paralela
 
