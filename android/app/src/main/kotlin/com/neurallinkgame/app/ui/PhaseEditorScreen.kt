@@ -334,6 +334,7 @@ fun PhaseEditorScreen(
     var ruleActionType by rememberSaveable { mutableStateOf("emit_event") }
     var ruleActionTarget by rememberSaveable { mutableStateOf("") }
     var ruleActionEvent by rememberSaveable { mutableStateOf("entity.activated") }
+    var ruleActionPayloadJson by rememberSaveable { mutableStateOf("{}") }
     var ruleActionState by rememberSaveable { mutableStateOf("active") }
     var ruleActionFlag by rememberSaveable { mutableStateOf(true) }
     var ruleActionImpulse by rememberSaveable { mutableStateOf("1.0") }
@@ -355,6 +356,7 @@ fun PhaseEditorScreen(
             ruleActionType = "emit_event"
             ruleActionTarget = ""
             ruleActionEvent = "entity.activated"
+            ruleActionPayloadJson = "{}"
             ruleActionState = "active"
             ruleActionFlag = true
             ruleActionImpulse = "1.0"
@@ -372,6 +374,7 @@ fun PhaseEditorScreen(
             ruleActionType = action.type
             ruleActionTarget = action.targetEntityId ?: ""
             ruleActionEvent = action.eventName ?: "entity.activated"
+            ruleActionPayloadJson = action.payloadJson ?: "{}"
             ruleActionState = action.state ?: "active"
             ruleActionFlag = action.isOpen ?: action.enabled ?: true
             ruleActionImpulse = (action.impulse ?: 1.0).toString()
