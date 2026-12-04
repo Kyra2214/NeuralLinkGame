@@ -334,3 +334,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes Python/JUnit adicionados para os três comportamentos, round-trip, referências, alias e erros. Não executados; nenhum build.
 - Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `phase_validation.py`, `phase_loader.py`, `tests/test_grid_phase.py`, novos `EnemyDraftTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
 - **Próximo submódulo Fase 6:** referências/seleção explícita de pares de teletransportador, depois overlays floor/path (espessura contínua) e paleta integrada ao canvas. Não avançar para Fase 7 antes de completar os itens pendentes da Fase 6.
+
+
+## Atualização Fase 6 — pares de teletransportadores (CP-085)
+
+- **Último checkpoint:** `aed8f3412ca960ab027a47930c5b6aa4bdd1d8a9`.
+- `EditorDraft` agora cria/remove vínculos recíprocos por `target_entity_id`; o painel mostra IDs de outros teletransportadores e permite selecionar o destino diretamente.
+- `grid_phase.py` aceita destinos diretos, valida existência/tipo/reciprocidade e preserva `pair_id` legado e pareamento automático por ordem para entradas sem vínculo explícito.
+- Testes Python/JUnit adicionados para pares diretos, round-trip, fallback automático, destino inválido e desvinculação. Não executados.
+- Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `tests/test_grid_phase.py`, novo `TeleporterPairSelectionTest.kt`, docs Android/Roadmap/Changelog e este arquivo.
+- **Próximo submódulo Fase 6:** propriedades e espessura contínua de `floor`/`path` (overlays não bloqueantes), depois refinamento da paleta e pré-visualizações. A Fase 6 permanece aberta até fechar esses itens.
