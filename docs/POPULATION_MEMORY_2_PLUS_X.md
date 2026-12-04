@@ -15,14 +15,12 @@ Com dez indivíduos ativos, o gerenciador cria doze arquivos SQLite: dois centra
 
 ### `heritage.sqlite3`
 
-Contém a memória canônica de herança, a classificação global de descobertas e o conhecimento espacial persistente:
+Contém a memória canônica de herança e o conhecimento espacial persistente:
 - `knowledge_records`: identidade canônica e payload consolidado;
 - `knowledge_evidence`: evidências append-only com origem, geração, episódio, tick, resultado e detalhes;
 - `individual_knowledge_refs`: referências dos indivíduos para registros canônicos;
 - `consolidation_batches`: protocolo idempotente de consolidação e recuperação;
 - tabelas de observação espacial do `WorldKnowledgeMemory`.
-
-A classificação global de descoberta continua sendo uma operação do ambiente para atribuir corretamente os +2 da primeira descoberta. Isso não fornece ao cérebro coordenadas, direção ou distância até B.
 
 ### `chat.sqlite3`
 
@@ -32,7 +30,7 @@ Um recém-nascido começa no maior ID de mensagem existente no instante do nasci
 
 ### Banco auxiliar do experimento: `collective.sqlite3`
 
-O executor A→B mantém neste arquivo as tabelas da `CollectiveMemory` (descobertas, evidências, histórico de validação e reivindicações de recompensa) e da `CollectiveExperienceDeposit` (`archive_cursor`, `context_aggregates` e `discrete_events`). A separação evita que as gravações concorrentes do classificador disputem a transação por rodada da memória de herança/chat. O arquivo é exclusivo do experimento; o depósito é idempotente por cursor e arquiva antes da expiração das mensagens.
+O executor A→B mantém neste arquivo as tabelas da `CollectiveMemory` (descobertas, evidências, histórico de validação e reivindicações de recompensa) e da `CollectiveExperienceDeposit` (`archive_cursor`, `context_aggregates` e `discrete_events`). A classificação global de descoberta continua sendo uma operação do ambiente para atribuir corretamente os +2 da primeira descoberta; isso não fornece ao cérebro coordenadas, direção ou distância até B. A separação evita que as gravações concorrentes do classificador disputem a transação por rodada da memória de herança/chat. O arquivo é exclusivo do experimento; o depósito é idempotente por cursor e arquiva antes da expiração das mensagens.
 
 ## Bancos individuais
 
