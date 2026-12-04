@@ -105,3 +105,12 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - Resultado: **646 testes aprovados, 1 falha e 14 subtests aprovados**. A falha única foi `test_teleporter_pair_ids_reject_incomplete_or_mixed_groups`: a regra rejeitou corretamente a mistura de IDs e entradas sem par, mas a mensagem iniciava com “Todos” maiúsculo enquanto o teste procura “todos” minúsculo.
 - CP-122 padroniza a inicial da mensagem para minúscula, preservando integralmente a regra de validação. Nenhuma alteração de reward/fitness/penalidades ou desativação de testes.
 - A suíte Python interrompeu o workflow antes da configuração/compilação Android. Nova CI obrigatória; validação ainda pendente.
+
+
+## CI #599 — suíte Python verde, compilação Kotlin falhou (CP-123)
+
+- Execução: [CI #599](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47376403854), branch `fix/ci-560-collective-memory`, commit `7458244267ad6dbb548e22b9f17cab4ff97f05f2`.
+- A suíte Python passou. A configuração Java/Android/Gradle também passou; a falha ocorreu em `Compilar APK debug`.
+- Erros Kotlin em `PhaseEditorScreen.kt` nas linhas 2266–2267: referências não resolvidas a `abs`, `cos` e `sin`. O código usa funções matemáticas sem importar os símbolos.
+- CP-123 adiciona os imports explícitos `kotlin.math.abs`, `cos` e `sin`. Nenhuma alteração de lógica de jogo ou reward.
+- O log também contém alertas de depreciação Node.js 20 para `setup-java@v4` e `setup-gradle@v4`, além de `punycode`. Devem ser tratados antes do critério final de CI sem alertas. APK não foi produzido.
