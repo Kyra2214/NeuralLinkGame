@@ -14,6 +14,20 @@ class RetentionDue:
     demonstrated_generation: int
     due_generation: int
 
+    def __post_init__(self) -> None:
+        if any(not isinstance(value, str) or not value.strip() for value in (
+            self.member_id, self.skill_id, self.source_phase_id
+        )):
+            raise ValueError("Identidades de retenção devem ser textos não vazios.")
+        for name, value in (
+            ("demonstrated_generation", self.demonstrated_generation),
+            ("due_generation", self.due_generation),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} deve ser inteiro não negativo.")
+        if self.due_generation < self.demonstrated_generation:
+            raise ValueError("due_generation não pode anteceder a demonstração.")
+
 
 @dataclass(frozen=True, slots=True)
 class RetentionObservation:
@@ -24,6 +38,22 @@ class RetentionObservation:
     demonstrated_generation: int
     assessment_generation: int
     retained: bool
+
+    def __post_init__(self) -> None:
+        if any(not isinstance(value, str) or not value.strip() for value in (
+            self.member_id, self.skill_id, self.source_phase_id, self.assessment_phase_id
+        )):
+            raise ValueError("Identidades de avaliação de retenção devem ser textos não vazios.")
+        for name, value in (
+            ("demonstrated_generation", self.demonstrated_generation),
+            ("assessment_generation", self.assessment_generation),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} deve ser inteiro não negativo.")
+        if self.assessment_generation < self.demonstrated_generation:
+            raise ValueError("assessment_generation não pode anteceder a demonstração.")
+        if not isinstance(self.retained, bool):
+            raise TypeError("retained deve ser booleano.")
 
     @property
     def interval_generations(self) -> int:
@@ -145,6 +175,10 @@ class RetentionTracker:
         for item in data.get("observations", []):
             if not isinstance(item.get("retained"), bool):
                 raise ValueError("retained serializado deve ser booleano.")
+            for key in ("demonstrated_generation", "assessment_generation"):
+                value = item.get(key)
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    raise ValueError(f"{key} serializado deve ser inteiro não negativo.")
             due = RetentionDue(
                 member_id=item["member_id"],
                 skill_id=item["skill_id"],
