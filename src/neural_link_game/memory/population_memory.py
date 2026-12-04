@@ -436,10 +436,12 @@ class IndividualMemory:
                         **item,
                         "individual_id": item.get("sender_id", individual_id),
                     }
-                    source_message_id = (
-                        f"collective-message:{source['sender_id']}:"
-                        f"{source['episode_id']}:{source['message_id']}"
-                    )
+                    source_message_id = _json({
+                        "namespace": "collective-message",
+                        "sender_id": str(source["sender_id"]),
+                        "episode_id": str(source["episode_id"]),
+                        "message_id": str(source["message_id"]),
+                    })
                     add_record(
                         key, "semantic-relation", payload, source,
                         outcome or "observed",
