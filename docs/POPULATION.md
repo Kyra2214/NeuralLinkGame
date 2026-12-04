@@ -48,7 +48,7 @@ A Fase 14 adiciona `EvolutionCoordinator`, que executa a população até o ence
 
 O padrão mantém metade da população como progenitora, com mínimo de dois quando o tamanho permite. Elitismo é configurável e vem desativado por padrão. Cruzamento está desativado na primeira versão; os parâmetros e a decisão são registrados nos metadados.
 
-`FileGenerationCheckpointRepository` grava a população atual antes da execução da geração e grava a próxima população na fronteira seguinte, junto com os dados da geração que acabou de ser avaliada. Assim, uma interrupção durante uma geração permite retomar do início daquela geração, sem fingir que o estado parcial de seus episódios foi salvo. A restauração recupera IDs, cérebros, linhagem, histórico, estado de estagnação e configurações de seleção/mutação. Checkpoints são append-only por identificador: um arquivo existente não pode ser substituído silenciosamente.
+`FileGenerationCheckpointRepository` grava a população atual antes da execução da geração e grava a próxima população na fronteira seguinte, junto com os dados da geração que acabou de ser avaliada. Assim, uma interrupção durante uma geração permite retomar do início daquela geração, sem fingir que o estado parcial de seus episódios foi salvo. A restauração recupera IDs, cérebros, linhagem, histórico, estado de estagnação, configurações de seleção/mutação e todos os limites de `SimulationConfig`, incluindo `max_duration_seconds`. Checkpoints são append-only por identificador: um arquivo existente não pode ser substituído silenciosamente.
 
 Exemplo de coordenação:
 
@@ -67,6 +67,10 @@ next_population, cycles = coordinator.run_generations(
     seed=100,
 )
 ```
+
+## Generalização
+
+`PopulationEvaluator.evaluate_generalization()` agrega todas as execuções de cada indivíduo por fase. Repetições da mesma fase (por exemplo, seeds diferentes) não são sobrescritas: o relatório expõe quantidade de execuções e sucessos por fase, média de score por fase e taxa de sucesso por execução. Uma fase só conta como concluída quando todas as repetições registradas nela terminam com sucesso.
 
 ## Limites e pendências
 
