@@ -1,5 +1,13 @@
 ## [Unreleased] - 2026-12-04
 
+### CP-119 — eventos tardios, confirmação independente e contratos de editor
+- Eventos reportados após `finish_step` passam a integrar o histórico recente do tick; a validação independente é consultada também para evidências posteriores.
+- Regras de cenário em entidades genéricas e vínculos de teletransportador são validados pelo editor de grade; patrulha orienta para o próximo waypoint.
+- Testes atualizados para o envelope JSON, metadados efetivos, rascunho canônico e recompensa pendente do primeiro observador.
+- Commit de implementação: `f3953c6071946b6824e6491c324dbb1bd7f7ac8e`; CI ainda pendente.
+
+## [Unreleased] - 2026-12-04
+
 ### CI: atualização de Actions e auditoria das falhas (CP-118)
 - Atualizadas `actions/checkout` v4→v7 e `actions/setup-python` v5→v7 para remover o alerta de runtime Node.js 20.
 - Registrada a linha de base de falhas e os critérios de encerramento em `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
