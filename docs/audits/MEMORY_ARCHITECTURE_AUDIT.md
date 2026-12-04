@@ -510,3 +510,54 @@ As falhas reportadas no log incluem áreas de editor de fases, regras de cenári
 **Validação:** workflow Android APK #560 concluiu a suíte com **626 aprovados, 16 falhas e 14 subtests aprovados**. Os dois testes de identidade semântica (deduplicação entre receptores e separação de origens com delimitadores) não aparecem entre as falhas. O job continua vermelho por 16 falhas em outras áreas; por isso a compilação Android foi ignorada. A execução #559 também terminou com 625 aprovados e as mesmas 16 falhas.
 
 **Limite:** IMP-02 corrige uma ambiguidade real da chave de evidência. Não altera registros históricos nem prova que essa ambiguidade tenha causado o crescimento observado dos bancos.
+
+
+## 14. Herança de evidências: materialização desnecessária e consulta sob demanda (2026-12-04)
+
+### 14.1 Comportamento confirmado no código
+
+Arquivo principal: `src/neural_link_game/memory/population_memory.py`, método `PopulationMemoryManager.load_inheritance()`.
+
+Ao carregar a herança já consolidada de um indivíduo, o método:
+
+1. consulta as referências do pai em `individual_knowledge_refs` e os respectivos registros em `knowledge_records`;
+2. replica somente as referências canônicas para o filho;
+3. em seguida, consulta **todas** as linhas de `knowledge_evidence` dos registros herdados, em blocos de até 900 IDs;
+4. converte cada linha e seu JSON em dicionários Python, acumula tudo em `evidence_by_record` e materializa uma tupla completa em cada `InheritedKnowledge.evidence`.
+
+O passo 3 e a materialização do passo 4 fazem o custo de nascimento crescer com o histórico acumulado, mesmo quando o indivíduo precisa apenas dos agregados do conhecimento.
+
+### 14.2 Consumidor verificado
+
+Em `src/neural_link_game/memory/semantic_knowledge.py`, o construtor `SemanticKnowledgeMemory.__init__()` percorre os registros herdados, seleciona os de tipo `semantic-relation` e copia apenas `record.payload` para `_inherited_relations`.
+
+O método `features()` usa os agregados do payload (`evidence_count`, `success_count`, `failure_count` e `confidence_sum`) para compor as quatro entradas numéricas. Ele não lê `InheritedKnowledge.evidence`.
+
+A busca no código por consumo direto de `inherited.evidence` não encontrou outro consumidor. O runner também transporta o campo para um dicionário intermediário, mas o caminho semântico verificado depende do payload agregado, não da lista histórica completa. Essa conclusão deve ser revalidada por testes de regressão antes de remover a materialização.
+
+### 14.3 Caminho diferente: pai ainda vivo
+
+O snapshot de conhecimento local de um pai ainda ativo é outro fluxo. `load_inheritance()` obtém `inherited_snapshot_records()`, compara hashes publicados e não publicados, exporta o aprendizado ainda não consolidado e persiste o snapshot no banco individual do filho.
+
+As evidências desse snapshot participam do protocolo de consolidação e da prevenção de dupla contagem. Portanto, **não** se deve remover ou esvaziar indiscriminadamente `source_evidence`, `evidence_json` ou a comparação de hashes desse caminho. A otimização inicial deve separar a herança canônica já consolidada do snapshot transitório do pai vivo.
+
+### 14.4 Proposta de otimização, ainda não implementada
+
+- Manter `knowledge_records`, `knowledge_evidence` e `individual_knowledge_refs` como fonte canônica; não apagar nem compactar o histórico.
+- Na herança consolidada, carregar o payload agregado e a referência/ID do registro, sem selecionar todas as evidências.
+- Disponibilizar uma consulta explícita e paginada/limitada por `record_id` para auditoria ou inspeção de procedência, executada somente quando solicitada.
+- Preservar inicialmente a forma pública de `InheritedKnowledge` ou introduzir uma API compatível, após verificar todos os consumidores. Não substituir silenciosamente uma tupla de evidências por um proxy ou por uma tupla vazia sem testes.
+- Manter o fluxo do pai vivo e a lógica de exclusão de hashes publicados até que testes específicos demonstrem uma alternativa equivalente.
+- Não alterar pontuação, decisões, cérebro, política de aprendizagem, identidade de evidência ou isolamento dos experimentos.
+
+### 14.5 Validação obrigatória antes da implementação
+
+1. Teste com um registro canônico e muitas evidências: carregar herança deve preservar payload, referência e acesso posterior às evidências, sem materializar o histórico no nascimento.
+2. Teste de consulta sob demanda: recuperar todas as páginas/limites deve produzir as mesmas evidências, hashes e ordenação da consulta atual.
+3. Teste com dois descendentes: ambos recebem a mesma referência canônica; nenhuma linha de evidência é copiada ou alterada.
+4. Teste de pai vivo: evidências ainda não publicadas continuam disponíveis no snapshot e são consolidadas uma única vez.
+5. Teste de regressão do sensor semântico: as quatro features herdadas devem permanecer idênticas antes e depois da otimização.
+6. Testes de consolidação, recuperação após interrupção e identidade MEM-01/IMP-02 devem continuar válidos.
+7. Medir tempo e memória de `load_inheritance()` com volume crescente de evidências, separando custo por número de registros de conhecimento e por número de evidências históricas.
+
+**Estado:** gargalo de leitura confirmado; otimização documentada como proposta; nenhuma alteração de código, schema ou banco de experimento nesta etapa.
