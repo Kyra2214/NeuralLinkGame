@@ -69,18 +69,35 @@ class GridBlock:
     properties: dict[str, Any] = field(default_factory=dict)
 
     @property
+    def thickness(self) -> float:
+        value = self.properties.get("thickness", 0.25)
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.25
+
+    @property
+    def physical_width(self) -> float:
+        if self.block_type == "path":
+            return float(max(self.width, self.height)) if self.width >= self.height else self.thickness
+        return float(self.width)
+
+    @property
+    def physical_height(self) -> float:
+        if self.block_type == "path":
+            return self.thickness if self.width >= self.height else float(max(self.width, self.height))
+        return float(self.height)
+
+    @property
     def footprint_width(self) -> int:
         if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
             return self.width
         angle = radians(self.rotation_degrees)
-        return max(1, ceil(abs(self.width * cos(angle)) + abs(self.height * sin(angle)) - 1e-9))
+        return max(1, ceil(abs(self.physical_width * cos(angle)) + abs(self.physical_height * sin(angle)) - 1e-9))
 
     @property
     def footprint_height(self) -> int:
         if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
             return self.height
         angle = radians(self.rotation_degrees)
-        return max(1, ceil(abs(self.width * sin(angle)) + abs(self.height * cos(angle)) - 1e-9))
+        return max(1, ceil(abs(self.physical_width * sin(angle)) + abs(self.physical_height * cos(angle)) - 1e-9))
 
     @property
     def radius(self) -> float:
@@ -97,8 +114,8 @@ class GridBlock:
         return max(0.5 if self.block_type == "trap" else 0.75, minimum)
 
     def covers(self, cell: GridCell) -> bool:
-        center_x = self.col + self.footprint_width / 2.0 + self.offset_x
-        center_y = self.row + self.footprint_height / 2.0 + self.offset_y
+        center_x = self.col + (self.width if self.block_type == "path" else self.footprint_width) / 2.0 + self.offset_x
+        center_y = self.row + (self.height if self.block_type == "path" else self.footprint_height) / 2.0 + self.offset_y
         if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
             radius = self.radius
             nearest_x = min(max(center_x, float(cell.col)), cell.col + 1.0)
@@ -115,7 +132,7 @@ class GridBlock:
         cosine, sine = cos(angle), sin(angle)
         dx = cell.col + 0.5 - (self.col + self.footprint_width / 2.0 + self.offset_x)
         dy = cell.row + 0.5 - (self.row + self.footprint_height / 2.0 + self.offset_y)
-        half_width, half_height, cell_half = self.width / 2.0, self.height / 2.0, 0.5
+        half_width, half_height, cell_half = self.physical_width / 2.0, self.physical_height / 2.0, 0.5
         epsilon = 1e-9
         return (
             abs(dx) < cell_half + half_width * abs(cosine) + half_height * abs(sine) - epsilon
