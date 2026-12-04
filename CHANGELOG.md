@@ -1,5 +1,12 @@
 ## [Unreleased] - 2026-12-04
 
+### Editor Android: playtest manual no próprio editor (CP-115)
+- Adicionada sessão temporária a partir do rascunho atual, sem salvar a fase.
+- Controles de executar/pausar, +1 tick, reiniciar, deslocamento manual e inspeção de entidades/objetivos.
+- API de serviço `phases.test.start/move/step/restart/inspect/stop` usa o núcleo de física/cenário/objetivos.
+- Testes Python e contrato Android adicionados, não executados; sem build.
+
+
 ### Editor Android: gatilhos e conexões visuais (CP-114)
 - Adicionado construtor de regras por entidade com condições de proximidade, item e evento.
 - Ações visuais para estado, evento, porta, ativação, coleta, soltar, empurrar e neutralização.
