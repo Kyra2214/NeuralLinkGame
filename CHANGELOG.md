@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Episódios: persistência da trajetória (CP-094)
+- EpisodeRecorder grava posição inicial e posição por tick no campo trajectory do JSON do episódio.
+- Coordenadas, tick e identidade do indivíduo são validados.
+- Teste de regressão adicionado, não executado.
+
+
 ### Episódios: limite de duração simulada (CP-093)
 - Adicionado max_duration_seconds opcional e validado em SimulationConfig.
 - EpisodeRunner diferencia time_limit de step_limit e inclui ambos os limites no evento de timeout e nos metadados do episódio.

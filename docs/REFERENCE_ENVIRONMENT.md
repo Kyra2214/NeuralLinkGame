@@ -16,7 +16,7 @@ A ação contínua contém dois valores direcionais em [-1, 1]. (0, 0) funciona 
 
 ## Limites do episódio
 
-`SimulationConfig` define passo fixo, semente, limite máximo de passos e, opcionalmente, limite máximo de duração simulada. O episódio termina por conclusão dos objetivos, falha do agente/objetivo, limite temporal ou limite de passos. Os dois limites de timeout são registrados separadamente no motivo e no evento `episode.timeout`. O resultado inclui trajetória e registro JSON de eventos, observações e ações.
+`SimulationConfig` define passo fixo, semente, limite máximo de passos e, opcionalmente, limite máximo de duração simulada. O episódio termina por conclusão dos objetivos, falha do agente/objetivo, limite temporal ou limite de passos. Os dois limites de timeout são registrados separadamente no motivo e no evento `episode.timeout`. O resultado inclui trajetória em memória e no registro JSON, além de eventos, observações, ações, traces e estados inicial/final. A trajetória registra a posição inicial no tick 0 e uma posição por tick simulado.
 
 ## Execução
 

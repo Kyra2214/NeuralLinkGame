@@ -452,3 +452,11 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Compatibilidade:** configurações antigas sem duração explícita continuam usando o limite de passos.
 - **Validação:** testes adicionados, não executados; nenhuma compilação executada.
 - **Próximo:** terminar auditoria dos requisitos restantes da Fase 9.
+
+## CP-094 — persistência da trajetória (2026-12-04)
+
+- **Implementado:** EpisodeRecorder.record_position e campo trajectory no registro JSON, com posição inicial no tick 0 e posição por tick.
+- **Integração:** EpisodeRunner registra coordenadas após cada passo; EpisodeResult continua expondo a trajetória em memória.
+- **Arquivos:** engine/recording.py, engine/episode.py, tests/test_episode_trajectory_recording.py, docs/REFERENCE_ENVIRONMENT.md, docs/ROADMAP.md, CHANGELOG.md.
+- **Validação:** teste escrito, não executado; nenhum build executado.
+- **Próximo:** concluir auditoria Fase 9 e avançar para Fase 10.

@@ -169,6 +169,10 @@ class EpisodeRunner:
         ).to_dict()
         self.recorder.record_individual_states(initial=self.initial_state)
         self.trajectory: list[Vector2] = [self.agent.transform.position]
+        self.recorder.record_position(
+            tick=0, individual_id=self.agent_id,
+            x=self.agent.transform.position.x, y=self.agent.transform.position.y,
+        )
         self.status = "running"
         self.reason: str | None = None
         self._finished = False
@@ -706,6 +710,10 @@ class EpisodeRunner:
             self.world.tick,
         )
         self.trajectory.append(self.agent.transform.position)
+        self.recorder.record_position(
+            tick=self.world.tick, individual_id=self.agent_id,
+            x=self.agent.transform.position.x, y=self.agent.transform.position.y,
+        )
 
 
         life_end = None

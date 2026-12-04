@@ -518,6 +518,13 @@ Permitir desafios compostos, definidos no editor.
 - Compatibilidade: None mantém o comportamento legado limitado por passos; a duração continua determinística por world.tick * fixed_delta_seconds.
 - Foram escritos testes para timeout temporal, continuidade do limite de passos e rejeição de valores inválidos. Não executados conforme instrução atual.
 - Próximo: continuar a auditoria da Fase 9 para controle manual, reinício e integridade dos registros de episódio.
+## CP-094: persistência da trajetória no registro do episódio (2026-12-04)
+
+- EpisodeRecorder passa a persistir a posição inicial (tick 0) e uma amostra por tick, associadas ao individual_id.
+- O JSON do episódio agora contém trajectory, além de eventos, observações, ações, traces e estados inicial/final.
+- Coordenadas e identificadores são validados na entrada; o campo é aditivo e mantém compatibilidade de leitura dos registros existentes.
+- Teste de regressão escrito para posição inicial e amostra por tick; não executado conforme instrução atual.
+- Próximo: concluir a auditoria da Fase 9 e avançar para sensores (Fase 10).
 ## Fase 9: primeiro jogo de referência e ambiente de treinamento
 
 ### Objetivo

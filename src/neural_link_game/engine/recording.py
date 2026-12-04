@@ -1,6 +1,7 @@
 """Registro serializável de episódios reproduzíveis."""
 
 from typing import Any
+from math import isfinite
 
 from neural_link_game.engine.events import EventBus, WorldEvent
 from neural_link_game.persistence.json_document import encode_document
@@ -31,6 +32,7 @@ class EpisodeRecorder:
         self._observations: list[dict[str, Any]] = []
         self._actions: list[dict[str, Any]] = []
         self._network_traces: list[dict[str, Any]] = []
+        self._trajectory: list[dict[str, Any]] = []
         self._outcome: str | None = None
         self._final_tick: int | None = None
         self._initial_individual_state: dict[str, Any] | None = None
@@ -70,6 +72,25 @@ class EpisodeRecorder:
         self._actions.append(
             {"tick": tick, "individual_id": individual_id, "values": list(values)}
         )
+
+    def record_position(
+        self, *, tick: int, individual_id: str, x: float, y: float
+    ) -> None:
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick da trajetória deve ser inteiro não negativo.")
+        if not isinstance(individual_id, str) or not individual_id.strip():
+            raise ValueError("individual_id da trajetória não pode ser vazio.")
+        if (
+            isinstance(x, bool) or not isinstance(x, (int, float)) or not isfinite(x)
+            or isinstance(y, bool) or not isinstance(y, (int, float)) or not isfinite(y)
+        ):
+            raise ValueError("Coordenadas da trajetória devem ser números finitos.")
+        self._trajectory.append({
+            "tick": tick,
+            "individual_id": individual_id,
+            "x": float(x),
+            "y": float(y),
+        })
 
     def record_network_trace(
         self,
@@ -125,6 +146,7 @@ class EpisodeRecorder:
             "observations": list(self._observations),
             "actions": list(self._actions),
             "network_traces": list(self._network_traces),
+            "trajectory": list(self._trajectory),
             "outcome": self._outcome,
             "final_tick": self._final_tick,
             "individual_state": {
