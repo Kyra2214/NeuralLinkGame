@@ -420,6 +420,10 @@ fun PhaseEditorScreen(
                 report(error)
                 if (error == null) tool = Tool.Wall
             }
+            blockType == BlockType.Path -> {
+                val thickness = thicknessText.replace(',', '.').toDoubleOrNull() ?: 0.25
+                report(onEdit { it.addPathSegment(cell, cell, thickness) })
+            }
             blockType != null -> {
                 val w = widthText.toIntOrNull()?.coerceAtLeast(1) ?: 1
                 val h = heightText.toIntOrNull()?.coerceAtLeast(1) ?: 1
@@ -456,7 +460,12 @@ fun PhaseEditorScreen(
                 }
                 else -> Unit
             }
-            else -> report(onEdit { it.addBlock(blockType, from, to) })
+            else -> report(onEdit {
+                if (blockType == BlockType.Path) {
+                    val thickness = thicknessText.replace(',', '.').toDoubleOrNull() ?: 0.25
+                    it.addPathSegment(from, to, thickness)
+                } else it.addBlock(blockType, from, to)
+            })
         }
     }
     val eraseCell: (Cell) -> Unit = { cell -> onEdit { EditResult(it.erase(cell)) } }
@@ -1165,7 +1174,17 @@ fun PhaseEditorScreen(
                 )
             }
         }
-        if (tool.blockType() != null) {
+        if (tool.blockType() == BlockType.Path) {
+            OutlinedTextField(
+                value = thicknessText,
+                onValueChange = { thicknessText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                label = { Text("Espessura do caminho") },
+                supportingText = { Text("Toque cria um segmento curto; arraste cria um caminho reto entre os centros das células.") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else if (tool.blockType() != null) {
             val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
