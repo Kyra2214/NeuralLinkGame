@@ -313,3 +313,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `phase_validation.py`, `tests/test_grid_phase.py`, novo `MovingObstacleDraftTest.kt`, `docs/ANDROID.md`, `docs/ROADMAP.md`, `CHANGELOG.md` e este arquivo.
 - **Próximo submódulo:** Fase 6, propriedades editáveis de armadilhas e zonas (raio, dano, trigger contact/proximity/timed, alcance e atraso; zona segura com raio). Depois continuar com inimigos e demais itens do catálogo.
 - Nenhuma suíte, build ou benchmark executado durante esta missão.
+
+
+## Atualização Fase 6 — armadilhas e zonas (CP-083)
+
+- **Último checkpoint:** `6fdcad6ec3125c3c891122cbbb4459b2d4c7a085`.
+- `GridBlock`/`EditorDraft` agora preservam raio customizado, dano, trigger, trigger_range e delay_seconds; `safe_zone` mantém raio editável.
+- `PhaseEditorScreen` expõe os campos no painel; o raio é usado na renderização e no hit-test. `grid_phase.py` valida os valores e os transfere para o documento; `PhaseLoader` mapeia para `TrapState` e `CircularZone`.
+- Testes Python/JUnit adicionados para round-trip, runtime e entradas inválidas. Não executados; nenhum build.
+- Arquivos alterados: `EditorDraft.kt`, `PhaseEditorScreen.kt`, `grid_phase.py`, `tests/test_grid_phase.py`, novo `HazardPropertiesDraftTest.kt`, `docs/ANDROID.md`, `docs/ROADMAP.md`, `CHANGELOG.md` e este arquivo.
+- **Próximo submódulo:** Fase 6, inimigos (`enemy`) no editor: ferramenta, propriedades de comportamento patrol/pursue/guard, rota/alvo/alcance/FOV/raio de guarda/objetivo, persistência, validação e visualização da rota. Depois seguir para referências/entidades restantes e catálogo/paleta integrada.
