@@ -39,6 +39,7 @@ BLOCK_TYPES: dict[str, tuple[str, bool]] = {
     "door": ("#9a8050", True),
     "teleporter": ("#8b68bd", False),
     "crate": ("#9a7656", True),
+    "moving_obstacle": ("#b18a4a", True),
 }
 
 
@@ -219,6 +220,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         "door": {"key_id", "is_open"},
         "teleporter": {"dangerous", "cooldown_steps", "pair_id"},
         "crate": {"auto_pickup", "maximum_impulse"},
+        "moving_obstacle": {"speed", "route", "loop"},
     }.get(block_type, set())
     unknown = set(properties) - allowed_properties
     if unknown:
@@ -251,6 +253,30 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         if isinstance(impulse, bool) or not isinstance(impulse, (int, float)) or not isfinite(impulse) or impulse < 0:
             raise GridPhaseError(f"{label}: maximum_impulse deve ser número finito não negativo.")
         properties.update(auto_pickup=properties.get("auto_pickup", False), maximum_impulse=float(impulse))
+    if block_type == "moving_obstacle":
+        speed = properties.get("speed", 1.0)
+        route = properties.get("route")
+        loop = properties.get("loop", False)
+        if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not isfinite(speed) or speed < 0:
+            raise GridPhaseError(f"{label}: speed deve ser finita e não negativa.")
+        if not isinstance(loop, bool):
+            raise GridPhaseError(f"{label}: loop deve ser booleano.")
+        if not isinstance(route, list) or len(route) < 2:
+            raise GridPhaseError(f"{label}: a rota precisa de pelo menos dois pontos.")
+        normalized_route: list[dict[str, float]] = []
+        for point_index, point in enumerate(route):
+            if not isinstance(point, dict):
+                raise GridPhaseError(f"{label}: ponto {point_index} da rota deve ser um objeto x/y.")
+            x, y = point.get("x"), point.get("y")
+            if (
+                isinstance(x, bool) or not isinstance(x, (int, float)) or not isfinite(x)
+                or isinstance(y, bool) or not isinstance(y, (int, float)) or not isfinite(y)
+            ):
+                raise GridPhaseError(f"{label}: ponto {point_index} da rota precisa de coordenadas x/y finitas.")
+            normalized_route.append({"x": float(x), "y": float(y)})
+        if len({(point["x"], point["y"]) for point in normalized_route}) < 2:
+            raise GridPhaseError(f"{label}: a rota precisa conter pelo menos dois pontos diferentes.")
+        properties.update(speed=float(speed), route=normalized_route, loop=loop)
     block = GridBlock(
         block_type, _int(data.get("col"), f"{label}: coluna"), _int(data.get("row"), f"{label}: linha"),
         _int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura"),
@@ -272,6 +298,16 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         or center_x + half_x > cols + epsilon or center_y + half_y > rows + epsilon
     ):
         raise GridPhaseError(f"{label} passa dos limites da grade {cols}×{rows}.")
+    if block.block_type == "moving_obstacle":
+        for point_index, point in enumerate(block.properties["route"]):
+            x, y = point["x"], point["y"]
+            if (
+                x < half_x - epsilon or y < half_y - epsilon
+                or x > cols - half_x + epsilon or y > rows - half_y + epsilon
+            ):
+                raise GridPhaseError(
+                    f"{label}: ponto {point_index} da rota ultrapassa os limites seguros do obstáculo."
+                )
     return block
 
 
@@ -443,6 +479,11 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             properties = {
                 "shape": "rect", "width": float(block.width), "height": float(block.height),
                 "color": color, "auto_pickup": False, "maximum_impulse": 5.0, **block.properties,
+            }
+        elif block.block_type == "moving_obstacle":
+            properties = {
+                "shape": "rect", "width": float(block.width), "height": float(block.height),
+                "color": color, "speed": 1.0, "loop": False, **block.properties,
             }
         else:
             properties = {
