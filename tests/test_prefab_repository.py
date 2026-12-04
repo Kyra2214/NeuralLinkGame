@@ -70,3 +70,28 @@ def test_prefab_get_rejects_unsafe_identifiers(tmp_path, prefab_id):
     result = CoreService(tmp_path).handle("prefabs.get", {"prefab_id": prefab_id})
     assert result["ok"] is False
     assert "prefab_id" in result["error"]["message"]
+
+
+def test_prefab_repository_requires_complete_teleporter_pairs(tmp_path):
+    service = CoreService(tmp_path)
+    payload = _prefab_payload(blocks=[
+        {
+            "type": "teleporter", "col": 1, "row": 1, "w": 1, "h": 1,
+            "properties": {"pair_id": "pair-a"},
+        },
+    ])
+    result = service.handle("prefabs.save", payload)
+    assert result["ok"] is False
+    assert "exatamente duas vezes" in result["error"]["message"]
+
+
+def test_prefab_repository_preserves_group_ids(tmp_path):
+    service = CoreService(tmp_path)
+    payload = _prefab_payload(blocks=[
+        {"type": "wall", "col": 1, "row": 1, "w": 1, "h": 1, "group_id": "g-1"},
+        {"type": "obstacle", "col": 4, "row": 1, "w": 1, "h": 1, "group_id": "g-1"},
+    ])
+    saved = service.handle("prefabs.save", payload)
+    assert saved["ok"], saved
+    loaded = service.handle("prefabs.get", {"prefab_id": "caixa-de-ferramentas"})
+    assert [block["group_id"] for block in loaded["result"]["blocks"]] == ["g-1", "g-1"]
