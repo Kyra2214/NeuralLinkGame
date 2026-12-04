@@ -515,6 +515,53 @@ fun PhaseEditorScreen(
             }
             TextButton(onClick = { newLayerName = ""; showLayerDialog = true }) { Text("+") }
         }
+        Text("Hierarquia de entidades · ${draft.blocks.size}", style = MaterialTheme.typography.labelLarge)
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(draft.blocks.indices.toList(), key = { it }) { index ->
+                val block = draft.blocks[index]
+                FilterChip(
+                    selected = index in selectedBlockIndices,
+                    enabled = draft.isVisible(block) && !draft.isLocked(block),
+                    onClick = {
+                        tool = Tool.Select
+                        selectedPoint = null
+                        selectedBlockIndices = listOf(index)
+                        selectedBlockType = block.type
+                        widthText = block.w.toString()
+                        heightText = block.h.toString()
+                        rotationText = block.rotationDegrees.toString()
+                        offsetXText = block.offsetX.toString()
+                        offsetYText = block.offsetY.toString()
+                        keyIdText = block.keyId
+                        cooldownText = block.cooldownSteps.toString()
+                        impulseText = block.maximumImpulse.toString()
+                        teleporterPairIdText = block.teleporterPairId
+                        routeText = formatRouteCells(block.route)
+                        speedText = block.speed.toString()
+                        loopEnabled = block.loop
+                        radiusText = block.radius.toString()
+                        damageText = block.damage.toString()
+                        triggerModeText = block.triggerMode
+                        triggerRangeText = block.triggerRange.toString()
+                        delaySecondsText = block.delaySeconds.toString()
+                        behaviorText = block.behavior
+                        targetEntityIdText = block.targetEntityId
+                        guardTargetIdText = block.guardTargetId
+                        detectionRangeText = block.detectionRange.toString()
+                        fovDegreesText = block.fovDegrees.toString()
+                        guardRadiusText = block.guardRadius.toString()
+                        objectiveText = block.objective
+                        thicknessText = block.thickness.toString()
+                        colorText = block.colorOverride
+                            ?: if (block.type == BlockType.Path) "#596675" else "#39434f"
+                    },
+                    label = { Text("${index + 1}. ${block.type.label}", maxLines = 1) },
+                )
+            }
+        }
         val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
         if (tool == Tool.SelectCells) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
