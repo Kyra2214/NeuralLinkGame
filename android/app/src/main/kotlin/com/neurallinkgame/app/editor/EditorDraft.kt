@@ -468,6 +468,13 @@ data class EditorDraft(
         triggerMode: String? = null,
         triggerRange: Double? = null,
         delaySeconds: Double? = null,
+        behavior: String? = null,
+        targetEntityId: String? = null,
+        guardTargetId: String? = null,
+        detectionRange: Double? = null,
+        fovDegrees: Double? = null,
+        guardRadius: Double? = null,
+        objective: String? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -488,9 +495,9 @@ data class EditorDraft(
         if (type == BlockType.Key && nextKeyId.isBlank()) {
             return EditResult(this, "A chave precisa de um identificador.")
         }
-        val nextRoute = if (type == BlockType.MovingObstacle) route ?: block.route else emptyList()
-        val nextSpeed = if (type == BlockType.MovingObstacle) speed ?: block.speed else 1.0
-        val nextLoop = if (type == BlockType.MovingObstacle) loop ?: block.loop else false
+        val nextRoute = if (type == BlockType.MovingObstacle || type == BlockType.Enemy) route ?: block.route else emptyList()
+        val nextSpeed = if (type == BlockType.MovingObstacle || type == BlockType.Enemy) speed ?: block.speed else 1.0
+        val nextLoop = if (type == BlockType.MovingObstacle || type == BlockType.Enemy) loop ?: block.loop else false
         if (!nextSpeed.isFinite() || nextSpeed < 0.0) {
             return EditResult(this, "A velocidade deve ser finita e não negativa.")
         }
@@ -516,10 +523,11 @@ data class EditorDraft(
         val circularRadius = when (type) {
             BlockType.Trap -> maxOf(0.5, minOf(width, height) / 2.0)
             BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(width, height) / 2.0)
+            BlockType.Enemy -> 0.4
             else -> null
         }
         val nextRadius = when (type) {
-            BlockType.Trap, BlockType.Hazard, BlockType.SafeZone ->
+            BlockType.Trap, BlockType.Hazard, BlockType.SafeZone, BlockType.Enemy ->
                 radius ?: if (type == block.type) block.radius else circularRadius
             else -> null
         }
@@ -545,6 +553,49 @@ data class EditorDraft(
         if (type == BlockType.SafeZone && (nextRadius == null || !nextRadius.isFinite() || nextRadius <= 0.0)) {
             return EditResult(this, "O raio da zona segura deve ser positivo e finito.")
         }
+        val nextBehavior = if (type == BlockType.Enemy) behavior ?: block.behavior else "patrol"
+        val nextTargetId = if (type == BlockType.Enemy) (targetEntityId ?: block.targetEntityId).trim() else ""
+        val nextGuardTargetId = if (type == BlockType.Enemy) (guardTargetId ?: block.guardTargetId).trim() else ""
+        val nextDetectionRange = if (type == BlockType.Enemy) detectionRange ?: block.detectionRange else 5.0
+        val nextFov = if (type == BlockType.Enemy) fovDegrees ?: block.fovDegrees else 360.0
+        val nextGuardRadius = if (type == BlockType.Enemy) guardRadius ?: block.guardRadius else 2.0
+        val nextObjective = if (type == BlockType.Enemy) (objective ?: block.objective).trim() else "protect"
+        if (type == BlockType.Enemy) {
+            if (nextBehavior !in setOf("patrol", "pursue", "guard")) {
+                return EditResult(this, "Comportamento inválido: use patrulha, perseguir ou proteger.")
+            }
+            if (nextBehavior == "patrol" && (nextRoute.size < 2 || nextRoute.distinct().size < 2)) {
+                return EditResult(this, "A patrulha precisa de pelo menos dois pontos diferentes.")
+            }
+            if (nextBehavior != "patrol" && nextRoute.isNotEmpty() &&
+                (nextRoute.size < 2 || nextRoute.distinct().size < 2)) {
+                return EditResult(this, "A rota alternativa precisa de pelo menos dois pontos diferentes.")
+            }
+            if (nextBehavior == "pursue" && nextTargetId.isBlank()) {
+                return EditResult(this, "Informe o ID do alvo a perseguir.")
+            }
+            if (nextBehavior == "guard" && (nextTargetId.isBlank() || nextGuardTargetId.isBlank())) {
+                return EditResult(this, "Informe o alvo e o objeto que o inimigo deve proteger.")
+            }
+            if (nextRadius == null || !nextRadius.isFinite() || nextRadius <= 0.0 ||
+                !nextSpeed.isFinite() || nextSpeed < 0.0 ||
+                !nextDetectionRange.isFinite() || nextDetectionRange < 0.0 ||
+                !nextFov.isFinite() || nextFov !in 0.0..360.0 ||
+                !nextGuardRadius.isFinite() || nextGuardRadius < 0.0 || nextObjective.isBlank()) {
+                return EditResult(this, "Raio, velocidade, alcance, campo de visão ou objetivo inválido.")
+            }
+            if (nextRoute.any { !contains(it) }) {
+                return EditResult(this, "Todos os pontos da rota do inimigo precisam ficar dentro da grade.")
+            }
+            if (nextRoute.any { point ->
+                    val x = point.col + 0.5
+                    val y = rows - point.row - 0.5
+                    x < nextRadius - 1e-9 || y < nextRadius - 1e-9 ||
+                        x > cols - nextRadius + 1e-9 || y > rows - nextRadius + 1e-9
+                }) {
+                return EditResult(this, "A rota do inimigo ultrapassaria os limites seguros do mundo.")
+            }
+        }
         val updated = block.copy(
             type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY,
             keyId = nextKeyId,
@@ -557,6 +608,9 @@ data class EditorDraft(
             route = nextRoute, speed = nextSpeed, loop = nextLoop,
             radiusOverride = nextRadius, damage = nextDamage, triggerMode = nextTrigger,
             triggerRange = nextTriggerRange, delaySeconds = nextDelay,
+            behavior = nextBehavior, targetEntityId = nextTargetId, guardTargetId = nextGuardTargetId,
+            detectionRange = nextDetectionRange, fovDegrees = nextFov, guardRadius = nextGuardRadius,
+            objective = nextObjective,
         )
         val radians = Math.toRadians(angle)
         val halfX = if (updated.type.circular) updated.radius else
