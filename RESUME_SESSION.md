@@ -604,3 +604,11 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Prefabs já entram em backup/NLGBundle. Testes Python/JUnit e contrato Android adicionados, não executados.
 - Auditoria: `docs/audits/AUDIT_PHASE18_PREFABS_2026-12-04.md`.
 - Próximo: desenho dedicado de caminhos/paredes e edição visual de sensores/áreas de percepção.
+
+
+## CP-111 — desenho contínuo de caminhos (2026-12-04)
+
+- `EditorDraft.addPathSegment()` cria segmentos retos entre centros de células, com ângulo/offsets e espessura configurável; suporta diagonais.
+- Ferramenta Caminho usa toque para segmento curto e arraste para segmento entre células. Parede já desenha retângulo por arraste.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md`.
+- Próximo: edição visual de rotas de patrulha.
