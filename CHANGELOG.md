@@ -592,3 +592,9 @@
 - `episode.py`: confirmação independente agora é separada da autoria da descoberta. O segundo observador pode validar a memória, mas não recebe a recompensa +2 imediata; o claim permanece associado ao primeiro observador e segue o fluxo de recompensa tardia.
 - Contratos Android ajustados à hierarquia agrupada `hierarchyRows`, à inserção de prefab acionada pelo toque na grade e à ação de porta `open_door` com controles Abrir/Fechar.
 - CI #596: 639 aprovados, 8 falhas, 14 subtests; falhas diagnosticadas antes desta correção. CP-120 aguarda novo CI. Sem alteração de reward/fitness/penalidades e sem desativar testes.
+
+## [Unreleased] — CP-121: correções residuais após CI #597 (2026-12-04)
+
+- Atualizado o contrato de hierarquia Android para verificar a seleção de grupos e o fallback de seleção individual, sem modificar a UI.
+- Melhorada a mensagem de validação para teletransportadores que misturam entradas com e sem `pair_id`; grupos identificados ainda exigem exatamente dois membros.
+- CI #597 registrou 645 testes aprovados, 2 falhas e 14 subtests aprovados; build Android não executado devido à falha Python. Aguardar nova CI.
