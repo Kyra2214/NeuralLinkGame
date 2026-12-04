@@ -224,7 +224,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     allowed_properties = {
         "key": {"key_id"},
         "door": {"key_id", "is_open"},
-        "teleporter": {"dangerous", "cooldown_steps", "pair_id"},
+        "teleporter": {"dangerous", "cooldown_steps", "pair_id", "target_entity_id"},
         "crate": {"auto_pickup", "maximum_impulse"},
         "moving_obstacle": {"speed", "route", "loop"},
         "trap": {"radius", "damage", "trigger", "trigger_range", "delay_seconds"},
@@ -251,11 +251,16 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         if isinstance(cooldown, bool) or not isinstance(cooldown, int) or cooldown < 0:
             raise GridPhaseError(f"{label}: cooldown_steps deve ser inteiro não negativo.")
         pair_id = properties.get("pair_id", "")
+        target_entity_id = properties.get("target_entity_id", "")
         if not isinstance(pair_id, str) or (pair_id and not pair_id.strip()):
             raise GridPhaseError(f"{label}: pair_id deve ser texto não vazio quando informado.")
+        if not isinstance(target_entity_id, str) or (target_entity_id and not target_entity_id.strip()):
+            raise GridPhaseError(f"{label}: target_entity_id deve ser texto não vazio quando informado.")
         properties.update(dangerous=properties.get("dangerous", False), cooldown_steps=cooldown)
         if pair_id.strip():
             properties["pair_id"] = pair_id.strip()
+        if target_entity_id.strip():
+            properties["target_entity_id"] = target_entity_id.strip()
     if block_type == "crate":
         if not isinstance(properties.get("auto_pickup", False), bool):
             raise GridPhaseError(f"{label}: auto_pickup deve ser booleano.")
@@ -505,27 +510,42 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         raise GridPhaseError(f"Máximo de {MAX_BLOCKS} blocos por fase.")
     blocks = [_block(item, index, cols, rows, known_layers) for index, item in enumerate(raw_blocks)]
     teleporter_entries = [(index + 1, block) for index, block in enumerate(blocks) if block.block_type == "teleporter"]
-    pair_values = [block.properties.get("pair_id", "") for _, block in teleporter_entries]
     teleporter_targets: dict[int, int] = {}
-    if any(pair_values):
-        if any(not pair_id for pair_id in pair_values):
-            raise GridPhaseError("Informe o ID do par em todos os teletransportadores ou deixe todos vazios para usar a ordem de criação.")
-        groups: dict[str, list[int]] = {}
-        for entity_index, block in teleporter_entries:
-            groups.setdefault(block.properties["pair_id"], []).append(entity_index)
-        invalid = [pair_id for pair_id, indices in groups.items() if len(indices) != 2]
-        if invalid:
-            raise GridPhaseError("Cada ID de par deve identificar exatamente dois teletransportadores: " + ", ".join(sorted(invalid)) + ".")
-        for indices in groups.values():
-            teleporter_targets[indices[0]] = indices[1]
-            teleporter_targets[indices[1]] = indices[0]
-    else:
-        if len(teleporter_entries) % 2:
-            raise GridPhaseError("Teletransportadores devem ser colocados em pares; cada entrada precisa de um destino.")
-        for offset in range(0, len(teleporter_entries), 2):
-            first, second = teleporter_entries[offset][0], teleporter_entries[offset + 1][0]
-            teleporter_targets[first] = second
-            teleporter_targets[second] = first
+    teleporter_id_to_index = {f"block-{entity_index:04d}": entity_index for entity_index, _ in teleporter_entries}
+    explicit_targets: dict[int, int] = {}
+    for entity_index, block in teleporter_entries:
+        target_id = block.properties.get("target_entity_id", "")
+        if target_id:
+            target_index = teleporter_id_to_index.get(target_id)
+            if target_index is None or target_index == entity_index:
+                raise GridPhaseError(f"Teletransportador block-{entity_index:04d} aponta para um destino inexistente ou para si mesmo.")
+            explicit_targets[entity_index] = target_index
+    for entity_index, target_index in explicit_targets.items():
+        target_block = blocks[target_index - 1]
+        if target_block.properties.get("target_entity_id") != f"block-{entity_index:04d}":
+            raise GridPhaseError("Vínculos diretos de teletransportadores devem ser recíprocos.")
+        teleporter_targets[entity_index] = target_index
+    remaining = [(entity_index, block) for entity_index, block in teleporter_entries if entity_index not in explicit_targets]
+    groups: dict[str, list[int]] = {}
+    unpaired: list[int] = []
+    for entity_index, block in remaining:
+        pair_id = block.properties.get("pair_id", "")
+        if pair_id:
+            groups.setdefault(pair_id, []).append(entity_index)
+        else:
+            unpaired.append(entity_index)
+    invalid = [pair_id for pair_id, indices in groups.items() if len(indices) != 2]
+    if invalid:
+        raise GridPhaseError("Cada ID de par deve identificar exatamente dois teletransportadores: " + ", ".join(sorted(invalid)) + ".")
+    for indices in groups.values():
+        teleporter_targets[indices[0]] = indices[1]
+        teleporter_targets[indices[1]] = indices[0]
+    if len(unpaired) % 2:
+        raise GridPhaseError("Teletransportadores restantes devem ser colocados em pares; cada entrada precisa de um destino.")
+    for offset in range(0, len(unpaired), 2):
+        first, second = unpaired[offset], unpaired[offset + 1]
+        teleporter_targets[first] = second
+        teleporter_targets[second] = first
     for index, block in enumerate(blocks):
         if BLOCK_TYPES[block.block_type][1] and (block.covers(start) or block.covers(goal)):
             raise GridPhaseError(f"Bloco {index + 1} cobre o ponto A ou o ponto B.")
@@ -594,7 +614,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                 "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
             }
         if block.block_type == "teleporter":
-            properties["target_entity_id"] = f"block-{teleporter_targets[index]:04d}"
+            properties["target_entity_id"] = block.properties.get("target_entity_id") or f"block-{teleporter_targets[index]:04d}"
         entities.append(PhaseEntity(
             f"block-{index:04d}", block.block_type,
             Transform2D(position=position, rotation_radians=radians(block.rotation_degrees)),
