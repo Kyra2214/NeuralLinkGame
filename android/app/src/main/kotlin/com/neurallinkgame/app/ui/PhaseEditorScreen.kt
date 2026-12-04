@@ -323,6 +323,11 @@ fun PhaseEditorScreen(
         if (draft.layers.firstOrNull { it.id == "default" }?.let { it.visible && !it.locked } != true) {
             selectedPoint = null
         }
+        if (routeEditIndex != null && routeEditIndex !in draft.blocks.indices) {
+            routeEditIndex = null
+            routeEditPoints = emptyList()
+            tool = Tool.Select
+        }
     }
     fun requestExit() {
         if (dirty) confirmExit = true else onExit()
@@ -521,6 +526,9 @@ fun PhaseEditorScreen(
                 TextButton(onClick = {
                     if (routeEditPoints.isNotEmpty()) routeEditPoints = routeEditPoints.dropLast(1)
                 }, enabled = routeEditPoints.isNotEmpty()) { Text("Desfazer ponto") }
+                TextButton(onClick = { routeEditPoints = emptyList() }, enabled = routeEditPoints.isNotEmpty()) {
+                    Text("Limpar pontos")
+                }
                 TextButton(onClick = {
                     routeEditIndex = null
                     routeEditPoints = emptyList()
