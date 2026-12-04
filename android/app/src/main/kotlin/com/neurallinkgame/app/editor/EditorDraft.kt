@@ -50,6 +50,7 @@ data class EditorRuleAction(
     val isOpen: Boolean? = null,
     val enabled: Boolean? = null,
     val impulse: Double? = null,
+    val payloadJson: String? = null,
 )
 
 data class EditorScenarioRule(
@@ -77,6 +78,9 @@ private fun EditorScenarioRule.toJson(): JSONObject {
         action.isOpen?.let { item.put("is_open", it) }
         action.enabled?.let { item.put("enabled", it) }
         action.impulse?.let { item.put("impulse", it) }
+        action.payloadJson?.let { payload ->
+            item.put("payload", JSONObject(payload))
+        }
         actionsJson.put(item)
     }
     return JSONObject().put("condition", conditionJson).put("actions", actionsJson).put("once", once)
@@ -107,6 +111,7 @@ private fun parseEditorRules(array: JSONArray?): List<EditorScenarioRule> {
                 isOpen = if (item.has("is_open")) item.optBoolean("is_open") else null,
                 enabled = if (item.has("enabled")) item.optBoolean("enabled") else null,
                 impulse = if (item.has("impulse")) item.optDouble("impulse") else null,
+                payloadJson = item.optJSONObject("payload")?.toString(),
             )
         }
         EditorScenarioRule(condition, actions, rule.optBoolean("once", true))
