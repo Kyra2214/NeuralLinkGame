@@ -51,6 +51,16 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - CI #571: 628 testes passaram, 16 falharam e 14 subtests passaram. O novo teste passou; as 16 falhas existentes em outras áreas continuam impedindo a etapa de APK.
 - Estado parcial até a validação final e medição comparativa de pico de memória com volumes crescentes de evidências.
 
+## MEM-04: decisão neural de publicação coletiva (parcial)
+
+- Adicionada a opção opt-in collective_publish_decision_enabled, desligada por padrão e ligada no executor populacional 2+X.
+- Uma entrada de contexto sinaliza se há uma experiência pendente e uma saída neural dedicada decide compartilhar (valor positivo) ou reter (zero/negativo).
+- A fila é FIFO, limitada a 32 oportunidades; cada decisão processa no máximo uma mensagem por tick.
+- Evidências de autoria são registradas na memória individual antes da decisão, de modo que recusar o compartilhamento não apague o aprendizado privado.
+- Transições, interações e descobertas espaciais usam o mesmo fluxo; controladores externos sem saída neural preservam o comportamento anterior.
+- Testes adicionados para opt-in/reset, publicação/recusa e retenção privada. A primeira CI identificou três regressões de compatibilidade em cérebros/controladores de teste; correções foram aplicadas e aguardam CI própria.
+- Pendentes: validar integração 2+X e conexão da memória individual, adicionar expiração por idade e métricas de saturação da fila, e medir custo por tick/taxa de publicação.
+- Estado parcial: não marcar como concluído até CI verde e integração populacional comprovada.
 ## CP-079: orçamento explícito de ticks lógicos (parcial)
 
 - `SimulationRunner.advance_ticks(tick_budget)` acrescenta ao runner de mundo um orçamento explícito de ticks lógicos por ciclo, mantendo `fixed_delta_seconds` invariável.
