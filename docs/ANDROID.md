@@ -109,3 +109,5 @@ Escrita sem compilar (sem Android SDK/Gradle aqui). Camadas em `android/app/src/
 - Pausar não cancela a chamada em andamento: o quadro precisa ser aplicado para a trilha não ter buracos. Sair da tela mantém a geração no núcleo; ao voltar, `experiments.live_frame` devolve as trilhas completas e o chat recente.
 - Entidades “encontradas” são calculadas na interface (alcance de 4 quadrados a partir de qualquer ponto da trilha); o núcleo não envia o que cada cérebro “enxerga”.
 - Se o processo for encerrado no meio, `experiments.resume` volta ao início da geração (checkpoint de fronteira).
+
+- **Obstáculos móveis no editor:** a biblioteca permite selecionar `moving_obstacle`; depois de posicionar e selecionar o bloco, informe a rota como `coluna,linha; coluna,linha` (centros de células, coordenadas a partir de 1), velocidade e opção de ciclo. A rota é desenhada no canvas, convertida para coordenadas do mundo e validada contra os limites seguros do corpo antes de salvar. O núcleo cria `PatrolPath`/`PatrolBehavior` e o motor físico integra o movimento. Inimigos continuam identificados como “Em integração” no catálogo.
