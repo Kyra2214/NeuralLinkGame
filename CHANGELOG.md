@@ -1,5 +1,13 @@
 ## [Unreleased] - 2026-12-04
 
+### CI: atualização de Actions e auditoria das falhas (CP-118)
+- Atualizadas `actions/checkout` v4→v7 e `actions/setup-python` v5→v7 para remover o alerta de runtime Node.js 20.
+- Registrada a linha de base de falhas e os critérios de encerramento em `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
+- CI #591 disparado no PR #15 para validar a atualização; resultado pendente no momento deste registro.
+- Nenhuma falha de teste foi mascarada e nenhum comportamento de reward/fitness/penalidades foi alterado.
+
+## [Unreleased] - 2026-12-04
+
 ### Editor Android: árvore de entidades, camadas e referências (CP-116)
 - Lista de entidades virou árvore expansível por grupos.
 - Camadas podem ser reordenadas e excluídas com confirmação; blocos migram para Principal.
