@@ -109,6 +109,7 @@ class PhaseLoader:
             else:
                 raise ValueError(f"Tipo de corpo neural desconhecido: {body_type!r}.")
             world.add_entity(individual)
+            self._resolve_agent_aliases(world, agent_entity_id)
 
         return LoadedPhase(
             phase_id=phase.phase_id,
@@ -119,6 +120,26 @@ class PhaseLoader:
             objective_graph=phase.objectives,
             agent_entity_id=agent_entity_id,
         )
+
+    @staticmethod
+    def _resolve_agent_aliases(world: World, agent_entity_id: str) -> None:
+        """Resolve the `$agent` alias after the optional agent has been spawned."""
+        for entity in world.entities:
+            behavior_component = entity.components.try_get(BehaviorComponent)
+            if behavior_component is not None:
+                behavior = behavior_component.behavior
+                if isinstance(behavior, ProximityPursuitBehavior) and behavior.target_entity_id == "$agent":
+                    behavior.target_entity_id = agent_entity_id
+                elif isinstance(behavior, GuardBehavior):
+                    if behavior.target_entity_id == "$agent":
+                        behavior.target_entity_id = agent_entity_id
+                    if behavior.protected_entity_id == "$agent":
+                        behavior.protected_entity_id = agent_entity_id
+            objective_component = entity.components.try_get(ObjectiveComponent)
+            if objective_component is not None:
+                for objective in objective_component.objectives:
+                    if objective.target_entity_id == "$agent":
+                        objective.target_entity_id = agent_entity_id
 
     def _create_entity(self, definition: PhaseEntity) -> WorldEntity:
         properties = definition.properties
