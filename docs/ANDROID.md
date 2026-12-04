@@ -128,4 +128,4 @@ Camadas da interface Compose em `android/app/src/main/kotlin/com/neurallinkgame/
 **Gradle do projeto:** o workflow e o Wrapper usam Gradle 8.14.8, com SHA-256 fixado em `gradle-wrapper.properties`. O AGP 8.7.3 exige no mínimo Gradle 8.9; a atualização permanece na linha 8.x.
 
 
-**CI e cache Gradle:** a CI usa o Gradle Wrapper do repositório (`./gradlew`) com a distribuição 8.14.8 validada por SHA-256. O cache de dependências é gerenciado por `actions/setup-java`; não usamos `gradle/actions/setup-gradle`, que emitia a anotação de versão fora de data para a linha 8.x.
+**CI e cache Gradle:** a CI baixa a distribuição oficial Gradle 8.14.8, valida seu SHA-256 antes de executar e usa `gradle` no build. O cache de dependências é gerenciado por `actions/setup-java`. Não usamos `gradle/actions/setup-gradle`, cuja anotação de versão fora de data é emitida mesmo quando o resumo está desativado.

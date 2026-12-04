@@ -68,9 +68,20 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
+      - name: Instalar Gradle 8.14.8
+        shell: bash
+        run: |
+          version="8.14.8"
+          archive="$RUNNER_TEMP/gradle-${version}-bin.zip"
+          install_dir="$RUNNER_TEMP/gradle-${version}"
+          curl --fail --location --retry 3 --output "$archive" "https://services.gradle.org/distributions/gradle-${version}-bin.zip"
+          echo "94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651  $archive" | sha256sum --check -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          echo "$install_dir/bin" >> "$GITHUB_PATH"
+
       - name: Compilar APK debug
         working-directory: android
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Publicar APK
         id: publish-apk
