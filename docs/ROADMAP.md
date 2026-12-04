@@ -847,6 +847,15 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Auditoria: [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md).
 - Próximo: grupos persistentes e prefabs/modelos reutilizáveis.
 
+## CP-108/109: grupos persistentes e rotação de grupos (2026-12-04)
+
+- Adicionado `group_id` opcional a `GridBlock`; Android e `grid_phase.py` preservam a identidade no rascunho canônico e em `PhaseEntity.group_id`.
+- Agrupar/desagrupar e seleção de grupo como unidade; duplicação de grupos cria IDs novos sem fundir cópias ao original.
+- Rotação em grupo de 90° ao redor do centro comum, com validação de colisões, limites, camadas e A/B.
+- Testes JUnit/Python e contratos adicionados, não executados. Nenhum build/teste físico.
+- Auditoria: [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md).
+- Próximo: biblioteca de prefabs/modelos reutilizáveis.
+
 ## Fase 18: editor avançado e experiência de criação
 
 ### Objetivo
@@ -856,8 +865,8 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [ ] Criar painel de camadas.
 - [ ] Criar painel de propriedades contextual.
 - [~] Criar ferramenta de seleção, alinhamento e distribuição (CP-106/107: hierarquia selecionável, alinhamento por seis âncoras físicas e distribuição horizontal/vertical com validação de colisão/limites).
-- [ ] Criar grupos e prefabs/modelos reutilizáveis.
-- [ ] Criar duplicação e rotação de grupos.
+- [~] Criar grupos e prefabs/modelos reutilizáveis (CP-108/109: grupos persistentes por `group_id`, seleção em unidade, agrupar/desagrupar, duplicação com identidade independente e rotação de grupo; biblioteca de prefabs ainda pendente).
+- [~] Criar duplicação e rotação de grupos (CP-108/109: duplicação preserva composição com novos IDs de grupo; rotação em torno do centro comum com validação geométrica).
 - [ ] Criar ferramentas de desenho de caminhos e paredes.
 - [ ] Criar edição de rotas de patrulha visualmente.
 - [ ] Criar edição de sensores e áreas de percepção de entidades.
@@ -872,7 +881,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
 - [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos ao `PhaseEditorScreen`, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical, com validação de colisões, limites e pontos A/B; controles aparecem em seleção múltipla. Também foi removido um argumento nomeado duplicado no `GridBlock.copy()` do inspetor. Testes JUnit e contratos Python foram adicionados, não executados. Ainda faltam grupos persistentes/prefabs, hierarquia em árvore, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md) e [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md). Validação Android permanece pendente.
+**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical com validação geométrica. CP-108/109 adicionaram grupos persistentes por `group_id`, seleção do grupo como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo em torno do centro comum. IDs são preservados no `metadata.grid_editor` e em `PhaseEntity.group_id`; o runtime não interpreta grupos. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam biblioteca de prefabs reutilizáveis, hierarquia em árvore, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md) e [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md). Validação Android permanece pendente.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
