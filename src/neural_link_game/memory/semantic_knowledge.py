@@ -192,6 +192,25 @@ class SemanticKnowledgeMemory:
                     :context_json, :consequence_json, :confidence, :created_at
                 )
             """, row)
+            existing = db.execute(
+                f"SELECT sender_id, generation, episode_id, tick, message_type, "
+                f"subject, relation, object, outcome, context_json, "
+                f"consequence_json, confidence FROM {self.table_name} "
+                "WHERE message_id=?",
+                (message_id,),
+            ).fetchone()
+            expected = (
+                row["sender_id"], row["generation"], row["episode_id"],
+                row["tick"], row["message_type"], row["subject"],
+                row["relation"], row["object"], row["outcome"],
+                row["context_json"], row["consequence_json"], row["confidence"],
+            )
+            actual = tuple(existing) if existing is not None else None
+            if actual != expected:
+                raise ValueError(
+                    "message_id já registrado com outra origem ou conteúdo semântico: "
+                    f"{message_id}"
+                )
         return normalized
 
     def query_relation(
