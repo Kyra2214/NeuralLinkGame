@@ -45,9 +45,6 @@ class NlgRepository(private val bridge: CoreBridge) {
         draft: com.neurallinkgame.app.editor.EditorDraft,
         indices: Set<Int>,
     ): Result<PrefabSummary> {
-        if (draft.start == null || draft.goal == null) {
-            return Result.failure(IllegalArgumentException("Defina os pontos A e B antes de salvar um modelo."))
-        }
         if (indices.isEmpty()) {
             return Result.failure(IllegalArgumentException("Selecione ao menos um bloco para salvar o modelo."))
         }
