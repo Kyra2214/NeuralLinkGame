@@ -435,3 +435,10 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 - [CI #598](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47376011478), commit `34aa14c0aa337cc0c20a6130f8f6a4e28257153e`: **646 aprovados, 1 falha, 14 subtests aprovados**.
 - A única falha foi diferença de capitalização na mensagem de erro da validação de teletransportadores; a rejeição funcional já estava correta.
 - CP-122 ajusta somente a capitalização inicial para corresponder ao contrato de teste. Build Android/APK não iniciado por interrupção na suíte Python. Aguardar nova CI.
+
+
+## 2026-12-04 — CI #599 e CP-123 (validação pendente)
+
+- [CI #599](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47376403854), commit `7458244267ad6dbb548e22b9f17cab4ff97f05f2`: suíte Python aprovada; falha em `Compilar APK debug` por imports ausentes de `kotlin.math.abs`, `cos` e `sin` em `PhaseEditorScreen.kt`.
+- CP-123 adiciona os imports necessários. Nenhuma mudança em reward/fitness/penalidades ou desativação de testes.
+- O log ainda apresenta alertas de depreciação Node.js 20 (`setup-java@v4`, `setup-gradle@v4`) e `punycode`; não considerar CI sem alertas. APK ainda não produzido.
