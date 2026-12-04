@@ -815,6 +815,10 @@ def test_path_overlay_keeps_continuous_thickness_without_blocking_navigation(tmp
     assert path_entity.properties["height"] == 0.25
     assert phase.metadata["grid_editor"]["blocks"][0]["properties"]["thickness"] == 0.25
 
+    from neural_link_game.service.grid_phase import GridBlock, GridCell, path_exists
+    overlay = GridBlock("path", 2, 4, 5, 1, properties={"thickness": 0.25})
+    assert path_exists(10, 10, GridCell(0, 0), GridCell(9, 9), [overlay])
+
 
 @pytest.mark.parametrize("thickness, message", [
     (0, "thickness"),
