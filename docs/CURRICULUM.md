@@ -8,7 +8,8 @@ O módulo `neural_link_game.curriculum` fornece `PhaseVariationGenerator`, que c
 - geometria de paredes, obstáculos, plataformas, portas e obstáculos móveis escalada conforme a dificuldade;
 - identidade de fase própria para impedir que memória contextual da fase-fonte seja aplicada cegamente;
 - metadados de proveniência com fase/revisão de origem, semente, índice da variação e dificuldade;
-- IDs de entidades e objetivos preservados para manter as referências lógicas da fase.
+- IDs de entidades e objetivos preservados para manter as referências lógicas da fase;
+- metadados curriculares existentes (habilidades, coorte e origem de transferência) preservados junto da nova proveniência.
 
 A geração é determinística para a mesma fase, semente, índice e configuração. A dificuldade aceita valores de 0 a 1 e controla a amplitude das alterações. Em dificuldade zero, a posição da chegada permanece exatamente igual à fase-fonte; dificuldades maiores deslocam a chegada em torno da posição original, limitada aos contornos do mapa. A fase original não é modificada.
 
@@ -26,7 +27,7 @@ Esse gerador produz layouts inéditos a partir de uma estrutura-base; não cria 
 
 ## Separação entre treino e avaliação
 
-`PhaseDatasetSplitter` divide fases em conjuntos de treino e avaliação agrupando cada variante pela sua fase-fonte. Assim, uma fase original não fica no treino enquanto uma variante dela aparece na avaliação. A separação é determinística por semente, exige pelo menos duas fases-fonte distintas e garante ao menos uma fonte em cada conjunto. A proporção de avaliação é configurável entre 0 e 1, sem incluir os extremos.
+`PhaseDatasetSplitter` divide fases em conjuntos de treino e avaliação agrupando cada variante pela sua fase-fonte. Assim, uma fase original não fica no treino enquanto uma variante dela aparece na avaliação. A separação é determinística por semente, exige pelo menos duas fases-fonte distintas, rejeita identidades de fase duplicadas/inconsistentes e garante ao menos uma fonte em cada conjunto. A proporção de avaliação é configurável entre 0 e 1, sem incluir os extremos.
 
 A separação não cria sozinha fases inéditas: ela impede vazamento entre as fases fornecidas. A geração e curadoria de um conjunto suficientemente diverso continua sendo responsabilidade do pipeline de curriculum.
 
@@ -42,7 +43,7 @@ A política não executa episódios nem decide sozinha quais mapas devem ser apr
 
 Após cada geração, o provedor de fases recebe `(dificuldade, próxima_geração, seed)` e retorna uma nova `PhaseDocument`. O orquestrador recria os episódios da próxima geração nessa fase, preservando IDs, linhagem e uma cópia integral dos pesos/biases de cada cérebro. A conexão dos sensores valida a compatibilidade da interface antes de substituir os episódios. Se a construção de qualquer episódio falhar, a troca não é aplicada parcialmente.
 
-O estado serializável do scheduler é mantido nos metadados da população. Quando há repositório de checkpoints, o orquestrador grava um checkpoint adicional na fronteira após a troca de fase, para que a fase e o nível de dificuldade correspondam aos episódios persistidos. A restauração do scheduler ocorre automaticamente ao iniciar com uma população que contenha esses metadados.
+O estado serializável do scheduler, ledger de habilidades, observações de retenção/transferência e resultados por coorte é mantido nos metadados da população. Quando há repositório de checkpoints, o orquestrador grava checkpoints adicionais nas fronteiras de troca de fase e também no encerramento, para preservar o estado curricular final. A restauração desses dados ocorre automaticamente ao iniciar com uma população que contenha os metadados.
 
 Uso básico:
 
@@ -86,7 +87,7 @@ phase.metadata.setdefault("curriculum", {})["skills"] = [
 
 ## Retenção e reintrodução de fases
 
-`RetentionTracker` agenda uma nova avaliação após um intervalo configurável de gerações, usando somente habilidades que já possuem demonstração explícita. `PhaseReintroductionScheduler` recebe um arquivo de fases-fonte e seleciona deterministicamente, por seed, até o limite configurado de fases vencidas por geração. O `CurriculumTrainingOrchestrator` pode receber esse scheduler; quando há uma avaliação vencida, a fase arquivada é reapresentada antes de pedir uma nova variação ao provedor. A fase é copiada antes de receber os metadados de avaliação.
+`RetentionTracker` agenda uma nova avaliação após um intervalo configurável de gerações, usando somente habilidades que já possuem demonstração explícita. Como a evolução substitui os membros a cada geração, a avaliação é atribuída aos descendentes atuais do demonstrador usando o grafo de genealogia; cada resultado preserva o ID do membro que originou a habilidade. `PhaseReintroductionScheduler` recebe um arquivo de fases-fonte e seleciona deterministicamente, por seed, até o limite configurado de fases vencidas por geração. O `CurriculumTrainingOrchestrator` pode receber esse scheduler; quando há uma avaliação vencida, a fase arquivada é reapresentada antes de pedir uma nova variação ao provedor. A fase é copiada antes de receber os metadados específicos de cada descendente.
 
 Na reintrodução, os objetivos que compõem cada habilidade são verificados novamente. O resultado é registrado por indivíduo, habilidade, fase-fonte e geração original, com o intervalo transcorrido. A taxa de retenção considera apenas avaliações efetivamente realizadas. Para habilitar o fluxo, forneça `reintroduction_scheduler=PhaseReintroductionScheduler(phase_archive={...})` e mantenha as definições de habilidades na metadata da fase arquivada.
 
@@ -100,7 +101,7 @@ Uma fase-alvo pode declarar `phase.metadata["curriculum"]["transfer_from_phase_i
 
 ## Limites atuais
 
-Este primeiro submódulo não cria caminhos alternativos topológicos, não gera mapas completamente inéditos sem fase-fonte e não divide automaticamente conjuntos de treino/avaliação. Também não mede retenção ou transferência. Esses itens permanecem no roadmap e serão implementados nos próximos submódulos.
+A implementação atual cobre variações, corredores alternativos, mapas inéditos baseados em fase-fonte, separação sem vazamento, progressão, habilidades explícitas, retenção por linhagem, transferência e comparação entre coortes. Ainda não gera topologias arbitrárias nem novas mecânicas; a navegabilidade física real dos mapas e a eficácia empírica do curriculum permanecem pendentes de validação final.
 
 ## Uso
 
