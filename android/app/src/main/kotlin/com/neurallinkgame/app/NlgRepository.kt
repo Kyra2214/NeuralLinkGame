@@ -30,6 +30,33 @@ class NlgRepository(private val bridge: CoreBridge) {
 
     suspend fun phaseIssues(phaseId: String) =
         request("phases.validate", JSONObject().put("phase_id", phaseId)).mapCatching(::parsePhaseIssues)
+    suspend fun startPhaseTest(draft: com.neurallinkgame.app.editor.EditorDraft) =
+        request("phases.test.start", JSONObject().put("draft", draft.toParams())).mapCatching(::parsePhaseTest)
+
+    suspend fun movePhaseTest(sessionId: String, dx: Double, dy: Double) =
+        request(
+            "phases.test.move",
+            JSONObject().put("session_id", sessionId).put("dx", dx).put("dy", dy),
+        ).mapCatching(::parsePhaseTest)
+
+    suspend fun stepPhaseTest(sessionId: String, count: Int = 1) =
+        request(
+            "phases.test.step",
+            JSONObject().put("session_id", sessionId).put("count", count),
+        ).mapCatching(::parsePhaseTest)
+
+    suspend fun restartPhaseTest(sessionId: String) =
+        request("phases.test.restart", JSONObject().put("session_id", sessionId)).mapCatching(::parsePhaseTest)
+
+    suspend fun inspectPhaseTest(sessionId: String, entityId: String) =
+        request(
+            "phases.test.inspect",
+            JSONObject().put("session_id", sessionId).put("entity_id", entityId),
+        ).mapCatching(::parsePhaseTest)
+
+    suspend fun stopPhaseTest(sessionId: String) =
+        request("phases.test.stop", JSONObject().put("session_id", sessionId)).map { Unit }
+
 
     /** Cria uma fase nova ou atualiza a identidade/revisão de uma fase reaberta no editor de grade. */
     suspend fun createGridPhase(draft: com.neurallinkgame.app.editor.EditorDraft) =
