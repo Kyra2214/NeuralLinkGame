@@ -709,3 +709,10 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Hierarquia: o teste literal estava desatualizado; o código seleciona o grupo inteiro quando aplicável e usa seleção individual como fallback. Contrato atualizado sem alterar a interface.
 - Teletransportadores: mensagem agora diferencia mistura de entradas com e sem `pair_id`; grupo nomeado continua exigindo exatamente dois membros.
 - Commits CP-121 aplicados na mesma branch. Nova CI obrigatória; não integrar à `main` até CI verde e sem alertas. Sem mudanças em reward/fitness/penalidades e sem desativar testes.
+
+
+## CP-122 — ajuste após CI #598 (2026-12-04)
+
+- CI #598 executou o commit `34aa14c0aa337cc0c20a6130f8f6a4e28257153e`: 646 aprovados, 1 falha, 14 subtests aprovados.
+- Falha única: comparação sensível a maiúsculas/minúsculas na mensagem de erro para mistura de teletransportadores identificados e sem par. A regra de validação estava correta.
+- CP-122 altera a inicial da mensagem para minúscula, preservando o comportamento. Nova CI pendente; build APK ainda não executado. Não fazer merge à `main` até CI verde e sem alertas.
