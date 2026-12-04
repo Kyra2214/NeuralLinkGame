@@ -658,6 +658,8 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             properties = {
                 "shape": "rect", "width": float(block.width), "height": float(block.height), "color": color,
             }
+        if block.properties.get("rules"):
+            properties["rules"] = block.properties["rules"]
         if block.block_type == "teleporter":
             properties["target_entity_id"] = block.properties.get("target_entity_id") or f"block-{teleporter_targets[index]:04d}"
         entities.append(PhaseEntity(
