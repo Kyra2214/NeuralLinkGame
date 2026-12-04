@@ -267,6 +267,7 @@ fun PhaseEditorScreen(
     catalog: List<ElementDefinitionInfo>, catalogLoading: Boolean,
     prefabs: List<PrefabSummary>, prefabsLoading: Boolean,
     pendingPrefabBlocks: List<GridBlock>?,
+    testing: Boolean, onStartTest: () -> Unit,
     onRefreshPrefabs: () -> Unit,
     onSavePrefab: (String, Set<Int>) -> Unit,
     onInsertPrefab: (String) -> Unit,
@@ -574,7 +575,10 @@ fun PhaseEditorScreen(
                 onRefreshPrefabs()
                 showPrefabLibrary = true
             }) { Text("Modelos (${prefabs.size})") }
-            Button(onClick = onSave, enabled = draft.isReady && !saving) { Text(if (saving) "Salvando…" else "Salvar") }
+            OutlinedButton(onClick = onStartTest, enabled = draft.isReady && !saving && !testing) {
+                Text(if (testing) "Preparando teste…" else "Testar fase")
+            }
+            Button(onClick = onSave, enabled = draft.isReady && !saving && !testing) { Text(if (saving) "Salvando…" else "Salvar") }
         }
         if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (pendingPrefabBlocks != null) {
