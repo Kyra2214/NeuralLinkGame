@@ -809,12 +809,22 @@ class CollectiveMemory:
                     confirmation = evidence.get("independent_confirmation", 0)
                     if confirmation not in (0, 1, False, True):
                         raise ValueError("Flag de confirmação independente inválida.")
+                    for key in ("state_json", "action_json", "consequence_json", "metadata_json"):
+                        raw = evidence.get(key)
+                        if raw is not None:
+                            try:
+                                json.loads(raw)
+                            except (TypeError, json.JSONDecodeError) as exc:
+                                raise ValueError(f"JSON inválido na evidência: {key}.") from exc
                 if item["status"] == "validated":
+                    independent_evidence = [
+                        evidence for evidence in evidence_items
+                        if evidence.get("independent_confirmation") in (1, True)
+                    ]
                     independent_sources = {
                         evidence.get("individual_id")
-                        for evidence in evidence_items
-                        if evidence.get("independent_confirmation") in (1, True)
-                        and isinstance(evidence.get("individual_id"), str)
+                        for evidence in independent_evidence
+                        if isinstance(evidence.get("individual_id"), str)
                         and evidence["individual_id"].strip()
                     }
                     payload = item.get("payload")
@@ -829,6 +839,18 @@ class CollectiveMemory:
                         raise ValueError(
                             "Descoberta validada exige state, action e consequence."
                         )
+                    for evidence in independent_evidence:
+                        if any(
+                            not _has_evidence(
+                                json.loads(evidence[key])
+                                if isinstance(evidence.get(key), str)
+                                else evidence.get(key)
+                            )
+                            for key in ("state_json", "action_json", "consequence_json")
+                        ):
+                            raise ValueError(
+                                "Cada confirmação independente exige state, action e consequence."
+                            )
                 expected_context_key = _digest(
                     _json(
                         {
