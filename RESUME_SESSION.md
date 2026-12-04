@@ -716,3 +716,10 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - CI #598 executou o commit `34aa14c0aa337cc0c20a6130f8f6a4e28257153e`: 646 aprovados, 1 falha, 14 subtests aprovados.
 - Falha única: comparação sensível a maiúsculas/minúsculas na mensagem de erro para mistura de teletransportadores identificados e sem par. A regra de validação estava correta.
 - CP-122 altera a inicial da mensagem para minúscula, preservando o comportamento. Nova CI pendente; build APK ainda não executado. Não fazer merge à `main` até CI verde e sem alertas.
+
+
+## CP-123 — compilação Android após CI #599
+
+- CI #599: suíte Python aprovada; compilação APK debug falhou com referências Kotlin não resolvidas a `abs`, `cos` e `sin` em `PhaseEditorScreen.kt`.
+- CP-123 adiciona imports de `kotlin.math.abs`, `kotlin.math.cos` e `kotlin.math.sin` usados pelo cálculo geométrico do editor.
+- Alertas observados no log: depreciação Node.js 20 em `actions/setup-java@v4` e `gradle/actions/setup-gradle@v4`, além de aviso `punycode`. Ainda é necessário eliminar alertas e validar nova CI. Não fazer merge.
