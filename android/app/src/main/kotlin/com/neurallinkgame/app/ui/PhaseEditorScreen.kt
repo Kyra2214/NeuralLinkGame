@@ -925,10 +925,20 @@ fun PhaseEditorScreen(
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (selected.type == BlockType.MovingObstacle || selected.type == BlockType.Enemy) {
                     TextButton(onClick = {
+                        sensorEditIndex = null
                         routeEditIndex = index
                         routeEditPoints = selected.route
                         tool = Tool.Route
                     }) { Text("Editar rota visualmente") }
+                }
+                if (selected.type == BlockType.Enemy) {
+                    TextButton(onClick = {
+                        routeEditIndex = null
+                        routeEditPoints = emptyList()
+                        sensorEditIndex = index
+                        sensorEditMode = SensorEditMode.Range
+                        tool = Tool.Sensor
+                    }) { Text("Editar sensor visualmente") }
                 }
                 Text("Propriedades do bloco", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1575,6 +1585,7 @@ private fun GridCanvas(
     draft: EditorDraft, move: Boolean, tool: Tool, pathThickness: Double, selectedBlockIndices: List<Int>,
     selectedPoint: SelectedPoint?, selectedCells: Set<Cell>,
     routePreviewIndex: Int?, routePreview: List<Cell>,
+    sensorPreviewIndex: Int?, sensorPreviewRange: Double, sensorPreviewFov: Double,
     zoomCommand: ZoomCommand?, onZoomHandled: () -> Unit,
     onTap: (Cell) -> Unit, onDragRect: (Cell, Cell) -> Unit,
     onDragContinuous: (Cell, Cell, Double, Double) -> Unit, onEraseCell: (Cell) -> Unit,
@@ -1661,7 +1672,7 @@ private fun GridCanvas(
                             val from = dragFrom
                             val to = dragTo
                             if (from != null && to != null && tool != Tool.Erase) {
-                                if (tool == Tool.Select) currentDragContinuous(
+                                if (tool == Tool.Select || tool == Tool.Sensor) currentDragContinuous(
                                     from, to,
                                     (dragPixels.x / scale).toDouble(),
                                     (dragPixels.y / scale).toDouble(),
