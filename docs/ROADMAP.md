@@ -866,6 +866,15 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Auditoria: [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md).
 - Próximo: desenho dedicado de caminhos/paredes e edição visual de sensores/áreas de percepção.
 
+## CP-111: desenho contínuo de caminhos (2026-12-04)
+
+- `EditorDraft.addPathSegment()` cria segmento entre centros de células, com ângulo, comprimento e offsets calculados; suporta diagonais.
+- Ferramenta Caminho: toque cria segmento curto, arraste desenha entre células; espessura configurável. Ferramenta Parede já cria retângulos por arraste.
+- Validação de camada, espessura, limites físicos, A/B e colisões.
+- Testes JUnit e contrato Python adicionados, não executados. Sem build.
+- Auditoria: [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md).
+- Próximo: edição visual de rotas de patrulha.
+
 ## Fase 18: editor avançado e experiência de criação
 
 ### Objetivo
@@ -877,7 +886,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar ferramenta de seleção, alinhamento e distribuição (CP-106/107: hierarquia selecionável, alinhamento por seis âncoras físicas e distribuição horizontal/vertical com validação de colisão/limites).
 - [~] Criar grupos e prefabs/modelos reutilizáveis (CP-108/109: grupos persistentes por `group_id`, seleção em unidade, agrupar/desagrupar, duplicação com identidade independente e rotação de grupo; biblioteca de prefabs ainda pendente).
 - [~] Criar duplicação e rotação de grupos (CP-108/109: duplicação preserva composição com novos IDs de grupo; rotação em torno do centro comum com validação geométrica).
-- [ ] Criar ferramentas de desenho de caminhos e paredes.
+- [~] Criar ferramentas de desenho de caminhos e paredes (CP-111: segmento reto contínuo horizontal/vertical/diagonal por arraste, espessura configurável; paredes já aceitam retângulo por arraste).
 - [ ] Criar edição de rotas de patrulha visualmente.
 - [ ] Criar edição de sensores e áreas de percepção de entidades.
 - [ ] Criar edição visual de gatilhos e conexões entre eventos.
@@ -891,7 +900,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
 - [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. Grupos e pares de teletransportadores recebem IDs novos ao inserir. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam hierarquia em árvore, desenho dedicado de caminhos/paredes, edição visual de sensores e gatilhos, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md). Validação Android permanece pendente.
+**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. CP-111 adicionou desenho de caminhos retos contínuos por arraste, incluindo diagonais e espessura configurável; paredes já são desenhadas como retângulos por arraste. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam hierarquia em árvore, edição visual de rotas de patrulha, sensores/áreas de percepção, gatilhos e conexões, teste da fase dentro do editor com pausa/reinício/inspeção e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md) e [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md). Validação Android permanece pendente.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
