@@ -282,3 +282,14 @@ def test_editor_palette_is_overlaid_on_canvas_and_uses_catalog_previews():
     assert "item.previewColor(catalog)" in screen
     assert "onClick = { onSelect(item) }" in screen
     assert "toolForCatalogElement(element.entityType)" in screen
+
+
+# --- Hierarquia de entidades no editor (CP-106) ---
+
+def test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    assert 'Text("Hierarquia de entidades · ${draft.blocks.size}"' in screen
+    assert "items(draft.blocks.indices.toList(), key = { it })" in screen
+    assert "selectedBlockIndices = listOf(index)" in screen
+    assert "selectedBlockType = block.type" in screen
+    assert "draft.isVisible(block) && !draft.isLocked(block)" in screen
