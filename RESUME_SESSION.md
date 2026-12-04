@@ -521,3 +521,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Visualização simultânea/seleção visual permanece na Fase 24; nenhum benchmark de paralelismo foi executado.
 - Sem testes, builds ou experimentos. Auditoria: `docs/audits/AUDIT_PHASE13_POPULATION_2026-12-04.md`.
 - Próximo: auditoria da Fase 14, avaliação, seleção e evolução.
+
+
+## CP-102 — auditoria da Fase 14 (2026-12-04)
+
+- `PopulationEvaluator.evaluate_generalization()` corrigido para agregar repetições da mesma fase, sem sobrescrever resultados. Relatório agora inclui `run_count`, `runs_by_phase`, `successes_by_phase`, score médio por fase e taxa de sucesso por execução; fase conta como concluída apenas se todas as repetições tiverem sucesso.
+- `FileGenerationCheckpointRepository` agora persiste `SimulationConfig.max_duration_seconds`; checkpoints antigos sem a chave mantêm `None`.
+- Removida chave duplicada `hard_memory_limit_bytes` dos metadados do coordenador.
+- Testes escritos: `tests/test_generalization_evaluation.py` e `tests/test_generation_checkpoint_duration.py`. Não executados conforme a regra atual; nenhum build/benchmark/experimento executado.
+- Auditoria: `docs/audits/AUDIT_PHASE14_EVOLUTION_2026-12-04.md`.
+- Próximo: auditoria da Fase 15, memória individual e memória coletiva.
