@@ -562,6 +562,15 @@ Construir o primeiro desafio simples e verificável.
 - A ativação ocorre pela metadata agent_sensors; a suite padrão permanece com 26 entradas para preservar compatibilidade dos cérebros já existentes.
 - Testes de integração e validação do sensor foram escritos, não executados. Visualização Android dos sensores continua no escopo da Fase 24.
 - Próximo: auditar normalização, máscara de observação e registro exato das entradas entregues ao cérebro.
+## CP-098: auditoria do contrato sensorial e observações (2026-12-04)
+
+- Confirmado contrato Sensor/SensorDescriptor, suite de dimensão estável e rejeição de valores não finitos.
+- Suite padrão do círculo: 26 entradas (estado próprio, 8 raios com distância/categoria, contato, vetor de chegada limitado por alcance e proximidade de entidades configuradas).
+- Configuração declarativa permite incluir/excluir sensores; WorldBoundarySensor adiciona percepção opcional das quatro bordas sem alterar o vetor legado.
+- RaySensor.trace é fonte única da geometria usada pela leitura; GoalVectorSensor e ProximitySensor expõem nearest_target para depuração futura.
+- ObservationMask aplica índices visíveis/dropout determinístico por seed/tick/indivíduo; EpisodeRunner registra exatamente o vetor entregue na decisão, após máscara/codec e expansões habilitadas.
+- Único item ainda não implementado nesta fase é o overlay visual Android, explicitamente atribuído à Fase 24. Testes/build não executados nesta missão.
+- Próximo submódulo: auditoria da Fase 11, cérebro neural autoral e contrato de propagação.
 ## Fase 10: sensores e interface de percepção
 
 ### Objetivo

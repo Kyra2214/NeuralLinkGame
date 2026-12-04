@@ -483,3 +483,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Removida conversão prematura para float na fábrica do sensor, que transformava booleanos em números válidos antes da validação de domínio.
 - A validação do próprio WorldBoundarySensor agora recebe o valor original e rejeita bool/non-finite/non-positive.
 - Teste de regressão adicional escrito, não executado.
+
+
+## CP-098 — auditoria da Fase 10 (2026-12-04)
+
+- **Resultado:** contrato sensorial, configuração, normalização, percepção parcial e registro de observação implementados no núcleo.
+- **Arquivos auditados:** domain/sensors.py, domain/observation.py, domain/individual.py, engine/episode.py, engine/phase_loader.py, contracts.py e docs/SENSORS.md.
+- **Padrão:** 26 entradas. Sensor de bordas opcional, sem quebrar compatibilidade. Visualização debug Android é a pendência explícita da Fase 24.
+- **Observações:** máscara/codec/expansões ocorrem em ordem definida; recorder armazena o vetor que alimenta a decisão.
+- **Validação:** testes/build não executados, reservados à fase final.
+- **Próximo:** auditoria da Fase 11, cérebro neural autoral.

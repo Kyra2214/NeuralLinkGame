@@ -36,6 +36,10 @@ Novos sensores implementam o protocolo `Sensor`, definem um descriptor de dimens
 - A validação empírica dos valores e a conferência visual do overlay estão reservadas para as etapas de laboratório/testes finais.
 - A depuração de sensores mostra os valores brutos dos sensores da suite; máscaras experimentais de observação (`ObservationMask`) e codificação cooperativa são aplicadas depois e não aparecem no overlay.
 
+## Configuração e registro
+
+Sensores podem ser ativados ou desativados omitindo-os ou incluindo-os na lista agent_sensors do metadata da fase. A ordem da lista define a ordem das entradas. ObservationMask e o codec cooperativo são aplicados depois da leitura dos sensores; o registro do episódio armazena o vetor efetivamente usado na decisão.
+
 ## Depuração visual
 
 A geometria dos raios vem de `RaySensor.trace` (fonte única de `RaySensor.read`), e `GoalVectorSensor`/`ProximitySensor` expõem `nearest_target`. A visualização de depuração será implementada na interface Android (Fase 24) sobre essa geometria, para que raios, alvos e alcances nunca divirjam do que foi entregue ao cérebro.

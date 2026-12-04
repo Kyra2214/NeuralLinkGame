@@ -1,5 +1,10 @@
 ## [Unreleased] - 2026-12-04
 
+### Sensores: auditoria de observação e registro (CP-098)
+- Confirmada dimensão padrão de 26 entradas, configuração declarativa, máscaras determinísticas e registro da observação efetivamente entregue ao cérebro.
+- Registrado que o overlay visual Android permanece pendente na Fase 24.
+
+
 ### Sensores: percepção opcional das bordas do mundo (CP-096)
 - Adicionado WorldBoundarySensor com distâncias normalizadas às quatro bordas, configurável por agent_sensors.
 - PhaseLoader injeta os limites reais da fase; a suite padrão de 26 entradas não muda.
