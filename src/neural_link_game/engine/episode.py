@@ -778,7 +778,7 @@ class EpisodeRunner:
                     "max_steps_per_episode": self.config.max_steps_per_episode,
                 },
             )
-            timeout_events = self.world.events.dispatch_pending()
+            timeout_events = self.world.dispatch_reported_events()
             self.score_tracker.consume(timeout_events, self.world)
         elif life_end == LifeEndReason.STEP_LIMIT or self.world.tick >= self.config.max_steps_per_episode:
             self.status = "timeout"
@@ -1903,7 +1903,7 @@ class EpisodeRunner:
                 context_id=context_id,
                 metadata=details,
             )
-            if is_new and self.discovery_validation_checker is not None:
+            if self.discovery_validation_checker is not None:
                 is_new = self.discovery_validation_checker(
                     discovery_id,
                     phase_id=self.phase.phase_id,
@@ -2024,7 +2024,7 @@ class EpisodeRunner:
 
     def _dispatch_reported_events(self) -> None:
         """Não perde eventos explícitos reportados no último passo do episódio."""
-        events = self.world.events.dispatch_pending()
+        events = self.world.dispatch_reported_events()
         self.score_tracker.consume(events, self.world)
 
     def attach_brain(

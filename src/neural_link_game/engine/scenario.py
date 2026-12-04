@@ -52,6 +52,13 @@ class PatrolBehavior:
             )
             body.velocity = Vector2()
             self._advance_target()
+            next_offset = self.route[self.target_index] - target
+            if hypot(next_offset.x, next_offset.y) > 1e-9:
+                entity.transform = Transform2D(
+                    position=target,
+                    rotation_radians=atan2(next_offset.y, next_offset.x),
+                    scale=entity.transform.scale,
+                )
         elif distance > 0:
             entity.transform = Transform2D(
                 position=entity.transform.position,

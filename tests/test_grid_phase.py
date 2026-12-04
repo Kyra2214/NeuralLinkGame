@@ -285,7 +285,13 @@ def test_grid_editor_source_draft_is_persisted_for_lossless_reopening(tmp_path):
         "start": {"col": 0, "row": 5},
         "goal": {"col": 9, "row": 5},
         "layers": layers,
-        "blocks": blocks,
+        "blocks": [
+            blocks[0],
+            dict(blocks[1], properties={
+                "radius": 1.0, "damage": 1.0, "trigger": "contact",
+                "trigger_range": 1.0, "delay_seconds": 1.0,
+            }),
+        ],
     }
 
 
@@ -336,7 +342,14 @@ def test_reopening_and_saving_existing_grid_phase_updates_same_id_and_revision(t
     editor = saved["payload"]["metadata"]["grid_editor"]
     # O serviço normaliza a camada ativa no bloco salvo, mesmo quando o
     # rascunho de entrada omite layer_id.
-    expected_blocks = [dict(edited["blocks"][0], layer_id="default")]
+    expected_blocks = [dict(
+        edited["blocks"][0],
+        layer_id="default",
+        properties={
+            "radius": 1.0, "damage": 1.0, "trigger": "contact",
+            "trigger_range": 1.0, "delay_seconds": 1.0,
+        },
+    )]
     assert editor["blocks"] == expected_blocks
     assert editor["active_layer_id"] == "default"
 

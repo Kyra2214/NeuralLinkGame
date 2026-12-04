@@ -79,6 +79,13 @@ class World:
         self._recent_events = self.events.dispatch_pending()
         return self._recent_events
 
+    def dispatch_reported_events(self) -> tuple[WorldEvent, ...]:
+        """Inclui eventos reportados após finish_step no conjunto recente do tick atual."""
+        events = self.events.dispatch_pending()
+        if events:
+            self._recent_events += events
+        return events
+
     def step(self) -> tuple[WorldEvent, ...]:
         self.begin_step()
         return self.finish_step()

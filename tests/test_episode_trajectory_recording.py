@@ -16,7 +16,7 @@ class EpisodeTrajectoryRecordingTests(unittest.TestCase):
                              max_steps_per_episode=10, max_duration_seconds=0.01),
         )
         runner.step((0.0, 0.0))
-        record = json.loads(runner.result().record_json)
+        record = json.loads(runner.result().record_json)["payload"]
         trajectory = record["trajectory"]
         self.assertEqual([point["tick"] for point in trajectory], [0, 1])
         self.assertEqual([point["individual_id"] for point in trajectory],

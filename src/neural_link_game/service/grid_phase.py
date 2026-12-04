@@ -258,10 +258,12 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         "enemy": {"radius", "behavior", "route", "target_entity_id", "guard_target_id", "speed", "detection_range", "fov_degrees", "guard_radius", "objective", "loop"},
         "path": {"thickness", "color"},
         "floor": {"color"},
-    }.get(block_type, set())
+    }.get(block_type, set()) | {"rules"}
     unknown = set(properties) - allowed_properties
     if unknown:
         raise GridPhaseError(f"{label}: propriedades não permitidas: {', '.join(sorted(unknown))}.")
+    if "rules" in properties and not isinstance(properties["rules"], list):
+        raise GridPhaseError(f"{label}: rules deve ser uma lista.")
     if block_type in {"key", "door"}:
         key_id = properties.get("key_id", "main-key" if block_type == "key" else "")
         if not isinstance(key_id, str) or (block_type == "key" and not key_id.strip()):
@@ -283,6 +285,8 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
             raise GridPhaseError(f"{label}: pair_id deve ser texto não vazio quando informado.")
         if not isinstance(target_entity_id, str) or (target_entity_id and not target_entity_id.strip()):
             raise GridPhaseError(f"{label}: target_entity_id deve ser texto não vazio quando informado.")
+        if not pair_id.strip() and not target_entity_id.strip():
+            raise GridPhaseError(f"{label}: todos os teletransportadores devem informar pair_id ou target_entity_id.")
         properties.update(dangerous=properties.get("dangerous", False), cooldown_steps=cooldown)
         if pair_id.strip():
             properties["pair_id"] = pair_id.strip()
