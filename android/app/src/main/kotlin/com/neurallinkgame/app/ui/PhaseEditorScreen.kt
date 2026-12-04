@@ -72,7 +72,7 @@ private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
     Floor("Piso"), Path("Caminho"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
     Trap("Armadilha"), Hazard("Perigo"), SafeZone("Zona segura"), Key("Chave"), Door("Porta"),
-    Teleporter("Teletransporte"), Crate("Caixa"), MovingObstacle("Obstáculo móvel"), Erase("Borracha"),
+    Teleporter("Teletransporte"), Crate("Caixa"), MovingObstacle("Obstáculo móvel"), Enemy("Inimigo"), Erase("Borracha"),
 }
 
 private fun parseRouteCells(text: String): List<Cell>? {
@@ -107,6 +107,7 @@ private fun Tool.blockType(): BlockType? = when (this) {
     Tool.Teleporter -> BlockType.Teleporter
     Tool.Crate -> BlockType.Crate
     Tool.MovingObstacle -> BlockType.MovingObstacle
+    Tool.Enemy -> BlockType.Enemy
     else -> null
 }
 
@@ -144,6 +145,13 @@ fun PhaseEditorScreen(
     var triggerModeText by rememberSaveable { mutableStateOf("contact") }
     var triggerRangeText by rememberSaveable { mutableStateOf("1") }
     var delaySecondsText by rememberSaveable { mutableStateOf("1") }
+    var behaviorText by rememberSaveable { mutableStateOf("patrol") }
+    var targetEntityIdText by rememberSaveable { mutableStateOf("") }
+    var guardTargetIdText by rememberSaveable { mutableStateOf("") }
+    var detectionRangeText by rememberSaveable { mutableStateOf("5") }
+    var fovDegreesText by rememberSaveable { mutableStateOf("360") }
+    var guardRadiusText by rememberSaveable { mutableStateOf("2") }
+    var objectiveText by rememberSaveable { mutableStateOf("protect") }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
@@ -203,6 +211,13 @@ fun PhaseEditorScreen(
                         triggerModeText = selected.triggerMode
                         triggerRangeText = selected.triggerRange.toString()
                         delaySecondsText = selected.delaySeconds.toString()
+                        behaviorText = selected.behavior
+                        targetEntityIdText = selected.targetEntityId
+                        guardTargetIdText = selected.guardTargetId
+                        detectionRangeText = selected.detectionRange.toString()
+                        fovDegreesText = selected.fovDegrees.toString()
+                        guardRadiusText = selected.guardRadius.toString()
+                        objectiveText = selected.objective
                     }
                 } else {
                     selectedBlockIndices = emptyList()
