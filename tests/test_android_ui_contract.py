@@ -319,3 +319,14 @@ def test_editor_groups_are_persisted_and_selected_as_a_unit():
 
     assert "rotateBlocks(selectedIndices.toSet())" in screen
     assert "fun rotateBlocks(" in draft
+
+# --- Biblioteca de prefabs reutilizáveis (CP-110) ---
+
+def test_editor_exposes_prefab_save_library_and_click_to_place():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    repository = (_KOTLIN / "NlgRepository.kt").read_text(encoding="utf-8")
+    view_model = (_KOTLIN / "NlgViewModel.kt").read_text(encoding="utf-8")
+    assert "Salvar como modelo" in screen and "Modelos (" in screen
+    assert "Modelos reutilizáveis" in screen and "Toque na grade" in screen
+    assert '"prefabs.save"' in repository and '"prefabs.get"' in repository
+    assert "preparePrefabInsert" in view_model and "insertPrefab(pendingPrefabBlocks, cell)" in screen
