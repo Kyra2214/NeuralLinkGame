@@ -573,3 +573,14 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Adicionado contrato `test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target` em `tests/test_android_ui_contract.py`; não executado.
 - Auditoria: `docs/audits/AUDIT_PHASE18_EDITOR_2026-12-04.md`.
 - Próximo: alinhamento/distribuição e operações de grupo.
+
+
+## CP-107 — alinhamento e distribuição do editor (2026-12-04)
+
+- `EditorDraft.alignBlocks()` implementa esquerda/centro X/direita/topo/centro Y/base com bounds físicos e rotação.
+- `EditorDraft.distributeBlocks()` distribui 3+ blocos horizontal/verticalmente preservando limites externos.
+- Ambas as operações validam camadas, grade, A/B e colisões e preservam o rascunho original em caso de erro.
+- UI expõe comandos em seleção múltipla; distribuição requer três blocos.
+- Removido argumento nomeado duplicado `targetEntityId` no `GridBlock.copy()` do inspetor.
+- Testes JUnit e contratos Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md`.
+- Próximo: grupos persistentes e prefabs/modelos reutilizáveis.
