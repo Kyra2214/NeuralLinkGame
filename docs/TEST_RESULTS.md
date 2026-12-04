@@ -442,3 +442,11 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 - [CI #599](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47376403854), commit `7458244267ad6dbb548e22b9f17cab4ff97f05f2`: suíte Python aprovada; falha em `Compilar APK debug` por imports ausentes de `kotlin.math.abs`, `cos` e `sin` em `PhaseEditorScreen.kt`.
 - CP-123 adiciona os imports necessários. Nenhuma mudança em reward/fitness/penalidades ou desativação de testes.
 - O log ainda apresenta alertas de depreciação Node.js 20 (`setup-java@v4`, `setup-gradle@v4`) e `punycode`; não considerar CI sem alertas. APK ainda não produzido.
+
+
+## 2026-12-04 — CI #600 aprovada e atualização de Actions CP-124
+
+- Execução [CI #600](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47377016177), commit `5955b76f276dc68c3ff987d7e15d0849960e2a44`: **647 testes aprovados, 14 subtests aprovados**, `BUILD SUCCESSFUL` e APK debug publicado (artefato ID 15860829265).
+- O build passou, mas o log ainda mostrou alertas de depreciação de Node.js 20/ações antigas e avisos `punycode`/ `url.parse()`.
+- CP-124 atualiza `setup-java@v4` para `@v6`, `setup-gradle@v4` para `@v6` e `upload-artifact@v4` para `@v6`, mantendo Java 17 e Gradle 8.9.
+- Aguardando nova execução para validar ausência de alertas; não confundir CI #600 verde com critério final de CI sem alertas.
