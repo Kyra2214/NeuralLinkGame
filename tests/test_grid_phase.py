@@ -719,3 +719,32 @@ def test_enemy_grid_editor_rejects_invalid_behavior_configuration(tmp_path, prop
     response = _create(tmp_path, blocks=[block])
     assert response["ok"] is False
     assert message in response["error"]["message"]
+
+
+def test_enemy_agent_alias_resolves_after_spawned_individual_is_added(tmp_path):
+    from neural_link_game.domain.scenario_components import BehaviorComponent, ObjectiveComponent
+    from neural_link_game.engine.phase_loader import PhaseLoader
+    from neural_link_game.engine.scenario import GuardBehavior
+    from neural_link_game.persistence.phase_codec import decode_phase
+
+    block = {
+        "type": "enemy", "col": 3, "row": 3, "w": 1, "h": 1,
+        "properties": {
+            "behavior": "guard", "target_entity_id": "goal",
+            "guard_target_id": "$agent", "route": [],
+        },
+    }
+    service = CoreService(tmp_path / "project")
+    created = service.handle("phases.create_from_grid", _draft(blocks=[block]))
+    assert created["ok"], created
+    document = service.handle("phases.get", {"phase_id": "minha-fase"})["result"]["document"]
+    phase = decode_phase(document)
+    loaded = PhaseLoader().load(phase, spawn_individual=True, individual_id="agent-42")
+
+    enemy = loaded.world.get_entity("block-0001")
+    behavior = enemy.components.get(BehaviorComponent).behavior
+    objective = enemy.components.get(ObjectiveComponent).objectives[0]
+    assert isinstance(behavior, GuardBehavior)
+    assert behavior.target_entity_id == "goal"
+    assert behavior.protected_entity_id == "agent-42"
+    assert objective.target_entity_id == "agent-42"
