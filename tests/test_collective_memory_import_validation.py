@@ -67,6 +67,32 @@ def test_import_rejects_independent_confirmation_without_own_consequence(tmp_pat
     with pytest.raises(ValueError, match="Cada confirmação independente"):
         target.import_json(json.dumps(exported))
 
+def test_import_merges_two_candidates_and_promotes_once(tmp_path):
+    target = CollectiveMemory(tmp_path / "target.sqlite3")
+    source_a = CollectiveMemory(tmp_path / "source-a.sqlite3")
+    source_b = CollectiveMemory(tmp_path / "source-b.sqlite3")
+
+    _report(source_a, "agent-a", "life-a", 10)
+    _report(source_b, "agent-b", "life-b", 12)
+
+    assert target.import_json(source_a.export_json()) == 1
+    assert target.query_for_agent(
+        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) == ()
+
+    assert target.import_json(source_b.export_json()) == 0
+    visible = target.query_for_agent(
+        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    )
+    assert len(visible) == 1
+    rewards = target.pending_rewards()
+    assert len(rewards) == 1
+    assert rewards[0]["individual_id"] == "agent-a"
+    assert rewards[0]["episode_id"] == "life-a"
+
+    assert target.import_json(source_b.export_json()) == 0
+    assert len(target.pending_rewards()) == 1
+
 
 def test_import_rejects_validated_record_without_context(tmp_path):
     source = CollectiveMemory(tmp_path / "source.sqlite3")
