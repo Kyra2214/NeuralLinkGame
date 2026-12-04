@@ -77,7 +77,7 @@ class GridBlock:
 
     @property
     def footprint_height(self) -> int:
-        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
+        if self.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
             return self.height
         angle = radians(self.rotation_degrees)
         return max(1, ceil(abs(self.width * sin(angle)) + abs(self.height * cos(angle)) - 1e-9))
@@ -379,7 +379,7 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
     if block.width < 1 or block.height < 1:
         raise GridPhaseError(f"{label}: largura e altura devem ser de ao menos 1 quadrado.")
     angle = radians(block.rotation_degrees)
-    if block.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter"}:
+    if block.block_type in {"trap", "damage_zone", "safe_zone", "key", "teleporter", "enemy"}:
         half_x = half_y = block.radius
     else:
         half_x = (block.width * abs(cos(angle)) + block.height * abs(sin(angle))) / 2.0
@@ -392,15 +392,17 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         or center_x + half_x > cols + epsilon or center_y + half_y > rows + epsilon
     ):
         raise GridPhaseError(f"{label} passa dos limites da grade {cols}×{rows}.")
-    if block.block_type == "moving_obstacle":
-        for point_index, point in enumerate(block.properties["route"]):
+    if block.block_type in {"moving_obstacle", "enemy"}:
+        for point_index, point in enumerate(block.properties.get("route", [])):
             x, y = point["x"], point["y"]
+            route_half_x = block.radius if block.block_type == "enemy" else half_x
+            route_half_y = block.radius if block.block_type == "enemy" else half_y
             if (
-                x < half_x - epsilon or y < half_y - epsilon
-                or x > cols - half_x + epsilon or y > rows - half_y + epsilon
+                x < route_half_x - epsilon or y < route_half_y - epsilon
+                or x > cols - route_half_x + epsilon or y > rows - route_half_y + epsilon
             ):
                 raise GridPhaseError(
-                    f"{label}: ponto {point_index} da rota ultrapassa os limites seguros do obstáculo."
+                    f"{label}: ponto {point_index} da rota ultrapassa os limites seguros da entidade."
                 )
     return block
 
@@ -579,6 +581,13 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             properties = {
                 "shape": "rect", "width": float(block.width), "height": float(block.height),
                 "color": color, "speed": 1.0, "loop": False, **block.properties,
+            }
+        elif block.block_type == "enemy":
+            properties = {
+                "radius": block.radius, "color": color, "behavior": "patrol",
+                "route": [], "speed": 1.0, "detection_range": 5.0,
+                "fov_degrees": 360.0, "guard_radius": 2.0,
+                "objective": "protect", "loop": False, **block.properties,
             }
         else:
             properties = {
