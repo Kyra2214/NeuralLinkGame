@@ -578,7 +578,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
         else:
             unpaired.append(entity_index)
     if groups and unpaired:
-        raise GridPhaseError("Todos os teletransportadores devem usar IDs de par ou nenhum deles; não misture grupos identificados e entradas sem par.")
+        raise GridPhaseError("todos os teletransportadores devem usar IDs de par ou nenhum deles; não misture grupos identificados e entradas sem par.")
     invalid = [pair_id for pair_id, indices in groups.items() if len(indices) != 2]
     if invalid:
         raise GridPhaseError("Cada ID de par deve identificar exatamente dois teletransportadores: " + ", ".join(sorted(invalid)) + ".")
