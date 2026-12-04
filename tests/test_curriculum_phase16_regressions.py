@@ -100,6 +100,30 @@ def test_retention_metadata_does_not_cross_assign_skills_between_members():
     assert {item["source_member_id"] for item in metadata} == {"member-a", "member-b"}
     assert {item["due_generation"] for item in metadata} == {6, 7}
 
+def test_retention_metadata_follows_older_ancestors_not_only_direct_parents():
+    due = (RetentionDue("old-demonstrator", "skill-a", "phase-a", 1, 6),)
+    selection = ReintroductionSelection("phase-a", ("skill-a",), 7)
+    population = SimpleNamespace(members=(
+        SimpleNamespace(member_id="current-child", parent_ids=("recent-parent",)),
+    ))
+    genealogy = SimpleNamespace(ancestors=lambda member_id: (
+        SimpleNamespace(member_id="old-demonstrator"),
+        SimpleNamespace(member_id="recent-parent"),
+    ))
+
+    metadata = CurriculumTrainingOrchestrator._retention_due_metadata(
+        due, selection, population, genealogy
+    )
+
+    assert metadata == [{
+        "member_id": "current-child",
+        "source_member_id": "old-demonstrator",
+        "skill_id": "skill-a",
+        "source_phase_id": "phase-a",
+        "demonstrated_generation": 1,
+        "due_generation": 6,
+    }]
+
 
 def test_phase_variation_preserves_existing_curriculum_metadata():
     phase = create_simple_route_phase()
