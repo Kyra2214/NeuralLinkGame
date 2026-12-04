@@ -3,10 +3,12 @@ package com.neurallinkgame.app.editor
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Quadrado da grade: `col` cresce para a direita e `row` para baixo (linha 0 = topo). */
 data class Cell(val col: Int, val row: Int)
@@ -280,6 +282,50 @@ data class EditorDraft(
     /** Bloco de tamanho fixo ancorado no canto superior esquerdo [anchor]; corta na borda da grade. */
     fun addSized(type: BlockType, anchor: Cell, w: Int, h: Int): EditResult =
         addBlock(type, anchor, Cell(anchor.col + w.coerceAtLeast(1) - 1, anchor.row + h.coerceAtLeast(1) - 1))
+
+    /** Cria um segmento contínuo de caminho entre os centros de duas células. */
+    fun addPathSegment(from: Cell, to: Cell, thickness: Double = 0.25): EditResult {
+        if (!contains(from) || !contains(to)) return EditResult(this, "O caminho precisa começar e terminar dentro da grade.")
+        if (!thickness.isFinite() || thickness <= 0.0) {
+            return EditResult(this, "A espessura do caminho deve ser positiva e finita.")
+        }
+        val active = layer(activeLayerId) ?: return EditResult(this, "Selecione uma camada válida.")
+        if (active.locked) return EditResult(this, "A camada ativa está bloqueada.")
+        if (!active.visible) return EditResult(this, "A camada ativa está oculta.")
+        val startX = from.col + 0.5
+        val startY = from.row + 0.5
+        val endX = to.col + 0.5
+        val endY = to.row + 0.5
+        val deltaX = endX - startX
+        val deltaY = endY - startY
+        val length = maxOf(1.0, sqrt(deltaX * deltaX + deltaY * deltaY))
+        val width = ceil(length - 1e-9).toInt().coerceAtLeast(1)
+        if (width > MAX_SIDE) return EditResult(this, "O caminho excede o comprimento máximo permitido.")
+        val angle = (Math.toDegrees(atan2(deltaY, deltaX)) + 360.0) % 360.0
+        val centerX = (startX + endX) / 2.0
+        val centerY = (startY + endY) / 2.0
+        val rawCol = centerX - width / 2.0
+        val rawRow = centerY - 0.5
+        val col = floor(rawCol + 0.5).toInt()
+        val row = floor(rawRow + 0.5).toInt()
+        val block = GridBlock(
+            type = BlockType.Path,
+            col = col,
+            row = row,
+            w = width,
+            h = 1,
+            rotationDegrees = angle,
+            layerId = activeLayerId,
+            offsetX = rawCol - col,
+            offsetY = rawRow - row,
+            thickness = thickness,
+        )
+        if (!insideGrid(block)) return EditResult(this, "O caminho ultrapassaria os limites da grade.")
+        if (blocksMarker(block)) return EditResult(this, "O caminho não pode cobrir A ou B.")
+        if (blocks.any { overlaps(block, it) }) return EditResult(this, "O caminho não pode sobrepor outro bloco.")
+        if (blocks.size >= MAX_BLOCKS) return EditResult(this, "Limite de $MAX_BLOCKS blocos por fase.")
+        return EditResult(copy(blocks = blocks + block))
+    }
 
     /** Move um bloco inteiro pela diferença de células, preservando seu tamanho e tipo. */
     fun moveBlock(index: Int, deltaCol: Int, deltaRow: Int): EditResult {
