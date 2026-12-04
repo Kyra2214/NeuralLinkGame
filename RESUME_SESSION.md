@@ -542,3 +542,15 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Testes escritos: `tests/test_collective_memory_import_validation.py`, atualização de `tests/test_collective_discovery_two_source_validation.py` e `tests/test_population_memory_2_plus_x.py`. Não executados.
 - Auditoria: `docs/audits/AUDIT_PHASE15_MEMORY_2026-12-04.md`.
 - Próximo: auditoria da Fase 16, curriculum e generalização.
+
+
+## CP-104 — auditoria da Fase 16 (2026-12-04)
+
+- `PhaseVariationGenerator` agora mescla proveniência sem apagar `skills`, `cohort` ou metadados de transferência da fase-fonte.
+- `RetentionTracker` distingue membro demonstrador e descendente avaliado; a agenda usa `GenealogyGraph.ancestors()` para alcançar descendentes atuais, associa apenas a habilidade correta ao membro e marca a demonstração de origem como avaliada após a observação.
+- `CurriculumTrainingOrchestrator` grava checkpoint curricular final depois da última geração, preservando scheduler, ledger, retenção, transferência e coortes.
+- `PhaseDatasetSplitter` rejeita mesmo `phase_id` apontando para fontes diferentes e duplicata de `(phase_id, revision)`.
+- Validação estrita de flags booleanas/identidades em retenção, transferência e coortes.
+- Testes escritos: `tests/test_curriculum_phase16_regressions.py`. Não executados.
+- Auditoria: `docs/audits/AUDIT_PHASE16_CURRICULUM_2026-12-04.md`.
+- Próximo: auditoria da Fase 17, desafios avançados e interações.
