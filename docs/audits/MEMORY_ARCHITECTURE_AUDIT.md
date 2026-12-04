@@ -246,3 +246,80 @@ Uma causa de multiplicação só será marcada como confirmada quando houver:
 **Próximo foco:** rastrear a criação de `interpreted_semantic_evidence`, a passagem para `semantic_evidence` e a consolidação em `knowledge_evidence`, verificando se o crescimento acontece antes ou durante a consolidação.
 
 A documentação será atualizada em novos checkpoints. Adendos devem preservar o que era conhecido em cada data, distinguindo descoberta nova de correção de interpretação anterior.
+
+
+## 10. Histórico recuperado da investigação do experimento exp005-open-audit (2026-12-03)
+
+Esta seção incorpora informações da conversa de investigação de 2026-12-03. Os números abaixo são os resultados relatados naquela sessão e devem ser tratados como **snapshot da auditoria daquele experimento**, não como contagens atuais da branch `main` ou de qualquer banco em execução.
+
+### 10.1 Snapshot dos bancos e dos indivíduos
+
+Na inspeção do experimento `exp005-open-audit`, foram registrados:
+
+| Origem | Contagem registrada | Observação |
+|---|---:|---|
+| Chat | 19 mensagens | Mensagens presentes no snapshot inspecionado |
+| Memória coletiva | 8.603 discoveries | Contagem reportada na auditoria |
+| Memória coletiva | 10.704 evidence | Evidências associadas à memória coletiva |
+| Memória de mundo | 21.428 observations | Observações no banco de conhecimento do mundo |
+| Herança | 0 consolidation batches | Nenhum lote de consolidação registrado naquele snapshot |
+| Indivíduo `000000` | 3.411 local evidence | Evidências locais |
+| Indivíduo `000000` | 43 local knowledge | Registros locais de conhecimento |
+| Indivíduo `000000` | 20 skills | Habilidades aprendidas |
+
+Esses números descrevem tabelas e categorias diferentes. Não devem ser somados como se fossem eventos únicos, nem interpretados automaticamente como duplicatas. A próxima etapa é cruzar IDs, hashes, origem, episódio, indivíduo e timestamps para descobrir as relações entre elas.
+
+### 10.2 Integridade e preservação dos dados
+
+Naquela sessão foram produzidas **15 cópias consistentes de bancos SQLite**, e todas retornaram `PRAGMA integrity_check = ok`.
+
+O procedimento discutido usou a API de backup do SQLite (`src.backup(dst)`) para gerar cópias consistentes, em vez de simplesmente copiar arquivos enquanto havia possíveis transações em WAL. Os arquivos WAL/SHM foram tratados como parte relevante do estado em uso, pois podem conter transações ainda não incorporadas ao arquivo principal.
+
+A orientação acordada foi preservar os artefatos originais da auditoria antes de qualquer limpeza ou reconstrução do clone. Entre os caminhos e artefatos identificados estavam:
+
+- `artifacts/exp005-open-audit-git/`;
+- `artifacts/exp005-open-audit/`;
+- `artifacts/individual-logs.jsonl`;
+- `exp005-open-audit.log`;
+- bancos SQLite e seus arquivos auxiliares WAL/SHM, quando existentes.
+
+Também foi observada uma estrutura duplicada de diretórios/clones (`~/NeuralLinkGame/` e `~/NeuralLinkGame/NeuralLinkGame/`), que ajudava a explicar divergências de arquivos e testes. A conversa registrou a intenção de reconstruir um clone limpo, mas somente depois de preservar os dados da auditoria.
+
+### 10.3 Branches e divergência de versões
+
+Na investigação foi identificada a branch de auditoria `audit/exp005-open-2100` e uma branch remota de implementação `feature/collective-world-knowledge-final`, cujo commit observado naquele momento começava por `6132942`.
+
+A existência de diretórios duplicados e a diferença entre arquivos locais e a branch `main` atual significam que não se pode assumir que o experimento foi produzido pelo código atualmente publicado em `main`. A identificação exata do commit produtor do banco continua pendente.
+
+### 10.4 Hipótese sobre o indivíduo 000000
+
+Foi levantada a hipótese de que o indivíduo `000000` pudesse estar influenciando ou comandando os demais por meio da memória coletiva ou das mensagens.
+
+**Essa hipótese não foi demonstrada.** A contagem alta de evidências locais de `000000` não prova que os outros indivíduos copiaram suas decisões, nem que o indivíduo transmitiu uma estratégia. Para responder, será necessário correlacionar:
+
+- mensagens do chat, remetente, destinatário e horário;
+- registros de interpretação de cada receptor;
+- evidências locais e sua identidade de origem;
+- eventos e decisões nos logs individuais;
+- timestamps, episódios e gerações;
+- registros de conhecimento coletivo e de mundo.
+
+O objetivo é distinguir uma descoberta independente, uma mensagem recebida, uma interpretação local e uma evidência retransmitida. Não se deve inferir controle de comportamento apenas pela proximidade temporal ou pelo volume de registros.
+
+### 10.5 Perguntas que vieram da auditoria experimental
+
+A investigação de 2026-12-03 também definiu perguntas que devem permanecer no escopo:
+
+1. As evidências locais são descobertas produzidas pelo próprio indivíduo, interpretações repetidas ou registros originados por outros indivíduos?
+2. Como os 19 registros de chat se relacionam com as evidências dos bancos individuais?
+3. Por que alguns indivíduos terminaram presos nas bordas do mapa?
+4. Como decisões, movimentos e pontuação dos dez indivíduos se relacionam ao conhecimento coletivo disponível em cada momento?
+5. Por que o banco de herança tinha zero lotes de consolidação naquele snapshot, apesar da existência de outros registros de memória?
+6. O comportamento observado é consequência de aprendizagem individual, informação coletiva, limitações do ambiente ou uma combinação desses fatores?
+
+### 10.6 Limites do que foi recuperado
+
+Esta seção recupera os resultados e decisões registrados na conversa de 2026-12-03. Ela **não substitui a inspeção dos arquivos originais**, não reconstitui todas as consultas SQL executadas e não comprova que os artefatos continuam presentes no dispositivo ou no Dropbox.
+
+Antes de conclusões quantitativas finais, é necessário reabrir as cópias preservadas, confirmar seus hashes/identificadores, consultar novamente as tabelas e reproduzir as contagens. Nenhum dado original deve ser apagado ou sobrescrito durante essa etapa.
+
