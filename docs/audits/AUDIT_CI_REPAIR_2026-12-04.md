@@ -79,3 +79,13 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - CI #592 foi executado no commit `fca53b05d7c6bec1c4958449fcb94b5b1ba7d7ae`, antes da correção final da dica do Git.
 - O log #592 manteve a dica `Using 'master' as the name for the initial branch`; a configuração anterior usou a chave incorreta.
 - Commit `b6b67b8bc9d6fcfe1162127940c1909bd3296d5a` altera a configuração para `advice.defaultBranchName=false`. Ainda precisa ser validado em uma execução de CI.
+
+## CI #596 — diagnóstico confirmado e correção CP-120
+
+- Execução: [CI #596](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47368036480), branch `fix/ci-560-collective-memory`, commit testado `42a70d8af1f778c3f7644e2d6e212fb3546d1a0c`.
+- Resultado: 639 testes aprovados, 8 falhas e 14 subtests aprovados. A etapa Python falhou; o build Android não foi iniciado.
+- Três falhas de contrato Android eram expectativas literais antigas: a hierarquia passou a renderizar `hierarchyRows`; a inserção de prefab ocorre por `pendingPrefabBlocks`/toque na grade; a ação de porta usa `open_door` com os rótulos “Abrir” e “Fechar”. Os testes foram alinhados ao fluxo real, sem alterar a UI.
+- Quatro falhas de teletransportador tinham causa comum: `_block()` rejeitava teletransportadores sem vínculo explícito antes que `build_grid_phase()` pudesse executar o pareamento automático. Removida a validação prematura; a validação final continua exigindo pares completos e referências diretas recíprocas.
+- Uma falha de recompensa: `report_discovery()` substituía o resultado “registro novo” pelo estado “memória já validada”. Assim, o segundo observador que concluía a confirmação emitia `discovery.new` e recebia +2 imediatamente. Agora a emissão de descoberta nova exige simultaneamente registro novo e confirmação independente; a confirmação do segundo observador não o transforma no autor. O claim continua pendente para o primeiro observador.
+- CP-120 alterou somente a lógica de classificação/fluxo do evento, a validação de teletransportadores e contratos de teste. Nenhum valor de reward, fitness ou penalidade foi modificado; nenhum teste foi removido, ignorado ou desativado.
+- Validação após CP-120: pendente de novo CI. Build APK ainda não executado. Não declarar correção concluída nem integrar à `main` antes de CI verde.
