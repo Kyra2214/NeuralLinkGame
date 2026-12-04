@@ -1974,6 +1974,32 @@ fun PhaseEditorScreen(
             },
         )
     }
+    if (layerToDeleteId != null) {
+        val deletingLayer = draft.layers.firstOrNull { it.id == layerToDeleteId }
+        if (deletingLayer != null) {
+            val affectedBlocks = draft.blocks.count { it.layerId == deletingLayer.id }
+            AlertDialog(
+                onDismissRequest = { layerToDeleteId = null },
+                title = { Text("Excluir camada?") },
+                text = {
+                    Text(
+                        if (affectedBlocks > 0) {
+                            "${affectedBlocks} bloco(s) serão movidos para a camada Principal. A camada será removida."
+                        } else "A camada será removida do projeto."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        report(onEdit { it.deleteLayer(deletingLayer.id) })
+                        layerToDeleteId = null
+                    }) { Text("Excluir camada") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { layerToDeleteId = null }) { Text("Cancelar") }
+                },
+            )
+        }
+    }
     if (showLayerDialog) {
         AlertDialog(
             onDismissRequest = { showLayerDialog = false },
