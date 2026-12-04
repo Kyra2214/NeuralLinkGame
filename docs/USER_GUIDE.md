@@ -141,3 +141,8 @@ Todos os comandos que operam sobre um projeto aceitam `--project-dir`. O padrão
 - O editor por toque e a interface de laboratório (Kotlin/Compose) ainda não existem; ver Fase 24 no roadmap.
 - O formato de pacote portátil está na versão 1; futuras versões poderão exigir migrações explícitas.
 - Não há promessa de compatibilidade binária entre versões experimentais.
+
+
+## Modelos reutilizáveis no editor Android
+
+No editor de fases, selecione um ou mais blocos e toque em **Salvar como modelo** para criar um prefab do projeto. Abra **Modelos** para inserir um modelo: escolha **Inserir** e toque na grade para definir a âncora. O modelo é colocado na camada ativa e passa pelas validações de limite e colisão. A biblioteca fica em `prefabs/`, é incluída em backups e NLGBundle e pode ser removida com confirmação. Excluir um modelo não altera fases que já o utilizaram. Consulte [Biblioteca de prefabs do editor](EDITOR_PREFABS.md) para o contrato e os limites.
