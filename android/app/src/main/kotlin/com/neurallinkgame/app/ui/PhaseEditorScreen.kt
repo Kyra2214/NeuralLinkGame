@@ -1858,6 +1858,49 @@ private fun GridCanvas(
                 )
             }
         }
+        if (sensorPreviewIndex != null) {
+            val sensor = draft.blocks.getOrNull(sensorPreviewIndex)
+            if (sensor?.type == BlockType.Enemy && sensorPreviewRange.isFinite()) {
+                val center = Offset(
+                    offset.x + (sensor.col + sensor.footprintWidth / 2.0 + sensor.offsetX).toFloat() * scale,
+                    offset.y + (sensor.row + sensor.footprintHeight / 2.0 + sensor.offsetY).toFloat() * scale,
+                )
+                val radius = sensorPreviewRange.coerceAtLeast(0.5).toFloat() * scale
+                val sensorColor = Color(0xFF35C6F4)
+                val bounds = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f)
+                val topLeft = Offset(center.x - radius, center.y - radius)
+                val fov = sensorPreviewFov.coerceIn(1.0, 360.0).toFloat()
+                val startAngle = sensor.rotationDegrees.toFloat() - fov / 2f
+                drawCircle(sensorColor.copy(alpha = 0.08f), radius = radius, center = center)
+                drawArc(
+                    color = sensorColor.copy(alpha = 0.18f),
+                    startAngle = startAngle,
+                    sweepAngle = fov,
+                    useCenter = true,
+                    topLeft = topLeft,
+                    size = bounds,
+                )
+                drawCircle(sensorColor.copy(alpha = 0.8f), radius = radius, center = center, style = Stroke(2f))
+                drawArc(
+                    color = sensorColor,
+                    startAngle = startAngle,
+                    sweepAngle = fov,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = bounds,
+                    style = Stroke(2f),
+                )
+                listOf(startAngle, startAngle + fov).forEach { degrees ->
+                    val radians = Math.toRadians(degrees.toDouble())
+                    val end = Offset(
+                        center.x + kotlin.math.cos(radians).toFloat() * radius,
+                        center.y + kotlin.math.sin(radians).toFloat() * radius,
+                    )
+                    drawLine(sensorColor, center, end, strokeWidth = 2f)
+                }
+                drawCircle(Color.White, radius = max(3f, scale * 0.08f), center = center)
+            }
+        }
         if (draft.layers.firstOrNull { it.id == "default" }?.visible != false) {
             marker(draft.start, nlg.info, "A", selectedPoint == SelectedPoint.Start)
             marker(draft.goal, nlg.success, "B", selectedPoint == SelectedPoint.Goal)
