@@ -326,7 +326,7 @@ fun PhaseEditorScreen(
     var ruleEditorBlockIndex by rememberSaveable(draft.phaseId) { mutableStateOf<Int?>(null) }
     var ruleEditIndex by rememberSaveable(draft.phaseId) { mutableStateOf<Int?>(null) }
     var ruleConditionType by rememberSaveable { mutableStateOf("proximity") }
-    var ruleConditionTarget by rememberSaveable { mutableStateOf("\\$agent") }
+    var ruleConditionTarget by rememberSaveable { mutableStateOf("\$agent") }
     var ruleConditionRadius by rememberSaveable { mutableStateOf("2.0") }
     var ruleConditionItem by rememberSaveable { mutableStateOf("main-key") }
     var ruleConditionEvent by rememberSaveable { mutableStateOf("entity.activated") }
@@ -348,7 +348,7 @@ fun PhaseEditorScreen(
         ruleEditIndex = ruleIndex
         if (existing == null) {
             ruleConditionType = "proximity"
-            ruleConditionTarget = "\\$agent"
+            ruleConditionTarget = "\$agent"
             ruleConditionRadius = "2.0"
             ruleConditionItem = "main-key"
             ruleConditionEvent = "entity.activated"
@@ -365,7 +365,7 @@ fun PhaseEditorScreen(
         } else {
             val condition = existing.condition
             ruleConditionType = condition.type
-            ruleConditionTarget = condition.targetEntityId ?: "\\$agent"
+            ruleConditionTarget = condition.targetEntityId ?: "\$agent"
             ruleConditionRadius = (condition.radius ?: 2.0).toString()
             ruleConditionItem = condition.itemId ?: "main-key"
             ruleConditionEvent = condition.eventName ?: "entity.activated"
