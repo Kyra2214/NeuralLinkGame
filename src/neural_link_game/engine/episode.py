@@ -157,6 +157,7 @@ class EpisodeRunner:
         )
         self.recorder.set_metadata("fixed_delta_seconds", self.config.fixed_delta_seconds)
         self.recorder.set_metadata("max_steps_per_episode", self.config.max_steps_per_episode)
+        self.recorder.set_metadata("max_duration_seconds", self.config.max_duration_seconds)
         self.recorder.attach(self.world.events)
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
@@ -739,10 +740,38 @@ class EpisodeRunner:
         elif life_end == LifeEndReason.SCORE_FLOOR:
             self.status = "failure"
             self.reason = LifeEndReason.SCORE_FLOOR.value
+        elif (
+            self.config.max_duration_seconds is not None
+            and self.world.tick * self.config.fixed_delta_seconds
+            >= self.config.max_duration_seconds
+        ):
+            self.status = "timeout"
+            self.reason = "time_limit"
+            self.world.emit_event(
+                "episode.timeout",
+                {
+                    "agent_id": self.agent_id,
+                    "reason": "time_limit",
+                    "elapsed_seconds": self.world.tick * self.config.fixed_delta_seconds,
+                    "max_duration_seconds": self.config.max_duration_seconds,
+                    "max_steps_per_episode": self.config.max_steps_per_episode,
+                },
+            )
+            timeout_events = self.world.events.dispatch_pending()
+            self.score_tracker.consume(timeout_events, self.world)
         elif life_end == LifeEndReason.STEP_LIMIT or self.world.tick >= self.config.max_steps_per_episode:
             self.status = "timeout"
             self.reason = "step_limit"
-            self.world.emit_event("episode.timeout", {"agent_id": self.agent_id})
+            self.world.emit_event(
+                "episode.timeout",
+                {
+                    "agent_id": self.agent_id,
+                    "reason": "step_limit",
+                    "elapsed_seconds": self.world.tick * self.config.fixed_delta_seconds,
+                    "max_duration_seconds": self.config.max_duration_seconds,
+                    "max_steps_per_episode": self.config.max_steps_per_episode,
+                },
+            )
             timeout_events = self.world.events.dispatch_pending()
             self.score_tracker.consume(timeout_events, self.world)
 

@@ -510,6 +510,14 @@ Permitir desafios compostos, definidos no editor.
 
 **Estado:** grafo de objetivos, runtime, validação e teste manual sem população neural implementados. O painel atual edita JSON estruturado; editor visual de nós e validação final permanecem pendentes.
 
+## CP-093: limite temporal explícito por episódio (2026-12-04)
+
+- SimulationConfig.max_duration_seconds adiciona limite opcional, positivo e finito de duração simulada, independente do limite de passos.
+- EpisodeRunner encerra com timeout/time_limit quando os ticks acumulados atingem a duração configurada; o limite de passos permanece ativo e distinto.
+- O evento episode.timeout registra motivo, tempo simulado, limite temporal e limite de passos. O recorder também guarda a configuração temporal.
+- Compatibilidade: None mantém o comportamento legado limitado por passos; a duração continua determinística por world.tick * fixed_delta_seconds.
+- Foram escritos testes para timeout temporal, continuidade do limite de passos e rejeição de valores inválidos. Não executados conforme instrução atual.
+- Próximo: continuar a auditoria da Fase 9 para controle manual, reinício e integridade dos registros de episódio.
 ## Fase 9: primeiro jogo de referência e ambiente de treinamento
 
 ### Objetivo

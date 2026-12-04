@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Episódios: limite de duração simulada (CP-093)
+- Adicionado max_duration_seconds opcional e validado em SimulationConfig.
+- EpisodeRunner diferencia time_limit de step_limit e inclui ambos os limites no evento de timeout e nos metadados do episódio.
+- Testes de regressão escritos, não executados conforme a instrução da missão.
+
+
 ### Objetivos e lógica de fases: auditoria do grafo e runtime (CP-092)
 - Confirmada a cobertura de tipos de objetivos, grupos/dependências all/any, condições, eventos, validação de ciclos e sessão manual sem cérebro.
 - Documentadas as capacidades e a lacuna restante do editor visual de nós/inspeção Android.

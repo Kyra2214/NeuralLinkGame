@@ -442,3 +442,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Pendência real:** editor visual de nós e painel Android de inspeção/edição do grafo. Não confundir a serialização JSON com interface visual concluída.
 - **Validação:** testes/build não executados, reservados à etapa final.
 - **Próximo:** auditoria da Fase 9, ambiente de referência.
+
+
+## CP-093 — limite temporal por episódio (2026-12-04)
+
+- **Implementado:** SimulationConfig.max_duration_seconds opcional, positivo e finito; EpisodeRunner calcula tempo simulado pelo tick fixo e encerra com motivo time_limit, distinto de step_limit.
+- **Registro:** metadados e evento episode.timeout incluem duração/limite temporal e limite de passos.
+- **Arquivos:** core/config.py, engine/episode.py, tests/test_episode_time_limit.py, docs/REFERENCE_ENVIRONMENT.md, docs/ROADMAP.md, CHANGELOG.md.
+- **Compatibilidade:** configurações antigas sem duração explícita continuam usando o limite de passos.
+- **Validação:** testes adicionados, não executados; nenhuma compilação executada.
+- **Próximo:** terminar auditoria dos requisitos restantes da Fase 9.

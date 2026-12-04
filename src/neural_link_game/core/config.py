@@ -17,14 +17,23 @@ class SimulationConfig:
     seed: int = 0
     fixed_delta_seconds: float = 1.0 / 60.0
     max_steps_per_episode: int = 10_000
+    max_duration_seconds: float | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
             raise ConfigurationError("seed deve ser um número inteiro.")
         if not isfinite(self.fixed_delta_seconds) or self.fixed_delta_seconds <= 0:
             raise ConfigurationError("fixed_delta_seconds deve ser maior que zero.")
-        if self.max_steps_per_episode <= 0:
-            raise ConfigurationError("max_steps_per_episode deve ser maior que zero.")
+        if isinstance(self.max_steps_per_episode, bool) or not isinstance(self.max_steps_per_episode, int) or self.max_steps_per_episode <= 0:
+            raise ConfigurationError("max_steps_per_episode deve ser inteiro positivo.")
+        if self.max_duration_seconds is not None:
+            if (
+                isinstance(self.max_duration_seconds, bool)
+                or not isinstance(self.max_duration_seconds, (int, float))
+                or not isfinite(self.max_duration_seconds)
+                or self.max_duration_seconds <= 0
+            ):
+                raise ConfigurationError("max_duration_seconds deve ser positivo e finito.")
 
 
 @dataclass(frozen=True, slots=True)
