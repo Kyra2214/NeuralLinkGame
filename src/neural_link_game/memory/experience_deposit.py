@@ -3,8 +3,8 @@
 Recebe mensagens do chat antes de qualquer limpeza e as guarda de forma idempotente
 (cursor persistido por mapa). Transições são agregadas por remetente, contexto e desfecho
 (não cada movimento); eventos discretos são guardados um a um. Ofertas espaciais e avisos de
-penalidade nunca entram. As tabelas ficam no banco de chat, compondo um dos dois bancos
-compartilhados da arquitetura 2+X.
+penalidade nunca entram. O caminho do SQLite é fornecido pelo executor; quando depósito
+e chat compartilham o arquivo, archive_in_transaction permite arquivamento atômico.
 """
 from __future__ import annotations
 
