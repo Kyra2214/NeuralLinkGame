@@ -25,6 +25,80 @@ data class PrefabSummary(
     val prefabId: String, val name: String, val blockCount: Int,
     val cols: Int, val rows: Int,
 )
+data class PhaseTestEntity(
+    val id: String,
+    val type: String,
+    val x: Double,
+    val y: Double,
+    val rotationRadians: Double,
+    val enabled: Boolean,
+    val state: String?,
+    val components: List<String>,
+    val radius: Double?,
+    val width: Double?,
+    val height: Double?,
+)
+
+data class PhaseTestUi(
+    val sessionId: String,
+    val phaseId: String,
+    val revision: Int,
+    val worldWidth: Double,
+    val worldHeight: Double,
+    val tick: Int,
+    val phaseState: String,
+    val agentEntityId: String,
+    val agentX: Double,
+    val agentY: Double,
+    val objectives: Map<String, String>,
+    val entities: List<PhaseTestEntity>,
+    val selectedEntity: PhaseTestEntity? = null,
+)
+
+private fun parsePhaseTestEntity(item: JSONObject): PhaseTestEntity {
+    val components = item.optJSONArray("components") ?: JSONArray()
+    return PhaseTestEntity(
+        id = item.getString("entity_id"),
+        type = item.getString("entity_type"),
+        x = item.optDouble("x"),
+        y = item.optDouble("y"),
+        rotationRadians = item.optDouble("rotation_radians"),
+        enabled = item.optBoolean("enabled", true),
+        state = item.optString("state").takeIf { it.isNotBlank() && it != "null" },
+        components = List(components.length()) { components.getString(it) },
+        radius = if (item.has("radius")) item.optDouble("radius") else null,
+        width = if (item.has("width")) item.optDouble("width") else null,
+        height = if (item.has("height")) item.optDouble("height") else null,
+    )
+}
+
+fun parsePhaseTest(result: JSONObject): PhaseTestUi {
+    val entities = result.optJSONArray("entities") ?: JSONArray()
+    val objectivesJson = result.optJSONObject("objectives") ?: JSONObject()
+    val objectives = buildMap {
+        val keys = objectivesJson.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            put(key, objectivesJson.optString(key))
+        }
+    }
+    return PhaseTestUi(
+        sessionId = result.getString("session_id"),
+        phaseId = result.getString("phase_id"),
+        revision = result.optInt("revision", 1),
+        worldWidth = result.optDouble("world_width"),
+        worldHeight = result.optDouble("world_height"),
+        tick = result.optInt("tick"),
+        phaseState = result.optString("phase_state", "running"),
+        agentEntityId = result.getString("agent_entity_id"),
+        agentX = result.optDouble("agent_x"),
+        agentY = result.optDouble("agent_y"),
+        objectives = objectives,
+        entities = List(entities.length()) { parsePhaseTestEntity(entities.getJSONObject(it)) },
+        selectedEntity = result.optJSONObject("selected_entity")?.let(::parsePhaseTestEntity),
+    )
+}
+
 
 fun parsePrefabList(result: JSONObject): List<PrefabSummary> {
     val items = result.optJSONArray("prefabs") ?: JSONArray()
