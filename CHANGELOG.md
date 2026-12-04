@@ -585,3 +585,10 @@
 - Nascimento e herança: dentro de uma geração a vida encerrada permanece encerrada; o descendente nasce na reprodução da geração seguinte, com a herança já existente. Experiências e descobertas continuam sendo gravadas na memória coletiva durante a vida.
 - Testes: `tests/test_service_life_policy.py`, incluindo a prova em execução de que o piso de pontuação encerra vidas no serviço.
 - Pendente: demonstrar em execução que o piso encerra vidas no app, medir o efeito sobre a distribuição de pontuações (ponto 1) e confirmar que a regra por geração não penaliza descobertas tardias.
+
+## [Unreleased] — CP-120: correções de CI após execução #596 (2026-12-04)
+
+- `grid_phase.py`: removida a exigência prematura de `pair_id` ou `target_entity_id` individual; dois teletransportadores sem vínculo explícito podem chegar ao pareamento automático. A validação final continua rejeitando quantidade ímpar, grupos incompletos, destino inexistente, autorreferência e vínculo direto não recíproco.
+- `episode.py`: confirmação independente agora é separada da autoria da descoberta. O segundo observador pode validar a memória, mas não recebe a recompensa +2 imediata; o claim permanece associado ao primeiro observador e segue o fluxo de recompensa tardia.
+- Contratos Android ajustados à hierarquia agrupada `hierarchyRows`, à inserção de prefab acionada pelo toque na grade e à ação de porta `open_door` com controles Abrir/Fechar.
+- CI #596: 639 aprovados, 8 falhas, 14 subtests; falhas diagnosticadas antes desta correção. CP-120 aguarda novo CI. Sem alteração de reward/fitness/penalidades e sem desativar testes.
