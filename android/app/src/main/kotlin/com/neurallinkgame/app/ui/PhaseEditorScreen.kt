@@ -71,9 +71,10 @@ import kotlin.math.min
 
 /** Ferramentas do editor. `Mover` arrasta e dá zoom com pinça; as demais editam a grade. */
 private enum class SelectedPoint(val label: String) { Start("Ponto A"), Goal("Ponto B") }
+private enum class SensorEditMode { Range, FieldOfView }
 
 private enum class Tool(val label: String) {
-    Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
+    Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Sensor("Sensor"), Start("A  Partida"), Goal("B  Chegada"),
     Floor("Piso"), Path("Caminho"), Route("Editar rota"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
     Trap("Armadilha"), Hazard("Perigo"), SafeZone("Zona segura"), Key("Chave"), Door("Porta"),
     Teleporter("Teletransporte"), Crate("Caixa"), MovingObstacle("Obstáculo móvel"), Enemy("Inimigo"), Erase("Borracha"),
@@ -84,7 +85,7 @@ private fun Tool.previewColor(): Color = when (this) {
     Tool.Goal -> Color(0xFF64C56A)
     Tool.Floor -> Color(0xFF39434F)
     Tool.Path -> Color(0xFF596675)
-    Tool.Route -> Color(0xFF35C6F4)
+    Tool.Route, Tool.Sensor -> Color(0xFF35C6F4)
     Tool.Wall -> Color(0xFF7D8794)
     Tool.Obstacle -> Color(0xFF8A6D4B)
     Tool.Platform -> Color(0xFF648A9A)
@@ -104,6 +105,7 @@ private fun Tool.previewGlyph(): String = when (this) {
     Tool.Start, Tool.Goal, Tool.Trap, Tool.Hazard, Tool.SafeZone, Tool.Key, Tool.Teleporter, Tool.Enemy -> "●"
     Tool.Path -> "━"
     Tool.Route -> "↝"
+    Tool.Sensor -> "◎"
     Tool.Erase -> "⌫"
     Tool.Select -> "▣"
     Tool.SelectCells -> "▦"
@@ -276,6 +278,8 @@ fun PhaseEditorScreen(
     var selectedPoint by rememberSaveable(draft.phaseId) { mutableStateOf<SelectedPoint?>(null) }
     var routeEditIndex by rememberSaveable(draft.phaseId) { mutableStateOf<Int?>(null) }
     var routeEditPoints by remember { mutableStateOf(emptyList<Cell>()) }
+    var sensorEditIndex by rememberSaveable(draft.phaseId) { mutableStateOf<Int?>(null) }
+    var sensorEditMode by rememberSaveable(draft.phaseId) { mutableStateOf(SensorEditMode.Range) }
     var cellSelection by remember { mutableStateOf(GridCellSelection()) }
     var selectedBlockType by rememberSaveable { mutableStateOf(BlockType.Wall) }
     var clipboard by remember { mutableStateOf(emptyList<GridBlock>()) }
@@ -326,6 +330,10 @@ fun PhaseEditorScreen(
         if (routeEditIndex != null && routeEditIndex !in draft.blocks.indices) {
             routeEditIndex = null
             routeEditPoints = emptyList()
+            tool = Tool.Select
+        }
+        if (sensorEditIndex != null && sensorEditIndex !in draft.blocks.indices) {
+            sensorEditIndex = null
             tool = Tool.Select
         }
     }
