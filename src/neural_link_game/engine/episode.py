@@ -1203,7 +1203,7 @@ class EpisodeRunner:
                     "payload": dict(inherited.payload),
                     "source": "ancestral",
                     "original_source_id": inherited.original_source_id,
-                    "evidence": tuple(getattr(inherited, "evidence", ())),
+                    "evidence": getattr(inherited, "evidence", ()),
                 }
         memory = getattr(self, "individual_memory", None)
         if memory is not None:
