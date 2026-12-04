@@ -525,6 +525,14 @@ Permitir desafios compostos, definidos no editor.
 - Coordenadas e identificadores são validados na entrada; o campo é aditivo e mantém compatibilidade de leitura dos registros existentes.
 - Teste de regressão escrito para posição inicial e amostra por tick; não executado conforme instrução atual.
 - Próximo: concluir a auditoria da Fase 9 e avançar para sensores (Fase 10).
+## CP-095: auditoria do ambiente de referência (2026-12-04)
+
+- Confirmados mapas introdutórios simples/alternativos, mapa de exploração e retorno e mapa composto de interações.
+- Confirmado carregamento com indivíduo sem cérebro, sessão manual por movimento explícito, controlador aleatório com seed própria e execução headless pelo EpisodeRunner.
+- Confirmados limites por passos e duração simulada, resultados de sucesso/falha/timeout, reinício por recriação limpa do runner e registro de eventos, observações, ações, traces, estados e trajetória persistida.
+- A interface manual por toque continua na Fase 24; os mapas compostos são referências declarativas, não evidência de aprendizagem do agente.
+- Fase 9 implementada no núcleo. Testes/build não executados nesta missão; pendentes para validação final.
+- Próximo submódulo: auditoria da Fase 10, sensores e contrato de observação.
 ## Fase 9: primeiro jogo de referência e ambiente de treinamento
 
 ### Objetivo

@@ -1,5 +1,10 @@
 ## [Unreleased] - 2026-12-04
 
+### Ambiente de referência: auditoria da Fase 9 (CP-095)
+- Auditoria confirmou mapas, sessão manual, controlador aleatório reproduzível, execução headless, limites de episódio, reinício e registros.
+- Incluídos CP-093 (limite temporal) e CP-094 (trajetória persistida). Validação final permanece pendente.
+
+
 ### Episódios: persistência da trajetória (CP-094)
 - EpisodeRecorder grava posição inicial e posição por tick no campo trajectory do JSON do episódio.
 - Coordenadas, tick e identidade do indivíduo são validados.

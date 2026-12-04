@@ -460,3 +460,11 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Arquivos:** engine/recording.py, engine/episode.py, tests/test_episode_trajectory_recording.py, docs/REFERENCE_ENVIRONMENT.md, docs/ROADMAP.md, CHANGELOG.md.
 - **Validação:** teste escrito, não executado; nenhum build executado.
 - **Próximo:** concluir auditoria Fase 9 e avançar para Fase 10.
+
+## CP-095 — auditoria da Fase 9 (2026-12-04)
+
+- **Resultado:** ambiente de referência e execução de episódio implementados no núcleo.
+- **Arquivos auditados:** examples/reference_maps.py, engine/controllers.py, engine/episode.py, engine/objectives.py, engine/recording.py, core/config.py e docs/REFERENCE_ENVIRONMENT.md.
+- **Cobertura:** mapas, indivíduo sem cérebro, controle manual, controlador aleatório reproduzível, timeout por passos/duração, vitória/falha/morte, reset e persistência de trajetória/eventos/observações/ações.
+- **Limite:** controle manual visual por toque fica na Fase 24; testes e builds ficam reservados à validação final.
+- **Próximo:** auditoria da Fase 10, sensores e contrato de observação.

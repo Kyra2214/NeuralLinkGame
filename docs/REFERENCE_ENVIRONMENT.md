@@ -29,7 +29,7 @@ O controlador aleatório usa uma semente própria e reproduzível. Ele é uma re
 
 ## Testes
 
-Os mapas e comandos foram escritos, mas não executados nesta etapa. A validação de execução e comparação de resultados permanece reservada para a etapa final do roadmap.
+Os mapas e comandos estão implementados. A validação de execução e comparação de resultados permanece reservada para a etapa final do roadmap.
 
 
 ## Desafios compostos da Fase 17
