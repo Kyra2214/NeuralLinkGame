@@ -11,6 +11,11 @@
 - Receber a mesma mensagem em vários indivíduos deixa de multiplicar a contagem global de evidências; mensagens de origem diferentes permanecem independentes.
 - Adicionado teste de regressão para dois receptores consolidando a mesma mensagem. Não executado; reservado à validação final.
 
+### Editor de fases: auditoria das propriedades de piso (CP-090, parcial)
+- Confirmado que o catálogo define width, height e color para floor; dimensões e cor já são editáveis, persistidas, validadas e carregadas como RectangleVisual.
+- Não existe requisito catalogado para material/surface nem comportamento físico adicional; o piso continua overlay não bloqueante.
+- safe_zone e platform cobrem as áreas especiais atualmente definidas. Testes/build/validação física permanecem pendentes.
+
 ### Editor de fases: paleta integrada ao canvas (CP-089, parcial)
 - A faixa de ferramentas agora flutua sobre a parte inferior do canvas, com rolagem horizontal e seleção direta.
 - A Biblioteca permanece como consulta de detalhes, mas não é necessária para escolher ferramentas.

@@ -412,3 +412,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Arquivos CP-089:** PhaseEditorScreen.kt, tests/test_android_ui_contract.py, docs/ANDROID.md, docs/ROADMAP.md, CHANGELOG.md.
 - **Validação:** nenhum teste, build ou inspeção em aparelho executado. O contrato estático e todos os testes CP-089/MEM-01/MEM-02 ficam reservados à validação final.
 - **Próximo módulo:** propriedades avançadas de floor, em seguida revisão dos itens restantes da Fase 6 antes de avançar para a Fase 7.
+
+
+## CP-090 — auditoria de propriedades de piso e Fase 6
+
+- O contrato de floor no catálogo é width, height e color. O editor já expõe dimensões no painel geral e cor no painel específico; EditorDraft serializa, grid_phase.py valida e PhaseLoader carrega RectangleVisual com os três valores.
+- Não há requisito material/surface no Roadmap, catálogo ou runtime. Não foi adicionado efeito físico especulativo. Floor permanece overlay não bloqueante.
+- safe_zone e platform são as áreas especiais atualmente definidas; não há outro tipo de área especial exigido no modelo.
+- A Fase 6 está implementada em código até CP-090, mas continua [~] até validação final de testes, build e inspeção em aparelho.
+- Próximo: auditar Fase 7 requisito por requisito, identificar lacunas de entidades, estados, regras, objetivos e comportamentos, e implementar as pendências reais.
+- Testes/build não executados conforme instrução atual.
