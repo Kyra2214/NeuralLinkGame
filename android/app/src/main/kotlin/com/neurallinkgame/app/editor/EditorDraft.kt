@@ -391,6 +391,130 @@ data class EditorDraft(
         return EditResult(copy(blocks = moved))
     }
 
+    private fun blockBounds(block: GridBlock): DoubleArray {
+        val angle = Math.toRadians(block.rotationDegrees)
+        val centerWidth = if (block.type == BlockType.Path) block.w else block.footprintWidth
+        val centerHeight = if (block.type == BlockType.Path) block.h else block.footprintHeight
+        val centerX = block.col + centerWidth / 2.0 + block.offsetX
+        val centerY = block.row + centerHeight / 2.0 + block.offsetY
+        val halfX = if (block.type.circular) block.radius else
+            (block.physicalWidth * abs(cos(angle)) + block.physicalHeight * abs(sin(angle))) / 2.0
+        val halfY = if (block.type.circular) block.radius else
+            (block.physicalWidth * abs(sin(angle)) + block.physicalHeight * abs(cos(angle))) / 2.0
+        return doubleArrayOf(
+            centerX - halfX, centerY - halfY, centerX + halfX, centerY + halfY,
+            centerX, centerY,
+        )
+    }
+
+    private fun shiftBlock(block: GridBlock, deltaX: Double, deltaY: Double): GridBlock {
+        val rawX = block.offsetX + deltaX
+        val rawY = block.offsetY + deltaY
+        val shiftX = floor(rawX + 0.5).toInt()
+        val shiftY = floor(rawY + 0.5).toInt()
+        return block.copy(
+            col = block.col + shiftX,
+            row = block.row + shiftY,
+            offsetX = rawX - shiftX,
+            offsetY = rawY - shiftY,
+        )
+    }
+
+    private fun validateGroupPositions(indices: Set<Int>, moved: List<GridBlock>): EditResult {
+        if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione blocos válidos.")
+        }
+        if (indices.any { !editable(blocks[it]) }) {
+            return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        }
+        val selected = moved.filterIndexed { index, _ -> index in indices }
+        if (selected.any { !insideGrid(it) }) return EditResult(this, "O grupo não pode sair dos limites da grade.")
+        if (selected.any { blocksMarker(it) }) return EditResult(this, "O grupo não pode cobrir A ou B.")
+        val stationary = moved.filterIndexed { index, _ -> index !in indices }
+        if (selected.indices.any { i ->
+                (i + 1 until selected.size).any { j -> overlaps(selected[i], selected[j]) }
+            } || selected.any { block -> stationary.any { overlaps(block, it) } }) {
+            return EditResult(this, "O grupo não pode sobrepor outros blocos.")
+        }
+        return EditResult(copy(blocks = moved))
+    }
+
+    /** Alinha os blocos selecionados pelas bordas ou centros de suas caixas físicas. */
+    fun alignBlocks(indices: Set<Int>, alignment: String): EditResult {
+        if (indices.size < 2 || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione ao menos dois blocos válidos para alinhar.")
+        }
+        if (indices.any { !editable(blocks[it]) }) {
+            return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        }
+        val bounds = indices.associateWith { blockBounds(blocks[it]) }
+        val target = when (alignment) {
+            "left" -> bounds.values.minOf { it[0] }
+            "center_x" -> (bounds.values.minOf { it[0] } + bounds.values.maxOf { it[2] }) / 2.0
+            "right" -> bounds.values.maxOf { it[2] }
+            "top" -> bounds.values.minOf { it[1] }
+            "center_y" -> (bounds.values.minOf { it[1] } + bounds.values.maxOf { it[3] }) / 2.0
+            "bottom" -> bounds.values.maxOf { it[3] }
+            else -> return EditResult(this, "Alinhamento desconhecido.")
+        }
+        val moved = blocks.mapIndexed { index, block ->
+            val box = bounds[index] ?: return@mapIndexed block
+            val delta = when (alignment) {
+                "left" -> target + (box[2] - box[0]) / 2.0 - box[4]
+                "center_x" -> target - box[4]
+                "right" -> target - (box[2] - box[0]) / 2.0 - box[4]
+                "top" -> target + (box[3] - box[1]) / 2.0 - box[5]
+                "center_y" -> target - box[5]
+                "bottom" -> target - (box[3] - box[1]) / 2.0 - box[5]
+                else -> 0.0
+            }
+            if (alignment in setOf("left", "center_x", "right")) shiftBlock(block, delta, 0.0)
+            else shiftBlock(block, 0.0, delta)
+        }
+        return validateGroupPositions(indices, moved)
+    }
+
+    /** Distribui uniformemente o espaço livre entre três ou mais blocos no eixo informado. */
+    fun distributeBlocks(indices: Set<Int>, axis: String): EditResult {
+        if (indices.size < 3 || indices.any { it !in blocks.indices }) {
+            return EditResult(this, "Selecione ao menos três blocos válidos para distribuir.")
+        }
+        if (axis !in setOf("horizontal", "vertical")) {
+            return EditResult(this, "Eixo de distribuição desconhecido.")
+        }
+        if (indices.any { !editable(blocks[it]) }) {
+            return EditResult(this, "A seleção contém blocos de camadas bloqueadas.")
+        }
+        val sorted = indices.sortedWith(compareBy<Int> {
+            val box = blockBounds(blocks[it])
+            if (axis == "horizontal") box[4] else box[5]
+        }.thenBy { it })
+        val boxes = sorted.associateWith { blockBounds(blocks[it]) }
+        val firstBox = boxes.getValue(sorted.first())
+        val lastBox = boxes.getValue(sorted.last())
+        val start = if (axis == "horizontal") firstBox[0] else firstBox[1]
+        val end = if (axis == "horizontal") lastBox[2] else lastBox[3]
+        val sizes = sorted.map { index ->
+            val box = boxes.getValue(index)
+            if (axis == "horizontal") box[2] - box[0] else box[3] - box[1]
+        }
+        val gap = (end - start - sizes.sum()) / (sorted.size - 1)
+        var cursor = start
+        val desiredCenters = mutableMapOf<Int, Double>()
+        sorted.forEachIndexed { position, index ->
+            val size = sizes[position]
+            desiredCenters[index] = cursor + size / 2.0
+            cursor += size + gap
+        }
+        val moved = blocks.mapIndexed { index, block ->
+            val desired = desiredCenters[index] ?: return@mapIndexed block
+            val box = boxes.getValue(index)
+            if (axis == "horizontal") shiftBlock(block, desired - box[4], 0.0)
+            else shiftBlock(block, 0.0, desired - box[5])
+        }
+        return validateGroupPositions(indices, moved)
+    }
+
     /** Duplica um conjunto de blocos como grupo, com deslocamento de uma célula. */
     fun duplicateBlocks(indices: Set<Int>): EditResult {
         if (indices.isEmpty() || indices.any { it !in blocks.indices }) {
@@ -673,7 +797,6 @@ data class EditorDraft(
             behavior = nextBehavior, targetEntityId = nextTargetId, guardTargetId = nextGuardTargetId,
             detectionRange = nextDetectionRange, fovDegrees = nextFov, guardRadius = nextGuardRadius,
             objective = nextObjective,
-            targetEntityId = nextTargetId,
             thickness = nextThickness,
             colorOverride = nextColor,
         )
