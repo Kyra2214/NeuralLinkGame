@@ -330,3 +330,13 @@ def test_editor_exposes_prefab_save_library_and_click_to_place():
     assert "Modelos reutilizáveis" in screen and "Toque na grade" in screen
     assert '"prefabs.save"' in repository and '"prefabs.get"' in repository
     assert "preparePrefabInsert" in view_model and "insertPrefab(pendingPrefabBlocks, cell)" in screen
+
+# --- Desenho contínuo de caminhos (CP-111) ---
+
+def test_path_tool_draws_a_continuous_segment_from_dragged_cells():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    draft = (_KOTLIN / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
+    assert "it.addPathSegment(from, to, thickness)" in screen
+    assert "it.addPathSegment(cell, cell, thickness)" in screen
+    assert 'Text("Espessura do caminho")' in screen
+    assert "fun addPathSegment(" in draft
