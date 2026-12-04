@@ -21,6 +21,14 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Índice da cobertura e escopo real do workflow: [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md). Histórico de números: [TEST_RESULTS.md](TEST_RESULTS.md).
 
 
+## CP-079: orçamento explícito de ticks lógicos (parcial)
+
+- `SimulationRunner.advance_ticks(tick_budget)` permite que um coordenador solicite vários ticks lógicos por ciclo, mantendo o passo fixo de `fixed_delta_seconds`.
+- O caminho de tempo real `advance_frame` e o acumulador do relógio foram preservados; a aceleração não é simulada aumentando o delta temporal.
+- Testes de contrato foram adicionados para orçamento exato, pausa/retomada, zero e valores inválidos. **Não executados**, conforme a instrução desta missão de reservar validação para o final.
+- Ainda não há integração do orçamento com a UI/coordenação visual, política de descarte de quadros atrasados ou benchmark comparável visual/headless. CP-079 permanece parcial.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -200,7 +208,7 @@ Criar o mundo independente da inteligência que irá controlá-lo.
 
 **Entrega:** mundo 2D funcional que pode ser executado visualmente ou em simulação acelerada.
 
-**Estado:** implementação-base escrita em `engine/`: entidades, mundo, eventos, relógio de passo fixo, runner, modo headless, gravação de episódios, câmera e grade lógica. A integração completa e a validação permanecem pendentes para a etapa final.
+**Estado:** implementação-base escrita em `engine/`: entidades, mundo, eventos, relógio de passo fixo, runner, modo headless, gravação de episódios, câmera e grade lógica. CP-079 acrescenta orçamento explícito de ticks lógicos sem alterar o passo fixo. A integração com a coordenação visual, o descarte de quadros atrasados e a validação final permanecem pendentes.
 
 ## Fase 3: sistema de componentes e indivíduo modular
 
