@@ -279,3 +279,15 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Pendências CP-079:** integração do orçamento à coordenação/UI, política de quadros visuais atrasados e comparação visual/headless. Não declarar a ADR-013 concluída.
 - **Próximo submódulo:** auditar a integração de renderização/câmera e o caminho headless, depois continuar os itens da Fase 2 e avançar em ordem no Roadmap.
 - **Limitação operacional:** a limpeza local do Termux não foi executada pelo assistente; só a pasta `/NeuralLinkGame-Audit` do Dropbox foi removida. O usuário ainda precisa executar localmente a limpeza autorizada, preservando o repositório e `.git`.
+
+
+## Atualização da auditoria do Roadmap — 2026-12-04 (CP-080)
+
+- **Último checkpoint:** `10eda3c4ae72e30ed73fd1a809b75f4ddbe92067`.
+- CP-079 continua parcial: orçamento de ticks implementado em `SimulationRunner`; auditoria confirmou que o caminho populacional já usa `LiveRun.advance(steps)` e Android oferece 1/5/25 ticks por chamada com interpolação visual. Testes novos não executados.
+- Auditoria da Fase 2: `World`, `SimulationClock`, `SimulationRunner`, `EventBus`, `EpisodeRecorder`, `run_headless`, coordenadas, grade lógica e câmera do editor foram encontrados no código. O motor headless não importa UI/renderização; a fronteira é protegida por `scripts/check_core_boundaries.py`. A janela de simulação permanece dependente da integração Android da Fase 24.
+- Auditoria da Fase 3: `WorldEntity`, `ComponentHost`, `ModularIndividual`, componentes visuais/físicos independentes, cérebro opcional e contratos de observação/ação já existem. Não houve alteração de produção nesta inspeção.
+- Auditoria da Fase 4: `PhysicsSystem` já contém colisões círculo-círculo, círculo-retângulo, retângulo-retângulo e limites; broad phase sweep-and-prune por AABB; subpassos até 0,2 unidade. `docs/PHYSICS.md` foi corrigido para refletir isso e distinguir subpassos de CCD analítica.
+- CP-080 foi documental; nenhum teste, build ou benchmark foi executado.
+- **Próximo submódulo:** Fase 5, editor visual básico. Inspecionar integração Kotlin, persistência/validação de fase, fluxo de abrir/salvar e lacunas reais antes de alterar código.
+- **Termux:** a limpeza local continua pendente porque o assistente não tem controle remoto sobre a sessão Termux. A limpeza Dropbox foi concluída.
