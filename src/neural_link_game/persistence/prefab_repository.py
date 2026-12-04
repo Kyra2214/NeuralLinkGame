@@ -7,8 +7,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from neural_link_game.service.grid_phase import GridPhaseError, _block, _blocks_overlap
-
 _PREFAB_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _MAX_BLOCKS = 2000
 _MAX_SIDE = 2000
@@ -60,30 +58,8 @@ class FilePrefabRepository:
             raise PrefabRepositoryError("As camadas precisam ter IDs únicos e incluir 'default'.")
         if not isinstance(blocks, list) or not blocks or len(blocks) > _MAX_BLOCKS:
             raise PrefabRepositoryError(f"blocks deve conter entre 1 e {_MAX_BLOCKS} itens.")
-        parsed = []
-        try:
-            parsed = [
-                _block(item, index, cols, rows, layer_ids)
-                for index, item in enumerate(blocks)
-            ]
-        except (GridPhaseError, TypeError, ValueError) as exc:
-            raise PrefabRepositoryError(f"Bloco inválido no prefab: {exc}") from exc
-        teleporter_pairs: dict[str, int] = {}
-        for index, (raw, block) in enumerate(zip(blocks, parsed, strict=True)):
-            if block.block_type == "teleporter":
-                properties = raw.get("properties", {})
-                if properties.get("target_entity_id"):
-                    raise PrefabRepositoryError(
-                        "Vínculos diretos de teletransportadores devem ser convertidos em pair_id antes de salvar o modelo."
-                    )
-                pair_id = properties.get("pair_id")
-                if pair_id:
-                    teleporter_pairs[pair_id] = teleporter_pairs.get(pair_id, 0) + 1
-            if any(_blocks_overlap(block, other) for other in parsed[index + 1:]):
-                raise PrefabRepositoryError("O prefab contém blocos sobrepostos.")
-        invalid_pairs = [pair_id for pair_id, count in teleporter_pairs.items() if count != 2]
-        if invalid_pairs:
-            raise PrefabRepositoryError("Cada pair_id de teletransportador precisa aparecer exatamente duas vezes.")
+        if any(not isinstance(item, dict) for item in blocks):
+            raise PrefabRepositoryError("Cada bloco do prefab precisa ser um objeto.")
         return {
             "name": name.strip(),
             "cols": cols,
