@@ -291,3 +291,14 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - CP-080 foi documental; nenhum teste, build ou benchmark foi executado.
 - **Próximo submódulo:** Fase 5, editor visual básico. Inspecionar integração Kotlin, persistência/validação de fase, fluxo de abrir/salvar e lacunas reais antes de alterar código.
 - **Termux:** a limpeza local continua pendente porque o assistente não tem controle remoto sobre a sessão Termux. A limpeza Dropbox foi concluída.
+
+
+## Atualização da auditoria do editor — 2026-12-04 (CP-081)
+
+- **Último checkpoint:** `b8691ec3fc8c7d002d5dc586a64c25140cb3ddf4`.
+- Fase 5 auditada: `PhaseEditorScreen`, `EditorDraft`, `DraftHistory`, `NlgViewModel`, `NlgRepository`, `grid_phase.py`, `PhaseValidator`, `PhaseGallery` e `phase_codec.py`.
+- Confirmado suporte de edição/reabertura para fases criadas pelo editor com `metadata.grid_editor`: o rascunho canônico é restaurado, ID preservado e revisão incrementada ao salvar.
+- Fases legadas/externas sem `metadata.grid_editor` permanecem visualizáveis; não são convertidas por aproximação. `docs/ANDROID.md` foi corrigido.
+- Funcionalidades do editor já encontradas: grade, zoom/pan, A/B, seleção de células/objetos, edição individual e em grupo, rotação arbitrária, offsets subcelulares, clipboard, undo/redo, camadas, validação e salvamento.
+- Nenhum código de produção alterado no CP-081; testes e build Android não executados.
+- **Próximo submódulo:** Fase 6, biblioteca de elementos e entidades de cenário. Inspecionar catálogo declarativo, schemas de propriedades, tipos do editor, loader/runtime e integração visual; identificar o primeiro requisito realmente ausente e implementá-lo.
