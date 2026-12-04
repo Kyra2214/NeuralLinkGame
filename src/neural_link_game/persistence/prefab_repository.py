@@ -68,9 +68,22 @@ class FilePrefabRepository:
             ]
         except (GridPhaseError, TypeError, ValueError) as exc:
             raise PrefabRepositoryError(f"Bloco inválido no prefab: {exc}") from exc
-        for index, block in enumerate(parsed):
+        teleporter_pairs: dict[str, int] = {}
+        for index, (raw, block) in enumerate(zip(blocks, parsed, strict=True)):
+            if block.block_type == "teleporter":
+                properties = raw.get("properties", {})
+                if properties.get("target_entity_id"):
+                    raise PrefabRepositoryError(
+                        "Vínculos diretos de teletransportadores devem ser convertidos em pair_id antes de salvar o modelo."
+                    )
+                pair_id = properties.get("pair_id")
+                if pair_id:
+                    teleporter_pairs[pair_id] = teleporter_pairs.get(pair_id, 0) + 1
             if any(_blocks_overlap(block, other) for other in parsed[index + 1:]):
                 raise PrefabRepositoryError("O prefab contém blocos sobrepostos.")
+        invalid_pairs = [pair_id for pair_id, count in teleporter_pairs.items() if count != 2]
+        if invalid_pairs:
+            raise PrefabRepositoryError("Cada pair_id de teletransportador precisa aparecer exatamente duas vezes.")
         return {
             "name": name.strip(),
             "cols": cols,
