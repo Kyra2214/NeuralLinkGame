@@ -668,3 +668,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `removeBlocks()` remapeia referências de teleporte, guarda e regras; alvos removidos viram `__missing__:` e `brokenReferenceCount()` sinaliza no inspetor, inclusive pares de teletransportadores incompletos.
 - Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md`.
 - Próximo: ajuda contextual, documentação navegável e revisão final da Fase 18.
+
+### Evidência mais recente de CI
+
+- CI #591 no commit `d844bfe11b6f8c4db4588a07b73b92636c973b62`: 637 aprovados, 11 falhas e 14 subtests aprovados. Build Android não iniciou.
+- A atualização de Actions removeu o alerta de depreciação Node.js 20.
+- O commit `8761c17e9e58240207f37b7918b5f48bba1e0864` configura o nome inicial de branch do Git no runner para eliminar a dica de `master`; aguardar execução de validação.
+- As 11 falhas remanescentes estão agrupadas em `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`.
+- Próximo passo: corrigir com ambiente de desenvolvimento que permita executar a suíte completa localmente e validar cada correção antes do novo CI. Não fazer merge enquanto houver qualquer falha.
+
