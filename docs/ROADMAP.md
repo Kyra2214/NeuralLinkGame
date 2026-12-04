@@ -101,6 +101,14 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - A paleta integrada ao canvas e previews mais ricos continuam pendentes.
 
 
+## CP-088: previews visuais na paleta do editor (parcial)
+
+- A faixa de ferramentas agora exibe glifo e amostra de cor por ferramenta, incluindo formas circulares, retangulares e a linha fina de `path`.
+- A Biblioteca usa `shape` e `preview_color` do catálogo declarativo para mostrar uma amostra visual junto aos dados de cada elemento.
+- Todos os tipos suportados pelo editor têm correspondência visual na faixa; tipos sem ferramenta executável continuam identificados como integração pendente.
+- Nenhum teste/build foi executado; validação visual em aparelho fica reservada à etapa final.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -365,8 +373,8 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 ### Objetivo
 Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
-- [~] Criar catálogo/paleta de elementos (catálogo declarativo, API `elements.catalog` e biblioteca visual Android conectados; CP-082/083/084 permitem colocar e editar obstáculos móveis, armadilhas, zonas e inimigos; CP-086 adiciona espessura contínua a caminhos. Ainda falta paleta totalmente integrada ao canvas, previews mais ricos e propriedades/estilos de piso).
-- [~] Implementar pisos e caminhos (CP-064/086: `floor` e `path` são overlays não bloqueantes; `path` agora permite espessura contínua em unidades do mundo, com hit-test, desenho, persistência e validação física; propriedades avançadas de superfície/piso ainda pendentes).
+- [~] Criar catálogo/paleta de elementos (catálogo declarativo, API `elements.catalog`, biblioteca e faixa visual de ferramentas conectadas; CP-088 adiciona glifos/cores na faixa e previews de forma/cor na Biblioteca. A paleta ainda pode receber refinamentos de organização e interação).
+- [~] Implementar pisos e caminhos (CP-064/086/087: `floor` e `path` são overlays não bloqueantes; `path` permite espessura contínua e ambos aceitam cor hexadecimal editável, com hit-test, desenho, persistência e validação física).
 - [~] Implementar paredes.
 - [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
 - [~] Implementar obstáculos móveis (CP-082: ferramenta no editor, rota por centros de células, velocidade/ciclo, desenho da rota, conversão world-space, validação de limites e runtime `PatrolBehavior`/`PhysicsSystem`; testes adicionados, ainda não executados).
@@ -387,7 +395,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
 
-**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087 adiciona cores editáveis para `floor`/`path`. Testes Python/JUnit adicionados, NÃO executados. Ainda faltam refinamento da paleta integrada ao canvas e previews visuais mais ricos; comportamentos autônomos completos permanecem nas fases seguintes.
+**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087 adiciona cores editáveis para `floor`/`path`; CP-088 integra previews visuais na faixa de ferramentas e Biblioteca. Testes Python/JUnit adicionados, NÃO executados. A paleta ainda pode receber refinamentos de organização/interação; comportamentos autônomos completos permanecem nas fases seguintes.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
