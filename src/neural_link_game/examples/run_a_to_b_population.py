@@ -348,7 +348,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Experimento A-B com população evolutiva, vidas de 400 passos e capacidades cognitivas completas sempre ativas."
     )
     parser.add_argument("--seed", type=int, default=None, help="Semente (padrão: 7).")
-    parser.add_argument("--population-size", type=int, default=None, help="Indivíduos ativos (padrão: 5).")
+    parser.add_argument("--population-size", type=int, default=None, help="Indivíduos ativos (padrão: 10).")
     parser.add_argument(
         "--max-population-steps",
         type=int,
@@ -383,7 +383,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args.enriched_chat_decision = True
     args.contextual_planning = True
     if args.population_size is None:
-        args.population_size = 5
+        args.population_size = 10
     if args.max_population_steps is None:
         args.max_population_steps = 5_000
     if args.penalty_regime is None:
