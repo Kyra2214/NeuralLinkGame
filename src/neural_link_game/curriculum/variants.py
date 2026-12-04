@@ -85,9 +85,13 @@ class PhaseVariationGenerator:
         variant.phase_id = f"{phase.phase_id}-variant-{seed}-{variation_index}"
         variant.name = f"{phase.name} (variação {variation_index + 1})"
         variant.revision = 1
+        existing_curriculum = variant.metadata.get("curriculum", {})
+        if not isinstance(existing_curriculum, dict):
+            raise ValueError("phase.metadata['curriculum'] deve ser um objeto.")
         variant.metadata = {
             **variant.metadata,
             "curriculum": {
+                **existing_curriculum,
                 "source_phase_id": phase.phase_id,
                 "source_revision": phase.revision,
                 "seed": seed,
