@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from neural_link_game.memory.population_memory import PopulationMemoryManager
+from neural_link_game.memory.population_memory import LazyEvidence, PopulationMemoryManager
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
@@ -120,7 +120,7 @@ class PopulationMemoryTests(unittest.TestCase):
                 parent_id="parent", child_id="child", child_memory=child
             )
             self.assertEqual(len(inherited), 1)
-            self.assertEqual(inherited[0].evidence, ())
+            self.assertIsInstance(inherited[0].evidence, LazyEvidence)
 
             first_page = manager.query_inherited_evidence(
                 inherited[0].record_id, limit=3, offset=0
