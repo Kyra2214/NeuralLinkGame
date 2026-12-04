@@ -25,7 +25,7 @@ class AlternativeRouteGenerator:
         side: int = 1,
         clearance: float | None = None,
     ) -> PhaseVariation:
-        if isinstance(side, bool) or side not in (-1, 1):
+        if isinstance(side, bool) or not isinstance(side, int) or side not in (-1, 1):
             raise ValueError("side deve ser -1 ou 1.")
         distance = self.default_clearance if clearance is None else clearance
         if (
