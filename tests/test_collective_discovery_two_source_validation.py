@@ -56,6 +56,50 @@ def test_two_distinct_individuals_are_required_for_validation_and_reward(tmp_pat
     assert rewards[0]["episode_id"] == "life-a"
     assert rewards[0]["amount"] == 2
 
+def test_promotion_uses_first_complete_independent_evidence_payload(tmp_path):
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory.classify_and_record(
+        "safe-route",
+        phase_id="phase-a",
+        phase_revision=1,
+        individual_id="agent-unverified",
+        generation=0,
+        episode_id="life-unverified",
+        tick=1,
+        context_id="sector-a",
+        metadata={"note": "relato inicial sem evidência completa"},
+        validated=False,
+    )
+    for individual_id, episode_id, tick in (
+        ("agent-b", "life-b", 2),
+        ("agent-c", "life-c", 3),
+    ):
+        memory.classify_and_record(
+            "safe-route",
+            phase_id="phase-a",
+            phase_revision=1,
+            individual_id=individual_id,
+            generation=0,
+            episode_id=episode_id,
+            tick=tick,
+            context_id="sector-a",
+            metadata={
+                "state": {"sensor": [0.1, 0.2]},
+                "action": {"move": [0.0, 1.0]},
+                "consequence": {"event": "safe-passage"},
+                "lesson": "verified safe passage",
+            },
+            validated=True,
+        )
+
+    assert memory.is_validated(
+        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    )
+    visible = memory.query_for_agent(
+        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    )
+    assert visible[0]["payload"]["metadata"]["lesson"] == "verified safe passage"
+
 
 def test_manual_validation_cannot_bypass_two_independent_sources(tmp_path):
     memory = CollectiveMemory(tmp_path / "collective.sqlite3")
