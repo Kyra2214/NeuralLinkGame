@@ -628,3 +628,13 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Modos Raio/Campo de visão ajustam por arraste; aplicar salva `detection_range`/`fov_degrees`, cancelar descarta.
 - Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md`.
 - Próximo: editor visual de gatilhos e conexões entre eventos.
+
+
+## CP-114 — gatilhos visuais e conexões entre eventos (2026-12-04)
+
+- `GridBlock.rules` e modelos `EditorScenarioRule/Condition/Action` serializam condições e ações no rascunho Android.
+- Inspetor cria/edita/remove regras: proximity, has_item, event; ações set_state, emit_event, open_door, activate_entity, pickup, drop_carried, push, neutralize.
+- `grid_phase.py` propaga `properties.rules` para todos os tipos de entidade; canvas desenha conexões tracejadas entre emissores/receptores de evento.
+- Payload JSON e ações adicionais são preservados ao editar a ação principal. `PhaseValidator` continua responsável pela validação final.
+- Testes JUnit/Python e contrato adicionados, não executados. Auditoria: `docs/audits/AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md`.
+- Próximo: ferramenta de teste da fase dentro do editor, com pausa, reinício e inspeção.
