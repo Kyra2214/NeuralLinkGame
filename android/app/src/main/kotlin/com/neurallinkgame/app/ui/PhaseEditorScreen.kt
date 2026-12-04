@@ -705,6 +705,11 @@ fun PhaseEditorScreen(
                             report(onEdit { it.groupBlocks(selectedIndices.toSet()) })
                         }) { Text("Agrupar") }
                     }
+                    item {
+                        TextButton(onClick = {
+                            report(onEdit { it.rotateBlocks(selectedIndices.toSet()) })
+                        }) { Text("Girar grupo 90°") }
+                    }
                 }
                 if (selectedIndices.any { draft.blocks[it].groupId != null }) {
                     item {
