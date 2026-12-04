@@ -360,3 +360,14 @@ def test_enemy_sensor_editor_exposes_range_fov_and_canvas_visualization():
     assert "sensorPreviewRange" in screen and "sensorPreviewFov" in screen
     assert "drawArc(" in screen and "Aplicar sensor" in screen
     assert "detectionRange = range, fovDegrees = fov" in screen
+
+# --- Editor visual de gatilhos e conexões de eventos (CP-114) ---
+
+def test_editor_exposes_visual_rule_conditions_and_actions():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    draft = (_KOTLIN / "editor" / "EditorDraft.kt").read_text(encoding="utf-8")
+    assert "Gatilhos e conexões" in screen
+    assert "Proximidade" in screen and "Possui item" in screen and "Evento recebido" in screen
+    assert "Emitir evento" in screen and "Abrir/fechar porta" in screen
+    assert "fun parseEditorRules(" in draft or "private fun parseEditorRules(" in draft
+    assert 'properties.put("rules"' in draft
