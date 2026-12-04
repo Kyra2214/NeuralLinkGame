@@ -3,7 +3,8 @@
 Recebe mensagens do chat antes de qualquer limpeza e as guarda de forma idempotente
 (cursor persistido por mapa). Transições são agregadas por remetente, contexto e desfecho
 (não cada movimento); eventos discretos são guardados um a um. Ofertas espaciais e avisos de
-penalidade nunca entram. Banco SQLite próprio, separado do banco de herança.
+penalidade nunca entram. As tabelas ficam no banco de chat, compondo um dos dois bancos
+compartilhados da arquitetura 2+X.
 """
 from __future__ import annotations
 
@@ -59,57 +60,65 @@ class CollectiveExperienceDeposit:
         return int(row["last_message_id"]) if row else 0
 
     def archive(self, map_id: str, messages: Iterable[dict[str, Any]]) -> int:
-        """Arquiva mensagens novas (id acima do cursor) numa única transação; devolve quantas
-        foram retidas. Repetir a chamada com as mesmas mensagens não duplica nada."""
+        """Arquiva em conexão própria quando chamado fora da transação do chat."""
+        with self._connect() as db:
+            return self.archive_in_transaction(db, map_id, messages)
+
+    def archive_in_transaction(
+        self,
+        db: sqlite3.Connection,
+        map_id: str,
+        messages: Iterable[dict[str, Any]],
+    ) -> int:
+        """Arquiva na conexão do chat, atomicamente com a expiração das mensagens."""
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
         retained = 0
-        with self._connect() as db:
-            row = db.execute(
-                "SELECT last_message_id FROM archive_cursor WHERE map_id=?", (map_id,)
-            ).fetchone()
-            cursor = int(row["last_message_id"]) if row else 0
-            highest = cursor
-            for message in sorted(messages, key=lambda item: int(item["message_id"])):
-                message_id = int(message["message_id"])
-                if message_id <= cursor:
-                    continue
-                highest = max(highest, message_id)
-                message_type = message["message_type"]
-                if message_type in EXCLUDED_MESSAGE_TYPES:
-                    continue
-                if message.get("recipient_id") is not None:
-                    continue  # mensagens dirigidas não são experiência coletiva
-                payload = (
-                    _sanitize_collective_payload(message["payload"])
-                    if isinstance(message["payload"], dict) else {}
-                )
-                if message_type == AGGREGATED_MESSAGE_TYPE:
-                    db.execute(
-                        """INSERT INTO context_aggregates
-                           (map_id, sender_id, context_signature, outcome, count, reward_sum)
-                           VALUES (?,?,?,?,1,?)
-                           ON CONFLICT(map_id, sender_id, context_signature, outcome)
-                           DO UPDATE SET count=count+1, reward_sum=reward_sum+excluded.reward_sum""",
-                        (map_id, message["sender_id"], str(payload.get("context_signature") or ""),
-                         str(payload.get("outcome") or "neutral"), float(payload.get("reward", 0.0))),
-                    )
-                else:
-                    db.execute(
-                        """INSERT OR IGNORE INTO discrete_events
-                           (map_id, message_id, sender_id, generation, tick, message_type,
-                            payload_json, archived_at) VALUES (?,?,?,?,?,?,?,?)""",
-                        (map_id, message_id, message["sender_id"], int(message["generation"]),
-                         int(message["tick"]), message_type,
-                         json.dumps(payload, ensure_ascii=False, sort_keys=True), time.time()),
-                    )
-                retained += 1
-            if highest > cursor:
+        row = db.execute(
+            "SELECT last_message_id FROM archive_cursor WHERE map_id=?", (map_id,)
+        ).fetchone()
+        cursor = int(row["last_message_id"]) if row else 0
+        highest = cursor
+        for message in sorted(messages, key=lambda item: int(item["message_id"])):
+            message_id = int(message["message_id"])
+            if message_id <= cursor:
+                continue
+            highest = max(highest, message_id)
+            message_type = message["message_type"]
+            if message_type in EXCLUDED_MESSAGE_TYPES:
+                continue
+            if message.get("recipient_id") is not None:
+                continue  # mensagens dirigidas não são experiência coletiva
+            payload = (
+                _sanitize_collective_payload(message["payload"])
+                if isinstance(message["payload"], dict) else {}
+            )
+            if message_type == AGGREGATED_MESSAGE_TYPE:
                 db.execute(
-                    """INSERT INTO archive_cursor(map_id, last_message_id) VALUES (?,?)
-                       ON CONFLICT(map_id) DO UPDATE SET last_message_id=excluded.last_message_id""",
-                    (map_id, highest),
+                    """INSERT INTO context_aggregates
+                       (map_id, sender_id, context_signature, outcome, count, reward_sum)
+                       VALUES (?,?,?,?,1,?)
+                       ON CONFLICT(map_id, sender_id, context_signature, outcome)
+                       DO UPDATE SET count=count+1, reward_sum=reward_sum+excluded.reward_sum""",
+                    (map_id, message["sender_id"], str(payload.get("context_signature") or ""),
+                     str(payload.get("outcome") or "neutral"), float(payload.get("reward", 0.0))),
                 )
+            else:
+                db.execute(
+                    """INSERT OR IGNORE INTO discrete_events
+                       (map_id, message_id, sender_id, generation, tick, message_type,
+                        payload_json, archived_at) VALUES (?,?,?,?,?,?,?,?)""",
+                    (map_id, message_id, message["sender_id"], int(message["generation"]),
+                     int(message["tick"]), message_type,
+                     json.dumps(payload, ensure_ascii=False, sort_keys=True), time.time()),
+                )
+            retained += 1
+        if highest > cursor:
+            db.execute(
+                """INSERT INTO archive_cursor(map_id, last_message_id) VALUES (?,?)
+                   ON CONFLICT(map_id) DO UPDATE SET last_message_id=excluded.last_message_id""",
+                (map_id, highest),
+            )
         return retained
 
     def baseline(
