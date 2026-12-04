@@ -340,3 +340,13 @@ def test_path_tool_draws_a_continuous_segment_from_dragged_cells():
     assert "it.addPathSegment(cell, cell, thickness)" in screen
     assert 'Text("Espessura do caminho")' in screen
     assert "fun addPathSegment(" in draft
+
+# --- Edição visual de rotas (CP-112) ---
+
+def test_editor_has_visual_route_mode_and_canvas_preview():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    assert "Editar rota visualmente" in screen
+    assert "routeEditPoints = routeEditPoints + cell" in screen
+    assert "routePreviewIndex = routeEditIndex" in screen
+    assert "Text(\"Aplicar rota\")" in screen
+    assert "Tool.Route" in screen
