@@ -93,6 +93,14 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Propriedades avançadas de `floor` e paleta totalmente integrada ao canvas ainda pendentes.
 
 
+## CP-087: cores customizadas para overlays de piso e caminho (parcial)
+
+- O catálogo declarativo agora descreve `color` para `floor` e `path`; o editor aceita hexadecimal `#RRGGBB` e persiste a escolha no rascunho canônico.
+- `PhaseEditorScreen` expõe o campo e renderiza a cor selecionada; `grid_phase.py` valida formato e aplica a cor à entidade visual; `PhaseValidator` também verifica a propriedade.
+- Testes Python/JUnit adicionados para persistência, round-trip e rejeição de cores inválidas. **Não executados** conforme a regra da missão.
+- A paleta integrada ao canvas e previews mais ricos continuam pendentes.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -379,7 +387,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
 
-**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`. Testes Python/JUnit adicionados, NÃO executados. Ainda faltam refinamento da paleta integrada ao canvas, previews visuais mais ricos e propriedades/estilos avançados de `floor`; comportamentos autônomos completos permanecem nas fases seguintes.
+**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087 adiciona cores editáveis para `floor`/`path`. Testes Python/JUnit adicionados, NÃO executados. Ainda faltam refinamento da paleta integrada ao canvas e previews visuais mais ricos; comportamentos autônomos completos permanecem nas fases seguintes.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
