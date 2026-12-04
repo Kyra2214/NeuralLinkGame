@@ -507,6 +507,6 @@ As falhas reportadas no log incluem áreas de editor de fases, regras de cenári
 - Código: `76664bb88ad49d26d1fb9fb72b6f3265e0a593a1`
 - Teste: `e697ce0cfdc77b83cddddfa71fd833514bd9c52c`
 
-**Validação:** workflow Android APK #559 (código) e #560 (teste) foi acionado. No momento do registro, #559 estava em execução e #560 na fila; nenhum resultado final é declarado aqui.
+**Validação:** workflow Android APK #560 concluiu a suíte com **626 aprovados, 16 falhas e 14 subtests aprovados**. Os dois testes de identidade semântica (deduplicação entre receptores e separação de origens com delimitadores) não aparecem entre as falhas. O job continua vermelho por 16 falhas em outras áreas; por isso a compilação Android foi ignorada. A execução #559 também terminou com 625 aprovados e as mesmas 16 falhas.
 
 **Limite:** IMP-02 corrige uma ambiguidade real da chave de evidência. Não altera registros históricos nem prova que essa ambiguidade tenha causado o crescimento observado dos bancos.
