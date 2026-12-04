@@ -1,5 +1,13 @@
 ## [Unreleased] - 2026-12-04
 
+### Memória: importação, merge e validação de evidências (CP-103)
+- `CollectiveMemory.import_json()` agora rejeita status `validated` sem duas fontes individuais distintas e evidências completas de state/action/consequence.
+- Importações de candidatos agora combinam evidências de bancos distintos, recalculam validação e criam uma única reivindicação de +2 para a primeira evidência.
+- Promoção de candidato com payload incompleto reconstrói state/action/consequence a partir da primeira evidência independente completa.
+- Atualizada a documentação da arquitetura 2+X, dos bancos auxiliares por experimento e do TTL/arquivamento do chat.
+- Testes de regressão adicionados, não executados; nenhum build ou experimento realizado.
+
+
 ### Evolução: generalização multi-execução e checkpoint temporal (CP-102)
 - `PopulationEvaluator.evaluate_generalization()` agora agrega todas as repetições por fase, sem sobrescrever resultados de seeds/episódios anteriores; expõe contagens de execuções/sucessos e médias.
 - Checkpoints de geração agora preservam `SimulationConfig.max_duration_seconds`; checkpoints antigos continuam compatíveis com o default `None`.
