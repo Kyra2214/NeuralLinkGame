@@ -57,6 +57,15 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Inimigos (`enemy`) continuam sem ferramenta editável e permanecem como próximo item de integração do catálogo; propriedades específicas de armadilhas/zonas também seguem pendentes.
 
 
+## CP-083: propriedades de armadilhas e zonas no editor (parcial)
+
+- `GridBlock` agora persiste raio personalizado, dano, modo de acionamento (`contact`, `proximity`, `timed`), alcance e atraso; zonas seguras persistem raio.
+- `PhaseEditorScreen` expõe os campos e escolhas no painel de propriedades; raio personalizado alimenta hit-test e renderização.
+- `EditorDraft` valida e serializa os valores; `grid_phase.py` valida propriedades e transfere os valores para entidades; `PhaseLoader` já mapeia para `TrapState`/`CircularZone` e `ScenarioSystem` processa os gatilhos.
+- Testes Python e JUnit adicionados para round-trip, mapeamento runtime e rejeição de valores inválidos. **Não executados** conforme a regra da missão.
+- Inimigos (`enemy`) e catálogo/paleta totalmente integrada continuam pendentes.
+
+
 ## Auditoria de evolução entre gerações (CP-061, parcial)
 > Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
 
@@ -327,15 +336,15 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - [~] Implementar obstáculos estáticos (paredes e obstáculos retangulares já suportados pelo editor; catálogo completo ainda em integração).
 - [~] Implementar obstáculos móveis (CP-082: ferramenta no editor, rota por centros de células, velocidade/ciclo, desenho da rota, conversão world-space, validação de limites e runtime `PatrolBehavior`/`PhysicsSystem`; testes adicionados, ainda não executados).
 - [~] Implementar caixas interativas (CP-071: crate configurável com coleta automática e impulso máximo, renderização/colisor/runtime já disponíveis no loader).
-- [~] Implementar armadilhas (CP-065: `trap` circular já pode ser inserida, selecionada, renderizada e persistida; usa raio padrão de 0,5 e `TrapState` no loader. Ainda faltam edição específica de gatilho/dano e demais propriedades).
-- [~] Implementar zonas de dano e zonas seguras (CP-065: `damage_zone` e `safe_zone` têm hit-test circular, raios padrão de 0,75, persistência e conversão para `CircularZone`; propriedades específicas ainda pendentes).
+- [~] Implementar armadilhas (CP-065/083: `trap` circular pode ser inserida, selecionada, renderizada e persistida; CP-083 acrescenta edição de raio, dano, gatilho contact/proximity/timed, alcance e atraso, com mapeamento para `TrapState`; testes adicionados, não executados).
+- [~] Implementar zonas de dano e zonas seguras (CP-065/083: `damage_zone` e `safe_zone` têm hit-test circular, raio editável, persistência e conversão para `CircularZone`; `damage_zone` também expõe dano/acionamento/alcance/atraso; testes adicionados, não executados).
 - [~] Implementar ponto inicial do indivíduo.
 - [~] Implementar linha/área de chegada.
 - [~] Implementar portas abertas e fechadas (CP-071: ferramenta de porta na paleta, estado aberto/fechado editável e key_id opcional; porta fechada bloqueia o caminho e exige referência de chave válida quando configurada).
 - [~] Implementar chaves e itens coletáveis (CP-071: ferramenta de chave com key_id editável, coletável no loader e validação de referência da porta).
 - [~] Implementar teletransportadores com entrada e destino configuráveis (CP-071: pares recíprocos automáticos por ordem de criação, destino perigoso e recarga editáveis; seleção de par por ID pendente).
 - [~] Implementar plataformas e áreas especiais, se exigidas pelo modelo de jogo (CP-064 adicionou `platform` retangular sólido ao editor, pathfinding e loader; áreas especiais restantes pendentes).
-- [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; propriedades de armadilha/zona e demais entidades pendentes).
+- [~] Implementar propriedades específicas por tipo de elemento (CP-071 cobre chave, porta, teletransportador e caixa; CP-083 cobre armadilha e zonas; propriedades de inimigo e demais entidades pendentes).
 - [~] Implementar identificadores e referências entre elementos.
 - [~] Implementar duplicação de grupos de elementos.
 - [~] Implementar pré-visualização de cada elemento na paleta.
