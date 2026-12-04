@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-12-04
 
+### Sensores: percepção opcional das bordas do mundo (CP-096)
+- Adicionado WorldBoundarySensor com distâncias normalizadas às quatro bordas, configurável por agent_sensors.
+- PhaseLoader injeta os limites reais da fase; a suite padrão de 26 entradas não muda.
+- Testes de integração escritos, não executados.
+
+
 ### Ambiente de referência: auditoria da Fase 9 (CP-095)
 - Auditoria confirmou mapas, sessão manual, controlador aleatório reproduzível, execução headless, limites de episódio, reinício e registros.
 - Incluídos CP-093 (limite temporal) e CP-094 (trajetória persistida). Validação final permanece pendente.

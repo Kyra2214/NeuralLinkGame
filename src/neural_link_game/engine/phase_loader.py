@@ -91,7 +91,10 @@ class PhaseLoader:
                     agent_entity_id,
                     transform=start.transform,
                     max_speed=float(body_config.get("max_speed", 1.0)),
-                    sensors=build_sensors_from_config(phase.metadata.get("agent_sensors")),
+                    sensors=build_sensors_from_config(
+                        phase.metadata.get("agent_sensors"),
+                        world_bounds=(0.0, 0.0, phase.world_width, phase.world_height),
+                    ),
                 )
             elif body_type == "rectangle":
                 individual = ModularIndividual.create_rectangle(
@@ -103,8 +106,10 @@ class PhaseLoader:
                     max_wheel_speed=float(body_config.get("max_wheel_speed", 1.0)),
                     wheel_base=float(body_config.get("wheel_base", 0.72)),
                     color=str(body_config.get("color", "#278b78")),
-                    sensors=build_sensors_from_config(phase.metadata["agent_sensors"])
-                    if "agent_sensors" in phase.metadata else None,
+                    sensors=build_sensors_from_config(
+                        phase.metadata["agent_sensors"],
+                        world_bounds=(0.0, 0.0, phase.world_width, phase.world_height),
+                    ) if "agent_sensors" in phase.metadata else None,
                 )
             else:
                 raise ValueError(f"Tipo de corpo neural desconhecido: {body_type!r}.")

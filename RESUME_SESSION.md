@@ -468,3 +468,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Cobertura:** mapas, indivíduo sem cérebro, controle manual, controlador aleatório reproduzível, timeout por passos/duração, vitória/falha/morte, reset e persistência de trajetória/eventos/observações/ações.
 - **Limite:** controle manual visual por toque fica na Fase 24; testes e builds ficam reservados à validação final.
 - **Próximo:** auditoria da Fase 10, sensores e contrato de observação.
+
+## CP-096 — sensor de bordas do mundo (2026-12-04)
+
+- **Implementado:** WorldBoundarySensor opcional, quatro saídas normalizadas para bordas esquerda/superior/direita/inferior.
+- **Integração:** PhaseLoader injeta bounds de PhaseDocument; configuração por metadata agent_sensors.
+- **Compatibilidade:** suite padrão continua com 26 valores, sem alterar dimensões de cérebros existentes.
+- **Arquivos:** domain/sensors.py, engine/phase_loader.py, tests/test_world_boundary_sensor.py, docs/SENSORS.md, docs/ROADMAP.md, CHANGELOG.md.
+- **Validação:** testes escritos, não executados; build não executado.
+- **Próximo:** completar auditoria da Fase 10.

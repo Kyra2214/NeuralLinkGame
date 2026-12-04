@@ -515,6 +515,51 @@ class RaySensor:
 
 
 @dataclass(frozen=True, slots=True)
+class WorldBoundarySensor:
+    """Distância normalizada às quatro bordas do mundo, em eixos globais."""
+
+    bounds: tuple[float, float, float, float]
+    max_distance: float = 8.0
+
+    def __post_init__(self) -> None:
+        if len(self.bounds) != 4 or any(
+            isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value)
+            for value in self.bounds
+        ):
+            raise ValueError("bounds deve conter quatro coordenadas finitas.")
+        min_x, min_y, max_x, max_y = self.bounds
+        if max_x <= min_x or max_y <= min_y:
+            raise ValueError("bounds deve descrever uma área positiva.")
+        if (
+            isinstance(self.max_distance, bool)
+            or not isinstance(self.max_distance, (int, float))
+            or not isfinite(self.max_distance)
+            or self.max_distance <= 0
+        ):
+            raise ValueError("max_distance deve ser positivo e finito.")
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor(
+            "world_bounds", 4,
+            "Distância normalizada às bordas esquerda, superior, direita e inferior do mundo.",
+        )
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        position = world.get_entity(observer_id).transform.position
+        min_x, min_y, max_x, max_y = self.bounds
+        scale = self.max_distance
+        return tuple(
+            max(0.0, min(1.0, distance / scale))
+            for distance in (
+                position.x - min_x,
+                position.y - min_y,
+                max_x - position.x,
+                max_y - position.y,
+            )
+        )
+
+@dataclass(frozen=True, slots=True)
 class BodyDimensionsSensor:
     maximum_dimension: float = 4.0
 
@@ -547,7 +592,11 @@ def default_rectangle_sensors(width: float = 0.9, height: float = 0.55) -> tuple
     )
 
 
-def build_sensors_from_config(config: list[dict] | None) -> tuple[Sensor, ...]:
+def build_sensors_from_config(
+    config: list[dict] | None,
+    *,
+    world_bounds: tuple[float, float, float, float] | None = None,
+) -> tuple[Sensor, ...]:
     """Constrói sensores configuráveis a partir de metadata versionada da fase."""
     if config is None:
         return default_agent_sensors()
@@ -587,6 +636,11 @@ def build_sensors_from_config(config: list[dict] | None) -> tuple[Sensor, ...]:
                 max_distance=float(max_distance),
                 field_of_view_degrees=float(field_of_view),
             ))
+        elif sensor_type == "world_bounds":
+            if world_bounds is None:
+                raise ValueError("O sensor world_bounds exige os limites da fase.")
+            max_distance = item.get("max_distance", 8.0)
+            sensors.append(WorldBoundarySensor(world_bounds, max_distance=float(max_distance)))
         elif sensor_type == "contact":
             sensors.append(ContactSensor())
         elif sensor_type == "body_dimensions":

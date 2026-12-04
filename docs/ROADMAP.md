@@ -555,6 +555,13 @@ Construir o primeiro desafio simples e verificável.
 
 **Estado:** mapas de referência, carregamento com indivíduo sem cérebro, controle manual, controlador aleatório, execução headless, limite de passos, reinício e gravação de trajetória/eventos implementados. Execução e validação final permanecem pendentes.
 
+## CP-096: percepção configurável das bordas do mundo (2026-12-04)
+
+- Auditoria confirmou que os raios já percebiam colisores/zonas próximos, mas não as bordas externas do mundo: WorldBounds pertence ao PhysicsSystem e não faz parte do WorldPort.
+- Adicionado WorldBoundarySensor opcional com quatro distâncias normalizadas (esquerda, superior, direita, inferior), calculadas com os limites reais da fase injetados pelo PhaseLoader.
+- A ativação ocorre pela metadata agent_sensors; a suite padrão permanece com 26 entradas para preservar compatibilidade dos cérebros já existentes.
+- Testes de integração e validação do sensor foram escritos, não executados. Visualização Android dos sensores continua no escopo da Fase 24.
+- Próximo: auditar normalização, máscara de observação e registro exato das entradas entregues ao cérebro.
 ## Fase 10: sensores e interface de percepção
 
 ### Objetivo

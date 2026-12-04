@@ -20,6 +20,10 @@ Dimensão total inicial: **26 valores**.
 
 A fase e o editor conhecem o destino. O indivíduo não recebe uma sequência de posições nem o caminho pronto. O GoalVectorSensor só fornece um vetor relativo quando a chegada está dentro do alcance configurado. Os raios detectam colisores e zonas circulares, não o mapa completo.
 
+## Sensor opcional de limites do mundo
+
+WorldBoundarySensor pode ser habilitado na metadata agent_sensors com a configuração {type: world_bounds, max_distance: 8.0}. O carregador injeta automaticamente os limites reais da fase. O sensor retorna quatro distâncias normalizadas e limitadas a [0, 1], na ordem esquerda, superior, direita e inferior. Ele é opcional para preservar a dimensão de 26 entradas dos agentes existentes.
+
 ## Extensão
 
 Novos sensores implementam o protocolo `Sensor`, definem um descriptor de dimensão fixa e retornam uma tupla numérica. A suite pode combinar sensores diferentes sem acoplar o cérebro ao tipo de corpo.
