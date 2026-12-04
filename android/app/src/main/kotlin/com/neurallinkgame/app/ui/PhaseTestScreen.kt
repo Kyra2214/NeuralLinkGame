@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +86,7 @@ fun PhaseTestScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StatusPill(
+                    PlaytestPill(
                         when (ui.phaseState) {
                             "won" -> "Concluída"
                             "failed" -> "Falhou"
@@ -178,6 +179,18 @@ fun PhaseTestScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlaytestPill(label: String, color: Color) {
+    Surface(color = color.copy(alpha = 0.14f), shape = RoundedCornerShape(50)) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
