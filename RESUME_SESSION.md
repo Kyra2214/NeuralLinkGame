@@ -723,3 +723,12 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - CI #599: suíte Python aprovada; compilação APK debug falhou com referências Kotlin não resolvidas a `abs`, `cos` e `sin` em `PhaseEditorScreen.kt`.
 - CP-123 adiciona imports de `kotlin.math.abs`, `kotlin.math.cos` e `kotlin.math.sin` usados pelo cálculo geométrico do editor.
 - Alertas observados no log: depreciação Node.js 20 em `actions/setup-java@v4` e `gradle/actions/setup-gradle@v4`, além de aviso `punycode`. Ainda é necessário eliminar alertas e validar nova CI. Não fazer merge.
+
+
+## Retomada CI #600 / CP-124 (2026-12-04)
+
+- CI #600 aprovada na branch `fix/ci-560-collective-memory`, SHA `5955b76f276dc68c3ff987d7e15d0849960e2a44`: 647 testes e 14 subtests aprovados; APK debug compilado e publicado (artefato ID 15860829265).
+- Ainda havia alertas no log: `setup-java@v4` depreciada, Node.js 20 em setup-java/setup-gradle/upload-artifact e depreciações `punycode`/ `url.parse()`.
+- CP-124 atualiza workflow para `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6` e `actions/upload-artifact@v6`. Nenhuma mudança de código do jogo.
+- Próximo passo obrigatório: executar workflow Android APK selecionando `fix/ci-560-collective-memory`, depois inspecionar o log completo e confirmar zero falhas e zero warnings. Não integrar à main antes disso.
+- PR #15 permanece draft: https://github.com/Kyra2214/NeuralLinkGame/pull/15
