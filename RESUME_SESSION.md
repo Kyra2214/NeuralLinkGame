@@ -702,3 +702,10 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Não houve alteração dos valores de reward/fitness/penalidades e nenhum teste foi removido ou desativado.
 - Documentação CP-120: `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md`, `docs/TEST_RESULTS.md`, `CHANGELOG.md`.
 - **Validação pendente:** novo CI na branch CP-120. Não houve execução local nesta sessão. O APK não foi compilado. Não fazer merge à `main` até testes sem falhas/avisos relevantes, build debug aprovado e revisão da divergência do PR.
+
+## CP-121 — correções após CI #597 (2026-12-04)
+
+- CI #597: branch correta `fix/ci-560-collective-memory`, commit testado `ce9db6dd9aaa9942ce4b934e01545e71b33ed807`; **645 aprovados, 2 falhas e 14 subtests aprovados**. Falha na suíte Python impediu build Android/APK.
+- Hierarquia: o teste literal estava desatualizado; o código seleciona o grupo inteiro quando aplicável e usa seleção individual como fallback. Contrato atualizado sem alterar a interface.
+- Teletransportadores: mensagem agora diferencia mistura de entradas com e sem `pair_id`; grupo nomeado continua exigindo exatamente dois membros.
+- Commits CP-121 aplicados na mesma branch. Nova CI obrigatória; não integrar à `main` até CI verde e sem alertas. Sem mudanças em reward/fitness/penalidades e sem desativar testes.
