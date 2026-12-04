@@ -81,7 +81,7 @@ jobs:
 
       - name: Compilar APK debug
         working-directory: android
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug
 
       - name: Publicar APK
         id: publish-apk

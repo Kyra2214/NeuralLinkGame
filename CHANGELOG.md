@@ -652,3 +652,11 @@
 - `actions/setup-java@v6` mantém o cache de dependências Gradle. `gradle/actions/setup-gradle@v6` permanece removido porque sua anotação de versão fora de data é sempre emitida para versões da linha 8 quando a linha principal 9 está disponível.
 - Não houve alteração de AGP, Kotlin, Chaquopy, lógica do jogo ou testes.
 - **Validação pendente:** executar a CI completa no novo HEAD; confirmar 648+ testes, APK debug publicado e ausência da anotação. A falha #607 foi somente `./gradlew: No such file or directory`, após os 648 testes Python passarem.
+
+
+## [Unreleased] — CP-129: diagnóstico explícito de avisos Gradle (2026-12-04)
+
+- CI #608 passou com 648 testes, 14 subtests, `BUILD SUCCESSFUL` e APK publicado, mas o Gradle informou uso de APIs obsoletas para Gradle 9.0.
+- O workflow passa a executar o build com `--warning-mode all` para revelar cada depreciação e permitir corrigir a origem real, sem mascarar o aviso nem atualizar plugins às cegas.
+- Documentado o resultado e o critério de bloqueio de merge em `docs/ANDROID.md`, `docs/TEST_RESULTS.md`, `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md` e `RESUME_SESSION.md`.
+- Próximo passo: analisar a nova CI e aplicar correções pontuais comprovadas. Nenhuma mudança em lógica do jogo ou testes.

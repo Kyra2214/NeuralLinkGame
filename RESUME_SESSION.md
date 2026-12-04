@@ -782,3 +782,11 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `actions/setup-java@v6` mantém o cache de dependências Gradle. `gradle/actions/setup-gradle@v6` permanece removido porque sua anotação de versão fora de data é sempre emitida para versões da linha 8 quando a linha principal 9 está disponível.
 - Não houve alteração de AGP, Kotlin, Chaquopy, lógica do jogo ou testes.
 - **Validação pendente:** executar a CI completa no novo HEAD; confirmar 648+ testes, APK debug publicado e ausência da anotação. A falha #607 foi somente `./gradlew: No such file or directory`, após os 648 testes Python passarem.
+
+
+## CP-129 — identificar avisos Gradle antes de corrigir (2026-12-04)
+
+- CI #608: SHA `7962ff5f0535d3c5f5d41ffd348e17a1e0b95de2`; 648 testes + 14 subtests passaram, `BUILD SUCCESSFUL`, APK debug publicado (artefato `15879375831`). Check sem annotations.
+- Ainda assim, o log de build reportou APIs obsoletas incompatíveis com Gradle 9.0. O aviso resumido não identifica origem.
+- Workflow agora usa `--warning-mode all` para expor cada depreciação na próxima CI. Inspecionar o log e corrigir apenas causas demonstradas; não migrar versões de plugins por tentativa.
+- PR #15 continua aberto e draft; branch deve permanecer `fix/ci-560-collective-memory`. Não fazer merge até nova CI verde, sem avisos e branch atualizada.

@@ -486,3 +486,12 @@ As 11 falhas estão detalhadas em [AUDIT_CI_REPAIR_2026-12-04.md](audits/AUDIT_C
 - `actions/setup-java@v6` mantém o cache de dependências Gradle. `gradle/actions/setup-gradle@v6` permanece removido porque sua anotação de versão fora de data é sempre emitida para versões da linha 8 quando a linha principal 9 está disponível.
 - Não houve alteração de AGP, Kotlin, Chaquopy, lógica do jogo ou testes.
 - **Validação pendente:** executar a CI completa no novo HEAD; confirmar 648+ testes, APK debug publicado e ausência da anotação. A falha #607 foi somente `./gradlew: No such file or directory`, após os 648 testes Python passarem.
+
+
+## 2026-12-04 — CI #608 e diagnóstico CP-129
+
+- [CI #608](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47403291266), commit `7962ff5f0535d3c5f5d41ffd348e17a1e0b95de2`: **648 testes aprovados e 14 subtests aprovados**; Gradle 8.14.8 concluiu `BUILD SUCCESSFUL`; APK debug publicado como artefato `15879375831`.
+- O check do GitHub terminou `success`, com zero annotations. O log do Gradle, porém, registrou que recursos obsoletos foram usados e que o build será incompatível com Gradle 9.0.
+- CP-129 habilita `--warning-mode all` no build CI para expor cada aviso e a origem (script/plugin) em vez de ocultar o diagnóstico. A mensagem agregada não basta para atribuir a causa.
+- A CI #608 também imprimiu `yes: standard output: Broken pipe` ao aceitar licenças Android via pipe; isso não interrompeu a etapa nem o build. Será avaliado separadamente após identificar os avisos Gradle.
+- **Não fazer merge:** ainda falta identificar e corrigir os usos obsoletos, documentar a causa concreta e executar CI completa sem avisos relevantes.

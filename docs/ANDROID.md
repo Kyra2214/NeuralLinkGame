@@ -129,3 +129,8 @@ Camadas da interface Compose em `android/app/src/main/kotlin/com/neurallinkgame/
 
 
 **CI e cache Gradle:** a CI baixa a distribuição oficial Gradle 8.14.8, valida seu SHA-256 antes de executar e usa `gradle` no build. O cache de dependências é gerenciado por `actions/setup-java`. Não usamos `gradle/actions/setup-gradle`, cuja anotação de versão fora de data é emitida mesmo quando o resumo está desativado.
+
+
+## Diagnóstico de depreciações Gradle (CP-129)
+
+A tarefa `:app:assembleDebug` é executada com `--warning-mode all` para identificar a origem e a localização de cada uso de API Gradle obsoleta. O aviso agregado de incompatibilidade com Gradle 9.0 não identifica sozinho o plugin ou script responsável; não se deve atualizar AGP, Kotlin ou Chaquopy por tentativa. A correção deve ser baseada nas mensagens detalhadas do build e validada por nova CI.

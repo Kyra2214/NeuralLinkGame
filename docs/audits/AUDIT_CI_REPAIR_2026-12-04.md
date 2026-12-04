@@ -160,3 +160,12 @@ As falhas 1–7 e 11 exigem conferir o contrato e a semântica atual do editor/r
 - `actions/setup-java@v6` mantém o cache de dependências Gradle. `gradle/actions/setup-gradle@v6` permanece removido porque sua anotação de versão fora de data é sempre emitida para versões da linha 8 quando a linha principal 9 está disponível.
 - Não houve alteração de AGP, Kotlin, Chaquopy, lógica do jogo ou testes.
 - **Validação pendente:** executar a CI completa no novo HEAD; confirmar 648+ testes, APK debug publicado e ausência da anotação. A falha #607 foi somente `./gradlew: No such file or directory`, após os 648 testes Python passarem.
+
+
+## CP-129 — diagnóstico detalhado de depreciações Gradle
+
+- CI #608 (`47403291266`), SHA `7962ff5f0535d3c5f5d41ffd348e17a1e0b95de2`, passou: 648 testes + 14 subtests, `BUILD SUCCESSFUL`, APK publicado (artefato `15879375831`). Check GitHub: `success`, zero annotations.
+- Apesar do sucesso, Gradle 8.14.8 imprimiu o aviso agregado de que recursos obsoletos serão incompatíveis com Gradle 9.0. O log não nomeia a API nem o plugin responsável nesse modo resumido.
+- O workflow foi alterado para `--warning-mode all`, preservando o mesmo build e a mesma suíte. A próxima execução deve revelar mensagens individuais e stacktrace suficiente para atribuir cada aviso.
+- Nenhuma atualização especulativa de AGP/Kotlin/Chaquopy; nenhuma alteração em código do jogo, reward, fitness, penalidades ou testes.
+- **Estado:** diagnóstico detalhado pendente de CI nova. Não fazer merge enquanto houver avisos de depreciação não tratados.
