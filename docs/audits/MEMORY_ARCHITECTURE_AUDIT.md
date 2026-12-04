@@ -529,11 +529,13 @@ O passo 3 e a materialização do passo 4 fazem o custo de nascimento crescer co
 
 ### 14.2 Consumidor verificado
 
-Em `src/neural_link_game/memory/semantic_knowledge.py`, o construtor `SemanticKnowledgeMemory.__init__()` percorre os registros herdados, seleciona os de tipo `semantic-relation` e copia apenas `record.payload` para `_inherited_relations`.
+Foram verificados os três consumidores de `inherited_records` ligados pelo executor populacional:
 
-O método `features()` usa os agregados do payload (`evidence_count`, `success_count`, `failure_count` e `confidence_sum`) para compor as quatro entradas numéricas. Ele não lê `InheritedKnowledge.evidence`.
+- `SemanticKnowledgeMemory` em `memory/semantic_knowledge.py`: seleciona `semantic-relation` e copia apenas o payload agregado; `features()` usa contagem, sucessos, falhas e confiança.
+- `SemanticMemory` em `memory/semantic_memory.py`: seleciona `semantic-context` e copia apenas os agregados de contexto (contagem, soma de recompensa e contadores positivo/negativo).
+- `LearningMemoryRepository` em `memory/learning_memory.py`: seleciona `learned-skill` e usa apenas os campos agregados da habilidade (ação, status, contagens, recompensa e contribuidores).
 
-A busca no código por consumo direto de `inherited.evidence` não encontrou outro consumidor. O runner também transporta o campo para um dicionário intermediário, mas o caminho semântico verificado depende do payload agregado, não da lista histórica completa. Essa conclusão deve ser revalidada por testes de regressão antes de remover a materialização.
+Nenhum desses três construtores lê `InheritedKnowledge.evidence`; os métodos de consulta usam os payloads agregados. O executor populacional entrega o mesmo conjunto de registros herdados aos três consumidores. A inspeção estática, portanto, não encontrou dependência funcional da tupla histórica no caminho cognitivo atualmente conectado. Ainda assim, a remoção da materialização deve ser coberta por testes de integração, inclusive para impedir regressões em consumidores futuros.
 
 ### 14.3 Caminho diferente: pai ainda vivo
 
