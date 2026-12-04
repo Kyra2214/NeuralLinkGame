@@ -447,6 +447,44 @@ data class EditorDraft(
 
 
 
+    /** Cria um vínculo recíproco por ID entre dois teletransportadores ainda não vinculados. */
+    fun linkTeleporters(firstIndex: Int, secondIndex: Int): EditResult {
+        if (firstIndex == secondIndex) return EditResult(this, "Escolha dois teletransportadores diferentes.")
+        val first = blocks.getOrNull(firstIndex) ?: return EditResult(this, "Teletransportador de origem inválido.")
+        val second = blocks.getOrNull(secondIndex) ?: return EditResult(this, "Teletransportador de destino inválido.")
+        if (first.type != BlockType.Teleporter || second.type != BlockType.Teleporter) {
+            return EditResult(this, "Os dois elementos precisam ser teletransportadores.")
+        }
+        if (!editable(first) || !editable(second)) return EditResult(this, "Os teletransportadores pertencem a uma camada bloqueada.")
+        if (first.teleporterPairId.isNotBlank() || second.teleporterPairId.isNotBlank() ||
+            first.targetEntityId.isNotBlank() || second.targetEntityId.isNotBlank()) {
+            return EditResult(this, "Desvincule os destinos atuais antes de criar um novo par.")
+        }
+        fun entityId(index: Int) = "block-" + (index + 1).toString().padStart(4, '0')
+        val updated = blocks.toMutableList()
+        updated[firstIndex] = first.copy(targetEntityId = entityId(secondIndex))
+        updated[secondIndex] = second.copy(targetEntityId = entityId(firstIndex))
+        return EditResult(copy(blocks = updated))
+    }
+
+    /** Remove o vínculo direto recíproco, se ele ainda apontar de volta. */
+    fun unlinkTeleporter(index: Int): EditResult {
+        val current = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um teletransportador válido.")
+        if (current.type != BlockType.Teleporter) return EditResult(this, "O elemento selecionado não é um teletransportador.")
+        if (!editable(current)) return EditResult(this, "O teletransportador pertence a uma camada bloqueada.")
+        val targetIndex = current.targetEntityId.removePrefix("block-").toIntOrNull()?.minus(1)
+        val updated = blocks.toMutableList()
+        updated[index] = current.copy(targetEntityId = "")
+        if (targetIndex != null && targetIndex in updated.indices) {
+            val target = updated[targetIndex]
+            val currentId = "block-" + (index + 1).toString().padStart(4, '0')
+            if (target.type == BlockType.Teleporter && target.targetEntityId == currentId && editable(target)) {
+                updated[targetIndex] = target.copy(targetEntityId = "")
+            }
+        }
+        return EditResult(copy(blocks = updated))
+    }
+
     /** Atualiza tipo e dimensões de um bloco sem invalidar a fase. */
     fun updateBlock(
         index: Int, type: BlockType, width: Int, height: Int,
@@ -554,7 +592,7 @@ data class EditorDraft(
             return EditResult(this, "O raio da zona segura deve ser positivo e finito.")
         }
         val nextBehavior = if (type == BlockType.Enemy) behavior ?: block.behavior else "patrol"
-        val nextTargetId = if (type == BlockType.Enemy) (targetEntityId ?: block.targetEntityId).trim() else ""
+        val nextTargetId = if (type == BlockType.Enemy || type == BlockType.Teleporter) (targetEntityId ?: block.targetEntityId).trim() else ""
         val nextGuardTargetId = if (type == BlockType.Enemy) (guardTargetId ?: block.guardTargetId).trim() else ""
         val nextDetectionRange = if (type == BlockType.Enemy) detectionRange ?: block.detectionRange else 5.0
         val nextFov = if (type == BlockType.Enemy) fovDegrees ?: block.fovDegrees else 360.0
@@ -611,6 +649,7 @@ data class EditorDraft(
             behavior = nextBehavior, targetEntityId = nextTargetId, guardTargetId = nextGuardTargetId,
             detectionRange = nextDetectionRange, fovDegrees = nextFov, guardRadius = nextGuardRadius,
             objective = nextObjective,
+            targetEntityId = nextTargetId,
         )
         val radians = Math.toRadians(angle)
         val halfX = if (updated.type.circular) updated.radius else
@@ -695,6 +734,7 @@ data class EditorDraft(
                         BlockType.Teleporter -> {
                             properties.put("dangerous", it.dangerous).put("cooldown_steps", it.cooldownSteps)
                             if (it.teleporterPairId.isNotBlank()) properties.put("pair_id", it.teleporterPairId)
+                            if (it.targetEntityId.isNotBlank()) properties.put("target_entity_id", it.targetEntityId)
                         }
                         BlockType.Crate -> properties.put("auto_pickup", it.autoPickup).put("maximum_impulse", it.maximumImpulse)
                         BlockType.Trap, BlockType.Hazard -> properties.put("radius", it.radius)
