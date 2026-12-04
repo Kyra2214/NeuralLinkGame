@@ -710,9 +710,12 @@ def test_enemy_behaviors_are_created_and_loaded_from_grid_editor(tmp_path, prope
 
 @pytest.mark.parametrize("properties, message", [
     ({"behavior": "patrol", "route": []}, "dois pontos"),
+    ({"behavior": "patrol", "route": [{"x": 3.5, "y": 6.5}, {"x": 3.5, "y": 6.5}]}, "dois pontos diferentes"),
+    ({"behavior": "patrol", "route": [{"x": 0.1, "y": 6.5}, {"x": 6.5, "y": 6.5}]}, "limites seguros"),
     ({"behavior": "pursue", "target_entity_id": "missing", "route": []}, "referenciar alvo"),
     ({"behavior": "guard", "target_entity_id": "start", "guard_target_id": "missing", "route": []}, "referenciar objeto protegido"),
     ({"behavior": "pursue", "target_entity_id": "start", "fov_degrees": 361, "route": []}, "fov_degrees"),
+    ({"behavior": "pursue", "target_entity_id": "start", "speed": -1, "route": []}, "speed"),
 ])
 def test_enemy_grid_editor_rejects_invalid_behavior_configuration(tmp_path, properties, message):
     block = {"type": "enemy", "col": 3, "row": 3, "w": 1, "h": 1, "properties": properties}
