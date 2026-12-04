@@ -1,4 +1,11 @@
 ## [Unreleased] - 2026-12-04
+### Editor de fases: cores customizadas para piso e caminho (CP-087, parcial)
+- `floor` e `path` agora aceitam cor hexadecimal `#RRGGBB` configurável no painel; `path` mantém espessura contínua.
+- Catálogo declarativo, rascunho, serialização, `grid_phase.py`, validação semântica e renderização Android preservam e aplicam a cor.
+- Testes Python/JUnit adicionados para round-trip e cores inválidas. Não executados; build Android não executado.
+- Paleta integrada ao canvas e previews mais ricos continuam pendentes.
+
+
 ### Editor de fases: espessura contínua de caminhos (CP-086, parcial)
 - `path` agora mantém comprimento/orientação da seleção em grade e usa espessura física contínua configurável em unidades do mundo.
 - UI expõe o campo, mostra prévia durante posicionamento e desenha o overlay com dimensões físicas; rascunho e metadado preservam a espessura.
