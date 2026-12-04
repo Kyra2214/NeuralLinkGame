@@ -301,8 +301,8 @@ def test_population_executor_wires_inherited_memory_into_real_child_life(tmp_pat
         assert child.spatial_chat_enriched_enabled is True
         assert child.contextual_planning_enabled is True
         assert child.extra_input_size == 29  # mapa (20) + chat (3) + oferta (5) + publicação (1)
-        assert child.extra_output_size == 2  # decisão de chat + modo de planejamento
-        assert child.agent.brain.config.input_size == child.agent.get_component(SensorSuite).input_size + 28
+        assert child.extra_output_size == 3  # decisão de chat + publicação + modo de planejamento
+        assert child.agent.brain.config.input_size == child.agent.get_component(SensorSuite).input_size + 29
         child_suite = child.agent.get_component(SensorSuite)
         child_base_sensors = tuple(
             sensor for sensor in child_suite.sensors
