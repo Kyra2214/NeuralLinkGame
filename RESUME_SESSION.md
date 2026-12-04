@@ -266,3 +266,16 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Atenção à configuração: o smoke passa explicitamente `--penalty-regime contextual`; o CLI ainda mantém `legacy` como padrão quando esse argumento é omitido. Não confundir o smoke contextual com uma validação do padrão legacy.
 - A cadeia de integração de memória está protegida por testes, mas a utilidade comportamental do conhecimento herdado ainda não foi demonstrada em escolhas, progresso ou taxa de conclusão.
 - Próxima etapa: planejar e executar a avaliação comportamental integrada com capacidades sempre ativas, sem rotas/ações prescritas. O experimento remoto EXP-005 continua aguardando autorização explícita; não o disparar automaticamente.
+
+
+## Retomada de execução autônoma do Roadmap — 2026-12-04
+
+- **Branch:** `main`.
+- **Checkpoint mais recente:** `30ee689c4b7793a200d2c1f7240e2edd4014746b` (registro documental CP-079).
+- **CP-079, parcial:** `SimulationRunner.advance_ticks(tick_budget)` foi adicionado para executar um orçamento explícito de ticks lógicos por ciclo, sem alterar `fixed_delta_seconds`. `advance_frame` permanece compatível com execução em tempo real.
+- Arquivos alterados: `src/neural_link_game/engine/runner.py`, `tests/test_simulation_tick_budget.py`, `docs/decisions/ADR-013-simulation-speed-and-headless-execution.md`, `docs/ROADMAP.md`, `CHANGELOG.md` e este arquivo.
+- Commits do checkpoint: código `e4369bacee96c7409fed5fe1f9cfbe4335705ef8`; testes `1dad573c8edd5ace24981bf8a235ed90ad0b2d84`; ADR `223c7ae8826896acd0cd6d133a3a9bab5ee81063`; Roadmap `1bc95fac1b642ddddab5928a77732d9737e30423`; Changelog `30ee689c4b7793a200d2c1f7240e2edd4014746b`.
+- **Validação:** testes, builds e benchmarks não foram executados conforme a instrução desta missão. A validação final continua pendente.
+- **Pendências CP-079:** integração do orçamento à coordenação/UI, política de quadros visuais atrasados e comparação visual/headless. Não declarar a ADR-013 concluída.
+- **Próximo submódulo:** auditar a integração de renderização/câmera e o caminho headless, depois continuar os itens da Fase 2 e avançar em ordem no Roadmap.
+- **Limitação operacional:** a limpeza local do Termux não foi executada pelo assistente; só a pasta `/NeuralLinkGame-Audit` do Dropbox foi removida. O usuário ainda precisa executar localmente a limpeza autorizada, preservando o repositório e `.git`.
