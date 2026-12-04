@@ -62,6 +62,7 @@ data class GridBlock(
     val guardRadius: Double = 2.0,
     val objective: String = "protect",
     val thickness: Double = 0.25,
+    val colorOverride: String? = null,
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -81,6 +82,7 @@ data class GridBlock(
         require(guardRadius.isFinite() && guardRadius >= 0.0)
         require(objective.isNotBlank())
         require(thickness.isFinite() && thickness > 0.0)
+        require(colorOverride == null || Regex("^#[0-9A-Fa-f]{6}$").matches(colorOverride))
         if (type == BlockType.Key) require(keyId.isNotBlank())
     }
 
@@ -522,6 +524,7 @@ data class EditorDraft(
         guardRadius: Double? = null,
         objective: String? = null,
         thickness: Double? = null,
+        color: String? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -611,6 +614,12 @@ data class EditorDraft(
         if (!nextThickness.isFinite() || nextThickness <= 0.0) {
             return EditResult(this, "A espessura do caminho deve ser positiva e finita.")
         }
+        val nextColor = if (type == BlockType.Floor || type == BlockType.Path) {
+            (color ?: if (block.type == type) block.colorOverride else null)?.lowercase()
+        } else null
+        if (nextColor != null && !Regex("^#[0-9a-f]{6}$").matches(nextColor)) {
+            return EditResult(this, "A cor deve usar o formato hexadecimal #RRGGBB.")
+        }
         if (type == BlockType.Enemy) {
             if (nextBehavior !in setOf("patrol", "pursue", "guard")) {
                 return EditResult(this, "Comportamento inválido: use patrulha, perseguir ou proteger.")
@@ -664,6 +673,7 @@ data class EditorDraft(
             objective = nextObjective,
             targetEntityId = nextTargetId,
             thickness = nextThickness,
+            colorOverride = nextColor,
         )
         val radians = Math.toRadians(angle)
         val physicalWidth = if (updated.type == BlockType.Path) updated.physicalWidth else width.toDouble()
@@ -759,7 +769,11 @@ data class EditorDraft(
                             .put("damage", it.damage).put("trigger", it.triggerMode)
                             .put("trigger_range", it.triggerRange).put("delay_seconds", it.delaySeconds)
                         BlockType.SafeZone -> properties.put("radius", it.radius)
-                        BlockType.Path -> properties.put("thickness", it.thickness)
+                        BlockType.Floor -> if (it.colorOverride != null) properties.put("color", it.colorOverride)
+                        BlockType.Path -> {
+                            properties.put("thickness", it.thickness)
+                            if (it.colorOverride != null) properties.put("color", it.colorOverride)
+                        }
                         BlockType.Enemy -> {
                             properties.put("radius", it.radius).put("behavior", it.behavior)
                                 .put("speed", it.speed).put("detection_range", it.detectionRange)
@@ -861,6 +875,7 @@ data class EditorDraft(
                     guardRadius = item.optJSONObject("properties")?.optDouble("guard_radius", 2.0) ?: 2.0,
                     objective = item.optJSONObject("properties")?.optString("objective", "protect") ?: "protect",
                     thickness = item.optJSONObject("properties")?.optDouble("thickness", 0.25) ?: 0.25,
+                    colorOverride = item.optJSONObject("properties")?.optString("color")?.takeIf { it.isNotBlank() },
                 )
             }
             val activeLayer = params.optString("active_layer_id", "default")
