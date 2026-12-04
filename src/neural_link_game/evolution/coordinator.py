@@ -471,7 +471,6 @@ class EvolutionCoordinator:
                     "max_entities_per_world": self.execution_budget.max_entities_per_world,
                     "max_memory_bytes": self.execution_budget.max_memory_bytes,
                     "hard_memory_limit_bytes": self.execution_budget.hard_memory_limit_bytes,
-                    "hard_memory_limit_bytes": self.execution_budget.hard_memory_limit_bytes,
                 }
                 if self.execution_budget is not None else None
             ),
