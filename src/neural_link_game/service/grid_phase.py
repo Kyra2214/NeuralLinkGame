@@ -83,6 +83,9 @@ class GridBlock:
 
     @property
     def radius(self) -> float:
+        override = self.properties.get("radius")
+        if isinstance(override, (int, float)) and not isinstance(override, bool):
+            return float(override)
         minimum = min(self.width, self.height) / 2.0
         if self.block_type == "key":
             return 0.2
@@ -221,6 +224,9 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         "teleporter": {"dangerous", "cooldown_steps", "pair_id"},
         "crate": {"auto_pickup", "maximum_impulse"},
         "moving_obstacle": {"speed", "route", "loop"},
+        "trap": {"radius", "damage", "trigger", "trigger_range", "delay_seconds"},
+        "damage_zone": {"radius", "damage", "trigger", "trigger_range", "delay_seconds"},
+        "safe_zone": {"radius"},
     }.get(block_type, set())
     unknown = set(properties) - allowed_properties
     if unknown:
@@ -253,6 +259,28 @@ def _block(data: Any, index: int, cols: int, rows: int, known_layers: set[str]) 
         if isinstance(impulse, bool) or not isinstance(impulse, (int, float)) or not isfinite(impulse) or impulse < 0:
             raise GridPhaseError(f"{label}: maximum_impulse deve ser número finito não negativo.")
         properties.update(auto_pickup=properties.get("auto_pickup", False), maximum_impulse=float(impulse))
+    if block_type in {"trap", "damage_zone", "safe_zone"}:
+        default_radius = 0.5 if block_type == "trap" else 0.75
+        radius = properties.get("radius", max(default_radius, min(_int(data.get("w"), f"{label}: largura"), _int(data.get("h"), f"{label}: altura")) / 2.0))
+        if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not isfinite(radius) or radius <= 0:
+            raise GridPhaseError(f"{label}: radius deve ser positivo e finito.")
+        properties["radius"] = float(radius)
+        if block_type in {"trap", "damage_zone"}:
+            damage = properties.get("damage", 1.0)
+            trigger = properties.get("trigger", "contact")
+            trigger_range = properties.get("trigger_range", 1.0)
+            delay_seconds = properties.get("delay_seconds", 1.0)
+            if isinstance(damage, bool) or not isinstance(damage, (int, float)) or not isfinite(damage) or damage < 0:
+                raise GridPhaseError(f"{label}: damage deve ser finito e não negativo.")
+            if trigger not in {"contact", "proximity", "timed"}:
+                raise GridPhaseError(f"{label}: trigger deve ser contact, proximity ou timed.")
+            for key, value in (("trigger_range", trigger_range), ("delay_seconds", delay_seconds)):
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
+                    raise GridPhaseError(f"{label}: {key} deve ser finito e não negativo.")
+            properties.update(
+                damage=float(damage), trigger=trigger,
+                trigger_range=float(trigger_range), delay_seconds=float(delay_seconds),
+            )
     if block_type == "moving_obstacle":
         speed = properties.get("speed", 1.0)
         route = properties.get("route")
@@ -463,6 +491,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                 "radius": block.radius,
                 "damage": 1.0, "color": color,
                 "trigger": "contact", "trigger_range": 1.0, "delay_seconds": 1.0,
+                **block.properties,
             }
         elif block.block_type in {"safe_zone", "key", "teleporter"}:
             defaults = {"key_id": "main-key"} if block.block_type == "key" else (
