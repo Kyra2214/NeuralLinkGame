@@ -1,6 +1,7 @@
 package com.neurallinkgame.app
 
 import android.net.Uri
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** API tipada sobre a ponte JSON. Cada método devolve `Result`: erros do núcleo viram `CoreException`. */
@@ -33,6 +34,45 @@ class NlgRepository(private val bridge: CoreBridge) {
     /** Cria uma fase nova ou atualiza a identidade/revisão de uma fase reaberta no editor de grade. */
     suspend fun createGridPhase(draft: com.neurallinkgame.app.editor.EditorDraft) =
         request("phases.create_from_grid", draft.toParams()).mapCatching(::parseGridSave)
+
+    suspend fun prefabs() = request("prefabs.list").mapCatching(::parsePrefabList)
+
+    suspend fun prefab(prefabId: String) =
+        request("prefabs.get", JSONObject().put("prefab_id", prefabId))
+
+    suspend fun savePrefab(
+        name: String,
+        draft: com.neurallinkgame.app.editor.EditorDraft,
+        indices: Set<Int>,
+    ): Result<PrefabSummary> {
+        val draftParams = draft.toParams()
+        val allBlocks = draftParams.getJSONArray("blocks")
+        val selectedBlocks = JSONArray()
+        indices.sorted().forEach { index ->
+            if (index !in 0 until allBlocks.length()) {
+                return Result.failure(IllegalArgumentException("A seleção contém um bloco inexistente."))
+            }
+            selectedBlocks.put(allBlocks.getJSONObject(index))
+        }
+        val params = JSONObject()
+            .put("name", name)
+            .put("cols", draft.cols)
+            .put("rows", draft.rows)
+            .put("layers", draftParams.getJSONArray("layers"))
+            .put("blocks", selectedBlocks)
+        return request("prefabs.save", params).mapCatching { result ->
+            PrefabSummary(
+                prefabId = result.getString("prefab_id"),
+                name = result.getString("name"),
+                blockCount = result.getInt("block_count"),
+                cols = draft.cols,
+                rows = draft.rows,
+            )
+        }
+    }
+
+    suspend fun deletePrefab(prefabId: String) =
+        request("prefabs.delete", JSONObject().put("prefab_id", prefabId)).map { Unit }
 
     suspend fun experiments() = request("experiments.list").mapCatching(::parseExperimentList)
 
