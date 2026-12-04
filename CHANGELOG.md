@@ -1,3 +1,10 @@
+## [Unreleased] - 2026-12-04
+### Motor de simulação: orçamento explícito de ticks (CP-079, parcial)
+- `SimulationRunner.advance_ticks(tick_budget)` executa uma quantidade explícita de ticks por ciclo de coordenação, mantendo o `fixed_delta_seconds` invariável.
+- `advance_frame` continua disponível para execução em tempo real; o orçamento explícito não depende do relógio de parede.
+- Adicionados testes de contrato para quantidade exata de ticks, pausa/retomada, orçamento zero e entradas inválidas. Os testes não foram executados nesta missão e estão reservados à validação final.
+- Pendente: integrar o orçamento ao coordenador/UI, desacoplar descarte de quadros atrasados e completar auditoria/benchmark visual versus headless.
+
 ## [Unreleased] - 2026-12-03
 ### Sincronização documental e validação multi-geração
 - Criado `docs/AUTOMATED_TESTS.md`, com escopo do workflow, mapa da suíte Python, resultado mais recente e lacunas de cobertura.
