@@ -65,6 +65,7 @@ O protótipo atual combina um núcleo Python de simulação, percepção, redes 
 - [Resultados de testes](docs/TEST_RESULTS.md)
 - [Guia de testes automatizados e cobertura](docs/AUTOMATED_TESTS.md)
 - [Auditoria de sincronização documental](docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md)
+- [Auditoria da arquitetura de memória e da multiplicação de evidências](docs/audits/MEMORY_ARCHITECTURE_AUDIT.md)
 - [Migrações de dados](docs/DATA_INTEGRITY_BACKUP.md#migração-de-documentos-versionados)
 - [Cooperação multi-indivíduo](docs/COOPERATION.md)
 - [Evolução de topologias neurais](docs/TOPOLOGY_EVOLUTION.md)
