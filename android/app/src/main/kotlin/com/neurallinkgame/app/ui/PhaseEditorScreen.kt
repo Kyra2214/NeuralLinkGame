@@ -72,8 +72,26 @@ private enum class Tool(val label: String) {
     Move("✋ Mover"), Select("Objetos"), SelectCells("Células"), Start("A  Partida"), Goal("B  Chegada"),
     Floor("Piso"), Path("Caminho"), Wall("Parede"), Obstacle("Obstáculo"), Platform("Plataforma"),
     Trap("Armadilha"), Hazard("Perigo"), SafeZone("Zona segura"), Key("Chave"), Door("Porta"),
-    Teleporter("Teletransporte"), Crate("Caixa"), Erase("Borracha"),
+    Teleporter("Teletransporte"), Crate("Caixa"), MovingObstacle("Obstáculo móvel"), Erase("Borracha"),
 }
+
+private fun parseRouteCells(text: String): List<Cell>? {
+    if (text.isBlank()) return emptyList()
+    val points = text.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+    val result = ArrayList<Cell>(points.size)
+    for (point in points) {
+        val coordinates = point.split(',')
+        if (coordinates.size != 2) return null
+        val col = coordinates[0].trim().toIntOrNull() ?: return null
+        val row = coordinates[1].trim().toIntOrNull() ?: return null
+        if (col < 1 || row < 1) return null
+        result += Cell(col - 1, row - 1)
+    }
+    return result
+}
+
+private fun formatRouteCells(points: List<Cell>): String =
+    points.joinToString("; ") { "${it.col + 1},${it.row + 1}" }
 
 private fun Tool.blockType(): BlockType? = when (this) {
     Tool.Floor -> BlockType.Floor
@@ -88,6 +106,7 @@ private fun Tool.blockType(): BlockType? = when (this) {
     Tool.Door -> BlockType.Door
     Tool.Teleporter -> BlockType.Teleporter
     Tool.Crate -> BlockType.Crate
+    Tool.MovingObstacle -> BlockType.MovingObstacle
     else -> null
 }
 
@@ -117,6 +136,9 @@ fun PhaseEditorScreen(
     var cooldownText by rememberSaveable { mutableStateOf("1") }
     var impulseText by rememberSaveable { mutableStateOf("5") }
     var teleporterPairIdText by rememberSaveable { mutableStateOf("") }
+    var routeText by rememberSaveable { mutableStateOf("") }
+    var speedText by rememberSaveable { mutableStateOf("1") }
+    var loopEnabled by rememberSaveable { mutableStateOf(false) }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
@@ -168,6 +190,9 @@ fun PhaseEditorScreen(
                         cooldownText = selected.cooldownSteps.toString()
                         impulseText = selected.maximumImpulse.toString()
                         teleporterPairIdText = selected.teleporterPairId
+                        routeText = formatRouteCells(selected.route)
+                        speedText = selected.speed.toString()
+                        loopEnabled = selected.loop
                     }
                 } else {
                     selectedBlockIndices = emptyList()
@@ -437,20 +462,29 @@ fun PhaseEditorScreen(
                         val offsetY = offsetYText.replace(',', '.').toDoubleOrNull() ?: selected.offsetY
                         val cooldown = cooldownText.toIntOrNull() ?: selected.cooldownSteps
                         val impulse = impulseText.replace(',', '.').toDoubleOrNull() ?: selected.maximumImpulse
-                        val error = onEdit {
-                            it.updateBlock(
-                                index, selectedBlockType, width, height, angle, offsetX, offsetY,
-                                keyId = keyIdText.trim().ifBlank { if (selectedBlockType == BlockType.Key) "main-key" else "" },
-                                doorOpen = if (selectedBlockType == BlockType.Door) selected.doorOpen else null,
-                                dangerous = if (selectedBlockType == BlockType.Teleporter) selected.dangerous else null,
-                                cooldownSteps = if (selectedBlockType == BlockType.Teleporter) cooldown else null,
-                                autoPickup = if (selectedBlockType == BlockType.Crate) selected.autoPickup else null,
-                                maximumImpulse = if (selectedBlockType == BlockType.Crate) impulse else null,
-                                teleporterPairId = if (selectedBlockType == BlockType.Teleporter) teleporterPairIdText else null,
-                            )
+                        val route = if (selectedBlockType == BlockType.MovingObstacle) parseRouteCells(routeText) else null
+                        if (selectedBlockType == BlockType.MovingObstacle && route == null) {
+                            onNotify("Rota inválida. Use coluna,linha; coluna,linha (coordenadas a partir de 1).")
+                        } else {
+                            val speed = speedText.replace(',', '.').toDoubleOrNull() ?: selected.speed
+                            val error = onEdit {
+                                it.updateBlock(
+                                    index, selectedBlockType, width, height, angle, offsetX, offsetY,
+                                    keyId = keyIdText.trim().ifBlank { if (selectedBlockType == BlockType.Key) "main-key" else "" },
+                                    doorOpen = if (selectedBlockType == BlockType.Door) selected.doorOpen else null,
+                                    dangerous = if (selectedBlockType == BlockType.Teleporter) selected.dangerous else null,
+                                    cooldownSteps = if (selectedBlockType == BlockType.Teleporter) cooldown else null,
+                                    autoPickup = if (selectedBlockType == BlockType.Crate) selected.autoPickup else null,
+                                    maximumImpulse = if (selectedBlockType == BlockType.Crate) impulse else null,
+                                    teleporterPairId = if (selectedBlockType == BlockType.Teleporter) teleporterPairIdText else null,
+                                    route = route,
+                                    speed = if (selectedBlockType == BlockType.MovingObstacle) speed else null,
+                                    loop = if (selectedBlockType == BlockType.MovingObstacle) loopEnabled else null,
+                                )
+                            }
+                            report(error)
+                            if (error == null) rotationText = angle.toString()
                         }
-                        report(error)
-                        if (error == null) rotationText = angle.toString()
                     }) { Text("Aplicar") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -537,6 +571,28 @@ fun PhaseEditorScreen(
                             )
                         }
                     }
+                    BlockType.MovingObstacle -> {
+                        OutlinedTextField(
+                            routeText, { routeText = it.take(1200) },
+                            label = { Text("Rota (coluna,linha; coluna,linha)") },
+                            placeholder = { Text("2,2; 6,2; 6,6") },
+                            supportingText = { Text("Use centros de quadrados, coordenadas a partir de 1. São necessários dois pontos diferentes.") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                speedText, { speedText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                                label = { Text("Velocidade") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChip(
+                                selected = loopEnabled,
+                                onClick = { loopEnabled = !loopEnabled },
+                                label = { Text(if (loopEnabled) "Rota em ciclo" else "Vai e volta") },
+                            )
+                        }
+                    }
                     else -> Unit
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -611,6 +667,7 @@ fun PhaseEditorScreen(
                                 "door" -> Tool.Door
                                 "teleporter" -> Tool.Teleporter
                                 "crate" -> Tool.Crate
+                                "moving_obstacle" -> Tool.MovingObstacle
                                 else -> null
                             }
                             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -863,6 +920,7 @@ private fun GridCanvas(
             BlockType.Door -> Color(0xFF9A8050)
             BlockType.Teleporter -> Color(0xFF8B68BD)
             BlockType.Crate -> Color(0xFF9A7656)
+            BlockType.MovingObstacle -> Color(0xFFB18A4A)
         }
 
         draft.blocks.forEachIndexed { index, block ->
@@ -889,6 +947,20 @@ private fun GridCanvas(
                     if (index in selectedBlockIndices) {
                         drawRect(Color(0xFF35C6F4), topLeft, blockSize, style = Stroke(3f))
                     }
+                }
+            }
+            if (block.type == BlockType.MovingObstacle && block.route.isNotEmpty()) {
+                val routePoints = block.route.map { point ->
+                    Offset(offset.x + (point.col + 0.5f) * scale, offset.y + (point.row + 0.5f) * scale)
+                }
+                routePoints.zipWithNext().forEach { (from, to) ->
+                    drawLine(Color(0xFFFFD166), from, to, strokeWidth = max(2f, scale * 0.035f))
+                }
+                if (block.loop && routePoints.size > 2) {
+                    drawLine(Color(0xFFFFD166), routePoints.last(), routePoints.first(), strokeWidth = max(2f, scale * 0.035f))
+                }
+                routePoints.forEachIndexed { routeIndex, point ->
+                    drawCircle(if (routeIndex == 0) Color(0xFF35C6F4) else Color(0xFFFFD166), max(3f, scale * 0.12f), point)
                 }
             }
             if (block.type.circular && index in selectedBlockIndices) {
