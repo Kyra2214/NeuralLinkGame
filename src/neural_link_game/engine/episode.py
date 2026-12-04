@@ -845,6 +845,28 @@ class EpisodeRunner:
                         "step": self.world.tick,
                         "evidence_scope": "observed_transition_without_action_or_coordinates",
                     },
+                    "local_record": {
+                        "knowledge_key": f"transition:{context_signature}:{self.world.tick}",
+                        "kind": "transition-evidence",
+                        "payload": {
+                            "context_signature": context_signature,
+                            "reward": float(reward),
+                            "consequences": consequence_kinds,
+                            "outcome": (
+                                "positive" if reward > 0 else
+                                "negative" if reward < 0 else "neutral"
+                            ),
+                        },
+                        "outcome": (
+                            "positive" if reward > 0 else
+                            "negative" if reward < 0 else "neutral"
+                        ),
+                        "evidence": {
+                            "sender_id": self.agent_id,
+                            "origin": "own-observation",
+                            "step": self.world.tick,
+                        },
+                    },
                     "deferred": True,
                 }
                 if (
@@ -891,7 +913,10 @@ class EpisodeRunner:
                     "local_record": local_record,
                     "deferred": False,
                 }
-                if self.collective_publish_decision_enabled:
+                if (
+                    self.collective_publish_decision_enabled
+                    and self._neural_decision_for_next_step
+                ):
                     self._queue_collective_publication(**candidate)
                 else:
                     self._dispatch_collective_publication(candidate)
@@ -1957,7 +1982,19 @@ class EpisodeRunner:
                         and self._neural_decision_for_next_step
                     ):
                         self._queue_collective_publication(
-                            "experience-note", message_payload, deferred=False
+                            "experience-note",
+                            message_payload,
+                            local_record={
+                                "knowledge_key": f"spatial-discovery:{self.agent_id}:{self.world.tick}",
+                                "kind": "experience-note",
+                                "payload": dict(message_payload),
+                                "outcome": "positive",
+                                "evidence": {
+                                    "sender_id": self.agent_id,
+                                    "origin": "own-observation",
+                                },
+                            },
+                            deferred=False,
                         )
                     else:
                         self.send_collective_chat("experience-note", message_payload)
