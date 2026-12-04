@@ -654,7 +654,16 @@ data class EditorDraft(
         layer("default")?.let { it.visible && !it.locked } == true
 
     val isReady: Boolean get() = start != null && goal != null && name.isNotBlank() &&
-        blocks.all { it.type != BlockType.MovingObstacle || (it.route.size >= 2 && it.route.distinct().size >= 2) }
+        blocks.all { block -> when (block.type) {
+            BlockType.MovingObstacle -> block.route.size >= 2 && block.route.distinct().size >= 2
+            BlockType.Enemy -> when (block.behavior) {
+                "patrol" -> block.route.size >= 2 && block.route.distinct().size >= 2
+                "pursue" -> block.targetEntityId.isNotBlank()
+                "guard" -> block.targetEntityId.isNotBlank() && block.guardTargetId.isNotBlank()
+                else -> false
+            }
+            else -> true
+        } }
 
     /** Corpo de `phases.create_from_grid`; só chamar com [isReady]. */
     fun toParams(): JSONObject = JSONObject()
@@ -692,6 +701,18 @@ data class EditorDraft(
                             .put("damage", it.damage).put("trigger", it.triggerMode)
                             .put("trigger_range", it.triggerRange).put("delay_seconds", it.delaySeconds)
                         BlockType.SafeZone -> properties.put("radius", it.radius)
+                        BlockType.Enemy -> {
+                            properties.put("radius", it.radius).put("behavior", it.behavior)
+                                .put("speed", it.speed).put("detection_range", it.detectionRange)
+                                .put("fov_degrees", it.fovDegrees).put("guard_radius", it.guardRadius)
+                                .put("objective", it.objective).put("loop", it.loop)
+                                .put("route", JSONArray().also { routeArray ->
+                                    it.route.forEach { cell -> routeArray.put(JSONObject()
+                                        .put("x", cell.col + 0.5).put("y", rows - cell.row - 0.5)) }
+                                })
+                            if (it.targetEntityId.isNotBlank()) properties.put("target_entity_id", it.targetEntityId)
+                            if (it.guardTargetId.isNotBlank()) properties.put("guard_target_id", it.guardTargetId)
+                        }
                         BlockType.MovingObstacle -> {
                             properties.put("speed", it.speed).put("loop", it.loop)
                             properties.put("route", JSONArray().also { routeArray ->
@@ -773,6 +794,13 @@ data class EditorDraft(
                     triggerMode = item.optJSONObject("properties")?.optString("trigger", "contact") ?: "contact",
                     triggerRange = item.optJSONObject("properties")?.optDouble("trigger_range", 1.0) ?: 1.0,
                     delaySeconds = item.optJSONObject("properties")?.optDouble("delay_seconds", 1.0) ?: 1.0,
+                    behavior = item.optJSONObject("properties")?.optString("behavior", "patrol") ?: "patrol",
+                    targetEntityId = item.optJSONObject("properties")?.optString("target_entity_id", "") ?: "",
+                    guardTargetId = item.optJSONObject("properties")?.optString("guard_target_id", "") ?: "",
+                    detectionRange = item.optJSONObject("properties")?.optDouble("detection_range", 5.0) ?: 5.0,
+                    fovDegrees = item.optJSONObject("properties")?.optDouble("fov_degrees", 360.0) ?: 360.0,
+                    guardRadius = item.optJSONObject("properties")?.optDouble("guard_radius", 2.0) ?: 2.0,
+                    objective = item.optJSONObject("properties")?.optString("objective", "protect") ?: "protect",
                 )
             }
             val activeLayer = params.optString("active_layer_id", "default")
