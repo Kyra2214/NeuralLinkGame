@@ -305,6 +305,9 @@ fun PhaseEditorScreen(
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     var showLayerDialog by rememberSaveable { mutableStateOf(false) }
     var showElementCatalog by rememberSaveable { mutableStateOf(false) }
+    var showPrefabLibrary by rememberSaveable { mutableStateOf(false) }
+    var showSavePrefabDialog by rememberSaveable { mutableStateOf(false) }
+    var prefabNameText by rememberSaveable { mutableStateOf("") }
     var newLayerName by rememberSaveable { mutableStateOf("") }
     var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
     val dirty = draft.start != null || draft.goal != null || draft.blocks.isNotEmpty()
@@ -325,7 +328,17 @@ fun PhaseEditorScreen(
 
     val tapCell: (Cell) -> Unit = { cell ->
         val blockType = tool.blockType()
-        when {
+        if (pendingPrefabBlocks != null) {
+            val firstNewIndex = draft.blocks.size
+            val error = onEdit { it.insertPrefab(pendingPrefabBlocks, cell) }
+            report(error)
+            if (error == null) {
+                selectedBlockIndices = (firstNewIndex until firstNewIndex + pendingPrefabBlocks.size).toList()
+                selectedPoint = null
+                tool = Tool.Select
+                onPrefabPlaced()
+            }
+        } else when {
             tool == Tool.SelectCells -> {
                 val next = cellSelection.toggle(draft, cell)
                 if (next == null) onNotify("Célula fora da grade ou limite de seleção atingido.")
@@ -457,9 +470,20 @@ fun PhaseEditorScreen(
             TextButton(onClick = { showElementCatalog = true }) {
                 Text("Biblioteca${if (catalogLoading) "…" else " (${catalog.size})"}")
             }
+            TextButton(onClick = {
+                onRefreshPrefabs()
+                showPrefabLibrary = true
+            }) { Text("Modelos (${prefabs.size})") }
             Button(onClick = onSave, enabled = draft.isReady && !saving) { Text(if (saving) "Salvando…" else "Salvar") }
         }
         if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (pendingPrefabBlocks != null) {
+            Text(
+                "Modelo pronto: toque na grade para escolher o ponto de inserção.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         Text(
             when {
                 draft.start == null -> "1) Toque no quadrado de partida (A)."
@@ -708,6 +732,12 @@ fun PhaseEditorScreen(
             )) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (selectedIndices.size >= 2) {
+                    item {
+                        TextButton(onClick = {
+                            prefabNameText = ""
+                            showSavePrefabDialog = true
+                        }) { Text("Salvar como modelo") }
+                    }
                     item {
                         TextButton(onClick = {
                             report(onEdit { it.groupBlocks(selectedIndices.toSet()) })
@@ -1243,6 +1273,74 @@ fun PhaseEditorScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showElementCatalog = false }) { Text("Fechar") }
+            },
+        )
+    }
+    if (showPrefabLibrary) {
+        AlertDialog(
+            onDismissRequest = { showPrefabLibrary = false },
+            title = { Text("Modelos reutilizáveis") },
+            text = {
+                when {
+                    prefabsLoading -> Text("Carregando modelos…")
+                    prefabs.isEmpty() -> Text("Nenhum modelo salvo ainda. Selecione dois ou mais blocos e use “Salvar como modelo”.")
+                    else -> LazyColumn(Modifier.heightIn(max = 440.dp)) {
+                        items(prefabs, key = { it.prefabId }) { prefab ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(prefab.name, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "${prefab.blockCount} blocos · grade-base ${prefab.cols}×${prefab.rows}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    onInsertPrefab(prefab.prefabId)
+                                    showPrefabLibrary = false
+                                }) { Text("Inserir") }
+                                TextButton(onClick = {
+                                    onDeletePrefab(prefab.prefabId)
+                                }) { Text("Excluir") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPrefabLibrary = false }) { Text("Fechar") }
+            },
+        )
+    }
+    if (showSavePrefabDialog) {
+        AlertDialog(
+            onDismissRequest = { showSavePrefabDialog = false },
+            title = { Text("Salvar seleção como modelo") },
+            text = {
+                OutlinedTextField(
+                    value = prefabNameText,
+                    onValueChange = { prefabNameText = it.take(80) },
+                    label = { Text("Nome do modelo") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = prefabNameText.trim()
+                    if (name.isBlank()) {
+                        onNotify("Informe um nome para o modelo.")
+                    } else {
+                        onSavePrefab(name, selectedBlockIndices.filter { it in draft.blocks.indices }.toSet())
+                        showSavePrefabDialog = false
+                    }
+                }) { Text("Salvar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePrefabDialog = false }) { Text("Cancelar") }
             },
         )
     }
