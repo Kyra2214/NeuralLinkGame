@@ -48,6 +48,11 @@ data class GridBlock(
     val route: List<Cell> = emptyList(),
     val speed: Double = 1.0,
     val loop: Boolean = false,
+    val radiusOverride: Double? = null,
+    val damage: Double = 1.0,
+    val triggerMode: String = "contact",
+    val triggerRange: Double = 1.0,
+    val delaySeconds: Double = 1.0,
 ) {
     init {
         require(rotationDegrees.isFinite() && rotationDegrees >= 0.0 && rotationDegrees < 360.0)
@@ -56,6 +61,11 @@ data class GridBlock(
         require(cooldownSteps >= 0)
         require(maximumImpulse.isFinite() && maximumImpulse >= 0.0)
         require(speed.isFinite() && speed >= 0.0)
+        require(radiusOverride == null || (radiusOverride.isFinite() && radiusOverride > 0.0))
+        require(damage.isFinite() && damage >= 0.0)
+        require(triggerMode in setOf("contact", "proximity", "timed"))
+        require(triggerRange.isFinite() && triggerRange >= 0.0)
+        require(delaySeconds.isFinite() && delaySeconds >= 0.0)
         if (type == BlockType.Key) require(keyId.isNotBlank())
     }
 
@@ -65,7 +75,7 @@ data class GridBlock(
         ceil(abs(w * cos(radians)) + abs(h * sin(radians)) - 1e-9).toInt().coerceAtLeast(1)
     val footprintHeight: Int get() = if (type.circular) h else
         ceil(abs(w * sin(radians)) + abs(h * cos(radians)) - 1e-9).toInt().coerceAtLeast(1)
-    val radius: Double get() = when (type) {
+    val radius: Double get() = radiusOverride ?: when (type) {
         BlockType.Trap -> maxOf(0.5, minOf(w, h) / 2.0)
         BlockType.Key -> 0.2
         BlockType.Teleporter -> 0.4
@@ -439,6 +449,11 @@ data class EditorDraft(
         route: List<Cell>? = null,
         speed: Double? = null,
         loop: Boolean? = null,
+        radius: Double? = null,
+        damage: Double? = null,
+        triggerMode: String? = null,
+        triggerRange: Double? = null,
+        delaySeconds: Double? = null,
     ): EditResult {
         val block = blocks.getOrNull(index) ?: return EditResult(this, "Selecione um bloco válido.")
         if (!editable(block)) return EditResult(this, "O bloco pertence a uma camada bloqueada.")
@@ -484,6 +499,36 @@ data class EditorDraft(
                 return EditResult(this, "A rota ultrapassaria os limites seguros do obstáculo móvel.")
             }
         }
+        val circularRadius = when (type) {
+            BlockType.Trap -> maxOf(0.5, minOf(width, height) / 2.0)
+            BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(width, height) / 2.0)
+            else -> null
+        }
+        val nextRadius = if (type.circular) {
+            radius ?: if (type == block.type) block.radius else (circularRadius ?: block.radius)
+        } else null
+        val nextDamage = if (type == BlockType.Trap || type == BlockType.Hazard) damage ?: block.damage else 1.0
+        val nextTrigger = if (type == BlockType.Trap || type == BlockType.Hazard) triggerMode ?: block.triggerMode else "contact"
+        val nextTriggerRange = if (type == BlockType.Trap || type == BlockType.Hazard) triggerRange ?: block.triggerRange else 1.0
+        val nextDelay = if (type == BlockType.Trap || type == BlockType.Hazard) delaySeconds ?: block.delaySeconds else 1.0
+        if (type == BlockType.Trap || type == BlockType.Hazard) {
+            if (nextRadius == null || !nextRadius.isFinite() || nextRadius <= 0.0) {
+                return EditResult(this, "O raio deve ser positivo e finito.")
+            }
+            if (!nextDamage.isFinite() || nextDamage < 0.0) {
+                return EditResult(this, "O dano deve ser finito e não negativo.")
+            }
+            if (nextTrigger !in setOf("contact", "proximity", "timed")) {
+                return EditResult(this, "O acionamento deve ser contato, proximidade ou temporizado.")
+            }
+            if (!nextTriggerRange.isFinite() || nextTriggerRange < 0.0 ||
+                !nextDelay.isFinite() || nextDelay < 0.0) {
+                return EditResult(this, "Alcance e atraso devem ser finitos e não negativos.")
+            }
+        }
+        if (type == BlockType.SafeZone && (nextRadius == null || !nextRadius.isFinite() || nextRadius <= 0.0)) {
+            return EditResult(this, "O raio da zona segura deve ser positivo e finito.")
+        }
         val updated = block.copy(
             type = type, w = width, h = height, rotationDegrees = angle, offsetX = nextX, offsetY = nextY,
             keyId = nextKeyId,
@@ -494,6 +539,8 @@ data class EditorDraft(
             maximumImpulse = maximumImpulse ?: block.maximumImpulse,
             teleporterPairId = (teleporterPairId ?: block.teleporterPairId).trim(),
             route = nextRoute, speed = nextSpeed, loop = nextLoop,
+            radiusOverride = nextRadius, damage = nextDamage, triggerMode = nextTrigger,
+            triggerRange = nextTriggerRange, delaySeconds = nextDelay,
         )
         val radians = Math.toRadians(angle)
         val halfX = if (updated.type.circular) updated.radius else
@@ -571,6 +618,10 @@ data class EditorDraft(
                             if (it.teleporterPairId.isNotBlank()) properties.put("pair_id", it.teleporterPairId)
                         }
                         BlockType.Crate -> properties.put("auto_pickup", it.autoPickup).put("maximum_impulse", it.maximumImpulse)
+                        BlockType.Trap, BlockType.Hazard -> properties.put("radius", it.radius)
+                            .put("damage", it.damage).put("trigger", it.triggerMode)
+                            .put("trigger_range", it.triggerRange).put("delay_seconds", it.delaySeconds)
+                        BlockType.SafeZone -> properties.put("radius", it.radius)
                         BlockType.MovingObstacle -> {
                             properties.put("speed", it.speed).put("loop", it.loop)
                             properties.put("route", JSONArray().also { routeArray ->
@@ -645,6 +696,13 @@ data class EditorDraft(
                     } ?: emptyList(),
                     speed = item.optJSONObject("properties")?.optDouble("speed", 1.0) ?: 1.0,
                     loop = item.optJSONObject("properties")?.optBoolean("loop", false) ?: false,
+                    radiusOverride = item.optJSONObject("properties")?.let { properties ->
+                        if (properties.has("radius")) properties.optDouble("radius") else null
+                    },
+                    damage = item.optJSONObject("properties")?.optDouble("damage", 1.0) ?: 1.0,
+                    triggerMode = item.optJSONObject("properties")?.optString("trigger", "contact") ?: "contact",
+                    triggerRange = item.optJSONObject("properties")?.optDouble("trigger_range", 1.0) ?: 1.0,
+                    delaySeconds = item.optJSONObject("properties")?.optDouble("delay_seconds", 1.0) ?: 1.0,
                 )
             }
             val activeLayer = params.optString("active_layer_id", "default")
