@@ -593,4 +593,4 @@ Correção aplicada:
 - A consulta explícita `query_world_cell_knowledge()` continua materializando a proveniência solicitada, preservando o contrato observado nos testes.
 - O teste de memória verifica que a herança recebe o proxy lazy e que a API paginada preserva as sete evidências.
 
-**Estado:** correção enviada à branch; nova execução do CI ainda pendente. A execução #563 não valida a versão corrigida.
+**Validação CI #567:** 627 testes passaram, 16 falharam e 14 subtests passaram. As duas falhas espaciais introduzidas na execução #563 desapareceram; permaneceram as 16 falhas preexistentes em outras áreas. O teste novo de herança paginada e os testes de proveniência espacial passaram. A etapa de compilação do APK foi pulada porque a suíte ainda terminou com falhas.
