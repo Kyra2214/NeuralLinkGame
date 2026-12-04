@@ -797,6 +797,38 @@ class PopulationMemoryManager:
             merged["consequences"] = consequences
         return merged
 
+    def query_inherited_evidence(
+        self, record_id: str, *, limit: int = 100, offset: int = 0
+    ) -> tuple[dict[str, Any], ...]:
+        """Consulta evidências canônicas paginadas, sem carregá-las no nascimento."""
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise ValueError("record_id deve ser texto não vazio.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("limit deve ser inteiro entre 1 e 1000.")
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("offset deve ser inteiro não negativo.")
+        with sqlite3.connect(self.heritage_path) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT evidence_hash, individual_id, generation, episode_id,
+                          tick, outcome, evidence_json, recorded_at
+                   FROM knowledge_evidence
+                   WHERE record_id=?
+                   ORDER BY generation, episode_id, tick, evidence_hash
+                   LIMIT ? OFFSET ?""",
+                (record_id, limit, offset),
+            ).fetchall()
+        return tuple({
+            "evidence_hash": row["evidence_hash"],
+            "individual_id": row["individual_id"],
+            "generation": int(row["generation"]),
+            "episode_id": row["episode_id"],
+            "tick": int(row["tick"]),
+            "outcome": row["outcome"],
+            "evidence": json.loads(row["evidence_json"]),
+            "recorded_at": float(row["recorded_at"]),
+        } for row in rows)
+
     def load_inheritance(
         self, *, parent_id: str | None, child_id: str,
         child_memory: IndividualMemory, parent_generation: int = 0,
@@ -830,28 +862,6 @@ class PopulationMemoryManager:
                 ],
             )
 
-        evidence_by_record: dict[str, list[dict[str, Any]]] = {}
-        record_ids = [str(row["record_id"]) for row in rows]
-        with sqlite3.connect(self.heritage_path) as evidence_db:
-            for offset in range(0, len(record_ids), 900):
-                chunk = record_ids[offset:offset + 900]
-                if not chunk:
-                    continue
-                placeholders = ",".join("?" for _ in chunk)
-                evidence_rows = evidence_db.execute(
-                    f"SELECT evidence_hash, record_id, individual_id, generation, episode_id, tick, outcome, evidence_json, recorded_at "
-                    f"FROM knowledge_evidence WHERE record_id IN ({placeholders}) ORDER BY generation, episode_id, tick, evidence_hash",
-                    chunk,
-                ).fetchall()
-                for evidence_row in evidence_rows:
-                    evidence_by_record.setdefault(str(evidence_row[1]), []).append({
-                        "evidence_hash": evidence_row[0], "individual_id": evidence_row[2],
-                        "generation": int(evidence_row[3]), "episode_id": evidence_row[4],
-                        "tick": int(evidence_row[5]), "outcome": evidence_row[6],
-                        "evidence": json.loads(evidence_row[7]),
-                        "recorded_at": float(evidence_row[8]),
-                    })
-
         for row in rows:
             inherited_by_key[row["knowledge_key"]] = InheritedKnowledge(
                 record_id=row["record_id"],
@@ -859,7 +869,8 @@ class PopulationMemoryManager:
                 kind=row["kind"],
                 payload=json.loads(row["payload_json"]),
                 original_source_id=row["original_source_id"],
-                evidence=tuple(evidence_by_record.get(str(row["record_id"]), ())),
+                # Evidências canônicas permanecem no banco de herança e são lidas sob demanda.
+                evidence=(),
             )
             child_memory.add_inherited_reference(
                 row["record_id"], original_source_id=row["original_source_id"]
