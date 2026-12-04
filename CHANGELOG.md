@@ -1,4 +1,10 @@
 ## [Unreleased] - 2026-12-04
+### Física 2D: sincronização da documentação (CP-080)
+- `docs/PHYSICS.md` foi corrigido após inspeção do `PhysicsSystem`: colisão retângulo-retângulo e limites para corpos retangulares já existem; broad phase usa sweep-and-prune por AABB.
+- Documentada a distinção entre subpassos de até 0,2 unidade e CCD analítica, que ainda não existe.
+- Nenhuma alteração de código de produção; testes/benchmarks não executados nesta missão.
+
+
 ### Motor de simulação: orçamento explícito de ticks (CP-079, parcial)
 - `SimulationRunner.advance_ticks(tick_budget)` executa uma quantidade explícita de ticks por ciclo de coordenação, mantendo o `fixed_delta_seconds` invariável.
 - `advance_frame` continua disponível para execução em tempo real; o orçamento explícito não depende do relógio de parede.
