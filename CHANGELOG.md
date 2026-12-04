@@ -1,4 +1,11 @@
 ## [Unreleased] - 2026-12-04
+### Editor de fases: propriedades de armadilhas e zonas (CP-083, parcial)
+- `trap` e `damage_zone` agora permitem editar raio, dano, gatilho (contato/proximidade/temporizado), alcance e atraso; `safe_zone` permite editar raio.
+- Rascunho, serialização, validação do núcleo, hit-test, renderização e carregamento runtime preservam os valores; `TrapState`/`CircularZone` recebem as propriedades.
+- Testes Python e JUnit adicionados para round-trip, runtime e valores inválidos. Não executados; build Android não executado.
+- `enemy` e integração visual completa do catálogo continuam pendentes.
+
+
 ### Editor de fases: obstáculos móveis (CP-082, parcial)
 - Adicionado `moving_obstacle` à ferramenta do editor, com rota por centros de células, velocidade e modo cíclico.
 - A rota aparece no canvas e é serializada em coordenadas do mundo; o rascunho valida quantidade, distinção dos pontos e folga segura nas bordas.
