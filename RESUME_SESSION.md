@@ -380,16 +380,16 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 ## Retomada da execução autônoma — 2026-12-04 (MEM-01/MEM-02)
 
 - **Branch autorizada:** main.
-- **Último checkpoint de código/documentação:** 98655d1abe3cf5de7dc36c74544c6cc219830c80.
-- **CP-089:** consolidação de relações semânticas usa remetente + episódio de origem + message_id como identidade estável. A mesma mensagem recebida por vários indivíduos deixa de se multiplicar como evidência global. Teste de regressão adicionado.
-- **CP-090:** memória coletiva schema v3. Descobertas começam como candidatas e só são promovidas após evidências elegíveis de dois individual_id distintos no mesmo contexto. Repetições do mesmo indivíduo não confirmam; validação manual também respeita o limiar.
+- **Último checkpoint de código/documentação:** 06380c862ea94048f42e85d01cce86e271a5686e.
+- **MEM-01:** consolidação de relações semânticas usa remetente + episódio de origem + message_id como identidade estável. A mesma mensagem recebida por vários indivíduos deixa de se multiplicar como evidência global. Teste de regressão adicionado.
+- **MEM-02:** memória coletiva schema v3. Descobertas começam como candidatas e só são promovidas após evidências elegíveis de dois individual_id distintos no mesmo contexto. Repetições do mesmo indivíduo não confirmam; validação manual também respeita o limiar.
 - O EpisodeRunner consulta o estado validado antes de emitir discovery.new, evitando recompensa prematura. A reivindicação de +2 é criada uma vez para a primeira evidência e aplicada pelo EvolutionCoordinator ou pelo executor A→B, inclusive quando a vida autora já terminou.
 - A migração v2→v3 preserva o histórico, marca evidências antigas de registros com duas fontes distintas e rebaixa registros legados de fonte única para candidate. Recompensas históricas não são apagadas.
-- **Arquivos CP-089:** src/neural_link_game/memory/population_memory.py; tests/test_semantic_message_evidence_identity.py; docs/POPULATION_MEMORY_2_PLUS_X.md; docs/ROADMAP.md; CHANGELOG.md.
-- **Arquivos CP-090:** src/neural_link_game/memory/collective_memory.py; src/neural_link_game/engine/episode.py; src/neural_link_game/evolution/coordinator.py; src/neural_link_game/examples/run_a_to_b_population.py; tests/test_collective_memory_boundaries.py; tests/test_collective_discovery_two_source_validation.py; docs/MEMORY.md; docs/ROADMAP.md; CHANGELOG.md.
-- **Validação:** nenhum teste, build ou benchmark foi executado nesta etapa, conforme a instrução atual. Testes CP-089/CP-090, migração v2→v3, fluxo de recompensa tardia e regressões relacionadas permanecem reservados à validação final.
+- **Arquivos MEM-01:** src/neural_link_game/memory/population_memory.py; tests/test_semantic_message_evidence_identity.py; docs/POPULATION_MEMORY_2_PLUS_X.md; docs/ROADMAP.md; CHANGELOG.md.
+- **Arquivos MEM-02:** src/neural_link_game/memory/collective_memory.py; src/neural_link_game/engine/episode.py; src/neural_link_game/evolution/coordinator.py; src/neural_link_game/examples/run_a_to_b_population.py; tests/test_collective_memory_boundaries.py; tests/test_collective_discovery_two_source_validation.py; docs/MEMORY.md; docs/ROADMAP.md; CHANGELOG.md.
+- **Validação:** nenhum teste, build ou benchmark foi executado nesta etapa, conforme a instrução atual. Testes MEM-01/MEM-02, migração v2→v3, fluxo de recompensa tardia e regressões relacionadas permanecem reservados à validação final.
 - **Percentual:** não declarado. O Roadmap contém fases parciais e pendências de integração/validação que ainda precisam ser auditadas integralmente.
-- **Próximo submódulo:** auditar e implementar consulta sob demanda da memória individual/herdada, sem copiar todo o catálogo global para cada vida e sem converter informação herdada/recebida em nova evidência. Depois avançar para comunicação voluntária e escalonamento de encerramentos/nascimentos.
+- **Próximo submódulo do Roadmap oficial:** propriedades avançadas de floor (Fase 6). A auditoria da memória mostrou que a main não contém o seed_global_world_knowledge observado na branch divergente; a herança atual carrega referências do pai, não o catálogo global. Não importar a implementação divergente sem nova comparação.
 - **Dados de experimentos:** não foram lidos, alterados, importados ou reutilizados. A branch divergente do PR #12 permanece intocada.
 
 
@@ -400,3 +400,15 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Forma/cor de preview são lidas do catálogo declarativo para ferramentas com entidade; ferramentas de edição usam fallback visual.
 - Próximo: propriedades avançadas de floor.
 - Testes/build não executados; contrato estático adicionado e reservado à validação final.
+
+
+## Retomada após CP-089 — 2026-12-04
+
+- **Branch:** main.
+- **Checkpoint de implementação:** 06380c862ea94048f42e85d01cce86e271a5686e.
+- **CP-089:** paleta flutuante dentro do canvas, seleção direta por chip, rolagem horizontal, previews shape/cor derivados do catálogo e fallback para ferramentas de edição.
+- **MEM-01:** identidade canônica de evidência semântica pela mensagem original. Commit f98a2cf12efaee58da254f9699b9bdc6e94161cd.
+- **MEM-02:** confirmação independente em duas fontes, migração schema v3 e recompensa tardia ao primeiro autor. Commits e684227628f1f344176c092e89880ccd7d139c94 e 98655d1abe3cf5de7dc36c74544c6cc219830c80.
+- **Arquivos CP-089:** PhaseEditorScreen.kt, tests/test_android_ui_contract.py, docs/ANDROID.md, docs/ROADMAP.md, CHANGELOG.md.
+- **Validação:** nenhum teste, build ou inspeção em aparelho executado. O contrato estático e todos os testes CP-089/MEM-01/MEM-02 ficam reservados à validação final.
+- **Próximo módulo:** propriedades avançadas de floor, em seguida revisão dos itens restantes da Fase 6 antes de avançar para a Fase 7.

@@ -14,7 +14,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - **CI #273 aprovado:** 493 testes Python passaram, 2 foram ignorados, 1 aviso e 9 subtests passaram; APK debug compilado e artefato publicado. [Execução #273](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47008699729). O novo harness multi-seed e seus testes de integração foram incluídos.
 - A regressão `tests/test_multi_generation_progression.py` executa gerações 0, 1 e 2, verifica descendentes das gerações 1 e 2 com saída neural e deslocamento físico não nulos, e produz gerações 2 e 3. Isso prova execução/movimento na amostra determinística, **não aprendizagem do objetivo**.
 - CI #267–#271 também compilaram o APK debug. Isso não equivale a JUnit, teste instrumentado ou validação em aparelho.
-- A regra antiga de adiar todos os testes até o fim do roadmap está revogada. Testes podem e devem ser executados durante o desenvolvimento.
+- Nesta execução, a instrução atual do usuário determina que testes, builds e baterias de validação sejam reservados para a etapa final. Nenhum deles deve ser executado durante a implementação.
 - CP-074/075/076 estão compiladas no build debug mais recente, mas integração Android e comportamento em aparelho continuam pendentes de validação física. CP-076 continua heurística até benchmark real.
 - CP-077: protocolo de benchmark pronto, sem medições físicas.
 - CP-078: infraestrutura de release/SBOM não significa release autorizada ou publicada. O foco atual permanece no protótipo; nenhuma release deve ser preparada como prioridade.
@@ -122,6 +122,13 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 
 ## CP-088: previews visuais na paleta do editor (parcial)
+
+- A faixa de ferramentas agora exibe glifo e amostra de cor por ferramenta, incluindo formas circulares, retangulares e a linha fina de `path`.
+- A Biblioteca usa `shape` e `preview_color` do catálogo declarativo para mostrar uma amostra visual junto aos dados de cada elemento.
+- Todos os tipos suportados pelo editor têm correspondência visual na faixa; tipos sem ferramenta executável continuam identificados como integração pendente.
+- Nenhum teste/build foi executado; validação visual em aparelho fica reservada à etapa final.
+
+
 ## CP-089: paleta de ferramentas integrada ao canvas (parcial)
 
 - A seleção de ferramentas foi movida para uma faixa flutuante sobre o próprio canvas, ancorada na parte inferior e com rolagem horizontal.
@@ -129,12 +136,6 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Glifos e cores de preview das ferramentas de elementos passam a usar shape e preview_color do catálogo declarativo, com fallback visual para ferramentas de edição sem entidade.
 - Adicionado contrato estático da UI para garantir a presença da paleta sobre o canvas e o uso dos previews do catálogo. Testes/builds não executados, reservados à validação final.
 - Próximo submódulo da Fase 6: propriedades avançadas de floor.
-
-
-- A faixa de ferramentas agora exibe glifo e amostra de cor por ferramenta, incluindo formas circulares, retangulares e a linha fina de `path`.
-- A Biblioteca usa `shape` e `preview_color` do catálogo declarativo para mostrar uma amostra visual junto aos dados de cada elemento.
-- Todos os tipos suportados pelo editor têm correspondência visual na faixa; tipos sem ferramenta executável continuam identificados como integração pendente.
-- Nenhum teste/build foi executado; validação visual em aparelho fica reservada à etapa final.
 
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)

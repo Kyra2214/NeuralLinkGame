@@ -281,4 +281,4 @@ def test_editor_palette_is_overlaid_on_canvas_and_uses_catalog_previews():
     assert "item.previewGlyph(catalog)" in screen
     assert "item.previewColor(catalog)" in screen
     assert "onClick = { onSelect(item) }" in screen
-    assert "toolForElement(element.entityType)" in screen
+    assert "toolForCatalogElement(element.entityType)" in screen

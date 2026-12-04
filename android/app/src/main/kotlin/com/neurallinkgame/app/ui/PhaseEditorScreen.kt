@@ -168,7 +168,7 @@ private fun Tool.catalogEntityType(): String? = when (this) {
     else -> null
 }
 
-private fun toolForElement(entityType: String): Tool? = when (entityType) {
+private fun toolForCatalogElement(entityType: String): Tool? = when (entityType) {
     "floor" -> Tool.Floor
     "path" -> Tool.Path
     "wall" -> Tool.Wall
@@ -1033,7 +1033,7 @@ fun PhaseEditorScreen(
                 } else {
                     LazyColumn(Modifier.heightIn(max = 440.dp)) {
                         items(catalog, key = { it.entityType }) { element ->
-                            val toolForElement = toolForElement(element.entityType)
+                            val toolForElement = toolForCatalogElement(element.entityType)
                             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                                 Row(
                                     Modifier.fillMaxWidth(),
