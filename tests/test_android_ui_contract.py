@@ -350,3 +350,13 @@ def test_editor_has_visual_route_mode_and_canvas_preview():
     assert "routePreviewIndex = routeEditIndex" in screen
     assert "Text(\"Aplicar rota\")" in screen
     assert "Tool.Route" in screen
+
+# --- Edição visual de sensores (CP-113) ---
+
+def test_enemy_sensor_editor_exposes_range_fov_and_canvas_visualization():
+    screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
+    assert "Editar sensor visualmente" in screen
+    assert "SensorEditMode.Range" in screen and "SensorEditMode.FieldOfView" in screen
+    assert "sensorPreviewRange" in screen and "sensorPreviewFov" in screen
+    assert "drawArc(" in screen and "Aplicar sensor" in screen
+    assert "detectionRange = range, fovDegrees = fov" in screen
