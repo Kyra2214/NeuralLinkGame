@@ -1,4 +1,10 @@
 ## [Unreleased] - 2026-12-04
+### Editor de fases: previews visuais na paleta (CP-088, parcial)
+- A faixa de ferramentas exibe glifos e amostras de cor por tipo; a Biblioteca mostra forma e cor do catálogo declarativo.
+- Os previews usam `shape` e `preview_color` do catálogo, mantendo a representação visual alinhada com os tipos do núcleo.
+- Validação visual em aparelho e refinamentos de organização/interação da paleta permanecem pendentes; nenhum teste/build foi executado.
+
+
 ### Editor de fases: cores customizadas para piso e caminho (CP-087, parcial)
 - `floor` e `path` agora aceitam cor hexadecimal `#RRGGBB` configurável no painel; `path` mantém espessura contínua.
 - Catálogo declarativo, rascunho, serialização, `grid_phase.py`, validação semântica e renderização Android preservam e aplicam a cor.
