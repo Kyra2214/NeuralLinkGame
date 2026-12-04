@@ -21,6 +21,25 @@ data class PhasePreview(
 
 data class GridSaveResult(val phaseId: String, val reachable: Boolean)
 
+data class PrefabSummary(
+    val prefabId: String, val name: String, val blockCount: Int,
+    val cols: Int, val rows: Int,
+)
+
+fun parsePrefabList(result: JSONObject): List<PrefabSummary> {
+    val items = result.optJSONArray("prefabs") ?: JSONArray()
+    return List(items.length()) { index ->
+        val item = items.getJSONObject(index)
+        PrefabSummary(
+            prefabId = item.getString("prefab_id"),
+            name = item.getString("name"),
+            blockCount = item.optInt("block_count"),
+            cols = item.optInt("cols"),
+            rows = item.optInt("rows"),
+        )
+    }
+}
+
 data class PhaseIssue(val severity: String, val message: String)
 
 /** Definições remotas do catálogo de domínio, sem duplicar contratos no editor. */
