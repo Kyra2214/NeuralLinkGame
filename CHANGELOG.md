@@ -604,3 +604,9 @@
 
 - Ajustada a capitalização inicial da mensagem de validação de teletransportadores para corresponder ao contrato de teste (`todos` minúsculo); a regra de validação permanece inalterada.
 - CI #598: 646 aprovados, 1 falha e 14 subtests aprovados. A suíte Python falhou e o build Android não foi iniciado. CP-122 aguarda nova CI.
+
+
+## [Unreleased] — CP-123: corrigir imports Kotlin após CI #599
+
+- `PhaseEditorScreen.kt`: adicionados imports explícitos de `kotlin.math.abs`, `cos` e `sin`, usados no cálculo geométrico do editor.
+- CI #599: suíte Python aprovada, compilação APK debug falhou por referências matemáticas não importadas. Alertas de depreciação Node.js 20 (`setup-java@v4`, `setup-gradle@v4`) e `punycode` também registrados. Aguardar CI sem falhas/alertas.
