@@ -17,7 +17,8 @@ A documentação foi consolidada em sete arquivos canônicos. O conteúdo histó
 - [F1.A.4 — Elitismo alinhado ao ranking](F1A4_STABLE_ELITISM.md)
 - [Auditorias técnicas](AUDITS.md)
 - [README do repositório](../README.md)
-- [Retomada técnica](../RESUME_SESSION.md)
+- [Retomada técnica atual](../RESUME_SESSION.md)
+- [Arquivo de retomada de 2026-12-04](SESSION_ARCHIVE_2026-12-04.md)
 
 ## Regra de interpretação
 
