@@ -8,6 +8,16 @@ A documentação foi reduzida a sete arquivos canônicos mais este índice: `PRO
 
 As branches removidas nesta rodada foram somente branches comprovadamente absorvidas pela `main`, por ancestralidade Git ou por PR já mesclada com base `main`. Branches de experimentos ou de trabalho sem integração completa foram mantidas.
 
+## Trilha de evolução F1 — estado verificado em 2026-12-05
+
+- **F1.A.1 — contrato de fitness estável: concluído e integrado na `main`.** O score bruto continua preservado; o modo estável evita que recompensas dependentes do estado global alterem a chave de seleção.
+- **F1.A.3 — métrica reavaliável: concluído e integrado na `main`.** `ranking_mode="stable"` usa evidências locais do episódio; `ranking_mode="score"` continua como padrão histórico.
+- **F1.A.4 — elitismo alinhado ao ranking: concluído e coberto por regressão.** O seletor recebe os indivíduos em ordem de `fitness_key`, e o breeder copia as elites sem mutação. O teste dedicado também prova o caso em que o score bruto favorece outro indivíduo.
+
+O registro detalhado de cada submódulo está em [F1.A.1](F1A1_STABLE_FITNESS.md), [F1.A.3](F1A3_REEVALUABLE_SELECTION.md) e [F1.A.4](F1A4_STABLE_ELITISM.md). O próximo submódulo depois de F1.A.4 não está definido neste índice canônico; não iniciar F1.B/F1.C sem escolher o escopo e os critérios de aceite.
+
+**Nota de manutenção:** checklists das fases abaixo foram preservadas de documentos consolidados e contêm evidências históricas, inclusive marcações parciais e pendências de validação. Não devem ser interpretadas isoladamente como estado atual do código/CI. Para testes, builds e validação Android, consultar também [OPERATIONS.md](OPERATIONS.md).
+
 
 ---
 

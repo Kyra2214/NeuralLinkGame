@@ -4,6 +4,7 @@ import pytest
 
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.scoring import ScoreEvent
+from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.evaluation import (
     NON_STATIONARY_SCORE_KINDS,
     PopulationEvaluator,
@@ -11,6 +12,7 @@ from neural_link_game.evolution.evaluation import (
     stable_score,
 )
 from neural_link_game.evolution.population import PopulationFactory
+from neural_link_game.evolution.selection import SelectionPolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 
 
@@ -162,3 +164,38 @@ def test_default_mode_keeps_historical_key_shape():
 def test_invalid_ranking_mode_is_rejected():
     with pytest.raises(ValueError):
         PopulationEvaluator(ranking_mode="progress")
+
+
+def test_stable_mode_elitism_preserves_best_reevaluable_genome_without_mutation():
+    population = _population(seed=9412)
+    lucky, explorer = population.members
+    _finish(lucky, events=[("discovery.new", 50)], cells=2)
+    _finish(explorer, events=[("exploration.pressure", -10)], cells=6)
+
+    coordinator = EvolutionCoordinator(
+        selection_policy=SelectionPolicy(
+            survival_ratio=0.5,
+            minimum_survivors=1,
+            elite_count=1,
+        ),
+        ranking_mode="stable",
+    )
+    evaluation = coordinator.evaluator.evaluate(population)
+
+    assert evaluation.best.member_id == explorer.member_id
+    assert evaluation.best.score < next(
+        item.score for item in evaluation.ranked if item.member_id == lucky.member_id
+    )
+
+    next_population = coordinator.breeder.breed(
+        population,
+        evaluation,
+        seed=9413,
+        target_size=2,
+    )
+    elite_child = next_population.members[0]
+
+    assert elite_child.parent_ids == (explorer.member_id,)
+    assert elite_child.history[-1]["elite"] is True
+    assert elite_child.history[-1]["mutated_parameters"] == 0
+    assert elite_child.brain.flatten_parameters() == explorer.brain.flatten_parameters()

@@ -1,7 +1,6 @@
 # F1.A.3 — Métrica reavaliável de seleção
 
-**Estado:** concluído com teste automatizado local
-**Branch:** `investigation/claude-cp-f4a1`
+**Estado:** concluído e integrado na `main` (`ae49119`).
 **Escopo:** chave de seleção do modo `ranking_mode="stable"`
 
 ## Objetivo

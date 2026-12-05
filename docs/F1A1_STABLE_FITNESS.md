@@ -1,7 +1,6 @@
 # F1.A.1 — Contrato de fitness estável
 
-**Estado:** concluído com teste automatizado local
-**Branch:** `investigation/claude-cp-f4a1`
+**Estado:** concluído e integrado na `main` (`ae49119`).
 **Escopo:** estacionariedade da chave de seleção entre gerações
 
 ## Objetivo

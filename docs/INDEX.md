@@ -12,6 +12,7 @@ A documentação foi consolidada em sete arquivos canônicos. O conteúdo histó
 - [Decisões arquiteturais](DECISIONS.md)
 - [F1.A.1 — Contrato de fitness estável](F1A1_STABLE_FITNESS.md)
 - [F1.A.3 — Métrica reavaliável de seleção](F1A3_REEVALUABLE_SELECTION.md)
+- [F1.A.4 — Elitismo alinhado ao ranking](F1A4_STABLE_ELITISM.md)
 - [Auditorias técnicas](AUDITS.md)
 - [README do repositório](../README.md)
 - [Retomada técnica](../RESUME_SESSION.md)
