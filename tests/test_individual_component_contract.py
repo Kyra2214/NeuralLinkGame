@@ -5,6 +5,8 @@ from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.individual import ModularIndividual
+from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.engine.world import World
 
 
@@ -39,10 +41,6 @@ def test_brainless_individual_implements_observation_and_action_ports():
     assert isinstance(individual, IndividualPort)
     assert isinstance(individual, ActionReceiver)
     observation = individual.observe(world)
-    assert len(observation) == individual.get_component(type(
-        individual.get_component(CircleCollider)
-    )).__class__.__name__ if False else len(observation)
+    assert len(observation) == individual.get_component(SensorSuite).input_size
     individual.apply_action((1.0, 0.0), 1.0 / 60.0)
-    assert individual.get_component(__import__(
-        "neural_link_game.domain.physics_body", fromlist=["PhysicsBody"]
-    ).PhysicsBody).velocity.x > 0.0
+    assert individual.get_component(PhysicsBody).velocity.x > 0.0
