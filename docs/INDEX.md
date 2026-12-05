@@ -10,6 +10,8 @@ A documentação foi consolidada em sete arquivos canônicos. O conteúdo histó
 - [Operações, Android, testes, CI, release e dados](OPERATIONS.md)
 - [Histórico, experimentos e integrações](HISTORY.md)
 - [Decisões arquiteturais](DECISIONS.md)
+- [F1.A.1 — Contrato de fitness estável](F1A1_STABLE_FITNESS.md)
+- [F1.A.3 — Métrica reavaliável de seleção](F1A3_REEVALUABLE_SELECTION.md)
 - [Auditorias técnicas](AUDITS.md)
 - [README do repositório](../README.md)
 - [Retomada técnica](../RESUME_SESSION.md)

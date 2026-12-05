@@ -1,10 +1,100 @@
 """Avaliação objetiva de indivíduos sem misturar score e métricas."""
 
 from dataclasses import dataclass
+from math import floor, hypot
 from typing import Any, Iterable, Mapping
 
 from neural_link_game.evolution.population import Population
 from neural_link_game.evolution.genome_distance import genetic_distance, topology_signature
+
+
+RANKING_MODES = ("score", "stable")
+
+# Eventos de score cujo valor depende do estado global compartilhado entre gerações
+# (primeira descoberta global e pressão por ausência de descoberta global). Um mesmo
+# genoma não os reproduz em gerações seguintes; por isso ficam fora do ranking "stable".
+NON_STATIONARY_SCORE_KINDS = frozenset({"discovery.new", "exploration.pressure"})
+
+
+def stable_score(tracker: Any) -> int:
+    """Score reproduzível: soma dos eventos que não dependem da memória global."""
+    return sum(
+        int(event.delta)
+        for event in tracker.events
+        if event.kind not in NON_STATIONARY_SCORE_KINDS
+    )
+
+
+def distinct_cells_visited(trajectory: Iterable[Any]) -> int:
+    """Células distintas visitadas pelo próprio indivíduo (independe de outros)."""
+    return len({(floor(point.x), floor(point.y)) for point in trajectory})
+
+
+def individual_discovery_count(tracker: Any) -> int:
+    """Conta descobertas do indivíduo por identidade, sem usar a recompensa global."""
+    identities: set[object] = set()
+    for event in tracker.events:
+        if event.kind not in {"discovery.new", "discovery.known"}:
+            continue
+        details = event.details or {}
+        identity = details.get("discovery_id") or details.get("record_id")
+        if identity is not None:
+            identities.add(identity)
+    return len(identities)
+
+
+def individual_progress(phase: Any, trajectory: Iterable[Any], completed: bool) -> float:
+    """Progresso espacial reavaliável, limitado a ``[0, 1]``.
+
+    O cálculo usa somente a fase, a trajetória e o resultado do próprio indivíduo.
+    Fases sem objetivo ``reach`` usam conclusão como único sinal de progresso.
+    """
+    if completed:
+        return 1.0
+    points = tuple(trajectory)
+    if not points:
+        return 0.0
+    target = None
+    entities = {entity.entity_id: entity for entity in phase.entities}
+    for objective in phase.objectives.objectives:
+        kind = getattr(objective.kind, "value", objective.kind)
+        if kind == "reach" and objective.target_entity_id in entities:
+            position = entities[objective.target_entity_id].transform.position
+            target = (float(position.x), float(position.y))
+            break
+    if target is None:
+        return 0.0
+    distances = [hypot(point.x - target[0], point.y - target[1]) for point in points]
+    initial = distances[0]
+    if initial <= 0.0:
+        return 1.0
+    return max(0.0, min(1.0, 1.0 - min(distances) / initial))
+
+
+def reevaluable_fitness_key(
+    *,
+    progress: float,
+    completed: bool,
+    discoveries: int,
+    distinct_cells: int,
+    survived: bool,
+    deaths: int,
+    wrong_paths: int,
+    steps: int,
+    genetic_novelty: float,
+) -> tuple[float, ...]:
+    """Chave de seleção baseada apenas em evidências locais reavaliáveis."""
+    return (
+        int(completed),
+        progress,
+        discoveries,
+        distinct_cells,
+        int(survived),
+        -deaths,
+        -wrong_paths,
+        -steps,
+        genetic_novelty,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,7 +111,12 @@ class IndividualEvaluation:
     wrong_paths: int
     deaths: int
     genetic_novelty: float
-    fitness_key: tuple[int, int, int, int, int, int, float]
+    fitness_key: tuple[float, ...]
+    stable_score: int = 0
+    distinct_cells: int = 0
+    progress: float = 0.0
+    discovery_count: int = 0
+    reevaluable_fitness: tuple[float, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -38,6 +133,11 @@ class IndividualEvaluation:
             "deaths": self.deaths,
             "genetic_novelty": self.genetic_novelty,
             "fitness_key": list(self.fitness_key),
+            "stable_score": self.stable_score,
+            "distinct_cells": self.distinct_cells,
+            "progress": self.progress,
+            "discovery_count": self.discovery_count,
+            "reevaluable_fitness": list(self.reevaluable_fitness),
         }
 
 
@@ -101,7 +201,18 @@ class GeneralizationResult:
 
 
 class PopulationEvaluator:
-    """Score é o critério primário; métricas entram apenas como desempate."""
+    """Ranking da população.
+
+    ``ranking_mode="score"`` (padrão histórico): score primário; métricas só desempatam.
+    ``ranking_mode="stable"``: usa uma chave reavaliável derivada da conclusão,
+    progresso, descobertas individuais, exploração e custos locais. O score bruto e
+    o ``stable_score`` continuam registrados, mas não decidem a seleção.
+    """
+
+    def __init__(self, ranking_mode: str = "score") -> None:
+        if ranking_mode not in RANKING_MODES:
+            raise ValueError(f"ranking_mode deve ser um de {RANKING_MODES}.")
+        self.ranking_mode = ranking_mode
 
     def evaluate(self, population: Population) -> PopulationEvaluation:
         if not population.members:
@@ -126,14 +237,33 @@ class PopulationEvaluator:
                 if peer_distances
                 else 0.0
             )
-            fitness_key = (
-                score,
+            stable = stable_score(episode.score_tracker)
+            cells = distinct_cells_visited(episode.trajectory)
+            discoveries = individual_discovery_count(episode.score_tracker)
+            progress = individual_progress(episode.phase, episode.trajectory, completed)
+            tail = (
                 int(completed),
                 int(survived),
                 -metrics.deaths,
                 -metrics.wrong_paths,
                 -metrics.steps,
                 genetic_novelty,
+            )
+            reevaluable = reevaluable_fitness_key(
+                progress=progress,
+                completed=completed,
+                discoveries=discoveries,
+                distinct_cells=cells,
+                survived=survived,
+                deaths=metrics.deaths,
+                wrong_paths=metrics.wrong_paths,
+                steps=metrics.steps,
+                genetic_novelty=genetic_novelty,
+            )
+            fitness_key = (
+                (score, *tail)
+                if self.ranking_mode == "score"
+                else reevaluable
             )
             evaluations.append(
                 IndividualEvaluation(
@@ -150,6 +280,11 @@ class PopulationEvaluator:
                     deaths=metrics.deaths,
                     genetic_novelty=genetic_novelty,
                     fitness_key=fitness_key,
+                    stable_score=stable,
+                    distinct_cells=cells,
+                    progress=progress,
+                    discovery_count=discoveries,
+                    reevaluable_fitness=reevaluable,
                 )
             )
 

@@ -611,3 +611,16 @@ Portanto, a regra não é “o agente não tem autonomia”. A regra é: o usuá
 A interface futura deve tornar simples preparar o mapa, definir o objetivo e iniciar a execução com GO. Durante a missão, deve priorizar observabilidade e resultados, não controles manuais de capacidades ou de decisões passo a passo.
 
 Esta decisão complementa ADR-015: a missão fornece o objetivo; o agente descobre a solução com todas as suas capacidades disponíveis.
+
+
+---
+
+## F1.A.1/F1.A.3: ranking estável e métrica reavaliável
+
+**Estado:** integrado na `main` com testes automatizados locais aprovados. O modo permanece opt-in; `ranking_mode="score"` continua sendo o padrão histórico.
+
+A seleção no modo `ranking_mode="stable"` não usa o score bruto nem a recompensa global de descoberta como critério. `PopulationEvaluator` calcula `reevaluable_fitness` a partir da conclusão, do progresso relativo ao alvo `reach`, das descobertas individuais identificadas por `discovery_id`/`record_id`, das células distintas e dos custos locais do episódio. O score bruto permanece preservado nos relatórios e em `IndividualEvaluation.score`; `stable_score` permanece como diagnóstico.
+
+O contrato exige que o mesmo genoma, fase, seed e trajetória mantenham a mesma chave reavaliável quando o estado global muda e converte `discovery.new`/`discovery.known` da mesma identidade em uma única evidência individual. O `EvolutionCoordinator` grava e restaura o `ranking_mode` em checkpoints. O elitismo ainda não foi alterado nesta entrega; F1.A.4 permanece separado.
+
+Registros detalhados: [F1A1_STABLE_FITNESS.md](F1A1_STABLE_FITNESS.md) e [F1A3_REEVALUABLE_SELECTION.md](F1A3_REEVALUABLE_SELECTION.md).

@@ -72,13 +72,14 @@ class EvolutionCoordinator:
         shared_objective_board: SharedObjectiveBoard | None = None,
         cooperative_role_vocabulary: tuple[str, ...] = (),
         life_policy: IndividualLifePolicy | None = None,
+        ranking_mode: str = "score",
     ) -> None:
         if life_policy is not None and not isinstance(life_policy, IndividualLifePolicy):
             raise TypeError("life_policy deve ser IndividualLifePolicy.")
         # Política de vida do núcleo (piso de pontuação e limite de passos por vida),
         # aplicada a todo indivíduo de cada geração em begin_generation.
         self.life_policy = life_policy
-        self.evaluator = PopulationEvaluator()
+        self.evaluator = PopulationEvaluator(ranking_mode=ranking_mode)
         self.selection = SelectionOperator(selection_policy)
         self.breeder = PopulationBreeder(
             selection_policy=selection_policy,
@@ -315,6 +316,7 @@ class EvolutionCoordinator:
                 "diversity_policy": {
                     "parent_pool_size": self.breeder.diversity.policy.parent_pool_size,
                 },
+                "ranking_mode": self.evaluator.ranking_mode,
                 "stagnation_patience": self.stagnation.patience,
                 "stagnation_minimum_improvement": self.stagnation.minimum_improvement,
                 "memory_replay_enabled": self.memory_replay_enabled,
@@ -631,6 +633,8 @@ class EvolutionCoordinator:
         diversity_data = settings.get("diversity_policy")
         if diversity_data is not None:
             self.breeder.diversity = DiversityPreserver(DiversityPolicy(**diversity_data))
+        if "ranking_mode" in settings:
+            self.evaluator = PopulationEvaluator(ranking_mode=str(settings["ranking_mode"]))
         if "stagnation_patience" in settings:
             self.stagnation.patience = int(settings["stagnation_patience"])
         if "stagnation_minimum_improvement" in settings:
