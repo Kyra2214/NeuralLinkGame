@@ -790,3 +790,19 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Ainda assim, o log de build reportou APIs obsoletas incompatíveis com Gradle 9.0. O aviso resumido não identifica origem.
 - Workflow agora usa `--warning-mode all` para expor cada depreciação na próxima CI. Inspecionar o log e corrigir apenas causas demonstradas; não migrar versões de plugins por tentativa.
 - PR #15 continua aberto e draft; branch deve permanecer `fix/ci-560-collective-memory`. Não fazer merge até nova CI verde, sem avisos e branch atualizada.
+
+
+## CP-130 — diagnóstico de avisos CI #610 e correções de toolchain (2026-12-05)
+
+- CI #610 no commit `2a2e148b4d0b719a810aa77a97b0128159cc086a` passou: 648 testes Python + 14 subtests, `BUILD SUCCESSFUL` e APK debug publicado (artefato `15881895884`).
+- A leitura do log completo confirmou os avisos restantes: `actions/github-script@v7` ainda usa Node.js 20; `com.chaquo.python.OutputDirTask.run` acessa `Task.project` durante execução; AGP 8.7.3 emite avisos Groovy para `isCrunchPngs`, `isUseProguard` e `isWearAppUnbundled`.
+- CP-130 atualiza `actions/github-script` para v8 (Node.js 24) e Chaquopy para 17.2.0. O changelog oficial de Chaquopy 17.1 registra correções de avisos de depreciação para Gradle 10; 17.2 é a versão atual e mantém suporte ao AGP 8.7.3 e Python 3.13.
+- Os avisos internos do AGP não foram suprimidos nem mascarados. A atualização do AGP será avaliada separadamente após validar o novo Chaquopy, pois envolve compatibilidade do plugin Android/Kotlin.
+- **Validação pendente:** rodar workflow Android APK em PR/dispatch com este HEAD, confirmar 648+ testes, APK debug, ausência do aviso Node 20 e do `Task.project`; registrar se os avisos AGP persistem. Não fazer merge à `main` enquanto houver avisos sem classificação.
+
+## CP-131 — validação da atualização Chaquopy/GitHub Script (2026-12-05)
+
+- `.github/workflows/android-apk.yml`: `actions/github-script@v7` → `@v8`.
+- `android/gradle/libs.versions.toml`: Chaquopy `17.0.0` → `17.2.0`.
+- Ambos os arquivos foram atualizados na branch `fix/ci-16-python-failures-2026-12-04`; commits individuais já criados pelo GitHub Contents API.
+- Nenhum código do jogo, reward, fitness, penalidades ou testes foi alterado. A atualização ainda não foi validada por CI; manter como pendente até execução completa.

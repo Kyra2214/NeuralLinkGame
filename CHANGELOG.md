@@ -660,3 +660,11 @@
 - O workflow passa a executar o build com `--warning-mode all` para revelar cada depreciação e permitir corrigir a origem real, sem mascarar o aviso nem atualizar plugins às cegas.
 - Documentado o resultado e o critério de bloqueio de merge em `docs/ANDROID.md`, `docs/TEST_RESULTS.md`, `docs/audits/AUDIT_CI_REPAIR_2026-12-04.md` e `RESUME_SESSION.md`.
 - Próximo passo: analisar a nova CI e aplicar correções pontuais comprovadas. Nenhuma mudança em lógica do jogo ou testes.
+
+
+## [Unreleased] — CP-130/131: atualizar toolchain e eliminar avisos de runtime (2026-12-05)
+
+- CI #610 confirmou 648 testes Python + 14 subtests, build Gradle bem-sucedido e APK debug publicado, mas ainda apontou `actions/github-script@v7` executando Node.js 20 e acesso a `Task.project` dentro de `com.chaquo.python.OutputDirTask.run`.
+- Atualizado `actions/github-script` para v8, que executa em Node.js 24.
+- Atualizado Chaquopy de 17.0.0 para 17.2.0; a linha 17.1 corrigiu avisos de depreciação para preparar o plugin para Gradle 10, e 17.2 mantém suporte ao AGP 8.7.3/Python 3.13.
+- Os avisos de propriedades Groovy internas do AGP (`isCrunchPngs`, `isUseProguard`, `isWearAppUnbundled`) permanecem sob investigação; não foram ocultados. A atualização precisa passar pela CI antes de ser considerada concluída.
