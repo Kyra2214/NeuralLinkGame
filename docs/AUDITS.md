@@ -974,7 +974,7 @@ Concluir benchmark físico conforme CP-077, selecionar hotspots somente com evid
 
 A proposta original de `splits.abi` não permaneceu na configuração efetiva. O CI #266 falhou porque Chaquopy exigia `ndk.abiFilters` em `defaultConfig` e o bloco de splits produzia configuração conflitante. A correção publicada no commit `12e88fc4cd693a3912af7c960ceda2bfcbf13e8d` preservou `ndk.abiFilters += nlgAbis` e removeu `splits { abi { ... } }`. O CI #267 aprovou a compilação do APK debug.
 
-**Estado atual:** `nlgAbis` seleciona quais ABIs são incluídas no APK; não há APKs separados por ABI configurados neste momento. O AAB pode usar a distribuição otimizada do Android App Bundle, mas isso ainda não foi compilado nem verificado. Assinatura, keystore, SBOM real, inventário nativo e release permanecem pendentes. Consulte [ANDROID_RELEASE.md](../ANDROID_RELEASE.md).
+**Estado atual:** `nlgAbis` seleciona quais ABIs são incluídas no APK; não há APKs separados por ABI configurados neste momento. O AAB pode usar a distribuição otimizada do Android App Bundle, mas isso ainda não foi compilado nem verificado. Assinatura, keystore, SBOM real, inventário nativo e release permanecem pendentes. Consulte [ANDROID_RELEASE.md](OPERATIONS.md).
 
 ---
 
@@ -1047,12 +1047,12 @@ O workflow atual não executa JUnit, testes instrumentados, testes físicos, ben
 - `docs/PROJECT.md`
 - `docs/OPERATIONS.md`
 - `docs/OPERATIONS.md`, `docs/OPERATIONS.md` and `android/gradle.properties` (ABI packaging wording/comment and SBOM graph status corrected)
-- `docs/AUDITS.mdAUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md` (adendo correcting removal of ABI splits)
+- `docs/AUDITS.md` (adendo correcting removal of ABI splits)
 - `docs/ENGINE.md`
 - `docs/PROJECT.md`
-- `docs/AUDITS.mdAUDIT_CP060_CP071_2026-12-02.md` (adendo)
-- `docs/AUDITS.mdAUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md` (adendo)
-- `docs/AUDITS.mdAUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md` (adendo)
+- `docs/AUDITS.md` (adendo)
+- `docs/AUDITS.md` (adendo)
+- `docs/AUDITS.md` (adendo)
 - `docs/ENGINE.md`, `docs/ENGINE.md`, `docs/OPERATIONS.md`, `docs/ENGINE.md`, `docs/ENGINE.md`, `docs/OPERATIONS.md`, `docs/ENGINE.md` e `docs/ENGINE.md` (adendos de validação)
 - `docs/PROJECT.md`, `docs/HISTORY.md`, `docs/ENGINE.md`, `docs/ENGINE.md`, `docs/EDITOR.md`, `docs/PROJECT.md`, `docs/ENGINE.md` e `docs/ENGINE.md` (adendos de status)
 - `README.md`
@@ -2283,8 +2283,8 @@ A análise respeita os princípios já descritos na documentação do projeto:
 - **Diagnóstico antes de implementação.** Nenhuma mudança no código ou nos bancos é autorizada por este documento.
 
 Referências de arquitetura:
-- [Memória individual e coletiva](../MEMORY.md)
-- [Arquitetura de memória populacional 2+X](../POPULATION_MEMORY_2_PLUS_X.md)
+- [Memória individual e coletiva](ENGINE.md)
+- [Arquitetura de memória populacional 2+X](ENGINE.md)
 
 ## 3. Modelo de dados relevante
 
@@ -2322,7 +2322,7 @@ A arquitetura documentada também separa o chat compartilhado (`chat.sqlite3`) e
 
 ### AUD-01 — O teste de identidade MEM-01 existe na branch main
 
-Arquivo: [`tests/test_semantic_message_evidence_identity.py`](../../tests/test_semantic_message_evidence_identity.py)
+Arquivo: [`tests/test_semantic_message_evidence_identity.py`](../tests/test_semantic_message_evidence_identity.py)
 
 O teste simula dois receptores interpretando a mesma mensagem e verifica a consolidação como uma única evidência de origem na herança.
 

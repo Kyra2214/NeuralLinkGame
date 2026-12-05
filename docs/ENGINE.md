@@ -97,7 +97,7 @@ O pacote `engine` contém o registro de entidades, o mundo lógico, o barramento
 
 ## 10. Componentes e indivíduo modular
 
-`WorldEntity` possui um `ComponentHost`. O primeiro indivíduo é `ModularIndividual`, com `CircleVisual`, `CircleCollider`, `SensorSuite` e `DirectionalMovement`. O Transform é intrínseco à entidade e sua origem local é o centro. O raio visual e o raio do colisor são independentes. O cérebro permanece opcional e separado; a interface neural recebe apenas observações. A decisão está registrada em `docs/DECISIONS.mdADR-002-component-entity-model.md`.
+`WorldEntity` possui um `ComponentHost`. O primeiro indivíduo é `ModularIndividual`, com `CircleVisual`, `CircleCollider`, `SensorSuite` e `DirectionalMovement`. O Transform é intrínseco à entidade e sua origem local é o centro. O raio visual e o raio do colisor são independentes. O cérebro permanece opcional e separado; a interface neural recebe apenas observações. A decisão está registrada em `docs/DECISIONS.md`.
 
 
 ## 11. Física inicial

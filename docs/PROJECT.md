@@ -364,7 +364,7 @@ Os critérios abaixo são condições observáveis de aceite, não afirmações 
 
 ## 6. Processo de decisões técnicas (ADR)
 
-Decisões arquiteturais relevantes serão registradas em `docs/DECISIONS.mdADR-NNN-titulo.md` e indexadas em `docs/PROJECT.md`.
+Decisões arquiteturais relevantes serão registradas em `docs/DECISIONS.md` e indexadas em `docs/PROJECT.md`.
 
 Cada ADR contém:
 - contexto e problema;
@@ -1520,7 +1520,7 @@ Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 ## Fase 24: Android (núcleo Python, interface Kotlin)
 
 ### Objetivo
-Executar o laboratório no Android, preservando o núcleo autoral e permitindo evoluir a interface e os trechos críticos de desempenho sem reescrever o projeto. Decisão em `docs/DECISIONS.mdADR-012-android-hybrid.md`; resumo em `docs/OPERATIONS.md`.
+Executar o laboratório no Android, preservando o núcleo autoral e permitindo evoluir a interface e os trechos críticos de desempenho sem reescrever o projeto. Decisão em `docs/DECISIONS.md`; resumo em `docs/OPERATIONS.md`.
 
 - [x] Registrar a decisão arquitetural (ADR-012) e o guia `docs/OPERATIONS.md`.
 - [~] Reconhecer `sys.platform == "android"` nos medidores de memória e na aplicação de `RLIMIT_AS` (escrito, não executado em Android).
@@ -1719,7 +1719,7 @@ Separar a lógica do ambiente da renderização pode permitir executar muitos ep
 
 ## Processo de decisões arquiteturais
 
-Decisões técnicas relevantes serão registradas como ADRs em `docs/DECISIONS.mdADR-NNN-titulo.md`, com contexto, estado, alternativas, decisão, consequências, riscos e impactos em dados persistidos. Estados possíveis: proposta, aceita, substituída ou rejeitada. Uma proposta não é tratada como decisão aprovada. A especificação de perfis, vocabulário, critérios de aceite e persistência está em `docs/PROJECT.md`.
+Decisões técnicas relevantes serão registradas como ADRs em `docs/DECISIONS.md`, com contexto, estado, alternativas, decisão, consequências, riscos e impactos em dados persistidos. Estados possíveis: proposta, aceita, substituída ou rejeitada. Uma proposta não é tratada como decisão aprovada. A especificação de perfis, vocabulário, critérios de aceite e persistência está em `docs/PROJECT.md`.
 
 
 ## Implementação modular do indivíduo

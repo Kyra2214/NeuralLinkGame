@@ -11,7 +11,7 @@
 
 > **Atualização — 2026-12-04 (CP-117):** o editor Kotlin/Compose já inclui hierarquia, camadas, grupos, prefabs, desenho de caminhos, edição visual de rotas/sensores, regras de cenário e playtest manual. A ajuda contextual foi detalhada para cada ferramenta e a documentação ganhou um [índice navegável](INDEX.md). O CI #589 (execução 47363133607), disparado pela cobertura de ajuda contextual, está em andamento; não declarar testes ou APK aprovados até o resultado final. Builds debug anteriores passaram, mas não substituem JUnit/Kotlin, instrumentação ou validação física. Não há release publicada. Consulte [AUTOMATED_TESTS.md](OPERATIONS.md), [TEST_RESULTS.md](OPERATIONS.md) e [RESUME_SESSION.md](../RESUME_SESSION.md).
 
-Resumo operacional da Fase 24. Decisão: `docs/DECISIONS.mdADR-012-android-hybrid.md`.
+Resumo operacional da Fase 24. Decisão: `docs/DECISIONS.md`.
 
 ## Estado
 O núcleo Python é embarcado no app via Chaquopy 3.13 e acessado pela fachada JSON `CoreService`. A interface Android Kotlin/Compose já contém galeria de fases, editor visual, laboratório, execução ao vivo e fluxo de experimentos. O CI compila APK debug; a validação em aparelho, JUnit/Kotlin e instrumentação precisam ser acompanhadas separadamente. Termux é um ambiente opcional para validar o núcleo, não o runtime do app.

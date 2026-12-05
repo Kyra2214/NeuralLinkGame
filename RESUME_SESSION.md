@@ -3,7 +3,7 @@
 - Branch de correção ativa: `fix/ci-560-collective-memory`; PR de validação #15 aberto contra `main`.
 - Fluxo acordado: corrigir e documentar na branch de correção; executar a suíte e o build; integrar à `main` somente após CI verde e revisão.
 - Não trabalhar diretamente na `main` durante a correção.
-- Auditoria de CI: `docs/AUDITS.mdAUDIT_CI_REPAIR_2026-12-04.md`.
+- Auditoria de CI: `docs/AUDITS.md`.
 - Linha de base do PR antes desta atualização: CI #584 com 17 falhas; CI do PR #15 no commit `78e70175bb2bbc229d48d811ff539f172face86d` com 14 falhas.
 - Infra CI: `.github/workflows/android-apk.yml` atualizou checkout v4→v7 e setup-python v5→v7; commit `d844bfe11b6f8c4db4588a07b73b92636c973b62`. CI #591 está sendo executado; não considerar o alerta resolvido antes de ler o log.
 - Pendência: corrigir as falhas remanescentes por causa-raiz, sem alterar reward/fitness/penalidades nem desativar capacidades cognitivas.
@@ -48,17 +48,17 @@ Arquivo: `tests/test_multi_generation_progression.py`.
 - Não injeta ações nem estratégias.
 - **Limite:** comprova execução e movimento na amostra determinística, não aprendizagem de A→B, melhora de score, taxa de sucesso ou generalização.
 
-Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/AUDITS.mdAUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md).
+Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/AUDITS.md).
 
 ## Documentação de referência
 
 - [Guia de testes automatizados](docs/OPERATIONS.md): o que a suíte verifica, o que o CI executa e lacunas.
-- [Auditoria dos skips e warning](docs/AUDITS.mdAUDIT_TEST_SKIPS_WARNING_2026-12-03.md): causa, correção, evidência e limites.
+- [Auditoria dos skips e warning](docs/AUDITS.md): causa, correção, evidência e limites.
 - [Resultados de testes](docs/OPERATIONS.md): números e histórico de execuções.
 - [Roadmap](docs/PROJECT.md): planejamento e estado por checkpoint.
-- [Auditoria de sincronização documental](docs/AUDITS.mdAUDIT_DOCUMENTATION_SYNC_2026-12-03.md): divergências e correções desta rodada.
+- [Auditoria de sincronização documental](docs/AUDITS.md): divergências e correções desta rodada.
 - [Visão do projeto](docs/PROJECT.md) e [arquitetura](docs/ENGINE.md).
-- [ADR-015: missão como objetivo, aprendizagem como capacidade central](docs/DECISIONS.mdADR-015-mission-vs-learning.md).
+- [ADR-015: missão como objetivo, aprendizagem como capacidade central](docs/DECISIONS.md).
 - [Protocolo de benchmark Android](docs/OPERATIONS.md): protocolo pronto, medições físicas pendentes.
 
 ## Ideias futuras registradas
@@ -87,12 +87,12 @@ Auditoria: [AUDIT_MULTI_GENERATION_REGRESSION_2026-12-03.md](docs/AUDITS.mdAUDIT
 ## Histórico
 
 Os detalhes históricos das fases e falhas anteriores foram preservados em:
-- [AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/AUDITS.mdAUDIT_CI_REPAIR_202_203_2026-12-02.md)
-- [AUDIT_CP060_CP071_2026-12-02.md](docs/AUDITS.mdAUDIT_CP060_CP071_2026-12-02.md)
-- [AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md](docs/AUDITS.mdAUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md)
-- [AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md](docs/AUDITS.mdAUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md)
-- [AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md](docs/AUDITS.mdAUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md)
-- [AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md](docs/AUDITS.mdAUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md)
+- [AUDIT_CI_REPAIR_202_203_2026-12-02.md](docs/AUDITS.md)
+- [AUDIT_CP060_CP071_2026-12-02.md](docs/AUDITS.md)
+- [AUDIT_CP075_ANDROID_FOREGROUND_RECOVERY_2026-12-02.md](docs/AUDITS.md)
+- [AUDIT_CP076_MOBILE_RESOURCE_PROFILES_2026-12-02.md](docs/AUDITS.md)
+- [AUDIT_CP077_ANDROID_BENCHMARK_PROTOCOL_2026-12-02.md](docs/AUDITS.md)
+- [AUDIT_CP078_ANDROID_RELEASE_SBOM_2026-12-02.md](docs/AUDITS.md)
 
 > Notas antigas que diziam que os testes seriam adiados até o final do roadmap estão superadas. A regra vigente é testar durante o desenvolvimento, sem confundir testes automatizados com validação em aparelho.
 
@@ -126,7 +126,7 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 
 ## Auditoria de avaliação, penalidades e curiosidade (2026-12-03)
 
-- Auditoria estática registrada em `docs/AUDITS.mdAUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`.
+- Auditoria estática registrada em `docs/AUDITS.md`.
 - `PopulationEvaluator` ordena por score primeiro; conclusão, sobrevivência, mortes, caminhos errados, passos e novidade genética vêm depois. O elitismo preserva o melhor do ranking atual, não necessariamente o melhor aprendiz.
 - `CuriosityArchive` é integrado ao executor específico A→B: novidade de estados/transições não entra no `ScoreTracker`; desempata candidatos depois do score e influencia o `BehaviorArchive` com fração menor que um ponto. Não é uma competência de curiosidade integrada genericamente ao `EvolutionCoordinator`.
 - O executor A→B usa `legacy` como padrão quando o regime não é informado. O regime contextual desliga as penalidades legacy, enquanto o planejamento contextual é uma opção independente e vem desativada por padrão. A configuração efetiva de cada experimento precisa ser confirmada por seus metadados/argumentos.
@@ -138,7 +138,7 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Adicionados `tests/test_evaluation_ranking.py` e `tests/test_curiosity_archive.py`.
 - [CI 47016910963](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47016910963) aprovado: 502 testes e 9 subtests aprovados, zero falhas; APK debug compilado/publicado; um APK antigo removido.
 - O teste de ranking confirma score primário e conclusão/sobrevivência como desempate. Os testes de curiosidade cobrem novidade, revisitas, persistência e limite do arquivo.
-- A auditoria está em `docs/AUDITS.mdAUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`; cobertura em `docs/OPERATIONS.md`; resultado em `docs/OPERATIONS.md`.
+- A auditoria está em `docs/AUDITS.md`; cobertura em `docs/OPERATIONS.md`; resultado em `docs/OPERATIONS.md`.
 - Próximo foco: matriz de penalidades e validação da intenção declarada com planejamento contextual ligado. Depois, experimento controlado para saber se curiosidade altera a escolha de pais e melhora retenção/reutilização. Nenhuma alteração de fitness ou penalidades foi feita.
 
 
@@ -148,7 +148,7 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Os controles são independentes. Ligar `--contextual-planning` sem escolher `--penalty-regime contextual` pode manter ativas as penalidades legacy (-30 terceira entrada, -50 inatividade e pressão de exploração) junto com D8/D9.
 - `EpisodeRunner.step()` aplica as penalidades legacy com base nas condições físicas/descobertas, sem consultar se existe uma missão/intenção declarada. D8/D9 é executado separadamente quando o planejamento contextual está ligado.
 - Ambos os valores são registrados nos metadados/resumo do experimento; conferir os argumentos gravados antes de interpretar uma execução.
-- Auditoria detalhada: `docs/AUDITS.mdAUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`, seção 8. Commit: `8ea1d2f3d4bf426452994ba545a25a6bebbf0f98`.
+- Auditoria detalhada: `docs/AUDITS.md`, seção 8. Commit: `8ea1d2f3d4bf426452994ba545a25a6bebbf0f98`.
 - Próximo passo: adicionar testes de matriz para as quatro combinações (legacy/contextual × planejamento desligado/ligado) e teste de persistência dos parâmetros efetivos. Não alterar fitness ou penalidades de produção até esses testes e a análise das execuções existentes.
 
 
@@ -159,7 +159,7 @@ Os detalhes históricos das fases e falhas anteriores foram preservados em:
 - Teste explícito dos metadados individuais: [CI 47018466991](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018466991), 510 testes + 9 subtests aprovados.
 - Ambos os CIs compilaram o APK debug e removeram 1 APK antigo.
 - `run_a_to_b_population.py` agora registra `penalty_regime` e `contextual_planning_enabled` nos metadados do episódio e nos registros individuais `completed_lives` / `life_ended`.
-- Documentação atualizada: `docs/OPERATIONS.md`, `docs/OPERATIONS.md` e `docs/AUDITS.mdAUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`.
+- Documentação atualizada: `docs/OPERATIONS.md`, `docs/OPERATIONS.md` e `docs/AUDITS.md`.
 - **Frente de penalidades encerrada nesta rodada.** Não alterar score/fitness ou adicionar mais uma leva de testes unitários agora.
 
 ### Próxima etapa recomendada: experimento comportamental integrado
@@ -172,7 +172,7 @@ Executar um cenário controlado e pequeno, com registros claros, para observar t
 - `run_a_to_b_population.py` agora aceita `--curiosity` (padrão, mantém comportamento atual) e `--no-curiosity` (desliga apenas o sinal de novidade usado no desempate auxiliar e no `BehaviorArchive`).
 - A opção é registrada em `curiosity_enabled` no resumo do experimento, nos metadados do episódio e em cada registro individual de vida.
 - CIs [47018984864](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47018984864), [47019019908](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019019908) e [47019221556](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019221556) passaram: 510 testes + 9 subtests cada; APK debug compilado. A tentativa [47019100492](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47019100492) falhou por asserção desatualizada após adicionar o campo `curiosity_enabled`; corrigida no commit `f5ab060` e validada em seguida.
-- Documentação sincronizada em `docs/OPERATIONS.md`, `docs/OPERATIONS.md` e `docs/AUDITS.mdAUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`.
+- Documentação sincronizada em `docs/OPERATIONS.md`, `docs/OPERATIONS.md` e `docs/AUDITS.md`.
 - **A/B ainda não executado.** Próxima ação: executar pares com mesma seed/configuração e diretórios isolados, começando com uma seed como smoke; só depois ampliar para várias seeds. Comparar mudanças na escolha de progenitores, progresso, sucesso, retenção e reutilização. Não iniciar o workflow remoto separado de benchmark sem autorização explícita.
 
 
@@ -193,7 +193,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - A autonomia é cognitiva e operacional **dentro do escopo autorizado**. O Neural não inicia missões sozinho, não muda o mapa/objetivo/configuração e não ultrapassa permissões definidas pelo usuário.
 - Avaliar com ambientes, objetivos, seeds e métricas, mantendo o cérebro completo ativo. Se não chegar a B, investigar a causa sem ensinar o caminho.
 - Esta decisão substitui qualquer plano anterior de A/B com curiosidade ligada/desligada. Não executar comparações que desliguem capacidades.
-- Referência: [ADR-016](docs/DECISIONS.mdADR-016-autonomia-dentro-da-missao.md).
+- Referência: [ADR-016](docs/DECISIONS.md).
 
 ## CI mais recente confirmado — execução #299
 
@@ -205,7 +205,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 
 ## Auditoria de integração entre memória, curiosidade e decisão — 2026-12-03
 
-- Nova auditoria estática: `docs/AUDITS.mdAUDIT_MEMORY_CURIOSITY_DECISION_INTEGRATION_2026-12-03.md`.
+- Nova auditoria estática: `docs/AUDITS.md`.
 - CuriosityArchive mede novidade estatística, não valida utilidade semântica. BehaviorArchive usa curiosidade como contribuição inferior a um ponto e escolhe pais arquivados aleatoriamente.
 - No executor A→B, `memory_decision_policy` e `episodic_replay_policy` são nulos; portanto, o caminho de replay de ações validadas não é usado nessa execução. Isso preserva a decisão neural, mas exige comprovar a influência do conhecimento por contexto/percepção.
 - O executor ainda inicia `individual_map_sensor`, `enriched_chat_decision` e `contextual_planning` desativados por padrão. Isso precisa ser reconciliado com a diretriz de capacidades sempre ativas. Não remover opções nem mudar dimensões de rede sem revisar herança e compatibilidade.
@@ -218,7 +218,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Revisão complementar confirmou que `_make_life()` acrescenta sempre `SemanticMemorySensor`, `LearnedSkillSensor` e `CollectiveSemanticSensor` à observação neural no executor A→B, tanto em legacy quanto em 2+X.
 - O replay externo de ações continua desativado (`memory_decision_policy = None`), mas isso não bloqueia os sensores: a memória informa a rede; não comanda o agente.
 - Novo teste de integração `tests/test_memory_sensor_integration.py`: verifica sinais semânticos/habilidades validadas na observação neural e que a ação continua sendo produzida pela rede. CI #301 ainda estava em execução no momento deste registro: https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47020837006.
-- Auditoria refinada: `docs/AUDITS.mdAUDIT_MEMORY_CURIOSITY_DECISION_INTEGRATION_2026-12-03.md`.
+- Auditoria refinada: `docs/AUDITS.md`.
 - Ainda falta provar herança + recuperação em contexto + efeito comportamental útil entre gerações. As opções de mapa individual, contexto enriquecido e planejamento contextual serão avaliadas separadamente contra ADR-016; não fazer alterações dimensionais apressadas.
 
 
@@ -285,7 +285,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - **Branch:** `main`.
 - **Checkpoint mais recente:** `30ee689c4b7793a200d2c1f7240e2edd4014746b` (registro documental CP-079).
 - **CP-079, parcial:** `SimulationRunner.advance_ticks(tick_budget)` foi adicionado para executar um orçamento explícito de ticks lógicos por ciclo, sem alterar `fixed_delta_seconds`. `advance_frame` permanece compatível com execução em tempo real.
-- Arquivos alterados: `src/neural_link_game/engine/runner.py`, `tests/test_simulation_tick_budget.py`, `docs/DECISIONS.mdADR-013-simulation-speed-and-headless-execution.md`, `docs/PROJECT.md`, `CHANGELOG.md` e este arquivo.
+- Arquivos alterados: `src/neural_link_game/engine/runner.py`, `tests/test_simulation_tick_budget.py`, `docs/DECISIONS.md`, `docs/PROJECT.md`, `CHANGELOG.md` e este arquivo.
 - Commits do checkpoint: código `e4369bacee96c7409fed5fe1f9cfbe4335705ef8`; testes `1dad573c8edd5ace24981bf8a235ed90ad0b2d84`; ADR `223c7ae8826896acd0cd6d133a3a9bab5ee81063`; Roadmap `1bc95fac1b642ddddab5928a77732d9737e30423`; Changelog `30ee689c4b7793a200d2c1f7240e2edd4014746b`.
 - **Validação:** testes, builds e benchmarks não foram executados conforme a instrução desta missão. A validação final continua pendente.
 - **Pendências CP-079:** integração do orçamento à coordenação/UI, política de quadros visuais atrasados e comparação visual/headless. Não declarar a ADR-013 concluída.
@@ -522,7 +522,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Descobertas automáticas: célula nova, item coletado, porta aberta, entidade ativada, objetivo concluído e solução da fase. Classificação contextual depende da memória conectada.
 - `report_wrong_path()` existe, mas nenhum chamador foi localizado; não inferir erro a partir de colisão.
 - `EpisodeComparison` compara score, conclusão, passos e distância; integração do fluxo de comparação no laboratório ainda pendente. Visualização individual fica na Fase 24.
-- Auditoria: `docs/AUDITS.mdAUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md`.
+- Auditoria: `docs/AUDITS.md`.
 - Próximo: auditoria da Fase 13, população e execução paralela.
 
 
@@ -531,7 +531,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Corrigido `src/neural_link_game/examples/run_a_to_b_population.py`: população ativa padrão agora é 10, alinhada a `PopulationFactory.REFERENCE_SIZE` e à referência do Roadmap. `--population-size` ainda permite valor explícito.
 - Auditoria confirmou isolamento de indivíduos, seeds determinísticas, lockstep, lote headless, threads opcionais, execução cooperativa em duas fases, estados e limites de recursos.
 - Visualização simultânea/seleção visual permanece na Fase 24; nenhum benchmark de paralelismo foi executado.
-- Sem testes, builds ou experimentos. Auditoria: `docs/AUDITS.mdAUDIT_PHASE13_POPULATION_2026-12-04.md`.
+- Sem testes, builds ou experimentos. Auditoria: `docs/AUDITS.md`.
 - Próximo: auditoria da Fase 14, avaliação, seleção e evolução.
 
 
@@ -541,7 +541,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `FileGenerationCheckpointRepository` agora persiste `SimulationConfig.max_duration_seconds`; checkpoints antigos sem a chave mantêm `None`.
 - Removida chave duplicada `hard_memory_limit_bytes` dos metadados do coordenador.
 - Testes escritos: `tests/test_generalization_evaluation.py` e `tests/test_generation_checkpoint_duration.py`. Não executados conforme a regra atual; nenhum build/benchmark/experimento executado.
-- Auditoria: `docs/AUDITS.mdAUDIT_PHASE14_EVOLUTION_2026-12-04.md`.
+- Auditoria: `docs/AUDITS.md`.
 - Próximo: auditoria da Fase 15, memória individual e memória coletiva.
 
 
@@ -552,7 +552,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Promoção automática reconstrói payload inicial incompleto a partir da primeira evidência independente completa.
 - Documentada a estrutura: dois bancos centrais (`heritage.sqlite3`, `chat.sqlite3`), X slots individuais e `collective.sqlite3` auxiliar isolado por experimento; TTL do chat é duas rodadas e a ingestão é contínua.
 - Testes escritos: `tests/test_collective_memory_import_validation.py`, atualização de `tests/test_collective_discovery_two_source_validation.py` e `tests/test_population_memory_2_plus_x.py`. Não executados.
-- Auditoria: `docs/AUDITS.mdAUDIT_PHASE15_MEMORY_2026-12-04.md`.
+- Auditoria: `docs/AUDITS.md`.
 - Próximo: auditoria da Fase 16, curriculum e generalização.
 
 
@@ -564,7 +564,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `PhaseDatasetSplitter` rejeita mesmo `phase_id` apontando para fontes diferentes e duplicata de `(phase_id, revision)`.
 - Validação estrita de flags booleanas/identidades em retenção, transferência e coortes.
 - Testes escritos: `tests/test_curriculum_phase16_regressions.py`. Não executados.
-- Auditoria: `docs/AUDITS.mdAUDIT_PHASE16_CURRICULUM_2026-12-04.md`.
+- Auditoria: `docs/AUDITS.md`.
 - Próximo: auditoria da Fase 17, desafios avançados e interações.
 
 
@@ -574,7 +574,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Armadilhas contact/proximity rearmam quando a zona esvazia; timed é deliberadamente single-shot nesta versão. Adicionado `tests/test_timed_trap_lifecycle.py` para preservar o contrato; não executado.
 - Limites: sem comandos neurais dedicados de pegar/soltar/empurrar; perseguição sem oclusão; patrulha/guarda cinemáticas; sem sistema de combate; mapas compostos/navegabilidade não executados.
 - Nenhuma alteração de produção nesta auditoria. Nenhum teste/build/benchmark/experimento executado.
-- Auditoria: `docs/AUDITS.mdAUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md`.
+- Auditoria: `docs/AUDITS.md`.
 - Próximo: auditoria da Fase 18, editor avançado e experiência de criação.
 
 
@@ -583,7 +583,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `PhaseEditorScreen.kt` agora mostra a faixa horizontal `Hierarquia de entidades`, com índice/tipo de cada bloco.
 - Seleção pela lista sincroniza o destaque no canvas e carrega todas as propriedades no inspetor; itens ocultos/bloqueados são desabilitados.
 - Adicionado contrato `test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target` em `tests/test_android_ui_contract.py`; não executado.
-- Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_EDITOR_2026-12-04.md`.
+- Auditoria: `docs/AUDITS.md`.
 - Próximo: alinhamento/distribuição e operações de grupo.
 
 
@@ -594,7 +594,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Ambas as operações validam camadas, grade, A/B e colisões e preservam o rascunho original em caso de erro.
 - UI expõe comandos em seleção múltipla; distribuição requer três blocos.
 - Removido argumento nomeado duplicado `targetEntityId` no `GridBlock.copy()` do inspetor.
-- Testes JUnit e contratos Python adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md`.
+- Testes JUnit e contratos Python adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: grupos persistentes e prefabs/modelos reutilizáveis.
 
 
@@ -603,7 +603,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `GridBlock.groupId` é persistido em `toParams()/fromParams()`, `metadata.grid_editor` e `PhaseEntity.group_id` via `grid_phase.py`.
 - Agrupar/desagrupar, seleção de grupo como unidade, duplicação com novos IDs de grupo e rotação de 90° ao redor do centro comum.
 - Validação mantém limites, camadas editáveis, A/B e ausência de sobreposição; runtime não interpreta grupo.
-- Testes JUnit/Python e contratos adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_GROUPS_2026-12-04.md`.
+- Testes JUnit/Python e contratos adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: biblioteca de prefabs/modelos reutilizáveis.
 
 
@@ -614,7 +614,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - `NlgRepository`/`NlgViewModel` carregam, salvam, removem e preparam inserção; `EditorDraft.insertPrefab()` coloca os blocos na camada ativa.
 - Inserção remapeia IDs de grupo e de pares de teletransportadores; salvamento converte links diretos em `pair_id` e exige o par completo. Geometria é validada no serviço; armazenamento não depende da camada de serviço.
 - Prefabs já entram em backup/NLGBundle. Testes Python/JUnit e contrato Android adicionados, não executados.
-- Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_PREFABS_2026-12-04.md`.
+- Auditoria: `docs/AUDITS.md`.
 - Próximo: desenho dedicado de caminhos/paredes e edição visual de sensores/áreas de percepção.
 
 
@@ -622,7 +622,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 
 - `EditorDraft.addPathSegment()` cria segmentos retos entre centros de células, com ângulo/offsets e espessura configurável; suporta diagonais.
 - Ferramenta Caminho usa toque para segmento curto e arraste para segmento entre células. Parede já desenha retângulo por arraste.
-- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_PATH_DRAWING_2026-12-04.md`.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: edição visual de rotas de patrulha.
 
 
@@ -630,7 +630,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 
 - Inspetor de obstáculo móvel/inimigo inicia modo visual; toques adicionam pontos, canvas mostra prévia.
 - Desfazer ponto, limpar, cancelar e aplicar; validação de rota fica em `EditorDraft.updateBlock()`.
-- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md`.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: edição visual de sensores/áreas de percepção.
 
 
@@ -638,7 +638,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 
 - Inimigos têm modo Sensor visual com raio de detecção e cone FOV desenhados no canvas.
 - Modos Raio/Campo de visão ajustam por arraste; aplicar salva `detection_range`/`fov_degrees`, cancelar descarta.
-- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md`.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: editor visual de gatilhos e conexões entre eventos.
 
 
@@ -648,7 +648,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Inspetor cria/edita/remove regras: proximity, has_item, event; ações set_state, emit_event, open_door, activate_entity, pickup, drop_carried, push, neutralize.
 - `grid_phase.py` propaga `properties.rules` para todos os tipos de entidade; canvas desenha conexões tracejadas entre emissores/receptores de evento.
 - Payload JSON e ações adicionais são preservados ao editar a ação principal. `PhaseValidator` continua responsável pela validação final.
-- Testes JUnit/Python e contrato adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md`.
+- Testes JUnit/Python e contrato adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: ferramenta de teste da fase dentro do editor, com pausa, reinício e inspeção.
 
 
@@ -657,7 +657,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Criada API `phases.test.start/move/step/restart/inspect/stop`; sessão temporária baseada no rascunho atual, sem persistir a fase.
 - Núcleo usa PhaseLoader, ManualPhaseSession, PhysicsSystem, ScenarioSystem e ObjectiveSystem.
 - Android: executar/pausar, +1 tick, reiniciar, D-pad em passos de 0,25, canvas com entidades/colisores, inspeção e objetivos.
-- Testes Python de API e contrato Android adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_PLAYTEST_2026-12-04.md`.
+- Testes Python de API e contrato Android adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: hierarquia em árvore, reorganização de camadas e referências após exclusão.
 
 
@@ -666,7 +666,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - Lista de entidades substituída por árvore expansível por `group_id`, com seleção do grupo.
 - Camadas podem ser reordenadas; excluir camada move seus blocos para Principal e exige confirmação. Principal protegida.
 - `removeBlocks()` remapeia referências de teleporte, guarda e regras; alvos removidos viram `__missing__:` e `brokenReferenceCount()` sinaliza no inspetor, inclusive pares de teletransportadores incompletos.
-- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.mdAUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md`.
+- Testes JUnit e contrato Python adicionados, não executados. Auditoria: `docs/AUDITS.md`.
 - Próximo: ajuda contextual, documentação navegável e revisão final da Fase 18.
 
 ### Evidência mais recente de CI
@@ -674,7 +674,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
 - CI #591 no commit `d844bfe11b6f8c4db4588a07b73b92636c973b62`: 637 aprovados, 11 falhas e 14 subtests aprovados. Build Android não iniciou.
 - A atualização de Actions removeu o alerta de depreciação Node.js 20.
 - O commit `8761c17e9e58240207f37b7918b5f48bba1e0864` configura o nome inicial de branch do Git no runner para eliminar a dica de `master`; aguardar execução de validação.
-- As 11 falhas remanescentes estão agrupadas em `docs/AUDITS.mdAUDIT_CI_REPAIR_2026-12-04.md`.
+- As 11 falhas remanescentes estão agrupadas em `docs/AUDITS.md`.
 - Próximo passo: corrigir com ambiente de desenvolvimento que permita executar a suíte completa localmente e validar cada correção antes do novo CI. Não fazer merge enquanto houver qualquer falha.
 
 
@@ -700,7 +700,7 @@ Próximo foco: observar o comportamento natural do agente em um experimento inte
   - `src/neural_link_game/engine/episode.py`: `discovery.new` exige que o registro seja novo e já tenha confirmação independente. A confirmação pelo segundo observador não gera score imediato; claim fica com o primeiro.
   - `tests/test_android_ui_contract.py`: asserts atualizados para `hierarchyRows`, inserção real de prefab por toque e ação `open_door` com Abrir/Fechar.
 - Não houve alteração dos valores de reward/fitness/penalidades e nenhum teste foi removido ou desativado.
-- Documentação CP-120: `docs/AUDITS.mdAUDIT_CI_REPAIR_2026-12-04.md`, `docs/OPERATIONS.md`, `CHANGELOG.md`.
+- Documentação CP-120: `docs/AUDITS.md`, `docs/OPERATIONS.md`, `CHANGELOG.md`.
 - **Validação pendente:** novo CI na branch CP-120. Não houve execução local nesta sessão. O APK não foi compilado. Não fazer merge à `main` até testes sem falhas/avisos relevantes, build debug aprovado e revisão da divergência do PR.
 
 ## CP-121 — correções após CI #597 (2026-12-04)
