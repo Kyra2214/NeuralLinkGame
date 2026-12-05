@@ -146,7 +146,7 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
     val walked = MaterialTheme.colorScheme.primary
     val fallback = MaterialTheme.colorScheme.secondary
     val ring = MaterialTheme.colorScheme.onSurface
-    val ratio = (preview.worldWidth / preview.worldHeight).coerceAtLeast(0.05f)
+    val ratio = (preview.worldWidth / preview.worldHeight).coerceIn(0.5f, 2f)
     // Interpolação exclusivamente visual: os alvos continuam sendo os estados exatos do núcleo.
     // O tempo acompanha a cadência do modo selecionado, com um piso para evitar saltos curtos.
     val animationDurationMs = when (ui.speed) {
@@ -200,7 +200,7 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
             drawLine(grid, horizontalLeft, horizontalRight, strokeWidth = 1f)
         }
         // Quadrados já pisados.
-        val cellSize = Size(maxOf(sx, 2f), maxOf(sy, 2f))
+        val cellSize = Size(sx, sy)
         if (ui.showExplored) {
             world.visits.forEach { (key, count) ->
                 val col = LiveWorld.cellColumn(key)
