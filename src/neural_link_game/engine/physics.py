@@ -260,37 +260,77 @@ class PhysicsSystem:
         self._resolve_impulse(first, second, normal, overlap)
         return Contact(first.entity_id, second.entity_id, normal, overlap, "circle_circle")
 
-    def _resolve_circle_rectangle(self, circle_entity, rectangle_entity) -> Contact | None:
+    def _circle_rectangle_geometry(self, circle_entity, rectangle_entity):
+        """Retorna normal retângulo→círculo e penetração em unidades do mundo."""
         circle = circle_entity.components.get(CircleCollider)
         rectangle = rectangle_entity.components.get(RectangleCollider)
-        center_world = circle.world_center(circle_entity.transform)
-        center_local = rectangle_entity.transform.world_to_local(center_world)
-        left, top, right, bottom = rectangle.local_bounds()
-        closest_local = Vector2(
-            min(max(center_local.x, left), right),
-            min(max(center_local.y, top), bottom),
-        )
-        closest_world = rectangle_entity.transform.local_to_world(closest_local)
-        delta = center_world - closest_world
-        distance = hypot(delta.x, delta.y)
+        center = circle.world_center(circle_entity.transform)
         radius = circle.world_radius(circle_entity.transform)
+        local_center = rectangle_entity.transform.world_to_local(center)
+        left, top, right, bottom = rectangle.local_bounds()
+        inside = left <= local_center.x <= right and top <= local_center.y <= bottom
+        corners = rectangle.world_corners(rectangle_entity.transform)
 
-        if distance > 0:
+        nearest = None
+        nearest_distance_sq = float("inf")
+        nearest_edge = None
+        for index, first in enumerate(corners):
+            second = corners[(index + 1) % len(corners)]
+            edge = second - first
+            edge_length_sq = edge.x * edge.x + edge.y * edge.y
+            if edge_length_sq <= 1e-18:
+                continue
+            relative = center - first
+            projection = max(
+                0.0,
+                min(1.0, (relative.x * edge.x + relative.y * edge.y) / edge_length_sq),
+            )
+            point = first + edge.scaled(projection)
+            delta = center - point
+            distance_sq = delta.x * delta.x + delta.y * delta.y
+            if distance_sq < nearest_distance_sq:
+                nearest_distance_sq = distance_sq
+                nearest = point
+                nearest_edge = edge
+
+        if nearest is None or nearest_edge is None:
+            return None
+        distance = nearest_distance_sq ** 0.5
+        if inside:
+            penetration = radius + distance
+            outward = nearest - center
+            if distance > 1e-12:
+                normal = outward.scaled(1.0 / distance)
+            else:
+                # Centro exatamente sobre a aresta: transforma a normal local
+                # pela inversa da escala antes de aplicar a rotação.
+                local_normal = Vector2(nearest_edge.y, -nearest_edge.x)
+                local_normal = Vector2(
+                    local_normal.x / rectangle_entity.transform.scale.x,
+                    local_normal.y / rectangle_entity.transform.scale.y,
+                ).rotated(rectangle_entity.transform.rotation_radians)
+                length = (local_normal.x * local_normal.x + local_normal.y * local_normal.y) ** 0.5
+                if length <= 1e-12:
+                    return None
+                normal = local_normal.scaled(1.0 / length)
+                midpoint = nearest
+                if (
+                    (midpoint.x - center.x) * normal.x
+                    + (midpoint.y - center.y) * normal.y
+                ) < 0:
+                    normal = normal.scaled(-1.0)
+        else:
             penetration = radius - distance
             if penetration <= 0:
                 return None
-            normal = delta.scaled(1.0 / distance)
-        else:
-            distances = (
-                (center_local.x - left, Vector2(-1.0, 0.0)),
-                (right - center_local.x, Vector2(1.0, 0.0)),
-                (center_local.y - top, Vector2(0.0, -1.0)),
-                (bottom - center_local.y, Vector2(0.0, 1.0)),
-            )
-            edge_distance, local_normal = min(distances, key=lambda item: item[0])
-            penetration = radius + edge_distance
-            normal = local_normal.rotated(rectangle_entity.transform.rotation_radians)
+            normal = (center - nearest).scaled(1.0 / distance)
+        return normal, penetration
 
+    def _resolve_circle_rectangle(self, circle_entity, rectangle_entity) -> Contact | None:
+        geometry = self._circle_rectangle_geometry(circle_entity, rectangle_entity)
+        if geometry is None:
+            return None
+        normal, penetration = geometry
         body = circle_entity.components.try_get(PhysicsBody)
         if body is not None and body.inverse_mass > 0:
             self._move_entity(circle_entity, normal.scaled(penetration))
@@ -298,39 +338,21 @@ class PhysicsSystem:
             velocity_dot = body.velocity.x * normal.x + body.velocity.y * normal.y
             if velocity_dot < 0:
                 body.velocity = body.velocity - normal.scaled((1 + body.restitution) * velocity_dot)
-        return Contact(circle_entity.entity_id, rectangle_entity.entity_id, normal, penetration, "circle_rectangle")
+        return Contact(
+            circle_entity.entity_id, rectangle_entity.entity_id,
+            normal, penetration, "circle_rectangle",
+        )
 
     def _resolve_rectangle_circle(self, rectangle_entity, circle_entity) -> Contact | None:
-        rectangle = rectangle_entity.components.get(RectangleCollider)
-        circle = circle_entity.components.get(CircleCollider)
-        center_world = circle.world_center(circle_entity.transform)
-        center_local = rectangle_entity.transform.world_to_local(center_world)
-        left, top, right, bottom = rectangle.local_bounds()
-        closest_local = Vector2(
-            min(max(center_local.x, left), right),
-            min(max(center_local.y, top), bottom),
-        )
-        closest_world = rectangle_entity.transform.local_to_world(closest_local)
-        delta = center_world - closest_world
-        distance = hypot(delta.x, delta.y)
-        radius = circle.world_radius(circle_entity.transform)
-        if distance > 0:
-            penetration = radius - distance
-            if penetration <= 0:
-                return None
-            normal = delta.scaled(1.0 / distance)
-        else:
-            distances = (
-                (center_local.x - left, Vector2(-1.0, 0.0)),
-                (right - center_local.x, Vector2(1.0, 0.0)),
-                (center_local.y - top, Vector2(0.0, -1.0)),
-                (bottom - center_local.y, Vector2(0.0, 1.0)),
-            )
-            edge_distance, local_normal = min(distances, key=lambda item: item[0])
-            penetration = radius + edge_distance
-            normal = local_normal.rotated(rectangle_entity.transform.rotation_radians)
+        geometry = self._circle_rectangle_geometry(circle_entity, rectangle_entity)
+        if geometry is None:
+            return None
+        normal, penetration = geometry
         self._resolve_impulse(rectangle_entity, circle_entity, normal, penetration)
-        return Contact(rectangle_entity.entity_id, circle_entity.entity_id, normal, penetration, "rectangle_circle")
+        return Contact(
+            rectangle_entity.entity_id, circle_entity.entity_id,
+            normal, penetration, "rectangle_circle",
+        )
 
     def _resolve_rectangle_rectangle(self, first, second) -> Contact | None:
         collider_a = first.components.get(RectangleCollider)
