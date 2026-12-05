@@ -19,13 +19,13 @@ def test_circle_body_keeps_visual_and_collider_independent():
     individual = ModularIndividual.create_circle(
         "agent",
         transform=transform,
-        visual_radius=0.8,
+        visual_radius=0.5,
         collider_radius=0.25,
     )
     visual = individual.get_component(CircleVisual)
     collider = individual.get_component(CircleCollider)
 
-    assert visual.world_radius(transform) == 2.4
+    assert visual.world_radius(transform) == 1.5
     assert collider.world_radius(transform) == 0.75
     assert collider.world_center(transform) == transform.position
     assert visual.entity_id == individual.entity_id
