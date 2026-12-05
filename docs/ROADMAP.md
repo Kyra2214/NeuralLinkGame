@@ -396,7 +396,7 @@ Dar consistência física ao ambiente e às interações.
 
 **Entrega:** o círculo se movimenta e colide de maneira previsível.
 
-**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. CP-093 corrige a distância e a normal do contato círculo-retângulo usando segmentos em coordenadas do mundo, inclusive com rotação e escala não uniforme, e adiciona regressão geométrica. Validação final permanece pendente.
+**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. CP-093 corrige a distância e a normal do contato círculo-retângulo usando segmentos em coordenadas do mundo, inclusive com rotação e escala não uniforme, e adiciona regressão geométrica. CP-094 resolve contatos simultâneos nos dois eixos ao alcançar cantos dos limites, tanto para círculos quanto para retângulos, com regressões dedicadas. Validação final permanece pendente.
 
 ## Fase 5: editor visual de fases, núcleo
 
@@ -482,6 +482,13 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - Adicionada regressão com retângulo rotacionado e escala X diferente da escala Y; a correção posicional deve encerrar exatamente no contato.
 - Atualizado `docs/PHYSICS.md` e o ADR-002 para refletir os contratos reais.
 - Testes adicionados, **não executados**. Nenhum build foi realizado; a validação continua reservada para o fechamento das fases.
+
+## CP-094: resolução simultânea dos limites do mundo
+
+- A física agora resolve cada face violada do limite no mesmo subpasso, em vez de corrigir somente a maior penetração.
+- Círculos e retângulos podem tocar um canto e são corrigidos nos dois eixos, com um evento de contato por face.
+- Adicionadas regressões para círculo e retângulo dinâmico no canto superior direito do mundo.
+- Testes adicionados, **não executados**. Sem build; a validação final permanece reservada.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
