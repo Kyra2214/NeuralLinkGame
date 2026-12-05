@@ -453,7 +453,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
 
-**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087/090 fecham as propriedades catalogadas de piso/caminho; CP-088/089 integram previews e seleção direta na paleta sobre o canvas. A auditoria CP-090 não encontrou propriedade de material/surface definida; o contrato de piso existente (width, height, color) está integralmente exposto e validado. Testes Python/JUnit adicionados, NÃO executados conforme a instrução atual; integração e validação visual/física permanecem reservadas à etapa final. Comportamentos autônomos completos permanecem na Fase 7.
+**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-095 auditou a correspondência dos 16 tipos com as ferramentas do editor e adicionou verificação de consistência dos defaults declarados. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087/090 fecham as propriedades catalogadas de piso/caminho; CP-088/089 integram previews e seleção direta na paleta sobre o canvas. A auditoria CP-090 não encontrou propriedade de material/surface definida; o contrato de piso existente (width, height, color) está integralmente exposto e validado. Testes Python/JUnit adicionados, NÃO executados conforme a instrução atual; integração e validação visual/física permanecem reservadas à etapa final. Comportamentos autônomos completos permanecem na Fase 7.
 
 ## CP-091: auditoria de implementação das entidades de cenário (2026-12-04)
 
@@ -489,6 +489,13 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - Círculos e retângulos podem tocar um canto e são corrigidos nos dois eixos, com um evento de contato por face.
 - Adicionadas regressões para círculo e retângulo dinâmico no canto superior direito do mundo.
 - Testes adicionados, **não executados**. Sem build; a validação final permanece reservada.
+
+## CP-095: consistência do contrato declarativo de elementos
+
+- Revisada a ligação entre o catálogo Python, a API `elements.catalog`, os modelos Kotlin e as ferramentas do editor: os 16 tipos declarados têm correspondência no editor (início/chegada continuam como marcadores dedicados).
+- As propriedades específicas dos tipos estão presentes no painel contextual: rota/velocidade, comportamento e detecção de inimigos, dano/gatilho/atraso, chave/porta, teletransportador, caixa, espessura e cor de piso/caminho.
+- Acrescentado teste de contrato que verifica unicidade das propriedades e coerência de cada valor padrão com tipo, mínimo e opções declaradas.
+- Não foi necessário alterar a lógica de produção neste submódulo; a cobertura automatizada é adicionada, mas **não executada** conforme a regra de validação final.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
