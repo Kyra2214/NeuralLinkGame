@@ -466,6 +466,14 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - Testes/build não executados, conforme a instrução atual; ficam reservados à validação final.
 - Próximo submódulo: auditoria da Fase 8, com foco em cobertura do grafo de objetivos, eventos, transições, validação e sessão manual sem cérebro/população.
 
+## CP-092: câmera 2D com escala uniforme no mapa e playtest (parcial)
+
+- Criada a câmera ortográfica `WorldCamera2D` no adaptador Android, mantendo a conversão mundo/tela fora do núcleo de simulação.
+- A câmera ajusta o mundo ao viewport com escala uniforme e centralização, preservando proporções e aplicando letterbox quando necessário.
+- O mapa ao vivo e a tela de teste de fase usam a mesma transformação para entidades, trajetórias, grade e dimensões físicas; a simulação e os dados de posição não são alterados.
+- Adicionados testes unitários para ajuste/centralização, conversão inversa e rejeição de dimensões inválidas. **Não executados**, conforme a instrução atual de reservar testes e builds para a validação final.
+- Estado parcial até revisão integrada, execução da suíte Android e inspeção visual em diferentes proporções de tela.
+
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
 ### Objetivo
