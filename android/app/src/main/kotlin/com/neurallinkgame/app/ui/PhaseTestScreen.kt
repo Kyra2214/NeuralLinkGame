@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.neurallinkgame.app.PhaseTestEntity
 import com.neurallinkgame.app.PhaseTestUi
 import kotlin.math.ceil
-import kotlin.math.max
 
 @Composable
 fun PhaseTestScreen(
