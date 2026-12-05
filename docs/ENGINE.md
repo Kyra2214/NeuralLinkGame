@@ -1,5 +1,7 @@
 # Engine
 
+> **Estado vigente:** [STATUS.md](STATUS.md) é a matriz canônica por fase no commit `ad11534`. Este documento preserva arquitetura, contratos e evolução técnica; datas e pendências em seções históricas devem ser interpretadas conforme sua data de origem.
+
 > Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
 
 

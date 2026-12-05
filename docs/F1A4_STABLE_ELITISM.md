@@ -1,6 +1,6 @@
 # F1.A.4 — Elitismo alinhado ao ranking
 
-**Estado:** validado localmente e integrado na `main` por regressão automatizada.
+**Estado:** concluído e integrado na `main`; regressão focada e suíte completa do commit de referência aprovadas.
 **Escopo:** garantir que a cópia elitista preserve o melhor indivíduo segundo o modo de ranking ativo.
 
 ## Contrato
@@ -30,7 +30,7 @@ PYTHONPATH=src python -m pytest -q \
 13 passed
 ```
 
-O teste confirma o comportamento já implementado pelo fluxo de avaliação, seleção e reprodução; F1.A.4 não exigiu mudança de lógica de produção. A verificação é local e focada, não substitui a suíte completa nem um resultado de CI.
+O teste confirma o comportamento já implementado pelo fluxo de avaliação, seleção e reprodução; F1.A.4 não exigiu mudança de lógica de produção. A bateria focada foi executada localmente. Depois, o commit `ad11534` passou no CI 47541420431, com 662 testes Python e 14 subtests aprovados; o workflow também compilou e publicou o APK debug. O CI não executa testes JUnit/Kotlin nem validação em aparelho.
 
 ## Limites
 

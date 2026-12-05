@@ -1,5 +1,7 @@
 # Editor
 
+> **Estado vigente:** consulte [STATUS.md](STATUS.md), especialmente as Fases 5, 6, 18 e 24. O código Android contém editor básico e avançado, mas o workflow atual não executa JUnit/Kotlin, instrumentação nem validação em aparelho. As seções seguintes preservam guias e registros históricos.
+
 > Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
 
 

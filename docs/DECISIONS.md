@@ -1,5 +1,7 @@
 # Decisions
 
+> Registro de decisões arquiteturais e seus contextos históricos. O estado atual de implementação por fase está em [STATUS.md](STATUS.md); decisões antigas continuam válidas apenas quando não foram substituídas por decisão posterior explícita.
+
 > Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
 
 

@@ -1,5 +1,7 @@
 # History
 
+> Arquivo de rastreabilidade histórica. Para o estado atual do produto, use [STATUS.md](STATUS.md). Registros antigos de CP e CI não são pendências atuais sem nova verificação.
+
 > Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
 
 

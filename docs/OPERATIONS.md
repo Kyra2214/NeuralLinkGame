@@ -11,7 +11,7 @@ Referência: `main` no commit [`ad11534`](https://github.com/Kyra2214/NeuralLink
 - Configuração observada: AGP 8.7.3, Kotlin 2.0.21, Chaquopy 17.2.0, Python 3.13, Gradle 8.14.8, Java 17, SDK 35, minSdk 24.
 - O version catalog atual é `android/gradle/libs.versions.toml`; referências históricas a Chaquopy 17.0.0 e a builds ainda não validados são registros anteriores, não a configuração atual.
 
-A matriz de implementação e lacunas por fase está em [STATUS.md](STATUS.md). Esta atualização documental não executou novamente a suíte nem o build.
+A matriz de implementação e lacunas por fase está em [STATUS.md](STATUS.md). As seções consolidadas abaixo preservam relatórios operacionais antigos; valores de versão, contagens de CI e estados pendentes nelas são históricos quando divergirem deste resumo vigente. Esta atualização documental não executou novamente a suíte nem o build.
 
 
 > Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
