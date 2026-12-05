@@ -30,22 +30,13 @@ O protótipo atual combina um núcleo Python de simulação, percepção, redes 
 
 ## Estado atual
 
-- [x] Especificação funcional e técnica inicial.
-- [~] Fundamentos Python, motor 2D, componentes, física e formato de fases.
-- [~] Ambiente de referência, sensores, cérebro neural e execução individual.
-- [~] População, avaliação, seleção, mutação, genealogia e checkpoints.
-- [~] Memória episódica individual e memória coletiva contextual.
-- [~] Curriculum, generalização e desafios avançados (Fases 16 e 17).
-- [~] Biblioteca de fases e laboratório de experimentos (Fases 18 e 19).
-- [~] Novos corpos, sensores e capacidades (Fase 20).
-- [~] Robustez, desempenho e segurança dos dados (Fase 21).
-- [~] Cooperação, topologias e pesquisa experimental (Fase 22).
-- [~] Distribuição e ecossistema de fases (Fase 23).
+Referência: `main` no commit `ad11534` (2026-12-05). F1.A.1, F1.A.3 e F1.A.4 estão integrados. O CI aprovou 662 testes Python e 14 subtests, compilou o APK debug e publicou o artefato. Isso não equivale a testes JUnit/Kotlin, validação em aparelho, benchmark físico ou comprovação de aprendizagem.
 
+O estado por fase, com implementação, testes e lacunas separados, está em [docs/STATUS.md](docs/STATUS.md). A matriz é a fotografia atual; checklists antigos de `docs/PROJECT.md` foram preservados para rastreabilidade.
 
 ## Documentação
 
-A documentação está consolidada em [docs/INDEX.md](docs/INDEX.md), com os núcleos [PROJECT](docs/PROJECT.md), [EDITOR](docs/EDITOR.md), [ENGINE](docs/ENGINE.md), [OPERATIONS](docs/OPERATIONS.md), [HISTORY](docs/HISTORY.md), [DECISIONS](docs/DECISIONS.md) e [AUDITS](docs/AUDITS.md).
+A documentação está consolidada em [docs/INDEX.md](docs/INDEX.md), e a fotografia atual das 25 fases está em [docs/STATUS.md](docs/STATUS.md), com os núcleos [PROJECT](docs/PROJECT.md), [EDITOR](docs/EDITOR.md), [ENGINE](docs/ENGINE.md), [OPERATIONS](docs/OPERATIONS.md), [HISTORY](docs/HISTORY.md), [DECISIONS](docs/DECISIONS.md) e [AUDITS](docs/AUDITS.md).
 
 ## Tecnologias previstas
 
@@ -74,7 +65,7 @@ Android: protótipo de laboratório com núcleo Python (Chaquopy) e interface Ko
 
 ---
 
-Projeto em desenvolvimento. Consulte o [roadmap](docs/PROJECT.md), o [guia de testes automatizados](docs/OPERATIONS.md), os [resultados de testes](docs/OPERATIONS.md) e o [arquivo de retomada](RESUME_SESSION.md) para o estado detalhado.
+Projeto em desenvolvimento. Consulte [STATUS](docs/STATUS.md) para o estado real por fase, [PROJECT](docs/PROJECT.md) para visão e roadmap, [OPERATIONS](docs/OPERATIONS.md) para testes/builds e [RESUME_SESSION.md](RESUME_SESSION.md) para a próxima retomada.
 
 
 ## Experimentos controlados

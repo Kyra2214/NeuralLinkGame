@@ -4,6 +4,8 @@ A documentação foi consolidada em sete arquivos canônicos. O conteúdo histó
 
 ## Entrada rápida
 
+- [Estado real por fase e evidências](STATUS.md)
+
 - [Projeto, visão, roadmap e estado atual](PROJECT.md)
 - [Editor, fases e guia do usuário](EDITOR.md)
 - [Motor, física, sensores, aprendizagem e memória](ENGINE.md)
@@ -19,6 +21,6 @@ A documentação foi consolidada em sete arquivos canônicos. O conteúdo histó
 
 ## Regra de interpretação
 
-Implementação escrita, testes automatizados, build Android e validação em aparelho são evidências diferentes. Consulte `PROJECT.md` para o roadmap vigente e `OPERATIONS.md` para o estado de testes e builds antes de considerar uma capacidade validada.
+A matriz de estado em `STATUS.md` é a fotografia atual por fase. Implementação escrita, testes automatizados, build Android e validação em aparelho são evidências diferentes. Consulte `PROJECT.md` para o roadmap vigente e `OPERATIONS.md` para o estado de testes e builds antes de considerar uma capacidade validada.
 
 A consolidação reduz a fragmentação; os títulos `Fonte consolidada` permitem localizar o documento histórico de origem dentro do arquivo canônico.

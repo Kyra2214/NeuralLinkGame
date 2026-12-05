@@ -1,3 +1,17 @@
+# Changelog
+
+## 2026-12-05 — sincronização documental com o código
+
+- Criada [matriz canônica de estado por fase](docs/STATUS.md), referenciada pelo README, índice, roadmap e retomada.
+- Atualizados README, retomada e documentação operacional para a `main` no commit `ad11534`.
+- Registrada a evidência CI 47541420431: 662 testes Python e 14 subtests aprovados em 17,18 s; APK debug compilado e publicado.
+- Esclarecido que o workflow não executa JUnit/Kotlin, instrumentação, validação física, benchmarks em aparelho ou release.
+- Corrigida a referência operacional de Chaquopy para 17.2.0, conforme o version catalog atual.
+- Preservados registros CP anteriores como histórico; estados pendentes antigos não são a fotografia atual.
+- Nenhum arquivo de código, teste, configuração ou workflow foi alterado.
+
+---
+
 ## [Unreleased] - 2026-12-04
 
 ### CP-119 — eventos tardios, confirmação independente e contratos de editor

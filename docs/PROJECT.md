@@ -4,6 +4,8 @@
 
 ## Estado de manutenção — 2026-12-05
 
+**Fonte canônica do estado por fase:** [STATUS.md](STATUS.md), fotografia do commit `ad11534`. A matriz separa código presente, cobertura automatizada, CI, validação Android e resultados experimentais. Os checklists e notas CP abaixo são histórico de desenvolvimento e podem conter estados anteriores; não prevalecem sobre STATUS.md.
+
 A documentação foi reduzida a sete arquivos canônicos mais este índice: `PROJECT.md`, `EDITOR.md`, `ENGINE.md`, `OPERATIONS.md`, `HISTORY.md`, `DECISIONS.md` e `AUDITS.md`. O conteúdo dos documentos anteriores foi preservado nas seções `Fonte consolidada`, e os caminhos de navegação foram atualizados para os novos arquivos.
 
 As branches removidas nesta rodada foram somente branches comprovadamente absorvidas pela `main`, por ancestralidade Git ou por PR já mesclada com base `main`. Branches de experimentos ou de trabalho sem integração completa foram mantidas.
@@ -16,7 +18,7 @@ As branches removidas nesta rodada foram somente branches comprovadamente absorv
 
 O registro detalhado de cada submódulo está em [F1.A.1](F1A1_STABLE_FITNESS.md), [F1.A.3](F1A3_REEVALUABLE_SELECTION.md) e [F1.A.4](F1A4_STABLE_ELITISM.md). O próximo submódulo depois de F1.A.4 não está definido neste índice canônico; não iniciar F1.B/F1.C sem escolher o escopo e os critérios de aceite.
 
-**Nota de manutenção:** checklists das fases abaixo foram preservadas de documentos consolidados e contêm evidências históricas, inclusive marcações parciais e pendências de validação. Não devem ser interpretadas isoladamente como estado atual do código/CI. Para testes, builds e validação Android, consultar também [OPERATIONS.md](OPERATIONS.md).
+**Nota de manutenção:** os checklists detalhados abaixo preservam a sequência histórica de requisitos e CPs. Para o estado atual consolidado, use [STATUS.md](STATUS.md); para evidência de CI/build, use [OPERATIONS.md](OPERATIONS.md).
 
 
 ---

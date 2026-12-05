@@ -1,5 +1,30 @@
 # Audits
 
+## Auditoria de sincronização documental — 2026-12-05
+
+**Base:** `main` / `ad11534`. **Escopo:** leitura estática da documentação, estrutura de pacotes, testes existentes, configuração Android e workflow CI. Nenhum código de produção foi modificado.
+
+### Divergências corrigidas
+- README e retomada apontavam para snapshots e branches de 2026-12-04 que já não representavam a `main`.
+- Changelog tinha CP-119 e CI #591 como pendentes, sem distinguir histórico de estado atual.
+- Documentação operacional dizia Chaquopy 17.0.0, enquanto `android/gradle/libs.versions.toml` fixa 17.2.0.
+- Checklists misturavam implementação, testes escritos, testes executados, build APK e validação física.
+- Faltava uma matriz transversal das fases e das respectivas evidências.
+
+### Evidência usada
+- [Commit ad11534](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3).
+- [CI 47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431), conclusão `success`.
+- `.github/workflows/android-apk.yml`: pytest Python e `:app:assembleDebug`, com publicação do APK debug.
+- `android/gradle/libs.versions.toml`: AGP 8.7.3, Kotlin 2.0.21 e Chaquopy 17.2.0.
+- Código e testes em `src/`, `android/` e `tests/`.
+
+### Limites
+Esta auditoria não executou novamente testes, build, JUnit, instrumentação, aparelho físico ou experimentos comportamentais. A matriz [STATUS.md](STATUS.md) registra implementação e evidências sem inferir aprendizagem ou validação física. Infraestrutura experimental sem resultados permanece parcial.
+
+---
+
+# Audits
+
 > Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
 
 
