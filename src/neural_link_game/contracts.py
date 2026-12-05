@@ -28,12 +28,12 @@ class Component(Protocol):
 
 @runtime_checkable
 class IndividualPort(Protocol):
-    """Interface pública do indivíduo para o motor e o cérebro."""
+    """Interface pública do indivíduo; observação depende do mundo, ação não expõe o corpo."""
 
     @property
     def entity_id(self) -> EntityId: ...
 
-    def observe(self) -> tuple[float, ...]: ...
+    def observe(self, world: "WorldPort") -> tuple[float, ...]: ...
 
     def apply_action(self, action: tuple[float, ...], delta_seconds: float) -> None: ...
 
