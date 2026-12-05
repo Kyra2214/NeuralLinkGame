@@ -146,7 +146,7 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
     val walked = MaterialTheme.colorScheme.primary
     val fallback = MaterialTheme.colorScheme.secondary
     val ring = MaterialTheme.colorScheme.onSurface
-    val ratio = (preview.worldWidth / preview.worldHeight).coerceIn(0.5f, 2f)
+    val ratio = (preview.worldWidth / preview.worldHeight).coerceAtLeast(0.05f)
     // Interpolação exclusivamente visual: os alvos continuam sendo os estados exatos do núcleo.
     // O tempo acompanha a cadência do modo selecionado, com um piso para evitar saltos curtos.
     val animationDurationMs = when (ui.speed) {
@@ -180,15 +180,24 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
             .semantics { contentDescription = description },
     ) {
         @Suppress("UNUSED_VARIABLE") val redraw = ui.version // lê o contador para redesenhar a cada quadro
-        val sx = size.width / preview.worldWidth
-        val sy = size.height / preview.worldHeight
-        fun px(x: Float) = x * sx
-        fun py(y: Float) = size.height - y * sy
+        val camera = WorldCamera2D.fit(
+            size.width, size.height, preview.worldWidth, preview.worldHeight,
+        )
+        val sx = camera.scale
+        val sy = camera.scale
+        fun px(x: Float) = camera.worldToScreen(x, 0f).x
+        fun py(y: Float) = camera.worldToScreen(0f, y).y
 
         val divisions = 10
         for (i in 1 until divisions) {
-            drawLine(grid, Offset(size.width * i / divisions, 0f), Offset(size.width * i / divisions, size.height), strokeWidth = 1f)
-            drawLine(grid, Offset(0f, size.height * i / divisions), Offset(size.width, size.height * i / divisions), strokeWidth = 1f)
+            val worldX = preview.worldWidth * i / divisions
+            val worldY = preview.worldHeight * i / divisions
+            val verticalTop = camera.worldToScreen(worldX, preview.worldHeight)
+            val verticalBottom = camera.worldToScreen(worldX, 0f)
+            val horizontalLeft = camera.worldToScreen(0f, worldY)
+            val horizontalRight = camera.worldToScreen(preview.worldWidth, worldY)
+            drawLine(grid, verticalTop, verticalBottom, strokeWidth = 1f)
+            drawLine(grid, horizontalLeft, horizontalRight, strokeWidth = 1f)
         }
         // Quadrados já pisados.
         val cellSize = Size(maxOf(sx, 2f), maxOf(sy, 2f))
@@ -197,7 +206,7 @@ private fun LiveMap(ui: LiveUi, world: LiveWorld, memberColors: List<Color>) {
                 val col = LiveWorld.cellColumn(key)
                 val row = LiveWorld.cellRow(key)
                 val alpha = (0.18f + 0.1f * count).coerceAtMost(0.6f)
-                drawRect(walked.copy(alpha = alpha), Offset(col * sx, size.height - (row + 1) * sy), cellSize)
+                drawRect(walked.copy(alpha = alpha), camera.worldToScreen(col.toFloat(), (row + 1).toFloat()), cellSize)
             }
         }
         // Entidades encontradas.
