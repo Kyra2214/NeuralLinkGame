@@ -274,6 +274,7 @@ class PhysicsSystem:
         nearest = None
         nearest_distance_sq = float("inf")
         nearest_edge = None
+        nearest_edge_points = None
         for index, first in enumerate(corners):
             second = corners[(index + 1) % len(corners)]
             edge = second - first
@@ -292,6 +293,7 @@ class PhysicsSystem:
                 nearest_distance_sq = distance_sq
                 nearest = point
                 nearest_edge = edge
+                nearest_edge_points = (first, second)
 
         if nearest is None or nearest_edge is None:
             return None
@@ -302,23 +304,24 @@ class PhysicsSystem:
             if distance > 1e-12:
                 normal = outward.scaled(1.0 / distance)
             else:
-                # Centro exatamente sobre a aresta: transforma a normal local
-                # pela inversa da escala antes de aplicar a rotação.
-                local_normal = Vector2(nearest_edge.y, -nearest_edge.x)
-                local_normal = Vector2(
-                    local_normal.x / rectangle_entity.transform.scale.x,
-                    local_normal.y / rectangle_entity.transform.scale.y,
-                ).rotated(rectangle_entity.transform.rotation_radians)
-                length = (local_normal.x * local_normal.x + local_normal.y * local_normal.y) ** 0.5
-                if length <= 1e-12:
-                    return None
-                normal = local_normal.scaled(1.0 / length)
-                midpoint = nearest
+                # Centro exatamente sobre a aresta: calcula a normal no mundo
+                # e orienta-a para fora usando o centroide do retângulo.
+                first, second = nearest_edge_points
+                normal = Vector2(nearest_edge.y, -nearest_edge.x)
+                midpoint = first + (second - first).scaled(0.5)
+                centroid = Vector2(
+                    sum(point.x for point in corners) / len(corners),
+                    sum(point.y for point in corners) / len(corners),
+                )
                 if (
-                    (midpoint.x - center.x) * normal.x
-                    + (midpoint.y - center.y) * normal.y
+                    (midpoint.x - centroid.x) * normal.x
+                    + (midpoint.y - centroid.y) * normal.y
                 ) < 0:
                     normal = normal.scaled(-1.0)
+                length = (normal.x * normal.x + normal.y * normal.y) ** 0.5
+                if length <= 1e-12:
+                    return None
+                normal = normal.scaled(1.0 / length)
         else:
             penetration = radius - distance
             if penetration <= 0:
