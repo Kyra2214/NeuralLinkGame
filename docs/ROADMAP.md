@@ -374,7 +374,7 @@ Garantir que o corpo possa mudar sem reconstruir o cérebro ou os sistemas de po
 
 **Entrega:** indivíduo circular modular, com origem central e colisor separado do visual.
 
-**Estado:** componentes, indivíduo modular e visualização independente de corpo/colisor escritos. Integração com física, sensores concretos e validação final permanecem pendentes.
+**Estado:** componentes, indivíduo modular e visualização independente de corpo/colisor escritos. CP-093 alinha `IndividualPort` e `ActionReceiver` à API efetiva (`observe(world)`/`apply_action(...)`) e acrescenta regressões de separação visual/física e indivíduo sem cérebro. Integração completa com física, sensores concretos e validação final permanecem pendentes.
 
 ## Fase 4: física, colisões e navegação básica
 
@@ -396,7 +396,7 @@ Dar consistência física ao ambiente e às interações.
 
 **Entrega:** o círculo se movimenta e colide de maneira previsível.
 
-**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. Validação final permanece pendente.
+**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. CP-093 corrige a distância e a normal do contato círculo-retângulo usando segmentos em coordenadas do mundo, inclusive com rotação e escala não uniforme, e adiciona regressão geométrica. Validação final permanece pendente.
 
 ## Fase 5: editor visual de fases, núcleo
 
@@ -473,6 +473,15 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - O mapa ao vivo e a tela de teste de fase usam a mesma transformação para entidades, trajetórias, grade e dimensões físicas; a simulação e os dados de posição não são alterados.
 - Adicionados testes unitários para ajuste/centralização, conversão inversa e rejeição de dimensões inválidas. **Não executados**, conforme a instrução atual de reservar testes e builds para a validação final.
 - Estado parcial até revisão integrada, execução da suíte Android e inspeção visual em diferentes proporções de tela.
+
+## CP-093: contratos do indivíduo e contato círculo-retângulo em espaço de mundo
+
+- A interface `IndividualPort` agora corresponde ao indivíduo implementado: observação recebe `WorldPort` e ações entram por `apply_action`. `ModularIndividual` expõe esse adaptador sem entregar componentes ao cérebro.
+- Adicionadas regressões para corpo circular sem cérebro, observação/ação pelos contratos e independência entre raio visual e raio físico.
+- A colisão círculo-retângulo agora encontra o ponto mais próximo nos segmentos das arestas transformadas e calcula distância, normal e penetração em coordenadas do mundo. Isso evita falsos negativos/penetrações incorretas com rotação e escala não uniforme.
+- Adicionada regressão com retângulo rotacionado e escala X diferente da escala Y; a correção posicional deve encerrar exatamente no contato.
+- Atualizado `docs/PHYSICS.md` e o ADR-002 para refletir os contratos reais.
+- Testes adicionados, **não executados**. Nenhum build foi realizado; a validação continua reservada para o fechamento das fases.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 
