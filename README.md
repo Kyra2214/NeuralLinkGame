@@ -45,47 +45,7 @@ O protótipo atual combina um núcleo Python de simulação, percepção, redes 
 
 ## Documentação
 
-- [Índice navegável da documentação](docs/INDEX.md)
-- [Guia do usuário Android e CLI](docs/USER_GUIDE.md)
-- [Guia Android](docs/ANDROID.md)
-- [Especificação funcional e técnica](docs/FOUNDATION_SPEC.md)
-- [Arquitetura inicial](docs/ARCHITECTURE.md)
-- [Catálogo de elementos](docs/ELEMENT_CATALOG.md)
-- [Entidades do cenário](docs/SCENARIO_ENTITIES.md)
-- [Objetivos e lógica de fases](docs/OBJECTIVES.md)
-- [Ambiente de treinamento de referência](docs/REFERENCE_ENVIRONMENT.md)
-- [Sensores e observações](docs/SENSORS.md)
-- [Cérebro neural](docs/NEURAL_NETWORK.md)
-- [Aprendizado individual](docs/INDIVIDUAL_LEARNING.md)
-- [População e execução](docs/POPULATION.md)
-- [Memória individual e coletiva](docs/MEMORY.md)
-- [Arquitetura de memória populacional 2+X](docs/POPULATION_MEMORY_2_PLUS_X.md)
-- [Comportamento do Indivíduo e Regras de Sobrevivência](docs/Comportamento%20do%20Indiv%C3%ADduo%20e%20Regras%20de%20Sobreviv%C3%AAncia.md)
-- [Perfis corporais e interfaces sensório-motoras](docs/BODY_PROFILES.md)
-- [Integridade, backup e restauração](docs/DATA_INTEGRITY_BACKUP.md)
-- [Requisitos de hardware](docs/HARDWARE_REQUIREMENTS.md)
-- [Benchmark e robustez operacional](docs/PERFORMANCE.md)
-- [Resultados de testes](docs/TEST_RESULTS.md)
-- [Guia de testes automatizados e cobertura](docs/AUTOMATED_TESTS.md)
-- [Auditoria de sincronização documental](docs/audits/AUDIT_DOCUMENTATION_SYNC_2026-12-03.md)
-- [Auditoria da arquitetura de memória e da multiplicação de evidências](docs/audits/MEMORY_ARCHITECTURE_AUDIT.md)
-- [Migrações de dados](docs/DATA_INTEGRITY_BACKUP.md#migração-de-documentos-versionados)
-- [Cooperação multi-indivíduo](docs/COOPERATION.md)
-- [Evolução de topologias neurais](docs/TOPOLOGY_EVOLUTION.md)
-- [Protocolos de pesquisa controlada](docs/RESEARCH_PROTOCOLS.md)
-- [Curriculum e generalização](docs/CURRICULUM.md)
-- [Desafios avançados e interações](docs/ADVANCED_CHALLENGES.md)
-- [Dependências e licenças](docs/DEPENDENCIES.md)
-- [Visão do projeto](docs/PROJECT_VISION.md)
-- [Futuras ideias](docs/FUTURAS_IDEIAS.md): perfis especializados de agentes e possível camada cognitiva, registrados como propostas para depois da validação do sistema atual.
-- [Roadmap](docs/ROADMAP.md)
-- [Identidade visual](docs/BRAND.md)
-- [Fases demonstrativas](docs/EXAMPLE_PHASES.md)
-- [Guia do usuário](docs/USER_GUIDE.md)
-- [Guia técnico de extensões](docs/EXTENDING.md)
-- [Distribuição e pacotes portáteis](docs/DISTRIBUTION.md)
-- [Licença MIT](LICENSE)
-- [Notas de arquitetura e decisões](docs/DESIGN_NOTES.md)
+A documentação está consolidada em [docs/INDEX.md](docs/INDEX.md), com os núcleos [PROJECT](docs/PROJECT.md), [EDITOR](docs/EDITOR.md), [ENGINE](docs/ENGINE.md), [OPERATIONS](docs/OPERATIONS.md), [HISTORY](docs/HISTORY.md), [DECISIONS](docs/DECISIONS.md) e [AUDITS](docs/AUDITS.md).
 
 ## Tecnologias previstas
 
@@ -110,16 +70,16 @@ O objetivo de longo prazo é investigar até onde uma população de agentes com
 
 ## Plataformas
 
-Android: protótipo de laboratório com núcleo Python (Chaquopy) e interface Kotlin/Compose. O CI compila o APK debug; testes em aparelho e validação física continuam pendentes. Veja `docs/ANDROID.md`.
+Android: protótipo de laboratório com núcleo Python (Chaquopy) e interface Kotlin/Compose. O CI compila o APK debug; testes em aparelho e validação física continuam pendentes. Veja `docs/OPERATIONS.md`.
 
 ---
 
-Projeto em desenvolvimento. Consulte o [roadmap](docs/ROADMAP.md), o [guia de testes automatizados](docs/AUTOMATED_TESTS.md), os [resultados de testes](docs/TEST_RESULTS.md) e o [arquivo de retomada](RESUME_SESSION.md) para o estado detalhado.
+Projeto em desenvolvimento. Consulte o [roadmap](docs/PROJECT.md), o [guia de testes automatizados](docs/OPERATIONS.md), os [resultados de testes](docs/OPERATIONS.md) e o [arquivo de retomada](RESUME_SESSION.md) para o estado detalhado.
 
 
 ## Experimentos controlados
 
-> Regra do projeto: experimentos existem só em documentos, nunca no código (ver `docs/ARCHITECTURE.md`).
+> Regra do projeto: experimentos existem só em documentos, nunca no código (ver `docs/ENGINE.md`).
 
 
 
@@ -133,4 +93,4 @@ PYTHONPATH=src python -m neural_link_game.examples.render_spatial_map \
   --output artifacts/<experimento>/spatial-map.html
 ```
 
-O observatório é exclusivo do pesquisador e não fornece o mapa global aos cérebros. Consulte [a documentação do observatório](docs/SPATIAL_MAP_OBSERVATORY.md) para filtros, interpretação e atualização.
+O observatório é exclusivo do pesquisador e não fornece o mapa global aos cérebros. Consulte [a documentação do observatório](docs/ENGINE.md) para filtros, interpretação e atualização.

@@ -1,3 +1,404 @@
+# Project
+
+> Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
+
+## Estado de manutenção — 2026-12-05
+
+A documentação foi reduzida a sete arquivos canônicos mais este índice: `PROJECT.md`, `EDITOR.md`, `ENGINE.md`, `OPERATIONS.md`, `HISTORY.md`, `DECISIONS.md` e `AUDITS.md`. O conteúdo dos documentos anteriores foi preservado nas seções `Fonte consolidada`, e os caminhos de navegação foram atualizados para os novos arquivos.
+
+As branches removidas nesta rodada foram somente branches comprovadamente absorvidas pela `main`, por ancestralidade Git ou por PR já mesclada com base `main`. Branches de experimentos ou de trabalho sem integração completa foram mantidas.
+
+
+---
+
+## Fonte consolidada: `PROJECT_VISION.md`
+
+# NeuralLinkGame: visão do projeto
+
+## 1. Objetivo
+
+> **Regra central do projeto:** o usuário fornece o objetivo; o agente deve descobrir por conta própria como alcançá-lo. O ambiente pode expor regras, observações e consequências, mas não deve entregar ao cérebro uma sequência de movimentos, uma rota pronta ou uma estratégia específica para fazê-lo passar.
+
+## Direção atual — motor agnóstico de jogos
+
+O NeuralLinkGame está sendo construído como o cérebro e o motor de execução de agentes para jogos, não como um bot específico de um único título. A arquitetura deve separar a inteligência da interface e do jogo hospedeiro, permitindo que o agente perceba o estado, escolha ações, receba feedback, aprenda e persista conhecimento.
+
+O ambiente simples de grade e objetivo A→B é um laboratório de desenvolvimento e observabilidade. Ele não define os limites da inteligência nem a interface final do produto. O primeiro jogo externo considerado para um benchmark futuro é Pokémon FireRed; isso é uma meta de validação futura, não uma capacidade atualmente concluída.
+
+A prioridade de implementação é o motor, os contratos de percepção/ação e o comportamento emergente. Editor, animações e aparência são ferramentas auxiliares para construir e observar experiências, não substitutos da validação do cérebro.
+
+
+Construir um laboratório de agentes artificiais que aprendem a resolver jogos e desafios por experiência, evolução e compartilhamento de descobertas.
+
+O projeto não começa com uma IA generativa nem com um modelo pré-treinado. O foco inicial é compreender e implementar mecanismos fundamentais de redes neurais, aprendizado e evolução.
+
+Pergunta orientadora:
+
+> Uma população de agentes inicialmente sem conhecimento consegue desenvolver, acumular e reutilizar habilidades para resolver desafios cada vez mais difíceis?
+
+## 2. Os três pilares
+
+### 2.1 Agente individual
+
+Cada indivíduo terá seu próprio estado interno e mecanismo de decisão. Ele observa o ambiente, escolhe ações, recebe consequências e ajusta seu comportamento.
+
+A implementação de neurônios, conexões, pesos e mecanismo de aprendizado será autoral. A arquitetura exata ainda será definida.
+
+O cérebro será independente da representação física do indivíduo. Ele receberá observações por uma interface e enviará decisões por uma interface de ações, sem precisar conhecer os detalhes internos do corpo ou do colisor.
+
+### 2.2 População e gerações
+
+Vários indivíduos enfrentam o mesmo desafio. A população é avaliada e, ao final de um ciclo, indivíduos podem ser selecionados para reprodução, mutação e formação da próxima geração.
+
+O tamanho inicial sugerido é de 10 indivíduos, apenas como parâmetro do primeiro experimento. O tamanho deverá ser configurável.
+
+A evolução não deve ser confundida com o aprendizado individual: são mecanismos complementares, mas distintos.
+
+### 2.3 Memória coletiva permanente
+
+O conhecimento descoberto pertence ao projeto, não ao indivíduo que o descobriu.
+
+Exemplo: um agente comete centenas de erros, encontra uma passagem segura e termina com pontuação negativa. Mesmo que seja eliminado, a descoberta válida deve continuar armazenada e poderá ser consultada por outros indivíduos.
+
+A memória coletiva será independente da sobrevivência, da pontuação e da linhagem genética dos agentes.
+
+## 3. Indivíduo modular: corpo, colisor e cérebro
+
+O indivíduo será composto por partes independentes, inspirado conceitualmente na composição de nós e componentes de motores de jogos. O NeuralLinkGame implementará seu próprio sistema, sem depender do Godot.
+
+Estrutura conceitual:
+
+- **Transform:** posição e orientação no mundo. A origem local do indivíduo será o ponto (0, 0).
+- **Body/Visual:** aparência e geometria visual.
+- **Collider:** forma física usada para detectar colisões, independente da aparência.
+- **Sensors:** percepção do ambiente.
+- **Movement/Actions:** capacidades de movimento e execução de ações.
+- **NeuralNetwork:** rede neural exclusiva do indivíduo.
+- **Memory:** memória individual, separada da memória coletiva.
+
+### Primeiro corpo
+
+A primeira versão utilizará somente um círculo. O centro do círculo será a origem local (0, 0), e o colisor circular ficará ao redor desse centro, com raio configurável.
+
+A posição do indivíduo no mundo será controlada pelo Transform. O colisor acompanha a transformação, mas sua geometria permanece definida em coordenadas locais.
+
+### Expansão futura
+
+No futuro, o corpo poderá ser substituído ou ampliado para representar robôs, personagens humanoides, animais ou outras formas. Essa troca não deverá exigir reconstruir a rede neural, a população, o sistema de gerações ou a memória coletiva.
+
+O primeiro protótipo não precisa implementar esses corpos adicionais. A arquitetura apenas deve evitar acoplamentos que impeçam essa evolução.
+
+**Princípio:** o cérebro não depende do corpo; o corpo não contém o cérebro. Ambos se comunicam por interfaces estáveis.
+
+## 4. Editor visual de fases
+
+O NeuralLinkGame terá um editor visual próprio para construir fases em uma área de edição baseada em grade, operada por toque no Android.
+
+O usuário poderá posicionar, configurar, girar e organizar elementos, como em um editor de mapas de jogos 2D.
+
+### Elementos planejados
+
+- caminhos, pisos e plataformas;
+- paredes e obstáculos;
+- armadilhas;
+- portas e passagens;
+- teletransportadores;
+- itens e objetos manipuláveis;
+- inimigos e outras entidades;
+- pontos de início e chegada.
+
+Cada elemento poderá possuir propriedades e regras próprias. As entidades poderão receber objetivos e comportamentos configuráveis, conforme o tipo.
+
+### Entidades do ambiente e indivíduos neurais
+
+É importante separar as entidades que compõem o cenário dos indivíduos controlados pela população neural.
+
+Por exemplo, em uma fase:
+
+- a bola é o indivíduo e possui sua própria rede neural;
+- um inimigo pode patrulhar uma região ou perseguir a bola seguindo regras configuradas;
+- uma chave pode ser um objeto que precisa ser encontrado e transportado;
+- uma porta pode abrir somente quando determinada condição for satisfeita.
+
+Assim, a rede neural do indivíduo não será confundida com a lógica de todas as entidades do jogo.
+
+### Objetivos e condições
+
+O editor deverá evoluir para permitir configurar objetivos simples e compostos. Uma fase poderá exigir uma sequência de condições, como encontrar uma chave, evitar um inimigo, transportar um objeto e alcançar a saída.
+
+O formato de dados das fases, o sistema de eventos e a linguagem de regras ainda serão detalhados antes da implementação.
+
+## 5. Primeiro experimento: encontrar a chegada
+
+Criar um percurso simples, visto de cima, no qual uma bola controlada por um agente precisa alcançar uma linha de chegada.
+
+- O agente não recebe a rota correta.
+- Precisa explorar e aprender por tentativa e consequência.
+- O ambiente registra movimentos, colisões, erros, mortes e chegada.
+- O experimento deve permitir repetir o mesmo mapa e também gerar variações.
+- O desempenho deve considerar conclusão, tempo e ações utilizadas.
+
+O primeiro ambiente deve ser pequeno o bastante para facilitar a depuração, mas completo o suficiente para demonstrar observação, decisão, ação, consequência e aprendizado.
+
+## 6. Progressão de desafios
+
+A progressão abaixo é uma proposta inicial. A ordem e a granularidade poderão mudar.
+
+1. Encontrar uma linha de chegada em percurso simples.
+2. Encontrar a chegada em posições diferentes.
+3. Reconhecer e evitar armadilhas.
+4. Contornar obstáculos.
+5. Identificar e lidar com inimigos.
+6. Reconhecer caminhos que retornam ao início.
+7. Investigar teletransportes, incluindo destinos perigosos.
+8. Resolver enigmas simples.
+9. Resolver enigmas mais complexos.
+10. Eliminar inimigos quando essa for a condição do desafio.
+11. Encontrar e arrastar um objeto para liberar uma passagem.
+12. Derrotar um inimigo, transportar o corpo até um local específico e então liberar uma porta.
+13. Explorar uma área extensa para encontrar um objeto necessário muito distante.
+14. Combinar habilidades anteriores em tarefas com múltiplas etapas e objetivos de longo prazo.
+
+A progressão deve testar transferência de conhecimento, e não apenas memorização de um mapa específico.
+
+## 7. Pontuação inicial proposta pelo usuário
+
+| Evento | Pontos |
+|---|---:|
+| Descoberta nova e válida | +2 |
+| Utilizar uma descoberta já conhecida | 0 |
+| Errar o caminho | -1 |
+| Morrer | -1 |
+
+A descoberta precisa representar conhecimento útil e contextual, não simplesmente um movimento diferente.
+
+Uma descoberta deve ser preservada mesmo quando o indivíduo que a encontrou termina com saldo negativo ou é eliminado.
+
+A definição operacional de descoberta, sua validação e a identificação de duplicatas ainda serão detalhadas. A pontuação de exploração também deverá ser analisada separadamente das métricas de conclusão e eficiência, sem alterar as regras acima sem decisão explícita.
+
+## 8. O que significa aprender
+
+O sistema deverá distinguir:
+
+- experiência individual de um agente;
+- parâmetros internos do agente, como pesos e conexões;
+- conhecimento factual compartilhado, registrado na memória coletiva;
+- desempenho em uma tarefa específica;
+- capacidade de reutilizar conhecimento em mapas e tarefas diferentes.
+
+Compartilhar uma descoberta não significa automaticamente copiar os pesos de um indivíduo para todos os demais. A política de compartilhamento e herança será definida na arquitetura.
+
+## 9. Visualização e observabilidade
+
+O laboratório deverá permitir acompanhar:
+
+- indivíduos ativos e eliminados;
+- geração atual;
+- tentativas e tempo de execução;
+- descobertas novas e reutilizadas;
+- erros, colisões e mortes;
+- agentes que concluíram o objetivo;
+- evolução das métricas ao longo das gerações;
+- conteúdo e contexto das descobertas coletivas.
+
+A visualização é uma ferramenta de observação científica, não apenas um enfeite.
+
+## 10. Critérios de sucesso
+
+1. Um agente aprende a resolver o ambiente inicial.
+2. A população melhora ao longo das gerações.
+3. Descobertas permanecem disponíveis após a eliminação de seus autores.
+4. Outros indivíduos conseguem aproveitar conhecimento compartilhado.
+5. Habilidades anteriores não desaparecem quando novos desafios são introduzidos.
+6. O sistema lida com variações de mapas, evitando depender de uma única rota decorada.
+7. O editor permite criar e salvar fases sem alterar o código do motor ou do cérebro.
+8. É possível trocar a composição física do indivíduo sem reescrever os sistemas de população e memória.
+
+## 11. Limites e decisões em aberto
+
+Ainda não foram fechados:
+
+- arquitetura da rede neural;
+- algoritmo de aprendizado individual;
+- método de seleção e reprodução;
+- mutação e eventual cruzamento de redes;
+- momento em que descobertas se tornam visíveis para os demais agentes;
+- formato de observação e espaço de ações;
+- critérios formais de validação de uma descoberta;
+- armazenamento e versionamento da memória;
+- política de diversidade e prevenção de convergência prematura;
+- formato de arquivo das fases;
+- sistema de componentes e ciclo de vida das entidades;
+- modelo de eventos e regras configuráveis no editor;
+- interface e fluxo de trabalho do editor visual.
+
+Essas decisões devem ser discutidas e registradas antes de serem tratadas como requisitos definitivos.
+
+---
+
+## Fonte consolidada: `FOUNDATION_SPEC.md`
+
+# NeuralLinkGame: especificação funcional e técnica inicial
+
+**Status:** especificação de fundação. Não substitui as decisões experimentais ainda abertas em `DESIGN_NOTES.md`.
+
+## 1. Perfis de uso
+
+O projeto começa como ferramenta local, voltada a uma pessoa que cria desafios e conduz experimentos. Não há requisito de conta, serviço remoto ou colaboração online nesta etapa.
+
+### 1.1 Autor de fases
+- Cria, abre, edita, valida e organiza fases.
+- Posiciona, gira e configura elementos e entidades.
+- Executa testes manuais da fase antes de treinar agentes.
+- Importa e exporta arquivos de fase.
+
+### 1.2 Pesquisador/operador de experimentos
+- Configura ambiente, população, sementes e parâmetros de execução.
+- Inicia, pausa, retoma e encerra experimentos.
+- Observa indivíduos, gerações, métricas, trajetórias e descobertas.
+- Compara execuções e exporta resultados.
+
+### 1.3 Desenvolvedor de extensões
+- Adiciona componentes, sensores, ações, entidades e tipos de objetivo.
+- Usa interfaces documentadas sem precisar alterar sistemas não relacionados.
+- Cria novos corpos sem acoplar a rede neural à geometria física.
+
+Uma mesma pessoa pode exercer todos os perfis. Não haverá permissões ou autenticação no protótipo local.
+
+## 2. Vocabulário e ciclo de vida
+
+- **Projeto:** contêiner local que reúne fases, configurações, experimentos e metadados.
+- **Fase:** definição versionada de um mundo, entidades, regras, objetivos e ponto(s) de início.
+- **Episódio:** execução delimitada de uma fase sob uma configuração e uma semente determinadas.
+- **Tentativa:** participação de um indivíduo em um episódio. Uma fase pode conter tentativas de vários indivíduos, conforme o modo de execução.
+- **Indivíduo:** agente com identidade própria, componentes físicos, sensores, ações, estado e cérebro próprio quando conectado.
+- **Geração:** conjunto/população submetido a um ciclo comum de avaliação e evolução.
+- **Experimento:** unidade reproduzível que reúne fase(s), população, parâmetros, sementes, versão do código e resultados.
+- **Descoberta candidata:** registro de uma observação, ação e consequência que pode representar conhecimento novo. Ainda não é conhecimento validado.
+- **Descoberta validada:** descoberta candidata que passou pelos critérios de novidade, contexto e validação definidos no subsistema de memória.
+
+### 2.1 Ciclo de episódio
+1. Resolver a versão imutável da fase e a configuração do episódio.
+2. Inicializar o mundo e os indivíduos com sementes registradas.
+3. Executar passos de simulação, coletando observações, ações e eventos.
+4. Encerrar por objetivo concluído, morte/falha, limite de passos ou cancelamento.
+5. Persistir o resultado e os registros configurados.
+6. Encaminhar descobertas candidatas para validação, sem depender da pontuação ou sobrevivência do autor.
+
+A tentativa é a participação individual; o episódio é a execução do ambiente. Essa distinção permite que vários indivíduos compartilhem condições do mesmo episódio sem compartilhar estado interno.
+
+### 2.2 Ciclo de geração
+Uma geração agrupa indivíduos avaliados sob regras comparáveis. Aprendizado individual, avaliação, seleção e reprodução são etapas distintas. O algoritmo de evolução permanece em aberto até a fase correspondente.
+
+### 2.3 Ciclo de experimento
+Um experimento referencia versões exatas de fases, parâmetros, sementes, versão do programa e versão do conhecimento coletivo. Resultados não devem ser sobrescritos por uma execução posterior.
+
+## 3. Critérios de aceite por sistema
+
+Os critérios abaixo são condições observáveis de aceite, não afirmações de implementação concluída.
+
+| Sistema | Critério mínimo de aceite |
+|---|---|
+| Fundamentos e configuração | Configuração inválida produz erro compreensível; semente repetida reproduz a sequência pseudoaleatória do mesmo fluxo. |
+| Motor 2D | Atualização lógica funciona sem renderização; pausa, passo único e reinício têm efeitos distintos e previsíveis. |
+| Componentes/indivíduo | Componentes são anexáveis/removíveis por contrato; Transform usa origem local central; corpo visual e colisor são independentes. |
+| Física | Colisões e limites produzem resultados consistentes nas mesmas condições iniciais. |
+| Editor | Criar, selecionar, mover, girar, configurar, desfazer/refazer, salvar e reabrir uma fase preserva os dados. |
+| Biblioteca de elementos | Elementos têm tipo, ID estável e propriedades validadas; referências inválidas são reportadas. |
+| Entidades do cenário | Comportamentos são configuráveis e não usam o cérebro da população por acidente. |
+| Objetivos/eventos | Condições simples e compostas têm resultado determinístico e podem ser inspecionadas. |
+| Ambiente de treinamento | Uma fase pode ser executada manualmente e por controlador de referência; sucesso, falha e morte são distinguíveis. |
+| Sensores | O cérebro recebe somente observações explicitamente expostas pelo contrato; observações podem ser inspecionadas. |
+| Cérebro neural | Entradas/saídas têm dimensões declaradas; propagação e persistência são reproduzíveis com parâmetros iguais. |
+| Aprendizado individual | O ciclo observar-decidir-agir-consequência gera histórico e permite comparar estado anterior e posterior. |
+| População | Cada indivíduo possui estado isolado; tamanho e sementes são configuráveis; resultados são rastreáveis por ID. |
+| Evolução | Gerações, parentesco, seleção e alterações de parâmetros ficam registrados; descobertas não são descartadas por pontuação negativa. |
+| Memória coletiva | Descobertas validadas persistem após morte/eliminação do autor e são consultáveis com seu contexto. |
+| Curriculum/generalização | Avaliação inclui fases inéditas e mede retenção/transferência, não apenas desempenho em mapas vistos. |
+| Desafios avançados | Interações e objetivos compostos podem ser descritos pela fase sem codificar a solução no cérebro. |
+| Editor avançado | Fluxos de edição, teste, inspeção e organização funcionam sem editar código-fonte da engine. |
+| Laboratório | Um experimento pode ser reproduzido por versão da fase, semente, parâmetros e versão do conhecimento. |
+| Novos corpos | Um corpo adicional implementa os contratos sem alterar população, gerações ou memória coletiva. |
+| Robustez/dados | Backup e recuperação preservam fases, experimentos e descobertas; migrações são explícitas e reversíveis quando possível. |
+| Pesquisa experimental | Variantes são comparáveis sob protocolo registrado; resultados negativos também são preservados. |
+| Distribuição | Uma instalação limpa consegue abrir exemplos, criar fase e executar um experimento seguindo a documentação. |
+
+## 4. Dados que precisam ser persistidos
+
+### 4.1 Projeto e fases
+- ID do projeto, nome, versão do formato e metadados.
+- ID estável da fase, versão, dimensões/unidades, entidades, componentes, propriedades, camadas, objetivos e referências.
+- Histórico de alterações suficiente para identificar a versão usada por um experimento.
+
+### 4.2 Execução e experimentos
+- ID do experimento, fase e versão exata, parâmetros, sementes e versão do programa.
+- ID do episódio/tentativa, indivíduo, geração, estado inicial/final, eventos, observações e ações conforme política de registro.
+- Resultados: conclusão, duração/passos, erros, colisões, mortes e pontuação, sem misturar dimensões diferentes.
+- Checkpoints necessários para retomar execuções longas.
+
+### 4.3 Indivíduos e evolução
+- Identidade, linhagem, geração e estado do indivíduo.
+- Arquitetura e parâmetros neurais, estado interno persistível e configuração de componentes.
+- Métricas e histórico de avaliação usados na seleção.
+
+### 4.4 Conhecimento
+- Descobertas candidatas e validadas, contexto, evidências, origem, episódio, autor, estado de validação e histórico.
+- Relações entre descobertas equivalentes, contraditórias ou contextualmente incompatíveis.
+- A identidade do autor é metadado de proveniência; a validade não depende de ele sobreviver.
+
+### 4.5 Política de integridade
+- Dados de origem não são silenciosamente sobrescritos.
+- Formatos persistidos têm versão explícita.
+- Migrações devem registrar versão de origem e destino.
+- Exportações devem incluir metadados suficientes para interpretar o conteúdo.
+
+## 5. Estratégia de formatos e versionamento
+
+1. Arquivos de fase usarão JSON UTF-8, com um campo obrigatório `schema_version`, IDs estáveis e tipos explícitos.
+2. A primeira versão do esquema será definida e validada antes da implementação do salvamento do editor. Este documento define a estratégia, não congela prematuramente todos os campos.
+3. Configurações de projeto e experimento também terão versão de esquema explícita.
+4. Dados tabulares e relacionais de execução/conhecimento poderão usar SQLite; arquivos de fase continuarão portáteis e independentes do banco.
+5. Cada experimento guardará a versão exata da fase e do código. Uma fase editada depois gera nova versão, sem alterar a referência histórica.
+6. Mudanças incompatíveis exigem migração explícita. O carregador deve rejeitar versões desconhecidas com mensagem acionável, nunca interpretar silenciosamente como versão atual.
+7. Exportações portáteis devem incluir fase(s), metadados e referências necessárias, sem incorporar dependências ou código de terceiros sem revisão.
+
+## 6. Processo de decisões técnicas (ADR)
+
+Decisões arquiteturais relevantes serão registradas em `docs/DECISIONS.mdADR-NNN-titulo.md` e indexadas em `docs/PROJECT.md`.
+
+Cada ADR contém:
+- contexto e problema;
+- decisão e estado: proposta, aceita, substituída ou rejeitada;
+- alternativas consideradas;
+- consequências positivas, negativas e riscos;
+- dependências e impacto nos formatos persistidos;
+- data e referência aos commits relacionados.
+
+Uma proposta não vira decisão aceita apenas por aparecer em documentação ou código. Decisões que afetem requisitos do usuário devem preservar a regra original ou registrar claramente a mudança e sua justificativa.
+
+## 7. Decisões deliberadamente não fechadas
+
+Esta especificação não escolhe:
+- arquitetura neural, topologia ou funções de ativação;
+- mecanismo de aprendizado individual;
+- seleção, mutação, elitismo ou cruzamento;
+- definição matemática final de aptidão;
+- critério formal de descoberta válida, novidade e confiança;
+- momento exato de disponibilização do conhecimento coletivo;
+- política de compartilhamento de pesos neurais;
+- linguagem final de regras/condições do editor;
+- biblioteca gráfica ou dependências externas.
+
+Esses tópicos permanecem em aberto até que seus requisitos sejam estudados na fase correspondente. A especificação não autoriza substituir o núcleo autoral por bibliotecas prontas.
+
+## 8. Limites desta entrega
+
+Este documento completa a especificação inicial da Fase 0. Não implementa motor, editor, cérebro, aprendizado, evolução ou persistência. Esses itens continuam pendentes no roadmap até existir código integrado e validação na etapa final.
+
+---
+
+## Fonte consolidada: `ROADMAP.md`
+
 # NeuralLinkGame: roadmap completo
 
 Este documento é o plano mestre do NeuralLinkGame. Ele descreve a evolução do projeto desde a especificação até um laboratório completo de criação de fases, aprendizado neural, evolução populacional e memória coletiva.
@@ -18,7 +419,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - CP-074/075/076 estão compiladas no build debug mais recente, mas integração Android e comportamento em aparelho continuam pendentes de validação física. CP-076 continua heurística até benchmark real.
 - CP-077: protocolo de benchmark pronto, sem medições físicas.
 - CP-078: infraestrutura de release/SBOM não significa release autorizada ou publicada. O foco atual permanece no protótipo; nenhuma release deve ser preparada como prioridade.
-- Índice da cobertura e escopo real do workflow: [AUTOMATED_TESTS.md](AUTOMATED_TESTS.md). Histórico de números: [TEST_RESULTS.md](TEST_RESULTS.md).
+- Índice da cobertura e escopo real do workflow: [AUTOMATED_TESTS.md](OPERATIONS.md). Histórico de números: [TEST_RESULTS.md](OPERATIONS.md).
 
 
 ## MEM-02: confirmação independente de descobertas coletivas (parcial)
@@ -82,7 +483,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 - Inspecionados `PhaseEditorScreen`, `EditorDraft`, `DraftHistory`, `NlgViewModel`, `NlgRepository`, `grid_phase.py`, `PhaseValidator`, `PhaseGallery` e o codec de fase.
 - Confirmada a edição de fases existentes criadas pelo editor: `phaseDraft` lê `metadata.grid_editor`, `EditorDraft` reconstrói o rascunho canônico e `phases.create_from_grid` atualiza a mesma identidade com revisão incrementada.
-- Fases legadas/externas sem `metadata.grid_editor` não são reconstruídas por aproximação; continuam disponíveis para visualização. `docs/ANDROID.md` foi corrigido para refletir essa limitação.
+- Fases legadas/externas sem `metadata.grid_editor` não são reconstruídas por aproximação; continuam disponíveis para visualização. `docs/OPERATIONS.md` foi corrigido para refletir essa limitação.
 - O editor já possui zoom/pan, grade, A/B, seleção, operações individuais/em grupo, rotação, offsets contínuos, clipboard, undo/redo, camadas e salvamento/validação no núcleo. Propriedades avançadas de entidades pertencem à Fase 6.
 - Não houve alteração de código de produção. Testes JUnit/Python e build Android não foram executados nesta missão.
 
@@ -168,7 +569,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 
 ## Auditoria de evolução entre gerações (CP-061, parcial)
-> Relatório consolidado: [Auditoria técnica CP-060 a CP-071](audits/AUDIT_CP060_CP071_2026-12-02.md).
+> Relatório consolidado: [Auditoria técnica CP-060 a CP-071](AUDITS.md).
 
 ## CP-076: perfis adaptativos de recursos móveis
 
@@ -480,7 +881,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - Adicionadas regressões para corpo circular sem cérebro, observação/ação pelos contratos e independência entre raio visual e raio físico.
 - A colisão círculo-retângulo agora encontra o ponto mais próximo nos segmentos das arestas transformadas e calcula distância, normal e penetração em coordenadas do mundo. Isso evita falsos negativos/penetrações incorretas com rotação e escala não uniforme.
 - Adicionada regressão com retângulo rotacionado e escala X diferente da escala Y; a correção posicional deve encerrar exatamente no contato.
-- Atualizado `docs/PHYSICS.md` e o ADR-002 para refletir os contratos reais.
+- Atualizado `docs/ENGINE.md` e o ADR-002 para refletir os contratos reais.
 - Testes adicionados, **não executados**. Nenhum build foi realizado; a validação continua reservada para o fechamento das fases.
 
 ## CP-094: resolução simultânea dos limites do mundo
@@ -684,7 +1085,7 @@ Implementar o mecanismo neural do projeto sem delegar o cérebro a uma bibliotec
 - Identificados produtores automáticos de descoberta para célula nova, item, porta, entidade, objetivo e solução da fase.
 - `report_wrong_path()` não possui chamadores identificados; colisões não são promovidas a erro semântico.
 - `EpisodeComparison` existe, mas o fluxo do laboratório para selecionar e apresentar comparação antes/depois ainda não está integrado. Visualização individual pertence à Fase 24.
-- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md](audits/AUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md).
+- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE12_INDIVIDUAL_LEARNING_2026-12-04.md](AUDITS.md).
 - Próximo: auditoria da Fase 13, população e execução paralela.
 
 ## Fase 12: indivíduo neural e aprendizado individual
@@ -716,7 +1117,7 @@ Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experi�
 - Auditoria confirmou fábrica, IDs/seeds distintos, mundos e cérebros isolados, runner lockstep, lote headless, threads opcionais, execução cooperativa em duas fases, estados e limites de recursos.
 - Corrigida divergência: o executor A→B usava 5 indivíduos por padrão embora a referência da fábrica e do Roadmap seja 10. Agora o padrão e a ajuda da CLI indicam 10; tamanho explícito continua permitido.
 - Visualização simultânea e acompanhamento visual pertencem à Fase 24. Threads não são declaradas mais rápidas sem benchmark.
-- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE13_POPULATION_2026-12-04.md](audits/AUDIT_PHASE13_POPULATION_2026-12-04.md).
+- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE13_POPULATION_2026-12-04.md](AUDITS.md).
 - Próximo: auditoria da Fase 14, avaliação, seleção e evolução.
 
 ## Fase 13: população e execução paralela
@@ -747,7 +1148,7 @@ Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáve
 - Corrigido o checkpoint para persistir `SimulationConfig.max_duration_seconds`; arquivos antigos sem o campo permanecem compatíveis.
 - Removida chave duplicada `hard_memory_limit_bytes` dos metadados do coordenador.
 - Testes de regressão adicionados, não executados. Nenhum build, benchmark ou experimento executado.
-- Auditoria: [AUDIT_PHASE14_EVOLUTION_2026-12-04.md](audits/AUDIT_PHASE14_EVOLUTION_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE14_EVOLUTION_2026-12-04.md](AUDITS.md).
 - Próximo: auditoria da Fase 15, memória individual e memória coletiva.
 
 ## Fase 14: avaliação, seleção e evolução
@@ -784,7 +1185,7 @@ Criar o ciclo de gerações e permitir que a população evolua.
 - Corrigida promoção de candidato com payload inicial incompleto: payload passa a usar a primeira evidência independente completa.
 - Documentada a arquitetura 2+X e o banco auxiliar isolado por experimento; chat mantém TTL de duas rodadas, leitura contínua e arquivamento antes da expiração.
 - Testes de regressão adicionados, não executados. Nenhum build, benchmark ou experimento executado.
-- Auditoria: [AUDIT_PHASE15_MEMORY_2026-12-04.md](audits/AUDIT_PHASE15_MEMORY_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE15_MEMORY_2026-12-04.md](AUDITS.md).
 - Próximo: auditoria da Fase 16, curriculum e generalização.
 
 ## Fase 15: memória individual e memória coletiva
@@ -821,7 +1222,7 @@ Garantir que conhecimento útil não desapareça com o indivíduo que o descobri
 - Corrigido o split para rejeitar um mesmo `phase_id` ligado a fontes diferentes e duplicatas de fase/revisão.
 - Flags serializadas de retenção/transferência agora exigem booleanos reais; identidade e geração são validadas.
 - Testes de regressão adicionados, não executados. Nenhum build, benchmark ou experimento executado.
-- Auditoria: [AUDIT_PHASE16_CURRICULUM_2026-12-04.md](audits/AUDIT_PHASE16_CURRICULUM_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE16_CURRICULUM_2026-12-04.md](AUDITS.md).
 - Próximo: auditoria da Fase 17, desafios avançados e interações.
 
 ## Fase 16: curriculum e generalização
@@ -851,7 +1252,7 @@ Ensinar habilidades progressivamente sem transformar o sistema em memorizador de
 - Confirmados loader/runtime de armadilhas, saúde, inventário, chaves/portas, teletransportadores, rotas, inimigos, CarrySystem, regras e grafo de objetivos.
 - Confirmado contrato documentado: armadilhas de contato/proximidade rearmam após a zona esvaziar; armadilhas temporizadas são de disparo único nesta versão. Teste de regressão adicionado para impedir mudança acidental dessa semântica.
 - Lacunas preservadas: interações manuais ainda dependem de regras; perseguição sem oclusão; patrulha/guarda cinemáticas; sem combate; mapas compostos e navegação ainda não executados.
-- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md](audits/AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md).
+- Nenhum teste, build, benchmark ou experimento executado. Auditoria: [AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md](AUDITS.md).
 - Próximo: auditoria da Fase 18, editor avançado e experiência de criação.
 
 ## Fase 17: desafios avançados e interações
@@ -877,7 +1278,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - [~] Criar desafios com múltiplas etapas e dependências por grafo de objetivos.
 - [ ] Verificar que habilidades antigas continuam funcionando em fases combinadas na validação final.
 
-**Estado:** CP-105 auditou o runtime e confirmou saúde/inventário persistíveis; armadilhas contact/proximity/timed (as temporizadas são deliberadamente de disparo único nesta versão); teletransportadores seguros/perigosos com cooldown/rearmamento; rotas cíclicas; inimigos patrol/pursue/guard; caixas carregáveis/empurráveis; regras de pickup/drop/push/neutralize; portas condicionais por chave; e ObjectiveGraph com dependências, grupos e detecção de ciclos. Foi adicionado teste de contrato para o ciclo de vida das armadilhas temporizadas, ainda não executado. Limites: interações manuais dependem de regras/coleta automática, perseguição não tem oclusão por paredes, patrulha/guarda são cinemáticas e não há sistema de combate. Mapas de referência para exploração/retorno e enigma composto existem, mas não foram executados; a validação combinada de habilidades antigas e navegabilidade física permanece pendente. Auditoria: [AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md](audits/AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md).
+**Estado:** CP-105 auditou o runtime e confirmou saúde/inventário persistíveis; armadilhas contact/proximity/timed (as temporizadas são deliberadamente de disparo único nesta versão); teletransportadores seguros/perigosos com cooldown/rearmamento; rotas cíclicas; inimigos patrol/pursue/guard; caixas carregáveis/empurráveis; regras de pickup/drop/push/neutralize; portas condicionais por chave; e ObjectiveGraph com dependências, grupos e detecção de ciclos. Foi adicionado teste de contrato para o ciclo de vida das armadilhas temporizadas, ainda não executado. Limites: interações manuais dependem de regras/coleta automática, perseguição não tem oclusão por paredes, patrulha/guarda são cinemáticas e não há sistema de combate. Mapas de referência para exploração/retorno e enigma composto existem, mas não foram executados; a validação combinada de habilidades antigas e navegabilidade física permanece pendente. Auditoria: [AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md](AUDITS.md).
 
 **Entrega:** biblioteca de desafios que exige navegação, exploração, interação e planejamento.
 
@@ -895,7 +1296,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - UI mostra os comandos em seleção múltipla; distribuição exige três ou mais itens.
 - Corrigido argumento nomeado duplicado `targetEntityId` na atualização do bloco.
 - Testes JUnit e contratos Python adicionados, não executados. Nenhum build ou teste físico.
-- Auditoria: [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](AUDITS.md).
 - Próximo: grupos persistentes e prefabs/modelos reutilizáveis.
 
 ## CP-108/109: grupos persistentes e rotação de grupos (2026-12-04)
@@ -904,7 +1305,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Agrupar/desagrupar e seleção de grupo como unidade; duplicação de grupos cria IDs novos sem fundir cópias ao original.
 - Rotação em grupo de 90° ao redor do centro comum, com validação de colisões, limites, camadas e A/B.
 - Testes JUnit/Python e contratos adicionados, não executados. Nenhum build/teste físico.
-- Auditoria: [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE18_GROUPS_2026-12-04.md](AUDITS.md).
 - Próximo: biblioteca de prefabs/modelos reutilizáveis.
 
 ## CP-110: biblioteca de prefabs reutilizáveis (2026-12-04)
@@ -914,7 +1315,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Geometria validada pelo serviço; grupos e pares de teletransportadores recebem IDs independentes ao inserir. Vínculos externos/incompletos são recusados.
 - Backup e NLGBundle já incluem `prefabs/`.
 - Testes Python/JUnit e contrato Android adicionados, não executados; sem build ou validação em aparelho.
-- Auditoria: [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE18_PREFABS_2026-12-04.md](AUDITS.md).
 - Próximo: desenho dedicado de caminhos/paredes e edição visual de sensores/áreas de percepção.
 
 ## CP-111: desenho contínuo de caminhos (2026-12-04)
@@ -923,7 +1324,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Ferramenta Caminho: toque cria segmento curto, arraste desenha entre células; espessura configurável. Ferramenta Parede já cria retângulos por arraste.
 - Validação de camada, espessura, limites físicos, A/B e colisões.
 - Testes JUnit e contrato Python adicionados, não executados. Sem build.
-- Auditoria: [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](AUDITS.md).
 - Próximo: edição visual de rotas de patrulha.
 
 ## CP-112: edição visual de rotas de patrulha (2026-12-04)
@@ -931,7 +1332,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Adicionado modo contextual para obstáculo móvel/inimigo: pontos por toque, prévia em tempo real, desfazer último, limpar, cancelar e aplicar.
 - O commit da rota passa por `EditorDraft.updateBlock()` e mantém validação de pontos distintos/limites.
 - Testes JUnit e contrato Python adicionados, não executados. Sem build.
-- Auditoria: [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](AUDITS.md).
 - Próximo: edição visual de sensores e áreas de percepção.
 
 ## CP-113: edição visual de sensores e percepção (2026-12-04)
@@ -939,7 +1340,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Inimigos oferecem modo Sensor visual: raio de detecção e cone FOV são desenhados no canvas.
 - Arraste ajusta raio ou ângulo; aplicar salva `detection_range`/`fov_degrees`, cancelar descarta a prévia.
 - Testes JUnit e contrato Python adicionados, não executados. Sem build.
-- Auditoria: [AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md).
+- Auditoria: [AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md](AUDITS.md).
 - Próximo: editor visual de gatilhos e conexões entre eventos.
 
 ## CP-114: gatilhos visuais e conexões entre eventos (2026-12-04)
@@ -948,7 +1349,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Condições: proximidade, posse de item e evento recebido. Ações: estado, emissão de evento, porta, ativação, coleta, soltar, empurrar e neutralizar.
 - `grid_phase.py` propaga regras para todos os tipos de entidade. Canvas desenha conexões tracejadas entre eventos emitidos e recebidos, respeitando origem explícita.
 - Testes JUnit/Python e contrato adicionados, não executados. Sem build.
-- Limites: ação principal editável; ações adicionais são preservadas; grafo não é arrastável e não há análise de ciclos. Auditoria: [AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md).
+- Limites: ação principal editável; ações adicionais são preservadas; grafo não é arrastável e não há análise de ciclos. Auditoria: [AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md](AUDITS.md).
 - Próximo: ferramenta de teste da fase dentro do editor, com pausa, reinício e inspeção.
 
 ## CP-115: playtest manual dentro do editor (2026-12-04)
@@ -957,7 +1358,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Núcleo usa PhaseLoader, ManualPhaseSession, física, cenário e objetivos.
 - Android mostra grade/entidades, executar/pausar, +1 tick, reiniciar, D-pad discreto, inspeção de componentes/colisores e objetivos.
 - Testes Python de API e contrato Android adicionados, não executados. Sem build.
-- Limites: sessão volátil, sem joystick contínuo e sem edição de componentes durante runtime. Auditoria: [AUDIT_PHASE18_PLAYTEST_2026-12-04.md](audits/AUDIT_PHASE18_PLAYTEST_2026-12-04.md).
+- Limites: sessão volátil, sem joystick contínuo e sem edição de componentes durante runtime. Auditoria: [AUDIT_PHASE18_PLAYTEST_2026-12-04.md](AUDITS.md).
 - Próximo: hierarquia em árvore, reorganização de camadas e referências após exclusão.
 
 ## CP-116: hierarquia, camadas e referências (2026-12-04)
@@ -966,7 +1367,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - Camadas podem subir/descer; excluir camada move blocos para Principal e exige confirmação. Principal protegida.
 - Excluir blocos remapeia referências válidas e marca alvos removidos com sentinelas; a hierarquia exibe alertas, incluindo pares de teletransportadores incompletos.
 - Testes JUnit e contrato Python adicionados, não executados. Sem build.
-- Limites: sem subgrupos aninhados e sem escolha de camada de destino. Auditoria: [AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md](audits/AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md).
+- Limites: sem subgrupos aninhados e sem escolha de camada de destino. Auditoria: [AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md](AUDITS.md).
 - Próximo: ajuda contextual, documentação navegável e revisão final da Fase 18.
 
 ## Fase 18: editor avançado e experiência de criação
@@ -994,7 +1395,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
 - [ ] Criar documentação e ajuda contextual do editor.
 
-**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. CP-111 adicionou desenho de caminhos retos contínuos por arraste, incluindo diagonais e espessura configurável; paredes já são desenhadas como retângulos por arraste. CP-112 adicionou edição visual de rotas de patrulha com pontos por toque e prévia no canvas. CP-113 adicionou edição visual do raio de detecção e cone FOV dos inimigos, com ajuste por arraste e prévia em tempo real. CP-114 adicionou construtor visual de regras (proximity/has_item/event e ações de cenário) e conexões tracejadas entre emissores/receptores no canvas. CP-115 adicionou playtest manual temporário a partir do rascunho, com execução/pausa, avanço de tick, reinício, deslocamento discreto e inspeção de entidades/objetivos. CP-116 adicionou árvore expansível por grupos, reordenação/exclusão de camadas e remapeamento/alerta de referências quebradas após exclusão de entidades. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam subgrupos aninhados, sensores de outras entidades/oclusão, grafo de eventos arrastável e análise de ciclos, joystick contínuo/inspeção editável em runtime e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EDITOR_2026-12-04.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](audits/AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](audits/AUDIT_PHASE18_GROUPS_2026-12-04.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](audits/AUDIT_PHASE18_PREFABS_2026-12-04.md) e [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](audits/AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md) e [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md) e [AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md) e [AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md](audits/AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md) e [AUDIT_PHASE18_PLAYTEST_2026-12-04.md](audits/AUDIT_PHASE18_PLAYTEST_2026-12-04.md) e [AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md](audits/AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md). Validação Android permanece pendente.
+**Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. CP-111 adicionou desenho de caminhos retos contínuos por arraste, incluindo diagonais e espessura configurável; paredes já são desenhadas como retângulos por arraste. CP-112 adicionou edição visual de rotas de patrulha com pontos por toque e prévia no canvas. CP-113 adicionou edição visual do raio de detecção e cone FOV dos inimigos, com ajuste por arraste e prévia em tempo real. CP-114 adicionou construtor visual de regras (proximity/has_item/event e ações de cenário) e conexões tracejadas entre emissores/receptores no canvas. CP-115 adicionou playtest manual temporário a partir do rascunho, com execução/pausa, avanço de tick, reinício, deslocamento discreto e inspeção de entidades/objetivos. CP-116 adicionou árvore expansível por grupos, reordenação/exclusão de camadas e remapeamento/alerta de referências quebradas após exclusão de entidades. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam subgrupos aninhados, sensores de outras entidades/oclusão, grafo de eventos arrastável e análise de ciclos, joystick contínuo/inspeção editável em runtime e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](AUDITS.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](AUDITS.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_PLAYTEST_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md](AUDITS.md). Validação Android permanece pendente.
 
 **Entrega:** editor completo o suficiente para criar e manter uma biblioteca de fases sem programação.
 
@@ -1096,17 +1497,17 @@ Investigar extensões avançadas sem comprometer o núcleo já validado.
 ### Objetivo
 Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 
-- [x] Definir identidade visual e nome das ferramentas. Nome NeuralLinkGame, nomes das ferramentas, direção visual/paleta e símbolo vetorial SVG `src/neural_link_game/assets/brand.svg` estão definidos em `docs/BRAND.md`; a aplicação no tema Compose está pendente.
+- [x] Definir identidade visual e nome das ferramentas. Nome NeuralLinkGame, nomes das ferramentas, direção visual/paleta e símbolo vetorial SVG `src/neural_link_game/assets/brand.svg` estão definidos em `docs/PROJECT.md`; a aplicação no tema Compose está pendente.
 - [x] Criar fluxo de inicialização. `pyproject.toml` declara entry points, incluindo `nlg` (uso no Termux/validação do núcleo); CLI e `ProjectInitializer` não destrutivo estão documentados. O APK/AAB pertence à preparação de release.
 - [x] Criar pacote de exemplo com fases demonstrativas. `python -m neural_link_game.examples` ou `neural-link-game examples` instala quatro mapas de referência sem sobrescrever arquivos existentes.
-- [x] Criar documentação de usuário em `docs/USER_GUIDE.md`.
-- [x] Criar documentação técnica para extensões em `docs/EXTENDING.md`.
+- [x] Criar documentação de usuário em `docs/EDITOR.md`.
+- [x] Criar documentação técnica para extensões em `docs/EDITOR.md`.
 - [x] Criar exemplos de entidades e componentes. Quatro mapas demonstrativos exercitam paredes, obstáculos, zonas de dano, itens/chaves, portas condicionais, inimigos, caixas transportáveis, regras e grafos de objetivos.
 - [x] Criar galeria local de fases. `PhaseGallery` e o comando `gallery` adicionam listagem/validação somente leitura; a galeria visual será feita na interface Android.
 - [~] Criar exportação de fase e experimento em pacote portátil. `PortableBundleManager` cria/importa/verifica ZIP versionado com manifesto, SHA-256, validação semântica de fases, validação dos manifestos de experimentos, caminhos seguros, limites de tamanho e recusa de sobrescrita. Inclui `generations/`, `knowledge/` e `checkpoints/` quando presentes; bancos SQLite são copiados por snapshot consistente e WALs auxiliares não são transportados separadamente. Bases configuradas fora dessas áreas podem ser transportadas por seleção explícita de arquivos via `--external-file NOME=CAMINHO`, mapeados para `knowledge/external/`; diretórios externos não são varridos automaticamente.
-- [x] Definir política de compatibilidade entre versões em `docs/DISTRIBUTION.md`: versão do bundle independente dos schemas internos, recusa de versões desconhecidas e migrações explícitas.
+- [x] Definir política de compatibilidade entre versões em `docs/OPERATIONS.md`: versão do bundle independente dos schemas internos, recusa de versões desconhecidas e migrações explícitas.
 - [x] Definir licença do próprio projeto após análise: MIT, registrada em `LICENSE`. A licença não altera as licenças das dependências.
-- [~] Verificar licenças de todas as dependências. Runtime usa biblioteca padrão; setuptools (build) é MIT; o Python embarcado vem do Chaquopy. `scripts/create_sbom.py` gera SPDX 2.3 das declarações diretas e componentes externos conhecidos e possui modo `--include-installed` para inventariar versões, PURLs e licenças disponíveis das distribuições Python no ambiente de build. O inventário de bibliotecas nativas por ABI Android agora tem script (`scripts/inventory_native_libraries.py`), integração opcional ao SBOM (`--native-inventory`, licença NOASSERTION) e guia (`docs/NATIVE_LIBRARIES.md`); falta executá-lo em cada ABI e confirmar licenças/avisos.
+- [~] Verificar licenças de todas as dependências. Runtime usa biblioteca padrão; setuptools (build) é MIT; o Python embarcado vem do Chaquopy. `scripts/create_sbom.py` gera SPDX 2.3 das declarações diretas e componentes externos conhecidos e possui modo `--include-installed` para inventariar versões, PURLs e licenças disponíveis das distribuições Python no ambiente de build. O inventário de bibliotecas nativas por ABI Android agora tem script (`scripts/inventory_native_libraries.py`), integração opcional ao SBOM (`--native-inventory`, licença NOASSERTION) e guia (`docs/OPERATIONS.md`); falta executá-lo em cada ABI e confirmar licenças/avisos.
 - [~] Preparar versão experimental distribuível. Núcleo Python, entry points, CLI de validação e verificação de bundle estão definidos; `scripts/create_sbom.py` gera SBOM SPDX e `scripts/create_release_manifest.py` gera manifesto/checksums após o build. APK/AAB assinado e publicação permanecem pendentes da validação final.
 - [x] Criar processo de atualização e migração. `update-check` planeja migrações sem alterar dados; `migrate` cria cópias de documentos selecionados em `.neural_link_game/migrations/`; backup completo inclui snapshot SQLite e `restore-backup` restaura em nova pasta sem sobrescrever. Atualização automática da aplicação não faz parte do fluxo experimental; migrações de dados são copy-on-write e reversíveis pela restauração do backup em uma nova pasta.
 
@@ -1119,9 +1520,9 @@ Organizar o projeto para uso contínuo e compartilhamento de experimentos.
 ## Fase 24: Android (núcleo Python, interface Kotlin)
 
 ### Objetivo
-Executar o laboratório no Android, preservando o núcleo autoral e permitindo evoluir a interface e os trechos críticos de desempenho sem reescrever o projeto. Decisão em `docs/decisions/ADR-012-android-hybrid.md`; resumo em `docs/ANDROID.md`.
+Executar o laboratório no Android, preservando o núcleo autoral e permitindo evoluir a interface e os trechos críticos de desempenho sem reescrever o projeto. Decisão em `docs/DECISIONS.mdADR-012-android-hybrid.md`; resumo em `docs/OPERATIONS.md`.
 
-- [x] Registrar a decisão arquitetural (ADR-012) e o guia `docs/ANDROID.md`.
+- [x] Registrar a decisão arquitetural (ADR-012) e o guia `docs/OPERATIONS.md`.
 - [~] Reconhecer `sys.platform == "android"` nos medidores de memória e na aplicação de `RLIMIT_AS` (escrito, não executado em Android).
 - [x] Garantir que não existam pacotes de interface no núcleo; verificação estática em `scripts/check_core_boundaries.py` (AST), sem exceções declaradas. `phase_codec` vive em `persistence`. Os pacotes `rendering` e `editor` foram removidos (CP-026).
 - [~] Definir a fachada de serviço do núcleo (`service.CoreService`, API v1): experimentos (criar/retomar, uma geração por chamada, status, histórico, finalização), fases (galeria, leitura, validação, salvamento sem sobrescrita implícita) e bundles (exportar/verificar/importar em `exports/` e `inbox/`), com respostas JSON e erros estruturados. Pendem a ponte do editor por toque, pausa cooperativa dentro de uma geração e execução em Android.
@@ -1134,11 +1535,11 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Definir armazenamento no Android: diretório privado do app já é usado; importação/exportação de NLGBundle pelo seletor de arquivos do sistema implementadas em CP-074; build e validação em aparelho pendentes.
 - [~] Executar experimentos longos em serviço em primeiro plano, com retomada por checkpoint após encerramento pelo sistema (CP-075: serviço, notificação e ação Segundo plano escritos; validação final pendente).
 - [~] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget` (CP-076: três presets adaptativos implementados; calibração em aparelhos pendente).
-- [~] Preparar medição de desempenho em dispositivos reais: protocolo reprodutível definido em `docs/ANDROID_BENCHMARK_PROTOCOL.md`; executar MLP, raios, física e geração completa em três classes de aparelho e registrar hotspots ainda pendente (CP-077).
+- [~] Preparar medição de desempenho em dispositivos reais: protocolo reprodutível definido em `docs/OPERATIONS.md`; executar MLP, raios, física e geração completa em três classes de aparelho e registrar hotspots ainda pendente (CP-077).
 - [ ] Portar para Kotlin, de forma autoral, somente os hotspots comprovados, mantendo a implementação Python como referência.
 - [ ] Criar testes de paridade numérica e determinismo por seed entre Python e Kotlin.
 - [~] Preparar APK/AAB assinado e estender SBOM/inventário nativo: CP-078 mantém seleção de ABIs por `nlgAbis`/`ndk.abiFilters` e assinatura por variáveis de ambiente. O bloco `splits.abi` foi removido por conflito com Chaquopy; a configuração atual não gera APKs separados por ABI. CI #267–#270 compilou somente APK debug. Keystore, build release, assinatura, SBOM/inventário real e validação dos artefatos continuam pendentes.
-- [~] Verificar licenças de Kotlin, Jetpack/AndroidX, Chaquopy (ou alternativa) e demais componentes: licenças diretas documentadas em `docs/DEPENDENCIES.md`; transitivas e componentes realmente empacotados pendentes do grafo Gradle/SBOM final.
+- [~] Verificar licenças de Kotlin, Jetpack/AndroidX, Chaquopy (ou alternativa) e demais componentes: licenças diretas documentadas em `docs/OPERATIONS.md`; transitivas e componentes realmente empacotados pendentes do grafo Gradle/SBOM final.
 - [ ] Validar em aparelho físico (com autorização), incluindo rotação, tamanhos de tela, acessibilidade e consumo de energia.
 
 **Estado:** foram escritos o projeto Gradle (sem build), a decisão, o guia, o reconhecimento de plataforma, a verificação de fronteira sem exceções e a fachada de serviço v1 com experimentos, fases e bundles (sem execução). O restante depende de ambiente Android, medições reais e validação final.
@@ -1196,4 +1597,685 @@ O NeuralLinkGame não será considerado completo apenas porque o círculo conseg
 12. Laboratório, robustez, novos corpos e distribuição.
 13. Android: núcleo Python, interface Kotlin, medições em aparelho e portabilidade de hotspots.
 
-- Benchmark multi-seed: harness e teste smoke aprovados no CI #273; workflow manual `.github/workflows/learning-benchmark.yml` disponível para produzir relatório JSON. O experimento de referência completo ainda não foi executado; aprendizagem continua não comprovada. Guia: [LEARNING_BENCHMARK.md](LEARNING_BENCHMARK.md).
+- Benchmark multi-seed: harness e teste smoke aprovados no CI #273; workflow manual `.github/workflows/learning-benchmark.yml` disponível para produzir relatório JSON. O experimento de referência completo ainda não foi executado; aprendizagem continua não comprovada. Guia: [LEARNING_BENCHMARK.md](OPERATIONS.md).
+
+---
+
+## Fonte consolidada: `DESIGN_NOTES.md`
+
+# NeuralLinkGame: notas de arquitetura e decisões
+
+Este documento registra decisões confirmadas, propostas e perguntas em aberto. O objetivo é evitar que uma hipótese seja confundida com requisito aprovado.
+
+## Decisões confirmadas
+
+### D-001: implementação autoral
+
+O código central será escrito para o NeuralLinkGame. Projetos externos podem ser estudados como referências conceituais, mas não serão copiados, adaptados ou incorporados como implementação-base.
+
+### D-002: linguagem inicial
+
+Python será a linguagem principal do primeiro ciclo de desenvolvimento.
+
+### D-003: primeiro ambiente
+
+O primeiro desafio será uma bola que precisa encontrar uma linha de chegada em um percurso desconhecido.
+
+### D-004: população inicial de referência
+
+O experimento populacional começará considerando 10 indivíduos. Esse número é um parâmetro inicial, não um limite fixo.
+
+### D-005: pontuação inicial
+
+- Descoberta nova e válida: +2.
+- Uso de descoberta conhecida: 0.
+- Erro de caminho: -1.
+- Morte: -1.
+
+A regra deverá preservar a distinção entre pontuação, conclusão do objetivo e eficiência.
+
+### D-006: memória coletiva independente
+
+Toda descoberta válida deve ser preservada independentemente do desempenho, pontuação, sobrevivência ou eliminação do indivíduo que a encontrou.
+
+Exemplo: um agente pode cometer 500 erros e encontrar uma passagem correta. Mesmo que seu saldo seja negativo e ele seja eliminado, a descoberta permanece no acervo coletivo.
+
+### D-007: indivíduo modular e independente do cérebro
+
+O indivíduo será construído por componentes independentes, seguindo a ideia de composição de objetos encontrada em motores de jogos como Godot, mas com implementação própria.
+
+A estrutura conceitual inclui:
+
+- **Transform:** posição e orientação no mundo, usando uma origem local.
+- **Body/Visual:** representação visual e formato do corpo.
+- **Collider:** forma física usada para colisões, separada da aparência.
+- **Sensors:** informações que o indivíduo consegue perceber.
+- **Movement/Actions:** capacidades e execução de ações.
+- **NeuralNetwork:** cérebro exclusivo daquele indivíduo.
+- **Memory:** memória individual, quando aplicável.
+
+O centro do indivíduo será sua origem local (0, 0). No primeiro protótipo, o corpo será um círculo e o colisor circular ficará ao redor dessa origem, com raio configurável.
+
+**Regra arquitetural:** o cérebro não depende diretamente do formato do corpo, e o corpo não contém a implementação do cérebro. A comunicação acontece por interfaces definidas. Assim, será possível trocar o círculo por outros formatos ou tipos de corpo no futuro sem reconstruir o sistema neural, a população, as gerações ou a memória coletiva.
+
+A primeira versão terá somente o círculo. Outros corpos são expansão futura, não requisito do protótipo inicial.
+
+### D-008: editor visual de fases
+
+O projeto terá um editor visual próprio, baseado em uma área de construção em grade, no qual o usuário poderá posicionar, configurar, girar e organizar elementos para criar fases.
+
+Elementos previstos incluem caminhos, obstáculos, armadilhas, paredes, portas, teletransportadores, itens, pontos de início e chegada e inimigos.
+
+As entidades do cenário terão propriedades, regras e objetivos próprios configuráveis. Elas pertencem ao ambiente do jogo e não são, por padrão, indivíduos da população neural. Por exemplo, inimigos podem seguir comportamentos definidos no editor, enquanto a bola é o indivíduo controlado por sua própria rede neural.
+
+O editor deverá permitir configurar condições e objetivos de fase, sem acoplar essas regras ao cérebro do indivíduo.
+
+## Propostas técnicas ainda não aprovadas
+
+### P-001: separar aprendizado individual e evolução populacional
+
+O aprendizado individual ajusta o comportamento de um agente durante sua experiência. A evolução populacional seleciona indivíduos e produz novas gerações. A memória coletiva armazena fatos e experiências validadas.
+
+Esses mecanismos devem ser modelados separadamente.
+
+### P-002: descoberta contextual
+
+Uma descoberta candidata pode ser representada por:
+
+- contexto do ambiente;
+- estado ou observação relevante;
+- ação executada;
+- consequência observada;
+- condições em que o resultado se mostrou válido;
+- origem e episódio;
+- nível de confiança e histórico de validação.
+
+A representação final depende do modelo de observação e ação.
+
+### P-003: preservar histórico de conhecimento
+
+Em vez de apagar uma descoberta que depois se mostre inválida, considerar manter seu histórico e atualizar seu status, registrando o contexto da refutação.
+
+### P-004: avaliar mais de uma dimensão
+
+Além da pontuação definida, acompanhar separadamente conclusão do objetivo, tempo, ações, mortes e generalização. Isso permitirá observar se a população está aprendendo a resolver o desafio, e não apenas acumulando pontos de exploração.
+
+### P-005: simulação acelerada e visualização
+
+Separar a lógica do ambiente da renderização pode permitir executar muitos episódios rapidamente e visualizar execuções selecionadas.
+
+## Perguntas em aberto
+
+1. A memória coletiva será compartilhada imediatamente durante uma geração ou somente entre gerações?
+2. O conhecimento será compartilhado como fatos, rotas e experiências, ou também haverá compartilhamento de parâmetros neurais?
+3. Como validar que uma descoberta é realmente nova, útil e reproduzível?
+4. Como reconhecer que duas descobertas são equivalentes em contextos diferentes?
+5. Qual mecanismo de aprendizado individual será implementado primeiro?
+6. A evolução começará com topologia fixa ou poderá adicionar neurônios e conexões?
+7. Como selecionar indivíduos sem eliminar diversidade cedo demais?
+8. Qual será a representação geral de observações e ações para permitir desafios futuros?
+9. Qual será o formato de arquivo das fases e como versionar elementos e regras do editor?
+10. Como o editor representará objetivos compostos e dependências entre entidades?
+
+## Processo de decisões arquiteturais
+
+Decisões técnicas relevantes serão registradas como ADRs em `docs/DECISIONS.mdADR-NNN-titulo.md`, com contexto, estado, alternativas, decisão, consequências, riscos e impactos em dados persistidos. Estados possíveis: proposta, aceita, substituída ou rejeitada. Uma proposta não é tratada como decisão aprovada. A especificação de perfis, vocabulário, critérios de aceite e persistência está em `docs/PROJECT.md`.
+
+
+## Implementação modular do indivíduo
+
+A composição inicial foi registrada em ADR-002. `WorldEntity` possui `ComponentHost`; `ModularIndividual` combina corpo visual, colisor, sensores, movimento e cérebro por interfaces independentes. O cérebro recebe somente observações e não acessa a geometria do corpo.
+
+
+## Física inicial
+
+A primeira física usa passo fixo e integração semi-implícita, corpos físicos separados dos colisores e colisões círculo-círculo, círculo-retângulo orientado e limites do mundo. Zonas circulares emitem eventos de perigo e chegada. ADR-003 registra o modelo e suas limitações.
+
+
+## Formato de fase
+
+O schema JSON inicial e o repositório atômico foram definidos em ADR-004 e documentados em `docs/EDITOR.md`. O modelo de edição é independente da UI e mantém histórico de undo/redo por snapshots.
+
+
+## Catálogo de elementos e carregamento
+
+O catálogo declarativo e a validação foram movidos para o domínio para impedir dependência da engine em relação ao editor. ADR-005 define que a UI consulta o catálogo e `PhaseLoader` converte fases validadas em entidades/componentes do mundo. Comportamentos ativos de entidades continuam nas fases seguintes.
+
+
+## Entidades e comportamentos do cenário
+
+Entidades de cenário usam `ScenarioEntity`, estado/objetivos próprios e `ScenarioSystem`; indivíduos neurais continuam em `ModularIndividual`. Comportamentos iniciais incluem patrulha, perseguição e guarda. Regras declarativas usam condições de proximidade/evento e ações de estado, evento, porta e ativação. Limites estão em docs/EDITOR.md.
+
+
+## Grafo de objetivos
+
+Objetivos são definidos em `ObjectiveGraph`, persistidos na fase e avaliados por `ObjectiveSystem`. Grupos all/any, dependências, condições e eventos de fase são documentados em ADR-006 e `docs/EDITOR.md`. A sessão manual permite avaliar a lógica sem população neural.
+
+
+## Primeiro ambiente de treinamento
+
+Os mapas de referência e o `EpisodeRunner` permitem executar episódios headless antes de conectar o cérebro. A observação inicial contém apenas estado próprio, sem revelar a posição da chegada. Controlador aleatório e controle manual são referências; o registro captura trajetória, observações, ações e eventos.
+
+
+## Sensores e observação
+
+O indivíduo recebe uma suite de sensores com dimensões fixas e descriptors. A suite padrão do círculo produz 26 valores e não entrega rota; fornece apenas estado próprio, raios, contato, proximidade e vetor relativo da chegada dentro do alcance. Detalhes em `docs/ENGINE.md`.
+
+
+## Cérebro neural inicial
+
+A primeira rede é MLP feedforward autoral em Python padrão, com entradas dimensionadas pela SensorSuite, camadas 16/12, duas saídas tanh e inicialização Xavier. O aprendizado escolhido é evolução populacional dos pesos; mutação/cruzamento serão implementados na Fase 14. ADR-007 documenta a decisão.
+
+
+## Aprendizado individual
+
+O `EpisodeRunner` conecta SensorSuite, BrainPort, ações, eventos, pontuação e experiência. A pontuação de erro de caminho depende de evento explícito; colisões permanecem métricas separadas. Estados inicial/final são registrados e o estado do indivíduo pode ser persistido em JSON versionado. Detalhes em `docs/ENGINE.md`.
+
+
+## Evolução inicial
+
+A política inicial de seleção, elitismo, mutação, cruzamento desativado, diversidade e retomada está registrada em [ADR-008](DECISIONS.md). O score é primário; métricas complementares e novidade genética são desempates. A diversidade é medida, mas sua preservação ativa ainda está em aberto.
+
+## Memória individual e coletiva
+
+A memória episódica preserva transições e registros completos por indivíduo/episódio. A memória coletiva compartilha descobertas factuais validadas por fase, revisão e contexto, com proveniência e histórico de refutação. A consulta é disponível dentro da geração para consumidores do episódio. Parâmetros neurais não são compartilhados pela memória coletiva. A validação semântica permanece responsabilidade explícita do produtor/revisor; o sistema não infere que uma passagem é segura apenas por uma colisão ou movimento.
+
+
+## Memória contextual
+
+A separação entre memória episódica individual e memória coletiva contextual, os critérios mínimos de evidência, a deduplicação por fase/revisão/contexto e o compartilhamento imediato de fatos validados estão registrados em [ADR-009](DECISIONS.md). O replay coletivo exato e o replay de transições bem-sucedidas da memória episódica estão integrados; generalização para estados próximos e recompensa retroativa para validações tardias continuam pendentes.
+
+---
+
+## Fonte consolidada: `FUTURAS_IDEIAS.md`
+
+# Futuras ideias
+
+> **Status: ideia registrada, não aprovada para implementação.**
+>
+> A prioridade atual continua sendo validar o comportamento do cérebro e dos agentes existentes. Estas propostas não devem desviar o foco dos testes, da auditoria e das correções do sistema atual.
+
+Este documento reúne possibilidades para versões futuras do NeuralLinkGame. São hipóteses de arquitetura para estudar depois que o estado atual estiver suficientemente testado e compreendido. Não representam funcionalidades existentes nem decisões técnicas definitivas.
+
+## 1. Perfis de agentes especializados
+
+Estudar a possibilidade de oferecer diferentes perfis de agentes, mantendo uma base cognitiva comum. Os perfis seriam tendências ou especializações de agentes autônomos, e não classes rígidas com comportamentos inteiramente programados.
+
+Exemplos de perfis que podem ser investigados:
+
+- **Curioso:** tende a investigar incertezas e buscar informações úteis.
+- **Explorador:** tende a procurar regiões, estados e situações ainda desconhecidos.
+- **Analista:** tende a comparar experiências e identificar padrões ou relações.
+- **Especialista:** tende a aprofundar e aplicar conhecimento em determinados tipos de situação.
+- **Estrategista:** tende a considerar consequências futuras e sequências de decisões.
+- **Adaptável:** tende a rever sua abordagem quando as condições mudam.
+- **Colaborativo:** tende a procurar, compartilhar e aproveitar conhecimento de outros agentes.
+
+Os exemplos são ilustrativos e não formam uma lista fechada. Também não se deve presumir que todo agente precise pertencer a um único perfil. Combinações e perfis emergentes podem ser mais adequados.
+
+### Princípios para os perfis
+
+1. O perfil pertence ao agente autônomo, não deve ser confundido com uma geração, população ou indivíduo usado como unidade de seleção.
+2. O perfil deve representar tendências observáveis, não uma sequência fixa de ações.
+3. Evitar programar diretamente que um agente explore, analise ou siga uma estratégia. O sistema deve permitir que tendências se desenvolvam e sejam revistas a partir da experiência.
+4. Perfis podem mudar ao longo do tempo, combinar tendências ou surgir de comportamentos não previstos.
+5. Um perfil não deve limitar o agente a uma única especialidade nem impedir que aprenda outras capacidades.
+6. A avaliação deve considerar evidências de comportamento e resultados em contextos variados, não apenas um rótulo ou uma pontuação autodeclarada.
+
+## 2. Competências cognitivas e possível camada integradora
+
+Estudar uma camada cognitiva leve que organize e disponibilize capacidades já existentes ou futuras, sem duplicar os sistemas atuais.
+
+Competências candidatas:
+
+- curiosidade e identificação de incertezas relevantes;
+- exploração e descoberta de fatos, padrões e relações;
+- formação, atualização e validação de conhecimento;
+- memória e retenção de experiências úteis;
+- recuperação e reutilização de conhecimento em novos contextos;
+- adaptação a mudanças de ambiente ou missão;
+- formulação e teste de hipóteses.
+
+A camada, se vier a existir, não deve ser outro cérebro independente nem um conjunto de especialistas disputando o controle. O agente continua responsável por perceber, decidir e agir. A camada pode oferecer informações, capacidades e sinais que participem desse processo.
+
+### Reaproveitamento antes de criar
+
+Antes de qualquer implementação, auditar como os mecanismos existentes realmente funcionam e se influenciam o ciclo percepção → decisão → ação → consequência → atualização. Entre os componentes a investigar estão:
+
+- `CuriosityArchive`;
+- `ExplorationPressure`;
+- `WorldKnowledgeMemory`;
+- memória episódica;
+- `EpisodeRunner`;
+- avaliação, fitness e evolução.
+
+Não criar um novo componente apenas para renomear ou duplicar uma responsabilidade que já esteja atendida.
+
+## 3. Desempenho e custo computacional
+
+A preocupação com velocidade é um requisito central desta ideia. Perfis e competências não devem multiplicar o custo de decisão de cada agente sem benefício comprovado.
+
+Diretrizes para uma eventual implementação:
+
+- preferir um cérebro compartilhado com parâmetros leves de perfil;
+- evitar manter um cérebro completo separado para cada especialidade;
+- executar análises mais caras somente quando forem relevantes;
+- evitar reprocessar todo o histórico a cada passo;
+- atualizar avaliações e perfis em intervalos adequados, quando isso não prejudicar a resposta do agente;
+- medir custo de CPU, memória, latência por decisão e capacidade de simular populações maiores;
+- comparar o sistema com a implementação de referência, usando as mesmas condições e sementes.
+
+A arquitetura compartilhada com capacidades sob demanda é apenas uma hipótese inicial, não uma decisão fechada.
+
+## 4. Critérios para reconsiderar estas ideias
+
+Estas propostas só devem avançar depois que os testes do sistema atual permitirem estabelecer uma linha de base confiável.
+
+Antes de implementar, será necessário:
+
+1. concluir a auditoria do comportamento atual dos agentes, incluindo gerações posteriores;
+2. confirmar quais mecanismos de curiosidade, memória e conhecimento realmente participam das decisões;
+3. identificar uma lacuna observável que os perfis ou a camada cognitiva resolveriam;
+4. definir experimentos comparativos e métricas comportamentais;
+5. medir o custo computacional antes e depois;
+6. adicionar testes de regressão que garantam que a nova capacidade não prejudique o comportamento existente.
+
+A avaliação de aprendizagem deve separar exploração, descoberta, retenção, reutilização, adaptação e resultado da missão. Não premiar apenas quantidade de movimento, novidade bruta ou pontuações internas.
+
+## 5. Regra de prioridade
+
+**Primeiro validar o cérebro atual. Depois decidir se estas ideias resolvem um problema real.**
+
+Este documento é um estacionamento de ideias para consulta futura por colaboradores humanos ou agentes de IA. Sua presença no repositório não autoriza iniciar a implementação nem alterar o roadmap atual.
+
+
+## 1.1. Pontuação de perfis por ações demonstradas
+
+Uma possibilidade é desenvolver pontuações de especialização com base nas ações que cada agente realmente executa e na evidência produzida por elas. Os pontos seriam indicadores de competências demonstradas, não rótulos atribuídos previamente nem instruções obrigatórias de comportamento.
+
+Exemplos ilustrativos:
+
+- **Explorador:** encontrar células livres ainda não conhecidas, revelar regiões novas ou descobrir oportunidades de exploração. Evitar premiar deslocamento repetitivo ou revisitas sem informação nova.
+- **Curioso:** investigar objetos, eventos ou propriedades desconhecidas e formular perguntas ou experimentos úteis.
+- **Matemático:** descobrir relações numéricas, fórmulas, regularidades ou padrões que possam ser confirmados.
+- **Calculista:** realizar cálculos e previsões corretos, com precisão verificável.
+- **Analista:** comparar observações e identificar relações sustentadas por evidências.
+- **Estrategista:** encontrar sequências de ações eficientes e considerar consequências futuras.
+- **Adaptável:** ajustar uma abordagem quando as condições mudam e demonstrar melhora ou recuperação.
+- **Especialista:** acumular conhecimento confiável em um domínio e aplicá-lo corretamente em situações pertinentes.
+
+A lista não é fechada. Novas especializações podem ser reconhecidas quando aparecerem comportamentos consistentes que justifiquem uma competência ainda não prevista.
+
+### Regras para pontuação
+
+1. Pontuar a ação junto com sua qualidade, consequência e evidência, não apenas sua ocorrência.
+2. Evitar recompensar repetição mecânica, exploração sem descoberta ou cálculos sem precisão.
+3. Permitir que um mesmo agente desenvolva várias competências e que seus níveis mudem com a experiência.
+4. Manter inicialmente essas pontuações como métricas de observação. Não transformá-las automaticamente em recompensas de sobrevivência, fitness ou seleção genética.
+5. Registrar amostra, confiança e evidência junto à pontuação, para não confundir poucos casos com competência consolidada.
+
+## 6. Chat dos agentes como canal de inteligência coletiva
+
+Estudar o chat dos agentes como um mecanismo de comunicação e aprendizagem coletiva. A finalidade não seria apenas conversar ou copiar ações: agentes poderiam compartilhar perguntas, observações, descobertas, explicações e conhecimentos úteis para resolver objetivos.
+
+### Exemplo conceitual
+
+Em um futuro ambiente de jogo, um agente encontra um personagem na área 87 que solicita uma Pokébola. O agente ainda não sabe o que é uma Pokébola e pergunta no chat. Outro agente responde que Pokébola corresponde ao item 32 e explica para que serve. O primeiro agente então:
+
+1. interpreta a informação recebida;
+2. consulta seu próprio inventário para verificar se possui o item 32;
+3. caso não possua, investiga como obter o item;
+4. decide como prosseguir com o pedido do personagem;
+5. compartilha novas descobertas que possam ajudar os demais.
+
+O agente que respondeu fornece conhecimento, mas não controla as decisões do agente que perguntou. O receptor continua responsável por avaliar a informação, consultar seu contexto e descobrir como agir.
+
+### Aprendizagem por todos que recebem a conversa
+
+A proposta é que a informação compartilhada possa beneficiar **todos os agentes que captarem a conversa**, não somente quem perguntou ou respondeu. Um agente não precisaria ter vivido pessoalmente uma experiência para aprender algo sobre ela.
+
+A recepção deve permitir que cada agente incorpore a informação ao seu repertório e possa recuperá-la em situações futuras. Isso não significa obrigar todos a executar a mesma ação nem presumir que toda mensagem seja verdadeira.
+
+É importante distinguir:
+
+- **Exposição:** o agente recebeu a mensagem.
+- **Assimilação:** a informação foi interpretada e incorporada ao conhecimento disponível.
+- **Confiança:** a informação possui determinado grau de credibilidade, considerando origem, evidências e confirmações.
+- **Aplicação:** o agente recuperou e utilizou o conhecimento em uma situação pertinente.
+- **Validação:** o resultado da aplicação confirmou, corrigiu ou refutou a informação.
+
+### Procedência e confiabilidade
+
+Para evitar que erros se espalhem como fatos, estudar o registro de:
+
+- conteúdo da informação;
+- agente que descobriu originalmente;
+- agentes que retransmitiram e receberam;
+- contexto, ambiente, episódio e momento da descoberta;
+- evidências, confirmações, contradições e grau de confiança;
+- aplicações realizadas e respectivos resultados.
+
+Uma informação ainda não confirmada pode circular como hipótese ou relato, sem ser tratada como verdade garantida. Quando um agente testa a informação, o resultado pode atualizar a confiança e ser compartilhado com os demais.
+
+### Conhecimento coletivo sem comportamento obrigatório
+
+O chat deve permitir que o conhecimento circule e seja reutilizado, mas não deve impor uma estratégia coletiva única. Cada agente interpreta o que recebeu, considera sua situação atual e toma suas próprias decisões.
+
+O objetivo é que experiências individuais possam produzir conhecimento acessível à comunidade de agentes. Assim, um agente pode aprender sobre algo que nunca encontrou pessoalmente, e a comunidade pode combinar descobertas de vários agentes para resolver problemas que seriam difíceis para cada um isoladamente.
+
+Esse mecanismo deve ser avaliado por retenção, recuperação, uso correto, transferência para novos contextos e correção de informações, e não apenas pelo número de mensagens ou de agentes que receberam uma conversa.
+
+### Relação com os sistemas existentes
+
+Antes de criar uma infraestrutura nova, auditar o chat, WorldKnowledgeMemory, mensagens coletivas e canais de conhecimento já existentes. Verificar se uma conversa captada realmente chega à memória dos agentes, se pode ser recuperada depois e se influencia suas decisões. Preferir ampliar e integrar mecanismos existentes a duplicá-los.
+
+---
+
+## Fonte consolidada: `BRAND.md`
+
+# Identidade do NeuralLinkGame
+
+## Nome e posicionamento
+
+- **Nome do projeto:** NeuralLinkGame.
+- **Nome curto:** NLG, apenas em nomes técnicos e identificadores compactos.
+- **Descrição:** laboratório autoral de aprendizado neural e evolução artificial por meio de jogos.
+- **Ferramentas:** NeuralLinkGame Studio (editor de fases por toque), NeuralLinkGame Lab e NeuralLinkGame CLI (Termux/validação do núcleo).
+
+O nome do produto permanece estável. A identidade gráfica abaixo é a direção visual inicial, não uma alegação de que todos os componentes da interface já foram redesenhados.
+
+## Direção visual
+
+A identidade deve comunicar experimentação, sistemas conectados, observabilidade e engenharia. Evitar mascotes infantis ou estética de jogo comercial; o produto é um laboratório de pesquisa e criação.
+
+### Paleta proposta
+
+| Token | Cor | Uso |
+|---|---|---|
+| `nlg-ink` | `#171B21` | Fundo escuro e superfícies principais |
+| `nlg-panel` | `#222A33` | Painéis e áreas de trabalho |
+| `nlg-grid` | `#394553` | Grades, divisores e contornos |
+| `nlg-signal` | `#48A878` | Estados positivos e objetivos |
+| `nlg-neural` | `#4389C5` | Agentes, seleção e elementos interativos |
+| `nlg-warning` | `#C58A43` | Alertas e estados de atenção |
+| `nlg-danger` | `#A94343` | Perigos e falhas |
+
+A paleta é uma referência para a evolução da UI. Cores de estado devem manter contraste suficiente e não ser o único meio de comunicar significado.
+
+## Marca gráfica
+
+A proposta de símbolo é uma malha de nós conectados formando um percurso que converge para um ponto de objetivo. O símbolo deve funcionar em monocromia e em tamanhos pequenos. O wordmark usa o texto **NeuralLinkGame**, sem abreviações no cabeçalho principal.
+
+O símbolo vetorial inicial está em `src/neural_link_game/assets/brand.svg` e é incluído como package data. Os tokens da paleta deverão ser aplicados no tema Compose do app Android (ainda não implementado). Refinamento visual final permanece pendente.
+
+## Tipografia e interface
+
+- Preferir fontes sem serifa de alta legibilidade.
+- Reservar fontes monoespaçadas para IDs, seeds, métricas, logs e dados técnicos.
+- Priorizar hierarquia, alinhamento e densidade legível em painéis de laboratório.
+- Usar animações apenas quando explicarem estado ou movimento do sistema.
+- Manter controles operacionais previsíveis, com alvos de toque adequados e compatíveis com os recursos de acessibilidade do Android.
+
+## Tom da documentação
+
+A documentação deve ser técnica, direta e explícita sobre o estado de validação. Distinguir sempre implementação escrita, integração executada e resultado experimental observado.
+
+
+## Adendo de status — 2026-12-03
+
+A documentação original dizia que os tokens de marca ainda não haviam sido aplicados ao tema Compose. A interface Android foi incluída nos builds debug aprovados pelos CI #267–#270, mas o workflow não executa testes visuais ou JUnit. A consistência visual e a experiência em aparelho continuam sem validação específica; não tratar a compilação como aprovação visual.
+
+---
+
+## Fonte consolidada: `BRAND_IDENTITY.md`
+
+# Identidade visual e nomenclatura
+
+## Nome e produtos
+
+- **NeuralLinkGame**: nome do projeto e do motor.
+- **NeuralLinkGame Studio**: editor de fases por toque (Android).
+- **NeuralLinkGame Lab**: treinamento, evolução, memória e análise de experimentos.
+- **NLG CLI**: ferramenta de linha de comando; executável `nlg`.
+
+## Símbolo e significado
+
+O símbolo combina uma malha de nós, uma linha de percurso e uma marca de chegada. Representa a ligação entre percepção, decisão e aprendizado no ambiente de jogo. O arquivo vetorial oficial está em `src/neural_link_game/assets/brand.svg`.
+
+## Paleta
+
+| Uso | Cor | Hex |
+|---|---|---|
+| Fundo escuro | Slate profundo | `#101820` |
+| Superfície | Slate | `#1E293B` |
+| Texto principal | Branco frio | `#F1F5F9` |
+| Cor de ação | Verde neural | `#46C2A5` |
+| Destaque secundário | Azul sinal | `#4D9DE0` |
+| Aviso | Âmbar | `#E3A64B` |
+| Erro | Coral | `#D96C6C` |
+
+## Tipografia
+
+Preferir Inter ou Segoe UI em interfaces; usar fontes de sistema como fallback. Documentação usa fontes padrão do leitor Markdown. Não incorporar fontes de terceiros no pacote nesta versão.
+
+## Tom de interface
+
+Claro, técnico e exploratório. Usar “fase”, “indivíduo”, “geração”, “descoberta” e “experimento” com significado consistente. Evitar sugerir que agentes são inteligentes ou que resultados foram validados sem evidência.
+
+---
+
+## Fonte consolidada: `CONSOLIDACAO-PRE-EXP005.md`
+
+# Consolidação da arquitetura antes do EXP-005: relatório de implementação
+
+**Status (CP-032, 2026-11-30):** todos os pacotes (1 a 8) estão escritos em código. **Nenhum teste da consolidação foi executado após o CP-029**, e os testes de integração (CP-030/031) nunca foram executados. A validação real fica para a etapa final. O EXP-005 não foi iniciado e só será liberado pelo usuário.
+
+Este documento fecha o pacote 9 do plano (`PLANO-CONSOLIDACAO-PRE-EXP005.md`). Experimentos existem só em documentos: nada de EXP-xxx entra em `src/`, `tests/`, `scripts/` ou `android/` (`scripts/check_code_docs_separation.py`).
+
+## 1. Decisões × implementação
+
+| Decisão | Resultado | Onde | Checkpoint | Testes |
+|---|---|---|---|---|
+| D1 publicação separada de recebimento | `collective_publish_enabled` e `collective_receive_mode` (`off`/`continuous`/`batch`); atalho antigo mantido | `engine/episode.py` | CP-023 | `test_collective_flags.py` |
+| D2 depósito durável | `CollectiveExperienceDeposit`, arquivamento idempotente com cursor | `memory/experience_deposit.py` | CP-024 | `test_experience_deposit.py` |
+| D3 ciclo arquivar → processar → limpar; linha de base no nascimento | `_archive_collective_chat`, `_lineage_sender_ids`, `collective_baseline` | `examples/run_a_to_b_population.py` | CP-024 | `test_experience_deposit.py`, integração 2 |
+| D4 overlay somente leitura | `SemanticMemory.add_collective_overlay`, `load_collective_baseline` | `memory/semantic_memory.py` | CP-025 | `test_collective_overlay.py` |
+| D5 filtro de publicação | só recompensa ≠ 0 ou consequência relevante; `discovery.known` e penalidades antigas excluídas no regime contextual | `engine/episode.py` | CP-023 | `test_collective_flags.py` |
+| D6 sensor de mapa individual | 20 entradas, sem SQL por passo | `engine/individual_map.py` | CP-021 | `test_individual_map.py`, integração 6 |
+| D7 decisão enriquecida sobre ofertas | 5 entradas extras, escolha sobre a oferta em vista | `engine/episode.py` | CP-022 | `test_individual_map.py`, integração 5 |
+| D8 planejamento integrado | saída `plan_mode`, janela de 10 passos, replanejamento livre | `engine/individual_planning.py` | CP-028 | `test_individual_planning.py`, integração 7 |
+| D9 repetição improdutiva comprovada | módulo puro ligado ao runner; penalidade −1 | `evolution/repetition.py`, `evolution/planning.py` | CP-015, CP-028 | `test_repetition.py`, `test_contextual_planning.py`, integração 8 |
+| D10 `penalty_regime` | `legacy` (padrão) e `contextual` | `engine/episode.py`, executor | CP-018 | `test_penalty_regime.py`, integração 8 |
+| D11 identidade do experimento | descartada; executor só aceita `--experiment-id` genérico | executor | CP-019/020 | `test_code_docs_separation.py` |
+
+Observabilidade (pacote 7, CP-029): `EpisodeRunner.individual_diagnostics()` e origem das células conhecidas, sem tocar no mapa global (`test_individual_diagnostics.py`).
+
+## 2. Matriz de integração (seção 4 do plano)
+
+Arquivo: `tests/test_integration_consolidation.py` (14 testes, escritos, não executados).
+
+| # | Verifica | Teste |
+|---|---|---|
+| 1 | Publicação no 2+X com recebimento em lote | `test_life_in_2plusx_publishes_evidence_and_receives_in_batch` |
+| 2 | Experiência de morto chega a recém-nascido sem pai | `test_newborn_without_parent_sees_experience_of_a_dead_life` |
+| 3 | Ofertas espaciais fora do depósito e do mapa do recém-nascido | `test_spatial_offers_do_not_enter_the_deposit_or_the_newborn_map` |
+| 4 | Herança avô → pai → filho | `test_child_knows_cells_of_the_whole_lineage` |
+| 5 | Aceitar entra no mapa; ignorar o preserva | `test_accept_enters_the_map_and_ignore_leaves_it_intact` |
+| 6 | Cérebro segue o mapa individual, não o global | `test_brain_inputs_and_output_follow_the_individual_map_not_the_global_one` |
+| 7 | Planos a cada 10 passos; replanejar é livre | `test_real_life_declares_plans_every_ten_steps_and_replanning_is_free` |
+| 8 | −1 só após 10 repetições; não pune exploração, retorno nem região só nova para o indivíduo | `test_contextual_penalty_*` (2 testes) |
+| 9 | Posição de B não altera nenhuma entrada | `test_hidden_goal_position_never_reaches_the_neural_inputs` |
+| 10 | +2 só na primeira descoberta global | `test_new_discovery_scores_only_for_the_first_individual_globally` |
+| + | Smoke: 3 indivíduos, 100 rodadas | `test_runner_smoke_with_three_individuals_and_hundred_rounds` |
+
+## 3. Riscos e limitações registrados
+
+- A contagem coletiva só de eventos relevantes não é igual à estimativa de `semantic-context` (conta todos os passos): há viés a considerar na análise.
+- Mudar o número de entradas/saídas da rede quebra compatibilidade com cérebros de experimentos anteriores; o EXP-005 começa do zero.
+- Custo por passo do sensor de mapa e do depósito não foi medido (exige execução).
+- Os testes de integração assumem comportamentos lidos no código (por exemplo, `plans_declared >= 3` em 30 passos e retorno por caminho conhecido sem penalidade); só a execução confirma.
+- `git fetch` contra a `main` remota não foi feito (sem acesso ao GitHub neste ambiente). O repositório local está na branch `feature/consolidacao-pre-exp005`.
+- O commit `6066cd0` (CP-030) agrupou 86 arquivos pendentes de CP-026 a CP-029 além dos testes novos.
+
+## 4. Pendências para a validação final
+
+1. Executar a suíte completa (`PYTHONPATH=src pytest`) e registrar o resultado real; a falha anterior conhecida é `test_contextual_planning::test_replanning_is_allowed_mid_window_and_does_not_itself_penalize`.
+2. Corrigir falhas dos 14 testes de integração e repetir os afetados.
+3. Medir o custo por passo (sensor de mapa e depósito) com um smoke curto.
+4. Comparar com a `main` remota (`git fetch`) e conferir divergências.
+5. Auditoria final; só depois o usuário libera o EXP-005.
+
+
+## Adendo de validação — 2026-12-03
+
+O registro original dizia que os 14 testes de integração estavam escritos, mas ainda não executados. Essa afirmação foi superada: o CI #270 executou a suíte Python completa e concluiu com 491 aprovados, 2 ignorados, 1 aviso e 9 subtests aprovados ([execução](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47005266940)). Isso não substitui auditoria manual das oito seções nem validação em aparelho.
+
+---
+
+## Fonte consolidada: `PLANO-CONSOLIDACAO-PRE-EXP005.md`
+
+# Plano: consolidação da arquitetura antes do EXP-005
+
+**Status:** somente plano. Nenhuma linha de código foi alterada. O EXP-005 NÃO foi iniciado.
+**Base analisada:** conteúdo do zip `NeuralLinkGame-main (1).zip`.
+
+## 0. Limites da auditoria (o que não pude verificar)
+
+- O zip não tem `.git`: não foi possível atualizar referências remotas, confirmar o commit `b3832925...` nem detectar alterações posteriores. O `RESUME_SESSION.md` cita outro commit (`10ff74aa...`). **Antes de implementar, é preciso rodar `git fetch` e comparar com a `main` real.**
+- Sem rede e sem `pytest` no ambiente. Para a linha de base usei um executor próprio compatível com a suíte: **264 testes passam, 0 falham** (não é o pytest real; reexecutar no Termux com `PYTHONPATH=src pytest`).
+- Não há testes do runner `run_a_to_b_population.py`; a integração real hoje não é coberta por nenhum teste.
+
+## 1. Achados da auditoria (código atual)
+
+### 1.1 Memória coletiva 2+X
+1. `run_a_to_b_population.py`: no modo 2+X, `collective_communication_enabled = (population_memory is None)` fica **False**. Em `episode.py` (`step`), a publicação de `transition-evidence` e `interaction-result` depende dessa flag, então **no 2+X elas nunca são publicadas**. Só saem `area-discovery`, `repeated-cell-warning` e `inactivity-warning`.
+2. A mesma flag liga publicação e recebimento. Falta separar os dois.
+3. A cada 100 rodadas o runner lê o chat dos vivos e chama `clear_messages`: tudo é **apagado**, inclusive o que ninguém leu e o que vem de mortos. Não existe depósito durável de experiências coletivas.
+4. Recém-nascido: `_collective_message_cursor = latest_message_id(...)` pula todo o histórico. `load_inheritance` só liga o filho aos registros do **pai**; indivíduo sem pai não recebe nada. Logo, não há acesso a experiências coletivas anteriores ao nascimento.
+5. `transition-evidence` recebida vai para `_collective_context_evidence`, mas **nenhum sensor lê isso**: o cérebro não usa essa evidência. `SemanticMemory` só considera os próprios resultados e `semantic-context` herdado.
+6. Duplicação: cada receptor grava a mesma mensagem na própria memória (hash de evidência inclui o receptor) e depois consolida; N receptores = N contagens do mesmo fato.
+7. Publicação quase indiscriminada: `discovery.known` (recompensa 0) conta como consequência e gera mensagem em praticamente toda entrada em célula nova.
+8. Mensagens espaciais pendentes vivem só no dict do episódio e não são consolidadas (correto: não são herdadas). Mensagem aceita vira `spatial-cell` na memória individual e é herdada (correto).
+
+### 1.2 Mapa espacial e cérebro
+1. O mapa individual existe (`spatial_map_knowledge`: herança + próprio + chat aceito), mas é recalculado por consulta SQL e **não vira entrada neural**. Não há sensor equivalente.
+2. A única entrada espacial é de chat: 3 valores da 1ª mensagem pendente (presença, dx, dy) + 1 saída de aceitar/ignorar. Faltam informações para decidir (já conheço a célula? distância? idade? quantas pendentes?).
+3. Herança espacial: o filho recebe os registros da linhagem consolidados; confirmar com teste que a cadeia completa de ancestrais chega.
+4. O mapa global (`WorldKnowledgeMemory`) já é isolado dos cérebros (`query_world_cell_knowledge` usa só o mapa individual). Preservar.
+
+### 1.3 Planejamento contextual
+- `evolution/planning.py` + `docs/ENGINE.md` + testes próprios existem, mas **nada em `src/` importa `ContextualPlanning`** (só o próprio módulo). Está isolado.
+- Em `ContextualPlanning.assess`, ação neutra (sem prova de repetição) **não zera** a sequência: a regra "10 ações consecutivas comprovadamente repetitivas" exige decisão sobre isso.
+
+### 1.4 Penalidades antigas (em `episode.py`)
+- Terceira entrada na mesma célula: **-30** + alerta coletivo.
+- Inatividade (10 passos parado e sem comando): **-50** + alerta.
+- `ExplorationPressureTracker`: **-10** por intervalo sem descoberta global (pressão por verde global).
+- Com piso de eliminação em -30, a regra de repetição de célula sozinha elimina o indivíduo: incompatível com o EXP-005.
+
+### 1.5 Identificação do experimento
+- `run_a_to_b_population.py` fixa `"EXP-003-a-to-b-2plusx"` em metadados do episódio, no resumo e nos diretórios padrão (`artifacts/exp-003-...`); mensagens impressas citam regras antigas. Não há configuração/documentação do EXP-005 (só menção em `SPATIAL_MAP_OBSERVATORY.md`).
+
+### 1.6 B oculto
+- O runner remove `GoalVectorSensor`, ignora `goal` no `RaySensor` e no `ProximitySensor`. `GOAL` é usado só no relatório. `progress_feedback_target` fica `None`. Falta **teste de invariância** provando que mudar B não altera nenhuma entrada neural.
+
+## 2. Decisões de projeto propostas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| D1 | Separar flags: publicação (`collective_publish_enabled`) e recebimento (`collective_receive_mode`: off / continuous / batch). A propriedade antiga `collective_communication_enabled` continua como atalho (testes atuais intactos). | Item 3 do pedido. |
+| D2 | Novo **depósito durável de experiências** no banco de herança, alimentado a partir do chat **antes** de qualquer `clear_messages`, de forma idempotente (cursor persistido). Guarda agregados por contexto (não cada movimento) e eventos discretos (interações, propriedades, diálogos). Exclui ofertas espaciais e avisos de penalidade. | Sobrevivência de experiências de mortos; sem armazenar cada passo. |
+| D3 | Ordem do ciclo de 100 rodadas: **arquivar → vivos processam em lote → apagar chat**. Nascimento: arquivar (flush) → carregar linha de base do depósito → cursor do chat no fim. | Sem perda, sem sobreposição. |
+| D4 | Experiência recebida **não** é gravada na memória individual no 2+X; vira overlay somente-leitura (SemanticMemory / SemanticKnowledge). Remetentes da própria linhagem são excluídos do overlay. | Evitar contagem duplicada com a herança. |
+| D5 | Filtro de publicação: só recompensa ≠ 0 ou consequências relevantes (colisão, item, porta, ativação); `discovery.known` e consequências de penalidades antigas deixam de gerar mensagem. | Evidência relevante, não movimento. |
+| D6 | **Sensor de mapa individual** (20 entradas, derivado só do mapa individual): posição própria, extensão conhecida em 8 direções, densidade em 8 setores, visitas à célula atual, tamanho do mapa. Cache incremental, sem SQL por passo. | O cérebro passa a usar o próprio mapa. |
+| D7 | Decisão sobre ofertas espaciais ganha entradas: presença, dx, dy, distância, "já conheço esta célula", fração de vizinhos desconhecidos, idade da oferta, nº de pendentes. A decisão é sobre a oferta que estava em vista (id guardado). Nenhum dado do mapa global. | Item 4. |
+| D8 | **Planejamento integrado por intenção declarada pelo cérebro:** 1 saída neural `plan_mode` (explorar / seguir caminho conhecido-verificar / livre) + rumo da ação definem alvo e conhecimento do alvo **segundo o mapa individual**. Janela de 10 passos, replanejamento livre a qualquer momento. Avaliação por passo só com conhecimento do momento. | Item 5; não vira lista de tarefas. |
+| D9 | Repetição improdutiva = ação sem célula inédita **para o indivíduo**, sem nova informação, sem coerência com plano de destino conhecido, e (a) parado sem comando ou (b) reentrada em célula visitada nos últimos 10 passos. Exploração de alvo desconhecido só vale se não for laço. Ação neutra/obstruída **zera** a sequência (exige 10 consecutivas comprovadas). Penalidade **-1**. | Item 6. |
+| D10 | `penalty_regime`: `legacy` (padrão, preserva EXP-002/003/004 e testes) e `contextual` (EXP-005: sem -30 de repetição, sem -50, sem pressão de exploração, sem avisos coletivos correspondentes). +2 só na primeira descoberta global permanece. | Reprodutibilidade histórica + requisito. |
+| D11 | **Descartada por decisão do usuário (2026-11-29):** EXP-003, EXP-004 e EXP-005 são apenas documentais e não existem no código. O executor não tem perfil de experimento; o usuário inicia o novo experimento por conta própria. Mantido apenas `main(argv)` e `--experiment-id` genérico (sem "EXP-003" fixo). | Item 7. |
+
+## 3. Pacotes de trabalho (ordem de execução, um commit cada)
+
+0. **Sincronizar:** `git fetch`, confirmar `main`, listar commits após `b3832925`, reexecutar auditoria dos arquivos listados acima; criar branch `feature/consolidacao-pre-exp005`.
+1. **Identidade do experimento (reduzido):** runner com `main(argv)` e `--experiment-id`, sem referências a EXP-003/004/005 no código. Perfil EXP-005 descartado (D11).
+2. **Penalidades contextuais** (`penalty_regime`, desligar regras antigas no regime contextual, ajuste da sequência neutra em `planning.py`).
+3. **[CONCLUÍDO, CP-021] Mapa individual + sensor** (`engine/individual_map.py`, entradas no `observe`, tamanho de entrada/saída parametrizado, runner, `reset()`).
+4. **[CONCLUÍDO, CP-022] Chat espacial enriquecido** (D7).
+5. **[CONCLUÍDO em código, CP-023 a CP-025] Memória coletiva 2+X** (D1–D5: flags, depósito durável, ciclo arquivar→processar→limpar, linha de base no nascimento, overlays, hash estável).
+6. **[CONCLUÍDO, CP-028] Planejamento contextual integrado** (D8–D9, resumo de planejamento no log de fim de vida).
+7. **[CONCLUÍDO, CP-029] Observabilidade:** confirmar que o mapa global continua intacto; adicionar só diagnóstico individual complementar (células conhecidas por origem, penalidades contextuais) sem alterar a visualização da população.
+8. **[CONCLUÍDO em código, CP-030 e CP-031] Testes de integração** (seção 4): todos os itens e o smoke escritos; execução real reservada à validação final.
+9. **[CONCLUÍDO, CP-032] Documentação:** `docs/PROJECT.md` escrito; auditoria final com execução real segue para a validação final. Escopo original: `docs/PROJECT.md`, CHANGELOG, README, RESUME_SESSION, ROADMAP; relatório final com as 8 seções pedidas.
+
+## 4. Matriz de testes de integração (usando `_make_life` e funções reais do runner)
+
+| # | Verifica | Como |
+|---|---|---|
+| 1 | Publicação no 2+X | vida real em 2+X publica `transition-evidence`/`interaction-result` com recebimento em lote ativo |
+| 2 | Antigas para recém-nascidos | morto publica → ciclo fecha (chat apagado) → recém-nascido sem pai vê a experiência |
+| 3 | Coletivo × ofertas pendentes | oferta espacial não entra no depósito; pendente não é herdada nem consolidada |
+| 4 | Herança espacial completa | avô → pai → filho: filho conhece células de toda a linhagem |
+| 5 | Aceitar/ignorar | aceita: entra no mapa e é herdada; ignora: mapa intacto |
+| 6 | Cérebro usa o mapa | entradas mudam com o mapa individual; saída muda; mapa global não é consultado |
+| 7 | Planejamento na execução | vida real declara planos a cada 10 passos e avalia; replanejar é livre |
+| 8 | Penalidade contextual | -1 só após 10 repetitivas; não pune revisita para verificar, retorno, região nova só para o indivíduo, troca de plano |
+| 9 | B oculto | mudar B não altera nenhuma entrada neural; nenhum sensor de B |
+| 10 | +2 só na 1ª descoberta global | dois indivíduos, mesma célula: +2 e depois 0 |
+| + | Smoke do runner | 3 indivíduos, ≥100 rodadas, ID de teste (nunca o perfil EXP-005) |
+
+Meta: os 264 testes atuais continuam passando; novos testes executados e registrados com o resultado real.
+
+## 5. Riscos e pontos em aberto
+
+- Contagem coletiva só de eventos relevantes não é igual à estimativa de `semantic-context` (que conta todos os passos): documentar o viés.
+- Mudar o número de entradas/saídas da rede altera a compatibilidade com cérebros de experimentos anteriores (aceitável: EXP-005 começa do zero).
+- Heurística de "repetição comprovada" (D9): aprovada pelo usuário em 2026-11-29 e implementada como módulo puro (`evolution/repetition.py`, CP-015). Falta ligá-la ao `EpisodeRunner` (pacote 6) e ao `penalty_regime` (D10).
+- Custo por passo do sensor de mapa e do depósito: medir com um smoke curto (sem executar o EXP-005).
+- Não há PR possível sem acesso ao GitHub: a entrega será branch + commits + patch/zip.
+
+## 6. Critério de conclusão
+
+Os 11 critérios do pedido original, mais: testes novos executados com resultado real, `git fetch` feito e comparado, e auditoria final sem pendências. O EXP-005 só será liberado por você.
+
+---
+
+## Fonte consolidada: `INTEGRACAO_PR17.md`
+
+# Integração da PR #17
+
+## Identificação
+
+- Repositório: `Kyra2214/NeuralLinkGame`
+- Pull request: [#17](https://github.com/Kyra2214/NeuralLinkGame/pull/17)
+- Título: `feat: consolidate roadmap phases F1-F6`
+- Branch de origem: `roadmap/f1-f6-implementation`
+- Data da integração: 2026-12-05
+- Estado integrado: o conteúdo existente da PR, sem implementar as melhorias ainda pendentes do roadmap
+
+## Procedimento executado
+
+1. Foi criada uma cópia limpa do repositório em `/home/ubuntu/neutrallinkgame-pr17`.
+2. A PR #17 foi inspecionada quanto a estado, base, mergeabilidade, arquivos, commits e checks.
+3. A suíte Python foi executada na cópia clonada antes da integração.
+4. A PR, que estava como draft, foi marcada como pronta para revisão.
+5. A PR foi mesclada na `main` usando merge commit, sem apagar a branch de origem.
+6. Este registro foi adicionado depois da mesclagem para documentar o procedimento e o escopo.
+
+## Conteúdo integrado
+
+A PR consolida o estado atual das fases F1-F6, incluindo:
+
+- resolução de contatos simultâneos nos limites do mundo e respectiva cobertura de testes;
+- ajustes na física de colisões e na geometria de contato;
+- câmera 2D para a visualização do mundo no Android;
+- ajustes das telas de execução ao vivo e de teste de fases;
+- contratos de componentes do indivíduo e auditoria do catálogo embutido;
+- atualização do roadmap, da documentação de física e do ADR-002;
+- testes Python e Android correspondentes às alterações.
+
+## Validação
+
+- Suíte Python local na cópia da PR: `648 passed, 14 subtests passed`.
+- Check do GitHub Actions da PR: `Testes e APK debug` concluído com sucesso.
+- Nenhuma melhoria adicional fora do estado atual da PR foi aplicada durante a integração.
