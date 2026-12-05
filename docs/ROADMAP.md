@@ -374,7 +374,7 @@ Garantir que o corpo possa mudar sem reconstruir o cérebro ou os sistemas de po
 
 **Entrega:** indivíduo circular modular, com origem central e colisor separado do visual.
 
-**Estado:** componentes, indivíduo modular e visualização independente de corpo/colisor escritos. Integração com física, sensores concretos e validação final permanecem pendentes.
+**Estado:** componentes, indivíduo modular e visualização independente de corpo/colisor escritos. CP-093 alinha `IndividualPort` e `ActionReceiver` à API efetiva (`observe(world)`/`apply_action(...)`) e acrescenta regressões de separação visual/física e indivíduo sem cérebro. Integração completa com física, sensores concretos e validação final permanecem pendentes.
 
 ## Fase 4: física, colisões e navegação básica
 
@@ -396,7 +396,7 @@ Dar consistência física ao ambiente e às interações.
 
 **Entrega:** o círculo se movimenta e colide de maneira previsível.
 
-**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. Validação final permanece pendente.
+**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. CP-093 corrige a distância e a normal do contato círculo-retângulo usando segmentos em coordenadas do mundo, inclusive com rotação e escala não uniforme, e adiciona regressão geométrica. CP-094 resolve contatos simultâneos nos dois eixos ao alcançar cantos dos limites, tanto para círculos quanto para retângulos, com regressões dedicadas. Validação final permanece pendente.
 
 ## Fase 5: editor visual de fases, núcleo
 
@@ -424,7 +424,7 @@ Permitir criar uma fase simples visualmente, sem escrever código.
 
 **Entrega:** editor utilizável para montar, editar e salvar uma fase básica.
 
-**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. O app Android já contém a tela Compose do editor por toque com grade, zoom/pan, criação de A/B e blocos, desfazer, e agora seleção, movimentação, duplicação e exclusão de blocos. CP-050 acrescentou rotação em passos de 90° para blocos, com dimensões ocupadas, caminho livre e `Transform2D.rotation_radians` coerentes no núcleo. CP-051 acrescentou seleção múltipla de blocos e movimentação, duplicação e exclusão em grupo. CP-052 acrescentou copiar/colar de conjuntos de blocos com clipboard local, preservação de arranjo e rotação e validação de limites/sobreposição. CP-053 acrescentou painel contextual para editar tipo e dimensões de blocos, com validação de limites, A/B e sobreposição. CP-054 acrescentou camadas visuais criáveis/selecionáveis, visibilidade e bloqueio, com atribuição dos blocos e persistência no schema de fase existente (`PhaseLayer`); ocultação não remove a colisão física, e bloqueio protege somente a edição. CP-055 acrescentou histórico simétrico de desfazer/refazer, limitado a 100 snapshots, com descarte do ramo de refazer após nova edição. CP-056 acrescentou seleção independente de células por toque e arraste retangular, com teto de 10.000 células por seleção; a seleção não altera o documento. CP-057 ampliou a seleção de objetos para os pontos únicos A/B, com destaque visual, movimentação por arraste e exclusão; duplicação de pontos não é permitida por sua semântica de unicidade. CP-058 consolidou o uso de ângulos arbitrários no editor, com campo numérico, passos de ±15° e retorno a 0°. CP-059 auditou o contrato grid-native. CP-060 implementou o posicionamento contínuo: offsets X/Y em `GridBlock`, payload, renderização e arraste subcelular; o núcleo valida offsets no intervalo `[-0.5, 0.5)`, limites geométricos e células vizinhas no pathfinding. A validação geométrica compartilhada cobre movimentação individual/em grupo, criação, duplicação, rotação, edição de propriedades e clipboard. O rascunho canônico é persistido em `metadata.grid_editor`; fases do editor podem ser reabertas com camadas, camada ativa, dimensões, rotação e offsets preservados e salvas novamente no mesmo ID com revisão incrementada. O codec de fase preserva `metadata` integralmente. Fases antigas ou criadas fora do editor, sem `grid_editor`, continuam sem conversão destrutiva e não exibem a ação de reabertura no editor de grade. CP-060 está implementado em código; a suíte Python foi executada no CI #270 e o APK debug compilado. O workflow não executa JUnit/Kotlin; validação física e os fluxos visuais combinados do editor permanecem pendentes. Permanecem propriedades específicas avançadas e operações dos elementos adicionais da Fase 6.
+**Estado:** modelo de fase, schema JSON versionado, repositório atômico, validação e carregamento escritos no núcleo Python. O app Android já contém a tela Compose do editor por toque com grade, zoom/pan, criação de A/B e blocos, desfazer, e agora seleção, movimentação, duplicação e exclusão de blocos. CP-050 acrescentou rotação em passos de 90° para blocos, com dimensões ocupadas, caminho livre e `Transform2D.rotation_radians` coerentes no núcleo. CP-051 acrescentou seleção múltipla de blocos e movimentação, duplicação e exclusão em grupo. CP-052 acrescentou copiar/colar de conjuntos de blocos com clipboard local, preservação de arranjo e rotação e validação de limites/sobreposição. CP-053 acrescentou painel contextual para editar tipo e dimensões de blocos, com validação de limites, A/B e sobreposição. CP-054 acrescentou camadas visuais criáveis/selecionáveis, visibilidade e bloqueio, com atribuição dos blocos e persistência no schema de fase existente (`PhaseLayer`); ocultação não remove a colisão física, e bloqueio protege somente a edição. CP-055 acrescentou histórico simétrico de desfazer/refazer, limitado a 100 snapshots, com descarte do ramo de refazer após nova edição. CP-056 acrescentou seleção independente de células por toque e arraste retangular, com teto de 10.000 células por seleção; a seleção não altera o documento. CP-057 ampliou a seleção de objetos para os pontos únicos A/B, com destaque visual, movimentação por arraste e exclusão; duplicação de pontos não é permitida por sua semântica de unicidade. CP-058 consolidou o uso de ângulos arbitrários no editor, com campo numérico, passos de ±15° e retorno a 0°. CP-059 auditou o contrato grid-native. CP-060 implementou o posicionamento contínuo: offsets X/Y em `GridBlock`, payload, renderização e arraste subcelular; o núcleo valida offsets no intervalo `[-0.5, 0.5)`, limites geométricos e células vizinhas no pathfinding. A validação geométrica compartilhada cobre movimentação individual/em grupo, criação, duplicação, rotação, edição de propriedades e clipboard. O rascunho canônico é persistido em `metadata.grid_editor`; fases do editor podem ser reabertas com camadas, camada ativa, dimensões, rotação e offsets preservados e salvas novamente no mesmo ID com revisão incrementada. O codec de fase preserva `metadata` integralmente. Fases antigas ou criadas fora do editor, sem `grid_editor`, continuam sem conversão destrutiva e não exibem a ação de reabertura no editor de grade. CP-060 está implementado em código; a suíte Python foi executada no CI #270 e o APK debug compilado. O workflow não executa JUnit/Kotlin; validação física e os fluxos visuais combinados do editor permanecem pendentes. As propriedades específicas e operações dos elementos adicionais foram ampliadas na Fase 6 (CP-071/083/085/086/087/090); o editor já persiste e reabre esses dados. A validação integrada, física e visual continua pendente.
 
 ## Fase 6: biblioteca de elementos e entidades do cenário
 
@@ -453,7 +453,7 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 
 **Entrega:** biblioteca inicial de peças para construir mapas variados.
 
-**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087/090 fecham as propriedades catalogadas de piso/caminho; CP-088/089 integram previews e seleção direta na paleta sobre o canvas. A auditoria CP-090 não encontrou propriedade de material/surface definida; o contrato de piso existente (width, height, color) está integralmente exposto e validado. Testes Python/JUnit adicionados, NÃO executados conforme a instrução atual; integração e validação visual/física permanecem reservadas à etapa final. Comportamentos autônomos completos permanecem na Fase 7.
+**Estado:** catálogo declarativo de 16 tipos, schemas de propriedades, previews por definição, validação semântica e conversão de fase para entidades/componentes do mundo implementados no domínio. CP-095 auditou a correspondência dos 16 tipos com as ferramentas do editor e adicionou verificação de consistência dos defaults declarados. CP-062 acrescentou API JSON `elements.catalog` e consumo tipado pelo cliente Android; CP-063 conectou o catálogo à biblioteca visual. CP-071 cobre chave, porta, teletransportador e caixa; CP-082 adiciona obstáculo móvel; CP-083 adiciona propriedades de armadilhas/zonas; CP-084 adiciona inimigos com patrulha, perseguição e guarda; CP-085 adiciona destino explícito recíproco; CP-086 adiciona espessura contínua para `path`; CP-087/090 fecham as propriedades catalogadas de piso/caminho; CP-088/089 integram previews e seleção direta na paleta sobre o canvas. A auditoria CP-090 não encontrou propriedade de material/surface definida; o contrato de piso existente (width, height, color) está integralmente exposto e validado. Testes Python/JUnit adicionados, NÃO executados conforme a instrução atual; integração e validação visual/física permanecem reservadas à etapa final. Comportamentos autônomos completos permanecem na Fase 7.
 
 ## CP-091: auditoria de implementação das entidades de cenário (2026-12-04)
 
@@ -465,6 +465,37 @@ Transformar o editor em uma caixa de ferramentas de construção de jogos.
 - Nenhum código de produção precisou ser criado neste submódulo: as capacidades do núcleo já estavam implementadas. Documentação foi alinhada aos contratos efetivamente encontrados.
 - Testes/build não executados, conforme a instrução atual; ficam reservados à validação final.
 - Próximo submódulo: auditoria da Fase 8, com foco em cobertura do grafo de objetivos, eventos, transições, validação e sessão manual sem cérebro/população.
+
+## CP-092: câmera 2D com escala uniforme no mapa e playtest (parcial)
+
+- Criada a câmera ortográfica `WorldCamera2D` no adaptador Android, mantendo a conversão mundo/tela fora do núcleo de simulação.
+- A câmera ajusta o mundo ao viewport com escala uniforme e centralização, preservando proporções e aplicando letterbox quando necessário.
+- O mapa ao vivo e a tela de teste de fase usam a mesma transformação para entidades, trajetórias, grade e dimensões físicas; a simulação e os dados de posição não são alterados.
+- Adicionados testes unitários para ajuste/centralização, conversão inversa e rejeição de dimensões inválidas. **Não executados**, conforme a instrução atual de reservar testes e builds para a validação final.
+- Estado parcial até revisão integrada, execução da suíte Android e inspeção visual em diferentes proporções de tela.
+
+## CP-093: contratos do indivíduo e contato círculo-retângulo em espaço de mundo
+
+- A interface `IndividualPort` agora corresponde ao indivíduo implementado: observação recebe `WorldPort` e ações entram por `apply_action`. `ModularIndividual` expõe esse adaptador sem entregar componentes ao cérebro.
+- Adicionadas regressões para corpo circular sem cérebro, observação/ação pelos contratos e independência entre raio visual e raio físico.
+- A colisão círculo-retângulo agora encontra o ponto mais próximo nos segmentos das arestas transformadas e calcula distância, normal e penetração em coordenadas do mundo. Isso evita falsos negativos/penetrações incorretas com rotação e escala não uniforme.
+- Adicionada regressão com retângulo rotacionado e escala X diferente da escala Y; a correção posicional deve encerrar exatamente no contato.
+- Atualizado `docs/PHYSICS.md` e o ADR-002 para refletir os contratos reais.
+- Testes adicionados, **não executados**. Nenhum build foi realizado; a validação continua reservada para o fechamento das fases.
+
+## CP-094: resolução simultânea dos limites do mundo
+
+- A física agora resolve cada face violada do limite no mesmo subpasso, em vez de corrigir somente a maior penetração.
+- Círculos e retângulos podem tocar um canto e são corrigidos nos dois eixos, com um evento de contato por face.
+- Adicionadas regressões para círculo e retângulo dinâmico no canto superior direito do mundo.
+- Testes adicionados, **não executados**. Sem build; a validação final permanece reservada.
+
+## CP-095: consistência do contrato declarativo de elementos
+
+- Revisada a ligação entre o catálogo Python, a API `elements.catalog`, os modelos Kotlin e as ferramentas do editor: os 16 tipos declarados têm correspondência no editor (início/chegada continuam como marcadores dedicados).
+- As propriedades específicas dos tipos estão presentes no painel contextual: rota/velocidade, comportamento e detecção de inimigos, dano/gatilho/atraso, chave/porta, teletransportador, caixa, espessura e cor de piso/caminho.
+- Acrescentado teste de contrato que verifica unicidade das propriedades e coerência de cada valor padrão com tipo, mínimo e opções declaradas.
+- Não foi necessário alterar a lógica de produção neste submódulo; a cobertura automatizada é adicionada, mas **não executada** conforme a regra de validação final.
 
 ## Fase 7: entidades com objetivos, regras e comportamentos
 

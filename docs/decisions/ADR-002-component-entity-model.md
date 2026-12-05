@@ -16,6 +16,7 @@ O indivíduo precisa permitir troca de corpo sem acoplar sensores, movimento e c
 - `SensorSuite` agrega sensores por contrato.
 - `DirectionalMovement` recebe ações abstratas e altera o Transform sem conhecer o cérebro.
 - `ModularIndividual` conecta observação, decisão e ação. O cérebro é uma referência separada e recebe somente a tupla de observações.
+- O contrato público `IndividualPort` recebe o mundo na observação (`observe(world)`) e expõe a ação por `apply_action(action, delta_seconds)`, sem expor componentes internos ao cérebro.
 - O indivíduo pode existir sem cérebro conectado, permitindo uso como entidade física/controlada manualmente.
 
 ## Consequências
@@ -25,3 +26,4 @@ O indivíduo precisa permitir troca de corpo sem acoplar sensores, movimento e c
 - Novos corpos podem implementar componentes sem reescrever a população.
 - Snapshots do mundo preservam a composição por cópia profunda; componentes futuros com recursos externos deverão definir política própria de snapshot.
 - A integração com física e sensores concretos permanece nas fases seguintes.
+- `ModularIndividual` adapta `act(...)` para `apply_action(...)`, mantendo o contrato comum coerente com a implementação.

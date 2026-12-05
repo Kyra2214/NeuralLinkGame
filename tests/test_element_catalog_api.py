@@ -39,3 +39,35 @@ def test_catalog_api_rejects_invalid_category_parameter(tmp_path):
     )
     assert response["ok"] is False
     assert "category" in response["error"]["message"]
+
+def test_every_builtin_property_default_matches_its_declared_schema(tmp_path):
+    service = CoreService(tmp_path / "project")
+    elements = service.handle("elements.catalog")["result"]["elements"]
+
+    for element in elements:
+        properties = element["properties"]
+        keys = [property_spec["key"] for property_spec in properties]
+        assert len(keys) == len(set(keys)), element["entity_type"]
+        for spec in properties:
+            if not spec["has_default"]:
+                continue
+            value = spec["default"]
+            value_type = spec["value_type"]
+            if value_type == "number":
+                assert isinstance(value, (int, float)) and not isinstance(value, bool)
+            elif value_type == "integer":
+                assert isinstance(value, int) and not isinstance(value, bool)
+            elif value_type == "boolean":
+                assert isinstance(value, bool)
+            elif value_type == "string":
+                assert isinstance(value, str)
+            elif value_type == "array":
+                assert isinstance(value, list)
+            elif value_type == "object":
+                assert isinstance(value, dict)
+            else:
+                raise AssertionError(f"Tipo de propriedade desconhecido: {value_type}")
+            if spec["minimum"] is not None:
+                assert value >= spec["minimum"]
+            if spec["choices"]:
+                assert value in spec["choices"]

@@ -145,6 +145,10 @@ class ModularIndividual(WorldEntity):
             raise RuntimeError("Este indivíduo ainda não possui um cérebro conectado.")
         return self.brain.decide(self.observe(world))
 
+    def apply_action(self, action: tuple[float, ...], delta_seconds: float) -> None:
+        """Recebe a ação pelo contrato público sem expor componentes ao cérebro."""
+        self.act(action, delta_seconds)
+
     def act(self, action: tuple[float, ...], delta_seconds: float) -> None:
         differential = self.components.try_get(DifferentialDriveMovement)
         if differential is not None:

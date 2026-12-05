@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.neurallinkgame.app.PhaseTestEntity
 import com.neurallinkgame.app.PhaseTestUi
 import kotlin.math.ceil
-import kotlin.math.max
 
 @Composable
 fun PhaseTestScreen(
@@ -226,27 +225,27 @@ private fun PlaytestCanvas(ui: PhaseTestUi, selectedId: String?) {
         Canvas(Modifier.fillMaxSize().padding(8.dp)) {
             val worldWidth = ui.worldWidth.coerceAtLeast(1.0)
             val worldHeight = ui.worldHeight.coerceAtLeast(1.0)
-            val scaleX = size.width / worldWidth.toFloat()
-            val scaleY = size.height / worldHeight.toFloat()
+            val camera = WorldCamera2D.fit(
+                size.width, size.height, worldWidth.toFloat(), worldHeight.toFloat(),
+            )
             val stepX = if (worldWidth > 40.0) ceil(worldWidth / 40.0).toInt() else 1
             val stepY = if (worldHeight > 40.0) ceil(worldHeight / 40.0).toInt() else 1
             var x = 0
             while (x <= worldWidth.toInt()) {
-                val px = x / worldWidth.toFloat() * size.width
-                drawLine(gridColor, Offset(px, 0f), Offset(px, size.height), strokeWidth = 1f)
+                val top = camera.worldToScreen(x.toFloat(), worldHeight.toFloat())
+                val bottom = camera.worldToScreen(x.toFloat(), 0f)
+                drawLine(gridColor, top, bottom, strokeWidth = 1f)
                 x += stepX
             }
             var y = 0
             while (y <= worldHeight.toInt()) {
-                val py = y / worldHeight.toFloat() * size.height
-                drawLine(gridColor, Offset(0f, py), Offset(size.width, py), strokeWidth = 1f)
+                val left = camera.worldToScreen(0f, y.toFloat())
+                val right = camera.worldToScreen(worldWidth.toFloat(), y.toFloat())
+                drawLine(gridColor, left, right, strokeWidth = 1f)
                 y += stepY
             }
             ui.entities.forEach { entity ->
-                val center = Offset(
-                    entity.x.toFloat() / worldWidth.toFloat() * size.width,
-                    size.height - entity.y.toFloat() / worldHeight.toFloat() * size.height,
-                )
+                val center = camera.worldToScreen(entity.x.toFloat(), entity.y.toFloat())
                 val color = when {
                     entity.id == ui.agentEntityId -> Color(0xFF22A99A)
                     entity.type == "start" -> Color(0xFFDBA83C)
@@ -257,19 +256,19 @@ private fun PlaytestCanvas(ui: PhaseTestUi, selectedId: String?) {
                     else -> Color(0xFF7E9CC8)
                 }
                 if (entity.width != null && entity.height != null) {
-                    val width = entity.width.toFloat() * scaleX
-                    val height = entity.height.toFloat() * scaleY
+                    val width = camera.worldLength(entity.width.toFloat())
+                    val height = camera.worldLength(entity.height.toFloat())
                     drawRect(
                         color,
                         topLeft = Offset(center.x - width / 2f, center.y - height / 2f),
                         size = Size(width, height),
                     )
                 } else {
-                    val radius = (entity.radius ?: 0.25).toFloat() * max(scaleX, scaleY)
+                    val radius = camera.worldLength((entity.radius ?: 0.25).toFloat())
                     drawCircle(color, radius = radius, center = center)
                 }
                 if (entity.id == selectedId) {
-                    val radius = (entity.radius ?: 0.45).toFloat() * max(scaleX, scaleY) + 5f
+                    val radius = camera.worldLength((entity.radius ?: 0.45).toFloat()) + 5f
                     drawCircle(Color.White, radius = radius, center = center, style = Stroke(2.5f))
                 }
             }

@@ -4,9 +4,10 @@
 
 - Integração semi-implícita: velocidade recebe aceleração e a posição recebe a velocidade atualizada.
 - `PhysicsBody` mantém massa, velocidade, aceleração, restituição, atrito e estado estático.
+- Contatos simultâneos com duas ou mais faces dos limites do mundo são resolvidos no mesmo subpasso, evitando que corpos permaneçam parcialmente fora ao atingir um canto.
 - `CircleCollider` é independente do visual e acompanha o Transform.
 - `RectangleCollider` usa coordenadas locais e suporta rotação do Transform para testes círculo-retângulo.
-- Colisões implementadas: círculo-círculo, círculo-retângulo, retângulo-retângulo e limites do mundo para ambos os corpos.
+- Colisões implementadas: círculo-círculo, círculo-retângulo, retângulo-retângulo e limites do mundo para ambos os corpos. O contato círculo-retângulo calcula a menor distância nos segmentos das arestas em coordenadas do mundo, preservando a penetração com rotação e escala não uniforme.
 - Resolução por correção posicional e impulso normal; colisão círculo-círculo também aplica impulso tangencial de atrito.
 - Broad phase sweep-and-prune por AABB reduz os pares candidatos antes da narrow phase; `last_candidate_pairs` e `last_possible_pairs` expõem a redução para diagnóstico.
 - Zonas circulares emitem `zone.enter`, `entity.died` (perigo) e `goal.reached` (objetivo).
