@@ -134,10 +134,12 @@ jobs:
               }
             );
 
+            const currentBranch = context.ref.replace('refs/heads/', '');
             const oldApks = artifacts.filter(
               artifact =>
                 artifact.name === 'NeuralLinkGame-debug-apk' &&
-                artifact.id !== currentArtifactId
+                artifact.id !== currentArtifactId &&
+                artifact.workflow_run?.head_branch === currentBranch
             );
 
             for (const artifact of oldApks) {
