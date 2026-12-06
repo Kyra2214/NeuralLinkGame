@@ -94,6 +94,21 @@ def test_third_cell_entry_is_not_penalized_without_contextual_proof(regime):
     assert not [e for e in episode.score_tracker.events if e.kind == "cell.repeated"]
 
 
+def test_contextually_confirmed_third_entry_and_d9_are_applied():
+    episode = _contextual("confirmed-repeat")
+    episode.contextual_planning_enabled = True
+
+    for action in ((1.0, 0.0), (-1.0, 0.0)) * 6:
+        episode.step(action, confirmed_unproductive_repetition=True)
+
+    repeated = [e for e in episode.score_tracker.events if e.kind == "cell.repeated"]
+    d9 = [e for e in episode.score_tracker.events if e.kind == "aimless_repetition"]
+    assert len(repeated) == 1
+    assert repeated[0].delta == -30
+    assert len(d9) >= 1
+    assert all(event.delta == -1 for event in d9)
+
+
 def test_exploration_pressure_runs_in_both_regimes():
     legacy = EpisodeRunner(create_single_goal_400_phase(), individual_id="pressure-legacy")
     legacy.exploration_pressure = _PressureProbe()
