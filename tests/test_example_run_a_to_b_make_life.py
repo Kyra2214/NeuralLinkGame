@@ -719,6 +719,8 @@ def test_partial_published_snapshots_rebuild_all_supported_aggregate_kinds(tmp_p
             actual = inherited.payload[field]
             if isinstance(expected, float):
                 assert actual == pytest.approx(expected)
+            elif field == "contributors_json":
+                assert json.loads(actual) == json.loads(expected)
             else:
                 assert actual == expected
         (snapshot,) = child.inherited_snapshot_records()

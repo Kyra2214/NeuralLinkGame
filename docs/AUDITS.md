@@ -3355,3 +3355,11 @@ A verificação de diretório não vazio impedia reutilização sequencial, mas 
 Foi acrescentado o lock interprocesso `.run.lock` (POSIX `flock`; Windows `msvcrt`). O arquivo de lock é ignorado na verificação de dados do experimento, permanece como marcador inofensivo e o lock do sistema operacional é liberado quando o processo fecha o handle ou termina. A aquisição ocorre antes de criar log, bancos ou população; uma segunda execução sobre o mesmo diretório falha sem iniciar.
 
 Teste `test_memory_directory_lock_blocks_concurrent_runs_and_releases` verifica exclusão mútua e liberação. A correção aguarda CI #649.
+
+### Frente 4 — preservação do ID sem perder segurança do caminho
+
+A CI #648 encontrou uma regressão de compatibilidade: a normalização foi aplicada também ao ID gravado no resumo, enquanto o contrato existente preserva a caixa informada (`Meu-Teste`). Ajuste: a validação continua exigindo caracteres seguros e o slug de caminho é minúsculo, mas o identificador original permanece nos metadados e no resumo. A separação física continua case-insensitive e segura.
+
+### Frente 1 — normalização semântica do JSON de contributors
+
+A CI #648 também apontou apenas diferença de espaços na serialização de `contributors_json` do agregado `learned-skill`; o conteúdo JSON era equivalente. O teste agora compara o valor decodificado, não a formatação textual. Os três agregadores restantes passaram na mesma execução.
