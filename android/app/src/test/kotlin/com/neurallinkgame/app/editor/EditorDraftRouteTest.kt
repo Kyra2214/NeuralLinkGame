@@ -41,8 +41,8 @@ class EditorDraftRouteTest {
         val result = original.updateBlock(
             index = 1,
             type = BlockType.Enemy,
-            w = 1,
-            h = 1,
+            width = 1,
+            height = 1,
             route = listOf(Cell(6, 6)),
         )
 
@@ -56,8 +56,8 @@ class EditorDraftRouteTest {
         val result = original.updateBlock(
             index = 0,
             type = BlockType.MovingObstacle,
-            w = 1,
-            h = 1,
+            width = 1,
+            height = 1,
             route = listOf(Cell(2, 2), Cell(15, 2)),
         )
 
