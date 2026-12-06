@@ -15,6 +15,7 @@
 4. **Exploração, pressão e penalidades — parcialmente conforme.** 65 testes focados passaram; A14–A17 e reavaliações em `audit-notes/module-04.md`.
 5. **Descoberta global, memória e conhecimento — parcialmente conforme.** Bateria final estritamente M5: 240 testes focados e 19 subtestes passaram; smoke A→B (3 indivíduos/100 rodadas) e testes associados: 31 passaram. A18 (agregação semântica sem escopo contextual suficiente, baixa/condicional), A19 (ingestão sem validação/aceite no caminho semântico, média) e A20 (replay condicional de chat em leitor genérico, baixa) foram registrados em `audit-notes/module-05.md`. MEM-01/MEM-02 e o erro histórico de contenção SQLite não foram reproduzidos nos caminhos focados. O fluxo A→B aplica diretório isolado, cursor no nascimento e TTL; sem alegação de que todos os riscos condicionais desaparecem em qualquer consumidor.
 6. **Pontuação, ranking e seleção — parcialmente conforme.** Relatório `audit-notes/module-06.md`; A21–A27. Baterias focadas repetidas passaram: 104, 41 e 128 testes (conjuntos sobrepostos). SCO-03 foi mantido como risco material de política do evaluator genérico score-first; SCO-04 foi confirmado no fluxo genérico, em que recompensa tardia anterior a avaliação mudou o sobrevivente na sonda, enquanto A→B escolhe Alfa antes de aplicar a recompensa tardia daquele laço. Nenhum uso de distância a B como critério foi encontrado nos caminhos examinados.
+7. **Evolução, reprodução e herança — parcialmente conforme.** Relatório `audit-notes/module-07.md`; 146 testes focalizados passaram, além de 4 testes adicionais selecionados. Reprodução, clonagem, mutação paramétrica/topológica, elitismo, expansão compatível e genealogia válida foram exercitados. Os riscos históricos de descendentes imóveis, mutação do progenitor, perda de conectividade e ausência de elitismo não foram reproduzidos nos cenários avaliados. A28 (dimensões/tipos inválidos em `expand_brain`) e A29 (invariantes incompletos em `GenealogyGraph.from_dict`) foram reproduzidos. Nenhuma correção foi aplicada.
 
 ## Evidências e limitações do Módulo 5
 
@@ -39,6 +40,18 @@ O relatório individual, relatório principal e progresso do Módulo 5 compõem 
 
 O relatório individual, relatório principal e progresso do Módulo 6 foram publicados no commit documental `05bda9f1f1645ec964f1f3f47d703ad502eba578`. Após `git fetch origin`, `git rev-parse HEAD`, `git rev-parse '@{upstream}'` e `git ls-remote origin refs/heads/audit/second-independent-2026-12-06` retornaram o mesmo SHA; a árvore estava limpa. O commit alterou somente os três documentos do Módulo 6; `src/` e `tests/` permanecem sem diferenças frente à base auditada.
 
+## Evidências e limitações do Módulo 7
+
+- A bateria focalizada cobriu progressão 0→3, seleção/reprodução, mutação paramétrica e topológica, topologias heterogêneas, genealogia, expansão de cérebros e o caminho A→B. Resultado: 146 aprovados; bateria adicional: 4 aprovados e 44 não selecionados.
+- Sondas independentes confirmaram isolamento de clones, determinismo por seed, progenitor intacto, preservação de saídas na expansão compatível, mutação topológica determinística, namespaces de IDs e ancestralidade transitiva.
+- A28 reproduziu aceitação silenciosa de saída zero e erro incidental para entrada float em `expand_brain`. A29 reproduziu aceitação de geração negativa, `brain_id` duplicado e progenitor repetido na desserialização genealógica; progenitor ausente e ordem de geração inválida foram rejeitados nos casos sondados.
+- Não foram realizados experimento quantitativo longo de aprendizagem, campanha evolutiva estatística, Android, crash/recovery, checkpoint ou Módulo 8. A integração técnica não foi tratada como prova de melhoria comportamental.
+- Nenhuma alteração em produção, testes oficiais, regras ou configurações; sondas permaneceram fora do repositório.
+
+## Publicação
+
+O relatório individual, o relatório principal e este progresso do Módulo 7 foram atualizados. O commit documental específico, o push e a confirmação do SHA remoto devem ser verificados antes de iniciar qualquer outro módulo.
+
 ## Próximo módulo
 
-**Módulo 6 concluído e publicado.** O Módulo 7 — Evolução, reprodução e herança — é o próximo na sequência, mas não foi iniciado nesta etapa; só deve começar em trabalho subsequente após a confirmação remota já registrada acima.
+**Módulo 7 concluído documentalmente.** O Módulo 8 — Persistência, checkpoints e isolamento — permanece pendente e não foi iniciado nesta sessão.
