@@ -40,8 +40,17 @@ TARGET_LOOKAHEAD = 3
 # Abaixo disso o vetor de ação conta como "sem comando de movimento".
 MOVEMENT_COMMAND_THRESHOLD = 0.05
 # Eventos do mundo que contam como informação nova produzida pelo indivíduo.
-_AGENT_ID_EVENTS = {"item.collected": "agent_id"}
-_ACTOR_EVENTS = {"door.opened": "actor_entity_id", "entity.activated": "actor_entity_id"}
+_AGENT_ID_EVENTS = {
+    "item.collected": "agent_id",
+    "item.picked_up": "agent_id",
+    "item.dropped": "agent_id",
+    "item.pushed": "agent_id",
+}
+_ACTOR_EVENTS = {
+    "door.opened": "actor_entity_id",
+    "entity.activated": "actor_entity_id",
+    "entity.defeated": "actor_entity_id",
+}
 
 
 def decode_plan_mode(value: float) -> str:
