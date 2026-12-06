@@ -838,9 +838,9 @@ class EpisodeRunner:
                 "collision.resolved", "discovery.new", "item.collected",
                 "door.opened", "entity.activated",
             }
-            relevant_events.add("exploration.pressure")
+            relevant_events.update({"exploration.pressure", "inactivity.penalty"})
             if self._penalty_regime == "legacy":
-                relevant_events |= {"discovery.known", "inactivity.penalty"}
+                relevant_events.add("discovery.known")
             consequence_kinds = sorted({
                 event.name for event in self.world.recent_events
                 if event.name in relevant_events
