@@ -1431,3 +1431,6 @@
 - Pressão global mantida nos dois regimes; evidência de inatividade reconhecida coletivamente em ambos.
 - Testes de regressão atualizados para retorno legítimo, confirmação D9, terceira entrada e inatividade.
 - Sem alteração em recompensa de descoberta, herança, fitness, seleção ou objetivo oculto. Testes/CI pendentes.
+
+
+- Protegidas tentativas coerentes em direção a destinos ainda desconhecidos contra sinal D9 conflitante; adicionado `action_relevant=True` para esperas/ações contextuais necessárias sem deslocamento.
