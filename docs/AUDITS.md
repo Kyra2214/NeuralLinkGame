@@ -16,7 +16,7 @@
 
 **Correções:** removida a segunda declaração duplicada de `optStringOrNull`; adicionado o import explícito de `com.neurallinkgame.app.labelledObservation` em `IndividualInspector.kt`.
 
-**Atualização:** os testes Kotlin apontaram também dois argumentos nomeados incorretos (`w`/`h`) em `EditorDraftRouteTest.kt`, corrigidos para `width`/`height` no commit `7e86833`. A CI `47646178820` foi iniciada para validar esse estado; na última consulta ainda estava em execução. A compilação de produção e os testes Kotlin permanecem sem confirmação após essa correção.
+**Atualização:** os testes Kotlin apontaram também dois argumentos nomeados incorretos (`w`/`h`) em `EditorDraftRouteTest.kt`, corrigidos para `width`/`height` no commit `7e86833`. A CI `47646178820` confirmou 2.179 testes Python + 33 subtests, compilação APK debug e publicação do APK, mas `:app:compileDebugUnitTestKotlin` continuou falhando em `EditorDraftEditingTest.kt`: métodos de teste estavam fora da classe por uma chave fechada antecipadamente, e dois literais `90` precisavam ser `90.0`. Correção aplicada no commit `84d2925`: escopo da classe restaurado e literais de rotação tipados como `Double`. Nova CI `47646547874` está pendente. Não considerar AUD-05 fechado até `:app:testDebugUnitTest` passar sem erros.
 
 ## AUD-NEW-04 — promoção de evidência duplicada
 
