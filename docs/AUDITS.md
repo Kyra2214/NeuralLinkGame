@@ -6,7 +6,7 @@
 
 **Correção:** configurado `concurrency.group: android-apk-${{ github.ref }}` com `cancel-in-progress: false`, serializando execuções do workflow por ref e evitando duas rotinas de publicação/limpeza simultâneas na mesma branch. O grupo é separado por ref, portanto branches distintas não bloqueiam umas às outras.
 
-**Validação pendente:** observar execuções consecutivas e verificar que o artefato final da execução mais recente permanece disponível. Execuções já iniciadas antes da configuração não são serializadas retroativamente.
+**Validação parcial:** CI `47644806164` no commit `1937476` concluiu com sucesso; publicação do APK e limpeza de um artefato anterior foram executadas. A configuração `concurrency` está presente no workflow atual. **Ainda pendente:** teste de estresse com duas execuções concorrentes e confirmação explícita de que a execução mais recente permanece como artefato final. Execuções iniciadas antes da configuração não são serializadas retroativamente.
 
 ## AUD-NEW-05 — compilação Kotlin: extensão duplicada e import ausente
 
@@ -16,7 +16,7 @@
 
 **Correções:** removida a segunda declaração duplicada de `optStringOrNull`; adicionado o import explícito de `com.neurallinkgame.app.labelledObservation` em `IndividualInspector.kt`.
 
-**Validação pendente:** confirmar que o novo CI passa por compilação Kotlin, testes unitários e build debug. A falha antiga não deve ser confundida com o estado após a correção.
+**Atualização:** os testes Kotlin apontaram também dois argumentos nomeados incorretos (`w`/`h`) em `EditorDraftRouteTest.kt`, corrigidos para `width`/`height` no commit `7e86833`. A CI `47646178820` foi iniciada para validar esse estado; na última consulta ainda estava em execução. A compilação de produção e os testes Kotlin permanecem sem confirmação após essa correção.
 
 ## AUD-NEW-04 — promoção de evidência duplicada
 
@@ -28,7 +28,7 @@
 
 **Regressão:** `test_duplicate_evidence_can_be_promoted_to_independent_confirmation` cobre promoção da mesma evidência, preservação da exigência de duas fontes distintas, validação após a segunda fonte e recompensa ao primeiro autor.
 
-**Validação pendente:** executar o teste focado e a suíte completa; confirmar CI no commit que contém a correção e o teste.
+**Validação:** CI `47645144894`, no commit `5145cc4` que contém a correção e os testes, concluiu com sucesso; a suíte Python registrou 2.179 testes e 33 subtests aprovados, sem falhas. O job Kotlin informativo ainda apresentou os erros de argumentos nomeados posteriormente corrigidos em `7e86833`.
 
 ## AUD-NEW-03 — fallback de publicação sem atomicidade
 
@@ -40,7 +40,7 @@
 
 **Testes adicionados:** cobertura de falha fechada quando o primitivo atômico não existe e de preservação de destino existente durante a renomeação. Os testes anteriores de fallback, origem ausente e falha de cópia continuam aplicáveis.
 
-**Validação pendente:** executar os testes focados e a suíte completa; confirmar compatibilidade real de `renameat2` no Android/Termux e resultado do CI. Não declarar a compatibilidade de plataforma validada apenas com testes Linux.
+**Validação parcial:** CI `47645144894` executou a suíte Python com 2.179 testes e 33 subtests aprovados; `atomic_publish.py` ficou com 91% de cobertura de linhas. Isso valida os caminhos exercitados em Linux, não a disponibilidade de `renameat2` no Android/Termux. **Pendente:** teste no dispositivo/ambiente Android/Termux e cobertura dos ramos restantes.
 
 ## Auditoria do workflow Android — 2026-12-06
 
@@ -52,7 +52,7 @@
 
 **Correção:** a seleção agora exige também `artifact.workflow_run.head_branch === currentBranch`, em que `currentBranch` é derivada de `context.ref`. A limpeza permanece limitada a execuções push na `main`, conforme a condição externa existente.
 
-**Validação pendente:** executar o workflow em CI e conferir o log de limpeza, incluindo a preservação de artefatos de outra branch. A inspeção estática confirma o filtro; ainda não há execução que prove o comportamento real da API.
+**Validação parcial:** CI `47644806164` executou publicação e limpeza com sucesso no workflow corrigido; o log confirmou a remoção de um APK anterior e preservação do artefato atual. O filtro por `workflow_run.head_branch === currentBranch` está presente. **Pendente:** cenário com artefato homônimo de outra branch para comprovar empiricamente que ele é preservado.
 
 ### AUD-NEW-02 — estado JUnit/Kotlin descrito incorretamente
 
