@@ -1,3 +1,13 @@
+## AUD-NEW-06 — concorrência na publicação e limpeza de APK
+
+**Classificação:** risco de corrida confirmado por inspeção do workflow; mitigação aplicada; validação operacional pendente.
+
+**Evidência:** o workflow publicava o artefato e depois removia todos os artefatos anteriores com o mesmo nome na branch. Não havia grupo de concorrência. Duas execuções simultâneas na mesma branch poderiam observar e apagar artefatos umas das outras, produzindo resultado dependente da ordem de publicação/limpeza.
+
+**Correção:** configurado `concurrency.group: android-apk-${{ github.ref }}` com `cancel-in-progress: false`, serializando execuções do workflow por ref e evitando duas rotinas de publicação/limpeza simultâneas na mesma branch. O grupo é separado por ref, portanto branches distintas não bloqueiam umas às outras.
+
+**Validação pendente:** observar execuções consecutivas e verificar que o artefato final da execução mais recente permanece disponível. Execuções já iniciadas antes da configuração não são serializadas retroativamente.
+
 ## AUD-NEW-05 — compilação Kotlin: extensão duplicada e import ausente
 
 **Classificação:** defeito de compilação confirmado; correção aplicada; CI posterior pendente.
