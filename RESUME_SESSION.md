@@ -387,3 +387,11 @@ Lacunas prioritárias:
 - CI #623 passou pela suíte Python instrumentada e pelo comando de relatório de cobertura dos sete módulos; os percentuais atualizados devem ser consultados no log final desse job, sem estimativas.
 - Testes adicionados aos sete módulos; correção de validação em `persistence/json_document.py` para exigir `kind` texto e `schema_version` inteiro positivo não booleano.
 - Reward, fitness, penalidades, aprendizagem e dados de experimentos permaneceram intactos. APK fora do escopo.
+
+
+## Métricas da auditoria — 2026-12-06
+
+- CI #623 aprovou 2.175 testes e 33 subtests em 106,34 s.
+- Cobertura combinada linhas/branches: orchestrator 78%, dataset 100%, topology 95%, atomic_publish 100%, phase_validation 98%, json_document 100%, codec 98%; total 92% nos sete módulos.
+- O relatório localizou o principal restante no caminho multi-geração do orchestrator. PR #19 acrescenta um teste de integração para transição de fase, preservação de cérebro, metadados e checkpoints; CI em andamento.
+- Build Kotlin do APK não foi investigado, pois está fora do escopo solicitado.
