@@ -1297,3 +1297,12 @@
 - Atualizado `actions/github-script` para v8, que executa em Node.js 24.
 - Atualizado Chaquopy de 17.0.0 para 17.2.0; a linha 17.1 corrigiu avisos de depreciação para preparar o plugin para Gradle 10, e 17.2 mantém suporte ao AGP 8.7.3/Python 3.13.
 - Os avisos de propriedades Groovy internas do AGP (`isCrunchPngs`, `isUseProguard`, `isWearAppUnbundled`) permanecem sob investigação; não foram ocultados. A atualização precisa passar pela CI antes de ser considerada concluída.
+
+
+## [Unreleased] — Auditoria estática do ciclo populacional: seis frentes (2026-12-06)
+
+- Registradas em `docs/AUDITS.md` seis frentes para investigação aprofundada: herança de conhecimento; consolidação/liberação; recuperação após interrupção; isolamento entre experimentos; seleção/reprodução; persistência de checkpoints.
+- Observação preliminar: no executor A→B inspecionado, a consolidação é chamada ao encerrar uma vida e para o vencedor; não foi observada consolidação geral dos demais indivíduos ativos no encerramento por vitória, limite de rodadas ou interrupção. Os bancos individuais podem permanecer no disco; perda de dados não foi demonstrada.
+- As demais frentes permanecem parciais ou não concluídas. Não há defeito confirmado adicional nesta etapa.
+- Inspeção estática da referência `main` no commit `2bbbbc6`; nenhum teste, experimento, benchmark ou build executado; nenhum código de produção alterado.
+- Próximo: investigar herança de conhecimento ponta a ponta e fechar as seis frentes sem modificar comportamento.
