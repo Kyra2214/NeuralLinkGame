@@ -243,6 +243,12 @@ class PopulationFactory:
                 episode.agent.action_size + cooperative_message_payload_size
                 + episode.extra_output_size
             )
+            episode.cooperative_input_size = expected_input_size - (
+                sensor_suite.input_size + episode.extra_input_size
+            )
+            episode.cooperative_output_size = (
+                expected_output_size - (episode.agent.action_size + episode.extra_output_size)
+            )
             if resolved_brain_config.input_size != expected_input_size:
                 raise ValueError(
                     f"Configuração neural espera {resolved_brain_config.input_size} entradas, "

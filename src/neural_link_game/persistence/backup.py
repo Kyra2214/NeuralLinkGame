@@ -8,6 +8,7 @@ import stat
 from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
+from neural_link_game.core.errors import BackupError
 from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
@@ -43,27 +44,30 @@ class ProjectBackup:
         *,
         directories: tuple[str, ...] = _DEFAULT_DIRECTORIES,
     ) -> Path:
+        if not self.root.exists():
+            raise FileNotFoundError(f"O projeto não existe: {self.root}")
+        if not self.root.is_dir():
+            raise NotADirectoryError(f"O caminho do projeto não é uma pasta: {self.root}")
         raw_output = Path(destination).expanduser()
         if raw_output.is_symlink():
-            raise ValueError("Destino do backup não pode ser link simbólico.")
+            raise BackupError("Destino do backup não pode ser link simbólico.")
         output = raw_output.resolve()
         if self.root == output or self.root in output.parents:
-            raise ValueError("Backup deve ficar fora da pasta do projeto.")
+            raise BackupError("Backup deve ficar fora da pasta do projeto.")
         if output.exists():
             raise FileExistsError(output)
-        output.parent.mkdir(parents=True, exist_ok=True)
         entries: dict[str, dict[str, object]] = {}
         files: list[tuple[str, Path]] = []
         for directory in directories:
             candidate = self.root / directory
             if candidate.is_symlink():
-                raise ValueError(f"Backup não aceita diretórios simbólicos: {candidate}")
+                raise BackupError(f"Backup não aceita diretórios simbólicos: {candidate}")
             base = self._safe_source(directory)
             if not base.exists():
                 continue
             for source in sorted(base.rglob("*")):
                 if source.is_symlink() or any(parent.is_symlink() for parent in source.parents):
-                    raise ValueError(f"Backup não aceita links simbólicos: {source}")
+                    raise BackupError(f"Backup não aceita links simbólicos: {source}")
                 if source.is_file() and not source.name.endswith(_SQLITE_SIDECARS):
                     relative = source.relative_to(self.root).as_posix()
                     files.append((relative, source))
@@ -71,10 +75,12 @@ class ProjectBackup:
         for relative, source in files:
             size = source.stat().st_size
             if size > self.max_file_bytes:
-                raise ValueError(f"Arquivo excede max_file_bytes: {relative}")
+                raise BackupError(f"Arquivo excede max_file_bytes: {relative}")
             declared_total += size
             if declared_total > self.max_total_bytes:
-                raise ValueError("Backup excede max_total_bytes.")
+                raise BackupError("Backup excede max_total_bytes.")
+        # Todas as validações de origem e destino terminaram: só agora se escreve em disco.
+        output.parent.mkdir(parents=True, exist_ok=True)
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -85,10 +91,10 @@ class ProjectBackup:
                 for relative, source in files:
                     data = self._read_consistent_bytes(source)
                     if len(data) > self.max_file_bytes:
-                        raise ValueError(f"Snapshot excede max_file_bytes: {relative}")
+                        raise BackupError(f"Snapshot excede max_file_bytes: {relative}")
                     current_total = sum(int(item["size"]) for item in entries.values()) + len(data)
                     if current_total > self.max_total_bytes:
-                        raise ValueError("Snapshot do backup excede max_total_bytes.")
+                        raise BackupError("Snapshot do backup excede max_total_bytes.")
                     archive.writestr(relative, data)
                     entries[relative] = {
                         "size": len(data),
@@ -118,47 +124,49 @@ class ProjectBackup:
 
     def inspect(self, backup_path: str | Path) -> dict:
         source = Path(backup_path).expanduser().resolve()
+        if not source.exists():
+            raise FileNotFoundError(f"Backup não encontrado: {source}")
         try:
             with zipfile.ZipFile(source, "r") as archive:
                 names = archive.namelist()
                 if len(names) != len(set(names)):
-                    raise ValueError("Backup contém caminhos duplicados.")
+                    raise BackupError("Backup contém caminhos duplicados.")
                 if "BACKUP_MANIFEST.json" not in names:
-                    raise ValueError("Manifesto de backup ausente.")
+                    raise BackupError("Manifesto de backup ausente.")
                 if archive.getinfo("BACKUP_MANIFEST.json").file_size > 2 * 1024 * 1024:
-                    raise ValueError("Manifesto de backup excede o tamanho permitido.")
+                    raise BackupError("Manifesto de backup excede o tamanho permitido.")
                 manifest = json.loads(archive.read("BACKUP_MANIFEST.json"))
                 if not isinstance(manifest, dict):
-                    raise ValueError("Manifesto de backup deve ser um objeto JSON.")
+                    raise BackupError("Manifesto de backup deve ser um objeto JSON.")
                 if manifest.get("kind") != _BACKUP_KIND or manifest.get("schema_version") != _BACKUP_SCHEMA:
-                    raise ValueError("Formato de backup incompatível.")
+                    raise BackupError("Formato de backup incompatível.")
                 expected = manifest.get("files")
                 if not isinstance(expected, dict):
-                    raise ValueError("Manifesto de backup inválido.")
+                    raise BackupError("Manifesto de backup inválido.")
                 if set(names) != set(expected) | {"BACKUP_MANIFEST.json"}:
-                    raise ValueError("Conteúdo do arquivo não corresponde ao manifesto.")
+                    raise BackupError("Conteúdo do arquivo não corresponde ao manifesto.")
                 total_size = 0
                 for relative, metadata in expected.items():
                     self._validate_archive_path(relative)
                     info = archive.getinfo(relative)
                     mode = info.external_attr >> 16
                     if stat.S_ISLNK(mode):
-                        raise ValueError(f"Backup contém link simbólico: {relative}")
+                        raise BackupError(f"Backup contém link simbólico: {relative}")
                     if info.file_size > self.max_file_bytes:
-                        raise ValueError(f"Arquivo excede max_file_bytes: {relative}")
+                        raise BackupError(f"Arquivo excede max_file_bytes: {relative}")
                     total_size += info.file_size
                     if total_size > self.max_total_bytes:
-                        raise ValueError("Backup excede max_total_bytes.")
+                        raise BackupError("Backup excede max_total_bytes.")
                     if not isinstance(metadata, dict) or metadata.get("size") != info.file_size:
-                        raise ValueError(f"Tamanho declarado inválido: {relative}")
+                        raise BackupError(f"Tamanho declarado inválido: {relative}")
                     data = archive.read(relative)
                     if len(data) != metadata.get("size"):
-                        raise ValueError(f"Tamanho divergente: {relative}")
+                        raise BackupError(f"Tamanho divergente: {relative}")
                     if hashlib.sha256(data).hexdigest() != metadata.get("sha256"):
-                        raise ValueError(f"SHA-256 divergente: {relative}")
+                        raise BackupError(f"SHA-256 divergente: {relative}")
                 return manifest
         except (OSError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
-            raise ValueError(f"Não foi possível verificar o backup: {exc}") from exc
+            raise BackupError(f"Não foi possível verificar o backup: {exc}") from exc
 
     def restore(
         self,
@@ -173,12 +181,12 @@ class ProjectBackup:
             staged: list[tuple[Path, Path]] = []
             staging_root = self.root / ".restore-staging"
             if staging_root.is_symlink():
-                raise ValueError("Diretório de staging não pode ser link simbólico.")
+                raise BackupError("Diretório de staging não pode ser link simbólico.")
             staging_root.mkdir(parents=True, exist_ok=True)
             try:
                 staging_root.resolve().relative_to(self.root)
             except ValueError as exc:
-                raise ValueError("Staging de restauração fora do projeto.") from exc
+                raise BackupError("Staging de restauração fora do projeto.") from exc
             try:
                 for relative in manifest["files"]:
                     target = self._safe_target(relative)
@@ -231,32 +239,32 @@ class ProjectBackup:
     def _safe_source(self, relative: str) -> Path:
         candidate = self.root / relative
         if any(parent.is_symlink() for parent in (candidate, *candidate.parents)):
-            raise ValueError("Origem do backup contém link simbólico.")
+            raise BackupError("Origem do backup contém link simbólico.")
         path = candidate.resolve()
         try:
             path.relative_to(self.root)
         except ValueError as exc:
-            raise ValueError("Origem do backup fora do projeto.") from exc
+            raise BackupError("Origem do backup fora do projeto.") from exc
         return path
 
     def _safe_target(self, relative: str) -> Path:
         self._validate_archive_path(relative)
         candidate = self.root / relative
         if any(parent.is_symlink() for parent in (candidate, *candidate.parents)):
-            raise ValueError("Destino de restauração contém link simbólico.")
+            raise BackupError("Destino de restauração contém link simbólico.")
         path = candidate.resolve()
         try:
             path.relative_to(self.root)
         except ValueError as exc:
-            raise ValueError("Destino de restauração fora do projeto.") from exc
+            raise BackupError("Destino de restauração fora do projeto.") from exc
         return path
 
     @staticmethod
     def _validate_archive_path(relative: str) -> None:
         if not isinstance(relative, str) or not relative or "\\" in relative:
-            raise ValueError(f"Caminho inseguro no backup: {relative}")
+            raise BackupError(f"Caminho inseguro no backup: {relative}")
         path = PurePosixPath(relative)
         if path.is_absolute() or not path.parts or path.as_posix() != relative or any(part in {"", ".", ".."} for part in path.parts):
-            raise ValueError(f"Caminho inseguro no backup: {relative}")
+            raise BackupError(f"Caminho inseguro no backup: {relative}")
         if path.parts[0] not in _DEFAULT_DIRECTORIES:
-            raise ValueError(f"Área não permitida no backup: {relative}")
+            raise BackupError(f"Área não permitida no backup: {relative}")

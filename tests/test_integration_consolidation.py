@@ -98,8 +98,23 @@ def test_newborn_without_parent_sees_experience_of_a_dead_life(tmp_path):
     env.world_knowledge.clear_messages(map_id=MAP_ID)  # ciclo fechado: o chat é apagado
     assert env.messages() == ()
     newborn = env.life(1)
-    contexts = newborn.collective_baseline["contexts"]
-    assert contexts, "o recém-nascido deveria herdar a linha de base do depósito"
+    baseline = newborn.collective_baseline
+    assert baseline["lazy_contexts"] and baseline["contexts"] == ()
+    full = env.deposit.baseline(MAP_ID)["contexts"]
+    assert full, "o depósito deveria conter a experiência da vida morta"
+    # Consulta sob demanda, congelada no cursor do nascimento, equivale ao catálogo completo.
+    on_demand = {}
+    for row in full:
+        for item in env.deposit.baseline_context(
+            MAP_ID, row["context_signature"], as_of=baseline["as_of"]
+        ):
+            on_demand[(item["context_signature"], item["outcome"])] = (
+                item["count"], item["reward_sum"]
+            )
+    assert on_demand == {
+        (row["context_signature"], row["outcome"]): (row["count"], row["reward_sum"])
+        for row in full
+    }
     assert newborn.collective_excluded_senders == ()
 
 

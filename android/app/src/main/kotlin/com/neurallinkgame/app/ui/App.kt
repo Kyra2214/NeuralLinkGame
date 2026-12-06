@@ -143,8 +143,18 @@ fun NlgApp(
                         experiments = state.experiments, selected = labSelection,
                         history = labSelection?.let { state.histories[it] },
                         learning = labSelection?.let { state.learning[it] },
+                        provenance = labSelection?.let { state.provenance[it] },
+                        weightChanges = labSelection?.let { state.weightChanges[it] },
+                        members = labSelection?.let { state.members[it] },
+                        inspection = labSelection?.let { state.inspection[it] },
+                        onInspect = { generation, memberId ->
+                            labSelection?.let { id -> viewModel.inspectMember(id, generation, memberId) }
+                        },
+                        onReplay = { labSelection?.let { id -> viewModel.replayMember(id) } },
+                        comparison = state.comparison, comparing = state.comparing,
+                        onCompare = viewModel::compareExperiments,
                         onSelect = { labSelection = it },
-                        onLoad = { viewModel.loadHistory(it); viewModel.loadLearning(it) },
+                        onLoad = { viewModel.loadHistory(it); viewModel.loadLearning(it); viewModel.loadObservability(it) },
                     )
                 }
             }

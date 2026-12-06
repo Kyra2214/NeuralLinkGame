@@ -56,3 +56,55 @@ def test_lineage_sender_ids_walks_ancestors():
     chain = _lineage_sender_ids("pai", {"pai": "avo", "avo": None})
     assert chain == ("pai", "avo")
     assert _lineage_sender_ids(None, {}) == ()
+
+
+def test_baseline_context_is_frozen_at_the_birth_cursor(tmp_path):
+    deposit = CollectiveExperienceDeposit(tmp_path / "d.sqlite3")
+    deposit.archive(MAP, [_transition(1, "a"), _transition(2, "b", reward=2.0)])
+    birth = deposit.last_archived_id(MAP)
+    # Arquivamento posterior ao nascimento não pode aparecer na linha de base congelada.
+    deposit.archive(MAP, [_transition(3, "a"), _transition(4, "c", outcome="negative", reward=-1.0)])
+
+    frozen = deposit.baseline_context(MAP, "ctx", as_of=birth)
+    assert [(row["outcome"], row["count"], row["reward_sum"]) for row in frozen] == [
+        ("positive", 2, 3.0)
+    ]
+    latest = deposit.baseline_context(MAP, "ctx", as_of=deposit.last_archived_id(MAP))
+    assert {(row["outcome"], row["count"]) for row in latest} == {("positive", 3), ("negative", 1)}
+
+
+def test_baseline_context_matches_eager_baseline_and_excludes_lineage(tmp_path):
+    deposit = CollectiveExperienceDeposit(tmp_path / "d.sqlite3")
+    deposit.archive(MAP, [_transition(1, "morto"), _transition(2, "pai"), _transition(3, "x", "other")])
+    cursor = deposit.last_archived_id(MAP)
+    eager = {
+        (row["context_signature"], row["outcome"]): (row["count"], row["reward_sum"])
+        for row in deposit.baseline(MAP, exclude_senders=("pai",))["contexts"]
+    }
+    lazy = {}
+    for signature in ("ctx", "other"):
+        for row in deposit.baseline_context(MAP, signature, as_of=cursor, exclude_senders=("pai",)):
+            lazy[(row["context_signature"], row["outcome"])] = (row["count"], row["reward_sum"])
+    assert lazy == eager
+    assert deposit.baseline(MAP, include_contexts=False)["contexts"] == ()
+
+
+def test_semantic_memory_fetches_baseline_context_once_on_demand(tmp_path):
+    from neural_link_game.memory.semantic_memory import SemanticMemory
+
+    memory = SemanticMemory(tmp_path / "s.sqlite3")
+    observation = (0.1, 0.2, 0.3)
+    signature = SemanticMemory.signature(observation)
+    calls = []
+
+    def provider(context_hash):
+        calls.append(context_hash)
+        return [{"context_signature": context_hash, "outcome": "positive", "count": 4, "reward_sum": 8.0}]
+
+    memory.set_collective_baseline_provider(provider)
+    assert calls == []  # nada é copiado no nascimento
+    first = memory.query(observation)
+    memory._cache.clear()
+    second = memory.query(observation)
+    assert calls == [signature]  # busca única por contexto
+    assert first["evidence_count"] == second["evidence_count"] == 4

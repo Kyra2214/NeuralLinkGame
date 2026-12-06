@@ -502,3 +502,299 @@ fun parseLiveFrame(result: JSONObject): LiveFrame {
         cycle = result.optJSONObject("cycle")?.let(::parseCycle), status = status,
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Observabilidade do laboratório (F19-A/F19-B, somente leitura; sem tela ainda)
+// ---------------------------------------------------------------------------------------------
+
+data class LayerActivitySummary(
+    val layer: Int, val samples: Int, val meanAbsoluteActivation: Double, val maximumAbsoluteActivation: Double,
+)
+
+/** Um tick gravado: entradas, saídas e, por camada, pré-ativações e ativações. */
+data class NeuralTick(
+    val tick: Int, val inputs: List<Float>, val outputs: List<Float>,
+    val preActivations: List<List<Float>>, val activations: List<List<Float>>,
+)
+
+data class NeuralActivity(
+    val memberId: String, val generation: Int, val totalInWindow: Int, val returned: Int,
+    val truncated: Boolean, val layerSummary: List<LayerActivitySummary>, val ticks: List<NeuralTick>,
+)
+
+data class ObservationTick(val tick: Int, val values: List<Float>)
+
+data class EpisodeObservations(
+    val memberId: String, val generation: Int, val observationSize: Int, val totalInWindow: Int,
+    val returned: Int, val truncated: Boolean, val observations: List<ObservationTick>,
+    /** Blocos nomeados da observação; `null` em registros sem layout gravado (anteriores ao F19-I). */
+    val sensorLayout: List<SensorBlock>? = null,
+)
+
+data class SensorBlock(val name: String, val start: Int, val outputSize: Int)
+
+/** Divide o vetor de um tick nos blocos do layout; `null` se não houver layout ou ele não couber no vetor. */
+fun labelledObservation(layout: List<SensorBlock>?, values: List<Float>): List<Pair<String, List<Float>>>? {
+    if (layout.isNullOrEmpty()) return null
+    if (layout.any { it.start < 0 || it.outputSize < 0 || it.start + it.outputSize > values.size }) return null
+    return layout.map { it.name to values.subList(it.start, it.start + it.outputSize) }
+}
+
+data class WeightChangeRow(
+    val generation: Int, val offspringPairs: Int, val meanChangedParameters: Double,
+    val meanAbsoluteDelta: Double, val maximumAbsoluteDelta: Double,
+)
+
+data class ProvenanceGeneration(
+    val generation: Int, val codeVersion: String?, val knowledgeVersions: List<String>, val seed: Int?,
+)
+
+data class ExperimentProvenance(
+    val experimentId: String, val name: String?, val status: String?, val codeVersion: String?,
+    val knowledgeVersion: String?, val generations: List<ProvenanceGeneration>,
+)
+
+data class ReplaySpec(
+    val episodeId: String?, val seed: Int?, val phaseId: String?, val phaseRevision: String?,
+    val phaseSha256: String?, val actionCount: Int, val replayable: Boolean, val reasons: List<String>,
+)
+
+/** `trajectoryMatches` é `null` quando o registro não trazia trajetória para comparar. */
+data class ReplayOutcome(
+    val spec: ReplaySpec, val status: String, val score: Double, val finalTick: Int,
+    val trajectoryMatches: Boolean?,
+)
+
+private fun JSONObject.optStringOrNull(key: String): String? =
+    if (!has(key) || isNull(key)) null else getString(key)
+
+private fun JSONArray?.strings(): List<String> =
+    if (this == null) emptyList() else List(length()) { getString(it) }
+
+private fun JSONArray?.floatMatrix(): List<List<Float>> =
+    if (this == null) emptyList() else List(length()) { getJSONArray(it).floats() }
+
+fun parseNeuralActivity(result: JSONObject): NeuralActivity {
+    val summaryJson = result.optJSONArray("layer_summary") ?: JSONArray()
+    val tracesJson = result.optJSONArray("traces") ?: JSONArray()
+    return NeuralActivity(
+        memberId = result.getString("member_id"), generation = result.getInt("generation"),
+        totalInWindow = result.optInt("total_in_window"), returned = result.optInt("returned"),
+        truncated = result.optBoolean("truncated", false),
+        layerSummary = List(summaryJson.length()) {
+            val item = summaryJson.getJSONObject(it)
+            LayerActivitySummary(
+                item.getInt("layer"), item.optInt("samples"),
+                item.optDouble("mean_absolute_activation"), item.optDouble("maximum_absolute_activation"),
+            )
+        },
+        ticks = List(tracesJson.length()) {
+            val item = tracesJson.getJSONObject(it)
+            NeuralTick(
+                tick = item.getInt("tick"), inputs = item.optJSONArray("inputs").floats(),
+                outputs = item.optJSONArray("outputs").floats(),
+                preActivations = item.optJSONArray("pre_activations").floatMatrix(),
+                activations = item.optJSONArray("activations").floatMatrix(),
+            )
+        },
+    )
+}
+
+fun parseEpisodeObservations(result: JSONObject): EpisodeObservations {
+    val itemsJson = result.optJSONArray("observations") ?: JSONArray()
+    return EpisodeObservations(
+        memberId = result.getString("member_id"), generation = result.getInt("generation"),
+        observationSize = result.optInt("observation_size"), totalInWindow = result.optInt("total_in_window"),
+        returned = result.optInt("returned"), truncated = result.optBoolean("truncated", false),
+        observations = List(itemsJson.length()) {
+            val item = itemsJson.getJSONObject(it)
+            ObservationTick(item.getInt("tick"), item.optJSONArray("values").floats())
+        },
+        sensorLayout = result.optJSONArray("sensor_layout")?.let { blocks ->
+            List(blocks.length()) {
+                val block = blocks.getJSONObject(it)
+                SensorBlock(block.getString("name"), block.getInt("start"), block.getInt("output_size"))
+            }
+        },
+    )
+}
+
+fun parseWeightChanges(result: JSONObject): List<WeightChangeRow> {
+    val rows = result.optJSONArray("generations") ?: JSONArray()
+    return List(rows.length()) {
+        val item = rows.getJSONObject(it)
+        WeightChangeRow(
+            generation = item.getInt("generation"), offspringPairs = item.optInt("offspring_pairs"),
+            meanChangedParameters = item.optDouble("mean_changed_parameters"),
+            meanAbsoluteDelta = item.optDouble("mean_absolute_delta"),
+            maximumAbsoluteDelta = item.optDouble("maximum_absolute_delta"),
+        )
+    }
+}
+
+fun parseProvenance(result: JSONObject): ExperimentProvenance {
+    val rows = result.optJSONArray("generations") ?: JSONArray()
+    return ExperimentProvenance(
+        experimentId = result.getString("experiment_id"), name = result.optStringOrNull("name"),
+        status = result.optStringOrNull("status"), codeVersion = result.optStringOrNull("code_version"),
+        knowledgeVersion = result.optStringOrNull("knowledge_version"),
+        generations = List(rows.length()) {
+            val item = rows.getJSONObject(it)
+            ProvenanceGeneration(
+                generation = item.getInt("generation"), codeVersion = item.optStringOrNull("code_version"),
+                knowledgeVersions = item.optJSONArray("knowledge_versions").strings(),
+                seed = if (item.has("seed") && !item.isNull("seed")) item.getInt("seed") else null,
+            )
+        },
+    )
+}
+
+fun parseReplaySpec(result: JSONObject) = ReplaySpec(
+    episodeId = result.optStringOrNull("episode_id"),
+    seed = if (result.has("seed") && !result.isNull("seed")) result.getInt("seed") else null,
+    phaseId = result.optStringOrNull("phase_id"), phaseRevision = result.optStringOrNull("phase_revision"),
+    phaseSha256 = result.optStringOrNull("phase_sha256"), actionCount = result.optInt("action_count"),
+    replayable = result.optBoolean("replayable", false), reasons = result.optJSONArray("reasons").strings(),
+)
+
+fun parseReplayOutcome(result: JSONObject): ReplayOutcome {
+    val replay = result.getJSONObject("replay")
+    return ReplayOutcome(
+        spec = parseReplaySpec(result.getJSONObject("spec")), status = replay.getString("replay_status"),
+        score = replay.optDouble("replay_score"), finalTick = replay.optInt("replay_final_tick"),
+        trajectoryMatches = if (replay.has("trajectory_matches") && !replay.isNull("trajectory_matches"))
+            replay.getBoolean("trajectory_matches") else null,
+    )
+}
+
+/** Indivíduo de uma geração gravada; `score` é `null` quando o registro não o trazia. */
+data class MemberSummary(
+    val memberId: String, val status: String?, val score: Double?, val actions: Int,
+    val observations: Int, val networkTraceCount: Int,
+)
+
+data class GenerationMembers(val generation: Int?, val members: List<MemberSummary>)
+
+fun parseGenerationMembers(result: JSONObject): GenerationMembers {
+    val rows = result.optJSONArray("members") ?: JSONArray()
+    return GenerationMembers(
+        generation = if (result.has("generation") && !result.isNull("generation")) result.getInt("generation") else null,
+        members = List(rows.length()) {
+            val item = rows.getJSONObject(it)
+            MemberSummary(
+                memberId = item.getString("member_id"), status = item.optStringOrNull("status"),
+                score = item.optDoubleOrNull("score"), actions = item.optInt("actions"),
+                observations = item.optInt("observations"), networkTraceCount = item.optInt("network_trace_count"),
+            )
+        },
+    )
+}
+
+/** Estado da inspeção de um indivíduo gravado (somente leitura); `replay` só existe após o pedido explícito. */
+data class MemberInspection(
+    val generation: Int, val memberId: String, val loading: Boolean = false,
+    val activity: NeuralActivity? = null, val observations: EpisodeObservations? = null,
+    val spec: ReplaySpec? = null, val error: String? = null,
+    val replay: ReplayOutcome? = null, val replayError: String? = null,
+    val trajectory: Trajectory? = null,
+)
+
+// ---------------------------------------------------------------------------------------------
+// Comparação de experimentos (`experiments.compare`, somente leitura; F19-G)
+// ---------------------------------------------------------------------------------------------
+
+/** Um experimento da comparação: último resultado, série histórica e configuração achatada (`caminho.chave` → texto). */
+data class ComparedExperiment(
+    val experimentId: String, val name: String, val latestGeneration: Int?,
+    val bestScore: Double?, val completionRate: Double?, val history: History,
+    val settings: Map<String, String>,
+)
+
+data class ExperimentComparison(val experiments: List<ComparedExperiment>)
+
+/** Configuração que difere entre os experimentos; `values` segue a ordem de [ExperimentComparison.experiments]. */
+data class SettingDifference(val key: String, val values: List<String?>)
+
+/** Identificação, não configuração: nunca entra na lista de diferenças. */
+private val NON_CONFIGURATION_SETTINGS = setOf("name", "notes", "population.population_id", "population.generation")
+
+/** Achata objetos aninhados em chaves com ponto; listas e valores simples viram texto. Ordem de chaves estável. */
+fun flattenSettings(json: JSONObject, prefix: String = ""): Map<String, String> {
+    val flat = linkedMapOf<String, String>()
+    for (key in json.keys().asSequence().sorted()) {
+        val path = if (prefix.isEmpty()) key else "$prefix.$key"
+        val value = json.get(key)
+        if (value is JSONObject) flat.putAll(flattenSettings(value, path)) else flat[path] = value.toString()
+    }
+    return flat
+}
+
+fun parseExperimentComparison(result: JSONObject): ExperimentComparison {
+    val items = result.optJSONArray("experiments") ?: JSONArray()
+    return ExperimentComparison(List(items.length()) {
+        val item = items.getJSONObject(it)
+        ComparedExperiment(
+            experimentId = item.getString("experiment_id"),
+            name = item.optString("name", item.getString("experiment_id")),
+            latestGeneration = if (item.has("latest_generation") && !item.isNull("latest_generation")) item.getInt("latest_generation") else null,
+            bestScore = item.optDoubleOrNull("best_score"),
+            completionRate = item.optDoubleOrNull("completion_rate"),
+            history = parseHistory(item.getJSONObject("history")),
+            settings = flattenSettings(item.optJSONObject("metadata") ?: JSONObject()),
+        )
+    })
+}
+
+/** Configurações presentes em algum experimento cujo valor não é igual em todos (ausente conta como diferente). */
+fun settingDifferences(comparison: ExperimentComparison): List<SettingDifference> {
+    val keys = comparison.experiments.flatMap { it.settings.keys }.toSortedSet() - NON_CONFIGURATION_SETTINGS
+    return keys.map { key -> SettingDifference(key, comparison.experiments.map { it.settings[key] }) }
+        .filter { difference -> difference.values.distinct().size > 1 }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Trajetória gravada de um indivíduo (`experiments.trajectory`, somente leitura; F19-K)
+// ---------------------------------------------------------------------------------------------
+
+data class TrajectoryPoint(val tick: Int, val x: Double, val y: Double)
+
+data class TrajectoryBounds(val minX: Double, val maxX: Double, val minY: Double, val maxY: Double)
+
+data class Trajectory(
+    val memberId: String, val generation: Int, val totalInWindow: Int, val returned: Int,
+    val truncated: Boolean, val bounds: TrajectoryBounds?, val outcome: String?, val points: List<TrajectoryPoint>,
+)
+
+fun parseTrajectory(result: JSONObject): Trajectory {
+    val rows = result.optJSONArray("points") ?: JSONArray()
+    val box = result.optJSONObject("bounds")
+    return Trajectory(
+        memberId = result.getString("member_id"), generation = result.getInt("generation"),
+        totalInWindow = result.optInt("total_in_window"), returned = result.optInt("returned"),
+        truncated = result.optBoolean("truncated", false),
+        bounds = box?.let { TrajectoryBounds(it.getDouble("min_x"), it.getDouble("max_x"), it.getDouble("min_y"), it.getDouble("max_y")) },
+        outcome = result.optStringOrNull("outcome"),
+        points = List(rows.length()) {
+            val item = rows.getJSONObject(it)
+            TrajectoryPoint(item.getInt("tick"), item.getDouble("x"), item.getDouble("y"))
+        },
+    )
+}
+
+/**
+ * Projeta o caminho em um quadro `width` × `height` (mesma escala nos dois eixos, centrado, com margem
+ * de [margin]). O eixo y segue o do mundo (para baixo na tela). Devolve lista vazia sem pontos ou limites.
+ */
+fun projectTrajectory(
+    points: List<TrajectoryPoint>, bounds: TrajectoryBounds?, width: Float, height: Float, margin: Float = 8f,
+): List<Pair<Float, Float>> {
+    if (points.isEmpty() || bounds == null || width <= 2 * margin || height <= 2 * margin) return emptyList()
+    val spanX = (bounds.maxX - bounds.minX).coerceAtLeast(1e-9)
+    val spanY = (bounds.maxY - bounds.minY).coerceAtLeast(1e-9)
+    val scale = minOf((width - 2 * margin) / spanX, (height - 2 * margin) / spanY).toFloat()
+    val offsetX = (width - spanX.toFloat() * scale) / 2f
+    val offsetY = (height - spanY.toFloat() * scale) / 2f
+    return points.map { point ->
+        (offsetX + (point.x - bounds.minX).toFloat() * scale) to (offsetY + (point.y - bounds.minY).toFloat() * scale)
+    }
+}

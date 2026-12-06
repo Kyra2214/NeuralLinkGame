@@ -41,6 +41,13 @@ data class UiState(
     val states: Map<String, ExperimentState> = emptyMap(),
     val histories: Map<String, History> = emptyMap(),
     val learning: Map<String, LearningReport> = emptyMap(),
+    val provenance: Map<String, ExperimentProvenance> = emptyMap(),
+    val members: Map<String, GenerationMembers> = emptyMap(),
+    val inspection: Map<String, MemberInspection> = emptyMap(),
+    val weightChanges: Map<String, List<WeightChangeRow>> = emptyMap(),
+    /** Última comparação pedida no laboratório; `null` antes do primeiro pedido. */
+    val comparison: ExperimentComparison? = null,
+    val comparing: Boolean = false,
     val busy: Set<String> = emptySet(),
     val backgroundExperimentId: String? = null,
     /** Tela ao vivo aberta (mapa + chat dos agentes); `null` quando fechada. */
@@ -352,6 +359,51 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
             .onFailure(::fail)
     }
 
+    fun loadObservability(id: String) = viewModelScope.launch {
+        repository.members(id).onSuccess { value -> _state.update { it.copy(members = it.members + (id to value)) } }
+            .onFailure(::fail)
+        repository.provenance(id).onSuccess { value -> _state.update { it.copy(provenance = it.provenance + (id to value)) } }
+            .onFailure(::fail)
+        repository.weightChanges(id).onSuccess { rows -> _state.update { it.copy(weightChanges = it.weightChanges + (id to rows)) } }
+            .onFailure(::fail)
+    }
+
+    /** Compara 2 ou mais experimentos; falha do núcleo vira mensagem, sem apagar a comparação anterior. */
+    fun compareExperiments(ids: List<String>) = viewModelScope.launch {
+        if (ids.size < 2) return@launch
+        _state.update { it.copy(comparing = true) }
+        repository.compare(ids)
+            .onSuccess { value -> _state.update { it.copy(comparison = value, comparing = false) } }
+            .onFailure { _state.update { current -> current.copy(comparing = false) }; fail(it) }
+    }
+
+    /** Carrega atividade neural, observações e a especificação de replay de um indivíduo gravado. */
+    fun inspectMember(id: String, generation: Int, memberId: String) = viewModelScope.launch {
+        _state.update { it.copy(inspection = it.inspection + (id to MemberInspection(generation, memberId, loading = true))) }
+        val activity = repository.neuralActivity(id, generation, memberId)
+        val observations = repository.observations(id, generation, memberId)
+        val spec = repository.replaySpec(id, generation, memberId)
+        val trajectory = repository.trajectory(id, generation, memberId)
+        val error = listOf(activity, observations, spec, trajectory).firstNotNullOfOrNull { it.exceptionOrNull() }?.message
+        _state.update {
+            it.copy(inspection = it.inspection + (id to MemberInspection(
+                generation, memberId, activity = activity.getOrNull(), observations = observations.getOrNull(),
+                spec = spec.getOrNull(), error = error, trajectory = trajectory.getOrNull(),
+            )))
+        }
+    }
+
+    /** Reexecuta o episódio do indivíduo inspecionado; falhas (fase alterada, registro incompleto) viram texto. */
+    fun replayMember(id: String) = viewModelScope.launch {
+        val current = _state.value.inspection[id] ?: return@launch
+        val outcome = repository.replay(id, current.generation, current.memberId)
+        _state.update {
+            it.copy(inspection = it.inspection + (id to current.copy(
+                replay = outcome.getOrNull(), replayError = outcome.exceptionOrNull()?.message,
+            )))
+        }
+    }
+
     private fun launchBusy(id: String, block: suspend () -> Unit) = viewModelScope.launch {
         if (id in _state.value.busy) return@launch
         _state.update { it.copy(busy = it.busy + id) }
@@ -395,7 +447,10 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
             _state.update { current -> current.copy(
                 experiments = current.experiments.filterNot { it.id == id },
                 states = current.states - id, histories = current.histories - id,
-                learning = current.learning - id,
+                learning = current.learning - id, provenance = current.provenance - id,
+                weightChanges = current.weightChanges - id, members = current.members - id,
+                inspection = current.inspection - id,
+                comparison = current.comparison?.takeUnless { c -> c.experiments.any { it.experimentId == id } },
                 message = "Experimento $id excluído.",
             ) }
         }.onFailure(::fail)

@@ -82,7 +82,11 @@ class RunRecoveryJournal:
 
     def record_failure(self, generation: int, error: BaseException) -> None:
         state = self.read()
+        # Num diário ainda sem begin_generation, read() devolve só {"events": []};
+        # sem estes campos o arquivo gravado ficaria ilegível para read().
         state.update({
+            "kind": "neural_link_game_run",
+            "schema_version": self.SCHEMA_VERSION,
             "status": "interrupted",
             "active_generation": generation,
             "updated_at": self._now(),

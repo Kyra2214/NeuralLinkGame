@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import tempfile
 from typing import Iterable
+from neural_link_game.core.errors import BinaryIntegrityError
 from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
@@ -65,21 +66,21 @@ class BinaryArtifactVerifier:
         for relative in files:
             name = self._input_relative(relative)
             if name in entries:
-                raise ValueError(f"Arquivo duplicado no manifesto: {name}")
+                raise BinaryIntegrityError(f"Arquivo duplicado no manifesto: {name}")
             if len(entries) >= _MAX_ENTRIES:
-                raise ValueError("Quantidade de arquivos excede o limite do manifesto.")
+                raise BinaryIntegrityError("Quantidade de arquivos excede o limite do manifesto.")
             path = self._resolve_project_path(name)
             if not path.is_file():
                 raise FileNotFoundError(path)
             size = path.stat().st_size
             if size > self.max_file_bytes:
-                raise ValueError(f"Arquivo excede max_file_bytes: {name}")
+                raise BinaryIntegrityError(f"Arquivo excede max_file_bytes: {name}")
             total += size
             if total > self.max_total_bytes:
-                raise ValueError("Arquivos excedem max_total_bytes.")
+                raise BinaryIntegrityError("Arquivos excedem max_total_bytes.")
             entries[name] = {"size": size, "sha256": self._sha256(path)}
         if not entries:
-            raise ValueError("Informe ao menos um arquivo binário.")
+            raise BinaryIntegrityError("Informe ao menos um arquivo binário.")
         return {
             "kind": _MANIFEST_KIND,
             "schema_version": _MANIFEST_SCHEMA,
@@ -91,7 +92,7 @@ class BinaryArtifactVerifier:
         manifest = self.build_manifest(files)
         target_name = self._relative_argument(destination)
         if target_name in manifest["files"]:
-            raise ValueError("O manifesto não pode incluir a si próprio.")
+            raise BinaryIntegrityError("O manifesto não pode incluir a si próprio.")
         target = self._resolve_project_path(target_name, allow_missing=True)
         target.parent.mkdir(parents=True, exist_ok=True)
         # Revalidar após criar os diretórios para não aceitar componentes simbólicos.
@@ -100,7 +101,7 @@ class BinaryArtifactVerifier:
             raise FileExistsError(target)
         payload = (json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
         if len(payload) > _MAX_MANIFEST_BYTES:
-            raise ValueError("Manifesto excede 2 MiB.")
+            raise BinaryIntegrityError("Manifesto excede 2 MiB.")
         temporary: Path | None = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -178,7 +179,7 @@ class BinaryArtifactVerifier:
             try:
                 relative = raw.relative_to(self.root)
             except ValueError as exc:
-                raise ValueError("Caminho precisa ficar dentro do projeto.") from exc
+                raise BinaryIntegrityError("Caminho precisa ficar dentro do projeto.") from exc
             return self._safe_relative(relative.as_posix())
         return self._safe_relative(raw.as_posix().replace("\\", "/"))
 
@@ -196,12 +197,12 @@ class BinaryArtifactVerifier:
             not isinstance(value, str) or not value or "\\" in value
             or re.match(r"^[A-Za-z]:", value)
         ):
-            raise ValueError(f"Caminho inválido: {value!r}")
+            raise BinaryIntegrityError(f"Caminho inválido: {value!r}")
         path = PurePosixPath(value)
         if path.is_absolute() or path.as_posix() != value or any(
             part in {"", ".", ".."} for part in path.parts
         ):
-            raise ValueError(f"Caminho inseguro: {value!r}")
+            raise BinaryIntegrityError(f"Caminho inseguro: {value!r}")
         return value
 
     def _resolve_project_path(self, relative: str, *, allow_missing: bool = False) -> Path:
@@ -209,12 +210,12 @@ class BinaryArtifactVerifier:
         for part in PurePosixPath(relative).parts:
             path = path / part
             if path.is_symlink():
-                raise ValueError(f"Links simbólicos não são permitidos: {relative}")
+                raise BinaryIntegrityError(f"Links simbólicos não são permitidos: {relative}")
         resolved = path.resolve(strict=not allow_missing)
         try:
             resolved.relative_to(self.root)
         except ValueError as exc:
-            raise ValueError(f"Caminho fora do projeto: {relative}") from exc
+            raise BinaryIntegrityError(f"Caminho fora do projeto: {relative}") from exc
         return resolved
 
     @staticmethod

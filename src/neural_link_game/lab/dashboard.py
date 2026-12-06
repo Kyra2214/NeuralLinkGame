@@ -3,6 +3,7 @@
 from collections import Counter
 from typing import Any
 
+from neural_link_game.lab import observability
 from neural_link_game.lab.repository import ExperimentRepository
 
 
@@ -134,3 +135,29 @@ class ExperimentDashboard:
             ),
             "occurrence_count": len(origins.get(discovery_id, [])),
         } for discovery_id in discovery_ids)
+
+    # ------------------------------------------------ observabilidade (Fase 19)
+    def observations(self, experiment_id: str, generation: int, member_id: str, **window: Any) -> dict[str, Any]:
+        return observability.episode_observations(
+            self.repository, experiment_id, generation, member_id, **window
+        )
+
+    def neural_activity(self, experiment_id: str, generation: int, member_id: str, **window: Any) -> dict[str, Any]:
+        return observability.neural_activity(
+            self.repository, experiment_id, generation, member_id, **window
+        )
+
+    def weight_changes(self, experiment_id: str, generation: int | None = None) -> dict[str, Any]:
+        return observability.weight_changes(self.repository, experiment_id, generation)
+
+    def brain_diff(self, experiment_id: str, **selection: Any) -> dict[str, Any]:
+        return observability.brain_diff(self.repository, experiment_id, **selection)
+
+    def provenance(self, experiment_id: str) -> dict[str, Any]:
+        return observability.provenance(self.repository, experiment_id)
+
+    def replay_spec(self, experiment_id: str, generation: int, member_id: str) -> dict[str, Any]:
+        return observability.replay_spec(self.repository, experiment_id, generation, member_id)
+
+    def report(self, experiment_id: str) -> dict[str, Any]:
+        return observability.build_report(self.repository, experiment_id)

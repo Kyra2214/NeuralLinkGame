@@ -17,6 +17,7 @@ from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.scenario_components import ScenarioState, ScenarioStateComponent
 from neural_link_game.domain.zones import CircularZone
 from neural_link_game.cooperation.team import SharedObjectiveBoard
+from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.engine.world import World
@@ -163,10 +164,10 @@ class ObjectiveSystem:
         objective_ids = {item.objective_id for item in self.graph.objectives}
         if not objective_ids.issubset(set(board.objectives)):
             raise ValueError("Quadro compartilhado não contém todos os objetivos da fase.")
+        if member_id is not None and not member_id.strip():
+            raise ValueError("member_id não pode ser vazio.")
         self.shared_objective_board = board
         if member_id is not None:
-            if not member_id.strip():
-                raise ValueError("member_id não pode ser vazio.")
             self.member_id = member_id
 
     def reset(self, world: World | None = None) -> None:
@@ -276,6 +277,8 @@ class ObjectiveSystem:
             carryable = item.components.try_get(Carryable)
             if carryable is not None and carryable.holder_entity_id == agent.entity_id:
                 CarrySystem().drop(world, agent.entity_id)
+                # Entregue: evita que a coleta automática pegue o item de volta no tick seguinte.
+                carryable.auto_pickup = False
             return True
         return False
 

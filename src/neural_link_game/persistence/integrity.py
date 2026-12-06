@@ -24,6 +24,10 @@ class IntegrityReport:
         return not self.issues
 
 
+class SqliteLogicError(ValueError):
+    """Banco SQLite legível, mas com inconsistência de conteúdo (não é erro de formato)."""
+
+
 class JsonIntegrityScanner:
     """Inspeciona JSON sem alterar ou descartar arquivos, inclusive os corrompidos."""
 
@@ -56,6 +60,10 @@ class JsonIntegrityScanner:
                     self._validate_finite(document)
                     if relative.startswith("phases") or path.is_relative_to(self.root / "phases"):
                         self._validate_phase(raw.decode("utf-8"))
+                except sqlite3.Error as exc:
+                    issues.append(IntegrityIssue(relative_path, "sqlite.error", str(exc)))
+                except SqliteLogicError as exc:
+                    issues.append(IntegrityIssue(relative_path, "sqlite.logic", str(exc)))
                 except (OSError, UnicodeDecodeError) as exc:
                     issues.append(IntegrityIssue(relative_path, "file.read", str(exc)))
                 except json.JSONDecodeError as exc:
@@ -96,10 +104,10 @@ class JsonIntegrityScanner:
         try:
             result = connection.execute("PRAGMA integrity_check").fetchone()
             if result is None or result[0] != "ok":
-                raise ValueError(f"SQLite integrity_check: {result[0] if result else 'sem resultado'}")
+                raise SqliteLogicError(f"SQLite integrity_check: {result[0] if result else 'sem resultado'}")
             violations = connection.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
-                raise ValueError(f"SQLite contém {len(violations)} violação(ões) de chave estrangeira.")
+                raise SqliteLogicError(f"SQLite contém {len(violations)} violação(ões) de chave estrangeira.")
             tables = {
                 row[0] for row in connection.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
@@ -114,7 +122,7 @@ class JsonIntegrityScanner:
                 details = "; ".join(
                     f"{issue.code}: {issue.message}" for issue in report.issues[:5]
                 )
-                raise ValueError(f"Auditoria lógica da memória coletiva falhou: {details}")
+                raise SqliteLogicError(f"Auditoria lógica da memória coletiva falhou: {details}")
 
     @staticmethod
     def _validate_phase(content: str) -> None:

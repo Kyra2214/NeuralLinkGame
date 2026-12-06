@@ -43,6 +43,7 @@ from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.evolution.population import (
     Population, PopulationFactory, enable_spatial_chat_decision,
 )
+from neural_link_game.lab import observability
 from neural_link_game.lab.learning_analysis import analyze_experiment, goal_position
 from neural_link_game.lab.repository import ExperimentRepository
 from neural_link_game.memory.collective_memory import CollectiveMemory
@@ -139,6 +140,18 @@ class CoreService:
             "experiments.status": self._experiments_status,
             "experiments.history": self._experiments_history,
             "experiments.learning": self._experiments_learning,
+            "experiments.members": self._experiments_members,
+            "experiments.observations": self._experiments_observations,
+            "experiments.neural_activity": self._experiments_neural_activity,
+            "experiments.trajectory": self._experiments_trajectory,
+            "experiments.weight_changes": self._experiments_weight_changes,
+            "experiments.brain_diff": self._experiments_brain_diff,
+            "experiments.provenance": self._experiments_provenance,
+            "experiments.replay_spec": self._experiments_replay_spec,
+            "experiments.report": self._experiments_report,
+            "experiments.compare": self._experiments_compare,
+            "experiments.replay": self._experiments_replay,
+            "experiments.export_report": self._experiments_export_report,
             "experiments.resume": self._experiments_resume,
             "experiments.finish": self._experiments_finish,
             "experiments.delete": self._experiments_delete,
@@ -688,6 +701,114 @@ class CoreService:
                 goal = None
         return analyze_experiment(self._experiments, experiment_id, goal)
 
+    # ---------------------------------------------- observabilidade (somente leitura)
+    def _experiments_members(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Indivíduos de uma geração gravada (a última, se `generation` for omitido)."""
+        generation = (
+            _optional_int(params, "generation", 0, minimum=0)
+            if params.get("generation") is not None else None
+        )
+        return observability.generation_members(
+            self._experiments, _experiment_id(params), generation
+        )
+
+    def _experiments_observations(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Observações (sensores) de um indivíduo gravado, com janela de ticks."""
+        return observability.episode_observations(
+            self._experiments,
+            _experiment_id(params),
+            _optional_int(params, "generation", 0, minimum=0),
+            _required_str(params, "member_id"),
+            **_tick_window(params),
+        )
+
+    def _experiments_trajectory(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Caminho percorrido por um indivíduo gravado (pontos x, y por tick)."""
+        window = _tick_window(params)
+        window["start_tick"] = _optional_int(params, "start_tick", 0, minimum=0)
+        return observability.trajectory(
+            self._experiments,
+            _experiment_id(params),
+            _optional_int(params, "generation", 0, minimum=0),
+            _required_str(params, "member_id"),
+            **window,
+        )
+
+    def _experiments_neural_activity(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Entradas, saídas e ativações por camada de um indivíduo gravado."""
+        return observability.neural_activity(
+            self._experiments,
+            _experiment_id(params),
+            _optional_int(params, "generation", 0, minimum=0),
+            _required_str(params, "member_id"),
+            **_tick_window(params),
+        )
+
+    def _experiments_weight_changes(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Mudanças de pesos entre progenitores e descendentes (uma geração ou todas)."""
+        generation = (
+            _optional_int(params, "generation", 0, minimum=0)
+            if params.get("generation") is not None else None
+        )
+        return observability.weight_changes(
+            self._experiments, _experiment_id(params), generation
+        )
+
+    def _experiments_brain_diff(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Diferença camada a camada entre dois cérebros gravados."""
+        return observability.brain_diff(
+            self._experiments,
+            _experiment_id(params),
+            generation_a=_optional_int(params, "generation_a", 0, minimum=0),
+            member_a=_required_str(params, "member_a"),
+            generation_b=_optional_int(params, "generation_b", 0, minimum=0),
+            member_b=_required_str(params, "member_b"),
+        )
+
+    def _experiments_provenance(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Parâmetros, versão do código e versão do conhecimento do experimento."""
+        return observability.provenance(self._experiments, _experiment_id(params))
+
+    def _experiments_replay_spec(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Seed, fase exata (id, revisão, sha256) e ações gravadas de um episódio."""
+        return observability.replay_spec(
+            self._experiments,
+            _experiment_id(params),
+            _optional_int(params, "generation", 0, minimum=0),
+            _required_str(params, "member_id"),
+        )
+
+    def _experiments_compare(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Compara experimentos com configurações diferentes (metadata e séries históricas)."""
+        ids = _optional_str_tuple(params, "experiment_ids")
+        if not ids:
+            raise ServiceError("experiment_ids deve listar ao menos um experimento.")
+        for value in ids:
+            ExperimentRepository._validate_id(value)
+        return self._experiments.compare(ids)
+
+    def _experiments_replay(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Reexecuta um episódio gravado pela seed e pela revisão exata da fase."""
+        experiment_id = _experiment_id(params)
+        generation = _optional_int(params, "generation", 0, minimum=0)
+        member_id = _required_str(params, "member_id")
+        spec = observability.replay_spec(self._experiments, experiment_id, generation, member_id)
+        phase = self._phases.load(str(spec["phase_id"]))
+        return observability.run_replay(
+            self._experiments, experiment_id, generation, member_id, phase
+        )
+
+    def _experiments_report(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Relatório consolidado do experimento, sem episódios brutos."""
+        return observability.build_report(self._experiments, _experiment_id(params))
+
+    def _experiments_export_report(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Grava o relatório em ``exports/<experiment_id>-report.json`` dentro do projeto."""
+        experiment_id = _experiment_id(params)
+        destination = self.project_root / "exports" / f"{experiment_id}-report.json"
+        path = observability.export_report(self._experiments, experiment_id, destination)
+        return {"experiment_id": experiment_id, "path": str(path), "bytes": path.stat().st_size}
+
     def _experiments_resume(self, params: dict[str, Any]) -> dict[str, Any]:
         """Reativa um experimento persistido a partir do último ponto íntegro."""
         experiment_id = _experiment_id(params)
@@ -941,6 +1062,20 @@ def _experiment_id(params: dict[str, Any]) -> str:
     value = _required_str(params, "experiment_id")
     ExperimentRepository._validate_id(value)  # impede caminhos como "../x" em runs/<id>
     return value
+
+
+def _tick_window(params: dict[str, Any]) -> dict[str, Any]:
+    """Janela de ticks opcional para as consultas de observabilidade."""
+    end_tick = params.get("end_tick")
+    if end_tick is not None:
+        end_tick = _optional_int(params, "end_tick", 0, minimum=0)
+    return {
+        "start_tick": _optional_int(params, "start_tick", 1, minimum=0),
+        "end_tick": end_tick,
+        "limit": _optional_int(
+            params, "limit", observability.DEFAULT_TICK_LIMIT, minimum=1
+        ),
+    }
 
 
 def _required_str(params: dict[str, Any], key: str) -> str:

@@ -28,6 +28,10 @@ class SemanticMemory:
         self._inherited_contexts: dict[str, dict[str, float | int]] = {}
         # Sobreposição coletiva somente leitura (2+X): vive em memória, nunca é gravada neste banco.
         self._collective_overlay: dict[str, dict[str, float | int]] = {}
+        # Linha de base coletiva sob demanda: em vez de copiar o catálogo inteiro no nascimento,
+        # cada contexto é buscado no depósito na primeira consulta e somado uma única vez.
+        self._baseline_provider: Any = None
+        self._baseline_fetched: set[str] = set()
         for record in inherited_records:
             kind = record.kind if hasattr(record, "kind") else record.get("kind")
             payload = record.payload if hasattr(record, "payload") else record.get("payload", {})
@@ -88,11 +92,29 @@ class SemanticMemory:
         payload = json.dumps(values, separators=(",", ":"), allow_nan=False)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+    def set_collective_baseline_provider(self, provider: Any) -> None:
+        """Define ``provider(context_hash) -> linhas`` (ou ``None`` para desativar).
+
+        As linhas têm o formato de ``load_collective_baseline``. O resultado de cada contexto
+        é somado à sobreposição uma única vez por provider.
+        """
+        self._baseline_provider = provider
+        self._baseline_fetched = set()
+
+    def _fetch_baseline_context(self, key: str) -> None:
+        if self._baseline_provider is None or key in self._baseline_fetched:
+            return
+        self._baseline_fetched.add(key)
+        rows = tuple(self._baseline_provider(key))
+        if rows:
+            self.load_collective_baseline(rows)
+
     def query(self, observation: Iterable[float]) -> dict[str, float | int]:
         key = self.signature(observation)
         cached = self._cache.get(key)
         if cached is not None:
             return dict(cached)
+        self._fetch_baseline_context(key)
         with self._connection() as connection:
             row = connection.execute(
                 "SELECT * FROM semantic_contexts WHERE context_hash = ?", (key,)

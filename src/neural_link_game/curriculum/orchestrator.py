@@ -97,6 +97,8 @@ class CurriculumTrainingOrchestrator:
                 old_episode.config,
                 individual_id=member.member_id,
             )
+            new_episode.cooperative_input_size = old_episode.cooperative_input_size
+            new_episode.cooperative_output_size = old_episode.cooperative_output_size
             new_episode.attach_brain(
                 member.brain.clone(),
                 brain_id=member.brain_id,

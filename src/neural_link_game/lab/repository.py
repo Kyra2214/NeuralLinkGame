@@ -116,6 +116,11 @@ class ExperimentRepository:
                 # alimentam os indicadores de aprendizado; ausentes em gerações antigas.
                 "diagnostics": payload.get("metadata", {}).get("individual_diagnostics"),
                 "collective_communication": dict(member.episode.collective_communication_stats),
+                "collective_publication": member.episode.collective_publication_report(),
+                "collective_query": {
+                    "interval_ticks": member.episode.collective_query_interval_ticks,
+                    **member.episode.collective_query_stats,
+                },
                 "new_discoveries": len(new_discoveries),
                 "known_discoveries": len(known_discoveries),
                 "discoveries": new_discoveries + known_discoveries,

@@ -141,13 +141,13 @@ A restauração exige uma pasta de destino nova. Guarde backups fora do projeto 
 |---|---|
 | `neural-link-game --version` | Exibe a versão instalada |
 | `neural-link-game init` | Inicializa um projeto |
-| `neural-link-game gallery` | Lista e valida fases |
+| `neural-link-game gallery` | Lista e valida fases (projeto inexistente é erro, código 2) |
 | `neural-link-game validate-phase` | Valida uma fase |
 | `neural-link-game examples` | Instala fases demonstrativas |
 | `neural-link-game bundle export/verify/import` | Transporta dados |
 | `neural-link-game update-check` | Planeja migrações |
 | `neural-link-game migrate` | Migra documentos selecionados |
-| `neural-link-game backup create/verify` | Cria e verifica backups |
+| `neural-link-game backup create/verify` | Cria e verifica backups (projeto inexistente é erro, código 2) |
 | `neural-link-game restore-backup` | Restaura em nova pasta |
 
 Os comandos que operam sobre um projeto aceitam `--project-dir`; o padrão é o diretório atual. O atalho `nlg` oferece a mesma interface.

@@ -279,6 +279,8 @@ class PortableBundleManager:
         archive_path = Path(source).expanduser().resolve()
         root = Path(project_root).expanduser().resolve()
 
+        if not archive_path.exists():
+            raise FileNotFoundError(f"Pacote não encontrado: {archive_path}")
         try:
             archive = zipfile.ZipFile(archive_path, "r")
         except (OSError, zipfile.BadZipFile) as exc:

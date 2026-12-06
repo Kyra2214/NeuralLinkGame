@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from pathlib import Path
 
 from neural_link_game import __version__
@@ -93,9 +95,66 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _missing_project_message(project_dir: Path) -> str | None:
+    """Mensagem de erro se `project_dir` não for uma pasta existente; senão `None`."""
+    path = Path(project_dir).expanduser()
+    if not path.exists():
+        return f"Erro: o projeto não existe: {path}"
+    if not path.is_dir():
+        return f"Erro: o caminho do projeto não é uma pasta: {path}"
+    return None
+
+
+def _expected_errors() -> tuple[type[BaseException], ...]:
+    """Erros esperados de uso (arquivo ausente, conflito, dado recusado), sem `Exception` genérica.
+
+    Qualquer outra exceção (p. ex. `TypeError`, `KeyError`, `ValueError` simples,
+    `PermissionError`) indica defeito ou ambiente anormal e mantém o traceback.
+    """
+    from neural_link_game.core.errors import (
+        BackupError, BinaryIntegrityError, ConfigurationError, PersistenceError,
+        ProjectUpdateError,
+    )
+    from neural_link_game.distribution.portable import PortableBundleError
+    from neural_link_game.persistence.migrations import DocumentMigrationError
+    return (
+        FileNotFoundError, FileExistsError, NotADirectoryError,
+        PersistenceError, ConfigurationError, BackupError, ProjectUpdateError,
+        BinaryIntegrityError, PortableBundleError, DocumentMigrationError,
+    )
+
+
+_OS_ERROR_LABELS = (
+    (FileNotFoundError, "arquivo ou pasta não encontrado"),
+    (FileExistsError, "já existe"),
+    (NotADirectoryError, "não é uma pasta"),
+)
+
+
+def _describe_error(exc: BaseException) -> str:
+    """Texto curto e claro para um erro esperado."""
+    if isinstance(exc, OSError):
+        name = exc.filename
+        if name is None and len(exc.args) == 1 and isinstance(exc.args[0], os.PathLike):
+            name = exc.args[0]
+        if name is not None:
+            for kind, label in _OS_ERROR_LABELS:
+                if isinstance(exc, kind):
+                    return f"{label}: {name}"
+    return str(exc) or type(exc).__name__
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+    try:
+        return _dispatch(args, parser)
+    except _expected_errors() as exc:
+        print(f"Erro: {_describe_error(exc)}", file=sys.stderr)
+        return 2
+
+
+def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     if args.command is None:
         print(f"NeuralLinkGame {__version__}")
         parser.print_help()
@@ -124,6 +183,10 @@ def main(argv: list[str] | None = None) -> int:
         from neural_link_game.persistence.backup import ProjectBackup
         manager = ProjectBackup(args.project_dir if hasattr(args, "project_dir") else Path.cwd())
         if args.backup_command == "create":
+            problem = _missing_project_message(args.project_dir)
+            if problem is not None:
+                print(problem, file=sys.stderr)
+                return 2
             output = manager.create(args.output)
             print(f"Backup criado: {output}")
             return 0
@@ -180,6 +243,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "gallery":
         from neural_link_game.persistence.phase_gallery import PhaseGallery
+        problem = _missing_project_message(args.project_dir)
+        if problem is not None:
+            print(problem, file=sys.stderr)
+            return 2
         entries = PhaseGallery(args.project_dir).list_entries(
             include_invalid=args.include_invalid
         )

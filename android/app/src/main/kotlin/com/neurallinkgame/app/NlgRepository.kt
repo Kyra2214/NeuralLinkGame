@@ -139,6 +139,39 @@ class NlgRepository(private val bridge: CoreBridge) {
     suspend fun learning(id: String) =
         request("experiments.learning", JSONObject().put("experiment_id", id)).mapCatching(::parseLearning)
 
+    // Observabilidade do laboratório (somente leitura; ainda sem tela, Fase 24).
+    private fun member(id: String, generation: Int, memberId: String) = JSONObject()
+        .put("experiment_id", id).put("generation", generation).put("member_id", memberId)
+
+    suspend fun members(id: String) =
+        request("experiments.members", JSONObject().put("experiment_id", id)).mapCatching(::parseGenerationMembers)
+
+    suspend fun neuralActivity(id: String, generation: Int, memberId: String, limit: Int = 200) =
+        request("experiments.neural_activity", member(id, generation, memberId).put("limit", limit))
+            .mapCatching(::parseNeuralActivity)
+
+    suspend fun observations(id: String, generation: Int, memberId: String, limit: Int = 200) =
+        request("experiments.observations", member(id, generation, memberId).put("limit", limit))
+            .mapCatching(::parseEpisodeObservations)
+
+    suspend fun compare(ids: List<String>) =
+        request("experiments.compare", JSONObject().put("experiment_ids", JSONArray(ids))).mapCatching(::parseExperimentComparison)
+
+    suspend fun trajectory(id: String, generation: Int, memberId: String, limit: Int = 500) =
+        request("experiments.trajectory", member(id, generation, memberId).put("limit", limit)).mapCatching(::parseTrajectory)
+
+    suspend fun weightChanges(id: String) =
+        request("experiments.weight_changes", JSONObject().put("experiment_id", id)).mapCatching(::parseWeightChanges)
+
+    suspend fun provenance(id: String) =
+        request("experiments.provenance", JSONObject().put("experiment_id", id)).mapCatching(::parseProvenance)
+
+    suspend fun replaySpec(id: String, generation: Int, memberId: String) =
+        request("experiments.replay_spec", member(id, generation, memberId)).mapCatching(::parseReplaySpec)
+
+    suspend fun replay(id: String, generation: Int, memberId: String) =
+        request("experiments.replay", member(id, generation, memberId)).mapCatching(::parseReplayOutcome)
+
     suspend fun create(
         id: String, phaseId: String, name: String, populationSize: Int, seed: Int, maxSteps: Int,
         chatDecision: Boolean, lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String,

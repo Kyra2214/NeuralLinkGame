@@ -20,9 +20,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.neurallinkgame.app.ExperimentComparison
+import com.neurallinkgame.app.ExperimentProvenance
 import com.neurallinkgame.app.ExperimentSummary
+import com.neurallinkgame.app.GenerationMembers
 import com.neurallinkgame.app.History
 import com.neurallinkgame.app.LearningReport
+import com.neurallinkgame.app.MemberInspection
+import com.neurallinkgame.app.WeightChangeRow
 
 private fun List<Float>.lastFinite(): Float? = lastOrNull { !it.isNaN() && !it.isInfinite() }
 
@@ -31,6 +36,11 @@ private fun List<Float>.lastFinite(): Float? = lastOrNull { !it.isNaN() && !it.i
 fun LabScreen(
     experiments: List<ExperimentSummary>, selected: String?, history: History?, learning: LearningReport?,
     onSelect: (String) -> Unit, onLoad: (String) -> Unit,
+    provenance: ExperimentProvenance? = null, weightChanges: List<WeightChangeRow>? = null,
+    members: GenerationMembers? = null, inspection: MemberInspection? = null,
+    onInspect: (Int, String) -> Unit = { _, _ -> }, onReplay: () -> Unit = {},
+    comparison: ExperimentComparison? = null, comparing: Boolean = false,
+    onCompare: (List<String>) -> Unit = {},
 ) {
     // Sem escolha prévia, abre o primeiro experimento em vez de exigir um toque extra.
     LaunchedEffect(experiments, selected) {
@@ -82,6 +92,9 @@ fun LabScreen(
                     LineChart("Diversidade genética", listOf(Series("distância média", history.diversity, colors[3])), gens)
                     LineChart("Descobertas", listOf(Series("novas", history.newDiscoveries, colors[1]), Series("conhecidas", history.knownDiscoveries, colors[2])), gens)
                     LearningSection(learning)
+                    ObservabilitySection(provenance, weightChanges)
+                    IndividualInspector(members, inspection, onInspect, onReplay)
+                    ComparisonSection(experiments, comparison, comparing, onCompare)
                 }
             }
         }

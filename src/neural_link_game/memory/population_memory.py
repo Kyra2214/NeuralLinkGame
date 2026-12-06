@@ -611,6 +611,8 @@ class ChatMemory:
 
     def clear_cycle(self, cycle_id: int) -> int:
         """Descarta todas as mensagens do ciclo, inclusive as que ninguém recebeu."""
+        if isinstance(cycle_id, bool) or not isinstance(cycle_id, int) or cycle_id < 0:
+            raise ValueError("cycle_id deve ser inteiro não negativo.")
         with _transaction(self.database_path) as db:
             cursor = db.execute(
                 "DELETE FROM chat_messages WHERE cycle_id=?", (cycle_id,)

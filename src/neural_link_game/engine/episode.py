@@ -97,6 +97,10 @@ class EpisodeRunner:
         self.shared_objective_board = shared_objective_board
         self.observation_mask = observation_mask
         self.cooperative_codec: CooperativeDecisionCodec | None = None
+        # Entradas e saídas neurais da interface cooperativa (mensagens e papéis), declaradas pela
+        # fábrica de populações; o codec só é anexado depois e não entra em ``extra_*_size``.
+        self.cooperative_input_size = 0
+        self.cooperative_output_size = 0
         self.loaded = PhaseLoader().load(
             phase,
             spawn_individual=True,
@@ -211,6 +215,18 @@ class EpisodeRunner:
         # Quando ativo, uma saída neural decide se a experiência pendente será compartilhada.
         self.collective_publish_decision_enabled = False
         self._pending_collective_publications: list[dict[str, Any]] = []
+        # Escalonamento da consulta à memória coletiva validada: dentro de uma janela de N ticks
+        # o resultado do mesmo contexto é reaproveitado. 1 = consultar a cada tick.
+        self.collective_query_interval_ticks: int = 5
+        self._collective_query_cache: tuple[str, int, tuple[dict[str, Any], ...]] | None = None
+        self.collective_query_stats = {"executed": 0, "reused": 0}
+        # Idade máxima (em ticks lógicos) de uma oportunidade de partilha pendente;
+        # None desativa a expiração. Evidência antiga demais deixa de ser oferecida.
+        self.collective_publication_max_age_ticks: int | None = 256
+        self.collective_publication_stats = {
+            "queued": 0, "published": 0, "withheld": 0, "expired": 0,
+            "overflow_dropped": 0, "max_queue_length": 0, "wait_ticks_total": 0,
+        }
         self._neural_decision_for_next_step = False
         self.collective_receive_mode = "off"
         # 2+X: a evidência recebida vira sobreposição somente leitura, qualquer que seja o modo
@@ -369,6 +385,7 @@ class EpisodeRunner:
         if self._enriched_offer_enabled:
             values = tuple(values) + self._spatial_offer_context_features()
         if self.collective_publish_decision_enabled:
+            self._expire_collective_publications()
             values = tuple(values) + (
                 1.0 if self._pending_collective_publications else 0.0,
             )
@@ -394,6 +411,26 @@ class EpisodeRunner:
             + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
             + (1 if self.collective_publish_decision_enabled else 0)
         )
+
+    def sensor_layout(self) -> list[dict[str, Any]]:
+        """Blocos da observação na ordem em que ``_compute_observation`` os monta (nome e tamanho).
+
+        Só descreve; não altera a observação. O leitor deve conferir a soma dos tamanhos com o
+        vetor gravado, porque máscara e codec cooperativo podem mudar a dimensão.
+        """
+        layout = [
+            {"name": name, "output_size": size}
+            for name, size in self.agent.body_profile.sensor_schema
+        ]
+        if self.spatial_chat_decision_enabled:
+            layout.append({"name": "spatial_chat_decision", "output_size": 3})
+        if self.individual_map_sensor_enabled:
+            layout.append({"name": "individual_map", "output_size": MAP_FEATURE_COUNT})
+        if self._enriched_offer_enabled:
+            layout.append({"name": "spatial_offer_context", "output_size": OFFER_CONTEXT_FEATURE_COUNT})
+        if self.collective_publish_decision_enabled:
+            layout.append({"name": "collective_publish_pending", "output_size": 1})
+        return layout
 
     @property
     def extra_output_size(self) -> int:
@@ -1091,7 +1128,7 @@ class EpisodeRunner:
             return neural_action
 
         if self.collective_memory is not None and self.memory_decision_policy is not None:
-            memories = self.query_collective_memory(context_id)
+            memories = self._scheduled_collective_memory(context_id)
             if memories:
                 decision = self.memory_decision_policy.select_action(
                     observation,
@@ -1766,15 +1803,58 @@ class EpisodeRunner:
                 outcome=str(local_record["outcome"]),
                 evidence=dict(local_record["evidence"]),
             )
+        stats = self.collective_publication_stats
         if len(self._pending_collective_publications) >= 32:
             self._pending_collective_publications.pop(0)
+            stats["overflow_dropped"] += 1
         self._pending_collective_publications.append({
             "message_type": message_type,
             "payload": dict(payload),
             "local_record": None,
             "deferred": bool(deferred),
+            "queued_tick": int(self.world.tick),
         })
+        stats["queued"] += 1
+        stats["max_queue_length"] = max(
+            stats["max_queue_length"], len(self._pending_collective_publications)
+        )
         self._touch_observation()
+
+    def _expire_collective_publications(self) -> int:
+        """Descarta oportunidades pendentes mais antigas que o limite de idade."""
+        limit = self.collective_publication_max_age_ticks
+        if limit is None or not self._pending_collective_publications:
+            return 0
+        now = int(self.world.tick)
+        kept: list[dict[str, Any]] = []
+        expired: list[dict[str, Any]] = []
+        for item in self._pending_collective_publications:
+            age = now - int(item.get("queued_tick", now))
+            (expired if age > int(limit) else kept).append(item)
+        if not expired:
+            return 0
+        self._pending_collective_publications = kept
+        self.collective_publication_stats["expired"] += len(expired)
+        for item in expired:
+            self.world.emit_event(
+                "collective_publication.expired",
+                {
+                    "individual_id": self.agent_id,
+                    "message_type": item["message_type"],
+                    "age_ticks": now - int(item.get("queued_tick", now)),
+                },
+            )
+        self._touch_observation()
+        return len(expired)
+
+    def collective_publication_report(self) -> dict[str, Any]:
+        """Métricas de saturação, descarte e latência da fila de partilha voluntária."""
+        stats = dict(self.collective_publication_stats)
+        decided = stats["published"] + stats["withheld"]
+        stats["pending"] = len(self._pending_collective_publications)
+        stats["publish_rate"] = stats["published"] / decided if decided else 0.0
+        stats["mean_wait_ticks"] = stats["wait_ticks_total"] / decided if decided else 0.0
+        return stats
 
     def _dispatch_collective_publication(self, candidate: dict[str, Any]) -> int:
         """Publica somente após decisão afirmativa do próprio indivíduo."""
@@ -1797,14 +1877,20 @@ class EpisodeRunner:
 
     def _resolve_collective_publication_choice(self, choice_value: float) -> None:
         """Saída neural: valor positivo compartilha a evidência pendente; zero/negativo descarta."""
+        self._expire_collective_publications()
         if not self._pending_collective_publications:
             return
         candidate = self._pending_collective_publications.pop(0)
+        stats = self.collective_publication_stats
+        stats["wait_ticks_total"] += max(
+            0, int(self.world.tick) - int(candidate.get("queued_tick", self.world.tick))
+        )
         if float(choice_value) > 0.0:
             self._dispatch_collective_publication(candidate)
             decision = "published"
         else:
             decision = "withheld"
+        stats[decision] += 1
         self.world.emit_event(
             "collective_publication." + decision,
             {
@@ -1840,6 +1926,30 @@ class EpisodeRunner:
             reader_id=self.agent_id,
             limit=limit,
         )
+
+    def _scheduled_collective_memory(self, context_id: str) -> tuple[dict[str, Any], ...]:
+        """Consulta a memória coletiva respeitando a janela de ticks configurada.
+
+        O cache vale só para o mesmo contexto e dentro da janela; contexto novo ou janela
+        vencida consultam de fato. O cache é descartado em ``reset()``.
+        """
+        interval = int(self.collective_query_interval_ticks)
+        if interval < 1:
+            raise ValueError("collective_query_interval_ticks deve ser >= 1.")
+        now = int(self.world.tick)
+        cached = self._collective_query_cache
+        if (
+            interval > 1
+            and cached is not None
+            and cached[0] == context_id
+            and 0 <= now - cached[1] < interval
+        ):
+            self.collective_query_stats["reused"] += 1
+            return cached[2]
+        memories = self.query_collective_memory(context_id)
+        self.collective_query_stats["executed"] += 1
+        self._collective_query_cache = (context_id, now, memories)
+        return memories
 
     def query_collective_memory(
         self,
@@ -2044,8 +2154,8 @@ class EpisodeRunner:
             raise ValueError("generation deve ser um inteiro não negativo.")
         self.agent.attach_brain(
             brain,
-            additional_input_size=self.extra_input_size,
-            additional_output_size=self.extra_output_size,
+            additional_input_size=self.extra_input_size + self.cooperative_input_size,
+            additional_output_size=self.extra_output_size + self.cooperative_output_size,
         )
         self.brain_id = brain_id
         self.generation = generation
@@ -2104,6 +2214,8 @@ class EpisodeRunner:
         shared_episodic_memory = self.shared_episodic_memory
         world_knowledge_memory = self.world_knowledge_memory
         collective_publish_enabled = self.collective_publish_enabled
+        collective_publication_max_age_ticks = self.collective_publication_max_age_ticks
+        collective_query_interval_ticks = self.collective_query_interval_ticks
         collective_receive_mode = self.collective_receive_mode
         collective_evidence_overlay = self.collective_evidence_overlay
         collective_baseline = self.collective_baseline
@@ -2137,6 +2249,8 @@ class EpisodeRunner:
         if semantic_memory is not None:
             fresh_suite = fresh.agent.get_component(SensorSuite)
             fresh_suite.sensors = self.agent.get_component(SensorSuite).sensors
+        fresh.cooperative_input_size = self.cooperative_input_size
+        fresh.cooperative_output_size = self.cooperative_output_size
         fresh.spatial_chat_decision_enabled = self.spatial_chat_decision_enabled
         fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
         fresh.individual_map_sensor_enabled = individual_map_sensor_enabled
@@ -2165,6 +2279,8 @@ class EpisodeRunner:
         fresh.collective_publish_enabled = collective_publish_enabled
         fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
         fresh._pending_collective_publications = []
+        fresh.collective_publication_max_age_ticks = collective_publication_max_age_ticks
+        fresh.collective_query_interval_ticks = collective_query_interval_ticks
         fresh._neural_decision_for_next_step = False
         fresh.collective_receive_mode = collective_receive_mode
         fresh.collective_evidence_overlay = collective_evidence_overlay
@@ -2221,6 +2337,7 @@ class EpisodeRunner:
         if self.contextual_planning_enabled:
             self.recorder.set_metadata("contextual_planning", self.planning_summary)
         self.recorder.set_metadata("individual_diagnostics", self.individual_diagnostics())
+        self.recorder.set_metadata("sensor_layout", self.sensor_layout())
         self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
         self._finished = True
         if self.completion_handler is not None:

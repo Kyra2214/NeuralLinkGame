@@ -1380,9 +1380,10 @@ A importação nunca sobrescreve dados. Em caso de conflito, o operador deve esc
 - Atualizações da aplicação não removem dados do usuário. Faça backup antes de atualizar.
 - `update-check` é somente leitura e lista migrações elegíveis.
 - `migrate` exige seleção explícita e grava documentos migrados em `.neural_link_game/migrations/`, preservando os originais.
-- `backup create` gera backup completo com manifesto/SHA-256 e snapshot consistente de SQLite.
+- `backup create` gera backup completo com manifesto/SHA-256 e snapshot consistente de SQLite. Projeto inexistente é erro (código 2, nada é criado); a pasta-pai do destino só é criada depois das validações.
 - `backup verify` verifica o backup sem restaurar.
-- `restore-backup` restaura em uma nova pasta e recusa destino existente; não mescla dados.
+- `restore-backup` restaura em uma nova pasta e recusa destino existente; não mescla dados. Um backup ausente ou inválido não deixa pasta criada. `backup restore` cria a raiz do projeto se ela não existir.
+- A CLI converte erros esperados (arquivo ou pasta ausente, destino existente, backup/pacote/manifesto recusado) em `Erro: ...` no `stderr` com código 2; erros inesperados mostram traceback.
 
 ## Política de release experimental
 

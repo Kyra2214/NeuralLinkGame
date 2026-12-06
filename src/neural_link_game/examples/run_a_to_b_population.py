@@ -77,6 +77,22 @@ def _lineage_sender_ids(
     return tuple(chain)
 
 
+def _aggregate_publication_reports(active: list[EpisodeRunner]) -> dict[str, Any]:
+    """Soma as métricas da fila de partilha voluntária das vidas ativas."""
+    totals: dict[str, float] = {}
+    for item in active:
+        for key, value in item.collective_publication_stats.items():
+            if key == "max_queue_length":
+                totals[key] = max(totals.get(key, 0), value)
+            else:
+                totals[key] = totals.get(key, 0) + value
+    decided = totals.get("published", 0) + totals.get("withheld", 0)
+    totals["pending"] = sum(len(item._pending_collective_publications) for item in active)
+    totals["publish_rate"] = totals.get("published", 0) / decided if decided else 0.0
+    totals["mean_wait_ticks"] = totals.get("wait_ticks_total", 0) / decided if decided else 0.0
+    return totals
+
+
 def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     """Expõe a configuração efetiva usada por uma vida nos registros individuais."""
     return {
@@ -320,11 +336,18 @@ def _make_life(
             # em andamento não é relido; a linha de base vem do depósito, sem a própria linhagem.
             _archive_collective_chat(experience_deposit, world_knowledge, birth_map_id)
             episode.collective_baseline = experience_deposit.baseline(
-                birth_map_id, exclude_senders=lineage_sender_ids
+                birth_map_id, exclude_senders=lineage_sender_ids, include_contexts=False
             )
             episode.collective_excluded_senders = lineage_sender_ids
-            # Overlay somente leitura: o recém-nascido enxerga o que a população já viveu.
-            semantic_memory.load_collective_baseline(episode.collective_baseline["contexts"])
+            # Overlay somente leitura: o recém-nascido enxerga o que a população já viveu,
+            # consultado por contexto e congelado no cursor do nascimento (sem copiar o catálogo).
+            birth_cursor = episode.collective_baseline["as_of"]
+            semantic_memory.set_collective_baseline_provider(
+                lambda signature: experience_deposit.baseline_context(
+                    birth_map_id, signature, as_of=birth_cursor,
+                    exclude_senders=lineage_sender_ids,
+                )
+            )
         episode._collective_message_cursor = world_knowledge.latest_message_id(map_id=birth_map_id)
     # O indivíduo publica e consulta o chat continuamente; o TTL curto limita a retenção.
     # Evidências coletivas entram como sobreposição somente leitura, nunca como comando.
@@ -411,10 +434,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(f"Arquivo de resultado já existe; não será sobrescrito: {args.output}")
     if log_path.exists():
         parser.error(f"Log já existe; não será sobrescrito: {log_path}")
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    log_path.touch()
     if args.memory_dir.exists() and any(args.memory_dir.iterdir()):
         parser.error(f"Diretório de memória não está vazio; não será reutilizado: {args.memory_dir}")
+    # Só depois de todas as recusas: uma execução recusada não deixa nada em disco.
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.touch()
     args.memory_dir.mkdir(parents=True, exist_ok=True)
     population_memory = (
         PopulationMemoryManager(args.memory_dir)
@@ -946,6 +970,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
                 "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
             },
+            "publication_queue_active_lives": _aggregate_publication_reports(active),
         } if population_memory is not None else {
             "architecture": "legacy",
             "collective_database": str(collective_memory.database_path),
@@ -961,6 +986,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
                 "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
             },
+            "publication_queue_active_lives": _aggregate_publication_reports(active),
         }),
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

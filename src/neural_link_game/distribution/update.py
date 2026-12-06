@@ -8,6 +8,7 @@ import tempfile
 from typing import Any
 
 from neural_link_game import __version__
+from neural_link_game.core.errors import ProjectUpdateError
 from neural_link_game.persistence.backup import ProjectBackup
 from neural_link_game.persistence.migrations import DocumentMigrationError, migrate_document
 from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
@@ -166,35 +167,44 @@ class ProjectUpdateManager:
         backup_path: str | Path | None = None,
     ) -> tuple[Path, ...]:
         if not selected_paths:
-            raise ValueError("Selecione explicitamente ao menos um arquivo para migrar.")
+            raise ProjectUpdateError("Selecione explicitamente ao menos um arquivo para migrar.")
+        if not Path(project_root).expanduser().exists():
+            raise FileNotFoundError(f"O projeto não existe: {Path(project_root).expanduser()}")
         plan = self.planner.plan(project_root)
         if not plan.can_migrate:
             raise DocumentMigrationError("Projeto possui bloqueios; consulte o plano antes de migrar.")
         candidates = {item.relative_path: item for item in plan.migration_candidates}
         if len(selected_paths) != len(set(selected_paths)):
-            raise ValueError("Lista de migração contém caminhos duplicados.")
+            raise ProjectUpdateError("Lista de migração contém caminhos duplicados.")
         unknown = set(selected_paths) - set(candidates)
         if unknown:
-            raise ValueError("Arquivos não elegíveis para migração: " + ", ".join(sorted(unknown)))
+            absent = sorted(
+                name for name in unknown if not (plan.project_root / name).exists()
+            )
+            if absent:
+                raise FileNotFoundError(
+                    "Arquivos de origem não encontrados: " + ", ".join(absent)
+                )
+            raise ProjectUpdateError("Arquivos não elegíveis para migração: " + ", ".join(sorted(unknown)))
 
         root = plan.project_root
         staged: list[tuple[Path, bytes]] = []
         for relative in selected_paths:
             source_candidate = root / relative
             if any(parent.is_symlink() for parent in (source_candidate, *source_candidate.parents)):
-                raise ValueError(f"Caminho de origem contém link simbólico: {relative}")
+                raise ProjectUpdateError(f"Caminho de origem contém link simbólico: {relative}")
             source = source_candidate.resolve()
             if root != source and root not in source.parents:
-                raise ValueError(f"Caminho escapa do projeto: {relative}")
+                raise ProjectUpdateError(f"Caminho escapa do projeto: {relative}")
             document = json.loads(source.read_text(encoding="utf-8"))
             migrated = migrate_document(document)
             destination_root = root / ".neural_link_game" / "migrations"
             destination_candidate = destination_root / f"{relative}.v{candidates[relative].target_schema}.json"
             if any(parent.is_symlink() for parent in (destination_candidate, *destination_candidate.parents)):
-                raise ValueError("Caminho de destino da migração contém link simbólico.")
+                raise ProjectUpdateError("Caminho de destino da migração contém link simbólico.")
             destination = destination_candidate.resolve()
             if root != destination and root not in destination.parents:
-                raise ValueError("Destino de migração fora do projeto.")
+                raise ProjectUpdateError("Destino de migração fora do projeto.")
             if destination.exists():
                 raise FileExistsError(destination)
             encoded = json.dumps(
@@ -207,7 +217,7 @@ class ProjectUpdateManager:
             backup_path = root.parent / f"{root.name}-pre-update-{timestamp}.nlgbak"
         raw_backup = Path(backup_path).expanduser()
         if raw_backup.is_symlink():
-            raise ValueError("Destino do backup não pode ser link simbólico.")
+            raise ProjectUpdateError("Destino do backup não pode ser link simbólico.")
         backup = raw_backup.resolve()
         if backup.exists():
             raise FileExistsError(backup)
@@ -253,10 +263,13 @@ class ProjectUpdateManager:
 
         raw_target = Path(destination).expanduser()
         if raw_target.is_symlink():
-            raise ValueError("Destino de restauração não pode ser link simbólico.")
+            raise ProjectUpdateError("Destino de restauração não pode ser link simbólico.")
         target = raw_target.resolve()
         if target.exists():
             raise FileExistsError(target)
+        # Valida o backup antes de criar qualquer pasta, para que uma origem
+        # ausente ou inválida não deixe a pasta-pai do destino vazia.
+        ProjectBackup(target).inspect(backup_path)
         target.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(
             prefix=".nlg-rollback-", dir=target.parent

@@ -131,3 +131,121 @@ def test_declining_publication_keeps_evidence_in_private_memory():
     assert runner.collective_communication_stats["messages_sent"] == 0
     assert runner._pending_collective_publications == []
 
+
+
+def _publishing_runner():
+    class _WorldKnowledge:
+        def publish_message(self, **kwargs):
+            return 1
+
+    runner = _runner()
+    runner.collective_publish_enabled = True
+    runner.collective_publish_decision_enabled = True
+    runner.world_knowledge_memory = _WorldKnowledge()
+    return runner
+
+
+def test_stale_publication_opportunity_expires_before_observation_and_decision():
+    runner = _publishing_runner()
+    runner.collective_publication_max_age_ticks = 10
+    runner._queue_collective_publication("experience-note", {"lesson": "old"}, deferred=False)
+    runner._pending_collective_publications[0]["queued_tick"] -= 11
+
+    assert runner._compute_observation()[-1] == 0.0
+    assert runner._pending_collective_publications == []
+    assert runner.collective_publication_stats["expired"] == 1
+    # Sem pendência, a decisão neural é inócua e não altera as métricas de decisão.
+    runner._resolve_collective_publication_choice(1.0)
+    assert runner.collective_publication_stats["published"] == 0
+
+
+def test_publication_expiry_can_be_disabled_and_is_preserved_by_reset():
+    runner = _publishing_runner()
+    runner.collective_publication_max_age_ticks = None
+    runner._queue_collective_publication("experience-note", {"lesson": "kept"}, deferred=False)
+    runner._pending_collective_publications[0]["queued_tick"] -= 100000
+    assert runner._expire_collective_publications() == 0
+    assert len(runner._pending_collective_publications) == 1
+
+    runner.collective_publication_max_age_ticks = 42
+    runner.reset()
+    assert runner.collective_publication_max_age_ticks == 42
+    assert runner._pending_collective_publications == []
+
+
+def test_publication_queue_metrics_report_saturation_decisions_and_latency():
+    runner = _publishing_runner()
+    for index in range(34):
+        runner._queue_collective_publication(
+            "experience-note", {"lesson": str(index)}, deferred=False
+        )
+    stats = runner.collective_publication_stats
+    assert stats["queued"] == 34
+    assert stats["overflow_dropped"] == 2
+    assert stats["max_queue_length"] == 32
+
+    runner._resolve_collective_publication_choice(1.0)
+    runner._resolve_collective_publication_choice(-1.0)
+    report = runner.collective_publication_report()
+    assert report["published"] == 1
+    assert report["withheld"] == 1
+    assert report["publish_rate"] == 0.5
+    assert report["pending"] == 30
+    assert report["mean_wait_ticks"] >= 0.0
+
+
+def _scheduled_runner(interval=None):
+    from types import SimpleNamespace
+
+    runner = _runner()
+    runner.world = SimpleNamespace(tick=0)  # só o relógio importa para o escalonamento
+    calls = []
+
+    def fake_query(context_id, *, limit=100):
+        calls.append((int(runner.world.tick), context_id))
+        return ({"context_id": context_id},)
+
+    runner.query_collective_memory = fake_query
+    if interval is not None:
+        runner.collective_query_interval_ticks = interval
+    return runner, calls
+
+
+def test_collective_query_schedule_is_on_by_default_with_five_tick_window():
+    runner, calls = _scheduled_runner()
+    assert runner.collective_query_interval_ticks == 5
+    base = 0
+    for offset in range(0, 11):
+        runner.world.tick = base + offset
+        runner._scheduled_collective_memory("ctx-a")
+    assert [tick - base for tick, _ in calls] == [0, 5, 10]
+    assert runner.collective_query_stats == {"executed": 3, "reused": 8}
+
+
+def test_collective_query_schedule_requeries_on_context_change_and_interval_one():
+    runner, calls = _scheduled_runner()
+    base = 0
+    runner.world.tick = base
+    runner._scheduled_collective_memory("ctx-a")
+    runner.world.tick = base + 1
+    runner._scheduled_collective_memory("ctx-b")
+    assert [context for _, context in calls] == ["ctx-a", "ctx-b"]
+
+    every_tick, every_calls = _scheduled_runner(interval=1)
+    start = 0
+    for offset in range(4):
+        every_tick.world.tick = start + offset
+        every_tick._scheduled_collective_memory("ctx-a")
+    assert len(every_calls) == 4
+    assert every_tick.collective_query_stats["reused"] == 0
+
+
+def test_collective_query_interval_is_validated_and_preserved_by_reset():
+    runner, _ = _scheduled_runner(interval=0)
+    with pytest.raises(ValueError):
+        runner._scheduled_collective_memory("ctx-a")
+    runner = _runner()
+    runner.collective_query_interval_ticks = 9
+    runner.reset()
+    assert runner.collective_query_interval_ticks == 9
+    assert runner._collective_query_cache is None

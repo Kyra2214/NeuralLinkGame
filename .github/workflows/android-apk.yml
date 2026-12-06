@@ -83,6 +83,24 @@ jobs:
         working-directory: android
         run: gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug
 
+      # Informativo: roda JUnit/Kotlin sem bloquear a publicação do APK enquanto a
+      # estabilidade dos testes não for comprovada. Remover continue-on-error após a
+      # primeira execução verde.
+      - name: Executar JUnit/Kotlin (informativo)
+        id: junit-kotlin
+        continue-on-error: true
+        working-directory: android
+        run: gradle --no-daemon --warning-mode all --stacktrace :app:testDebugUnitTest
+
+      - name: Publicar relatórios JUnit
+        if: always() && steps.junit-kotlin.outcome != 'skipped'
+        uses: actions/upload-artifact@v6
+        with:
+          name: NeuralLinkGame-junit-reports
+          path: android/app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Publicar APK
         id: publish-apk
         uses: actions/upload-artifact@v6

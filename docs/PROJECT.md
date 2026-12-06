@@ -453,6 +453,7 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Adicionado teste de regressão cobrindo a mesma mensagem interpretada por dois indivíduos e consolidada em sequência.
 - Testes/builds não foram executados nesta etapa, conforme a instrução atual; permanecem reservados à validação final.
 - Próximos submódulos da frente de memória: confirmação independente de descobertas, consultas sob demanda sem copiar catálogo global para a vida, comunicação voluntária e escalonamento do ciclo de vida.
+- 2026-12-05: consultas sob demanda implementadas (MEM-05, parcial até validação): lotes por arquivamento no depósito e provider preguiçoso na memória semântica. Escalonamento implementado (MEM-06): janela de 5 ticks ligada por padrão na consulta à memória coletiva; efeito comportamental ainda não medido. Detalhes em `RESUME_SESSION.md`.
 
 ## MEM-03: consolidação incremental de evidências (parcial)
 
@@ -474,6 +475,20 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 - Testes adicionados para opt-in/reset, publicação/recusa e retenção privada. A primeira CI identificou três regressões de compatibilidade em cérebros/controladores de teste; correções foram aplicadas e aguardam CI própria.
 - Pendentes: validar integração 2+X e conexão da memória individual, adicionar expiração por idade e métricas de saturação da fila, e medir custo por tick/taxa de publicação.
 - Estado parcial: não marcar como concluído até CI verde e integração populacional comprovada.
+- 2026-12-05: implementadas a expiração por idade (`collective_publication_max_age_ticks`, padrão 256 ticks) e as métricas da fila (`collective_publication_report()`, `publication_queue_active_lives`). Restam pendentes a validação 2+X, a conexão com a memória individual e a medição de custo por tick/taxa de publicação em execução real. Testes não executados.
+## F19-A: observabilidade do laboratório (parcial, 2026-12-05)
+
+- Novo `lab/observability.py` (somente leitura sobre o que `record_generation` já grava): `episode_observations`, `neural_activity`, `weight_changes`, `brain_diff`, `provenance`, `replay_spec`, `build_report` e `export_report`. `ExperimentDashboard` delega a esses métodos.
+- Oito métodos novos no serviço: `experiments.observations`, `neural_activity`, `weight_changes`, `brain_diff`, `provenance`, `replay_spec`, `report` e `export_report` (o relatório é gravado só em `exports/<id>-report.json` dentro do projeto).
+- Antes não havia teste algum de `ExperimentDashboard` nem exposição dele no serviço; os novos testes estão em `tests/test_lab_observability.py` (fixture gravada à mão, sem rodar o coordenador).
+- Sem mudança em reward, fitness, penalidades, seleção, schema ou regras de aprendizagem. Corrigida uma chave duplicada (`hard_memory_limit_bytes`) em `lab/metadata.py`, sem efeito de valor.
+- **Não executado**: testes reservados para a validação final. Telas Android seguem pendentes.
+- **F19-C (Kotlin, sem build):** modelos e parsers em `Models.kt` (`parseNeuralActivity`, `parseEpisodeObservations`, `parseWeightChanges`, `parseProvenance`, `parseReplaySpec`, `parseReplayOutcome`) e métodos em `NlgRepository.kt` para as consultas novas. Sem tela. Testes JUnit dos parsers em `ObservabilityModelsTest.kt` (cinco casos), com `org.json:json:20240303` adicionado só a `testImplementation`, porque o `org.json` do Android lança "not mocked" em teste local. Escrito, não executado; o passo JUnit do CI é informativo.
+- **F19-E (Kotlin, sem build):** `ui/ObservabilitySection.kt` mostra proveniência (versões de código e conhecimento) e mudanças de pesos por geração no painel do laboratório; ligada via `NlgViewModel.loadObservability`, `LabScreen` e `App.kt`. Atividade neural, observações e replay por indivíduo ainda não têm tela. Não compilado nem visto em aparelho.
+- **F19-F (Python + Kotlin):** `experiments.members` (lista os indivíduos de uma geração, a última por padrão) e `ui/IndividualInspector.kt`: escolhe um indivíduo e mostra sensores, atividade neural por camada e especificação de replay; o botão "Reproduzir episódio" chama `experiments.replay` e mostra o resultado ou o motivo da recusa. Python: 19 testes de `test_lab_observability.py` executados e aprovados. Kotlin: não compilado, sem teste de UI; `parseGenerationMembers` tem teste JUnit escrito e não executado. Limites: 12 indivíduos listados; a lista de ticks vem truncada em 200.
+- **F19-G (Kotlin, sem build):** comparação de experimentos no painel do laboratório (`ui/ComparisonSection.kt`, `parseExperimentComparison`, `settingDifferences`, `NlgViewModel.compareExperiments`); três testes JUnit escritos e não executados. Limite: séries alinhadas pelo índice da geração.
+- **F19-B:** `experiments.compare` e `experiments.replay`. O replay usa a revisão atual da fase no repositório; se a revisão ou o sha256 divergirem do registro, `EpisodeReplay` recusa com erro (não há versionamento de fases antigas).
+
 ## CP-079: orçamento explícito de ticks lógicos (parcial)
 
 - `SimulationRunner.advance_ticks(tick_budget)` acrescenta ao runner de mundo um orçamento explícito de ticks lógicos por ciclo, mantendo `fixed_delta_seconds` invariável.
@@ -744,7 +759,7 @@ Criar uma base modular em que editor, motor, cérebro e persistência possam evo
 ### Objetivo
 Criar o mundo independente da inteligência que irá controlá-lo.
 
-- [ ] Janela de simulação: será da interface Android (Fase 24).
+- [~] Janela de simulação: pertence à interface Android (Fase 24). Verificado em 2026-12-05 (F19-N): `ui/LiveScreen.kt` mostra a execução de um experimento ao vivo (mapa, indivíduos, trilhas, chat) e `ui/PhaseTestScreen.kt` o playtest manual de uma fase; ambos escritos, sem build nem validação em aparelho. Não há janela desktop, e o núcleo continua separado da renderização.
 - [~] Implementar mundo 2D e sistema de coordenadas X/Y.
 - [~] Implementar tempo de simulação e atualização por passos.
 - [~] Separar simulação lógica da renderização.
@@ -1050,7 +1065,7 @@ Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
 - [~] Normalizar valores de entrada.
 - [~] Distinguir informação observável de informação interna do motor.
 - [~] Permitir ativar/desativar sensores por configuração do indivíduo.
-- [ ] Criar visualização dos sensores no modo de depuração (interface Android, Fase 24).
+- [~] Criar visualização dos sensores no modo de depuração. F19-I (2026-12-05, escrito, não executado): `EpisodeRunner.sensor_layout()` grava `metadata.sensor_layout` (nome e tamanho por bloco) ao final do episódio; `experiments.observations` devolve `sensor_layout` com `start` por bloco (ou `null` em registros antigos ou se a soma não fechar com o vetor); `IndividualInspector` mostra o último tick por sensor. Não cobre o playtest manual (agente sem `SensorSuite`) nem desenho dos raios/alcances no mapa.
 - [~] Registrar exatamente quais observações foram entregues ao cérebro.
 
 **Entrega:** conjunto de sensores configurável e documentado para o círculo inicial.
@@ -1118,7 +1133,7 @@ Conectar um cérebro a um corpo e permitir que um indivíduo aprenda por experi�
 - [~] Permitir repetir episódios com a mesma fase e semente.
 - [~] Comparar o indivíduo antes e depois do aprendizado.
 - [~] Salvar e carregar o estado do indivíduo.
-- [ ] Criar visualização de uma execução individual (interface Android, Fase 24).
+- [~] Criar visualização de uma execução individual. F19-K (2026-12-05, escrito, não executado): `lab/observability.trajectory` e `experiments.trajectory` (pontos x, y por tick, limites e resultado, com redução por passo fixo acima de `limit`); `IndividualInspector` desenha o caminho gravado com início e fim e o botão de replay já existente reexecuta o episódio. Limites: sem o mapa da fase ao fundo, sem reprodução animada e sem validação em aparelho.
 
 **Entrega:** um círculo com cérebro próprio aprende e seus resultados podem ser analisados.
 
@@ -1141,7 +1156,7 @@ Fazer vários indivíduos enfrentarem o mesmo desafio sob condições comparáve
 - [~] Começar com população de referência de 10 indivíduos.
 - [~] Criar cérebro independente para cada indivíduo.
 - [~] Definir sementes e condições comparáveis entre indivíduos.
-- [ ] Executar indivíduos simultaneamente na visualização (interface Android, Fase 24).
+- [~] Executar indivíduos simultaneamente na visualização. Verificado em 2026-12-05 (F19-H): `ui/LiveScreen.kt` desenha todos os indivíduos da geração no mesmo mapa, com cor por indivíduo, trilhas e chat; Kotlin sem validação em aparelho, desempenho com população grande não medido.
 - [~] Permitir executar simulações em lote sem renderização.
 - [~] Implementar isolamento de estado entre indivíduos.
 - [~] Registrar identidade, linhagem e histórico individual.
@@ -1288,7 +1303,7 @@ Expandir a linguagem de desafios do editor e as capacidades exigidas do indivíd
 - [~] Implementar transporte de objetos com soltura automática ao atingir destino.
 - [~] Criar cenários de referência com objetivos distantes que exigem exploração e retorno.
 - [~] Criar desafios com múltiplas etapas e dependências por grafo de objetivos.
-- [ ] Verificar que habilidades antigas continuam funcionando em fases combinadas na validação final.
+- [~] Verificar que habilidades antigas continuam funcionando em fases combinadas na validação final. F17-A (2026-12-05): `tests/test_combined_skills_regression.py` conduz um agente roteirizado pela fase composta de referência e confirma as quatro habilidades declaradas (`key-and-door`, `enemy-neutralization`, `object-transport`, `compound-planning`), a entrega com soltura da caixa e o determinismo. Prova que o runtime permite cada habilidade combinada, não que um indivíduo a aprendeu.
 
 **Estado:** CP-105 auditou o runtime e confirmou saúde/inventário persistíveis; armadilhas contact/proximity/timed (as temporizadas são deliberadamente de disparo único nesta versão); teletransportadores seguros/perigosos com cooldown/rearmamento; rotas cíclicas; inimigos patrol/pursue/guard; caixas carregáveis/empurráveis; regras de pickup/drop/push/neutralize; portas condicionais por chave; e ObjectiveGraph com dependências, grupos e detecção de ciclos. Foi adicionado teste de contrato para o ciclo de vida das armadilhas temporizadas, ainda não executado. Limites: interações manuais dependem de regras/coleta automática, perseguição não tem oclusão por paredes, patrulha/guarda são cinemáticas e não há sistema de combate. Mapas de referência para exploração/retorno e enigma composto existem, mas não foram executados; a validação combinada de habilidades antigas e navegabilidade física permanece pendente. Auditoria: [AUDIT_PHASE17_ADVANCED_CHALLENGES_2026-12-04.md](AUDITS.md).
 
@@ -1405,7 +1420,7 @@ Transformar o editor em uma ferramenta completa para construir, testar e organiz
 - [~] Criar organização por projetos, pastas e categorias.
 - [~] Criar importação/exportação de fases.
 - [~] Criar compatibilidade entre versões do formato de fase por registry de migrações.
-- [ ] Criar documentação e ajuda contextual do editor.
+- [~] Criar documentação e ajuda contextual do editor. Verificado em 2026-12-05 (F19-H): botão Ajuda com texto por ferramenta (`editorToolHelp`, as 22 ferramentas) e orientações gerais (CP-117), guia em `docs/EDITOR.md` e teste de contrato em `tests/test_android_ui_contract.py`; a marcação `[ ]` estava desatualizada. Falta validar em aparelho.
 
 **Estado:** CP-106 adicionou a hierarquia/lista plana de blocos, sincronizada com canvas e inspetor. CP-107 adicionou alinhamento por seis âncoras físicas e distribuição horizontal/vertical. CP-108/109 adicionaram grupos persistentes, seleção como unidade, agrupar/desagrupar, duplicação com IDs independentes e rotação de grupo. CP-110 adicionou biblioteca de prefabs de projeto com persistência em `prefabs/`, API de listar/obter/salvar/excluir e fluxo Android de salvar seleção/inserir por toque/excluir com confirmação. CP-111 adicionou desenho de caminhos retos contínuos por arraste, incluindo diagonais e espessura configurável; paredes já são desenhadas como retângulos por arraste. CP-112 adicionou edição visual de rotas de patrulha com pontos por toque e prévia no canvas. CP-113 adicionou edição visual do raio de detecção e cone FOV dos inimigos, com ajuste por arraste e prévia em tempo real. CP-114 adicionou construtor visual de regras (proximity/has_item/event e ações de cenário) e conexões tracejadas entre emissores/receptores no canvas. CP-115 adicionou playtest manual temporário a partir do rascunho, com execução/pausa, avanço de tick, reinício, deslocamento discreto e inspeção de entidades/objetivos. CP-116 adicionou árvore expansível por grupos, reordenação/exclusão de camadas e remapeamento/alerta de referências quebradas após exclusão de entidades. Testes JUnit/Python e contratos foram adicionados, não executados. Ainda faltam subgrupos aninhados, sensores de outras entidades/oclusão, grafo de eventos arrastável e análise de ciclos, joystick contínuo/inspeção editável em runtime e ajuda contextual. Auditorias: [AUDIT_PHASE18_EDITOR_2026-12-04.md](AUDITS.md), [AUDIT_PHASE18_ALIGNMENT_DISTRIBUTION_2026-12-04.md](AUDITS.md), [AUDIT_PHASE18_GROUPS_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_PREFABS_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_PATH_DRAWING_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_ROUTE_EDITOR_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_SENSOR_EDITOR_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_EVENT_RULE_EDITOR_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_PLAYTEST_2026-12-04.md](AUDITS.md) e [AUDIT_PHASE18_HIERARCHY_LAYERS_2026-12-04.md](AUDITS.md). Validação Android permanece pendente.
 
@@ -1424,15 +1439,15 @@ Tornar o aprendizado compreensível, comparável, reproduzível e auditável.
 - [~] Mostrar erros, colisões e mortes.
 - [~] Mostrar descobertas novas e reutilizadas.
 - [~] Mostrar trajetórias percorridas.
-- [ ] Mostrar sensores e observações.
-- [ ] Mostrar entradas, saídas e ativações neurais.
-- [ ] Mostrar pesos e mudanças entre gerações.
-- [ ] Mostrar memória coletiva e origem das descobertas.
-- [ ] Permitir comparar experimentos com configurações diferentes.
-- [ ] Criar gráficos históricos de evolução.
-- [ ] Permitir exportar relatórios e dados brutos.
-- [ ] Permitir reproduzir episódios por seed e revisão exata da fase.
-- [ ] Registrar parâmetros, versão do código e versão do conhecimento.
+- [~] Mostrar sensores e observações (F19-A, 2026-12-05: `lab/observability.episode_observations` e `experiments.observations`, com janela de ticks; escrito, não executado; tela Android pendente na Fase 24).
+- [~] Mostrar entradas, saídas e ativações neurais (F19-A: `neural_activity` e `experiments.neural_activity`, com resumo por camada; escrito, não executado; tela Android pendente).
+- [~] Mostrar pesos e mudanças entre gerações (F19-A: `weight_changes`, `brain_diff` e `experiments.weight_changes`/`brain_diff`; escrito, não executado; tela Android pendente).
+- [~] Mostrar memória coletiva e origem das descobertas (`ExperimentDashboard.discovery_origins` já existia; F19-A inclui as origens em `experiments.report`; sem consulta própria no serviço nem tela Android).
+- [~] Permitir comparar experimentos com configurações diferentes. F19-B: `experiments.compare` no serviço; F19-G: `ui/ComparisonSection.kt` (séries sobrepostas e diferenças de configuração) e três testes JUnit; Kotlin escrito, sem build nem teste em aparelho.
+- [~] Criar gráficos históricos de evolução. `LabScreen` já desenha pontuação, taxas, diversidade e descobertas por geração com `LineChart`, e F19-G sobrepõe experimentos; Kotlin sem build e sem validação visual em aparelho.
+- [~] Permitir exportar relatórios e dados brutos (`export_json`/`export_raw_csv` já existiam no repositório; F19-A: `export_report` e `experiments.export_report` gravam em `exports/` do projeto; não executado).
+- [~] Permitir reproduzir episódios por seed e revisão exata da fase (`EpisodeReplay` já existia; F19-A: `replay_spec` e `experiments.replay_spec` informam seed, fase, sha256 e se o registro é reproduzível; F19-B: `experiments.replay` e `run_replay` reexecutam o episódio com a fase carregada do repositório; não executado).
+- [~] Registrar parâmetros, versão do código e versão do conhecimento (`ExperimentMetadataBuilder` já gravava; F19-A: `provenance` e `experiments.provenance` consultam o registro por experimento e por geração; não executado).
 
 **Estado:** criado o pacote `lab` com repositório de experimentos, metadata reprodutível, gravação por geração, métricas individuais, trajetórias, registros brutos, traces neurais por tick, snapshots de pesos, deltas entre descendentes/progenitores, snapshots da memória coletiva, comparação, séries históricas, exportação JSON/CSV e replay por ações/seed/fingerprint da fase. O painel do laboratório será feito na interface Android (Fase 24). Os módulos estão escritos e integrados ao coordenador, mas não foram executados; todos os itens seguem parciais até a validação final.
 
@@ -1549,7 +1564,7 @@ Executar o laboratório no Android, preservando o núcleo autoral e permitindo e
 - [~] Definir perfis de recursos móveis (workers, população, memória, energia/temperatura) e mapeá-los para `ExecutionBudget` (CP-076: três presets adaptativos implementados; calibração em aparelhos pendente).
 - [~] Preparar medição de desempenho em dispositivos reais: protocolo reprodutível definido em `docs/OPERATIONS.md`; executar MLP, raios, física e geração completa em três classes de aparelho e registrar hotspots ainda pendente (CP-077).
 - [ ] Portar para Kotlin, de forma autoral, somente os hotspots comprovados, mantendo a implementação Python como referência.
-- [ ] Criar testes de paridade numérica e determinismo por seed entre Python e Kotlin.
+- [~] Criar testes de paridade numérica e determinismo por seed entre Python e Kotlin. F24-A (2026-12-05): lado Python pronto: `scripts/generate_parity_vectors.py` gera `tests/fixtures/parity/mlp_vectors.json` (12 casos MLP, 4 ativações, 3 topologias, pesos explícitos, tolerância 1e-12) e `tests/test_parity_vectors.py` reproduz os vetores e detecta divergência do arquivo. F24-B: `tests/fixtures/parity/ray_vectors.json` (40 casos raio-círculo e 40 raio-retângulo, com acertos e erros) e teste correspondente. Pendente: consumidor Kotlin (depende do port, que exige medição física) e paridade de física/colisões. Determinismo por seed entre linguagens exigirá um PRNG portável; `random.Random` não é reproduzível em Kotlin.
 - [~] Preparar APK/AAB assinado e estender SBOM/inventário nativo: CP-078 mantém seleção de ABIs por `nlgAbis`/`ndk.abiFilters` e assinatura por variáveis de ambiente. O bloco `splits.abi` foi removido por conflito com Chaquopy; a configuração atual não gera APKs separados por ABI. CI #267–#270 compilou somente APK debug. Keystore, build release, assinatura, SBOM/inventário real e validação dos artefatos continuam pendentes.
 - [~] Verificar licenças de Kotlin, Jetpack/AndroidX, Chaquopy (ou alternativa) e demais componentes: licenças diretas documentadas em `docs/OPERATIONS.md`; transitivas e componentes realmente empacotados pendentes do grafo Gradle/SBOM final.
 - [ ] Validar em aparelho físico (com autorização), incluindo rotação, tamanhos de tela, acessibilidade e consumo de energia.

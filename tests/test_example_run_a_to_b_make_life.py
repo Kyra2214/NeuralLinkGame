@@ -1,0 +1,522 @@
+"""Testes de `_make_life` (examples/run_a_to_b_population.py): montagem de uma vida."""
+from __future__ import annotations
+
+import random
+from dataclasses import replace
+
+import pytest
+
+from neural_link_game.core.config import SimulationConfig
+from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
+from neural_link_game.domain.sensors import (
+    CollectiveSemanticSensor, GoalVectorSensor, LearnedSkillSensor, ProximitySensor,
+    RaySensor, SemanticMemorySensor, SensorSuite,
+)
+from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.engine.spatial_grid import world_to_cell
+from neural_link_game.examples import run_a_to_b_population as mod
+from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+from neural_link_game.memory.collective_memory import CollectiveMemory
+from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
+from neural_link_game.memory.learning_memory import LearningMemoryRepository
+from neural_link_game.memory.population_memory import PopulationMemoryManager
+from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
+from neural_link_game.memory.semantic_memory import SemanticMemory
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+
+PHASE = create_single_goal_400_phase()
+MAP_ID = f"{PHASE.phase_id}:revision:{PHASE.revision}:grid:10"
+MEMORY_SENSORS = (SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSensor)
+
+
+class Env:
+    def __init__(self, root):
+        self.root = root
+        self.collective = CollectiveMemory(root / "collective.sqlite3")
+        self.world = WorldKnowledgeMemory(root / "heritage.sqlite3", chat_database_path=root / "chat.sqlite3")
+        self.semantic = SemanticMemory(root / "ind.sqlite3")
+        self.learning = LearningMemoryRepository(root / "ind.sqlite3")
+        self.knowledge = SemanticKnowledgeMemory(root / "ind.sqlite3", table_name="interpreted_semantic_evidence")
+        self.config = SimulationConfig(seed=7, max_steps_per_episode=400)
+
+    def legacy(self, serial=3, **overrides):
+        options = dict(
+            phase=PHASE, config=self.config, serial=serial, seed=7,
+            collective_memory=self.collective, world_knowledge=self.world,
+            semantic_memory=self.semantic, learning_memory=self.learning,
+            semantic_knowledge=self.knowledge,
+        )
+        options.update(overrides)
+        return mod._make_life(**options)
+
+    def plus_x(self, serial=0, manager=None, **overrides):
+        manager = manager or PopulationMemoryManager(self.root / "memory")
+        self.manager = manager
+        options = dict(
+            phase=PHASE, config=self.config, serial=serial, seed=7,
+            collective_memory=self.collective, world_knowledge=self.world,
+            semantic_memory=None, learning_memory=None, semantic_knowledge=None,
+            population_memory=manager,
+        )
+        options.update(overrides)
+        return mod._make_life(**options)
+
+
+def meta(life):
+    return life.recorder._metadata
+
+
+def sensors(life):
+    return life.agent.get_component(SensorSuite).sensors
+
+
+def weights(life):
+    return [[list(n) for n in layer] for layer in life.agent.brain.weights]
+
+
+# ------------------------------------------------------------------ identidade e legado
+def test_ids_use_the_zero_padded_serial(tmp_path):
+    life = Env(tmp_path).legacy(serial=42)
+    assert life.agent_id == "a-to-b-individual-000042"
+    assert life.brain_id == "a-to-b-brain-000042"
+    assert meta(life)["life_serial"] == 42 and meta(life)["brain_id"] == "a-to-b-brain-000042"
+
+
+def test_legacy_life_has_no_2plusx_features(tmp_path):
+    env = Env(tmp_path)
+    life = env.legacy(enriched_chat_decision=True)
+    assert life.spatial_chat_decision_enabled is False
+    assert life.collective_publish_enabled is False
+    assert life.collective_publish_decision_enabled is False
+    assert life.spatial_chat_enriched_enabled is False
+    assert life.collective_evidence_overlay is False
+    assert life.individual_memory is None and life.population_memory is None
+    assert life.inherited_knowledge == ()
+    assert life.collective_baseline is None and life.collective_excluded_senders == ()
+    assert meta(life)["experiment"] == "a-to-b-legacy"
+    assert meta(life)["inherited_knowledge_records"] == 0
+    assert meta(life)["enriched_chat_decision"] is False
+
+
+def test_legacy_life_uses_the_given_memories(tmp_path):
+    env = Env(tmp_path)
+    life = env.legacy()
+    assert life.semantic_memory is env.semantic
+    assert life.learning_memory is env.learning
+    assert life.semantic_knowledge_memory is env.knowledge
+    assert life.collective_memory is env.collective
+    assert life.world_knowledge_memory is env.world
+
+
+def test_shared_memory_hooks_and_policies(tmp_path):
+    env = Env(tmp_path)
+    life = env.legacy()
+    assert life.discovery_classifier == env.collective.classify_and_record
+    assert life.discovery_validation_checker == env.collective.is_validated
+    assert life.memory_decision_policy is None and life.episodic_replay_policy is None
+    assert life.collective_receive_mode == "continuous"
+    assert life.spatial_map_id == MAP_ID
+    assert (life.life_policy.max_steps, life.life_policy.minimum_score) == (400, -30)
+
+
+def test_configuration_flags_are_forwarded(tmp_path):
+    env = Env(tmp_path)
+    off = env.legacy(individual_map_sensor=False, contextual_planning=False, penalty_regime="contextual")
+    assert off.individual_map_sensor_enabled is False and off.contextual_planning_enabled is False
+    assert off.penalty_regime == "contextual"
+    assert meta(off)["individual_map_sensor"] is False
+    assert meta(off)["contextual_planning_enabled"] is False
+    assert meta(off)["penalty_regime"] == "contextual"
+    on = env.legacy(serial=4)
+    assert on.individual_map_sensor_enabled is True and on.contextual_planning_enabled is True
+    assert on.penalty_regime == "legacy" and meta(on)["penalty_regime"] == "legacy"
+
+
+def test_experiment_id_overrides_the_default(tmp_path):
+    env = Env(tmp_path)
+    assert meta(env.legacy(experiment_id="custom-run"))["experiment"] == "custom-run"
+    assert meta(env.plus_x(experiment_id="custom-run"))["experiment"] == "custom-run"
+
+
+def test_birth_metadata_is_recorded(tmp_path):
+    life = Env(tmp_path).legacy(generation=5, birth_reason="replacement", parent_score=77, alpha_parent_id="pai")
+    m = meta(life)
+    assert (m["generation"], life.generation) == (5, 5)
+    assert m["birth_reason"] == "replacement" and m["parent_score_at_birth"] == 77
+    assert m["alpha_parent_id"] == "pai" and m["lineage_inheritance"] == "mutated_brain"
+    assert m["memory_scope"] == "consolidated_learning_only"
+    assert m["semantic_memory_features"] == ["context_confidence", "mean_context_reward", "context_positive_rate"]
+    assert m["collective_semantic_features"] == [
+        "knowledge_presence", "success_rate", "failure_rate", "evidence_confidence"]
+
+
+def test_default_birth_metadata(tmp_path):
+    m = meta(Env(tmp_path).legacy())
+    assert m["birth_reason"] == "initial_population" and m["parent_score_at_birth"] is None
+    assert m["alpha_parent_id"] is None and m["lineage_inheritance"] == "new_random_lineage"
+    assert m["generation"] == 0 and m["mutation_strength"] == 0.0
+    assert m["topology_mutation"] is None and m["mutated_parameters"] == 0
+
+
+# ------------------------------------------------------------------------------ sensores
+def test_goal_is_hidden_from_observations_and_memory_sensors_come_last(tmp_path):
+    life = Env(tmp_path).legacy()
+    found = sensors(life)
+    assert not any(isinstance(s, GoalVectorSensor) for s in found)
+    assert [type(s) for s in found[-3:]] == list(MEMORY_SENSORS)
+    raw = EpisodeRunner(PHASE, individual_id="raw").agent.get_component(SensorSuite).sensors
+    assert any(isinstance(s, GoalVectorSensor) for s in raw)
+    assert len(found) == len(raw) - 1 + 3
+
+
+def test_ray_sensors_ignore_goal_entities(tmp_path):
+    life = Env(tmp_path).legacy()
+    rays = [s for s in sensors(life) if isinstance(s, RaySensor)]
+    assert rays and all("goal" in s.ignored_entity_types for s in rays)
+
+
+def test_semantic_base_size_counts_only_the_base_sensors(tmp_path):
+    life = Env(tmp_path).legacy()
+    found = sensors(life)
+    base = [s for s in found if not isinstance(s, MEMORY_SENSORS)]
+    assert life.semantic_memory_base_size == sum(s.descriptor.output_size for s in base)
+
+
+class _GoalProximityRunner(EpisodeRunner):
+    """Adiciona sensores de proximidade que citam o destino, para exercitar a filtragem."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        suite = self.agent.get_component(SensorSuite)
+        suite.sensors = suite.sensors + (
+            ProximitySensor(("goal",)), ProximitySensor(("goal", "key")),
+        )
+
+
+def test_proximity_sensors_drop_goal_targets(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod, "EpisodeRunner", _GoalProximityRunner)
+    life = Env(tmp_path).legacy()
+    targets = [s.target_types for s in sensors(life) if isinstance(s, ProximitySensor)]
+    assert ("goal",) not in targets and ("goal", "key") not in targets
+    assert ("key",) in targets
+    assert all("goal" not in t for t in targets)
+    assert [type(s) for s in sensors(life)[-3:]] == list(MEMORY_SENSORS)
+
+
+# --------------------------------------------------------------------------------- cérebro
+def test_new_brain_shape_matches_sensor_and_action_sizes(tmp_path):
+    life = Env(tmp_path).legacy()
+    suite = life.agent.get_component(SensorSuite)
+    config = life.agent.brain.config
+    assert config.hidden_layers == (16, 12)
+    assert config.input_size == suite.input_size + life.extra_input_size
+    assert config.output_size == life.agent.action_size + life.extra_output_size
+    assert life.genetic_metadata == {
+        "topology_mutation": None, "mutated_parameters": 0, "hidden_layers": [16, 12],
+    }
+
+
+def test_new_brain_is_deterministic_by_seed_and_serial(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    a, b = Env(tmp_path / "a"), Env(tmp_path / "b")
+    assert weights(a.legacy(serial=1)) == weights(b.legacy(serial=1))
+    assert weights(a.legacy(serial=1)) != weights(a.legacy(serial=2))
+    assert weights(a.legacy(serial=1, seed=8)) != weights(a.legacy(serial=1, seed=7))
+
+
+def _parent(env, serial=0):
+    return env.legacy(serial=serial).agent.brain
+
+
+def _serial_with_topology(seed, want):
+    for serial in range(1, 500):
+        draw = random.Random(seed + serial + 1_000_003).random() < 0.10
+        if draw is want:
+            return serial
+    raise AssertionError("nenhum serial encontrado")
+
+
+def test_inherited_brain_is_mutated_and_the_parent_is_untouched(tmp_path):
+    env = Env(tmp_path)
+    parent = _parent(env)
+    before = [[list(n) for n in layer] for layer in parent.weights]
+    serial = _serial_with_topology(7, False)
+    child = env.legacy(serial=serial, inherited_brain=parent, alpha_parent_id="pai", mutation_strength=0.3)
+    assert [[list(n) for n in layer] for layer in parent.weights] == before
+    assert weights(child) != before
+    m = meta(child)
+    assert m["lineage_inheritance"] == "mutated_brain" and m["mutation_strength"] == 0.3
+    assert m["mutated_parameters"] >= 1 and m["topology_mutation"] is None
+    assert child.agent.brain.config.hidden_layers == (16, 12)
+    assert child.genetic_metadata["mutated_parameters"] == m["mutated_parameters"]
+
+
+def test_inherited_brain_is_deterministic(tmp_path):
+    env = Env(tmp_path)
+    parent = _parent(env)
+    serial = _serial_with_topology(7, False)
+    a = env.legacy(serial=serial, inherited_brain=parent)
+    b = env.legacy(serial=serial, inherited_brain=parent)
+    assert weights(a) == weights(b)
+    assert meta(a)["mutation_strength"] == 0.15
+
+
+def test_topology_mutation_branch_follows_the_seeded_draw(tmp_path):
+    env = Env(tmp_path)
+    parent = _parent(env)
+    serial = _serial_with_topology(7, True)
+    child = env.legacy(serial=serial, inherited_brain=parent)
+    m = meta(child)
+    assert m["topology_mutation"] is not None
+    assert child.genetic_metadata["topology_mutation"] == m["topology_mutation"]
+    assert child.genetic_metadata["hidden_layers"] == list(child.agent.brain.config.hidden_layers)
+    assert m["mutated_parameters"] >= 1
+
+
+def test_small_inherited_brain_is_expanded_to_the_current_sizes(tmp_path):
+    env = Env(tmp_path)
+    reference = _parent(env)
+    small = NeuralNetwork(NeuralNetworkConfig(input_size=5, hidden_layers=(16, 12), output_size=1), seed=3)
+    serial = _serial_with_topology(7, False)
+    child = env.legacy(serial=serial, inherited_brain=small)
+    config = child.agent.brain.config
+    assert config.input_size == reference.config.input_size
+    assert config.output_size == reference.config.output_size
+
+
+def test_mutation_strength_has_a_floor_for_the_noise(tmp_path, monkeypatch):
+    seen = []
+    real = mod.MutationConfig
+
+    def spy(**kwargs):
+        seen.append(kwargs["gaussian_sigma"])
+        return real(**kwargs)
+
+    monkeypatch.setattr(mod, "MutationConfig", spy)
+    env = Env(tmp_path)
+    parent = _parent(env)
+    serial = _serial_with_topology(7, False)
+    env.legacy(serial=serial, inherited_brain=parent, mutation_strength=0.0)
+    env.legacy(serial=serial, inherited_brain=parent, mutation_strength=0.4)
+    assert seen == [0.01, 0.4]
+
+
+# ---------------------------------------------------------------------------- mapa próprio
+def test_spawn_cell_is_known_without_any_reward(tmp_path):
+    life = Env(tmp_path).legacy()
+    cell = world_to_cell(life.spawn_position.x, life.spawn_position.y)
+    assert life.individual_map.knows(cell)
+    assert life.score_tracker.score == 0
+
+
+# ------------------------------------------------------------------------------------ 2+X
+def test_2plusx_life_enables_every_cooperative_feature(tmp_path):
+    env = Env(tmp_path)
+    life = env.plus_x()
+    assert life.spatial_chat_decision_enabled and life.collective_publish_enabled
+    assert life.collective_publish_decision_enabled and life.collective_evidence_overlay
+    assert life.spatial_chat_enriched_enabled is True and meta(life)["enriched_chat_decision"] is True
+    assert life.individual_memory is not None and life.population_memory is env.manager
+    assert meta(life)["experiment"] == "a-to-b-2plusx"
+    assert life.collective_baseline is None and life.collective_excluded_senders == ()
+
+
+def test_2plusx_enriched_chat_can_be_disabled(tmp_path):
+    life = Env(tmp_path).plus_x(enriched_chat_decision=False)
+    assert life.spatial_chat_enriched_enabled is False and life.spatial_chat_decision_enabled is True
+
+
+def test_2plusx_replaces_memories_with_the_individual_database(tmp_path):
+    env = Env(tmp_path)
+    life = env.plus_x()
+    path = life.individual_memory.database_path
+    assert life.semantic_memory is not None and life.learning_memory is not None
+    assert life.semantic_memory.database_path == path
+    assert life.learning_memory.database_path == path
+    assert life.semantic_knowledge_memory.database_path == path
+
+
+def test_2plusx_message_cursor_starts_at_the_latest_message(tmp_path):
+    env = Env(tmp_path)
+    env.plus_x(serial=0)
+    last = 0
+    for tick in (1, 2, 3):
+        last = env.world.publish_message(
+            map_id=MAP_ID, sender_id="outro", generation=0, episode_id="e1", tick=tick,
+            message_type="aviso", payload={"tick": tick},
+        )
+    assert last > 0
+    newborn = env.plus_x(serial=1, manager=env.manager)
+    assert newborn._collective_message_cursor == last == env.world.latest_message_id(map_id=MAP_ID)
+
+
+def test_legacy_life_does_not_move_the_message_cursor(tmp_path):
+    env = Env(tmp_path)
+    env.world.publish_message(
+        map_id=MAP_ID, sender_id="outro", generation=0, episode_id="e1", tick=1,
+        message_type="aviso", payload={"tick": 1},
+    )
+    assert env.legacy()._collective_message_cursor == 0
+
+
+def test_2plusx_with_deposit_sets_baseline_and_excluded_senders(tmp_path):
+    env = Env(tmp_path)
+    manager = PopulationMemoryManager(tmp_path / "memory")
+    deposit = CollectiveExperienceDeposit(manager.root / "experience-deposit.sqlite3")
+    life = env.plus_x(manager=manager, experience_deposit=deposit, lineage_sender_ids=("pai", "avo"))
+    assert life.collective_excluded_senders == ("pai", "avo")
+    assert life.collective_baseline["lazy_contexts"] and life.collective_baseline["contexts"] == ()
+    assert "as_of" in life.collective_baseline
+
+
+def test_deposit_without_population_memory_is_ignored(tmp_path):
+    env = Env(tmp_path)
+    deposit = CollectiveExperienceDeposit(tmp_path / "dep.sqlite3")
+    life = env.legacy(experience_deposit=deposit, lineage_sender_ids=("pai",))
+    assert life.collective_baseline is None and life.collective_excluded_senders == ()
+
+
+def test_2plusx_inherits_records_from_the_parent_memory(tmp_path):
+    env = Env(tmp_path)
+    parent = env.plus_x(serial=0, generation=0)
+    context = tuple(
+        v for s in sensors(parent) if not isinstance(s, MEMORY_SENSORS)
+        for v in s.read(parent.world, parent.agent_id)
+    )
+    parent.semantic_memory.record_outcome(
+        observation=context, reward=4.0, individual_id=parent.agent_id,
+        generation=0, episode_id=parent.episode_id, tick=10,
+    )
+    env.manager.consolidate_and_release(
+        individual_id=parent.agent_id, generation=0, episode_id=parent.episode_id,
+    )
+    child = env.plus_x(
+        serial=1, manager=env.manager, parent_memory_id=parent.agent_id,
+        parent_memory_generation=0, parent_memory_episode_id=parent.episode_id, generation=1,
+    )
+    assert len(child.inherited_knowledge) >= 1
+    assert meta(child)["inherited_knowledge_records"] == len(child.inherited_knowledge)
+
+
+# ------------------------------------------------- reforços (mutantes sobreviventes)
+def _draw(seed, serial):
+    return random.Random(seed + serial + 1_000_003).random()
+
+
+def _serial_with_draw(seed, low, high):
+    for serial in range(1, 2000):
+        if low <= _draw(seed, serial) < high:
+            return serial
+    raise AssertionError("nenhum serial encontrado")
+
+
+def test_proximity_sensor_with_only_goal_is_dropped_not_emptied(tmp_path, monkeypatch):
+    raw = [s for s in EpisodeRunner(PHASE, individual_id="raw").agent.get_component(SensorSuite).sensors
+           if isinstance(s, ProximitySensor)]
+    monkeypatch.setattr(mod, "EpisodeRunner", _GoalProximityRunner)
+    life = Env(tmp_path).legacy()
+    found = [s for s in sensors(life) if isinstance(s, ProximitySensor)]
+    assert all(s.target_types for s in found)
+    # ("goal",) some; ("goal", "key") vira ("key",): um sensor a mais que o original.
+    assert len(found) == len(raw) + 1
+
+
+def test_topology_threshold_is_ten_percent(tmp_path):
+    env = Env(tmp_path)
+    parent = _parent(env)
+    mid = _serial_with_draw(7, 0.10, 0.5)
+    low = _serial_with_draw(7, 0.0, 0.10)
+    assert meta(env.legacy(serial=mid, inherited_brain=parent))["topology_mutation"] is None
+    assert meta(env.legacy(serial=low, inherited_brain=parent))["topology_mutation"] is not None
+
+
+def test_mutation_configuration_and_seeds_are_passed_through(tmp_path, monkeypatch):
+    calls = {"config": [], "mutate": [], "expand": [], "topology_input": []}
+    real_config, real_param, real_expand = mod.MutationConfig, mod.ParameterMutation, mod._expand_brain_inputs
+    real_topology = mod.EvolvableTopologyMutator
+
+    def config(**kw):
+        calls["config"].append(kw)
+        return real_config(**kw)
+
+    class Param:
+        def __init__(self, cfg):
+            self.inner = real_param(cfg)
+
+        def mutate(self, network, seed):
+            result = self.inner.mutate(network, seed=seed)
+            calls["mutate"].append((network, seed, result))
+            return result
+
+    class Topology:
+        def __init__(self, cfg):
+            self.inner = real_topology(cfg)
+
+        def mutate(self, network, seed):
+            calls["topology_input"].append((network, seed))
+            return self.inner.mutate(network, seed=seed)
+
+    def expand(brain, size, **kw):
+        calls["expand"].append((size, kw))
+        return real_expand(brain, size, **kw)
+
+    monkeypatch.setattr(mod, "MutationConfig", config)
+    monkeypatch.setattr(mod, "ParameterMutation", Param)
+    monkeypatch.setattr(mod, "EvolvableTopologyMutator", Topology)
+    monkeypatch.setattr(mod, "_expand_brain_inputs", expand)
+    env = Env(tmp_path)
+    parent = _parent(env)
+    serial = _serial_with_draw(7, 0.0, 0.10)
+    child = env.legacy(serial=serial, inherited_brain=parent)
+
+    assert calls["config"][0]["parameter_probability"] == 0.08
+    assert calls["config"][0]["ensure_at_least_one"] is True
+    size, kw = calls["expand"][0]
+    assert size == parent.config.input_size and kw == {
+        "target_output_size": parent.config.output_size, "seed": 7 + serial}
+    assert calls["mutate"][0][1] == 7 + serial
+    (network, topology_seed), = calls["topology_input"]
+    assert network is calls["mutate"][0][2].network
+    assert topology_seed == 7 + serial + 1_000_004
+    assert child.agent.brain is not None
+
+
+def test_2plusx_birth_archives_the_running_chat_into_the_deposit(tmp_path):
+    env = Env(tmp_path)
+    manager = PopulationMemoryManager(tmp_path / "memory")
+    deposit = CollectiveExperienceDeposit(manager.root / "experience-deposit.sqlite3")
+    last = 0
+    for tick in (1, 2):
+        last = env.world.publish_message(
+            map_id=MAP_ID, sender_id="outro", generation=0, episode_id="e1", tick=tick,
+            message_type="aviso", payload={"tick": tick},
+        )
+    assert deposit.last_archived_id(MAP_ID) == 0
+    life = env.plus_x(manager=manager, experience_deposit=deposit)
+    assert deposit.last_archived_id(MAP_ID) == last
+    # O cursor do recém-nascido também fica depois do que já foi dito.
+    assert life._collective_message_cursor == last
+
+
+def test_2plusx_semantic_memory_receives_the_inherited_records(tmp_path):
+    env = Env(tmp_path)
+    parent = env.plus_x(serial=0, generation=0)
+    context = tuple(
+        v for s in sensors(parent) if not isinstance(s, MEMORY_SENSORS)
+        for v in s.read(parent.world, parent.agent_id)
+    )
+    parent.semantic_memory.record_outcome(
+        observation=context, reward=4.0, individual_id=parent.agent_id,
+        generation=0, episode_id=parent.episode_id, tick=10,
+    )
+    env.manager.consolidate_and_release(
+        individual_id=parent.agent_id, generation=0, episode_id=parent.episode_id,
+    )
+    child = env.plus_x(
+        serial=1, manager=env.manager, parent_memory_id=parent.agent_id,
+        parent_memory_generation=0, parent_memory_episode_id=parent.episode_id, generation=1,
+    )
+    assert child.semantic_memory._inherited_contexts
+    orphan = env.plus_x(serial=2, manager=env.manager)
+    assert orphan.inherited_knowledge == () and not orphan.semantic_memory._inherited_contexts

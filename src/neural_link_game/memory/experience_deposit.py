@@ -38,6 +38,17 @@ class CollectiveExperienceDeposit:
                     count INTEGER NOT NULL, reward_sum REAL NOT NULL,
                     PRIMARY KEY(map_id, sender_id, context_signature, outcome)
                 );
+                -- Lotes por arquivamento: permitem reconstruir o agregado "até o cursor X"
+                -- (snapshot do nascimento) sem versionar cada mensagem. Linhas anteriores
+                -- a esta tabela contam como lote 0 (sempre anteriores a qualquer cursor).
+                CREATE TABLE IF NOT EXISTS context_aggregate_batches (
+                    map_id TEXT NOT NULL, batch_cursor INTEGER NOT NULL,
+                    sender_id TEXT NOT NULL, context_signature TEXT NOT NULL,
+                    outcome TEXT NOT NULL, count INTEGER NOT NULL, reward_sum REAL NOT NULL,
+                    PRIMARY KEY(map_id, batch_cursor, sender_id, context_signature, outcome)
+                );
+                CREATE INDEX IF NOT EXISTS idx_aggregate_batches_context
+                    ON context_aggregate_batches(map_id, context_signature, batch_cursor);
                 CREATE TABLE IF NOT EXISTS discrete_events (
                     map_id TEXT NOT NULL, message_id INTEGER NOT NULL,
                     sender_id TEXT NOT NULL, generation INTEGER NOT NULL,
@@ -74,6 +85,7 @@ class CollectiveExperienceDeposit:
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
         retained = 0
+        batch: dict[tuple[str, str, str], list[float]] = {}
         row = db.execute(
             "SELECT last_message_id FROM archive_cursor WHERE map_id=?", (map_id,)
         ).fetchone()
@@ -103,6 +115,13 @@ class CollectiveExperienceDeposit:
                     (map_id, message["sender_id"], str(payload.get("context_signature") or ""),
                      str(payload.get("outcome") or "neutral"), float(payload.get("reward", 0.0))),
                 )
+                key = (
+                    message["sender_id"], str(payload.get("context_signature") or ""),
+                    str(payload.get("outcome") or "neutral"),
+                )
+                entry = batch.setdefault(key, [0, 0.0])
+                entry[0] += 1
+                entry[1] += float(payload.get("reward", 0.0))
             else:
                 db.execute(
                     """INSERT OR IGNORE INTO discrete_events
@@ -114,6 +133,16 @@ class CollectiveExperienceDeposit:
                 )
             retained += 1
         if highest > cursor:
+            for (sender, signature, outcome), (count, reward_sum) in batch.items():
+                db.execute(
+                    """INSERT INTO context_aggregate_batches
+                       (map_id, batch_cursor, sender_id, context_signature, outcome, count, reward_sum)
+                       VALUES (?,?,?,?,?,?,?)
+                       ON CONFLICT(map_id, batch_cursor, sender_id, context_signature, outcome)
+                       DO UPDATE SET count=count+excluded.count,
+                                     reward_sum=reward_sum+excluded.reward_sum""",
+                    (map_id, highest, sender, signature, outcome, int(count), float(reward_sum)),
+                )
             db.execute(
                 """INSERT INTO archive_cursor(map_id, last_message_id) VALUES (?,?)
                    ON CONFLICT(map_id) DO UPDATE SET last_message_id=excluded.last_message_id""",
@@ -121,8 +150,47 @@ class CollectiveExperienceDeposit:
             )
         return retained
 
+    def baseline_context(
+        self, map_id: str, context_signature: str, *, as_of: int,
+        exclude_senders: Iterable[str] = (),
+    ) -> tuple[dict[str, Any], ...]:
+        """Agregado de UM contexto como o depósito estava no cursor ``as_of`` (inclusive).
+
+        Consulta sob demanda equivalente a ``baseline()["contexts"]`` filtrado pelo contexto,
+        calculada como total atual menos os lotes arquivados depois de ``as_of``; assim a vida
+        não recebe em duplicidade o que depois chega pelo chat vivo.
+        """
+        excluded = tuple(sorted(set(exclude_senders)))
+        clause = f" AND sender_id NOT IN ({','.join('?' for _ in excluded)})" if excluded else ""
+        args = (map_id, context_signature, *excluded)
+        with self._connect() as db:
+            totals = db.execute(
+                f"""SELECT outcome, SUM(count) AS count, SUM(reward_sum) AS reward_sum
+                    FROM context_aggregates WHERE map_id=? AND context_signature=?{clause}
+                    GROUP BY outcome""", args,
+            ).fetchall()
+            later = db.execute(
+                f"""SELECT outcome, SUM(count) AS count, SUM(reward_sum) AS reward_sum
+                    FROM context_aggregate_batches
+                    WHERE map_id=? AND context_signature=? AND batch_cursor>?{clause}
+                    GROUP BY outcome""",
+                (map_id, context_signature, int(as_of), *excluded),
+            ).fetchall()
+        merged: dict[str, list[float]] = {}
+        for row in totals:
+            merged[row["outcome"]] = [int(row["count"]), float(row["reward_sum"])]
+        for row in later:
+            entry = merged.setdefault(row["outcome"], [0, 0.0])
+            entry[0] -= int(row["count"])
+            entry[1] -= float(row["reward_sum"])
+        return tuple({
+            "context_signature": context_signature, "outcome": outcome,
+            "count": int(values[0]), "reward_sum": float(values[1]),
+        } for outcome, values in sorted(merged.items()) if values[0] > 0)
+
     def baseline(
-        self, map_id: str, *, exclude_senders: Iterable[str] = ()
+        self, map_id: str, *, exclude_senders: Iterable[str] = (),
+        include_contexts: bool = True,
     ) -> dict[str, Any]:
         """Linha de base para um recém-nascido: agregados por contexto e eventos discretos,
         sem os remetentes excluídos (por exemplo, a própria linhagem)."""
@@ -130,7 +198,7 @@ class CollectiveExperienceDeposit:
         marks = ",".join("?" for _ in excluded)
         clause = f" AND sender_id NOT IN ({marks})" if excluded else ""
         with self._connect() as db:
-            aggregates = db.execute(
+            aggregates = () if not include_contexts else db.execute(
                 f"""SELECT context_signature, outcome, SUM(count) AS count, SUM(reward_sum) AS reward_sum
                     FROM context_aggregates WHERE map_id=?{clause}
                     GROUP BY context_signature, outcome ORDER BY context_signature, outcome""",
@@ -142,6 +210,8 @@ class CollectiveExperienceDeposit:
                 (map_id, *excluded),
             ).fetchall()
         return {
+            "as_of": self.last_archived_id(map_id),
+            "lazy_contexts": not include_contexts,
             "contexts": tuple({
                 "context_signature": row["context_signature"], "outcome": row["outcome"],
                 "count": int(row["count"]), "reward_sum": float(row["reward_sum"]),

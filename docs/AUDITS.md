@@ -1,5 +1,18 @@
 # Audits
 
+## Bug encontrado em auditoria — scanner de integridade vs. SQLite corrompido — 2026-12-05
+
+**Origem:** F25-B (CHECKPOINT_030), ao escrever testes de `persistence/integrity.py`. **Registro separado dos testes adicionados.**
+
+- **Defeito:** `JsonIntegrityScanner.scan` não capturava `sqlite3.Error`. Um `.db/.sqlite/.sqlite3` corrompido abortava toda a varredura com `sqlite3.DatabaseError`, em vez de ser reportado, e os arquivos seguintes não eram verificados. Contrariava o contrato "inspecionar sem descartar arquivos corrompidos".
+- **Correção:** `except sqlite3.Error` por arquivo gera `IntegrityIssue(code="sqlite.error")`. Demais exceções inesperadas (ex.: `RuntimeError`) continuam propagando.
+- **Evidência:** mutação removendo o `except` faz a suíte falhar; mutação que aborta a varredura após o primeiro SQLite corrompido só falha com `test_corrupt_sqlite_does_not_stop_files_checked_after_it`.
+- **Segundo defeito (mesma auditoria, corrigido):** falhas lógicas de SQLite (`integrity_check` ≠ ok, violação de chave estrangeira, auditoria da memória coletiva) levantavam `ValueError` e saíam com o código `json.value`, indistinguível de erro em JSON. Agora usam `SqliteLogicError` e o código `sqlite.logic`; falhas de formato continuam `sqlite.error` e falhas semânticas de fase continuam `json.value`. Nenhum outro consumidor dos códigos foi encontrado em `src`, `tests`, `android` ou docs.
+- **Terceiro defeito (corrigido):** `ChatMemory.clear_cycle` não validava `cycle_id`, ao contrário de `publish` e `read_cycle`; `-1`, `True` ou texto apenas devolviam 0 sem erro. Agora levanta `ValueError` (inteiro não negativo, sem bool). Não havia chamadores de `clear_cycle` em `src`.
+- **Evidência:** cada correção desfeita por mutação faz ao menos um teste falhar (inclusive o ramo `integrity_check`, reproduzido com banco real cujo índice diverge da tabela).
+
+---
+
 ## Auditoria de sincronização documental — 2026-12-05
 
 **Base:** `main` / `ad11534`. **Escopo:** leitura estática da documentação, estrutura de pacotes, testes existentes, configuração Android e workflow CI. Nenhum código de produção foi modificado.
@@ -2899,3 +2912,51 @@ Correção aplicada:
 **Limitações em aberto:** a fila atual é limitada por quantidade, mas ainda não possui política de expiração por idade nem métricas de descarte por saturação. A decisão é binária e cobre uma oportunidade por tick; não há seleção entre múltiplas mensagens. A persistência privada depende de individual_memory estar conectado pelo executor, o que deve ser confirmado por teste de integração populacional.
 
 **Validação:** pendente. Não considerar a comunicação voluntária concluída até CI verde, teste de integração 2+X com memória individual, e medição de impacto na taxa de publicação e no custo por tick.
+
+
+---
+
+## Varredura de origem ausente e destino existente/ausente (2026-12-06, antes do teste geral)
+
+Leitura estática de `src` e `scripts` (nada executado). Busca por `FileNotFoundError`, `FileExistsError` e por quem chama cada ponto a partir de `__main__.py`.
+
+**Padrão geral:** `__main__.main` não tem nenhum `try/except`; toda exceção sai como traceback. Já têm saída tratada (relatório e código 2, sem traceback): `update-check` (pasta do projeto ausente vira `project.missing`), `verify-binaries` (manifesto ausente vira `manifest.invalid`) e `bundle verify` (`OSError`/`BadZipFile` viram `{"valid": false}`). Esses três são o modelo para os demais.
+
+| # | Ponto | Origem/destino | Comportamento atual | Classe |
+|---|---|---|---|---|
+| 1 | `backup create` (`ProjectBackup.create`) | pasta do projeto inexistente (erro de digitação) | pastas padrão ausentes são puladas e é gravado um backup **vazio** válido; imprime "Backup criado", código 0 | **defeito (risco de dados)** |
+| 2 | `restore-backup` (`restore_backup_to_new_project`) | origem ausente | `ValueError` ("Não foi possível verificar o backup"), mas a pasta-pai do destino já foi criada e fica vazia | defeito menor (efeito em disco numa execução recusada, mesma classe do log vazio de F25-AK) |
+| 3 | `backup create` | destino em pasta nova + falha posterior (link simbólico, tamanho) | `output.parent.mkdir` ocorre antes das validações; pasta-pai vazia pode ficar | defeito menor |
+| 4 | `backup restore` | pasta do projeto inexistente | `.restore-staging` é criado com `parents=True`, o que cria a raiz do projeto; numa falha parcial a raiz vazia permanece | a decidir (pode ser intencional) |
+| 5 | `gallery` | pasta do projeto/`phases` ausente | lista vazia, nada impresso, **código 0** (`all([])`) | defeito (ausência tratada como sucesso silencioso) |
+| 6 | `validate-phase` | arquivo ausente | `FileNotFoundError` com traceback | já registrado (F25-AC) |
+| 7 | `migrations.main` / `migrate_file` | origem ausente; destino existente | `FileNotFoundError` / `FileExistsError` com traceback; nada é criado nem alterado; temporário removido | já registrado (F25-AN); lógica correta |
+| 8 | `migrate` (`apply_migrations`) | arquivo ausente/não elegível; destino já migrado; backup já existente | `ValueError` / `FileExistsError` antes de qualquer escrita (staging em memória) | correto; só falta mensagem sem traceback |
+| 9 | `bundle import` | origem ausente; destino com conflito | `PortableBundleError` ("Não foi possível abrir o pacote") / `FileExistsError` antes de escrever; nada é sobrescrito | correto |
+| 10 | `bundle export` | fases/experimentos ausentes; destino existente | `FileNotFoundError` / `FileExistsError` antes de criar o destino | correto |
+| 11 | `binary-manifest` | arquivo listado ausente; manifesto já existente | `FileNotFoundError` / `FileExistsError`, sem sobrescrever | correto |
+| 12 | `backup verify`/`restore` | origem ausente ou corrompida | `ValueError` (o `OSError` é embrulhado); sem efeito em disco | correto, mas o tipo de exceção difere de `migrate_file` (`FileNotFoundError`) e do pacote (`PortableBundleError`) |
+| 13 | `examples` | fase já existente | ignorada, mensagem informativa, código 0 | correto |
+
+**Decisões que dependem do usuário (nada foi alterado):** (a) itens 1 e 5 — tratar projeto ausente como erro (código 2 e mensagem) em vez de backup vazio / galeria vazia; (b) itens 2 e 3 — mover as criações de pasta para depois das validações; (c) item 4 — manter ou recusar a criação implícita da raiz na restauração; (d) captura central de exceções esperadas em `main` (mensagem e código 2, como em `update-check`), substituindo os tracebacks dos itens 6–8; (e) uniformizar o tipo de exceção de origem ausente (item 12). Todos os testes que existirem para esses itens devem descrever o comportamento só depois da decisão.
+
+### Resolução das decisões do usuário (CHECKPOINT_070, F25-AP)
+
+| # | Decisão | Correção | Testes (`tests/test_missing_project_and_late_directories.py`) |
+|---|---|---|---|
+| 1 | Erro, código 2, sem backup vazio | `backup create`: `__main__` verifica a pasta do projeto antes de chamar a biblioteca; `ProjectBackup.create` levanta `FileNotFoundError`/`NotADirectoryError` antes de qualquer escrita | projeto ausente / é arquivo, CLI e biblioteca, sem efeito em disco; projeto vazio existente continua permitido |
+| 5 | Erro, código 2 | `gallery`: mesma verificação em `__main__`; projeto existente sem `phases` continua em silêncio com código 0 | ausente, ausente com `--include-invalid`, é arquivo, existente sem `phases` |
+| 3 | Pastas depois das validações | `ProjectBackup.create`: `output.parent.mkdir` movido para depois das validações de links e tamanhos | link simbólico, `max_file_bytes`, `max_total_bytes`, destino dentro do projeto, destino existente: nenhuma pasta criada; caminho feliz ainda cria a pasta-pai sem temporários |
+| 2 | Pastas depois das validações | `restore_backup_to_new_project`: `inspect` do backup antes de `target.parent.mkdir` | origem ausente, corrompida, hash adulterado, destino existente: nenhuma pasta criada; caminho feliz ainda cria a pasta-pai sem staging |
+| 4 | Manter a raiz implícita | nenhuma mudança de código | `backup restore` cria a raiz (CLI e biblioteca); backup inválido não cria a raiz |
+
+Falhas **durante** a escrita (depois de todas as validações, p. ex. erro de E/S) ainda podem deixar a pasta-pai criada; isso não foi coberto pela decisão e não foi alterado. Itens (d) e (e) seguem aguardando decisão.
+
+### Resolução dos itens 6–8 e 12 (CHECKPOINT_071, F25-AQ)
+
+| # | Decisão | Correção | Testes |
+|---|---|---|---|
+| 6–8 | Captura central, só erros esperados, código 2 | `main` envolve `_dispatch` em `except _expected_errors()` (lista fechada; sem `Exception`); `_describe_error` formata erros de SO; novos `BackupError`, `ProjectUpdateError`, `BinaryIntegrityError` em `core/errors.py` substituem `ValueError` simples nos erros de domínio | `tests/test_cli_expected_errors.py`: cada comando afetado com código 2/mensagem/sem traceback; 10 tipos esperados; 8 tipos inesperados mantêm o traceback; `KeyboardInterrupt` não é engolido; lista não contém tipos genéricos; processo real sai com 2 |
+| 12 | `FileNotFoundError` para origem ausente; domínio específico permanece | `inspect` (backup), `import_bundle`, `apply_migrations` (projeto e arquivos de origem) | origem ausente = `FileNotFoundError`; corrompido = `BackupError`; pacote quebrado/pasta = `PortableBundleError`; inelegível/duplicado/vazio = `ProjectUpdateError`; `bundle verify` continua relatório; erros de construtor continuam `ValueError` simples |
+
+Testes antigos de `tests/test_cli_main.py` que esperavam traceback (`pytest.raises`) de `cli.main` passaram a verificar código 2 e mensagem (validate-phase, migrate, backup restore/verify, restore-backup, bundle export/import); a regra tornou o comportamento antigo obsoleto. Os itens 6–8 e 12 estão resolvidos; a varredura de origem ausente não tem mais pendências de decisão.
