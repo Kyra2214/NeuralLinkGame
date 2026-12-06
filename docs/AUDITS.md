@@ -1,5 +1,11 @@
 # Audits
 
+## Módulo: remoção dos ramos legacy inalcançáveis do CLI A→B — 2026-12-06
+
+O `main` de `run_a_to_b_population.py` fixa a arquitetura 2+X e não oferece opção CLI para selecionar `legacy`. Foram removidos do ponto de entrada a tabela de IDs por arquitetura, a validação de cinco indivíduos, a criação alternativa de bancos legados e o fallback de resumo legacy. O `main` agora cria e relata explicitamente a memória 2+X. A compatibilidade direta de `_make_life(population_memory=None)` permanece deliberadamente para a etapa coordenada de migração dos helpers/testes; portanto, este módulo não declara a remoção total do ramo legado.
+
+Validação realizada: `python3 -m compileall -q src/neural_link_game/examples/run_a_to_b_population.py` e `git diff --check`, ambos sem saída de erro. `pytest` não foi executado neste ambiente porque o módulo não está instalado.
+
 ## Fechamento da vistoria e validações — 2026-12-06
 
 ### `phase_payload`
@@ -28,7 +34,7 @@ O Gradle 8.14.8 foi baixado e validado pelo SHA-256 do workflow. A primeira tent
 
 ### Estado e sequência
 
-Os resultados acima não autorizam declarar release nem concluir a auditoria final. O próximo passo é repetir o build em ambiente com Android SDK configurado; depois registrar o resultado e somente então realizar a auditoria final. Nenhum código de produção foi alterado nesta etapa.
+Os resultados acima não autorizam declarar release nem concluir a auditoria final. O build deve ser repetido em ambiente com Android SDK configurado; depois registrar o resultado e somente então realizar a auditoria final. O módulo de remoção dos ramos legacy inalcançáveis do CLI foi aplicado após este registro e está documentado acima.
 
 ## Revisão da antiga varredura de funções não triviais — 2026-12-05
 

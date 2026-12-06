@@ -4,6 +4,10 @@
 
 > Documento consolidado. As seções abaixo preservam os documentos que formavam este grupo.
 
+## Decisão posterior — CLI A→B somente 2+X (2026-12-06)
+
+O ponto de entrada `run_a_to_b_population.main` deve operar somente com a arquitetura 2+X. Foram removidos do `main` os ramos legacy inalcançáveis e seus artefatos de resumo. A compatibilidade direta de `_make_life(population_memory=None)` fica preservada temporariamente para migração coordenada de helpers e testes; a remoção total será uma etapa separada e não deve ser inferida a partir desta limpeza do CLI.
+
 
 ---
 

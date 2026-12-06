@@ -41,7 +41,7 @@ from neural_link_game.memory.population_memory import PopulationMemoryManager
 
 
 GOAL = Vector2(300.0, 200.0)
-DEFAULT_ID_BY_ARCHITECTURE = {"legacy": "a-to-b-legacy", "2+x": "a-to-b-2plusx"}
+DEFAULT_EXPERIMENT_ID = "a-to-b-2plusx"
 SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 
 
@@ -357,10 +357,8 @@ def _make_life(
     episode.episodic_replay_policy = None
     episode.recorder.set_metadata(
         "experiment",
-        experiment_id if experiment_id is not None else (
-            DEFAULT_ID_BY_ARCHITECTURE["2+x"] if population_memory is not None
-            else DEFAULT_ID_BY_ARCHITECTURE["legacy"]
-        ),
+        experiment_id if experiment_id is not None
+        else (DEFAULT_EXPERIMENT_ID if population_memory is not None else "a-to-b-legacy"),
     )
     episode.recorder.set_metadata("life_serial", serial)
     episode.recorder.set_metadata("memory_scope", "consolidated_learning_only")
@@ -404,7 +402,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.seed is None:
         args.seed = 7
     # O executor A→B usa sempre a arquitetura completa de memória populacional 2+X.
-    args.memory_architecture = "2+x"
     args.individual_map_sensor = True
     args.enriched_chat_decision = True
     args.contextual_planning = True
@@ -415,12 +412,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.penalty_regime is None:
         args.penalty_regime = "legacy"
     if args.experiment_id is None:
-        args.experiment_id = DEFAULT_ID_BY_ARCHITECTURE[args.memory_architecture]
+        args.experiment_id = DEFAULT_EXPERIMENT_ID
     experiment_id = args.experiment_id
     if args.population_size < 1:
         parser.error("--population-size deve ser positivo.")
-    if args.memory_architecture == "legacy" and args.population_size != 5:
-        parser.error("A arquitetura legacy está definida para exatamente cinco indivíduos ativos.")
     default_root = f"artifacts/{args.experiment_id.lower()}"
     if args.output is None:
         args.output = Path(default_root) / "result.json"
@@ -440,31 +435,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.touch()
     args.memory_dir.mkdir(parents=True, exist_ok=True)
-    population_memory = (
-        PopulationMemoryManager(args.memory_dir)
-        if args.memory_architecture == "2+x" else None
+    population_memory = PopulationMemoryManager(args.memory_dir)
+    # O catálogo de descobertas é local ao experimento: isolá-lo da herança
+    # evita contenção entre gravações paralelas do chat/observações e validação.
+    collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+    world_knowledge = WorldKnowledgeMemory(
+        population_memory.heritage_path,
+        chat_database_path=population_memory.chat_path,
     )
-    if population_memory is not None:
-        # O catálogo de descobertas é local ao experimento: isolá-lo da herança
-        # evita contenção entre gravações paralelas do chat/observações e validação.
-        collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
-        world_knowledge = WorldKnowledgeMemory(
-            population_memory.heritage_path,
-            chat_database_path=population_memory.chat_path,
-        )
-        semantic_memory = None
-        learning_memory = None
-        semantic_knowledge = None
-    else:
-        collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
-        world_knowledge = WorldKnowledgeMemory(args.memory_dir / "world-knowledge.sqlite3")
-        semantic_memory = SemanticMemory(args.memory_dir / "semantic-memory.sqlite3")
-        learning_memory = LearningMemoryRepository(args.memory_dir / "learned-skills.sqlite3")
-        semantic_knowledge = SemanticKnowledgeMemory(args.memory_dir / "semantic-knowledge.sqlite3")
-    experience_deposit = (
-        CollectiveExperienceDeposit(args.memory_dir / "collective.sqlite3")
-        if population_memory is not None else None
-    )
+    semantic_memory = None
+    learning_memory = None
+    semantic_knowledge = None
+    experience_deposit = CollectiveExperienceDeposit(args.memory_dir / "collective.sqlite3")
     # Ciclo de vida do chat: a mensagem dura TTL rodadas e é arquivada antes de ser apagada.
     world_knowledge.configure_message_lifecycle(
         ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
@@ -533,7 +515,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stop_reason = "victory"
     print(
         f"EXPERIMENTO A-B | {args.population_size} INDIVÍDUOS ATIVOS | "
-        f"{args.max_population_steps} RODADAS GLOBAIS | MEMÓRIA {args.memory_architecture}"
+        f"{args.max_population_steps} RODADAS GLOBAIS | MEMÓRIA 2+x"
     )
     print(f"Experimento: {experiment_id}")
     print("Regra única: sair de A e chegar a B.")
@@ -939,7 +921,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "individual_map_sensor": args.individual_map_sensor,
         "enriched_chat_decision": args.enriched_chat_decision,
         "contextual_planning": args.contextual_planning,
-        "memory_architecture": args.memory_architecture,
+        "memory_architecture": "2+x",
         "seed": args.seed,
         "population_size": args.population_size,
         "max_population_steps": args.max_population_steps,
@@ -953,7 +935,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "winner": winning_result,
         "stop_reason": stop_reason,
         "logs": str(log_path),
-        "memory": ({
+        "memory": {
             "architecture": "2+x",
             "heritage_database": str(population_memory.heritage_path),
             "chat_database": str(population_memory.chat_path),
@@ -971,23 +953,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
             },
             "publication_queue_active_lives": _aggregate_publication_reports(active),
-        } if population_memory is not None else {
-            "architecture": "legacy",
-            "collective_database": str(collective_memory.database_path),
-            "world_knowledge_database": str(world_knowledge.database_path),
-            "behavior_archive": str(behavior_archive.path),
-            "behavior_archive_entries": len(behavior_archive),
-            "curiosity": curiosity_archive.stats(),
-            "semantic": semantic_memory.stats(),
-            "learned_skills": learning_memory.stats(),
-            "interpreted_semantic_knowledge": semantic_knowledge.stats(),
-            "communication_active_lives": {
-                "messages_sent": sum(item.collective_communication_stats["messages_sent"] for item in active),
-                "messages_received": sum(item.collective_communication_stats["messages_received"] for item in active),
-                "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
-            },
-            "publication_queue_active_lives": _aggregate_publication_reports(active),
-        }),
+        },
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(

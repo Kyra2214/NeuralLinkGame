@@ -1,11 +1,17 @@
 # Changelog
 
+## 2026-12-06 — Remoção dos ramos legacy inalcançáveis do CLI A→B
+
+- O `main` de `run_a_to_b_population.py` passou a inicializar e relatar explicitamente somente a arquitetura 2+X; foram removidos os ramos CLI de ID legacy, validação de cinco indivíduos, bancos alternativos e resumo legacy.
+- `_make_life(population_memory=None)` permanece compatível temporariamente para permitir a migração coordenada dos testes/helpers em módulo próprio.
+- `compileall` e `git diff --check` passaram. `pytest` não foi executado porque não está instalado no ambiente atual.
+
 ## 2026-12-06 — Auditoria do build Android bloqueada por infraestrutura
 
 - Tentado em `android/` o comando do workflow: `gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug`.
 - Resultado: código 127 (`gradle: command not found`). O sandbox também não possui `javac`, Android SDK, `ANDROID_HOME`/`ANDROID_SDK_ROOT`, `android/local.properties` ou wrapper Gradle.
 - Nenhum APK foi gerado e nenhum defeito de produção foi inferido. A validação permanece pendente no runner configurado pelo workflow `.github/workflows/android-apk.yml`.
-- Próximo módulo: classificar lacunas de cobertura dinâmica e caminhos de código não exercitados, sem remoções por inferência.
+- Próximo módulo: migrar/remover coordenadamente a compatibilidade legacy restante ou corrigir o próximo erro confirmado; cobertura/build ficam para depois das correções.
 
 ## 2026-12-05 — Investigação isolada de `phase_payload`
 

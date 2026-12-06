@@ -4,6 +4,13 @@
 **Base oficial:** `main`  
 **Commit de referência:** [`4805163`](https://github.com/Kyra2214/NeuralLinkGame/commit/4805163)
 
+## Retomada — remoção dos ramos legacy inalcançáveis do CLI A→B (2026-12-06)
+
+- O `main` de `run_a_to_b_population.py` agora inicializa e relata somente a arquitetura de memória 2+X: foram removidos a tabela de IDs por arquitetura, a validação de cinco indivíduos, a criação de bancos legacy e o resumo alternativo legacy.
+- A compatibilidade direta de `_make_life(population_memory=None)` foi preservada para a migração coordenada dos helpers/testes; a remoção total do ramo permanece como módulo posterior, não como efeito colateral desta alteração.
+- Validações executadas: `compileall` do módulo alterado e `git diff --check`, sem erros. `pytest` não foi executado porque não está instalado no ambiente atual.
+- Próximo passo: documentar, commitar e enviar este módulo; depois migrar/remover coordenadamente o caminho legacy restante ou corrigir o próximo erro confirmado, sem retomar cobertura/build antes dessas correções.
+
 ## Retomada — investigação isolada de `phase_payload` (2026-12-05)
 
 - Investigação estática concluída para `src/neural_link_game/persistence/phase_codec.py:30–37`. `phase_payload(content: str) -> dict[str, Any]` valida o envelope `phase` com `decode_document` e retorna o dicionário bruto; `decode_phase` (`:18–27`) segue o caminho tipado e cria `PhaseDocument`.
