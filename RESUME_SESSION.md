@@ -556,3 +556,11 @@ Lacunas prioritárias:
 - Passos sem deslocamento não são protegidos por essa regra; confirmação contextual D9 continua prevalecendo.
 - Teste adicionado em `tests/test_individual_planning.py`; não executado nesta sessão.
 - E-003 continua pendente: produtor contextual automático para D9/-30 ainda precisa de evidência segura.
+
+## Verificação da herança do mapa espacial (2026-12-06)
+
+- Inspecionado o fluxo `PopulationMemoryManager.load_inheritance()` → `EpisodeRunner.inherited_knowledge` → `spatial_map_knowledge` → `_ensure_individual_map_seeded()`.
+- Não foi identificada falha funcional nesse caminho para a mesma fase/revisão/mapa.
+- Lacuna encontrada na cobertura: o teste verificava consulta ancestral no `WorldKnowledgeMemory`, mas não a presença da célula no `IndividualSpatialMap` de decisão.
+- Adicionada asserção de integração em `tests/test_world_knowledge_memory.py` para `heir.individual_map.knows((200, 0))`.
+- Teste ainda não executado nesta sessão.
