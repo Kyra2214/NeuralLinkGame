@@ -1,3 +1,11 @@
+## Retomada — promoção de evidência coletiva (2026-12-06)
+
+- AUD-NEW-04 corrigido em `src/neural_link_game/memory/collective_memory.py`: conflito de `evidence_id` agora promove `independent_confirmation` por `MAX`, em vez de ignorar a atualização.
+- Teste novo: `test_duplicate_evidence_can_be_promoted_to_independent_confirmation`.
+- `docs/AUDITS.md` e `CHANGELOG.md` registram o achado e a correção.
+- Commit de código/teste: `2a74d473a79706e52d9c7fc3a9b66a7ce73e5972`; documentação AUDITS atualizada no commit `98cfc7c294c6c1f27582e0eae5f1c5a43d61da21`.
+- Suíte completa e CI da alteração ainda precisam ser verificados. Continuar auditoria sem declarar encerramento.
+
 ## Retomada — publicação sem sobrescrita (2026-12-06)
 
 - AUD-NEW-03: `link_or_copy_no_overwrite` tem fallback que cria o destino com `O_EXCL` e copia diretamente. Exceções Python removem o parcial, mas encerramento abrupto pode deixar arquivo incompleto visível. `tests/test_atomic_publish_edges.py` só cobre exceção tratada, não encerramento do processo.
