@@ -1,8 +1,8 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-05 · **Branch:** `main` · **Commit:** [`ad11534`](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3)
+**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit:** [`8cd0273`](https://github.com/Kyra2214/NeuralLinkGame/commit/8cd0273f73ccb52560976dcc8179cba51b1fdd74)
 
-Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`.
+Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534`; os commits posteriores incluem correções de código/documentação que ainda não foram reexecutados neste sandbox.
 
 ## Critérios de leitura
 
@@ -54,9 +54,9 @@ A presença de código ou de um teste isolado não basta para declarar uma fase 
 
 Detalhes: [F1.A.1](F1A1_STABLE_FITNESS.md), [F1.A.3](F1A3_REEVALUABLE_SELECTION.md), [F1.A.4](F1A4_STABLE_ELITISM.md). O próximo submódulo após F1.A.4 ainda não foi definido.
 
-## Evidência CI no commit de referência
+## Evidência CI mais recente disponível
 
-- [Commit `ad11534`](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3).
+- [Commit `ad11534`](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3) — evidência histórica, não o commit atual da fotografia.
 - [GitHub Actions 47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431): conclusão `success`.
 - Resultado da suíte: **662 testes Python e 14 subtests aprovados em 17,18 s**.
 - O workflow executou `PYTHONPATH=src python -m pytest -q -rs`, compilou `:app:assembleDebug` e publicou `NeuralLinkGame-debug-apk`.

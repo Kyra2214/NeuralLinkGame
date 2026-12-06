@@ -1,10 +1,10 @@
 # Operations
 
-## Estado operacional vigente — 2026-12-05
+## Estado operacional vigente — 2026-12-06
 
-Referência: `main` no commit [`ad11534`](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3).
+Referência: `main` no commit [`8cd0273`](https://github.com/Kyra2214/NeuralLinkGame/commit/8cd0273f73ccb52560976dcc8179cba51b1fdd74).
 
-- CI [47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431): sucesso.
+- Última evidência CI disponível: [47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431), executada sobre o commit `ad11534`, não sobre a referência atual.
 - Suíte Python: 662 testes e 14 subtests aprovados em 17,18 s.
 - O workflow executou `PYTHONPATH=src python -m pytest -q -rs`, `:app:assembleDebug` e publicação do APK debug.
 - O workflow **não** executa JUnit/Kotlin, testes instrumentados, instalação em aparelho, benchmark físico ou build/release assinado.
@@ -54,7 +54,7 @@ O projeto permanece em `filesDir/nlg-project`, no armazenamento privado do aplic
 
 ## Release, assinatura e SBOM por ABI (CP-078)
 
-A configuração Gradle seleciona as ABIs empacotadas via `ndk.abiFilters` a partir de `android/gradle.properties` (não gera APKs separados por ABI na configuração atual) e permite assinatura de release por variáveis de ambiente `NLG_RELEASE_STORE_FILE`, `NLG_RELEASE_STORE_PASSWORD`, `NLG_RELEASE_KEY_ALIAS` e `NLG_RELEASE_KEY_PASSWORD`. Nenhum segredo é versionado; o procedimento está em `docs/OPERATIONS.md`. O SBOM aceita `scripts/create_sbom.py --android-gradle` para inventariar plugins/bibliotecas diretos do version catalog e Gradle Wrapper. O build debug já resolveu as dependências Gradle; porém, o gerador SBOM atual ainda não exporta o grafo transitivo nem as versões BOM-managed resolvidas. O inventário de bibliotecas carregadas precisa ser executado por ABI e anexado ao SBOM. **Status:** configuração escrita, sem build, assinatura ou SBOM de release executados.
+A configuração Gradle seleciona as ABIs empacotadas via `ndk.abiFilters` a partir de `android/gradle.properties` (não gera APKs separados por ABI na configuração atual) e permite assinatura de release por variáveis de ambiente `NLG_RELEASE_STORE_FILE`, `NLG_RELEASE_STORE_PASSWORD`, `NLG_RELEASE_KEY_ALIAS` e `NLG_RELEASE_KEY_PASSWORD`. Nenhum segredo é versionado; o procedimento está em `docs/OPERATIONS.md`. O SBOM aceita `scripts/create_sbom.py --android-gradle` para inventariar plugins/bibliotecas diretos do version catalog e Gradle Wrapper. O build debug já resolveu as dependências Gradle; porém, o gerador SBOM atual ainda não exporta o grafo transitivo nem as versões BOM-managed resolvidas. O inventário de bibliotecas carregadas precisa ser executado por ABI e anexado ao SBOM. **Status:** configuração escrita, sem build de release, assinatura ou SBOM de release executados.
 
 ## Benchmark em aparelhos reais (CP-077)
 
@@ -90,7 +90,7 @@ O manifesto declara `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POS
 
 Estrutura: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` (catálogo de versões), `gradle/wrapper/gradle-wrapper.properties` e o módulo `app/` (Kotlin + Compose, `applicationId com.neurallinkgame.app`).
 
-**Chaquopy (avaliação).** Fontes consultadas em 2026-11-28: a licença declarada nos POMs do Maven Central é MIT; a versão 17.0.0 está publicada no Maven Central (30/11/2025) e suporta Python 3.10 a 3.14, APIs 24 ou superior e dispositivos com páginas de 16 KB (wheels antigos podem falhar; recomenda-se Python 3.13+). A página de versões da documentação já lista a 17.2 (Python 3.10 a 3.15, AGP 7.3 a 9.5), mas a presença da 17.2 no Maven Central **não foi confirmada**; por isso o projeto fixa a 17.0.0. Não foram verificadas as condições de uso da documentação além do campo de licença dos POMs, nem os componentes redistribuídos pelo runtime (a verificação de licenças permanece como item aberto do roadmap).
+**Chaquopy (avaliação).** O catálogo atual fixa Chaquopy `17.2.0`, Kotlin `2.0.21` e Python `3.13`. A licença declarada nos POMs do Maven Central é MIT. A verificação completa das condições de uso da documentação, dos componentes redistribuídos pelo runtime e das licenças transitivas permanece aberta no roadmap; esta seção não deve ser interpretada como validação de release.
 
 **Decisões do projeto.**
 - Python embarcado 3.13 (`nlgPythonVersion`); o Python do computador de build precisa ter a mesma versão maior.menor (exigência do Chaquopy 17).

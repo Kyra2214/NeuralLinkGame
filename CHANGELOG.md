@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-06 — Atualização do status canônico e operações
+
+- `docs/STATUS.md` e `docs/OPERATIONS.md` agora apontam para o commit atual `8cd0273`.
+- A evidência CI do commit `ad11534` foi mantida, mas explicitamente marcada como histórica.
+- Corrigida a divergência documental do Chaquopy: o catálogo atual usa `17.2.0`.
+- Módulo documental; sem execução de pytest/build.
+
 ## 2026-12-06 — Correção documental do planejamento contextual
 
 - `docs/AUDITS.md` deixou de afirmar que `contextual_planning_enabled` inicia desativado no executor A→B.

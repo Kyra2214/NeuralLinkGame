@@ -4,6 +4,12 @@
 **Base oficial:** `main`  
 **Commit de referência:** [`4805163`](https://github.com/Kyra2214/NeuralLinkGame/commit/4805163)
 
+## Retomada — atualização do status canônico e operações (2026-12-06)
+
+- `docs/STATUS.md` e `docs/OPERATIONS.md` foram atualizados para o commit atual `8cd0273`; a evidência CI de `ad11534` permanece, mas está marcada como histórica.
+- A versão documental do Chaquopy foi reconciliada com `android/gradle/libs.versions.toml`: `17.2.0`.
+- Módulo documental sem execução de pytest/build. Próximo módulo: continuar a reconciliação dos documentos vigentes, preservando os registros históricos.
+
 ## Retomada — correção documental do planejamento contextual (2026-12-06)
 
 - `docs/AUDITS.md` foi corrigido: o executor A→B fixa `contextual_planning=True`; somente `penalty_regime="legacy"` continua sendo o regime de penalidade padrão independente.

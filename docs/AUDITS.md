@@ -1,5 +1,11 @@
 # Audits
 
+## Módulo: atualização do status canônico e operações — 2026-12-06
+
+`docs/STATUS.md` e `docs/OPERATIONS.md` foram atualizados para apontar para o commit atual `8cd0273`, sem reclassificar como executada a evidência CI anterior do commit `ad11534`. Também foi corrigida a divergência de versão do Chaquopy: o catálogo atual usa `17.2.0`, não `17.0.0`. Resultados históricos permanecem identificados como históricos.
+
+Validação realizada: conferência do commit, catálogo Gradle, `git diff --check` e revisão das linhas de estado; não houve execução de pytest/build neste módulo documental.
+
 ## Módulo: correção documental do planejamento contextual — 2026-12-06
 
 Corrigida a afirmação de que `contextual_planning_enabled` inicia desativado no exemplo A→B. O `main` atual fixa essa configuração como ativa e o resumo registra o valor; o regime de penalidade `legacy` permanece uma dimensão independente. Módulo exclusivamente documental; `git diff --check` será a validação aplicável antes do commit.
