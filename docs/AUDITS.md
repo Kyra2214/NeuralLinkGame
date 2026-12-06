@@ -3355,3 +3355,22 @@ A verificação de diretório não vazio impedia reutilização sequencial, mas 
 Foi acrescentado o lock interprocesso `.run.lock` (POSIX `flock`; Windows `msvcrt`). O arquivo de lock é ignorado na verificação de dados do experimento, permanece como marcador inofensivo e o lock do sistema operacional é liberado quando o processo fecha o handle ou termina. A aquisição ocorre antes de criar log, bancos ou população; uma segunda execução sobre o mesmo diretório falha sem iniciar.
 
 Teste `test_memory_directory_lock_blocks_concurrent_runs_and_releases` verifica exclusão mútua e liberação. A correção aguarda CI #649.
+
+
+## Auditoria — compatibilidade das penalidades com a regra de exploração A→B (2026-12-06)
+
+**Regra de domínio confirmada pelo usuário:** B é oculto ao indivíduo. Escolher uma direção, explorar uma área que não contém B, retornar por uma célula ou não produzir uma descoberta global não constitui erro. As únicas situações que justificam penalidade são comportamento comprovadamente sem propósito (andar a esmo/repetição improdutiva) e estagnação real (ficar sem agir).
+
+### Achados confirmados no código
+
+1. **Pressão por ausência de descoberta global (exploration.pressure): incompatível com a regra.** ExplorationPressureTracker.advance() cobra -10 após a janela inicial e em intervalos subsequentes sem record_green(). O EpisodeRunner executa esse contador no regime legacy. O contador mede ausência de descoberta verde, não ausência de movimento, propósito ou ação. Assim, uma vida pode explorar continuamente e ainda ser penalizada por não gerar verde global. Não usar esse mecanismo como punição de exploração A→B.
+2. **Terceira entrada na mesma célula (cell.repeated, -30): critério insuficiente.** No regime legacy, a terceira entrada na célula dispara a perda independentemente de evidência de que a repetição seja improdutiva. Retornar a uma célula pode fazer parte de exploração e não prova andar a esmo. Não usar a contagem isolada como punição.
+3. **Inatividade (inactivity.penalty, -50): critério mais estreito.** O código só conta passo parado quando a distância é praticamente zero e o vetor de ação é praticamente zero, por dez passos. Isso corresponde a ausência de comando e deslocamento; um comando bloqueado não é classificado como inatividade por esse contador.
+4. **Planejamento contextual / D9 (aimless_repetition): mecanismo alinhado em princípio.** A penalidade só é aplicada após dez ocorrências consecutivas classificadas como repetição conhecida improdutiva. Ações neutras/obstruídas interrompem a sequência. Porém, RepetitionTracker considera reentrada em célula visitada nos últimos dez passos como repetição; é necessário validar se esse sinal, sozinho, distingue laço sem propósito de retorno exploratório legítimo antes de considerar D9 definitivamente correto.
+5. **path.wrong: sem produtor identificado.** Não deve ser usado para classificar direção ou rota no cenário B oculto.
+
+### Configuração efetiva do A→B
+
+run_a_to_b_population.py fixa contextual_planning=True, mas resolve a ausência de --penalty-regime para legacy. Portanto, o executor A→B padrão mantém ativos justamente os mecanismos 1 e 2, apesar do planejamento contextual estar ligado. A configuração padrão precisa ser alinhada à regra de domínio; a alteração de código e seus testes ficam como próxima correção desta frente.
+
+**Classificação:** itens 1 e 2 são incompatibilidades confirmadas; item 3 é comportamento limitado, não falha confirmada; item 4 requer validação semântica; item 5 permanece capacidade sem produtor, não erro ativo.
