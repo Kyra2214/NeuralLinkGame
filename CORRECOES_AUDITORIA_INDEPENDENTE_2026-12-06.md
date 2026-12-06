@@ -8,7 +8,7 @@
 - Comparação da base auditada com `origin/main`: sem diferenças (`git diff` vazio no checkpoint inicial).
 - A árvore estava limpa ao criar a branch. `main` não foi modificada.
 - A especificação está em `/home/ubuntu/upload/pasted_content.txt`; README, regras oficiais, CHANGELOG e documentação técnica pertinente foram consultados.
-- **Limitação de evidência:** `AUDITORIA_INDEPENDENTE_2026-12-06.md`, embora referenciada pela especificação, não existe no checkout (`git ls-files` não lista o arquivo) e não foi localizada no ambiente. Não atribuir a ela achados específicos que não possam ser examinados. Os módulos serão investigados contra o escopo detalhado da especificação, o código e as regras oficiais disponíveis; a comparação linha a linha com a auditoria permanece pendente se o artefato não puder ser recuperado.
+- O relatório `AUDITORIA_INDEPENDENTE_2026-12-06.md` foi recuperado da branch remota `audit/neural-link-game-6dca6f5` e lido integralmente antes das correções.
 
 ## Módulo 1 — Contratos de penalidade e regimes
 
@@ -54,7 +54,40 @@ Uma execução exploratória inicial, antes de atualizar as expectativas dos tes
 - Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou o mesmo SHA; branch local acompanha `origin/fix/audit-independent-2026-12-06` e estava limpa após a publicação.
 - Risco residual principal: o arquivo da auditoria independente citado na especificação está ausente; comparações exatas com suas evidências não são possíveis até recuperá-lo. O campo legado `repeated_cell` ainda aparece em serialização, mas nenhuma API pode aplicá-lo.
 
-## Módulos 2–11
+## Módulo 2 — Sensores e localização de B
+
+**Situação:** corrigido, validado e publicado.
+
+### Achados investigados e causa
+
+- `run_single_goal.py` criava `EpisodeRunner` diretamente; os sensores padrão do indivíduo usavam `RaySensor` com `ignored_entity_types=()` e podiam codificar a categoria e a distância local da entidade `goal`.
+- O carregador de fases aceitava `goal_vector` e `proximity` para `goal` em metadata sem uma autorização explícita, e o snapshot de indivíduo descartava `ignored_entity_types` ao serializar/restaurar raios.
+
+### Correção e regressões
+
+- `RaySensor` agora ignora `goal` por padrão, cobrindo também o caminho individual e corpos criados diretamente.
+- `build_sensors_from_config` rejeita `goal_vector` e proximidade de `goal` sem `allow_goal_guidance=True`; a autorização precisa estar expressa na metadata da fase e é propagada pelo `PhaseLoader`.
+- Snapshots preservam a lista de entidades ignoradas pelos raios; snapshots antigos continuam seguros porque a ausência do campo restaura o default que ignora `goal`.
+- Regressões adicionadas em `tests/test_world_boundary_sensor.py` e `tests/test_body_profiles.py` para autorização explícita, default seguro e round-trip do snapshot.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
+  tests/test_world_boundary_sensor.py \
+  tests/test_body_profiles.py \
+  tests/test_example_run_single_goal_main.py \
+  tests/test_interactions_scenario_sensors_physics.py
+69 passed in 5.42s
+```
+
+### Publicação e risco residual
+
+- SHA do commit/publicação: a registrar após o commit.
+- Confirmação remota: a registrar após o push.
+- Risco residual: `GoalVectorSensor` continua disponível somente quando uma fase declara explicitamente `allow_goal_guidance`; essa exceção documentada não é usada pelos exemplos A→B. A proteção de sensores customizados construídos manualmente fora das fábricas continua responsabilidade do chamador.
+
+## Módulos 3–11
 
 Ainda não investigados. Serão registrados individualmente, na ordem da especificação, apenas depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 

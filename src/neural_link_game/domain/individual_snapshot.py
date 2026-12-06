@@ -220,7 +220,7 @@ def _sensor_to_dict(sensor: Sensor) -> dict[str, Any]:
     if isinstance(sensor, CollectiveSemanticSensor):
         return {"type": "collective_semantic_features", "feature_count": sensor.descriptor.output_size}
     if isinstance(sensor, SelfStateSensor): return {"type": "self_state", "max_speed": sensor.max_speed}
-    if isinstance(sensor, RaySensor): return {"type": "rays", "ray_count": sensor.ray_count, "max_distance": sensor.max_distance, "field_of_view_degrees": sensor.field_of_view_degrees}
+    if isinstance(sensor, RaySensor): return {"type": "rays", "ray_count": sensor.ray_count, "max_distance": sensor.max_distance, "field_of_view_degrees": sensor.field_of_view_degrees, "ignored_entity_types": list(sensor.ignored_entity_types)}
     if isinstance(sensor, ContactSensor): return {"type": "contact"}
     if isinstance(sensor, BodyDimensionsSensor): return {"type": "body_dimensions", "maximum_dimension": sensor.maximum_dimension}
     if isinstance(sensor, GoalVectorSensor): return {"type": "goal_vector", "max_distance": sensor.max_distance}
@@ -233,7 +233,7 @@ def _sensor_from_dict(data: dict[str, Any]) -> Sensor:
     if sensor_type in {"semantic_memory_features", "learned_skill_features", "collective_semantic_features"}:
         return _SnapshotMemoryFeatureSensor(sensor_type, int(data.get("feature_count", 3)))
     if sensor_type == "self_state": return SelfStateSensor(data.get("max_speed"))
-    if sensor_type == "rays": return RaySensor(data.get("ray_count", 8), data.get("max_distance", 6.0), data.get("field_of_view_degrees", 360.0))
+    if sensor_type == "rays": return RaySensor(data.get("ray_count", 8), data.get("max_distance", 6.0), data.get("field_of_view_degrees", 360.0), tuple(data.get("ignored_entity_types", ("goal",))))
     if sensor_type == "contact": return ContactSensor()
     if sensor_type == "body_dimensions": return BodyDimensionsSensor(data.get("maximum_dimension", 4.0))
     if sensor_type == "goal_vector": return GoalVectorSensor(data.get("max_distance", 8.0))

@@ -6,6 +6,13 @@
 - Regressões específicas executadas: `test_penalty_regime.py`, `test_domain_experience_scoring_movement.py`, `test_progress_feedback.py` e testes de integração de configuração/planejamento.
 - A auditoria independente referenciada na solicitação não consta no checkout nem foi localizada no ambiente; as conclusões deste módulo são sustentadas pelo código, regressões e regras oficiais disponíveis.
 
+## 2026-12-06 — Proteção antiobjetivo em todos os sensores padrão
+
+- Módulo 2 da correção da auditoria: `RaySensor` passou a ignorar `goal` por padrão, inclusive no executor individual `run_single_goal.py`.
+- `goal_vector` e proximidade de `goal` em fases configuráveis agora exigem `allow_goal_guidance=True` explícito; os exemplos A→B não usam essa autorização.
+- Snapshots de indivíduos preservam `ignored_entity_types` dos raios, mantendo a proteção após restauração.
+- Testes direcionados: 69 aprovados.
+
 ## 2026-12-06 — Conformidade da exploração A→B e penalidades
 
 - Suspensa definitivamente a penalidade de `-30` por terceira entrada em célula; repetição improdutiva continua dependendo de evidência contextual D9, nunca de contagem de visitas.

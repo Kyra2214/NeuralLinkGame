@@ -94,6 +94,7 @@ class PhaseLoader:
                     sensors=build_sensors_from_config(
                         phase.metadata.get("agent_sensors"),
                         world_bounds=(0.0, 0.0, phase.world_width, phase.world_height),
+                        allow_goal_guidance=bool(phase.metadata.get("allow_goal_guidance", False)),
                     ),
                 )
             elif body_type == "rectangle":
@@ -109,6 +110,7 @@ class PhaseLoader:
                     sensors=build_sensors_from_config(
                         phase.metadata["agent_sensors"],
                         world_bounds=(0.0, 0.0, phase.world_width, phase.world_height),
+                        allow_goal_guidance=bool(phase.metadata.get("allow_goal_guidance", False)),
                     ) if "agent_sensors" in phase.metadata else None,
                 )
             else:
