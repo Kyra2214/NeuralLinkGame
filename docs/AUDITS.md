@@ -3105,3 +3105,12 @@ Testes antigos de `tests/test_cli_main.py` que esperavam traceback (`pytest.rais
 7. **`cooperation/codec.py` (73%)** — adicionados testes para configurações inválidas, slots/payload, emissor fora do roster, valores não finitos, vetor de papel, saída sem comunicação e emissor único. Sem alteração de produção nesta frente.
 
 **Validação:** os testes foram adicionados à branch; ainda não foram executados neste ambiente. O sandbox não conseguiu clonar o repositório por indisponibilidade de resolução de `github.com`; portanto, não se declara suíte aprovada nem novos percentuais de cobertura. A execução CI será usada para validar a branch antes da integração. Não houve alteração de reward, fitness, penalidades, schema de banco ou dados de experimentos.
+
+
+## Resultado de validação — auditoria das sete coberturas (2026-12-06)
+
+- PR #18 integrado à `main` por squash: `db8f9c9` (`test(audit): expand coverage across seven modules`).
+- CI #621 executou a suíte Python: **2.173 testes passaram e 33 subtests passaram em 58,95 s**. O CI #622, já incluindo os testes adicionais de objetivos/regras semânticas, também concluiu com sucesso a etapa da suíte Python.
+- CI #623 executou a suíte sob `coverage --branch` e concluiu com sucesso a etapa que inclui o relatório dos sete módulos. Os percentuais atualizados devem ser transcritos do log do job após sua conclusão; não se devem estimar valores.
+- O workflow agora mede e imprime cobertura de linhas e branches dos sete módulos auditados.
+- O build Android não faz parte desta frente e não foi investigado, conforme escopo definido. A validação Python e o relatório de cobertura são os critérios usados aqui.
