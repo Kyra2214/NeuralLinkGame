@@ -4,12 +4,12 @@
 **Base oficial:** `main`  
 **Commit de referência:** [`4805163`](https://github.com/Kyra2214/NeuralLinkGame/commit/4805163)
 
-## Retomada — remoção dos ramos legacy inalcançáveis do CLI A→B (2026-12-06)
+## Retomada — remoção completa do modo legacy de memória A→B (2026-12-06)
 
-- O `main` de `run_a_to_b_population.py` agora inicializa e relata somente a arquitetura de memória 2+X: foram removidos a tabela de IDs por arquitetura, a validação de cinco indivíduos, a criação de bancos legacy e o resumo alternativo legacy.
-- A compatibilidade direta de `_make_life(population_memory=None)` foi preservada para a migração coordenada dos helpers/testes; a remoção total do ramo permanece como módulo posterior, não como efeito colateral desta alteração.
-- Validações executadas: `compileall` do módulo alterado e `git diff --check`, sem erros. `pytest` não foi executado porque não está instalado no ambiente atual.
-- Próximo passo: documentar, commitar e enviar este módulo; depois migrar/remover coordenadamente o caminho legacy restante ou corrigir o próximo erro confirmado, sem retomar cobertura/build antes dessas correções.
+- O `main` e `_make_life` de `run_a_to_b_population.py` agora têm somente o contrato de memória 2+X; foram removidos todos os caminhos de criação, configuração e resumo legacy.
+- Os testes comuns de `test_example_run_a_to_b_make_life.py` foram migrados de `Env.legacy` para `Env.plus_x`; foram removidos apenas os testes exclusivos do contrato antigo.
+- Validações executadas: `compileall` da fonte e dos testes alterados e `git diff --check`, sem erros. `pytest` não foi executado porque não está instalado no ambiente atual.
+- Próximo passo: documentar, commitar e enviar este módulo; depois corrigir o próximo erro confirmado, sem retomar cobertura/build antes dessas correções.
 
 ## Retomada — investigação isolada de `phase_payload` (2026-12-05)
 
@@ -55,7 +55,7 @@
 
 - Investigação somente documental concluída sobre o estado atual: inventário AST de `src/` com 1.249 definições e **1.222 funções/métodos não triviais**.
 - 1.214 têm referência estática nominal; 8 não aparecem como chamada nominal. A revisão de decorators e protocolos reclassificou 7 como hooks/operadores/iterador lazy/APIs potenciais. O único candidato sem consumidor interno identificado é `src/neural_link_game/persistence/phase_codec.py:30 phase_payload`; nada foi removido.
-- Nenhuma função foi comprovadamente inalcançável. O ramo de `memory_architecture="legacy"` é inalcançável pelo `main` A→B porque ele fixa `2+x`, mas continua como compatibilidade diretamente chamável e coberta por helpers/testes. O `penalty_regime="legacy"` é independente e continua uma opção real.
+- Nenhuma função foi comprovadamente inalcançável na varredura original. O ramo de `memory_architecture="legacy"` foi posteriormente removido do CLI, da fábrica e dos helpers/testes; `penalty_regime="legacy"` é independente e continua uma opção real.
 - As diferenças históricas entre 157, 104, 33 e 22/23, a lista detalhada dos oito candidatos, limitações e recomendações estão em `docs/AUDITS.md`; o resumo também está no topo de `CHANGELOG.md`.
 - **Não executados nesta etapa:** teste geral, cobertura dinâmica, build, benchmark e auditoria final. **Próximo passo pendente de decisão:** definir o destino de `phase_payload`, das duas APIs públicas potenciais (`ComponentHost.__contains__` e `IndividualSpatialMap.__len__`) e do caminho de memória legacy antes da etapa dinâmica final.
 

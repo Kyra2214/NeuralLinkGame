@@ -8,6 +8,10 @@
 
 O ponto de entrada `run_a_to_b_population.main` deve operar somente com a arquitetura 2+X. Foram removidos do `main` os ramos legacy inalcançáveis e seus artefatos de resumo. A compatibilidade direta de `_make_life(population_memory=None)` fica preservada temporariamente para migração coordenada de helpers e testes; a remoção total será uma etapa separada e não deve ser inferida a partir desta limpeza do CLI.
 
+## Decisão posterior — fábrica e testes somente 2+X (2026-12-06)
+
+A migração coordenada foi concluída: `_make_life` exige `PopulationMemoryManager`, os testes comuns usam `Env.plus_x` e os testes que verificavam a ausência de recursos 2+X foram removidos. O modo legacy de arquitetura de memória deixa de ser contrato suportado. `penalty_regime="legacy"` permanece independente e suportado.
+
 
 ---
 

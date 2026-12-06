@@ -1,9 +1,15 @@
 # Changelog
 
+## 2026-12-06 — Remoção completa do modo legacy de memória A→B
+
+- `_make_life` passou a exigir `PopulationMemoryManager` e usa exclusivamente os recursos de memória 2+X; foram removidos os condicionais, memórias e metadados do modo legacy.
+- `test_example_run_a_to_b_make_life.py` foi migrado para `Env.plus_x`; testes que verificavam a ausência de recursos 2+X foram removidos por não representarem mais um contrato suportado.
+- `compileall` e `git diff --check` passaram. `pytest` não foi executado porque não está instalado no ambiente atual.
+
 ## 2026-12-06 — Remoção dos ramos legacy inalcançáveis do CLI A→B
 
 - O `main` de `run_a_to_b_population.py` passou a inicializar e relatar explicitamente somente a arquitetura 2+X; foram removidos os ramos CLI de ID legacy, validação de cinco indivíduos, bancos alternativos e resumo legacy.
-- `_make_life(population_memory=None)` permanece compatível temporariamente para permitir a migração coordenada dos testes/helpers em módulo próprio.
+- O módulo anterior havia removido apenas os ramos CLI; esta etapa conclui a migração coordenada da fábrica e dos testes.
 - `compileall` e `git diff --check` passaram. `pytest` não foi executado porque não está instalado no ambiente atual.
 
 ## 2026-12-06 — Auditoria do build Android bloqueada por infraestrutura

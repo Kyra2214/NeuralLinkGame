@@ -39,16 +39,6 @@ class Env:
         self.knowledge = SemanticKnowledgeMemory(root / "ind.sqlite3", table_name="interpreted_semantic_evidence")
         self.config = SimulationConfig(seed=7, max_steps_per_episode=400)
 
-    def legacy(self, serial=3, **overrides):
-        options = dict(
-            phase=PHASE, config=self.config, serial=serial, seed=7,
-            collective_memory=self.collective, world_knowledge=self.world,
-            semantic_memory=self.semantic, learning_memory=self.learning,
-            semantic_knowledge=self.knowledge,
-        )
-        options.update(overrides)
-        return mod._make_life(**options)
-
     def plus_x(self, serial=0, manager=None, **overrides):
         manager = manager or PopulationMemoryManager(self.root / "memory")
         self.manager = manager
@@ -74,43 +64,17 @@ def weights(life):
     return [[list(n) for n in layer] for layer in life.agent.brain.weights]
 
 
-# ------------------------------------------------------------------ identidade e legado
+# ------------------------------------------------------------------ identidade
 def test_ids_use_the_zero_padded_serial(tmp_path):
-    life = Env(tmp_path).legacy(serial=42)
+    life = Env(tmp_path).plus_x(serial=42)
     assert life.agent_id == "a-to-b-individual-000042"
     assert life.brain_id == "a-to-b-brain-000042"
     assert meta(life)["life_serial"] == 42 and meta(life)["brain_id"] == "a-to-b-brain-000042"
 
 
-def test_legacy_life_has_no_2plusx_features(tmp_path):
-    env = Env(tmp_path)
-    life = env.legacy(enriched_chat_decision=True)
-    assert life.spatial_chat_decision_enabled is False
-    assert life.collective_publish_enabled is False
-    assert life.collective_publish_decision_enabled is False
-    assert life.spatial_chat_enriched_enabled is False
-    assert life.collective_evidence_overlay is False
-    assert life.individual_memory is None and life.population_memory is None
-    assert life.inherited_knowledge == ()
-    assert life.collective_baseline is None and life.collective_excluded_senders == ()
-    assert meta(life)["experiment"] == "a-to-b-legacy"
-    assert meta(life)["inherited_knowledge_records"] == 0
-    assert meta(life)["enriched_chat_decision"] is False
-
-
-def test_legacy_life_uses_the_given_memories(tmp_path):
-    env = Env(tmp_path)
-    life = env.legacy()
-    assert life.semantic_memory is env.semantic
-    assert life.learning_memory is env.learning
-    assert life.semantic_knowledge_memory is env.knowledge
-    assert life.collective_memory is env.collective
-    assert life.world_knowledge_memory is env.world
-
-
 def test_shared_memory_hooks_and_policies(tmp_path):
     env = Env(tmp_path)
-    life = env.legacy()
+    life = env.plus_x()
     assert life.discovery_classifier == env.collective.classify_and_record
     assert life.discovery_validation_checker == env.collective.is_validated
     assert life.memory_decision_policy is None and life.episodic_replay_policy is None
@@ -121,25 +85,25 @@ def test_shared_memory_hooks_and_policies(tmp_path):
 
 def test_configuration_flags_are_forwarded(tmp_path):
     env = Env(tmp_path)
-    off = env.legacy(individual_map_sensor=False, contextual_planning=False, penalty_regime="contextual")
+    off = env.plus_x(individual_map_sensor=False, contextual_planning=False, penalty_regime="contextual")
     assert off.individual_map_sensor_enabled is False and off.contextual_planning_enabled is False
     assert off.penalty_regime == "contextual"
     assert meta(off)["individual_map_sensor"] is False
     assert meta(off)["contextual_planning_enabled"] is False
     assert meta(off)["penalty_regime"] == "contextual"
-    on = env.legacy(serial=4)
+    on = env.plus_x(serial=4)
     assert on.individual_map_sensor_enabled is True and on.contextual_planning_enabled is True
     assert on.penalty_regime == "legacy" and meta(on)["penalty_regime"] == "legacy"
 
 
 def test_experiment_id_overrides_the_default(tmp_path):
     env = Env(tmp_path)
-    assert meta(env.legacy(experiment_id="custom-run"))["experiment"] == "custom-run"
+    assert meta(env.plus_x(experiment_id="custom-run"))["experiment"] == "custom-run"
     assert meta(env.plus_x(experiment_id="custom-run"))["experiment"] == "custom-run"
 
 
 def test_birth_metadata_is_recorded(tmp_path):
-    life = Env(tmp_path).legacy(generation=5, birth_reason="replacement", parent_score=77, alpha_parent_id="pai")
+    life = Env(tmp_path).plus_x(generation=5, birth_reason="replacement", parent_score=77, alpha_parent_id="pai")
     m = meta(life)
     assert (m["generation"], life.generation) == (5, 5)
     assert m["birth_reason"] == "replacement" and m["parent_score_at_birth"] == 77
@@ -151,7 +115,7 @@ def test_birth_metadata_is_recorded(tmp_path):
 
 
 def test_default_birth_metadata(tmp_path):
-    m = meta(Env(tmp_path).legacy())
+    m = meta(Env(tmp_path).plus_x())
     assert m["birth_reason"] == "initial_population" and m["parent_score_at_birth"] is None
     assert m["alpha_parent_id"] is None and m["lineage_inheritance"] == "new_random_lineage"
     assert m["generation"] == 0 and m["mutation_strength"] == 0.0
@@ -160,7 +124,7 @@ def test_default_birth_metadata(tmp_path):
 
 # ------------------------------------------------------------------------------ sensores
 def test_goal_is_hidden_from_observations_and_memory_sensors_come_last(tmp_path):
-    life = Env(tmp_path).legacy()
+    life = Env(tmp_path).plus_x()
     found = sensors(life)
     assert not any(isinstance(s, GoalVectorSensor) for s in found)
     assert [type(s) for s in found[-3:]] == list(MEMORY_SENSORS)
@@ -170,13 +134,13 @@ def test_goal_is_hidden_from_observations_and_memory_sensors_come_last(tmp_path)
 
 
 def test_ray_sensors_ignore_goal_entities(tmp_path):
-    life = Env(tmp_path).legacy()
+    life = Env(tmp_path).plus_x()
     rays = [s for s in sensors(life) if isinstance(s, RaySensor)]
     assert rays and all("goal" in s.ignored_entity_types for s in rays)
 
 
 def test_semantic_base_size_counts_only_the_base_sensors(tmp_path):
-    life = Env(tmp_path).legacy()
+    life = Env(tmp_path).plus_x()
     found = sensors(life)
     base = [s for s in found if not isinstance(s, MEMORY_SENSORS)]
     assert life.semantic_memory_base_size == sum(s.descriptor.output_size for s in base)
@@ -195,7 +159,7 @@ class _GoalProximityRunner(EpisodeRunner):
 
 def test_proximity_sensors_drop_goal_targets(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "EpisodeRunner", _GoalProximityRunner)
-    life = Env(tmp_path).legacy()
+    life = Env(tmp_path).plus_x()
     targets = [s.target_types for s in sensors(life) if isinstance(s, ProximitySensor)]
     assert ("goal",) not in targets and ("goal", "key") not in targets
     assert ("key",) in targets
@@ -205,7 +169,7 @@ def test_proximity_sensors_drop_goal_targets(tmp_path, monkeypatch):
 
 # --------------------------------------------------------------------------------- cérebro
 def test_new_brain_shape_matches_sensor_and_action_sizes(tmp_path):
-    life = Env(tmp_path).legacy()
+    life = Env(tmp_path).plus_x()
     suite = life.agent.get_component(SensorSuite)
     config = life.agent.brain.config
     assert config.hidden_layers == (16, 12)
@@ -220,13 +184,13 @@ def test_new_brain_is_deterministic_by_seed_and_serial(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
     a, b = Env(tmp_path / "a"), Env(tmp_path / "b")
-    assert weights(a.legacy(serial=1)) == weights(b.legacy(serial=1))
-    assert weights(a.legacy(serial=1)) != weights(a.legacy(serial=2))
-    assert weights(a.legacy(serial=1, seed=8)) != weights(a.legacy(serial=1, seed=7))
+    assert weights(a.plus_x(serial=1)) == weights(b.plus_x(serial=1))
+    assert weights(a.plus_x(serial=1)) != weights(a.plus_x(serial=2))
+    assert weights(a.plus_x(serial=1, seed=8)) != weights(a.plus_x(serial=1, seed=7))
 
 
 def _parent(env, serial=0):
-    return env.legacy(serial=serial).agent.brain
+    return env.plus_x(serial=serial).agent.brain
 
 
 def _serial_with_topology(seed, want):
@@ -242,7 +206,7 @@ def test_inherited_brain_is_mutated_and_the_parent_is_untouched(tmp_path):
     parent = _parent(env)
     before = [[list(n) for n in layer] for layer in parent.weights]
     serial = _serial_with_topology(7, False)
-    child = env.legacy(serial=serial, inherited_brain=parent, alpha_parent_id="pai", mutation_strength=0.3)
+    child = env.plus_x(serial=serial, inherited_brain=parent, alpha_parent_id="pai", mutation_strength=0.3)
     assert [[list(n) for n in layer] for layer in parent.weights] == before
     assert weights(child) != before
     m = meta(child)
@@ -256,8 +220,8 @@ def test_inherited_brain_is_deterministic(tmp_path):
     env = Env(tmp_path)
     parent = _parent(env)
     serial = _serial_with_topology(7, False)
-    a = env.legacy(serial=serial, inherited_brain=parent)
-    b = env.legacy(serial=serial, inherited_brain=parent)
+    a = env.plus_x(serial=serial, inherited_brain=parent)
+    b = env.plus_x(serial=serial, inherited_brain=parent)
     assert weights(a) == weights(b)
     assert meta(a)["mutation_strength"] == 0.15
 
@@ -266,7 +230,7 @@ def test_topology_mutation_branch_follows_the_seeded_draw(tmp_path):
     env = Env(tmp_path)
     parent = _parent(env)
     serial = _serial_with_topology(7, True)
-    child = env.legacy(serial=serial, inherited_brain=parent)
+    child = env.plus_x(serial=serial, inherited_brain=parent)
     m = meta(child)
     assert m["topology_mutation"] is not None
     assert child.genetic_metadata["topology_mutation"] == m["topology_mutation"]
@@ -279,7 +243,7 @@ def test_small_inherited_brain_is_expanded_to_the_current_sizes(tmp_path):
     reference = _parent(env)
     small = NeuralNetwork(NeuralNetworkConfig(input_size=5, hidden_layers=(16, 12), output_size=1), seed=3)
     serial = _serial_with_topology(7, False)
-    child = env.legacy(serial=serial, inherited_brain=small)
+    child = env.plus_x(serial=serial, inherited_brain=small)
     config = child.agent.brain.config
     assert config.input_size == reference.config.input_size
     assert config.output_size == reference.config.output_size
@@ -297,14 +261,14 @@ def test_mutation_strength_has_a_floor_for_the_noise(tmp_path, monkeypatch):
     env = Env(tmp_path)
     parent = _parent(env)
     serial = _serial_with_topology(7, False)
-    env.legacy(serial=serial, inherited_brain=parent, mutation_strength=0.0)
-    env.legacy(serial=serial, inherited_brain=parent, mutation_strength=0.4)
+    env.plus_x(serial=serial, inherited_brain=parent, mutation_strength=0.0)
+    env.plus_x(serial=serial, inherited_brain=parent, mutation_strength=0.4)
     assert seen == [0.01, 0.4]
 
 
 # ---------------------------------------------------------------------------- mapa próprio
 def test_spawn_cell_is_known_without_any_reward(tmp_path):
-    life = Env(tmp_path).legacy()
+    life = Env(tmp_path).plus_x()
     cell = world_to_cell(life.spawn_position.x, life.spawn_position.y)
     assert life.individual_map.knows(cell)
     assert life.score_tracker.score == 0
@@ -351,15 +315,6 @@ def test_2plusx_message_cursor_starts_at_the_latest_message(tmp_path):
     assert newborn._collective_message_cursor == last == env.world.latest_message_id(map_id=MAP_ID)
 
 
-def test_legacy_life_does_not_move_the_message_cursor(tmp_path):
-    env = Env(tmp_path)
-    env.world.publish_message(
-        map_id=MAP_ID, sender_id="outro", generation=0, episode_id="e1", tick=1,
-        message_type="aviso", payload={"tick": 1},
-    )
-    assert env.legacy()._collective_message_cursor == 0
-
-
 def test_2plusx_with_deposit_sets_baseline_and_excluded_senders(tmp_path):
     env = Env(tmp_path)
     manager = PopulationMemoryManager(tmp_path / "memory")
@@ -368,13 +323,6 @@ def test_2plusx_with_deposit_sets_baseline_and_excluded_senders(tmp_path):
     assert life.collective_excluded_senders == ("pai", "avo")
     assert life.collective_baseline["lazy_contexts"] and life.collective_baseline["contexts"] == ()
     assert "as_of" in life.collective_baseline
-
-
-def test_deposit_without_population_memory_is_ignored(tmp_path):
-    env = Env(tmp_path)
-    deposit = CollectiveExperienceDeposit(tmp_path / "dep.sqlite3")
-    life = env.legacy(experience_deposit=deposit, lineage_sender_ids=("pai",))
-    assert life.collective_baseline is None and life.collective_excluded_senders == ()
 
 
 def test_2plusx_inherits_records_from_the_parent_memory(tmp_path):
@@ -415,7 +363,7 @@ def test_proximity_sensor_with_only_goal_is_dropped_not_emptied(tmp_path, monkey
     raw = [s for s in EpisodeRunner(PHASE, individual_id="raw").agent.get_component(SensorSuite).sensors
            if isinstance(s, ProximitySensor)]
     monkeypatch.setattr(mod, "EpisodeRunner", _GoalProximityRunner)
-    life = Env(tmp_path).legacy()
+    life = Env(tmp_path).plus_x()
     found = [s for s in sensors(life) if isinstance(s, ProximitySensor)]
     assert all(s.target_types for s in found)
     # ("goal",) some; ("goal", "key") vira ("key",): um sensor a mais que o original.
@@ -427,8 +375,8 @@ def test_topology_threshold_is_ten_percent(tmp_path):
     parent = _parent(env)
     mid = _serial_with_draw(7, 0.10, 0.5)
     low = _serial_with_draw(7, 0.0, 0.10)
-    assert meta(env.legacy(serial=mid, inherited_brain=parent))["topology_mutation"] is None
-    assert meta(env.legacy(serial=low, inherited_brain=parent))["topology_mutation"] is not None
+    assert meta(env.plus_x(serial=mid, inherited_brain=parent))["topology_mutation"] is None
+    assert meta(env.plus_x(serial=low, inherited_brain=parent))["topology_mutation"] is not None
 
 
 def test_mutation_configuration_and_seeds_are_passed_through(tmp_path, monkeypatch):
@@ -468,7 +416,7 @@ def test_mutation_configuration_and_seeds_are_passed_through(tmp_path, monkeypat
     env = Env(tmp_path)
     parent = _parent(env)
     serial = _serial_with_draw(7, 0.0, 0.10)
-    child = env.legacy(serial=serial, inherited_brain=parent)
+    child = env.plus_x(serial=serial, inherited_brain=parent)
 
     assert calls["config"][0]["parameter_probability"] == 0.08
     assert calls["config"][0]["ensure_at_least_one"] is True

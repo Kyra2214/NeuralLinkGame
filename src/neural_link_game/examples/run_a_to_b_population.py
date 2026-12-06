@@ -170,7 +170,7 @@ def _make_life(
     birth_reason: str = "initial_population",
     parent_score: int | None = None,
     mutation_strength: float = 0.15,
-    population_memory: PopulationMemoryManager | None = None,
+    population_memory: PopulationMemoryManager,
     parent_memory_id: str | None = None,
     parent_memory_generation: int = 0,
     experiment_id: str | None = None,
@@ -184,36 +184,32 @@ def _make_life(
 ) -> EpisodeRunner:
     individual_id = f"a-to-b-individual-{serial:06d}"
     brain_id = f"a-to-b-brain-{serial:06d}"
-    individual_memory = None
-    inherited_knowledge = ()
-    if population_memory is not None:
-        individual_memory = population_memory.acquire(individual_id)
-        inherited_knowledge = population_memory.load_inheritance(
-            parent_id=parent_memory_id, child_id=individual_id,
-            child_memory=individual_memory,
-            parent_generation=parent_memory_generation,
-            parent_episode_id=parent_memory_episode_id,
-        )
-        semantic_memory = SemanticMemory(
-            individual_memory.database_path, inherited_records=inherited_knowledge
-        )
-        learning_memory = LearningMemoryRepository(
-            individual_memory.database_path, inherited_records=inherited_knowledge
-        )
-        semantic_knowledge = SemanticKnowledgeMemory(
-            individual_memory.database_path,
-            table_name="interpreted_semantic_evidence",
-            inherited_records=inherited_knowledge,
-        )
+    individual_memory = population_memory.acquire(individual_id)
+    inherited_knowledge = population_memory.load_inheritance(
+        parent_id=parent_memory_id, child_id=individual_id,
+        child_memory=individual_memory,
+        parent_generation=parent_memory_generation,
+        parent_episode_id=parent_memory_episode_id,
+    )
+    semantic_memory = SemanticMemory(
+        individual_memory.database_path, inherited_records=inherited_knowledge
+    )
+    learning_memory = LearningMemoryRepository(
+        individual_memory.database_path, inherited_records=inherited_knowledge
+    )
+    semantic_knowledge = SemanticKnowledgeMemory(
+        individual_memory.database_path,
+        table_name="interpreted_semantic_evidence",
+        inherited_records=inherited_knowledge,
+    )
     episode = EpisodeRunner(phase, config, individual_id=individual_id)
-    episode.spatial_chat_decision_enabled = population_memory is not None
+    episode.spatial_chat_decision_enabled = True
     # Na arquitetura 2+X, cada indivíduo ganha uma saída neural própria para
-    # compartilhar ou reter a experiência pendente. Sem depósito individual,
-    # o modo legado permanece inalterado.
-    episode.collective_publish_enabled = population_memory is not None
-    episode.collective_publish_decision_enabled = population_memory is not None
+    # compartilhar ou reter a experiência pendente.
+    episode.collective_publish_enabled = True
+    episode.collective_publish_decision_enabled = True
     episode.individual_map_sensor_enabled = individual_map_sensor
-    episode.spatial_chat_enriched_enabled = enriched_chat_decision and population_memory is not None
+    episode.spatial_chat_enriched_enabled = enriched_chat_decision
     episode.contextual_planning_enabled = contextual_planning
     sensor_suite = episode.agent.get_component(SensorSuite)
     # O destino existe para o motor verificar a vitória, mas não entra nas observações.
@@ -329,36 +325,35 @@ def _make_life(
     spawn_cell = world_to_cell(episode.spawn_position.x, episode.spawn_position.y)
     # O ponto de nascimento é conhecido pelo próprio indivíduo, mas não concede recompensa de descoberta.
     episode._record_spatial_visit(spawn_cell, spawn_cell)
-    if population_memory is not None:
-        birth_map_id = f"{phase.phase_id}:revision:{phase.revision}:grid:10"
-        if experience_deposit is not None:
-            # Arquivar antes de posicionar o cursor: nada do que já foi dito se perde e o chat
-            # em andamento não é relido; a linha de base vem do depósito, sem a própria linhagem.
-            _archive_collective_chat(experience_deposit, world_knowledge, birth_map_id)
-            episode.collective_baseline = experience_deposit.baseline(
-                birth_map_id, exclude_senders=lineage_sender_ids, include_contexts=False
+    birth_map_id = f"{phase.phase_id}:revision:{phase.revision}:grid:10"
+    if experience_deposit is not None:
+        # Arquivar antes de posicionar o cursor: nada do que já foi dito se perde e o chat
+        # em andamento não é relido; a linha de base vem do depósito, sem a própria linhagem.
+        _archive_collective_chat(experience_deposit, world_knowledge, birth_map_id)
+        episode.collective_baseline = experience_deposit.baseline(
+            birth_map_id, exclude_senders=lineage_sender_ids, include_contexts=False
+        )
+        episode.collective_excluded_senders = lineage_sender_ids
+        # Overlay somente leitura: o recém-nascido enxerga o que a população já viveu,
+        # consultado por contexto e congelado no cursor do nascimento (sem copiar o catálogo).
+        birth_cursor = episode.collective_baseline["as_of"]
+        semantic_memory.set_collective_baseline_provider(
+            lambda signature: experience_deposit.baseline_context(
+                birth_map_id, signature, as_of=birth_cursor,
+                exclude_senders=lineage_sender_ids,
             )
-            episode.collective_excluded_senders = lineage_sender_ids
-            # Overlay somente leitura: o recém-nascido enxerga o que a população já viveu,
-            # consultado por contexto e congelado no cursor do nascimento (sem copiar o catálogo).
-            birth_cursor = episode.collective_baseline["as_of"]
-            semantic_memory.set_collective_baseline_provider(
-                lambda signature: experience_deposit.baseline_context(
-                    birth_map_id, signature, as_of=birth_cursor,
-                    exclude_senders=lineage_sender_ids,
-                )
-            )
-        episode._collective_message_cursor = world_knowledge.latest_message_id(map_id=birth_map_id)
+        )
+    episode._collective_message_cursor = world_knowledge.latest_message_id(map_id=birth_map_id)
     # O indivíduo publica e consulta o chat continuamente; o TTL curto limita a retenção.
     # Evidências coletivas entram como sobreposição somente leitura, nunca como comando.
     episode.collective_receive_mode = "continuous"
-    episode.collective_evidence_overlay = population_memory is not None
+    episode.collective_evidence_overlay = True
     # O experimento persiste apenas conhecimento consolidado, nunca trajetórias completas.
     episode.episodic_replay_policy = None
     episode.recorder.set_metadata(
         "experiment",
         experiment_id if experiment_id is not None
-        else (DEFAULT_EXPERIMENT_ID if population_memory is not None else "a-to-b-legacy"),
+        else DEFAULT_EXPERIMENT_ID,
     )
     episode.recorder.set_metadata("life_serial", serial)
     episode.recorder.set_metadata("memory_scope", "consolidated_learning_only")
@@ -718,12 +713,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
                     child_generation = parent_generation + 1 if parent_id else 0
                     inheritance = "mutated_brain" if parent_brain is not None else "new_random_lineage"
-                    if population_memory is not None:
-                        population_memory.consolidate_and_release(
-                            individual_id=episode.agent_id,
-                            generation=episode.generation,
-                            episode_id=episode.episode_id,
-                        )
+                    population_memory.consolidate_and_release(
+                        individual_id=episode.agent_id,
+                        generation=episode.generation,
+                        episode_id=episode.episode_id,
+                    )
 
                     replacement = _make_life(
                         phase=phase,
@@ -891,7 +885,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             round_scope.__exit__(*sys.exc_info())
 
     curiosity_archive.flush()
-    if winner is not None and population_memory is not None:
+    if winner is not None:
         population_memory.consolidate_and_release(
             individual_id=winner.agent_id,
             generation=winner.generation,

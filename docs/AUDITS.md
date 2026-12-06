@@ -2,7 +2,7 @@
 
 ## Módulo: remoção dos ramos legacy inalcançáveis do CLI A→B — 2026-12-06
 
-O `main` de `run_a_to_b_population.py` fixa a arquitetura 2+X e não oferece opção CLI para selecionar `legacy`. Foram removidos do ponto de entrada a tabela de IDs por arquitetura, a validação de cinco indivíduos, a criação alternativa de bancos legados e o fallback de resumo legacy. O `main` agora cria e relata explicitamente a memória 2+X. A compatibilidade direta de `_make_life(population_memory=None)` permanece deliberadamente para a etapa coordenada de migração dos helpers/testes; portanto, este módulo não declara a remoção total do ramo legado.
+O `main` de `run_a_to_b_population.py` fixa a arquitetura 2+X e não oferece opção CLI para selecionar `legacy`. Foram removidos a tabela de IDs por arquitetura, a validação de cinco indivíduos, a criação alternativa de bancos legados, o fallback de resumo legacy e a compatibilidade direta de `_make_life(population_memory=None)`. Os testes comuns da fábrica foram migrados para `Env.plus_x`; foram removidos somente os testes que afirmavam explicitamente a ausência de recursos 2+X. O executor e sua fábrica agora têm um único contrato de memória: 2+X.
 
 Validação realizada: `python3 -m compileall -q src/neural_link_game/examples/run_a_to_b_population.py` e `git diff --check`, ambos sem saída de erro. `pytest` não foi executado neste ambiente porque o módulo não está instalado.
 
@@ -77,7 +77,7 @@ Além da AST, foram consultados imports, `__all__`, `__getattr__`, `getattr`/`se
 
 ### Legado e código potencialmente morto fora dos oito
 
-Há uma distinção necessária entre arquitetura de memória e regime de penalidade. `penalty_regime="legacy"` continua sendo uma opção real e documentada; não é código morto. Já `memory_architecture="legacy"` permanece implementada em `_make_life` e é exercitada pelos helpers/testes de `test_example_run_a_to_b_make_life.py`, mas o `main` atual fixa `args.memory_architecture = "2+x"` em `run_a_to_b_population.py:407`. Assim, o ramo do `main` que exige cinco indivíduos (`:422`), cria memórias legadas (`:443–446`) e monta o resumo `"architecture": "legacy"` (`:974–984`) é **inalcançável a partir da CLI atual**, embora a função/fábrica legacy continue chamável diretamente. Isso é um cluster legado de compatibilidade, não uma função comprovadamente inalcançável.
+Há uma distinção necessária entre arquitetura de memória e regime de penalidade. `penalty_regime="legacy"` continua sendo uma opção real e documentada; não é código morto. O antigo `memory_architecture="legacy"` foi removido do `main`, de `_make_life` e dos helpers/testes no módulo documentado acima. O executor A→B possui agora somente a arquitetura 2+X.
 
 O módulo `src/neural_link_game/cli.py` é um alias curto que reexporta `main` e permite execução como módulo; não tem consumidor interno textual, mas pode ser uma interface externa de compatibilidade. Os entry points oficiais de `pyproject.toml` apontam para `neural_link_game.__main__:main`, portanto não deve ser contado como morto sem decisão de compatibilidade.
 
