@@ -167,3 +167,70 @@ def test_invalid_arguments_are_rejected():
     tracker = RepetitionTracker((0, 0))
     with pytest.raises(TypeError):
         tracker.observe((1, 0), movement_command=1, novel_for_individual=False)
+
+
+
+def test_replanning_alone_does_not_count_as_purpose_or_clear_d9_streak():
+    planner = ContextualPlanning()
+    planner.declare_plan(PlanIntent(
+        purpose="first intention",
+        declared_at_step=0,
+        target_ref="cell:9",
+        target_knowledge=TargetKnowledge.KNOWN,
+    ))
+    for tick in range(1, 6):
+        result = planner.assess(ActionAssessment(
+            tick=tick,
+            repeated_known_unproductive_behavior=True,
+        ))
+        assert not result.purposeful
+        assert result.unproductive_streak == tick
+        assert result.penalty_delta == 0
+
+    planner.declare_plan(PlanIntent(
+        purpose="new intention",
+        declared_at_step=5,
+        target_ref="cell:8",
+        target_knowledge=TargetKnowledge.KNOWN,
+    ))
+    changed_plan = planner.assess(ActionAssessment(tick=6))
+    assert not changed_plan.purposeful
+    assert changed_plan.reason == "replanned_without_action_evidence"
+    assert changed_plan.unproductive_streak == 5
+    assert changed_plan.penalty_delta == 0
+
+    for tick in range(7, 12):
+        result = planner.assess(ActionAssessment(
+            tick=tick,
+            repeated_known_unproductive_behavior=True,
+        ))
+    assert result.unproductive_streak == 0
+    assert result.penalty_delta == -1
+    assert planner.total_penalties == 1
+
+
+def test_replanning_with_real_exploration_evidence_clears_d9_streak():
+    planner = ContextualPlanning()
+    planner.declare_plan(PlanIntent(
+        purpose="first intention",
+        declared_at_step=0,
+        target_ref="cell:9",
+        target_knowledge=TargetKnowledge.KNOWN,
+    ))
+    for tick in range(1, 4):
+        planner.assess(ActionAssessment(
+            tick=tick,
+            repeated_known_unproductive_behavior=True,
+        ))
+    planner.declare_plan(PlanIntent(
+        purpose="explore",
+        declared_at_step=3,
+    ))
+    result = planner.assess(ActionAssessment(
+        tick=4,
+        consistent_with_plan=True,
+    ))
+    assert result.purposeful
+    assert result.reason == "exploring_within_declared_plan"
+    assert result.unproductive_streak == 0
+    assert result.penalty_delta == 0
