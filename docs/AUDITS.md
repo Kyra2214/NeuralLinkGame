@@ -3303,3 +3303,11 @@ Isso é diferente do nome de tabela `world_facts`: também não existe tabela co
 A leitura de `load_inheritance()` revelou um cenário ainda não coberto: um filho pode receber um snapshot `live-*` enquanto o pai está vivo; se o ancestral consolidar depois, os hashes do snapshot passam a constar em `knowledge_evidence`. Na próxima geração, o filtro pode descartar o snapshot por já estar publicado, embora o pai ainda não possua uma referência canônica em `individual_knowledge_refs` para aquele registro. Nesse cenário, o descendente seguinte pode deixar de receber o conhecimento.
 
 Foi acrescentado `test_2plusx_live_snapshot_remains_inheritable_after_ancestor_consolidates`, reproduzindo avô vivo → nascimento do pai → consolidação do avô → nascimento do neto enquanto o pai ainda está vivo. O teste aguarda CI antes de classificar a hipótese como defeito confirmado e implementar a reconciliação da referência canônica.
+
+### Frente 1 — defeito confirmado e correção da referência canônica após consolidação tardia (2026-12-06)
+
+A CI #642 reproduziu a hipótese: `test_2plusx_live_snapshot_remains_inheritable_after_ancestor_consolidates` falhou porque o neto recebeu zero contextos semânticos. O avô consolidou a evidência depois do nascimento do pai; o snapshot `live-*` foi filtrado como já publicado, mas a referência canônica não havia sido ligada ao pai.
+
+Correção em `PopulationMemoryManager.load_inheritance()`: antes de consultar as referências do pai, o método verifica quais evidências dos snapshots ativos já existem em `knowledge_evidence`. Para cada snapshot publicado, liga o pai ao `knowledge_records` canônico correspondente e, na mesma transação, copia essa referência para o filho. O protocolo é idempotente (`INSERT OR IGNORE`) e não copia payload nem evidência. Hashes imutáveis são considerados publicados pela existência; `learned-skill`, cujo hash estável admite atualização, continua comparando `recorded_at`.
+
+Regressão original preservada. A correção aguarda CI #643; não marcar a frente 1 como concluída até o cenário tardio e a cadeia de três gerações passarem juntos.

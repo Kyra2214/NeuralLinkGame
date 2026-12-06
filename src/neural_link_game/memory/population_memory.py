@@ -865,7 +865,67 @@ class PopulationMemoryManager:
             return ()
 
         inherited_by_key: dict[str, InheritedKnowledge] = {}
+        parent_memory = self._active.get(parent_id)
+        parent_snapshots = (
+            parent_memory.inherited_snapshot_records()
+            if parent_memory is not None else ()
+        )
+        candidate_hashes = [
+            evidence_item["evidence_hash"]
+            for snapshot in parent_snapshots
+            for evidence_item in snapshot["evidence"]
+        ]
+        published_at: dict[str, float] = {}
+
+        def evidence_is_published(kind: str, evidence_item: dict[str, Any]) -> bool:
+            stored_at = published_at.get(str(evidence_item["evidence_hash"]))
+            if stored_at is None:
+                return False
+            # learned-skill usa um hash estável por indivíduo/habilidade e pode
+            # atualizar o mesmo registro; os demais hashes representam evidência imutável.
+            return kind != "learned-skill" or stored_at >= float(evidence_item["recorded_at"])
+
+        reconciled_parent_refs: list[tuple[str, str]] = []
         with _transaction(self.heritage_path) as db:
+            for offset in range(0, len(candidate_hashes), 900):
+                chunk = candidate_hashes[offset:offset + 900]
+                if not chunk:
+                    continue
+                placeholders = ",".join("?" for _ in chunk)
+                published_at.update({
+                    str(row[0]): float(row[1]) for row in db.execute(
+                        f"SELECT evidence_hash, recorded_at FROM knowledge_evidence WHERE evidence_hash IN ({placeholders})",
+                        chunk,
+                    ).fetchall()
+                })
+
+            # Um ancestral pode consolidar depois de o filho ter nascido.
+            # Nesse caso, o snapshot live-* do filho passa a apontar para uma
+            # evidência canônica, mas ainda não existe uma referência canônica
+            # em nome do filho. Reconciliamos essa referência antes de filtrar
+            # snapshots já publicados, para que a geração seguinte não perca o fato.
+            for snapshot in parent_snapshots:
+                if not any(
+                    evidence_is_published(snapshot["kind"], evidence_item)
+                    for evidence_item in snapshot["evidence"]
+                ):
+                    continue
+                record_id = _digest(snapshot["knowledge_key"])
+                record = db.execute(
+                    "SELECT record_id FROM knowledge_records WHERE record_id=?",
+                    (record_id,),
+                ).fetchone()
+                if record is None:
+                    continue
+                source_id = snapshot.get("original_source_id") or parent_id
+                db.execute(
+                    """INSERT OR IGNORE INTO individual_knowledge_refs(
+                        individual_id, record_id, original_source_id, linked_at
+                    ) VALUES(?,?,?,?)""",
+                    (parent_id, record_id, source_id, time.time()),
+                )
+                reconciled_parent_refs.append((record_id, source_id))
+
             rows = db.execute(
                 """SELECT r.record_id, r.knowledge_key, r.kind, r.payload_json,
                           refs.original_source_id
@@ -885,7 +945,11 @@ class PopulationMemoryManager:
                     for row in rows
                 ],
             )
-
+        if parent_memory is not None:
+            for record_id, source_id in reconciled_parent_refs:
+                parent_memory.add_inherited_reference(
+                    record_id, original_source_id=source_id
+                )
         for row in rows:
             inherited_by_key[row["knowledge_key"]] = InheritedKnowledge(
                 record_id=row["record_id"],
@@ -902,32 +966,12 @@ class PopulationMemoryManager:
         # Um pai ainda vivo pode ter aprendido desde a última consolidação.
         # O filho recebe um snapshot desses fatos uma única vez, sem gravá-los
         # prematuramente na herança global nem copiar o histórico bruto.
-        parent_memory = self._active.get(parent_id)
         if parent_memory is not None:
-            parent_snapshots = parent_memory.inherited_snapshot_records()
-            candidate_hashes = [
-                evidence_item["evidence_hash"]
-                for snapshot in parent_snapshots
-                for evidence_item in snapshot["evidence"]
-            ]
-            published_at: dict[str, float] = {}
-            with sqlite3.connect(self.heritage_path) as db:
-                for offset in range(0, len(candidate_hashes), 900):
-                    chunk = candidate_hashes[offset:offset + 900]
-                    if not chunk:
-                        continue
-                    placeholders = ",".join("?" for _ in chunk)
-                    published_at.update({
-                        str(row[0]): float(row[1]) for row in db.execute(
-                            f"SELECT evidence_hash, recorded_at FROM knowledge_evidence WHERE evidence_hash IN ({placeholders})",
-                            chunk,
-                        ).fetchall()
-                    })
             published_hashes = {
                 evidence_item["evidence_hash"]
                 for snapshot in parent_snapshots
                 for evidence_item in snapshot["evidence"]
-                if published_at.get(evidence_item["evidence_hash"], -1.0) >= float(evidence_item["recorded_at"])
+                if evidence_is_published(snapshot["kind"], evidence_item)
             }
             live_knowledge, live_evidence = parent_memory._export_for_consolidation(
                 individual_id=parent_id,
@@ -957,7 +1001,7 @@ class PopulationMemoryManager:
                 # Se a evidência do snapshot já foi consolidada pelo ancestral,
                 # não somamos novamente suas estatísticas na herança do filho.
                 if source_evidence and all(
-                    published_at.get(evidence_item["evidence_hash"], -1.0) >= float(evidence_item["recorded_at"])
+                    evidence_is_published(item["kind"], evidence_item)
                     for evidence_item in source_evidence
                 ):
                     continue
