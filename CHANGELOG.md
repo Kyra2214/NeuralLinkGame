@@ -1,3 +1,9 @@
+## 2026-12-06 — Auditoria independente: coerência da observação neural (Módulo 8)
+
+- `EpisodeRunner` agora preserva a observação exata usada na decisão neural quando a escolha de publicação coletiva invalida o cache no mesmo tick.
+- O trace neural, a observação persistida e o `ExperienceStep` passam a compartilhar a mesma entrada; cérebros sem `forward_with_trace()` também recebem a tupla normalizada.
+- Adicionada regressão para publicação pendente com saída neural extra; 111 testes direcionados, `compileall` e `git diff --check` aprovados.
+
 ## 2026-12-06 — Auditoria independente: identidade de descendentes (Módulo 7)
 
 - `PopulationBreeder` deixou de truncar `population_id` no prefixo de 28 caracteres ao criar a próxima geração.

@@ -270,7 +270,47 @@ git diff --check
 - Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `4611b13d29fba181bacb4c7c4f56b244002baf2b`.
 - Risco residual: a unicidade depende do digest truncado quando o ID completo não cabe no limite de 40 caracteres; o espaço de 96 bits torna colisões acidentais impraticáveis, mas consumidores externos que imponham uma política de IDs diferente precisam preservar o contrato. A genealogia continua limitada ao escopo do repositório/experimento que a registra.
 
-## Módulos 8–11
+## Módulo 8 — Coerência entre decisão neural, trace e experiência
+
+**Situação:** corrigido, validado localmente; publicação do código/testes e da documentação será feita em commits separados.
+
+### Achado investigado e causa
+
+- Quando a saída neural de publicação consumia uma publicação pendente, `_resolve_collective_publication_choice()` alterava o estado do runner e invalidava o cache de observação no mesmo tick. `step()` podia então recalcular uma observação diferente daquela realmente fornecida ao cérebro e registrada pelo trace neural.
+- A divergência contaminava a transição persistida e o `ExperienceStep`: o trace representava uma entrada, enquanto `EpisodeRecorder.record_observation()` e a experiência podiam representar outra entrada, com dimensões/valores diferentes do ponto de decisão.
+- O caminho sem `forward_with_trace()` também passava o objeto original de observação ao cérebro, em vez da tupla normalizada usada pelo contrato de decisão.
+
+### Correção e regressões
+
+- `decide()` agora normaliza e congela a observação efetivamente usada no cérebro junto ao tick. `step()` reutiliza essa mesma tupla quando executado no mesmo tick, mesmo que a decisão coletiva invalide o cache.
+- Tanto `forward_with_trace()` quanto `brain.decide()` recebem a tupla normalizada; o cálculo de diagnóstico usa a mesma fonte.
+- Adicionada regressão em `tests/test_episode_collective_queries.py` com publicação pendente e saída neural extra: a entrada do trace, a observação persistida e a observação do `ExperienceStep` precisam ser idênticas.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python3 -m pytest -q \
+  tests/test_episode_collective_queries.py \
+  tests/test_collective_flags.py \
+  tests/test_domain_experience_scoring_movement.py \
+  tests/test_example_run_single_goal_main.py \
+  tests/test_integration_consolidation.py
+111 passed in 10.54s
+
+PYTHONPATH=src python3 -m compileall -q src tests
+git diff --check
+```
+
+### Arquivos alterados e risco residual
+
+- Código: `src/neural_link_game/engine/episode.py`.
+- Testes: `tests/test_episode_collective_queries.py`.
+- Documentação: este relatório e `CHANGELOG.md`.
+- SHA do commit de código/testes: `42c2d77dea1e8664ca1379593391d34880e8e98d` (`fix(engine): preserve neural decision observation`).
+- Confirmação remota do código: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `42c2d77dea1e8664ca1379593391d34880e8e98d`.
+- Risco residual: chamadas externas que invocam `step()` sem passar por `decide()` continuam usando a observação recalculada pelo runner; isso é o contrato do caminho de controle externo e não representa uma decisão neural rastreada. A regressão cobre a invalidação de cache causada pela decisão coletiva no mesmo tick.
+
+## Módulos 9–11
 
 Ainda não investigados. Serão registrados individualmente, na ordem da especificação, somente depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 
