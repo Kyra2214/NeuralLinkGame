@@ -1,6 +1,7 @@
 """Cobertura dos contratos de entrada, slots e publicação do codec cooperativo."""
 
 import math
+from types import SimpleNamespace
 
 import pytest
 
@@ -100,8 +101,7 @@ def test_publish_outputs_rejects_wrong_width_and_non_finite_values():
 
 
 def test_single_member_sender_code_is_zero():
-    bus = TeamCommunicationBus()
-    bus.publish(sender_id="solo", recipient_id="solo", tick=1, payload=(0.4, 0.6))
+    bus = SimpleNamespace(read=lambda **kwargs: (SimpleNamespace(sender_id="solo", payload=(0.4, 0.6)),))
     codec = _codec(
         bus=bus,
         member_ids=("solo",),
