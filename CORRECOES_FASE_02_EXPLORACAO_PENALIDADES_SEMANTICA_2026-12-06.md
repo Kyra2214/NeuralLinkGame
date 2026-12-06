@@ -65,4 +65,4 @@ A suíte completa foi executada com sucesso antes do commit e da publicação.
 
 ## Próximos passos de entrega
 
-O commit específico, a publicação e a confirmação do SHA remoto serão registrados após a revisão final. Nenhuma etapa posterior será iniciada automaticamente.
+O commit específico de implementação é `b8936f1` (`fix: address phase 2 exploration and semantic findings`). A publicação e a confirmação do SHA remoto serão registradas após o push. Nenhuma etapa posterior será iniciada automaticamente.
