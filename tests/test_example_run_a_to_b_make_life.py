@@ -572,3 +572,32 @@ def test_2plusx_live_snapshot_remains_inheritable_after_ancestor_consolidates(tm
         generation=2,
     )
     assert len(child.semantic_memory._inherited_contexts) == 1
+
+def test_2plusx_parent_local_evidence_published_by_sibling_is_still_inherited(tmp_path):
+    env = Env(tmp_path)
+    parent = env.plus_x(serial=0, generation=0)
+    parent.semantic_memory.record_outcome(
+        observation=(0.2, 0.4, 0.6), reward=3.0,
+        individual_id=parent.agent_id, generation=0,
+        episode_id=parent.episode_id, tick=1,
+    )
+
+    # O primeiro filho herda o fato local do pai e o publica ao consolidar.
+    first_child = env.plus_x(
+        serial=1, manager=env.manager, parent_memory_id=parent.agent_id,
+        parent_memory_generation=0, parent_memory_episode_id=parent.episode_id,
+        generation=1,
+    )
+    assert len(first_child.semantic_memory._inherited_contexts) == 1
+    env.manager.consolidate_and_release(
+        individual_id=first_child.agent_id, generation=1,
+        episode_id=first_child.episode_id,
+    )
+
+    # O pai segue ativo; a evidência local já existe na herança canônica.
+    second_child = env.plus_x(
+        serial=2, manager=env.manager, parent_memory_id=parent.agent_id,
+        parent_memory_generation=0, parent_memory_episode_id=parent.episode_id,
+        generation=1,
+    )
+    assert len(second_child.semantic_memory._inherited_contexts) == 1

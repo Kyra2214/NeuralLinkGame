@@ -998,13 +998,51 @@ class PopulationMemoryManager:
             for item in live_knowledge:
                 key = item["knowledge_key"]
                 source_evidence = evidence_by_key.get(key, [])
-                # Se a evidência do snapshot já foi consolidada pelo ancestral,
-                # não somamos novamente suas estatísticas na herança do filho.
                 if source_evidence and all(
                     evidence_is_published(item["kind"], evidence_item)
                     for evidence_item in source_evidence
                 ):
-                    continue
+                    # O aprendizado local do pai também pode ter sido publicado
+                    # por um filho/ramo irmão antes de o próprio pai consolidar.
+                    # Nesse caso, a evidência some do snapshot vivo, mas a referência
+                    # canônica precisa ser propagada para a próxima geração.
+                    record_id = _digest(key)
+                    with _transaction(self.heritage_path) as db:
+                        canonical = db.execute(
+                            "SELECT record_id, kind, payload_json FROM knowledge_records WHERE record_id=?",
+                            (record_id,),
+                        ).fetchone()
+                        if canonical is not None:
+                            source_id = next(
+                                (snapshot.get("original_source_id") for snapshot in parent_snapshots
+                                 if snapshot["knowledge_key"] == key),
+                                parent_id,
+                            ) or parent_id
+                            now = time.time()
+                            db.executemany(
+                                """INSERT OR IGNORE INTO individual_knowledge_refs(
+                                    individual_id, record_id, original_source_id, linked_at
+                                ) VALUES(?,?,?,?)""",
+                                [
+                                    (owner_id, record_id, source_id, now)
+                                    for owner_id in (parent_id, child_id)
+                                ],
+                            )
+                    if canonical is not None:
+                        parent_memory.add_inherited_reference(
+                            record_id, original_source_id=source_id
+                        )
+                        child_memory.add_inherited_reference(
+                            record_id, original_source_id=source_id
+                        )
+                        inherited_by_key[key] = InheritedKnowledge(
+                            record_id=record_id, knowledge_key=key,
+                            kind=canonical["kind"],
+                            payload=json.loads(canonical["payload_json"]),
+                            original_source_id=source_id,
+                            evidence=LazyEvidence(self, record_id),
+                        )
+                        continue
                 local_payload = json.loads(item["payload_json"])
                 payload = local_payload
                 current = inherited_by_key.get(key)
