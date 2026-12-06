@@ -3371,3 +3371,11 @@ A auditoria confirmou que `FileGenerationCheckpointRepository.save()` fazia `des
 Foi acrescentado um teste concorrente que sincroniza duas gravações no mesmo ID e exige exatamente um sucesso e uma recusa, depois valida o SHA-256 do checkpoint vencedor. Também corrigi `RunRecoveryJournal.complete_generation()` para limpar `pending_next_checkpoint_id` ao avançar para `ready`; o teste do diário agora cobre esse estado terminal consistente.
 
 CI #651 validará a frente 6. O restante do fluxo permanece: checkpoint da próxima geração é salvo antes de o diário avançar; se o processo cair entre essas etapas, `restore_interrupted_run()` reconcilia o checkpoint pendente; se o diário já estiver `ready`, o serviço usa o último checkpoint íntegro. A retomada é por fronteira de geração, não por tick.
+
+### Recuperação — gravação idempotente do registro de geração
+
+Foi confirmada a janela crítica entre `ExperimentRepository.record_generation()` e `GenerationCheckpointRepository.save()`: o registro final da geração era gravado primeiro, mas qualquer repetição idêntica falhava imediatamente por `FileExistsError`. Uma queda após o registro e antes do checkpoint podia, portanto, deixar a retomada incapaz de concluir a geração.
+
+`record_generation()` agora prepara os sidecars e o documento antes da publicação, publica cada artefato de forma atômica sem sobrescrita e aceita uma repetição somente quando os bytes/documentos existentes são idênticos. Conteúdo divergente continua sendo recusado. Se o registro já existe e é igual, a chamada repara o manifesto e retorna o mesmo caminho. O teste `test_record_generation_replay_is_idempotent_and_repairs_manifest` cobre o replay e a recuperação do manifesto.
+
+CI #652 validará a correção.

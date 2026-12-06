@@ -283,3 +283,20 @@ def test_mean_helper_and_atomic_write(repo, tmp_path):
     with pytest.raises(ValueError):
         ExperimentRepository._write_json(target, {"x": float("inf")})
     assert target.read_bytes() == b"a\nb"  # falha não corrompe o arquivo anterior
+
+def test_record_generation_replay_is_idempotent_and_repairs_manifest(repo):
+    repo.create_experiment(EXP, name="N", metadata={})
+    path = _record(repo, 0)
+    manifest_path = repo.root / EXP / "manifest.json"
+    manifest = repo.read_manifest(EXP)
+    manifest["generations"] = []
+    manifest["latest_generation"] = None
+    repo._write_json(manifest_path, manifest)
+
+    replayed = _record(repo, 0)
+
+    assert replayed == path
+    repaired = repo.read_manifest(EXP)
+    assert repaired["generations"] == [0]
+    assert repaired["latest_generation"] == 0
+    assert repo.read_generation(EXP, 0)["population_id"] == "pop"

@@ -10,6 +10,8 @@ import shutil
 import tempfile
 from typing import Any
 
+from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
+
 
 class ExperimentRepository:
     SCHEMA_VERSION = 1
@@ -69,10 +71,7 @@ class ExperimentRepository:
         manifest = self._read_manifest(experiment_id)
         generation = population.generation
         path = self.root / experiment_id / "generations" / f"{generation:06d}.json"
-        if path.exists():
-            raise FileExistsError(
-                f"Geração {generation} já foi registrada no experimento {experiment_id!r}."
-            )
+        sidecar_writes: list[tuple[str, Path, Any]] = []
 
         members = {member.member_id: member for member in population.members}
         individuals: list[dict[str, Any]] = []
@@ -81,13 +80,13 @@ class ExperimentRepository:
             record = json.loads(result.record_json)
             payload = record.get("payload", record)
             episode_path = self.root / experiment_id / "episodes" / f"{member.episode.episode_id}.json"
-            self._write_text(episode_path, result.record_json)
+            sidecar_writes.append(("text", episode_path, result.record_json))
             brain_document = member.brain.to_dict()
             brain_path = (
                 self.root / experiment_id / "brains"
                 / f"{member.brain_id}-g{member.generation:06d}.json"
             )
-            self._write_json(brain_path, brain_document)
+            sidecar_writes.append(("json", brain_path, brain_document))
             events = list(result.events)
             new_discoveries = [
                 item for item in events if item.get("name") == "discovery.new"
@@ -171,7 +170,7 @@ class ExperimentRepository:
                 self.root / experiment_id / "knowledge"
                 / f"generation-{generation:06d}.json"
             )
-            self._write_text(knowledge_path, knowledge_snapshot)
+            sidecar_writes.append(("text", knowledge_path, knowledge_snapshot))
             knowledge_snapshot_path = str(
                 knowledge_path.relative_to(self.root / experiment_id)
             )
@@ -212,7 +211,15 @@ class ExperimentRepository:
                 "known_discoveries": sum(item["known_discoveries"] for item in individuals),
             },
         }
-        self._write_json(path, document)
+        # Sidecars e o registro final são imutáveis: uma repetição idêntica é
+        # aceita para recuperar uma geração cujo registro foi publicado antes
+        # do checkpoint; conteúdo divergente nunca sobrescreve o histórico.
+        for write_kind, sidecar_path, content in sidecar_writes:
+            if write_kind == "text":
+                self._write_text_no_overwrite(sidecar_path, content)
+            else:
+                self._write_json_no_overwrite(sidecar_path, content)
+        self._write_json_no_overwrite(path, document)
         manifest["generations"].append(generation)
         manifest["generations"] = sorted(set(manifest["generations"]))
         manifest["latest_generation"] = generation
@@ -416,6 +423,50 @@ class ExperimentRepository:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
+
+    @staticmethod
+    def _fsync_directory(directory: Path) -> None:
+        descriptor = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+    @classmethod
+    def _write_bytes_no_overwrite(cls, path: Path, content: bytes) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if path.read_bytes() == content:
+                return
+            raise FileExistsError(f"Artefato imutável já existe com conteúdo diferente: {path}")
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+        )
+        temporary = Path(temporary_name)
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            try:
+                link_or_copy_no_overwrite(temporary, path)
+            except FileExistsError:
+                if path.read_bytes() != content:
+                    raise
+            cls._fsync_directory(path.parent)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    @classmethod
+    def _write_text_no_overwrite(cls, path: Path, content: str) -> None:
+        cls._write_bytes_no_overwrite(path, content.encode("utf-8"))
+
+    @classmethod
+    def _write_json_no_overwrite(cls, path: Path, document: dict[str, Any]) -> None:
+        content = json.dumps(
+            document, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False
+        ).encode("utf-8")
+        cls._write_bytes_no_overwrite(path, content)
 
     @classmethod
     def _write_json(cls, path: Path, document: dict[str, Any]) -> None:
