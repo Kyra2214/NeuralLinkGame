@@ -230,7 +230,46 @@ Também foi executada uma reprodução controlada com dois processos independent
 - Confirmação remota do código: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `7ba07c4ef21309d3a4e2ae34a18af576ccd4da86`.
 - Risco residual: escritores externos que alterem diretamente o JSON sem participar do lock continuam fora do contrato; leitores podem observar somente manifestos completos porque a gravação permanece atômica, mas não há reconciliação automática de arquivos de geração órfãos que já existiam antes da correção.
 
-## Módulos 7–11
+## Módulo 7 — Evolução e identidade
+
+**Situação:** corrigido e validado localmente; publicação pendente do commit exclusivo.
+
+### Achado investigado e causa
+
+- `PopulationBreeder.breed()` derivava `next_population_id` como `g{generation}-{population_id[:28]}`. Populações distintas com o mesmo prefixo de 28 caracteres produziam a mesma população descendente e, por consequência, os mesmos `member_id`/`brain_id` gerados pela `PopulationFactory`.
+- A colisão podia confundir genealogia, relatórios e consumidores que cruzam dados de populações diferentes. A origem foi reproduzida com dois namespaces que divergiam somente depois do prefixo truncado.
+
+### Correção e regressões
+
+- Criada `_next_population_id()`: preserva o namespace completo quando o limite de 40 caracteres permite; quando precisa compactar, mantém uma parte legível e acrescenta digest SHA-256 determinístico derivado do `population_id` completo e da geração. O resultado continua dentro do contrato da `PopulationFactory`.
+- `PopulationBreeder` passou a usar essa derivação em vez de truncar silenciosamente os primeiros 28 caracteres.
+- Adicionada regressão em `tests/test_multi_generation_progression.py` verificando dois pais com prefixo comum, IDs descendentes distintos, limite de tamanho e distinção dos IDs de membros.
+- A lacuna separada de expor `MutationConfig` como parâmetro de primeira classe do `EvolutionCoordinator` foi investigada e permanece como risco de API/documentação, sem evidência de colisão de identidade; não foi alterada artificialmente neste módulo.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \\
+  tests/test_multi_generation_progression.py \\
+  tests/test_evolvable_topology.py \\
+  tests/test_topology_mutation_edges.py \\
+  tests/test_heterogeneous_topologies.py \\
+  tests/test_persistence_evolution_gaps.py
+50 passed in 0.64s
+
+PYTHONPATH=src python -m compileall -q src tests
+git diff --check
+```
+
+### Arquivos alterados, publicação e risco residual
+
+- Código: `src/neural_link_game/evolution/breeding.py`.
+- Testes: `tests/test_multi_generation_progression.py`.
+- Documentação: este relatório e `CHANGELOG.md`.
+- SHA do commit de código/publicação: pendente até o commit exclusivo e o push deste módulo.
+- Risco residual: a unicidade depende do digest truncado quando o ID completo não cabe no limite de 40 caracteres; o espaço de 96 bits torna colisões acidentais impraticáveis, mas consumidores externos que imponham uma política de IDs diferente precisam preservar o contrato. A genealogia continua limitada ao escopo do repositório/experimento que a registra.
+
+## Módulos 8–11
 
 Ainda não investigados. Serão registrados individualmente, na ordem da especificação, somente depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 

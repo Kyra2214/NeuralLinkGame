@@ -1,3 +1,9 @@
+## 2026-12-06 — Auditoria independente: identidade de descendentes (Módulo 7)
+
+- `PopulationBreeder` deixou de truncar `population_id` no prefixo de 28 caracteres ao criar a próxima geração.
+- IDs descendentes preservam o namespace completo quando possível e usam digest determinístico do ID completo quando o limite de 40 caracteres exige compactação, evitando colisões entre populações distintas.
+- Adicionada regressão de namespaces com prefixo comum; testes direcionados, `compileall` e `git diff --check` aprovados.
+
 ## 2026-12-06 — Auditoria independente: manifesto concorrente (Módulo 6)
 
 - `ExperimentRepository.record_generation()` agora serializa a atualização do manifesto por experimento e relê o índice dentro do lock antes de gravá-lo, evitando perda de gerações quando escritores concorrentes publicam arquivos diferentes.
