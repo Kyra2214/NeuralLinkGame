@@ -22,6 +22,7 @@ class ExplorationPressureTracker:
     initial_threshold: int = 50
     samples: list[float] = field(default_factory=list)
     last_green_tick: int | None = None
+    last_discovery_tick: int | None = None
     last_green_cell: tuple[int, int] | None = None
     last_green_distance: float | None = None
     steps_since_green: int = 0
@@ -47,18 +48,26 @@ class ExplorationPressureTracker:
             return self.initial_threshold
         return max(1, round(reference_distance / 2))
 
+    def record_discovery(self, *, tick: int) -> None:
+        """Reinicia a pressão após qualquer descoberta global nova e válida."""
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
+            raise ValueError("tick da descoberta deve ser inteiro positivo.")
+        self.last_discovery_tick = tick
+        self.steps_since_green = 0
+        self.penalties_applied = 0
+
     def record_green(
         self, *, tick: int, cell: tuple[int, int], distance_from_origin: float
     ) -> dict:
+        """Registra uma descoberta espacial e atualiza também a referência geométrica."""
         if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
             raise ValueError("tick da descoberta deve ser inteiro positivo.")
         if distance_from_origin < 0:
             raise ValueError("distância desde A não pode ser negativa.")
+        self.record_discovery(tick=tick)
         self.last_green_tick = tick
         self.last_green_cell = cell
         self.last_green_distance = float(distance_from_origin)
-        self.steps_since_green = 0
-        self.penalties_applied = 0
         return {
             "tick": tick,
             "cell": {"x": cell[0], "y": cell[1]},
@@ -72,8 +81,8 @@ class ExplorationPressureTracker:
         # Sem descoberta própria, a janela inicial termina no passo 100.
         # A partir daí, o intervalo padrão de 50 passos cobra no passo 150.
         reference_tick = (
-            self.last_green_tick
-            if self.last_green_tick is not None
+            self.last_discovery_tick
+            if self.last_discovery_tick is not None
             else self.initial_grace_steps
         )
         self.steps_since_green = max(0, tick - reference_tick)
@@ -95,6 +104,7 @@ class ExplorationPressureTracker:
             "initial_penalty_interval": self.initial_threshold,
             "green_distance_samples_from_A": list(self.samples),
             "last_green_tick": self.last_green_tick,
+            "last_discovery_tick": self.last_discovery_tick,
             "last_green_cell": {"x": self.last_green_cell[0], "y": self.last_green_cell[1]} if self.last_green_cell else None,
             "steps_since_green": self.steps_since_green,
             "average_green_distance_from_A": mean(self.samples) if self.samples else None,
