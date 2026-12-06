@@ -3317,3 +3317,9 @@ Regressão original preservada. A correção aguarda CI #643; não marcar a fren
 A revisão do primeiro ajuste revelou um segundo caminho da mesma classe: o pai pode produzir evidência local; um primeiro filho a herda e consolida; o pai continua ativo e tem um segundo filho. Como a evidência local do pai já aparece em `knowledge_evidence`, o filtro de evidência publicada pode omiti-la da herança do segundo filho, mesmo sem uma referência canônica registrada para o pai.
 
 Foi acrescentado `test_2plusx_parent_local_evidence_published_by_sibling_is_still_inherited`. O fluxo de `load_inheritance()` agora também reconcilia, durante a criação do descendente, registros vivos cujo conjunto de evidências já está totalmente publicado: cria as referências canônicas para o pai e para o filho, sem duplicar evidências nem payload. A nova regressão aguarda CI #644.
+
+### Frente 1 — evitar dupla contagem em snapshots parcialmente publicados
+
+Foi acrescentado um cenário de fronteira para snapshots que contêm uma evidência já consolidada por um ramo irmão e outra ainda inédita. Nesse caso, o snapshot inteiro não pode ser descartado, mas somar seu payload completo ao registro canônico duplica a parcela publicada.
+
+O teste `test_partial_published_semantic_relation_snapshot_merges_only_unpublished_evidence` constrói duas evidências de uma mesma relação, publica apenas a primeira por um irmão e exige que o descendente receba contagem 2 (não 3) e retenha somente a segunda evidência no snapshot local. `load_inheritance()` agora reconstrói o delta dos agregados conhecidos (`semantic-context`, `semantic-relation`, `learned-skill` e `transition-evidence`) a partir das evidências ainda não publicadas. A validação aguarda CI #645.

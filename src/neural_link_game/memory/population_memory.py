@@ -885,6 +885,60 @@ class PopulationMemoryManager:
             # atualizar o mesmo registro; os demais hashes representam evidência imutável.
             return kind != "learned-skill" or stored_at >= float(evidence_item["recorded_at"])
 
+
+        def unpublished_delta(kind: str, evidence_items: list[dict[str, Any]], fallback: dict[str, Any]) -> dict[str, Any]:
+            """Reconstrói somente os agregados da evidência que ainda não foi publicada."""
+            entries = [json.loads(item["evidence_json"]) for item in evidence_items]
+            if not entries:
+                return fallback
+            if kind == "semantic-context":
+                rewards = [float(entry["reward"]) for entry in entries if entry.get("reward") is not None]
+                return {
+                    "evidence_count": len(rewards),
+                    "reward_sum": sum(rewards),
+                    "positive_count": sum(value > 0 for value in rewards),
+                    "negative_count": sum(value < 0 for value in rewards),
+                    "last_seen": max(float(item["recorded_at"]) for item in evidence_items),
+                }
+            if kind == "semantic-relation":
+                outcomes = [str(entry.get("outcome") or "").lower() for entry in entries]
+                return {
+                    "evidence_count": len(entries),
+                    "success_count": sum(value in {"success", "successful", "opened", "destroyed", "killed", "true"} for value in outcomes),
+                    "failure_count": sum(value in {"failure", "failed", "no_effect", "false"} for value in outcomes),
+                    "partial_count": sum(value in {"partial", "wounded", "partially_successful"} for value in outcomes),
+                    "confidence_sum": sum(float(entry.get("confidence") or 0.0) for entry in entries),
+                }
+            if kind == "learned-skill":
+                contributors: set[str] = set()
+                for entry in entries:
+                    raw = entry.get("contributors_json", "[]")
+                    contributors.update(json.loads(raw) if isinstance(raw, str) else raw)
+                successes = sum(int(entry.get("success_count", 0)) for entry in entries)
+                failures = sum(int(entry.get("failure_count", 0)) for entry in entries)
+                return {
+                    "evidence_count": sum(int(entry.get("evidence_count", 0)) for entry in entries),
+                    "success_count": successes,
+                    "failure_count": failures,
+                    "reward_sum": sum(float(entry.get("reward_sum", 0.0)) for entry in entries),
+                    "contributors_json": _json(sorted(contributors)),
+                    "status": "validated" if successes >= 3 and successes > failures
+                              else "refuted" if failures >= 3 and failures >= successes
+                              else "candidate",
+                    "last_seen": max(float(entry.get("last_seen", item["recorded_at"]))
+                                      for entry, item in zip(entries, evidence_items)),
+                }
+            if kind == "transition-evidence":
+                consequences: dict[str, int] = {}
+                for entry in entries:
+                    for consequence in entry.get("consequences", []):
+                        consequences[consequence] = consequences.get(consequence, 0) + 1
+                return {
+                    "count": len(entries),
+                    "reward_sum": sum(float(entry.get("reward") or 0.0) for entry in entries),
+                    "consequences": consequences,
+                }
+            return fallback
         reconciled_parent_refs: list[tuple[str, str]] = []
         with _transaction(self.heritage_path) as db:
             for offset in range(0, len(candidate_hashes), 900):
@@ -998,14 +1052,19 @@ class PopulationMemoryManager:
             for item in live_knowledge:
                 key = item["knowledge_key"]
                 source_evidence = evidence_by_key.get(key, [])
-                if source_evidence and all(
-                    evidence_is_published(item["kind"], evidence_item)
-                    for evidence_item in source_evidence
-                ):
-                    # O aprendizado local do pai também pode ter sido publicado
-                    # por um filho/ramo irmão antes de o próprio pai consolidar.
-                    # Nesse caso, a evidência some do snapshot vivo, mas a referência
-                    # canônica precisa ser propagada para a próxima geração.
+                published_evidence = [
+                    evidence_item for evidence_item in source_evidence
+                    if evidence_is_published(item["kind"], evidence_item)
+                ]
+                unpublished_evidence = [
+                    evidence_item for evidence_item in source_evidence
+                    if not evidence_is_published(item["kind"], evidence_item)
+                ]
+                local_payload = json.loads(item["payload_json"])
+                current = inherited_by_key.get(key)
+                if published_evidence and current is None:
+                    # Evidência local do pai pode ter sido publicada por um filho
+                    # antes de o próprio pai consolidar. Reata a referência canônica.
                     record_id = _digest(key)
                     with _transaction(self.heritage_path) as db:
                         canonical = db.execute(
@@ -1023,29 +1082,26 @@ class PopulationMemoryManager:
                                 """INSERT OR IGNORE INTO individual_knowledge_refs(
                                     individual_id, record_id, original_source_id, linked_at
                                 ) VALUES(?,?,?,?)""",
-                                [
-                                    (owner_id, record_id, source_id, now)
-                                    for owner_id in (parent_id, child_id)
-                                ],
+                                [(owner_id, record_id, source_id, now)
+                                 for owner_id in (parent_id, child_id)],
                             )
                     if canonical is not None:
-                        parent_memory.add_inherited_reference(
-                            record_id, original_source_id=source_id
-                        )
-                        child_memory.add_inherited_reference(
-                            record_id, original_source_id=source_id
-                        )
-                        inherited_by_key[key] = InheritedKnowledge(
-                            record_id=record_id, knowledge_key=key,
-                            kind=canonical["kind"],
+                        parent_memory.add_inherited_reference(record_id, original_source_id=source_id)
+                        child_memory.add_inherited_reference(record_id, original_source_id=source_id)
+                        current = InheritedKnowledge(
+                            record_id=record_id, knowledge_key=key, kind=canonical["kind"],
                             payload=json.loads(canonical["payload_json"]),
-                            original_source_id=source_id,
-                            evidence=LazyEvidence(self, record_id),
+                            original_source_id=source_id, evidence=LazyEvidence(self, record_id),
                         )
-                        continue
-                local_payload = json.loads(item["payload_json"])
+                        inherited_by_key[key] = current
+                if source_evidence and not unpublished_evidence and current is not None:
+                    continue
+                if published_evidence and unpublished_evidence and current is not None:
+                    # Não somar novamente a parcela já canônica: o snapshot do filho
+                    # guarda somente a evidência nova e os agregados correspondentes.
+                    source_evidence = unpublished_evidence
+                    local_payload = unpublished_delta(item["kind"], source_evidence, local_payload)
                 payload = local_payload
-                current = inherited_by_key.get(key)
                 if current is not None and current.kind == item["kind"]:
                     payload = self._merge_inherited_payload(
                         current.kind, current.payload, local_payload

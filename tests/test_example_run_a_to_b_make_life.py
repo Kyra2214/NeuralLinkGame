@@ -601,3 +601,51 @@ def test_2plusx_parent_local_evidence_published_by_sibling_is_still_inherited(tm
         generation=1,
     )
     assert len(second_child.semantic_memory._inherited_contexts) == 1
+
+def test_partial_published_semantic_relation_snapshot_merges_only_unpublished_evidence(tmp_path):
+    manager = PopulationMemoryManager(tmp_path / "memory")
+    key = "semantic-relation:door:opens:room"
+    payload = {
+        "message_type": "interaction-result", "subject": "door",
+        "relation": "opens", "object": "room",
+        "evidence_count": 2, "success_count": 2, "failure_count": 0,
+        "partial_count": 0, "confidence_sum": 1.4,
+    }
+    first = {
+        "evidence_hash": "collective-message-1", "knowledge_key": key,
+        "individual_id": "grandparent", "generation": 0,
+        "episode_id": "grandparent-episode", "tick": 1, "outcome": "success",
+        "evidence_json": '{"outcome":"success","confidence":0.7}', "recorded_at": 10.0,
+    }
+    second = {
+        "evidence_hash": "collective-message-2", "knowledge_key": key,
+        "individual_id": "grandparent", "generation": 0,
+        "episode_id": "grandparent-episode", "tick": 2, "outcome": "success",
+        "evidence_json": '{"outcome":"success","confidence":0.7}', "recorded_at": 11.0,
+    }
+
+    sibling = manager.acquire("sibling")
+    sibling.add_inherited_snapshot(
+        record_id="live-sibling", knowledge_key=key, kind="semantic-relation",
+        payload={**payload, "evidence_count": 1, "success_count": 1, "confidence_sum": 0.7},
+        original_source_id="grandparent", evidence=[first],
+    )
+    manager.consolidate_and_release(
+        individual_id="sibling", generation=1, episode_id="sibling-episode",
+    )
+
+    parent = manager.acquire("parent")
+    parent.add_inherited_snapshot(
+        record_id="live-parent", knowledge_key=key, kind="semantic-relation",
+        payload=payload, original_source_id="grandparent", evidence=[first, second],
+    )
+    child = manager.acquire("child")
+    (inherited,) = manager.load_inheritance(
+        parent_id="parent", child_id="child", child_memory=child,
+    )
+
+    assert inherited.payload["evidence_count"] == 2
+    assert inherited.payload["success_count"] == 2
+    assert inherited.payload["confidence_sum"] == pytest.approx(1.4)
+    (snapshot,) = child.inherited_snapshot_records()
+    assert [item["evidence_hash"] for item in snapshot["evidence"]] == ["collective-message-2"]
