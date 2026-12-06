@@ -226,6 +226,7 @@ def test_reward_goes_to_the_active_author_and_is_logged_and_marked(tmp_path):
     assert lines == [{
         "event": "late_discovery_reward", "record_id": reward["record_id"],
         "individual_id": "agent-a", "episode_id": "life-a", "tick": 10, "delta": 2,
+        "discovery_id": "route-1", "cell": {},
     }]
     assert memory.pending_rewards() == ()
 
