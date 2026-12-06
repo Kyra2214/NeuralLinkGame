@@ -15,7 +15,7 @@
 
 **Atualizado:** 2026-12-05  
 **Base oficial:** `main`  
-**Commit de referência:** [`3541228`](https://github.com/Kyra2214/NeuralLinkGame/commit/3541228604d46f9624d2948dbaf37c50ee06c508)
+**Commit de referência:** [`61ca14d`](https://github.com/Kyra2214/NeuralLinkGame/commit/61ca14de5a1dc65c7c793281877cd4d6d11baddd)
 
 ## Retomada — atualização do status canônico e operações (2026-12-06)
 
