@@ -16,6 +16,7 @@
 5. **Descoberta global, memória e conhecimento — parcialmente conforme.** Bateria final estritamente M5: 240 testes focados e 19 subtestes passaram; smoke A→B (3 indivíduos/100 rodadas) e testes associados: 31 passaram. A18 (agregação semântica sem escopo contextual suficiente, baixa/condicional), A19 (ingestão sem validação/aceite no caminho semântico, média) e A20 (replay condicional de chat em leitor genérico, baixa) foram registrados em `audit-notes/module-05.md`. MEM-01/MEM-02 e o erro histórico de contenção SQLite não foram reproduzidos nos caminhos focados. O fluxo A→B aplica diretório isolado, cursor no nascimento e TTL; sem alegação de que todos os riscos condicionais desaparecem em qualquer consumidor.
 6. **Pontuação, ranking e seleção — parcialmente conforme.** Relatório `audit-notes/module-06.md`; A21–A27. Baterias focadas repetidas passaram: 104, 41 e 128 testes (conjuntos sobrepostos). SCO-03 foi mantido como risco material de política do evaluator genérico score-first; SCO-04 foi confirmado no fluxo genérico, em que recompensa tardia anterior a avaliação mudou o sobrevivente na sonda, enquanto A→B escolhe Alfa antes de aplicar a recompensa tardia daquele laço. Nenhum uso de distância a B como critério foi encontrado nos caminhos examinados.
 7. **Evolução, reprodução e herança — parcialmente conforme.** Relatório `audit-notes/module-07.md`; 146 testes focalizados passaram, além de 4 testes adicionais selecionados. Reprodução, clonagem, mutação paramétrica/topológica, elitismo, expansão compatível e genealogia válida foram exercitados. Os riscos históricos de descendentes imóveis, mutação do progenitor, perda de conectividade e ausência de elitismo não foram reproduzidos nos cenários avaliados. A28 (dimensões/tipos inválidos em `expand_brain`) e A29 (invariantes incompletos em `GenealogyGraph.from_dict`) foram reproduzidos. Nenhuma correção foi aplicada.
+8. **Persistência, checkpoints e isolamento — parcialmente conforme.** Relatório `audit-notes/module-08.md`; a bateria ampliada passou com 184 testes e a bateria de serviço/isolamento com 77 testes, com sobreposição. Checkpoints, hashes, migrações, atomicidade, recovery, backups, restauração e diretórios por experimento passaram nos cenários normais. A30 (snapshots aceitam não finitos/geração negativa), A31 (checkpoint estruturalmente inválido escolhido por `load_latest`) e A32 (reconciliação aceita geração negativa) foram reproduzidos. Nenhuma correção foi aplicada.
 
 ## Evidências e limitações do Módulo 5
 
@@ -23,7 +24,7 @@
 - Sondas próprias em bancos temporários reproduziram colisão de assinatura arredondada, hipótese apoiada por mensagem não validada e leitura de mensagem antiga no consumidor genérico.
 - A suíte completa, campanhas evolutivas longas, compartilhamento entre dois experimentos completos e falha/crash real não foram executados.
 - Nenhuma alteração em código de produção, testes oficiais, regras ou configurações; sondas temporárias fora do repositório.
-- Uma frente paralela preliminar ultrapassou o limite do Módulo 5 para inspecionar checkpoints/snapshots/recovery, e uma bateria ampla incluiu quatro testes do Módulo 8; esse conteúdo foi excluído da bateria final e das conclusões do Módulo 5. O desvio está detalhado no relatório individual; o Módulo 8 continua pendente e não foi declarado concluído.
+- Uma frente paralela preliminar ultrapassou o limite do Módulo 5 para inspecionar checkpoints/snapshots/recovery, e uma bateria ampla incluiu quatro testes do Módulo 8; esse conteúdo foi excluído da bateria final e das conclusões do Módulo 5. O desvio está detalhado no relatório individual; **naquele estágio** o Módulo 8 continuava pendente e não era declarado concluído.
 
 ## Evidências e limitações do Módulo 6
 
@@ -45,7 +46,14 @@ O relatório individual, relatório principal e progresso do Módulo 6 foram pub
 - A bateria focalizada cobriu progressão 0→3, seleção/reprodução, mutação paramétrica e topológica, topologias heterogêneas, genealogia, expansão de cérebros e o caminho A→B. Resultado: 146 aprovados; bateria adicional: 4 aprovados e 44 não selecionados.
 - Sondas independentes confirmaram isolamento de clones, determinismo por seed, progenitor intacto, preservação de saídas na expansão compatível, mutação topológica determinística, namespaces de IDs e ancestralidade transitiva.
 - A28 reproduziu aceitação silenciosa de saída zero e erro incidental para entrada float em `expand_brain`. A29 reproduziu aceitação de geração negativa, `brain_id` duplicado e progenitor repetido na desserialização genealógica; progenitor ausente e ordem de geração inválida foram rejeitados nos casos sondados.
-- Não foram realizados experimento quantitativo longo de aprendizagem, campanha evolutiva estatística, Android, crash/recovery, checkpoint ou Módulo 8. A integração técnica não foi tratada como prova de melhoria comportamental.
+- Não foram realizados experimento quantitativo longo de aprendizagem, campanha evolutiva estatística, Android, crash/recovery real ou checkpoint durante a auditoria do Módulo 7. A integração técnica não foi tratada como prova de melhoria comportamental; o Módulo 8 foi auditado em etapa posterior, conforme seção própria abaixo.
+- Nenhuma alteração em produção, testes oficiais, regras ou configurações; sondas permaneceram fora do repositório.
+
+## Evidências e limitações do Módulo 8
+
+- A bateria ampliada cobriu `FileGenerationCheckpointRepository`, `RunRecoveryJournal`, snapshots individuais, publicação atômica, migrações, scanner JSON/SQLite, backups, restauração em novo projeto, CLI, manifestos e `CoreService` resume/exclusão. Resultado: 184 aprovados; a bateria de serviço/isolamento: 77 aprovados; os conjuntos têm sobreposição.
+- Sondas independentes aceitaram `NaN`, `Infinity` e geração negativa em `IndividualSnapshot.from_dict`; classificaram um checkpoint com hash válido mas cérebro inválido como `valid=True`; fizeram `load_latest()` escolher esse checkpoint sem fallback; e aceitaram reconciliação de geração negativa em diário válido.
+- A contenção SQLite histórica não foi reproduzida nas baterias focalizadas. Não foram feitos kill de processo, queda de energia, stress concorrente longo ou prova de continuidade exata de uma vida no meio da geração.
 - Nenhuma alteração em produção, testes oficiais, regras ou configurações; sondas permaneceram fora do repositório.
 
 ## Publicação
@@ -54,4 +62,4 @@ O relatório individual, o relatório principal e este progresso do Módulo 7 fo
 
 ## Próximo módulo
 
-**Módulo 7 concluído documentalmente.** O Módulo 8 — Persistência, checkpoints e isolamento — permanece pendente e não foi iniciado nesta sessão.
+**Módulo 8 concluído documentalmente.** O Módulo 9 — Executor A→B — permanece pendente e não foi iniciado nesta sessão.
