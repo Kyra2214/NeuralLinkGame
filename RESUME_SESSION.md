@@ -452,3 +452,13 @@ Lacunas prioritárias:
 - Incompatibilidades confirmadas: exploration.pressure penaliza ausência de verde global mesmo com exploração ativa; cell.repeated aplica -30 na terceira entrada sem provar improdutividade. O executor A→B usa contextual_planning=True, mas escolhe penalty_regime=legacy por padrão.
 - D9/planejamento contextual é alinhado em princípio, mas a reentrada em célula recente ainda precisa ser validada contra retornos exploratórios legítimos. inactivity.penalty exige dez passos sem deslocamento e sem comando.
 - Nenhuma regra de reward/fitness foi alterada. Próxima ação: corrigir a configuração padrão A→B e adicionar regressões que provem que exploração e retorno legítimos não são punidos, mantendo punição somente para repetição sem propósito e estagnação real.
+
+
+## Retomada — correção do regime padrão A→B (2026-12-06)
+
+- Branch: audit/penalty-domain-rule-2026-12-06.
+- Corrigido run_a_to_b_population.py: sem --penalty-regime, o executor agora usa contextual em vez de legacy.
+- Atualizado tests/test_example_run_a_to_b_main_setup.py para exigir contextual no resumo da execução padrão.
+- Documentados os achados e a correção em docs/AUDITS.md e CHANGELOG.md.
+- O regime legacy continua selecionável explicitamente para compatibilidade histórica; não é mais o padrão A→B.
+- Ainda não foram executados pytest, análise dinâmica ou CI nesta etapa. Próximo: validar os testes específicos, revisar a lógica D9 para garantir que o limiar só puna sequência realmente improdutiva, e continuar as outras frentes da auditoria.
