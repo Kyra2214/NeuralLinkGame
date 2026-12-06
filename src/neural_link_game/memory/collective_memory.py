@@ -407,11 +407,16 @@ class CollectiveMemory:
 
             connection.execute(
                 """
-                INSERT OR IGNORE INTO discovery_evidence(
+                INSERT INTO discovery_evidence(
                     evidence_id, record_id, individual_id, generation, episode_id,
                     tick, state_json, action_json, consequence_json, metadata_json,
                     independent_confirmation, recorded_at
                 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(evidence_id) DO UPDATE SET
+                    independent_confirmation = MAX(
+                        discovery_evidence.independent_confirmation,
+                        excluded.independent_confirmation
+                    )
                 """,
                 (
                     evidence_id, record_id, individual_id, generation, episode_id,
