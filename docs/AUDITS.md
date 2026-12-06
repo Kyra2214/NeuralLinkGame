@@ -3423,3 +3423,29 @@ O indivíduo recebe o mapa herdado ao nascer. Assim, a ausência de descoberta g
 - Os próprios registros da branch declaram que os testes ainda não foram executados nesta etapa. Esta revisão foi estática via conteúdo remoto do GitHub; não foi executado pytest nem CI nesta revisão.
 - **Não aprovada para integração.** Não fazer merge/rebase nem tratar a branch como compatível com as regras até resolver os conflitos confirmados e adicionar testes de regressão para: retorno legítimo dentro da janela D9; terceira entrada com contexto produtivo e improdutivo; inatividade após dez passos nos dois regimes; D9 ligado/desligado por configuração explícita; pressão global preservada.
 - Nenhuma alteração de código, pontuação, reward/fitness ou política de seleção foi feita nesta revisão. A branch permanece isolada.
+
+
+## Correção dos conflitos normativos de penalidades (2026-12-06)
+
+**Implementado nesta branch, sem integrar à main:**
+
+1. **D9 agora exige confirmação contextual explícita.** `RepetitionTracker` não promove reentrada em janela, imobilidade ou comando obstruído a repetição improdutiva. O sinal `confirmed_unproductive_repetition` é validado e encaminhado por `EpisodeRunner.step()` e `IndividualPlanner`. Ações novas, informativas, coerentes com plano, paradas e bloqueadas não são promovidas a D9.
+2. **-30 condicional restaurado nos dois regimes.** A terceira entrada só chama `apply_repeated_cell_penalty` quando o mesmo passo tem confirmação D9 explícita. A contagem isolada não aplica penalidade nem alerta coletivo.
+3. **-50 de inatividade ativo nos dois regimes.** O contador considera dez passos consecutivos sem deslocamento e sem ação relevante observada (item coletado, porta aberta, entidade ativada ou objetivo concluído). Um comando bloqueado não zera a contagem. A inatividade não é enviada também à D9, evitando duplicação do mesmo comportamento.
+4. **Pressão global preservada nos dois regimes.** O tracker continua avançando e a evidência `inactivity.penalty` passou a ser reconhecida como evidência coletiva em ambos os regimes.
+5. **Regimes e documentação alinhados.** A docstring de `penalty_regime`, `docs/ENGINE.md` e a tabela normativa de D9/D10 em `docs/PROJECT.md` foram atualizadas. Os registros antigos em PROJECT permanecem como histórico, subordinados às regras atuais.
+
+### Testes de regressão adicionados/atualizados
+
+- Reentrada recente sem prova permanece neutra.
+- Reentrada com confirmação explícita pode alimentar D9.
+- Imobilidade e comando bloqueado não podem ser promovidos a D9.
+- D9 aplica -1 após dez confirmações consecutivas.
+- Terceira entrada sem prova não aplica -30 em nenhum regime.
+- Terceira entrada com confirmação contextual aplica -30.
+- Inatividade aplica -50 após dez passos em ambos os regimes.
+- Pressão global continua ativa em ambos.
+
+**Limite importante:** o motor não inventa a confirmação de improdutividade a partir de movimento ou ausência de descoberta. O chamador só deve passar `confirmed_unproductive_repetition=True` quando tiver evidência contextual independente. No fluxo A→B padrão, nenhum classificador privilegiado consulta B oculto para produzir esse sinal. Sem prova, não há D9 nem -30; isso é intencional para obedecer às regras e evitar falsos positivos.
+
+**Validação:** alterações publicadas na branch; pytest/CI ainda pendentes nesta atualização. Não houve mudança na recompensa +2/0, herança, fitness, seleção ou localização da missão.
