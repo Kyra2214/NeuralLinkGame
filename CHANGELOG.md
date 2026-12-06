@@ -1443,3 +1443,12 @@
 - Descobertas conhecidas continuam sem reiniciar o relógio e sem gerar bônus.
 - A referência geométrica e as amostras de distância continuam restritas às descobertas espaciais.
 - Adicionados testes unitários e de integração; execução de pytest/CI ainda pendente.
+
+
+## 2026-12-06 — Exploração válida em áreas já conhecidas
+
+- O modo `explore` agora reconhece como ação com propósito o avanço coerente dentro do plano, mesmo quando o mapa herdado já conhece a célula-alvo.
+- Conhecimento prévio não é tratado como prova de que a investigação terminou nem como motivo automático para classificar a ação como improdutiva.
+- A proteção não mascara repetição improdutiva quando existe confirmação contextual explícita.
+- Adicionados testes para exploração de área conhecida sem descoberta imediata e para confirmação D9 prevalecer sobre a intenção declarada.
+- E-003 permanece documentado como pendência: o fluxo populacional ainda não produz prova contextual automática segura para D9/-30.
