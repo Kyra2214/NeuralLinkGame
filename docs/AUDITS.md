@@ -1,3 +1,15 @@
+## AUD-NEW-03 — fallback de publicação não é resistente a encerramento abrupto
+
+**Classificação:** limitação de durabilidade/atomicidade confirmada; não corrigida nesta etapa.
+
+**Evidência:** em `persistence/atomic_publish.py`, quando `os.link` não existe ou falha, o fallback abre diretamente o destino com modo `xb` e copia os bytes para ele. O tratamento `except BaseException` remove o destino quando o processo continua executando e recebe uma exceção. Porém, encerramento abrupto do processo/SO (por exemplo, SIGKILL ou morte do app Android) não executa esse bloco: o destino parcial pode permanecer visível. O teste `test_copy_failure_removes_the_partial_destination` cobre exceção Python, não morte abrupta.
+
+**Impacto:** consumidores podem encontrar um arquivo de destino incompleto após interrupção durante o fallback. Isso é especialmente relevante no ambiente Android/Termux em que `os.link` pode não estar disponível.
+
+**Documentação corrigida:** a afirmação operacional de que interrupção não deixa destino parcial foi removida. A publicação continua sem sobrescrita, mas o fallback não oferece atomicidade contra encerramento abrupto.
+
+**Próxima investigação:** avaliar estratégia de publicação no Android que preserve simultaneamente no-overwrite e visibilidade atômica; não trocar por `os.replace` sem resolver a corrida de sobrescrita.
+
 ## Auditoria do workflow Android — 2026-12-06
 
 ### AUD-NEW-01 — limpeza de APK sem isolamento por branch
