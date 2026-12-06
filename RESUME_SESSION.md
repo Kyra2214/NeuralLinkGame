@@ -1,3 +1,10 @@
+## Retomada — fallback de publicação atômica (2026-12-06)
+
+- AUD-NEW-03 corrigido no código: fallback copia para temporário no mesmo diretório, sincroniza o conteúdo e publica via `renameat2(RENAME_NOREPLACE)`. Sem suporte ao primitivo, falha fechado sem destino parcial.
+- Testes adicionados em `tests/test_atomic_publish_edges.py` para falha fechada e preservação de destino existente.
+- Commits: código `d829d50`; testes `5145cc4`. Documentação atualizada em seguida.
+- Pendências: executar testes focados e suíte completa, confirmar CI e verificar suporte real de `renameat2` no Android/Termux.
+
 ## Retomada — concorrência do workflow Android (2026-12-06)
 
 - AUD-NEW-06: identificada corrida potencial quando duas execuções na mesma branch publicam APKs e limpam artefatos simultaneamente.
