@@ -944,8 +944,10 @@ Escrito e coberto por `tests/test_individual_planning.py`; nenhum experimento fo
   (item coletado, porta aberta, entidade ativada ou objetivo concluído). O chamador também pode marcar
   uma espera/ação contextual necessária com `action_relevant=True` em `EpisodeRunner.step()`. Aplica-se
   nos dois regimes; comando de movimento bloqueado não conta como deslocamento nem como ação relevante.
-- **Pressão global:** `-10` por intervalo sem nova descoberta global, nos dois regimes, respeitando a
-  tolerância e o mapa herdado.
+- **Pressão global:** `-10` por intervalo sem descoberta global nova e válida, nos dois regimes.
+  Qualquer descoberta global nova (espacial ou semântica, como item coletado, porta aberta ou
+  entidade ativada) reinicia o relógio. Somente descoberta espacial atualiza a referência geométrica
+  usada para estimar o intervalo; descoberta sem posição não inventa célula nem distância.
 - **Registro de fim de vida:** `planning_summary` (planos por modo, replanejamentos, motivos das avaliações,
   penalidades e ticks) vai para o metadata `contextual_planning` do registro do episódio e para os
   registros `life_ended`/`recent_lives` do executor.
