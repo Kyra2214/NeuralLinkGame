@@ -932,8 +932,9 @@ Escrito e coberto por `tests/test_individual_planning.py`; nenhum experimento fo
 - **Janela e replanejamento:** plano de 10 passos; novo plano quando a janela acaba, o modo muda ou o alvo
   é alcançado. Trocar de plano é livre e não zera a sequência improdutiva.
 - **Avaliação por passo:** `RepetitionTracker` (D9) + `ContextualPlanning`, com o conhecimento do momento.
-  A novidade da célula é medida antes de a visita entrar no mapa. Informação nova: item coletado, porta
-  aberta ou entidade ativada pelo próprio indivíduo.
+  A novidade da célula é medida antes de a visita entrar no mapa. Eventos de interação do próprio indivíduo
+  reconhecidos como informação/ação relevante: item coletado, pego, solto ou empurrado; porta aberta;
+  entidade ativada ou derrotada.
 - **Penalidade D9:** `-1` após 10 repetições consecutivas explicitamente confirmadas pelo contexto,
   aplicada como `aimless_repetition`. O sinal de confirmação chega por
   `EpisodeRunner.step(..., confirmed_unproductive_repetition=True)`; a ausência desse sinal não é
@@ -941,7 +942,8 @@ Escrito e coberto por `tests/test_individual_planning.py`; nenhum experimento fo
 - **Penalidade -30:** a terceira entrada só é elegível quando o mesmo passo traz confirmação contextual
   D9. Contagem isolada nunca aplica a penalidade. O alerta coletivo só é publicado depois da aplicação.
 - **Inatividade -50:** após 10 passos consecutivos sem deslocamento e sem evento de ação relevante
-  (item coletado, porta aberta, entidade ativada ou objetivo concluído). O chamador também pode marcar
+  (item coletado, pego, solto ou empurrado; porta aberta; entidade ativada ou derrotada; objetivo concluído).
+  O chamador também pode marcar
   uma espera/ação contextual necessária com `action_relevant=True` em `EpisodeRunner.step()`. Aplica-se
   nos dois regimes; comando de movimento bloqueado não conta como deslocamento nem como ação relevante.
 - **Pressão global:** `-10` por intervalo sem descoberta global nova e válida, nos dois regimes.
