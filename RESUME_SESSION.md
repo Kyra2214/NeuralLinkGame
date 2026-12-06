@@ -580,3 +580,10 @@ Lacunas prioritárias:
 - Atualizado `produced_information()` para reconhecer esses eventos somente quando o payload atribui a ação ao próprio indivíduo.
 - Isso impede falso -50 quando a interação ocorre sem deslocamento. Colisões, comandos bloqueados e eventos de outros indivíduos continuam sem proteção automática.
 - Testes de regressão adicionados em `tests/test_individual_planning.py`. Pytest/CI ainda não executados.
+
+
+## Auditoria E-002 — histórico da pressão global (2026-12-06)
+
+- Histórico consultado: `f839a58` criou pressão baseada no tick da última descoberta verde; `f065c15` trocou a referência para distância geométrica desde A; `e31e473` passou a amostrar a última distância em cada checkpoint de 100 passos; `96ee7f0` corrigiu o caso de uma única rota.
+- A fórmula atual é uma decisão deliberada historicamente, mas a justificativa de produto não foi encontrada nos commits. Repetir a mesma distância em checkpoints sem nova descoberta pode ponderar várias vezes a mesma referência.
+- E-002 continua como risco/decisão de desenho pendente. Fórmula mantida; não alterar sem confirmação da intenção. Nenhuma relação com B foi introduzida.
