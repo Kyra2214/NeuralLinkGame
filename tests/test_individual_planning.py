@@ -125,19 +125,23 @@ def test_recent_cell_reentry_is_neutral_without_independent_evidence():
 def test_d9_penalizes_only_explicitly_confirmed_repetition():
     planner = IndividualPlanner((0, 0))
     spatial = IndividualSpatialMap(20.0, 20.0)
+    cell = (0, 0)
     result = None
     for tick in range(1, 11):
+        next_cell = (1, 0) if cell == (0, 0) else (0, 0)
+        action = (1.0, 0.0) if next_cell[0] > cell[0] else (-1.0, 0.0)
         if not planner.is_ready_for(tick - 1):
             planner.declare(
-                tick_before=tick - 1, cell=(0, 0), action=(0.0, 0.0),
+                tick_before=tick - 1, cell=cell, action=action,
                 mode=PLAN_MODE_FREE, individual_map=spatial,
             )
         result = planner.assess(
-            tick=tick, cell_before=(0, 0), cell_after=(0, 0),
-            action=(0.0, 0.0), novel_for_individual=False,
+            tick=tick, cell_before=cell, cell_after=next_cell,
+            action=action, novel_for_individual=False,
             produced_new_information=False, individual_map=spatial,
             confirmed_unproductive_repetition=True,
         )
+        cell = next_cell
 
     assert result is not None
     assert result.penalty_delta == -1
