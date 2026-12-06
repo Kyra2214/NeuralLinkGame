@@ -13,6 +13,12 @@
 - Snapshots de indivíduos preservam `ignored_entity_types` dos raios, mantendo a proteção após restauração.
 - Testes direcionados: 69 aprovados.
 
+## 2026-12-06 — Identidade global e recompensa elegível de descobertas
+
+- Módulo 3 da correção da auditoria: células `spatial-cell:x:y` agora têm identidade global por fase/revisão, independentemente do contexto de decisão.
+- O bônus de `+2` só pode ser reivindicado pela primeira evidência com confirmação independente; o filtro vale para promoção automática, validação manual e importação.
+- Testes direcionados de memória coletiva e consolidação: 25 aprovados.
+
 ## 2026-12-06 — Conformidade da exploração A→B e penalidades
 
 - Suspensa definitivamente a penalidade de `-30` por terceira entrada em célula; repetição improdutiva continua dependendo de evidência contextual D9, nunca de contagem de visitas.

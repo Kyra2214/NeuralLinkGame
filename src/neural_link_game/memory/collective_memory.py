@@ -32,6 +32,32 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def _record_identity(
+    discovery_id: str,
+    *,
+    phase_id: str,
+    phase_revision: str | int,
+    context_id: str | None,
+) -> tuple[str, str]:
+    """Retorna a chave e o ID estáveis de uma descoberta.
+
+    Células espaciais são fatos globais da fase/revisão: o contexto de decisão
+    não pode criar uma segunda descoberta para a mesma célula. Descobertas
+    semânticas continuam contextualizadas como antes.
+    """
+    identity_context = (
+        "spatial-global"
+        if discovery_id.startswith("spatial-cell:")
+        else context_id
+    )
+    context_key = _digest(_json({
+        "phase_id": phase_id,
+        "phase_revision": str(phase_revision),
+        "context_id": identity_context,
+    }))
+    return context_key, _digest(f"{context_key}:{discovery_id}")
+
+
 def _has_evidence(value: Any) -> bool:
     return value is not None and value != "" and value != [] and value != {}
 
@@ -352,13 +378,12 @@ class CollectiveMemory:
             )
         metadata_json = _json(details)
         phase_version = str(phase_revision)
-        context = {
-            "phase_id": phase_id,
-            "phase_revision": phase_version,
-            "context_id": context_id,
-        }
-        context_key = _digest(_json(context))
-        record_id = _digest(f"{context_key}:{discovery_id}")
+        context_key, record_id = _record_identity(
+            discovery_id,
+            phase_id=phase_id,
+            phase_revision=phase_version,
+            context_id=context_id,
+        )
         now = time.time()
         evidence = {
             "record_id": record_id,
@@ -508,7 +533,7 @@ class CollectiveMemory:
                     )
                     SELECT record_id, individual_id, episode_id, tick, 2, ?
                     FROM discovery_evidence
-                    WHERE record_id = ?
+                    WHERE record_id = ? AND independent_confirmation = 1
                     ORDER BY recorded_at, evidence_id
                     LIMIT 1
                     """,
@@ -529,12 +554,12 @@ class CollectiveMemory:
             discovery_id, phase_id, context_id
         )):
             raise ValueError("IDs da consulta de validação não podem ser vazios.")
-        context_key = _digest(_json({
-            "phase_id": phase_id,
-            "phase_revision": str(phase_revision),
-            "context_id": context_id,
-        }))
-        record_id = _digest(f"{context_key}:{discovery_id}")
+        _context_key, record_id = _record_identity(
+            discovery_id,
+            phase_id=phase_id,
+            phase_revision=phase_revision,
+            context_id=context_id,
+        )
         with self._connection() as connection:
             row = connection.execute(
                 "SELECT status FROM discoveries WHERE record_id=?",
@@ -675,7 +700,7 @@ class CollectiveMemory:
                         )
                         SELECT record_id, individual_id, episode_id, tick, 2, ?
                         FROM discovery_evidence
-                        WHERE record_id = ?
+                        WHERE record_id = ? AND independent_confirmation = 1
                         ORDER BY recorded_at, evidence_id
                         LIMIT 1
                         """,
@@ -932,17 +957,11 @@ class CollectiveMemory:
                             raise ValueError(
                                 "Cada confirmação independente exige state, action e consequence."
                             )
-                expected_context_key = _digest(
-                    _json(
-                        {
-                            "phase_id": item["phase_id"],
-                            "phase_revision": str(item["phase_revision"]),
-                            "context_id": item.get("context_id"),
-                        }
-                    )
-                )
-                expected_record_id = _digest(
-                    f"{expected_context_key}:{item['discovery_id']}"
+                expected_context_key, expected_record_id = _record_identity(
+                    item["discovery_id"],
+                    phase_id=item["phase_id"],
+                    phase_revision=item["phase_revision"],
+                    context_id=item.get("context_id"),
                 )
                 if (
                     item["context_key"] != expected_context_key
@@ -1093,7 +1112,8 @@ class CollectiveMemory:
                         first = connection.execute(
                             """
                             SELECT individual_id, episode_id, tick
-                            FROM discovery_evidence WHERE record_id=?
+                            FROM discovery_evidence
+                            WHERE record_id=? AND independent_confirmation=1
                             ORDER BY recorded_at, evidence_id LIMIT 1
                             """,
                             (item["record_id"],),

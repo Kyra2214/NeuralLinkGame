@@ -87,7 +87,40 @@ PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
 - Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `74a3168dc22b37c9dbbb35f53a233fd7f5e00827`.
 - Risco residual: `GoalVectorSensor` continua disponível somente quando uma fase declara explicitamente `allow_goal_guidance`; essa exceção documentada não é usada pelos exemplos A→B. A proteção de sensores customizados construídos manualmente fora das fábricas continua responsabilidade do chamador.
 
-## Módulos 3–11
+## Módulo 3 — Descoberta global e recompensa
+
+**Situação:** corrigido, validado e publicado.
+
+### Achados investigados e causa
+
+- `CollectiveMemory` derivava `record_id` de `context_id + discovery_id`, permitindo dois registros para a mesma célula espacial quando indivíduos usavam contextos de decisão diferentes.
+- A criação de reivindicações de recompensa em promoção, validação manual e importação não filtrava consistentemente `independent_confirmation`, permitindo que um relato inicial não elegível fosse escolhido como autor do `+2`.
+
+### Correção e regressões
+
+- A identidade de `spatial-cell:x:y` agora é canônica por `phase_id`, revisão e célula; descobertas semânticas continuam contextualizadas.
+- A mesma função de identidade é usada em registro, consulta de validação e verificação de importação/exportação.
+- Todos os caminhos de criação de recompensa escolhem somente evidências com confirmação independente, preservando o primeiro descobridor elegível.
+- Regressões adicionadas em `tests/test_collective_discovery_two_source_validation.py` para contextos distintos e relato inicial não elegível.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
+  tests/test_collective_discovery_two_source_validation.py \
+  tests/test_collective_memory_integrity.py \
+  tests/test_population_memory.py \
+  tests/test_integration_consolidation.py
+25 passed in 6.34s
+```
+
+### Publicação e risco residual
+
+- SHA do commit/publicação: a registrar após o commit.
+- Confirmação remota: a registrar após o push.
+- Risco residual: registros espaciais antigos gravados com identidade contextual não são automaticamente mesclados por uma migração destrutiva; novas gravações respeitam a identidade canônica e bancos antigos devem ser reconciliados por migração explícita.
+
+## Módulos 4–11
 
 Ainda não investigados. Serão registrados individualmente, na ordem da especificação, apenas depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 
