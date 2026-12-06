@@ -1,3 +1,8 @@
+## 2026-12-06 — Auditoria da publicação sem sobrescrita
+
+- AUD-NEW-03: identificado que o fallback de `link_or_copy_no_overwrite` remove arquivos parciais em exceções tratadas, mas não em encerramento abrupto do processo. Documentação operacional corrigida para não prometer atomicidade/resistência a interrupção que o fallback não oferece.
+- Sem alteração do mecanismo de publicação nesta etapa; estratégia segura no Android ainda será investigada.
+
 ## 2026-12-06 — Auditoria do workflow Android
 
 - AUD-NEW-01: limpeza de APK agora filtra também pela branch de origem, evitando excluir artefatos homônimos de outras branches. Validação de execução em CI pendente.
