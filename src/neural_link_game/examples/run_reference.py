@@ -12,11 +12,23 @@ from neural_link_game.examples.reference_maps import (
 )
 
 
+def _positive_max_steps(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "--max-steps deve ser um inteiro positivo."
+        ) from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("--max-steps deve ser um inteiro positivo.")
+    return parsed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Executar episódio de referência.")
     parser.add_argument("--map", choices=("simple", "alternative"), default="simple")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--max-steps", type=int, default=10_000)
+    parser.add_argument("--max-steps", type=_positive_max_steps, default=10_000)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 

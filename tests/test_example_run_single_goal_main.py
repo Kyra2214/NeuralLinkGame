@@ -134,8 +134,10 @@ def test_invalid_arguments_exit_two(monkeypatch, capsys):
 
 def test_non_positive_max_steps_rejected_before_any_file(tmp_path, monkeypatch, capsys):
     target = tmp_path / "n" / "r.json"
-    with pytest.raises(ValueError):
+    with pytest.raises(SystemExit) as info:
         run_main(monkeypatch, capsys, "--max-steps", "0", "--output", str(target))
+    assert info.value.code == 2
+    assert "--max-steps deve ser um inteiro positivo." in capsys.readouterr().err
     assert not target.exists() and not target.parent.exists()
 
 

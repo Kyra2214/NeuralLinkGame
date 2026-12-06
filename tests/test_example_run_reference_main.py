@@ -118,8 +118,10 @@ def test_invalid_arguments_exit_two(monkeypatch, capsys):
 
 
 def test_non_positive_max_steps_is_rejected(monkeypatch, capsys):
-    with pytest.raises(ValueError):
+    with pytest.raises(SystemExit) as info:
         run_main(monkeypatch, capsys, "--max-steps", "0")
+    assert info.value.code == 2
+    assert "--max-steps deve ser um inteiro positivo." in capsys.readouterr().err
 
 
 def test_module_entry_point_subprocess(tmp_path):
