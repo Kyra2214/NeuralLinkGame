@@ -11,7 +11,7 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 9 |
+| Fase | Escopo | Estado após a publicação 10 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
@@ -21,8 +21,8 @@ Há 12 revisões estáticas especializadas, seguidas por validação e síntese 
 | 6 | Pontuação, métricas, ranking e seleção evolutiva | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
 | 7 | Evolução populacional, reprodução, herança genética e diversidade | **Publicada** no commit `e46e3c2592310af4a61909da72ec9ccdde6b039f` |
 | 8 | Persistência, checkpoints, restauração e isolamento de experimentos | **Publicada** no commit `b7f864eddb5d4631d185f945d792a56ad6d3104c` |
-| 9 | Executor A→B e integração real ponta a ponta | **Publicada nesta atualização** |
-| 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | Aguardando análise |
+| 9 | Executor A→B e integração real ponta a ponta | **Publicada** no commit `1e068646d3e3084990ba6a7a795678ef748fd718` |
+| 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | **Publicada nesta atualização** |
 | 11 | Cooperação, mensagens, currículo e generalização | Aguardando análise |
 | 12 | Configurações, CLI, exemplos secundários e módulos auxiliares | Aguardando análise |
 | 13 | Execução da suíte completa e testes direcionados; consolidação final de evidências, limitações e prioridades | Suíte e testes dirigidos executados; síntese final pendente |
@@ -330,6 +330,28 @@ Esses pontos são evidências de integração de chamadas e configuração no c�
 
 **Cobertura e limites:** foram lidos `tests/test_example_run_a_to_b_main_loop.py`, `tests/test_example_run_a_to_b_helpers.py` e `tests/test_integration_consolidation.py`, sem execução. Os testes do laço são parcialmente mockados; os testes de consolidação verificam cenários dirigidos de vida/memória. Nenhum episódio populacional completo, benchmark multi-seed, crash/restart ou experimento de aprendizagem foi executado nesta fase. Não se declara conformidade ponta a ponta com base apenas na chamada entre módulos.
 
+## Fase 10 — Serviço, execução ao vivo, recuperação e compatibilidade de regimes
+
+**Resultado:** um defeito comprovado de recuperação no endpoint batch permite que uma população parcialmente executada permaneça reutilizável na sessão. O caminho live e a restauração após reinício têm fluxos explícitos de recovery; não se deve generalizar a eles o defeito batch nem usar sua proteção para certificar o endpoint batch.
+
+### SRV-10-01 — A execução batch deixa população parcial reutilizável após falha
+
+**Classificação:** Violação comprovada. **Gravidade:** Média.
+
+`service/core_service.py:595-611` chama `session.coordinator.run_generation(...)` e só substitui `session.population` após retorno bem-sucedido. A fronteira geral `handle` captura a exceção (`core_service.py:161-172`), mas não restaura, invalida nem remove a sessão. `EvolutionCoordinator.run_generation` inicia a geração, roda o lote e, se a execução estiver incompleta ou exceder orçamento, registra a falha e lança `TimeoutError` (`evolution/coordinator.py:219-245`) sem restaurar a população de entrada. `PopulationRunner.run_batch` pode avançar ticks antes de parar por limite (`engine/population_runner.py:148-174`). Portanto, depois da resposta de erro, outra chamada na mesma sessão pode retomar a mesma população em estado parcial, em vez de reiniciar da fronteira íntegra do checkpoint.
+
+Isso contradiz a fronteira de geração documentada/implementada para o coordenador, segundo a qual uma geração parcial não deve ser avaliada nem reproduzida. O resultado posterior pode depender de repetir a chamada após a falha e incluir vidas/ticks já parcialmente consumidos.
+
+**Distinção entre caminhos:** a execução live trata erro/abort chamando recovery (`service/live_run.py:108-122, 287-295`; `service/core_service.py:633-637, 658-666`). O diário/checkpoint retoma a geração pela fronteira íntegra e reconcilia checkpoint já publicado após interrupção (`evolution/coordinator.py:521-553`). Essas proteções não são aplicadas pelo handler batch apontado acima.
+
+**Lacuna de teste:** `tests/test_coordinator_run_generations_and_failure.py:144-183` verifica registro e propagação de falhas pelo coordenador, mas não o serviço mantendo a sessão parcial e aceitando chamada subsequente. `tests/test_core_service.py:133-148` cobre recuperação em nova instância após geração concluída; `tests/test_live_run.py:102-113` cobre abort live, não reuso de sessão batch após falha. Os testes foram lidos, não executados.
+
+**Outras conformidades observadas:** `CoreService.handle_json` valida JSON/roteamento e serializa exceções como resposta de erro (`service/core_service.py:161-182`); o worker de threads só é criado quando solicitado, tem limite e é encerrado em `finally` (`engine/population_runner.py:83-102, 183-188`). O regime do episódio é validado, preservado em reset e registrado em metadados (`engine/episode.py:239, 488-496, 2198, 2264`). A inspeção não encontrou configuração de regime pelo serviço; portanto, não se presume que ele use automaticamente o regime contextual do executor A→B.
+
+**Cobertura e limites:** inspeção estática e leitura de `tests/test_core_service.py`, `tests/test_live_run.py`, `tests/test_coordinator_run_generations_and_failure.py` e `tests/test_penalty_regime.py`. Nenhum teste, requisição de escrita, falha forçada, build Android/Chaquopy ou recovery real foi executado nesta fase. O defeito batch é sustentado pelo fluxo de chamada, sessão preservada e avanço parcial possível; os efeitos específicos em processo Android ou falhas de I/O não foram validados.
+
+**Prioridade sugerida:** após falha batch, restaurar do checkpoint de entrada ou invalidar a sessão até recovery explícita; cobrir o caso com uma primeira chamada parcial/falha seguida de tentativa na mesma sessão, verificando que não se reutilizam ticks parciais.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -343,6 +365,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Na Fase 7, `PYTHONPATH=src python3 -m compileall -q src/neural_link_game/evolution src/neural_link_game/domain/brain.py` terminou com código 0. A reprodução integrada com populações de IDs distintos mas prefixo comum de 28 caracteres confirmou colisão do ID da próxima população e dos IDs de membros, com pais diferentes; nenhum código ou teste foi alterado. `pytest` não está instalado no ambiente atual e não foi executado. Os testes existentes foram lidos, não presumidos aprovados nesta fase.
 - Na Fase 8, foram inspecionados estaticamente o repositório de checkpoints, o diário, o serviço e o `ExperimentRepository`. Os testes de persistência foram apenas lidos; `pytest` não foi executado. O risco PER-08-01 decorre do uso de manifesto lido-modificado-gravado com temporário de nome fixo e sem lock, não de uma corrida observada em produção.
 - Na Fase 9, foram rastreados estaticamente o executor A→B, a fábrica de vidas, a consolidação e os relatórios/recompensas tardias. Nenhum teste ou experimento foi executado; os testes listados foram apenas lidos. A ausência de achado novo não comprova eficácia ou conformidade universal.
+- Na Fase 10, foram rastreados estaticamente os handlers de serviço, o runner batch, o recovery live e o diário. Testes foram lidos, mas nenhum teste ou falha foi executado; SRV-10-01 decorre do fluxo de estado observado no serviço/coordenador.
 - O commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; nesta atualização, somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -357,4 +380,5 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 6 | Fase 6 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
 | 7 | Fase 7 | `e46e3c2592310af4a61909da72ec9ccdde6b039f` | Enviada |
 | 8 | Fase 8 | `b7f864eddb5d4631d185f945d792a56ad6d3104c` | Enviada |
-| 9 | Fase 9 | Pendente | Preparada nesta atualização |
+| 9 | Fase 9 | `1e068646d3e3084990ba6a7a795678ef748fd718` | Enviada |
+| 10 | Fase 10 | Pendente | Preparada nesta atualização |
