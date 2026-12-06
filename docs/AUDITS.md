@@ -3496,3 +3496,16 @@ A revisão final da referência remota confirmou a branch em `868ee74d37210b2243
 
 - A branch estava divergente de `main`: 53 commits à frente e 7 atrás; merge-base `5e95fc8b1d0244b58fb98d4d0fae36daa0475e9c`.
 - A regra normativa atualizada foi copiada integralmente de `main` para esta branch. Não houve merge, rebase ou alteração forçada de histórico.
+
+
+### Correção do achado E-001 — descobertas semânticas reiniciam a pressão (2026-12-06)
+
+**Implementado nesta branch:**
+
+- Adicionado `ExplorationPressureTracker.record_discovery(tick=...)`, que reinicia o relógio e o ciclo de penalidades sem exigir coordenadas.
+- `record_green()` continua registrando a geometria de uma descoberta espacial e também reinicia o relógio geral.
+- `EpisodeRunner.report_discovery()` agora reinicia a pressão para qualquer descoberta global classificada como nova e válida. Para descoberta espacial, mantém também a amostra de célula/distância; para descoberta semântica, não inventa posição nem altera a referência geométrica.
+- Descobertas classificadas como conhecidas não reiniciam a pressão.
+- Adicionados testes unitários do tracker e testes de integração do `report_discovery()` para descoberta semântica nova e conhecida.
+
+**Validação:** testes adicionados, mas ainda não executados nesta sessão. O achado E-001 fica corrigido estaticamente e aguarda execução de pytest. A regra de pressão continua sem usar a missão ou qualquer dado de localização do objetivo.
