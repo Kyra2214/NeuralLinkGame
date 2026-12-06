@@ -1,4 +1,4 @@
-"""Pressão de exploração baseada no último ponto verde de cada bloco de 100 passos."""
+"""Pressão de exploração com relógio global e referência geométrica espacial."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from statistics import mean
 
 @dataclass(slots=True)
 class ExplorationPressureTracker:
-    """Cobra por falta de descoberta própria, mesmo sem verde inicial.
+    """Cobra por falta de contribuição global nova, sem confundir isso com inatividade.
 
-    Os primeiros 100 passos formam a janela inicial de exploração. Sem uma
-    descoberta própria, a primeira cobrança ocorre após mais 50 passos
-    (passo 150). Depois disso, cada intervalo sem progresso gera -10.
-    Quando há descoberta própria, o contador individual é reiniciado.
+    Os primeiros 100 passos formam a janela inicial de exploração. Sem descoberta
+    global nova, a primeira cobrança ocorre após mais 50 passos (passo 150).
+    Qualquer descoberta global nova reinicia o relógio; somente descobertas
+    espaciais atualizam a referência geométrica usada para estimar o intervalo.
     """
 
     sample_interval: int = 100
@@ -106,7 +106,8 @@ class ExplorationPressureTracker:
             "last_green_tick": self.last_green_tick,
             "last_discovery_tick": self.last_discovery_tick,
             "last_green_cell": {"x": self.last_green_cell[0], "y": self.last_green_cell[1]} if self.last_green_cell else None,
-            "steps_since_green": self.steps_since_green,
+            "steps_since_green": self.steps_since_green,  # chave legada de diagnóstico
+            "steps_since_discovery": self.steps_since_green,
             "average_green_distance_from_A": mean(self.samples) if self.samples else None,
             "penalty_interval": self.threshold,
             "penalties_applied": self.penalties_applied,
