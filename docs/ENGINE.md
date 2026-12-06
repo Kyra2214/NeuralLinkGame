@@ -941,8 +941,9 @@ Escrito e coberto por `tests/test_individual_planning.py`; nenhum experimento fo
 - **Penalidade -30:** a terceira entrada só é elegível quando o mesmo passo traz confirmação contextual
   D9. Contagem isolada nunca aplica a penalidade. O alerta coletivo só é publicado depois da aplicação.
 - **Inatividade -50:** após 10 passos consecutivos sem deslocamento e sem evento de ação relevante
-  (item coletado, porta aberta, entidade ativada ou objetivo concluído). Aplica-se nos dois regimes;
-  comando de movimento bloqueado não conta como deslocamento nem como ação relevante.
+  (item coletado, porta aberta, entidade ativada ou objetivo concluído). O chamador também pode marcar
+  uma espera/ação contextual necessária com `action_relevant=True` em `EpisodeRunner.step()`. Aplica-se
+  nos dois regimes; comando de movimento bloqueado não conta como deslocamento nem como ação relevante.
 - **Pressão global:** `-10` por intervalo sem nova descoberta global, nos dois regimes, respeitando a
   tolerância e o mapa herdado.
 - **Registro de fim de vida:** `planning_summary` (planos por modo, replanejamentos, motivos das avaliações,
