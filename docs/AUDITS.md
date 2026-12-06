@@ -30,17 +30,17 @@
 
 **Validação pendente:** executar o teste focado e a suíte completa; confirmar CI no commit que contém a correção e o teste.
 
-## AUD-NEW-03 — fallback de publicação não é resistente a encerramento abrupto
+## AUD-NEW-03 — fallback de publicação sem atomicidade
 
-**Classificação:** limitação de durabilidade/atomicidade confirmada; não corrigida nesta etapa.
+**Classificação:** defeito confirmado; correção aplicada; validação de CI pendente.
 
-**Evidência:** em `persistence/atomic_publish.py`, quando `os.link` não existe ou falha, o fallback abre diretamente o destino com modo `xb` e copia os bytes para ele. O tratamento `except BaseException` remove o destino quando o processo continua executando e recebe uma exceção. Porém, encerramento abrupto do processo/SO (por exemplo, SIGKILL ou morte do app Android) não executa esse bloco: o destino parcial pode permanecer visível. O teste `test_copy_failure_removes_the_partial_destination` cobre exceção Python, não morte abrupta.
+**Evidência original:** o fallback copiava diretamente para o destino com modo exclusivo, permitindo que um encerramento abrupto deixasse um arquivo parcial visível.
 
-**Impacto:** consumidores podem encontrar um arquivo de destino incompleto após interrupção durante o fallback. Isso é especialmente relevante no ambiente Android/Termux em que `os.link` pode não estar disponível.
+**Correção:** o fallback agora copia para um arquivo temporário no mesmo diretório, executa `fsync` dos dados e publica usando `renameat2(RENAME_NOREPLACE)`. A operação de renomeação é atômica e não substitui um destino existente. Se o sistema não oferecer esse primitivo, a função falha de forma fechada e remove o temporário, em vez de publicar conteúdo parcial. Quando possível, o diretório também é sincronizado.
 
-**Documentação corrigida:** a afirmação operacional de que interrupção não deixa destino parcial foi removida. A publicação continua sem sobrescrita, mas o fallback não oferece atomicidade contra encerramento abrupto.
+**Testes adicionados:** cobertura de falha fechada quando o primitivo atômico não existe e de preservação de destino existente durante a renomeação. Os testes anteriores de fallback, origem ausente e falha de cópia continuam aplicáveis.
 
-**Próxima investigação:** avaliar estratégia de publicação no Android que preserve simultaneamente no-overwrite e visibilidade atômica; não trocar por `os.replace` sem resolver a corrida de sobrescrita.
+**Validação pendente:** executar os testes focados e a suíte completa; confirmar compatibilidade real de `renameat2` no Android/Termux e resultado do CI. Não declarar a compatibilidade de plataforma validada apenas com testes Linux.
 
 ## Auditoria do workflow Android — 2026-12-06
 
