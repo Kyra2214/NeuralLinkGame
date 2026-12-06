@@ -1351,3 +1351,11 @@
 - CI #623 passou na suíte instrumentada e na etapa de relatório de cobertura dos sete módulos.
 - Workflow passou a medir cobertura de branches e linhas para os sete módulos, sem alterar a política de build Android.
 - O defeito do envelope JSON foi corrigido; nenhuma mudança em reward, fitness, penalidades ou bancos de experimento.
+
+
+## 2026-12-06 — Métrica de cobertura dos sete módulos
+
+- CI #623: 2.175 testes e 33 subtests aprovados em 106,34 s.
+- Cobertura combinada de linhas/branches: orchestrator 78%, dataset 100%, topology 95%, atomic_publish 100%, phase_validation 98%, json_document 100%, codec 98%; total dos sete arquivos 92%.
+- PR #19 adiciona um teste de integração para o caminho multi-geração ainda pouco exercitado em `curriculum/orchestrator.py`; aguardando CI.
+- Falha de compilação Kotlin do APK ficou fora do escopo e não foi investigada.
