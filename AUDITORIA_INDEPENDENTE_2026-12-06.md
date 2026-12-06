@@ -11,13 +11,13 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 4 |
+| Fase | Escopo | Estado após a publicação 5 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
 | 3 | Sensores, observações, planejamento individual e interface cérebro–ação | **Publicada nesta atualização** |
 | 4 | Exploração, pressão exploratória, repetição, curiosidade e inatividade | **Publicada nesta atualização** |
-| 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | Aguardando análise |
+| 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | **Publicada nesta atualização** |
 | 6 | Pontuação, métricas, ranking e seleção evolutiva | Aguardando análise |
 | 7 | Evolução populacional, reprodução, herança genética e diversidade | Aguardando análise |
 | 8 | Persistência, checkpoints, restauração e isolamento de experimentos | Aguardando análise |
@@ -163,6 +163,60 @@ O caminho integrado do episódio mantém a penalidade de terceira entrada suspen
 
 **Prioridades sugeridas:** (1) separar explicitamente “registro novo” de “descoberta promovida/validada” e reiniciar a pressão somente após a validação global; (2) propagar a promoção validada, incluindo célula e rodada, para `last_discovery_round`; (3) definir um contrato único para regimes e impedir que consumidores selecionem combinações incompatíveis sem registro; (4) encapsular ou exigir evidência contextual na API de `-30`; (5) executar cenário integrado de duas fontes, pressão, estagnação e seleção antes de concluir conformidade.
 
+## Fase 5 — Descobertas, conhecimento espacial/global e memória coletiva/herdada
+
+**Resultado:** duas violações comprovadas de gravidade alta, duas conformidades parciais/riscos de gravidade média e dois pontos não verificáveis. Foram rastreados o identificador canônico de descobertas, a validação por duas fontes, as reivindicações de +2, o mapa individual, a memória coletiva, o chat/overlay e a consolidação da herança. A inspeção não tratou a existência de testes de contrato como prova de preservação ou aprendizagem ponta a ponta.
+
+### MEM-01 — A deduplicação espacial não é global por célula
+
+**Classificação:** Violação comprovada. **Gravidade:** Alta.
+**Regra:** `REGRAS_DO_PROJETO.md:58-66` concede +2 somente ao primeiro descobridor global válido e 0 quando a informação já existe na memória coletiva.
+
+`engine/episode.py:523-527, 562-577` usa `decision_context_id` ao reportar `spatial-cell:<x>:<y>`. Em `memory/collective_memory.py:355-361`, o `record_id` é derivado de `phase_id`, revisão, `context_id` e `discovery_id`. Assim, a mesma célula espacial em `ctx-a` e `ctx-b` gera registros distintos e pode receber duas classificações de novidade e duas reivindicações potenciais, embora represente a mesma célula global.
+
+Uma reprodução mínima com a biblioteca padrão confirmou `True` para as duas chamadas de `spatial-cell:1:2` em contextos diferentes e dois registros na memória. O contexto pode ser relevante para descobertas semânticas, mas a identidade de uma célula espacial usada para o bônus global não pode mudar com o contexto de decisão sem uma regra explícita de escopo. O comportamento contradiz a deduplicação global exigida para células.
+
+**Lacuna:** não há teste que reporte a mesma célula com dois `decision_context_id` e exija um único registro, uma única autoria e um único +2.
+
+### MEM-02 — A reivindicação de +2 pode ser atribuída a uma evidência não elegível
+
+**Classificação:** Violação comprovada. **Gravidade:** Alta.
+**Regra:** `docs/PROJECT.md:437-445` exige duas fontes elegíveis e atribui a reivindicação única à primeira evidência elegível; relatos explicitamente não elegíveis não podem contar como confirmação nem receber a recompensa. `REGRAS_DO_PROJETO.md:60-62` reserva o bônus ao primeiro descobridor global válido.
+
+`memory/collective_memory.py:431-465` conta apenas evidências com `independent_confirmation=1` para promover o registro. Porém, quando `was_candidate` fica verdadeiro, `:503-515` cria a reivindicação selecionando a primeira linha de `discovery_evidence` por `recorded_at, evidence_id`, sem filtrar `independent_confirmation`. Uma evidência inicial com `validated=False`, incompleta e não elegível pode, portanto, ser escolhida como autora do +2 quando duas fontes posteriores promovem o registro.
+
+A reprodução com um relato inicial `unverified` sem `state/action/consequence`, seguido de duas fontes válidas, confirmou `validated=True` para o registro, mas a reivindicação pendente foi atribuída a `unverified`. Isso é uma violação direta de autoria e recompensa, ainda que a promoção por duas fontes em si funcione.
+
+**Lacuna:** o teste `tests/test_collective_discovery_two_source_validation.py:59-101` verifica o payload promovido, mas não verifica que a recompensa é atribuída à primeira evidência elegível; não há cobertura equivalente no executor real, em importação ou com empates temporais.
+
+### MEM-03 — A validação é parcialmente protegida, mas a integridade depende do chamador e dos caminhos de importação
+
+**Classificação:** Conformidade parcial; risco arquitetural. **Gravidade:** Média.
+
+`EpisodeRunner.report_discovery` exige `state`, `action` e `consequence` em `engine/episode.py:1967-1977`. A `CollectiveMemory` também recusa confirmação elegível sem essas evidências (`memory/collective_memory.py:346-352`) e `set_validation` exige duas fontes. Entretanto, o caminho `validated=False` aceita relatos incompletos por desenho, enquanto `import_json` e a consolidação fazem suas próprias promoções (`memory/collective_memory.py:809-1124`). O resultado é seguro apenas quando cada caminho preserva a distinção entre relato, evidência elegível e confirmação independente; MEM-02 demonstra que a própria criação da recompensa não mantém essa distinção.
+
+### MEM-04 — Herança e persistência estrutural não comprovam disponibilização espacial ponta a ponta
+
+**Classificação:** Risco arquitetural. **Gravidade:** Média.
+
+O fluxo A→B carrega herança em `examples/run_a_to_b_population.py:239-247`, conecta as memórias e overlays em `:371-404`, e consolida antes de limpar o slot em `:783-816`. `PopulationMemoryManager` preserva referências, evidências e origem. Contudo, não foi demonstrado um cenário de falha/restart entre observação, consolidação e nascimento que prove atomicidade comportamental, nem um teste focado que mostre uma descoberta espacial herdada chegando à observação neural no mesmo caminho validado para contexto semântico e habilidade.
+
+### MEM-05 — O canal espacial legado possui contratos divergentes
+
+**Classificação:** Conformidade parcial; risco de política. **Gravidade:** Média.
+
+`WorldKnowledgeMemory` recusa novas mensagens `area-discovery` em `memory/world_knowledge.py:798-802`, enquanto `SemanticKnowledgeMemory` ainda interpreta esse tipo legado (`memory/semantic_knowledge.py:115-118`). Não foi demonstrado vazamento novo de coordenadas no caminho atual, e a sanitização de chat remove comandos, posições e rotas; porém, consumidores diferentes mantêm semânticas divergentes para o mesmo tipo de mensagem. Isso dificulta afirmar que a política de não expor mapa é uniforme em todos os fluxos.
+
+### MEM-06 — Retenção estrutural não permite concluir aprendizagem, reutilização ou generalização
+
+**Classificação:** Não verificável. **Gravidade:** Alta.
+
+Os bancos, referências, overlays e snapshots demonstram persistência e separação de canais, mas não provam que o conhecimento herdado melhora decisões, é reutilizado em mapas novos ou permanece correto após mudanças de fase. `docs/PROJECT.md:1215-1239` e os próprios limites documentais mantêm a validação comportamental como pendente. Não há evidência experimental suficiente para responder, nesta fase, se memória coletiva/herdada produz aprendizagem efetiva.
+
+**Comportamentos conformes observados neste escopo:** a validação automática exige duas fontes individuais distintas; repetição do mesmo indivíduo e relato não elegível não contam como segunda confirmação; reivindicações são idempotentes; `query_for_agent` filtra registros não validados; o mapa global do observatório não é consultado pelos sensores; overlays semânticos são somente leitura; o chat sanitiza coordenadas, comandos e rotas; a herança preserva origem e evidência e a limpeza ocorre depois da consolidação no fluxo nominal.
+
+**Prioridades sugeridas:** (1) separar identidade global de célula da identidade contextual de evidência; (2) filtrar `independent_confirmation=1` ao escolher o autor da recompensa; (3) adicionar testes de duas fontes com relatos não elegíveis, contextos distintos, importação e promoção tardia; (4) executar crash/restart entre consolidação e nascimento; (5) validar a entrada neural de descobertas herdadas; (6) unificar ou remover o tratamento legado de `area-discovery`.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -171,6 +225,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Testes dirigidos: `test_penalty_regime.py`, `test_exploration_pressure.py`, `test_example_run_a_to_b_make_life.py`, `test_world_boundary_sensor.py`, `test_objective_conditions.py` e `test_episode_time_limit.py`: **72 aprovados e 5 subtests aprovados**, em **2,04 s** pelo pytest (4 s pelo relógio de shell).
 - A aprovação da suíte confirma apenas que os testes implementados passaram; não elimina as contradições normativas MOV-01/MOV-02 nem prova que os caminhos não cobertos estão conformes.
 - Na Fase 4, a compilação estática `PYTHONPATH=src python -m compileall -q src tests` terminou com código 0. O `pytest` disponível no ambiente atual não foi localizado; não foi atribuído resultado de testes novos a esta fase. A reprodução da promoção por duas fontes da memória coletiva confirmou a perda de `record_green` descrita em EXP-01.
+- Na Fase 5, reproduções com a biblioteca padrão confirmaram: a mesma célula espacial em `ctx-a` e `ctx-b` cria duas classificações novas; e um relato inicial não elegível pode receber a reivindicação de +2 após duas confirmações válidas. O `pytest` continua indisponível no ambiente atual; nenhum teste automatizado foi tratado como aprovado nesta fase.
 - `git status --short` permaneceu limpo na `main` após as execuções. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -181,3 +236,4 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 2 | Fase 2 | `0da93bcbc9484af1b9deca44532713a01637374b` | Enviada |
 | 3 | Fase 3 | Este commit | Enviada nesta atualização |
 | 4 | Fase 4 | Este commit | Enviada nesta atualização |
+| 5 | Fase 5 | Este commit | Enviada nesta atualização |
