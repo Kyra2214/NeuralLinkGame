@@ -1,3 +1,11 @@
+## 2026-12-06 — Fase 5: validação do editor e núcleo de fases
+
+- Criada a branch `audit/phase-5-editor-validation-2026-12-06` a partir da Fase 4 publicada.
+- Executados os testes Python direcionados de `grid_phase`, schema/codec, galeria, persistência, camadas, validação de limites/referências e playtest manual: **124 passed**.
+- A validação confirma os contratos do núcleo Python para criação, serialização, validação, galeria, reabertura e atualização de fases; não comprova a experiência visual do editor.
+- A validação Kotlin/Compose não foi executada neste ambiente porque não há Gradle nem `gradlew`; inspeção visual, build Android, JUnit/Kotlin e aparelho permanecem pendentes.
+- Nenhum código de produção ou teste foi alterado nesta etapa; apenas o estado documental foi atualizado.
+
 ## 2026-12-06 — Fase 4: validação física direcionada
 
 - Criada a branch de trabalho `audit/phase-4-physics-validation-2026-12-06` a partir da Fase 3 publicada.
