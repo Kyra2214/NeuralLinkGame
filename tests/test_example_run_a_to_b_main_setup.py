@@ -88,7 +88,8 @@ def test_explicit_paths_are_used_and_the_log_sits_beside_the_result(tmp_path):
     code, out, mem = run(tmp_path, name="a/b")
     assert code == 1 and out.exists() and (out.parent / "individual-logs.jsonl").exists()
     assert (mem / "collective.sqlite3").exists() and (mem / "heritage.sqlite3").exists()
-    assert (mem / "chat.sqlite3").exists() and (mem / "curiosity-archive.json").exists()
+    assert (mem / "chat.sqlite3").exists() and (mem / "world-knowledge.sqlite3").exists()
+    assert (mem / "curiosity-archive.json").exists()
 
 
 def test_existing_empty_memory_directory_is_accepted(tmp_path):
@@ -283,4 +284,6 @@ def test_experience_deposit_lives_inside_the_collective_database(tmp_path):
     with sqlite3.connect(mem / "collective.sqlite3") as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "archive_cursor" in tables and "discovery_reward_claims" in tables
-    assert sorted(p.name for p in mem.glob("*.sqlite3")) == ["chat.sqlite3", "collective.sqlite3", "heritage.sqlite3"]
+    assert sorted(p.name for p in mem.glob("*.sqlite3")) == [
+        "chat.sqlite3", "collective.sqlite3", "heritage.sqlite3", "world-knowledge.sqlite3",
+    ]

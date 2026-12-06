@@ -815,8 +815,19 @@ class PopulationMemoryManager:
                 merged.get("last_seen", 0), incoming.get("last_seen", 0)
             )
         elif kind == "transition-evidence":
-            consequences = dict(merged.get("consequences", {}))
-            for name, count in incoming.get("consequences", {}).items():
+            def consequence_counts(value: Any) -> dict[str, int]:
+                if isinstance(value, dict):
+                    return {str(name): int(count) for name, count in value.items()}
+                if isinstance(value, (list, tuple)):
+                    counts: dict[str, int] = {}
+                    for name in value:
+                        normalized = str(name)
+                        counts[normalized] = counts.get(normalized, 0) + 1
+                    return counts
+                return {}
+
+            consequences = consequence_counts(merged.get("consequences", {}))
+            for name, count in consequence_counts(incoming.get("consequences", {})).items():
                 consequences[name] = consequences.get(name, 0) + count
             merged["consequences"] = consequences
         return merged

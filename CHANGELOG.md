@@ -1436,3 +1436,10 @@
 - Recompensas pendentes expõem a identidade e o payload canônicos da descoberta; o log tardio registra a célula somente como diagnóstico, sem orientar indivíduos para B.
 - Regressão integrada cobre duas fontes, pressão verde única, recompensa única ao primeiro observador e célula canônica preservada.
 - Testes direcionados do módulo: 54 passaram; `compileall` e `git diff --check` passaram. O smoke populacional de 100 rodadas continua falhando com `sqlite3.OperationalError: database is locked` durante consolidação de memória, achado separado para o Módulo 5 (concorrência/persistência), não mascarado nesta correção.
+
+## 2026-12-06 — Correção da auditoria independente: Módulo 5
+
+- O executor A→B deixou de abrir `WorldKnowledgeMemory` sobre `heritage.sqlite3`, que permanecia em transação por rodada enquanto a consolidação populacional tentava `BEGIN IMMEDIATE` no mesmo arquivo. O banco mundial agora usa `world-knowledge.sqlite3`, mantendo `heritage.sqlite3` exclusivo para herança/consolidação.
+- A mesclagem de `transition-evidence` durante herança agora normaliza tanto listas de consequências de evidência local quanto agregados em dicionário, evitando falha de batch ao consolidar vidas reais.
+- O resumo registra explicitamente o banco mundial; os testes de setup e smoke foram atualizados para o contrato separado.
+- Validação: 31 testes direcionados passaram, incluindo smoke de 3 indivíduos/100 rodadas; `compileall` e `git diff --check` passaram.

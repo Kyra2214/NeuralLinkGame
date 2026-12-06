@@ -506,7 +506,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # evita contenção entre gravações paralelas do chat/observações e validação.
     collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
     world_knowledge = WorldKnowledgeMemory(
-        population_memory.heritage_path,
+        args.memory_dir / "world-knowledge.sqlite3",
         chat_database_path=population_memory.chat_path,
     )
     semantic_memory = None
@@ -1014,6 +1014,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "memory": {
             "architecture": "2+x",
             "heritage_database": str(population_memory.heritage_path),
+            "world_knowledge_database": str(world_knowledge.database_path),
             "chat_database": str(population_memory.chat_path),
             "individual_database_count": population_memory.database_count - 2,
             "active_individual_databases": {

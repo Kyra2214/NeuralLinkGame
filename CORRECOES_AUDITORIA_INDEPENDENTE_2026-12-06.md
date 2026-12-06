@@ -156,7 +156,42 @@ O smoke integrado de três indivíduos e 100 rodadas foi executado separadamente
 - Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `b19efc366d9f65548c59194d09a952f29534d430`.
 - Risco residual: a contenção SQLite na consolidação populacional permanece sem correção até o Módulo 5; a aplicação tardia reinicia a estagnação pelo marco de aplicação, sem usar a célula para orientar o comportamento.
 
-## Módulos 5–11
+## Módulo 5 — Integridade de batch e concorrência/persistência
+
+**Situação:** corrigido e validado localmente; publicação pendente do commit exclusivo.
+
+### Achados investigados e causa
+
+- O smoke populacional reproduziu `sqlite3.OperationalError: database is locked` em `PopulationMemoryManager.consolidate_and_release()`. A causa foi comprovada: o executor abria `WorldKnowledgeMemory` sobre o mesmo `heritage.sqlite3` usado pela herança; `world_knowledge.round()` mantinha uma transação por rodada enquanto a consolidação tentava iniciar outra transação exclusiva.
+- Após o isolamento dos bancos, o smoke revelou uma segunda falha de integridade no mesmo fluxo de batch: `transition-evidence` local carregava `consequences` como lista, enquanto a mesclagem de herança assumia sempre um dicionário agregado e falhava com `ValueError`.
+
+### Correção e regressões
+
+- O executor agora usa `world-knowledge.sqlite3` separado, mantendo `heritage.sqlite3` exclusivo para consolidação/herança e `chat.sqlite3` para o canal temporário. O resumo final expõe o novo caminho.
+- A mesclagem de `transition-evidence` normaliza listas/tuplas de consequências por contagem e dicionários agregados, preservando a soma sem perder eventos nem aceitar estruturas inválidas silenciosamente.
+- Os testes de setup verificam a criação do banco mundial separado, e o smoke integrado verifica o caminho real de três indivíduos por 100 rodadas.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
+  tests/test_integration_consolidation.py::test_runner_smoke_with_three_individuals_and_hundred_rounds \
+  tests/test_example_run_a_to_b_main_setup.py \
+  tests/test_population_memory_2_plus_x.py \
+  tests/test_population_memory.py
+31 passed in 4.78s
+
+PYTHONPATH=src python -m compileall -q src tests
+git diff --check
+```
+
+### Publicação e risco residual
+
+- SHA do commit/publicação: a registrar após o commit exclusivo do Módulo 5.
+- Confirmação remota: a registrar após o push imediato.
+- Risco residual: consumidores externos que deliberadamente apontam `WorldKnowledgeMemory` e `PopulationMemoryManager` para o mesmo arquivo continuam podendo criar contenção; o executor oficial agora respeita a separação documentada. A normalização cobre os formatos observados, mas não substitui validação semântica de payloads arbitrários importados.
+
+## Módulos 6–11
 
 Ainda não investigados. Serão registrados individualmente, na ordem da especificação, apenas depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 
