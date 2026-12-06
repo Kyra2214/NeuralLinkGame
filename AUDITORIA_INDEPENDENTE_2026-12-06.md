@@ -11,7 +11,7 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 7 |
+| Fase | Escopo | Estado após a publicação 8 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
@@ -19,8 +19,8 @@ Há 12 revisões estáticas especializadas, seguidas por validação e síntese 
 | 4 | Exploração, pressão exploratória, repetição, curiosidade e inatividade | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
 | 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
 | 6 | Pontuação, métricas, ranking e seleção evolutiva | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
-| 7 | Evolução populacional, reprodução, herança genética e diversidade | **Publicada nesta atualização** |
-| 8 | Persistência, checkpoints, restauração e isolamento de experimentos | Aguardando análise |
+| 7 | Evolução populacional, reprodução, herança genética e diversidade | **Publicada** no commit `e46e3c2592310af4a61909da72ec9ccdde6b039f` |
+| 8 | Persistência, checkpoints, restauração e isolamento de experimentos | **Publicada nesta atualização** |
 | 9 | Executor A→B e integração real ponta a ponta | Aguardando análise |
 | 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | Aguardando análise |
 | 11 | Cooperação, mensagens, currículo e generalização | Aguardando análise |
@@ -302,6 +302,24 @@ Não foi localizado benchmark executado que compare a métrica com equivalência
 
 **Prioridades sugeridas:** (1) gerar IDs de descendentes sem truncamento ambíguo e testar colisões entre namespaces; (2) expor `MutationConfig` no coordenador e persistir/restaurar o mesmo valor pelo fluxo público; (3) executar comparações multi-seed entre mutação paramétrica, mutação topológica, diversidade genética e diversidade comportamental antes de tratar a heurística como evidência de exploração evolutiva.
 
+## Fase 8 — Persistência, checkpoints, restauração e isolamento de experimentos
+
+**Resultado:** os checkpoints de geração e o diário de recuperação validam identidade/integridade e usam publicação atômica; o serviço observado separa diretórios por experimento. Foi identificado um risco de concorrência na atualização do manifesto do `ExperimentRepository`, distinto da publicação atômica de checkpoints. Nenhum teste foi executado nesta fase.
+
+### PER-08-01 — Gravações concorrentes podem perder atualizações do manifesto
+
+**Classificação:** Risco arquitetural. **Gravidade:** Média.
+
+Em `lab/repository.py:71-74, 228-231`, `record_generation` lê o manifesto atual, acrescenta uma geração e grava o manifesto atualizado. A gravação passa por `_write_json` (`:477-481`) e `_write_text` (`:422-430`), que usa o mesmo nome temporário determinístico para cada escritor e substitui o arquivo, sem lock. Duas chamadas concorrentes para o mesmo experimento podem ler a mesma versão antiga e a última publicação perder a referência à geração adicionada pela outra; a disputa pelo temporário compartilhado também pode fazer uma escrita falhar. Os dados de geração/sidecars podem ficar no disco sem constar em `manifest['generations']`, usado por `history`/exportação (`:278-293, 371-399`).
+
+Não foi demonstrada concorrência no uso serial de um único coordenador nem a ocorrência de perda em uma execução concreta. Por isso, a evidência sustenta um risco condicional, não uma falha observada no caminho serial. `tests/test_experiment_repository.py` cobre gravação/leitura serial e conteúdo imutável, mas não concorrência de `record_generation` nem consistência do índice após escritores simultâneos.
+
+**Comportamentos conformes observados:** o repositório de checkpoints valida IDs, grava temporariamente no mesmo diretório, sincroniza e publica sem sobrescrita (`persistence/generation_checkpoint_repository.py:19, 90-130`; `persistence/atomic_publish.py:51-99`); calcula SHA-256 e verifica digest, schema e fase/revisão antes de reconstruir a população (`generation_checkpoint_repository.py:89, 147-234`). `RunRecoveryJournal` valida o run ID, sincroniza arquivo/diretório e rejeita JSON/envelopes incompatíveis (`persistence/run_recovery.py:13-17, 104-150`). O checkpoint é, por contrato, fronteira de geração e recusa episódios já avançados (`generation_checkpoint_repository.py:45-51`). O serviço deriva checkpoints, journal e memória coletiva da raiz `runs/<experiment_id>` (`service/core_service.py:886-905`). São conformidades locais de desenho; não provam recuperação após falha real de filesystem ou execução concorrente do manifesto.
+
+**Cobertura e limites:** foram lidos `tests/test_persistence_evolution_gaps.py`, `tests/test_experiment_repository.py`, `tests/test_run_recovery.py`, `tests/test_run_recovery_failure_on_fresh_journal.py` e `tests/test_atomic_publish.py`, sem executá-los. A cobertura indicada inclui round-trip, digest/IDs, concorrência na publicação de checkpoints e recovery nominal, mas não a corrida do manifesto do repositório de experimentos. Nenhum teste ou crash controlado foi realizado nesta fase.
+
+**Prioridade sugerida:** serializar gravações por experimento ou usar uma atualização transacional/atômica que detecte concorrência; adicionar teste concorrente que compare todos os sidecars existentes com as gerações listadas no manifesto após múltiplos escritores.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -313,6 +331,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Na Fase 5, reproduções com a biblioteca padrão confirmaram: a mesma célula espacial em `ctx-a` e `ctx-b` cria duas classificações novas; e um relato inicial não elegível pode receber a reivindicação de +2 após duas confirmações válidas. O `pytest` continua indisponível no ambiente atual; nenhum teste automatizado foi tratado como aprovado nesta fase.
 - Na Fase 6, `PYTHONPATH=src python3 -m compileall -q src tests` foi executado no clone de trabalho; a reprodução com Python padrão confirmou os defaults `ScorePolicy=(2, 0, -1, -30, -1)`, `elite_count=1`, `ranking_mode="score"` e `stable_score=-29` para uma sequência bruta de `-37` contendo eventos não estacionários. A reprodução isolada de `apply_repeated_cell_penalty` confirmou `-30` sem evidência contextual; `git grep` no `src` do commit fixado encontrou somente a definição da API e somente a definição de `report_wrong_path`, sem produtores reais. Nenhum teste automatizado novo foi declarado aprovado.
 - Na Fase 7, `PYTHONPATH=src python3 -m compileall -q src/neural_link_game/evolution src/neural_link_game/domain/brain.py` terminou com código 0. A reprodução integrada com populações de IDs distintos mas prefixo comum de 28 caracteres confirmou colisão do ID da próxima população e dos IDs de membros, com pais diferentes; nenhum código ou teste foi alterado. `pytest` não está instalado no ambiente atual e não foi executado. Os testes existentes foram lidos, não presumidos aprovados nesta fase.
+- Na Fase 8, foram inspecionados estaticamente o repositório de checkpoints, o diário, o serviço e o `ExperimentRepository`. Os testes de persistência foram apenas lidos; `pytest` não foi executado. O risco PER-08-01 decorre do uso de manifesto lido-modificado-gravado com temporário de nome fixo e sem lock, não de uma corrida observada em produção.
 - O commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; nesta atualização, somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -325,4 +344,5 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 4 | Fase 4 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
 | 5 | Fase 5 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
 | 6 | Fase 6 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
-| 7 | Fase 7 | Pendente | Preparada nesta atualização |
+| 7 | Fase 7 | `e46e3c2592310af4a61909da72ec9ccdde6b039f` | Enviada |
+| 8 | Fase 8 | Pendente | Preparada nesta atualização |
