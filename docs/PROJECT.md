@@ -947,7 +947,7 @@ Permitir que cada entidade do cenário tenha função própria sem confundir sua
 
 **Entrega:** entidades do cenário configuráveis com objetivos e comportamentos próprios.
 
-**Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados no núcleo. A edição visual de rotas, propriedades e regras será feita no editor por toque (Fase 24). Validação final pendente.
+**Estado:** modelo, estados, objetivos, patrulha, perseguição, guarda e regras configuráveis implementados no núcleo. A validação direcionada desta revisão passou (**83 testes**), cobrindo entidades separadas do indivíduo neural, ações, condições, objetivos compartilhados e comportamentos. A edição visual de rotas, propriedades e regras será feita no editor por toque (Fase 24). Permanecem as limitações de perseguição sem oclusão/raycast, patrulha e guarda cinemáticas, ausência de combate e validação visual/aparelho.
 
 ## CP-092: auditoria do grafo de objetivos e runtime (2026-12-04)
 

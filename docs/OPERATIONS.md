@@ -142,6 +142,9 @@ Camadas da interface Compose em `android/app/src/main/kotlin/com/neurallinkgame/
 
 - **Inimigos no editor:** `enemy` agora pode ser inserido como entidade circular e configurado como patrulha, perseguição ou guarda. Patrulha usa rota; perseguição exige ID de alvo; guarda exige alvo e objeto protegido. Também são editáveis raio, velocidade, alcance de detecção, campo de visão, raio de guarda e objetivo. IDs aceitos incluem `start`, `goal`, `block-0001` e `$agent`; o loader resolve `$agent` para o indivíduo criado quando `spawn_individual` está ativo. Rotas são desenhadas no canvas e validadas dentro dos limites seguros.
 
+
+**Validação da Fase 7 — 2026-12-06:** os testes Python direcionados de entidades, separação do indivíduo neural, estados, ações, regras, condições, objetivos compartilhados, patrulha, perseguição, guarda e ciclo de objetivos passaram (**83 passed**). Isso valida o núcleo, não a experiência visual. A perseguição não possui oclusão/raycast; patrulha e guarda são cinemáticas; não há sistema de combate; build/JUnit Kotlin e aparelho permanecem pendentes.
+
 - **Pares de teletransportadores:** no painel do teletransportador, selecione diretamente o ID do outro bloco (`block-0002`, por exemplo). O editor grava referências recíprocas e permite desvincular o par. O campo legado `pair_id` continua disponível para compatibilidade; destinos automáticos por ordem permanecem como fallback para teletransportadores sem vínculo explícito.
 
 - **Caminhos com espessura contínua:** selecione `path` e ajuste a espessura em unidades do mundo (por exemplo, 0,25 ou 0,5). O editor preserva o comprimento e orientação do trecho, desenha a faixa com a espessura real, salva o valor no rascunho canônico e valida os limites físicos. `path` e `floor` continuam sendo overlays não bloqueantes para a navegação.

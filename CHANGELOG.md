@@ -1,3 +1,11 @@
+## 2026-12-06 — Fase 7: validação de entidades, regras e comportamentos
+
+- Criada a branch `audit/phase-7-scenario-behaviors-validation-2026-12-06` a partir da Fase 6 publicada.
+- Executados os testes Python direcionados de entidades de cenário, separação do indivíduo neural, estados, ações, regras, condições, objetivos compartilhados, patrulha, perseguição, guarda e ciclo de objetivos: **83 passed**.
+- A validação confirma os contratos do núcleo para comportamentos próprios e reproduzíveis de entidades; permanecem explícitas as limitações de perseguição sem oclusão/raycast, patrulha e guarda cinemáticas e ausência de combate.
+- A validação visual do editor, JUnit/Kotlin, build Android e aparelho permanecem pendentes; o construtor visual de regras e overlays pertencem ao escopo posterior do editor.
+- Nenhum código de produção ou teste foi alterado nesta etapa; apenas o estado documental foi atualizado.
+
 ## 2026-12-06 — Fase 6: validação do catálogo e entidades de cenário
 
 - Criada a branch `audit/phase-6-elements-validation-2026-12-06` a partir da Fase 5 publicada.
