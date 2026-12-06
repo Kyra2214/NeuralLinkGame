@@ -25,7 +25,7 @@
 
 ## Publicação
 
-O relatório individual, relatório principal e este progresso compõem a publicação documental específica do Módulo 5. O SHA local/remoto do commit documental será confirmado após o push e informado no fechamento desta etapa.
+O relatório individual, relatório principal e este progresso compõem a publicação documental específica do Módulo 5. O commit documental `68508ee4d262c129d9a124694ef5c1cac8c409f9` foi enviado à branch de auditoria; `git fetch`, `git rev-parse HEAD`, upstream e `git ls-remote origin refs/heads/audit/second-independent-2026-12-06` confirmaram esse mesmo SHA, com árvore limpa. Esta linha registra o commit que publicou o relatório técnico; uma atualização posterior de progresso pode avançar o HEAD sem alterar o relatório nem o código auditado.
 
 ## Próximo módulo
 
