@@ -11,7 +11,7 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 11 |
+| Fase | Escopo | Estado após a publicação 12 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
@@ -23,8 +23,8 @@ Há 12 revisões estáticas especializadas, seguidas por validação e síntese 
 | 8 | Persistência, checkpoints, restauração e isolamento de experimentos | **Publicada** no commit `b7f864eddb5d4631d185f945d792a56ad6d3104c` |
 | 9 | Executor A→B e integração real ponta a ponta | **Publicada** no commit `1e068646d3e3084990ba6a7a795678ef748fd718` |
 | 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | **Publicada** no commit `a21f69de591443a704dc002281bc2363ccef7dfd` |
-| 11 | Cooperação, mensagens, currículo e generalização | **Publicada nesta atualização** |
-| 12 | Configurações, CLI, exemplos secundários e módulos auxiliares | Aguardando análise |
+| 11 | Cooperação, mensagens, currículo e generalização | **Publicada** no commit `c5e05644c6f2596d80fb09290a943ae1c243fd99` |
+| 12 | Configurações, CLI, exemplos secundários e módulos auxiliares | **Publicada nesta atualização** |
 | 13 | Execução da suíte completa e testes direcionados; consolidação final de evidências, limitações e prioridades | Suíte e testes dirigidos executados; síntese final pendente |
 
 ## Fase 1 — Documentação e contratos oficiais
@@ -372,6 +372,24 @@ No orquestrador, a coorte padrão é `training` quando `metadata.curriculum.coho
 
 **Prioridade sugerida:** representar explicitamente “inconclusivo por falta de amostras/coortes” no resultado do detector e nos consumidores; testar execução só-training, sem evaluation/novel e com amostras insuficientes. Validar depois com seeds pareados e fases externas representativas.
 
+## Fase 12 — Configurações, CLI, exemplos secundários e módulos auxiliares
+
+**Resultado:** não foi identificado desvio sustentado de defaults ou propagação para opções positivas nos exemplos examinados. Foi encontrada conformidade parcial de interface: limites não positivos são rejeitados pelo núcleo, mas os entrypoints `run_reference` e `run_single_goal` deixam a exceção escapar como traceback em vez de erro de uso conciso. Não é evidência de que um limite inválido seja aceito ou de que a configuração válida deixe de ser propagada.
+
+### CLI-12-01 — Limite inválido escapa como traceback nos exemplos individuais
+
+**Classificação:** Parcialmente conforme. **Gravidade:** Baixa.
+
+`examples/run_reference.py:18-21, 28-32` e `examples/run_single_goal.py:23-33` parseiam `--max-steps` como inteiro e o passam à `SimulationConfig`. `core/config.py:22-28` rejeita valores não positivos por `ConfigurationError`; assim, a validação funcional do núcleo permanece ativa. Porém, os dois módulos chamam `main` diretamente (`run_reference.py:46-47`; `run_single_goal.py:74-75`) sem converter essa exceção em erro de argumentos conciso, diferentemente do tratamento de erros esperados no entrypoint geral `__main__.py:147-154`.
+
+Os testes lidos demonstram rejeição de zero (`tests/test_example_run_reference_main.py:120-122`; `tests/test_example_run_single_goal_main.py:135-139`), mas não verificam a experiência do comando subprocess, mensagem legível nem código de saída definido. Portanto, a divergência é de apresentação/UX do CLI; não indica aceitação de configuração inválida nem execução com limite impróprio.
+
+**Outras conformidades observadas:** `pyproject.toml:11-12, 30-33` declara Python ≥3.11, sem dependências runtime e com entrypoints explícitos. `core/config.py:22-36` valida seed, delta temporal, máximo de passos e duração. Os exemplos propagam seeds e limites aos respectivos runners/controladores (`run_reference.py:17-32`; `run_single_goal.py:23-47`). O gerador de exemplos não sobrescreve fases já existentes (`examples/__main__.py:15-48`); o renderizador espacial abre o SQLite em modo somente leitura e valida dimensões (`examples/render_spatial_map.py:15-18, 103-118, 339-369`). Essas leituras estáticas não substituem execução dos comandos.
+
+**Cobertura e limites:** foram lidos `tests/test_cli_main.py`, `tests/test_cli_expected_errors.py`, `tests/test_examples_main.py`, testes dos entrypoints de referência/objetivo individual, renderizador e vetores de paridade. Nenhum teste, CLI, gerador, renderizador, build ou script auxiliar foi executado nesta fase. A inspeção foi estática e não valida comportamento Android ou de todos os módulos auxiliares em execução.
+
+**Prioridade sugerida:** converter `ConfigurationError` em erro de argumentos uniforme nos entrypoints de exemplo e testar execução subprocess para `--max-steps <= 0`, incluindo mensagem e código de retorno; manter teste que comprova rejeição do valor no núcleo.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -387,6 +405,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Na Fase 9, foram rastreados estaticamente o executor A→B, a fábrica de vidas, a consolidação e os relatórios/recompensas tardias. Nenhum teste ou experimento foi executado; os testes listados foram apenas lidos. A ausência de achado novo não comprova eficácia ou conformidade universal.
 - Na Fase 10, foram rastreados estaticamente os handlers de serviço, o runner batch, o recovery live e o diário. Testes foram lidos, mas nenhum teste ou falha foi executado; SRV-10-01 decorre do fluxo de estado observado no serviço/coordenador.
 - Na Fase 11, foram lidos testes cooperativos e curriculares e inspecionado estaticamente o detector de generalização; nenhum teste/benchmark foi executado. CUR-11-01 é risco de interpretação quando faltam amostras externas, não evidência de que um resultado real tenha sido classificado incorretamente.
+- Na Fase 12, foram lidos testes de CLI e exemplos; nenhum teste, comando ou script auxiliar foi executado. CLI-12-01 descreve escape de exceção na camada de apresentação, com rejeição pelo núcleo preservada.
 - O commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; nesta atualização, somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -403,4 +422,5 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 8 | Fase 8 | `b7f864eddb5d4631d185f945d792a56ad6d3104c` | Enviada |
 | 9 | Fase 9 | `1e068646d3e3084990ba6a7a795678ef748fd718` | Enviada |
 | 10 | Fase 10 | `a21f69de591443a704dc002281bc2363ccef7dfd` | Enviada |
-| 11 | Fase 11 | Pendente | Preparada nesta atualização |
+| 11 | Fase 11 | `c5e05644c6f2596d80fb09290a943ae1c243fd99` | Enviada |
+| 12 | Fase 12 | Pendente | Preparada nesta atualização |
