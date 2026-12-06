@@ -505,3 +505,6 @@ Lacunas prioritárias:
 - Regressões atualizadas em `tests/test_repetition.py`, `tests/test_individual_planning.py` e `tests/test_penalty_regime.py`.
 - Documentação alinhada em `docs/ENGINE.md` e `docs/PROJECT.md`.
 - Ainda falta executar pytest/CI e revisar os resultados antes de considerar a correção validada. Não integrar/rebasear até nova comparação com main.
+
+
+- Complemento: progresso coerente em direção ao destino declarado, mesmo desconhecido, prevalece sobre sinal D9 externo. `EpisodeRunner.step()` aceita `action_relevant=True` para espera/ação necessária sem movimento.
