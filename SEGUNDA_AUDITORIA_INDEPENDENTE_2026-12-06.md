@@ -134,3 +134,12 @@ Foi reproduzido o achado novo **A33 (médio)**: uma exceção não tratada duran
 Foram executadas duas baterias focalizadas com sobreposição: **46 testes** sobre avaliação, ranking stable, generalização, progressão e coordinator, e **77 testes** de integração sobre população cooperativa, memória 2+X, score/movimento e ranking stable; todos passaram. O modo `score` permanece padrão histórico e score-first; `stable` é opt-in, usa somente sinais reavaliáveis e não usa distância até B. A seleção valida população/geração, ranking completo, ordenação, sobreviventes e elitismo. A24–A27 foram reexaminados sem duplicação.
 
 Foi reproduzido o novo achado **A34 (baixo/médio)**: `SelectionPolicy.validate()` rejeita `NaN`, infinito, booleanos e números inválidos com `ValueError`, mas tipos não comparáveis em `survival_ratio` (`str`, `list` ou objeto) geram `TypeError` incidental durante a comparação, em vez de uma rejeição uniforme de contrato. Nenhum código foi alterado. **O Módulo 11 permanece pendente e não foi iniciado.**
+
+
+## Módulo 11 — Validação de `max-steps` nos CLIs
+
+**Status:** conforme nos cenários auditados. Relatório técnico: [`audit-notes/module-11.md`](audit-notes/module-11.md).
+
+Foram reexaminados `run_reference` e `run_single_goal`, incluindo implementação, regressões e execução como subprocesso. A bateria focalizada teve **89 testes aprovados**, seguida de compilação dos dois entry points. Sondas independentes testaram `0`, `-1`, `1.5`, `abc`, `nan` e string vazia em cada CLI: todos produziram código 2, stderr com mensagem amigável, stdout vazio, sem traceback e sem criar arquivo ou diretório de saída. `1`, `+1` e ` 1 ` foram aceitos como controles positivos.
+
+A validação dedicada `_positive_max_steps` ocorre no `argparse`, antes de construir a simulação ou criar artefatos. O comportamento histórico anterior, que deixava `0` alcançar `SimulationConfig`, foi localizado no commit `a0e788f` e está corrigido no checkout auditado. **Nenhum achado novo foi registrado e nenhum código foi alterado. Nenhum módulo posterior foi iniciado.**

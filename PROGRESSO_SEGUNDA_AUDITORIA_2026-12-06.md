@@ -99,3 +99,20 @@ O relatório individual e os dois documentos centrais foram atualizados para o M
 ## Próximo módulo
 
 **Módulo 10 concluído documentalmente, aguardando confirmação da publicação. O Módulo 11 — próximo módulo — permanece pendente e não foi iniciado.**
+
+
+## Módulo 11 — validação de `max-steps` nos CLIs
+
+- Escopo: `src/neural_link_game/examples/run_reference.py` e `run_single_goal.py`, exclusivamente a validação do argumento `--max-steps`.
+- Resultado: **conforme nos cenários auditados**, sem achado novo.
+- Bateria focalizada: **89 passed** em `test_example_run_reference_main.py`, `test_example_run_single_goal_main.py` e `test_cli_expected_errors.py`; `compileall` dos dois entry points também aprovado.
+- A implementação usa `_positive_max_steps` no `argparse`, rejeitando entradas não inteiras ou menores que 1 com `SystemExit(2)` e mensagem amigável em stderr.
+- Sonda independente em subprocessos: seis valores inválidos por CLI (`0`, `-1`, `1.5`, `abc`, `nan`, string vazia) foram rejeitados sem traceback, sem stdout e sem artefatos. Três representações positivas (`1`, `+1`, ` 1 `) foram aceitas por CLI.
+- O commit histórico `a0e788f` foi reexaminado; ele corrige o comportamento anterior que permitia `0` alcançar a configuração e gerar `ValueError`. A correção está presente no checkout atual.
+- Nenhum código de produção, teste oficial, regra ou configuração foi alterado durante a auditoria.
+
+## Publicação do Módulo 11
+
+O relatório individual e os dois documentos centrais foram atualizados. O commit documental, o push e os SHAs local/upstream/remoto devem ser confirmados antes de considerar a publicação concluída.
+
+**Nenhum módulo posterior foi iniciado.**
