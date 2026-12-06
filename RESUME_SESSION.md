@@ -477,3 +477,11 @@ Lacunas prioritárias:
 - O indivíduo nasce com o mapa herdado. Logo, uma região não percorrida pessoalmente pode já ser conhecida pela população/linhagem; a falta de descoberta verde global é um sinal válido de falta de contribuição nova.
 - Retirada a classificação de exploration.pressure como defeito. Não remover essa pressão por presumir que toda exploração pessoal é novidade global.
 - O ajuste necessário é retirar a penalidade simplista por terceira entrada na mesma célula, mantendo a pressão por contribuição global. O regime contextual atual desliga ambas, então precisa ser refinado antes de ser considerado a configuração final.
+
+
+## Correção — pressão global preservada no regime contextual (2026-12-06)
+
+- EpisodeRunner.step() agora avança ExplorationPressureTracker nos dois regimes; exploration.pressure também é considerada evidência coletiva nos dois.
+- O executor A→B mantém contextual como padrão, remove a penalidade automática por terceira entrada na mesma célula e preserva pressão por contribuição de descoberta global.
+- O cabeçalho e os testes de regime foram atualizados. Arquivos alterados: src/neural_link_game/engine/episode.py, src/neural_link_game/examples/run_a_to_b_population.py, tests/test_penalty_regime.py e tests/test_example_run_a_to_b_main_setup.py.
+- Testes não executados; validação pendente.
