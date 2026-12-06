@@ -201,7 +201,7 @@ def test_header_for_the_contextual_penalty_regime(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "Regime de penalidades: contextual." in text
     assert "repetição improdutiva comprovada (D9) = -1 a cada 10 consecutivas." in text
-    assert "Pressão de exploração e penalidade de inatividade (-50) desligadas neste regime." in text
+    assert "Pressão de exploração por descoberta global permanece ativa neste regime." in text
     assert "terceira entrada na mesma célula" not in text and "Inatividade: 10 passos" not in text
     assert summary(out)["penalty_regime"] == "contextual"
 
