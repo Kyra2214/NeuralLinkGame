@@ -3374,3 +3374,8 @@ Teste `test_memory_directory_lock_blocks_concurrent_runs_and_releases` verifica 
 run_a_to_b_population.py fixa contextual_planning=True, mas resolve a ausência de --penalty-regime para legacy. Portanto, o executor A→B padrão mantém ativos justamente os mecanismos 1 e 2, apesar do planejamento contextual estar ligado. **Correção aplicada nesta branch:** o executor A→B agora escolhe contextual quando --penalty-regime não é informado. O regime legacy continua disponível apenas quando solicitado explicitamente. O teste de configuração padrão foi atualizado para exigir contextual. A execução dos testes ainda está pendente.
 
 **Classificação:** itens 1 e 2 são incompatibilidades confirmadas; item 3 é comportamento limitado, não falha confirmada; item 4 requer validação semântica; item 5 permanece capacidade sem produtor, não erro ativo.
+
+
+### Frente — crescimento de evidências em SemanticMemory (verificação de fluxo)
+
+A busca por chamadas identificou um único ponto de gravação de produção: EpisodeRunner.step() chama semantic_memory.record_outcome() uma vez ao final de cada passo, usando a observação-base, recompensa, individual_id, generation, episode_id e world.tick. O método grava uma evidência por chamada e a tabela não impõe unicidade nessa combinação. Entretanto, o fluxo normal avança o tick em cada step e não foi encontrado retry que reapresente o mesmo evento/tick. Portanto, a ausência de UNIQUE não comprova duplicação no fluxo normal. **Classificação atual: risco de idempotência em chamada repetida externa/recuperação, não defeito confirmado.** Não adicionar deduplicação até identificar um caminho real de repetição e definir a identidade correta de um evento legítimo.
