@@ -187,8 +187,8 @@ git diff --check
 
 ### Publicação e risco residual
 
-- SHA do commit/publicação: a registrar após o commit exclusivo do Módulo 5.
-- Confirmação remota: a registrar após o push imediato.
+- SHA do commit/publicação: `8acf62fe364781c77249ef654ae41f8c9bfafc34` (`fix(audit): isolate population memory transactions`).
+- Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `8acf62fe364781c77249ef654ae41f8c9bfafc34`.
 - Risco residual: consumidores externos que deliberadamente apontam `WorldKnowledgeMemory` e `PopulationMemoryManager` para o mesmo arquivo continuam podendo criar contenção; o executor oficial agora respeita a separação documentada. A normalização cobre os formatos observados, mas não substitui validação semântica de payloads arbitrários importados.
 
 ## Módulos 6–11
