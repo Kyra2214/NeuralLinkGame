@@ -31,7 +31,7 @@ Ver [`PROGRESSO_SEGUNDA_AUDITORIA_2026-12-06.md`](PROGRESSO_SEGUNDA_AUDITORIA_20
 
 ## Achados
 
-Achados novos do Módulo 4: **A14–A17**, detalhados em [`audit-notes/module-04.md`](audit-notes/module-04.md). A14 registra pressão global durante exploração válida individual (média; tensão normativa); A15 reproduz intervalo de pressão de um passo após descoberta próxima da origem (alta); A16 reproduz sobreposição de D9 (-1) e inatividade (-50) na mesma sequência (média); A17 reproduz evasão condicional do -50 por microdeslocamento em controlador customizado (baixa/média). Nenhuma correção foi aplicada.
+Achados novos do Módulo 4: **A14–A17**, detalhados em [`audit-notes/module-04.md`](audit-notes/module-04.md). A14 registra pressão global durante exploração válida individual (média/tensão normativa); A15 reproduz intervalo de pressão de um passo após descoberta próxima da origem (alta); A16 reproduz sobreposição de D9 (-1) e inatividade (-50) na mesma sequência (média); A17 reproduz evasão condicional do -50 por microdeslocamento em controlador customizado (baixa/condicional). O Módulo 5 documentou **A18–A20**, detalhados em [`audit-notes/module-05.md`](audit-notes/module-05.md): agregação semântica sem escopo contextual suficiente (baixa/condicional), ingestão de mensagem sem validação/aceite no caminho semântico (média) e replay condicional de chat em consumidor genérico (baixa). Nenhuma correção foi aplicada.
 
 ## Módulo 1 — Documentação e contratos
 
@@ -79,3 +79,12 @@ Nos caminhos normais, `goal_vector` não é padrão, `proximity(goal)` é bloque
 Foram executados 65 testes focados, todos aprovados, e sondas independentes no `EpisodeRunner`. As regressões históricas de supressão do -50/pressão no regime `contextual`, validação global tardia sem `record_green` e API ativa de -30 não foram reproduzidas nos caminhos examinados. O evento de validação global tardia reinicia o relógio sem duplicar o bônus; ambas as penalidades de regime são aplicadas nos testes.
 
 Achados novos reproduzidos: A14 (média, pressão global pode cobrar durante exploração nova para o indivíduo sem descoberta global); A15 (alta, verde próximo da origem resulta em intervalo de um tick e -10 em ticks consecutivos); A16 (média, a mesma sequência estacionária aciona -50 e D9 -1 simultaneamente); A17 (baixa/média, microdeslocamento customizado acima de 1e-6 evita -50 sem progresso, caminho padrão da rede não demonstrado). A configuração D9 continua desligada por default no `EpisodeRunner` genérico, embora habilitada pela fábrica A→B; o help da CLI ainda diz incorretamente que `contextual` desliga pressão e -50. Nenhum código/teste/regra foi alterado.
+
+
+## Módulo 5 — Descoberta global, memória e conhecimento
+
+**Status:** parcialmente conforme. Relatório técnico: [`audit-notes/module-05.md`](audit-notes/module-05.md).
+
+Foram executados **240 testes focados e 19 subtestes** em bateria final restrita ao Módulo 5, além de um smoke A→B de três indivíduos/100 rodadas (**31 passaram**). Sondas independentes reproduziram três riscos delimitados: A18 (baixa/condicional), agregação semântica por assinatura arredondada sem chave de fase/experimento; A19 (média), interpretação de mensagem recebida sem validação ou aceite do destinatário; A20 (baixa/condicional), chat antigo reapresentado a leitor genérico com cursor zero e TTL desligado. O executor A→B examinado usa memória por experimento/indivíduo, cursor no nascimento e TTL; não foi demonstrada contaminação entre experimentos nesse caminho.
+
+A identidade canônica espacial por fase/revisão/célula, evidência por fontes individuais distintas, promoção tardia sem bônus duplicado e herança de mapa sem rota forçada foram confirmadas nos testes/sinais examinados. MEM-01 e MEM-02 não foram reproduzidos no caminho atual. O erro histórico de contenção SQLite também não foi reproduzido no smoke focalizado. Limitações: sem suíte completa, campanha evolutiva longa, duas campanhas compartilhando banco ou teste real de crash. Houve uma frente preliminar que ultrapassou o limite e inspecionou checkpoints/recovery do Módulo 8; seus resultados e os respectivos testes foram excluídos das conclusões e da bateria final deste módulo. Essa extrapolação metodológica está registrada no relatório individual; o Módulo 8 permanece pendente. Nenhum código, teste, regra ou configuração foi alterado.

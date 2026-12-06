@@ -4,27 +4,29 @@
 
 - Repositório: `Kyra2214/NeuralLinkGame`.
 - Branch de auditoria: `audit/second-independent-2026-12-06`.
-- Os módulos 1–3 estavam publicados nos commits `0dc1ef0`, `94c8fed` e `a5a680e` da branch remota.
-- Checkout alinhado ao remoto antes do Módulo 4: `a5a680e10b4080c270820e9caa295174dbd4cbbe`; árvore limpa. O checkout inicial na `main` foi identificado como estado inadequado e não foi usado para avançar.
+- Antes do Módulo 5, `HEAD`, upstream e ref consultado no GitHub coincidiam em `65d533e590234cda2cc7ef612eafd59ebde655c4`; árvore limpa.
+- Código e testes em `src/` e `tests/` foram comparados com a base auditada `8b27be2dad716c8d9240c71eeb4e62854f3f193d`; sem diferenças.
 
 ## Módulos concluídos
 
-1. **Documentação e contratos — parcialmente conforme.** DOC-01 a DOC-05 documentados em `audit-notes/module-01.md`.
-2. **Mundo, terreno e movimentação — parcialmente conforme.** M2-01 reproduzido; A01 relacionado à escala por mini-célula não reproduzido nos cenários realizados. Evidências em `audit-notes/module-02.md`.
-3. **Sensores, observação e planejamento — parcialmente conforme.** M3-01 e M3-02 reproduzidos parcialmente/integralmente em caminhos alternativos; A09 não reproduzido. Evidências em `audit-notes/module-03.md`.
-4. **Exploração, pressão e penalidades — parcialmente conforme.** 65 testes focados passaram. MOV-01/02, EXP-01 e aplicação de -30 não foram reproduzidos nos caminhos reexaminados. Achados novos A14–A17 documentados em `audit-notes/module-04.md`: pressão durante exploração individual sem descoberta global (A14), intervalo de um tick após verde próximo de A (A15), duplicidade -50/-1 pela mesma sequência estacionária (A16) e microdeslocamento customizado que evita -50 (A17, condicional). O help da CLI sobre `contextual` continua contraditório.
+1. **Documentação e contratos — parcialmente conforme.** DOC-01 a DOC-05 em `audit-notes/module-01.md`.
+2. **Mundo, terreno e movimentação — parcialmente conforme.** M2-01 reproduzido; A01 não reproduzido nos cenários realizados. `audit-notes/module-02.md`.
+3. **Sensores, observação e planejamento — parcialmente conforme.** M3-01 e M3-02 reproduzidos em caminhos alternativos; A09 não reproduzido. `audit-notes/module-03.md`.
+4. **Exploração, pressão e penalidades — parcialmente conforme.** 65 testes focados passaram; A14–A17 e reavaliações em `audit-notes/module-04.md`.
+5. **Descoberta global, memória e conhecimento — parcialmente conforme.** Bateria final estritamente M5: 240 testes focados e 19 subtestes passaram; smoke A→B (3 indivíduos/100 rodadas) e testes associados: 31 passaram. A18 (agregação semântica sem escopo contextual suficiente, baixa/condicional), A19 (ingestão sem validação/aceite no caminho semântico, média) e A20 (replay condicional de chat em leitor genérico, baixa) foram registrados em `audit-notes/module-05.md`. MEM-01/MEM-02 e o erro histórico de contenção SQLite não foram reproduzidos nos caminhos focados. O fluxo A→B aplica diretório isolado, cursor no nascimento e TTL; sem alegação de que todos os riscos condicionais desaparecem em qualquer consumidor.
 
-## Evidências e limitações do Módulo 4
+## Evidências e limitações do Módulo 5
 
-- Testes focados: `tests/test_exploration_pressure.py`, `test_penalty_regime.py`, `test_progress_feedback.py`, `test_individual_planning.py`, `test_repetition.py` e `test_integration_consolidation.py`: **65 passed**.
-- Sondas independentes executadas em memória no `EpisodeRunner`, mapa individual, validação global, tracker de pressão, score e API de -30.
-- `pytest` foi instalado apenas no sandbox; nenhum arquivo de produção, teste, regra ou configuração foi alterado.
-- Não foram feitos testes de população A→B prolongada, falha/restart real, stress concorrente, build Android ou experimento de aprendizagem. Detalhes/limitações estão no relatório individual.
+- Regressões focadas incluem descoberta coletiva, integração, mapa/herança, chat, memória semântica, `WorldKnowledgeMemory` e importação/exportação portátil do conhecimento.
+- Sondas próprias em bancos temporários reproduziram colisão de assinatura arredondada, hipótese apoiada por mensagem não validada e leitura de mensagem antiga no consumidor genérico.
+- A suíte completa, campanhas evolutivas longas, compartilhamento entre dois experimentos completos e falha/crash real não foram executados.
+- Nenhuma alteração em código de produção, testes oficiais, regras ou configurações; sondas temporárias fora do repositório.
+- Uma frente paralela preliminar ultrapassou o limite do Módulo 5 para inspecionar checkpoints/snapshots/recovery, e uma bateria ampla incluiu quatro testes do Módulo 8; esse conteúdo foi excluído da bateria final e das conclusões do Módulo 5. O desvio está detalhado no relatório individual; o Módulo 8 continua pendente e não foi declarado concluído.
 
 ## Publicação
 
-O relatório individual, o relatório principal e este progresso compõem a publicação documental específica do Módulo 4. O SHA do commit e a confirmação do ref remoto foram verificados no histórico Git e estão registrados na resposta final desta etapa.
+O relatório individual, relatório principal e este progresso compõem a publicação documental específica do Módulo 5. O SHA local/remoto do commit documental será confirmado após o push e informado no fechamento desta etapa.
 
 ## Próximo módulo
 
-O Módulo 5 — Descoberta global, memória e conhecimento — permanece pendente e **não foi iniciado**. Não avançar sem confirmar remotamente a publicação do Módulo 4.
+**Módulo 6 — Pontuação, ranking e seleção** é o próximo na sequência e só será iniciado depois da publicação documental do Módulo 5 e da confirmação direta do SHA remoto.
