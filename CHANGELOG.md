@@ -1452,3 +1452,11 @@
 - A proteção não mascara repetição improdutiva quando existe confirmação contextual explícita.
 - Adicionados testes para exploração de área conhecida sem descoberta imediata e para confirmação D9 prevalecer sobre a intenção declarada.
 - E-003 permanece documentado como pendência: o fluxo populacional ainda não produz prova contextual automática segura para D9/-30.
+
+## 2026-12-06 — Replanejamento não mascara repetição D9
+
+- A declaração ou troca de plano, sozinha, deixou de ser classificada como ação com propósito.
+- Troca de plano sem evidência da ação preserva a sequência contextual, sem gerar punição por si só.
+- Ação com evidência real de exploração/informação/necessidade continua interrompendo a sequência.
+- Repetição improdutiva explicitamente confirmada continua contando mesmo quando o indivíduo troca de plano.
+- Adicionados testes de regressão para os dois cenários.
