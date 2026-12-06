@@ -4,6 +4,8 @@ Cada teste cita o número da linha correspondente na matriz da seção 4 do plan
 Os itens 4, 7 e 8 foram adicionados no CP-031.
 """
 from math import floor
+import json
+from pathlib import Path
 from dataclasses import replace
 from unittest.mock import MagicMock
 
@@ -334,3 +336,8 @@ def test_runner_smoke_with_three_individuals_and_hundred_rounds(tmp_path):
     assert code in (0, 1)  # 0: alguém venceu; 1: sem vencedor nas rodadas do smoke
     assert output.exists()
     assert (output.parent / "individual-logs.jsonl").exists()
+    summary = json.loads(output.read_text(encoding="utf-8"))
+    active_databases = summary["memory"]["active_individual_databases"]
+    assert 1 <= len(active_databases) <= 3
+    assert all(Path(path).is_file() for path in active_databases.values())
+    assert summary["memory"]["individual_database_count"] >= len(active_databases)

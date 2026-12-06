@@ -3323,3 +3323,15 @@ Foi acrescentado `test_2plusx_parent_local_evidence_published_by_sibling_is_stil
 Foi acrescentado um cenário de fronteira para snapshots que contêm uma evidência já consolidada por um ramo irmão e outra ainda inédita. Nesse caso, o snapshot inteiro não pode ser descartado, mas somar seu payload completo ao registro canônico duplica a parcela publicada.
 
 O teste `test_partial_published_semantic_relation_snapshot_merges_only_unpublished_evidence` constrói duas evidências de uma mesma relação, publica apenas a primeira por um irmão e exige que o descendente receba contagem 2 (não 3) e retenha somente a segunda evidência no snapshot local. `load_inheritance()` agora reconstrói o delta dos agregados conhecidos (`semantic-context`, `semantic-relation`, `learned-skill` e `transition-evidence`) a partir das evidências ainda não publicadas. A validação aguarda CI #645.
+
+### Frente 2 — destino dos bancos de vidas ainda ativas ao encerrar o executor
+
+Rastreamento atual confirmou que vidas encerradas por morte são consolidadas/liberadas, e a vida vencedora também é consolidada. As demais vidas que ainda estão ativas no momento em que a execução global termina **não** são consolidadas; seus bancos individuais permanecem no disco. Isso não é perda silenciosa: o resumo final contém `active_individual_databases` (ID → caminho) e `individual_database_count`. O executor também recusa reutilizar um diretório de memória não vazio.
+
+Foi reforçado o smoke test real 2+X para verificar que os caminhos de todas as vidas ainda ativas aparecem no resumo e que os arquivos SQLite existem. **Classificação provisória:** retenção explícita de bancos ativos, não defeito de persistência. A decisão de consolidar também vidas ainda vivas no encerramento global é de política do experimento; não foi alterada sem contrato explícito.
+
+### Frente 3 — recuperação após interrupção no executor A→B
+
+O executor `run_a_to_b_population` não instancia `RunRecoveryJournal` nem `GenerationCheckpointRepository`. Ele grava um resumo com `stop_reason=interrupted` quando recebe `KeyboardInterrupt`, preserva os bancos individuais ativos e recusa reabrir diretório de memória não vazio. Portanto, **não oferece retomada da população após reinício**; o `RunRecoveryJournal` é usado por outros caminhos (`EvolutionCoordinator`/serviço), não por este executor.
+
+**Classificação:** limitação funcional confirmada, não corrupção de dados. Os bancos ativos e seus caminhos são preservados, mas o estado da população não é reconstruído. Não implementar retomada parcial fingindo continuidade; uma retomada real exigiria checkpoint consistente de população, estado de cada vida, cursor de mensagens e vínculos de memória.
