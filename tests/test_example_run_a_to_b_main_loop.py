@@ -740,3 +740,15 @@ def test_nonempty_memory_directory_is_refused_without_modification(tmp_path):
     assert error.value.code == 2
     assert sentinel.read_text(encoding="utf-8") == "existing experiment data"
     assert not output.parent.exists()
+
+def test_memory_directory_lock_blocks_concurrent_runs_and_releases(tmp_path):
+    first = mod._acquire_memory_dir_lock(tmp_path, "first-run")
+    try:
+        assert not mod._memory_dir_has_data(tmp_path)
+        with pytest.raises(RuntimeError, match="já está em uso"):
+            mod._acquire_memory_dir_lock(tmp_path, "second-run")
+    finally:
+        first.close()
+
+    second = mod._acquire_memory_dir_lock(tmp_path, "second-run")
+    second.close()

@@ -3347,3 +3347,11 @@ Também foram adicionadas regressões que garantem que IDs inválidos são recus
 Além do caso de `semantic-relation`, foi acrescentado um teste parametrizado por cenário para `semantic-context`, `learned-skill` e `transition-evidence`. Cada cenário publica a primeira evidência por um ramo irmão, mantém a segunda inédita no snapshot do pai e exige que o filho receba a soma correta sem duplicar a primeira evidência.
 
 Com isso, os quatro ramos de `unpublished_delta()` passam a ter cobertura de integração. A nova validação aguarda CI #648.
+
+### Frente 4 — exclusão mútua entre execuções no mesmo diretório
+
+A verificação de diretório não vazio impedia reutilização sequencial, mas duas instâncias poderiam passar pela verificação simultaneamente antes de qualquer uma criar o primeiro SQLite. Isso deixava uma janela de corrida para colisão de slots e bancos.
+
+Foi acrescentado o lock interprocesso `.run.lock` (POSIX `flock`; Windows `msvcrt`). O arquivo de lock é ignorado na verificação de dados do experimento, permanece como marcador inofensivo e o lock do sistema operacional é liberado quando o processo fecha o handle ou termina. A aquisição ocorre antes de criar log, bancos ou população; uma segunda execução sobre o mesmo diretório falha sem iniciar.
+
+Teste `test_memory_directory_lock_blocks_concurrent_runs_and_releases` verifica exclusão mútua e liberação. A correção aguarda CI #649.

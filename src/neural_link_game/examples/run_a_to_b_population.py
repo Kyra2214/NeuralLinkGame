@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sys
 from dataclasses import replace
@@ -55,6 +56,46 @@ def _normalize_experiment_id(value: str) -> str:
             "--experiment-id deve conter apenas letras ASCII, números, '_' ou '-'."
         )
     return value.lower()
+def _memory_dir_has_data(directory: Path) -> bool:
+    return directory.exists() and any(
+        entry.name != ".run.lock" for entry in directory.iterdir()
+    )
+
+
+def _acquire_memory_dir_lock(directory: Path, experiment_id: str):
+    """Lock the experiment memory directory across processes until the run ends."""
+    lock_path = directory / ".run.lock"
+    handle = lock_path.open("a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            handle.seek(0, os.SEEK_END)
+            if handle.tell() == 0:
+                handle.write(b"0")
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError, OSError) as exc:
+        handle.close()
+        raise RuntimeError(
+            f"Diretório de memória já está em uso por outra execução: {directory}"
+        ) from exc
+    except ImportError as exc:
+        handle.close()
+        raise RuntimeError(
+            "Esta plataforma não oferece lock interprocesso para o diretório de memória."
+        ) from exc
+    handle.seek(0)
+    handle.truncate()
+    handle.write(f"pid={os.getpid()} experiment_id={experiment_id}\n".encode("utf-8"))
+    handle.flush()
+    return handle
+
 SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 
 
@@ -441,12 +482,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(f"Arquivo de resultado já existe; não será sobrescrito: {args.output}")
     if log_path.exists():
         parser.error(f"Log já existe; não será sobrescrito: {log_path}")
-    if args.memory_dir.exists() and any(args.memory_dir.iterdir()):
+    if _memory_dir_has_data(args.memory_dir):
         parser.error(f"Diretório de memória não está vazio; não será reutilizado: {args.memory_dir}")
-    # Só depois de todas as recusas: uma execução recusada não deixa nada em disco.
+    args.memory_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        memory_lock = _acquire_memory_dir_lock(args.memory_dir, experiment_id)
+    except RuntimeError as exc:
+        parser.error(str(exc))
+    if _memory_dir_has_data(args.memory_dir):
+        memory_lock.close()
+        parser.error(f"Diretório de memória não está vazio; não será reutilizado: {args.memory_dir}")
+    # Só depois de todas as recusas: uma execução recusada não deixa dados de experimento.
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.touch()
-    args.memory_dir.mkdir(parents=True, exist_ok=True)
     population_memory = PopulationMemoryManager(args.memory_dir)
     # O catálogo de descobertas é local ao experimento: isolá-lo da herança
     # evita contenção entre gravações paralelas do chat/observações e validação.
@@ -974,6 +1022,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Vidas encerradas antes da vitória: {lives_ended_count}")
     print(f"Registro: {args.output}")
     print(f"Encerramento: {stop_reason}")
+    memory_lock.close()
     return 0 if winner is not None else 1
 
 
