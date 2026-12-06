@@ -3461,3 +3461,38 @@ O indivíduo recebe o mapa herdado ao nascer. Assim, a ausência de descoberta g
 ### Estado de validação após as correções
 
 A revisão final da referência remota confirmou a branch em `868ee74d37210b22430a1550571398f67eb8cea1`. O compare com `main` reporta 50 commits à frente e 6 atrás. O status combinado do commit não contém checks e não há workflow de push associado: o workflow atual só executa push na `main` e pull request. Nenhum PR foi aberto e nenhum teste foi executado nesta sessão. Portanto, as regressões estão escritas, mas permanecem **não validadas por execução**. Não fazer merge ou rebase sem primeiro reconciliar os seis commits de diferença.
+
+
+## Auditoria do motor de exploração e pressão de descoberta (2026-12-06)
+
+**Referência normativa:** `REGRAS_DO_PROJETO.md` da `main`, copiada integralmente para esta branch antes desta revisão. O eixo da análise é a exploração e a produção de conhecimento; a missão final não é critério para julgar ações exploratórias.
+
+### Achado E-001 — pressão global ignora descobertas semânticas válidas
+
+**Classificação: conflito confirmado com a regra 2.4 e com a regra 4; correção necessária.**
+
+- `EpisodeRunner.step()` produz descobertas semânticas globais para `item.collected`, `door.opened`, `entity.activated` e `objective.completed`, além das descobertas espaciais `spatial-cell:x:y`.
+- `EpisodeRunner.report_discovery()` reinicia `ExplorationPressureTracker` somente dentro da condição `discovery_id.startswith("spatial-cell:")` e somente quando `is_new` é verdadeiro.
+- Consequentemente, uma descoberta global nova e válida de item, porta, entidade ou objetivo pode conceder o reconhecimento de descoberta, mas não reinicia a pressão de exploração. O indivíduo pode ser penalizado por -10 apesar de ter produzido conhecimento global novo.
+- Isso reduz exploração a descoberta de célula espacial e contradiz o contrato de pressão por ausência de **nova descoberta global válida**, assim como a definição mais ampla de exploração como investigação e produção de conhecimento.
+
+**Comportamento esperado:** qualquer descoberta global válida, classificada como nova e pertencente ao indivíduo, deve ser considerada pela política de pressão de exploração. Descobertas conhecidas não devem reiniciar o contador. A implementação deve preservar a atribuição ao primeiro descobridor e não conceder bônus duplicado.
+
+**Cuidados de implementação:** a pressão atual também registra célula, distância desde a origem e usa essa distância para calcular o intervalo. Descobertas sem posição espacial não podem ser forçadas artificialmente a fornecer coordenadas ou distância. Será necessário separar o evento de contribuição global (que reinicia o relógio) da amostra espacial (que pode atualizar métricas geométricas), sem introduzir pistas sobre o objetivo nem dependência dele.
+
+**Validação pendente:** adicionar testes para descoberta espacial nova, descoberta semântica nova, descoberta conhecida e múltiplas descobertas no mesmo passo; executar a suíte antes de considerar a correção concluída. Nenhum código foi alterado por este achado nesta etapa.
+
+### Observação E-002 — intervalo da pressão mistura relógio de descoberta com distância geométrica
+
+**Classificação: risco de desenho confirmado; sem mudança normativa automática.**
+
+- `ExplorationPressureTracker.threshold` calcula o intervalo como metade da distância da última célula verde à origem (ou da média das amostras), e `advance()` usa esse valor como quantidade de passos sem descoberta.
+- A distância geométrica desde A é, portanto, convertida diretamente em tempo de tolerância. Uma descoberta mais distante aumenta o intervalo até a próxima penalidade; uma descoberta próxima pode reduzi-lo. Isso não mede o tempo ou a cadência de produção de conhecimento e pode fazer a pressão variar por geometria, não pela qualidade ou pelo ritmo da exploração.
+- A amostragem acrescenta repetidamente a mesma `last_green_distance` em ticks múltiplos de `sample_interval`, mesmo sem uma nova descoberta, o que pode dar peso repetido à mesma amostra.
+
+**Decisão pendente:** auditar o histórico de intenção e os testes deste mecanismo antes de alterar a fórmula. Não substituir por uma constante nem por uma nova heurística sem confirmar o comportamento esperado com o responsável pelo projeto.
+
+### Alinhamento de branch
+
+- A branch estava divergente de `main`: 53 commits à frente e 7 atrás; merge-base `5e95fc8b1d0244b58fb98d4d0fae36daa0475e9c`.
+- A regra normativa atualizada foi copiada integralmente de `main` para esta branch. Não houve merge, rebase ou alteração forçada de histórico.
