@@ -219,7 +219,12 @@ class ExperimentRepository:
                 self._write_text_no_overwrite(sidecar_path, content)
             else:
                 self._write_json_no_overwrite(sidecar_path, content)
-        self._write_json_no_overwrite(path, document)
+        try:
+            self._write_json_no_overwrite(path, document)
+        except FileExistsError as exc:
+            raise FileExistsError(
+                f"Geração {generation} já foi registrada no experimento {experiment_id!r} com conteúdo diferente."
+            ) from exc
         manifest["generations"].append(generation)
         manifest["generations"] = sorted(set(manifest["generations"]))
         manifest["latest_generation"] = generation

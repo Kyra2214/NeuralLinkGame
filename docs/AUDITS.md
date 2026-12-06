@@ -3379,3 +3379,7 @@ Foi confirmada a janela crítica entre `ExperimentRepository.record_generation()
 `record_generation()` agora prepara os sidecars e o documento antes da publicação, publica cada artefato de forma atômica sem sobrescrita e aceita uma repetição somente quando os bytes/documentos existentes são idênticos. Conteúdo divergente continua sendo recusado. Se o registro já existe e é igual, a chamada repara o manifesto e retorna o mesmo caminho. O teste `test_record_generation_replay_is_idempotent_and_repairs_manifest` cobre o replay e a recuperação do manifesto.
 
 CI #652 validará a correção.
+
+### Ajuste de compatibilidade — mensagem de conflito de geração
+
+A validação da idempotência preserva a mensagem contratual `Geração ... já foi registrada` quando o conteúdo existente diverge. Repetições idênticas continuam aceitas; divergências continuam sendo recusadas sem sobrescrita.
