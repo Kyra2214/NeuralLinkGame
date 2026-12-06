@@ -33,12 +33,12 @@ def test_novel_cell_requires_moving():
         _walk(tracker, (0, 0), novel_for_individual=True)
 
 
-def test_stationary_without_command_is_repetitive():
+def test_stationary_without_command_is_neutral_for_d9():
     tracker = RepetitionTracker((0, 0))
     verdict = _walk(tracker, (0, 0), movement_command=False)
     assert verdict.kind == RepetitionKind.STATIONARY
-    assert verdict.repeated_known_unproductive_behavior
-    assert verdict.is_loop
+    assert not verdict.repeated_known_unproductive_behavior
+    assert verdict.neutral
 
 
 def test_command_without_cell_change_is_obstructed_and_neutral():
@@ -49,11 +49,20 @@ def test_command_without_cell_change_is_obstructed_and_neutral():
     assert verdict.neutral
 
 
-def test_reentry_within_last_ten_steps_is_repetitive():
+def test_reentry_within_last_ten_steps_is_neutral_without_contextual_proof():
     tracker = RepetitionTracker((0, 0))
     _walk(tracker, (1, 0), novel_for_individual=True)
     verdict = _walk(tracker, (0, 0))
     assert verdict.kind == RepetitionKind.REENTRY
+    assert verdict.neutral
+    assert not verdict.repeated_known_unproductive_behavior
+
+
+def test_reentry_becomes_repetitive_only_with_explicit_contextual_proof():
+    tracker = RepetitionTracker((0, 0))
+    _walk(tracker, (1, 0), novel_for_individual=True)
+    verdict = _walk(tracker, (0, 0), confirmed_unproductive_repetition=True)
+    assert verdict.kind == RepetitionKind.CONFIRMED_UNPRODUCTIVE
     assert verdict.repeated_known_unproductive_behavior
 
 
@@ -88,10 +97,10 @@ def test_new_information_and_known_plan_coherence_are_not_repetitive():
     assert not coherent.repeated_known_unproductive_behavior
 
 
-def test_loop_invalidates_plan_consistency_in_assessment():
+def test_only_confirmed_repetition_invalidates_plan_consistency():
     tracker = RepetitionTracker((0, 0))
     _walk(tracker, (1, 0), novel_for_individual=True)
-    loop = _walk(tracker, (0, 0))
+    loop = _walk(tracker, (0, 0), confirmed_unproductive_repetition=True)
     assessment = build_action_assessment(tick=1, verdict=loop, plan_consistent=True)
     assert not assessment.consistent_with_plan
     assert assessment.repeated_known_unproductive_behavior
@@ -116,7 +125,7 @@ def test_tracker_and_planner_penalize_only_ten_consecutive_loop_steps():
     cells = [(0, 0), (1, 0)] * 5
     penalties = []
     for tick, cell in enumerate(cells, start=1):
-        verdict = _walk(tracker, cell)
+        verdict = _walk(tracker, cell, confirmed_unproductive_repetition=True)
         result = planner.assess(build_action_assessment(
             tick=tick, verdict=verdict, plan_consistent=True,
         ))
