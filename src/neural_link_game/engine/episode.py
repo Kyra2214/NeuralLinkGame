@@ -745,10 +745,10 @@ class EpisodeRunner:
                     "lesson": "inactivity-without-action-causes-elimination",
                 })
                 self.collective_communication_stats["messages_sent"] += 1
-        pressure_deltas = (
-            self.exploration_pressure.advance(tick=self.world.tick)
-            if self._penalty_regime == "legacy" else ()
-        )
+        # A pressão mede contribuição de descoberta global. Como o indivíduo
+        # nasce com o mapa herdado, ela não confunde exploração pessoal com
+        # novidade para a população e permanece ativa nos dois regimes.
+        pressure_deltas = self.exploration_pressure.advance(tick=self.world.tick)
         for delta in pressure_deltas:
             self.score_tracker.apply_penalty(
                 kind="exploration.pressure", delta=delta, tick=self.world.tick,
@@ -857,8 +857,9 @@ class EpisodeRunner:
                 "collision.resolved", "discovery.new", "item.collected",
                 "door.opened", "entity.activated",
             }
+            relevant_events.add("exploration.pressure")
             if self._penalty_regime == "legacy":
-                relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
+                relevant_events |= {"discovery.known", "inactivity.penalty"}
             consequence_kinds = sorted({
                 event.name for event in self.world.recent_events
                 if event.name in relevant_events
