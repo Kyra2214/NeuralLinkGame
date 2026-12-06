@@ -485,3 +485,11 @@ Lacunas prioritárias:
 - O executor A→B mantém contextual como padrão, remove a penalidade automática por terceira entrada na mesma célula e preserva pressão por contribuição de descoberta global.
 - O cabeçalho e os testes de regime foram atualizados. Arquivos alterados: src/neural_link_game/engine/episode.py, src/neural_link_game/examples/run_a_to_b_population.py, tests/test_penalty_regime.py e tests/test_example_run_a_to_b_main_setup.py.
 - Testes não executados; validação pendente.
+
+
+## Retomada — revisão normativa da branch de penalidades (2026-12-06)
+
+- Branch revisada: `audit/penalty-domain-rule-2026-12-06`; divergente da `main` (19 à frente, 6 atrás no momento da revisão).
+- Conflitos confirmados: D9 trata reentrada recente como repetição improdutiva sem prova contextual suficiente; regime contextual desliga -50 por inatividade e não implementa -30 condicional; D9 depende de flag independente e pode ficar desligado; docstring do regime está desatualizada sobre pressão.
+- Conformidades: pressão global permanece ativa nos dois regimes e reinicia em descoberta global nova; D8/D9 examinado não consulta B oculto nem fornece rota; não foi encontrado produtor ativo de `path.wrong` no fluxo revisado.
+- Não integrar ainda. Não houve alteração de código nem execução de pytest/CI nesta revisão estática. Próxima etapa: corrigir os critérios e acrescentar regressões descritas em `docs/AUDITS.md`, sem alterar regras de reward/fitness ou seleção.
