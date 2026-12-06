@@ -3280,3 +3280,20 @@ Isso é diferente do nome de tabela `world_facts`: também não existe tabela co
 - **AUD-NEW-02/AUD-NEW-05:** etapa JUnit/Kotlin agora é bloqueante e validada; as oito falhas originais e a falha residual do limite do sensor foram resolvidas. Não reabrir o estado informativo anterior.
 - **MEM-04:** o teste de integração 2+X que usa memória individual SQLite real passou na CI #639 e novamente na #640. A persistência privada quando a publicação é recusada está validada. Permanecem pendentes apenas custo por tick e taxa de publicação em execução real.
 - **AUD-NEW-03:** a CI #640 voltou a exercitar `atomic_publish.py` em Linux (91% de cobertura de linhas no relatório selecionado). O teste real em Android/Termux continua pendente; não inferir disponibilidade de `renameat2` no dispositivo a partir do runner Linux.
+
+## Auditoria de continuidade do ciclo populacional — seis frentes (2026-12-06)
+
+**Origem:** branch `audit/continuation-six-fronts`, commit `772daabb`. O plano foi trazido para a `main` e reavaliado contra o código atual, sem importar conclusões antigas como fatos confirmados.
+
+| Frente | Área | Estado atual | Próxima verificação |
+|---|---|---|---|
+| 1. Herança de conhecimento | `population_memory.py`, `_make_life` | Revisão estática confirmou que as referências herdadas do pai são copiadas para o filho e que snapshots do pai vivo são tratados separadamente. O caminho de três gerações ainda não tinha teste direto; foi acrescentado `test_2plusx_inheritance_is_transitive_across_three_generations`. | Aguardar CI; depois verificar que os dois contextos semânticos (avô e pai) chegam ao neto. |
+| 2. Consolidação e liberação | `consolidate_and_release`, executor A→B | Não revalidada nesta continuação. A observação antiga de que o encerramento normal consolida somente o vencedor precisa ser conferida contra todos os caminhos atuais de saída. | Rastrear morte, vitória, limite de rodadas, interrupção e encerramento solicitado. |
+| 3. Recuperação após interrupção | `run_recovery.py`, diário e executor | Não concluída. A existência de diário/checkpoint não prova retomada integral de vidas e bancos individuais. | Mapear estados restaurados, estados reconstruídos e dados ainda existentes somente nos bancos individuais. |
+| 4. Isolamento entre experimentos | diretórios, bancos e identificadores | Não concluída. Diretório derivado do experiment_id e recusa de banco não vazio são proteções parciais, não prova de isolamento total. | Verificar caminhos customizados, normalização de IDs, instâncias simultâneas e ausência de importação entre experimentos. |
+| 5. Seleção e reprodução | Alfa, arquivo comportamental e linhagem | Não concluída. Nenhuma mudança em fitness, reward, penalidades ou regras de seleção foi autorizada por esta frente. | Rastrear congelamento de candidatos, nascimento durante rodada, escolha de pai e injeção aleatória. |
+| 6. Persistência de checkpoints | checkpoint de geração e diário | Não concluída. Há mecanismos distintos, mas a consistência entre eles em falhas intermediárias ainda não foi demonstrada. | Verificar atomicidade, ordem de escrita, idempotência, recuperação e estados parciais. |
+
+**Regra de execução:** seguir as frentes na ordem 1→6. Cada achado deve ser classificado como comportamento correto, defeito confirmado, risco potencial ou evidência insuficiente. Corrigir somente defeitos confirmados e acrescentar teste de regressão antes de encerrar cada frente. Não alterar fitness, reward, penalidades ou política de vida como atalho.
+
+**Limite de dados:** o snapshot histórico `exp005-open-audit` reportou `heritage.sqlite3` com aproximadamente 1,7 GB, mas o arquivo não foi localizado na Library nem no Dropbox acessível nesta sessão; a branch `audit/exp005-open-2100` também não existe entre as branches remotas atuais. A causa do volume histórico não pode ser confirmada sem o banco e o commit/schema que o produziu.

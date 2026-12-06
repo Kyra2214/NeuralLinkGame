@@ -499,3 +499,45 @@ def test_2plusx_declining_publication_keeps_real_private_evidence(tmp_path):
     assert evidence[0]["evidence"] == local_record["evidence"]
     assert life.collective_publication_report()["withheld"] == 1
     assert life.recent_collective_messages(limit=10) == ()
+
+def test_2plusx_inheritance_is_transitive_across_three_generations(tmp_path):
+    env = Env(tmp_path)
+
+    grandparent = env.plus_x(serial=0, generation=0)
+    grandparent.semantic_memory.record_outcome(
+        observation=(0.1, 0.2, 0.3), reward=4.0,
+        individual_id=grandparent.agent_id, generation=0,
+        episode_id=grandparent.episode_id, tick=1,
+    )
+    env.manager.consolidate_and_release(
+        individual_id=grandparent.agent_id, generation=0,
+        episode_id=grandparent.episode_id,
+    )
+
+    parent = env.plus_x(
+        serial=1, manager=env.manager, parent_memory_id=grandparent.agent_id,
+        parent_memory_generation=0, parent_memory_episode_id=grandparent.episode_id,
+        generation=1,
+    )
+    assert len(parent.semantic_memory._inherited_contexts) == 1
+    parent.semantic_memory.record_outcome(
+        observation=(0.7, 0.8, 0.9), reward=2.0,
+        individual_id=parent.agent_id, generation=1,
+        episode_id=parent.episode_id, tick=1,
+    )
+    env.manager.consolidate_and_release(
+        individual_id=parent.agent_id, generation=1,
+        episode_id=parent.episode_id,
+    )
+
+    child = env.plus_x(
+        serial=2, manager=env.manager, parent_memory_id=parent.agent_id,
+        parent_memory_generation=1, parent_memory_episode_id=parent.episode_id,
+        generation=2,
+    )
+    semantic_records = [
+        record for record in child.inherited_knowledge
+        if record.kind == "semantic-context"
+    ]
+    assert len(semantic_records) == 2
+    assert len(child.semantic_memory._inherited_contexts) == 2
