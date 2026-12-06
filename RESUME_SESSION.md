@@ -336,3 +336,15 @@ Lacunas prioritárias:
 - [CI 47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431)
 - [Commit ad11534](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3)
 - [F1.A.1](docs/F1A1_STABLE_FITNESS.md) · [F1.A.3](docs/F1A3_REEVALUABLE_SELECTION.md) · [F1.A.4](docs/F1A4_STABLE_ELITISM.md)
+
+
+## Retomada — auditoria estática do ciclo populacional (2026-12-06)
+
+- Referência inspecionada: `main`, commit `2bbbbc6`.
+- APK explicitamente fora do escopo desta continuidade, conforme decisão do usuário.
+- Documentadas em `docs/AUDITS.md` seis frentes: (1) herança de conhecimento; (2) consolidação e liberação; (3) recuperação após interrupção; (4) isolamento entre experimentos; (5) seleção e reprodução; (6) persistência de checkpoints.
+- Observação inicial: no executor A→B, a morte chama `consolidate_and_release`; o encerramento por vitória consolida o vencedor, mas não foi observada consolidação geral dos demais indivíduos ativos no trecho inspecionado. Limite de rodadas/interrupção também não mostrou consolidação geral. Bancos individuais podem permanecer persistidos; não declarar perda de dados sem examinar recuperação e retenção.
+- As outras cinco frentes estão parciais ou ainda não concluídas. Nenhuma correção foi feita.
+- Validação prévia documentada na main: 2.062 testes Python aprovados, 42 testes de integração aprovados, 91% de cobertura de linhas e aproximadamente 81,84% de branches. Esses resultados não validam os achados desta auditoria estática.
+- Nesta etapa: nenhuma suíte, cobertura, benchmark, experimento ou build foi executado.
+- Próximo passo: investigar a herança ponta a ponta, depois consolidar/liberar, recuperação, isolamento, seleção/reprodução e checkpoints, nessa ordem. Não alterar reward, fitness, penalidades, política de vida ou regras de aprendizagem sem autorização explícita.
