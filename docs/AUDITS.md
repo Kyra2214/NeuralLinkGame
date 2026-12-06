@@ -3598,3 +3598,15 @@ A inspeção do ciclo completo confirmou que o sinal continua sem produtor no ex
 **Limite:** a correção protege eventos de sucesso já emitidos pelo motor. Não declara que qualquer evento ambiental seja ação relevante nem muda a regra de dez passos sem deslocamento e sem ação relevante.
 
 **Validação:** teste escrito e código atualizado; pytest/CI ainda não executados.
+
+
+### E-002 — rastreamento histórico da fórmula da pressão (2026-12-06)
+
+A leitura do histórico Git confirmou que o uso da distância desde A não surgiu por acidente na refatoração atual:
+
+- `f839a58` introduziu a pressão com amostras do tick da última descoberta verde e intervalo baseado na média desses ticks dividida por dois.
+- `f065c15` substituiu explicitamente o tick pela distância geométrica entre A e a última célula verde; a mensagem do commit descreve essa mudança, mas não registra a justificativa de produto.
+- `e31e473` mudou a amostragem de uma distância pendente por ciclo para a última distância verde conhecida em cada checkpoint de 100 passos, mesmo quando a mesma distância é repetida.
+- `96ee7f0` corrigiu o caso de uma única rota para usar diretamente essa distância dividida por dois.
+
+**Conclusão refinada:** a fórmula geométrica é uma decisão histórica deliberada, não um erro introduzido pela correção E-001. Ainda assim, o histórico consultado não explica por que distância desde A deve determinar a tolerância temporal entre contribuições globais. A repetição de amostras em checkpoints sem nova descoberta também pode dar peso múltiplo à mesma posição. Como a regra normativa atual exige medir contribuição exploratória global, mas não define essa adaptação geométrica, manter como decisão de desenho pendente. Não alterar a fórmula sem confirmar sua intenção; nenhum dado de B é usado.
