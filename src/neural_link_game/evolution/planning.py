@@ -193,6 +193,15 @@ class ContextualPlanning:
             and assessment.consistent_with_plan
             and not assessment.repeated_known_unproductive_behavior
         )
+        # Explorar não significa apenas entrar em célula inédita. Uma célula
+        # herdada/conhecida ainda pode ser investigada; a intenção explícita de
+        # exploração, coerente com o plano e sem prova de ciclo improdutivo,
+        # continua sendo uma ação com propósito.
+        purposeful_exploration = (
+            plan.purpose == "explore"
+            and assessment.consistent_with_plan
+            and not assessment.repeated_known_unproductive_behavior
+        )
         known_destination_with_reason = (
             target_knowledge == TargetKnowledge.KNOWN
             and plan.has_known_basis
@@ -201,6 +210,7 @@ class ContextualPlanning:
         purposeful = any((
             replanned_action,
             unknown_route,
+            purposeful_exploration,
             known_destination_with_reason,
             assessment.entered_unknown_area,
             assessment.produced_new_information,
@@ -223,6 +233,8 @@ class ContextualPlanning:
                 self.unproductive_streak = 0
             if replanned_action:
                 reason = "penalty_for_aimless_repetition" if penalty_delta else "replanned_context"
+            elif purposeful_exploration:
+                reason = "exploring_within_declared_plan"
             elif unknown_route:
                 reason = "exploring_unknown_target"
             elif assessment.responded_to_observed_threat:
