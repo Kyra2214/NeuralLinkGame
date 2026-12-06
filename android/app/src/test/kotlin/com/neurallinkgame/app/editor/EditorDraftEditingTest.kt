@@ -76,7 +76,6 @@ class EditorDraftEditingTest {
         assertNull(result.error)
         assertEquals(listOf(GridBlock(BlockType.Hazard, 6, 6, 1, 1)), result.draft.blocks)
     }
-}
 
 
     @Test
@@ -167,14 +166,14 @@ class EditorDraftEditingTest {
     fun pasteBlocksPreservesTypesRotationAndRelativeLayout() {
         val original = draft()
         val clipboard = listOf(
-            GridBlock(BlockType.Wall, 1, 1, 2, 1, 90),
+            GridBlock(BlockType.Wall, 1, 1, 2, 1, 90.0),
             GridBlock(BlockType.Hazard, 4, 1, 1, 1),
         )
 
         val result = original.pasteBlocks(clipboard, deltaCol = 2, deltaRow = 3)
 
         assertNull(result.error)
-        assertEquals(GridBlock(BlockType.Wall, 3, 4, 2, 1, 90), result.draft.blocks[0])
+        assertEquals(GridBlock(BlockType.Wall, 3, 4, 2, 1, 90.0), result.draft.blocks[0])
         assertEquals(GridBlock(BlockType.Hazard, 6, 4, 1, 1), result.draft.blocks[1])
     }
 
@@ -376,7 +375,7 @@ class EditorDraftEditingTest {
         assertNull(result.error)
         assertEquals(45.0, result.draft.blocks.first().rotationDegrees, 0.0001)
     }
-
+}
 
 class ContinuousBlockOffsetEditingTest {
     @org.junit.Test fun offsetCanBeAppliedAndSerialized() {
