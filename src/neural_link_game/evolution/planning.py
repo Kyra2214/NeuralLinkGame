@@ -105,6 +105,7 @@ class PlanEvaluation:
     unproductive_streak: int
     penalty_delta: int
     plan_expired: bool
+    repeated_known_unproductive_behavior: bool = False
 
 
 @dataclass(slots=True)
@@ -257,6 +258,7 @@ class ContextualPlanning:
             unproductive_streak=self.unproductive_streak,
             penalty_delta=penalty_delta,
             plan_expired=expired,
+            repeated_known_unproductive_behavior=assessment.repeated_known_unproductive_behavior,
         )
         self.history.append(result)
         return result
