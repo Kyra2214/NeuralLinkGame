@@ -37,8 +37,8 @@
 
 O relatório individual, relatório principal e progresso do Módulo 5 compõem a publicação documental específica desse módulo. O commit documental `68508ee4d262c129d9a124694ef5c1cac8c409f9` foi enviado e confirmado no remoto; a atualização posterior do progresso foi publicada em `ecedada8995b215c484aea99425a896a018c681d`.
 
-Os documentos do Módulo 6 foram redigidos e aguardam commit documental, push e confirmação direta do SHA remoto. O SHA de publicação será registrado após a confirmação; o SHA de entrada confirmado antes da redação era `ecedada8995b215c484aea99425a896a018c681d`, igual a HEAD, upstream e ref remota, com árvore limpa.
+O relatório individual, relatório principal e progresso do Módulo 6 foram publicados no commit documental `05bda9f1f1645ec964f1f3f47d703ad502eba578`. Após `git fetch origin`, `git rev-parse HEAD`, `git rev-parse '@{upstream}'` e `git ls-remote origin refs/heads/audit/second-independent-2026-12-06` retornaram o mesmo SHA; a árvore estava limpa. O commit alterou somente os três documentos do Módulo 6; `src/` e `tests/` permanecem sem diferenças frente à base auditada.
 
 ## Próximo módulo
 
-**Módulo 6 concluído tecnicamente, com publicação pendente.** O Módulo 7 — Evolução, reprodução e herança — não será iniciado até o commit documental do Módulo 6 estar publicado e o SHA remoto ser confirmado diretamente.
+**Módulo 6 concluído e publicado.** O Módulo 7 — Evolução, reprodução e herança — é o próximo na sequência, mas não foi iniciado nesta etapa; só deve começar em trabalho subsequente após a confirmação remota já registrada acima.
