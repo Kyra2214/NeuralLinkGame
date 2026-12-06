@@ -1,4 +1,4 @@
-"""Testes do regime de penalidades (D10): legacy preserva, contextual desliga."""
+"""Testes dos regimes: ambos preservam pressão por descoberta global."""
 import pytest
 
 from neural_link_game.core.config import SimulationConfig
@@ -79,7 +79,7 @@ def test_contextual_regime_has_no_inactivity_penalty_or_warning():
     assert episode.score_tracker.score == 0
 
 
-def test_exploration_pressure_runs_only_in_the_legacy_regime():
+def test_exploration_pressure_runs_in_both_regimes():
     legacy = EpisodeRunner(create_single_goal_400_phase(), individual_id="pressure-legacy")
     legacy.exploration_pressure = _PressureProbe()
     contextual = _contextual("pressure-contextual")
@@ -90,7 +90,7 @@ def test_exploration_pressure_runs_only_in_the_legacy_regime():
         contextual.step((1.0, 0.0))
 
     assert legacy.exploration_pressure.calls == 3
-    assert contextual.exploration_pressure.calls == 0
+    assert contextual.exploration_pressure.calls == 3
 
 
 def test_regime_survives_reset():
