@@ -1401,6 +1401,8 @@
 ## 2026-12-06 — Penalidades A→B alinhadas à exploração (auditoria)
 
 - O executor A→B passa a usar o regime contextual por padrão quando --penalty-regime não é informado.
-- O regime contextual desativa pressão por ausência de descoberta global e a penalidade automática pela terceira entrada na mesma célula; mantém a penalidade D9 por repetição improdutiva comprovada, inclusive estagnação sem comando.
+- O regime contextual desativa a penalidade automática pela terceira entrada na mesma célula e mantém a penalidade D9 por repetição improdutiva comprovada. Ele também desativa a pressão por ausência de descoberta global; após a confirmação de que o mapa é herdado, essa pressão foi reclassificada como válida e deverá ser preservada no regime padrão refinado. A configuração atual ainda precisa desse ajuste.
 - O regime legacy permanece disponível explicitamente para reproduzir o comportamento histórico.
 - Atualizado o teste de configuração padrão. Testes não executados nesta etapa; validação pendente.
+
+- Retificação da auditoria: o mapa herdado torna válida a pressão por ausência de descoberta global, pois ela mede contribuição de conhecimento novo para a população, não exploração individual.
