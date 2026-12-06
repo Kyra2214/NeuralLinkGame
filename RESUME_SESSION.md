@@ -508,3 +508,11 @@ Lacunas prioritárias:
 
 
 - Complemento: progresso coerente em direção ao destino declarado, mesmo desconhecido, prevalece sobre sinal D9 externo. `EpisodeRunner.step()` aceita `action_relevant=True` para espera/ação necessária sem movimento.
+
+
+## Estado final desta rodada de correções (2026-12-06)
+
+- Head remoto da branch: `868ee74d37210b22430a1550571398f67eb8cea1`.
+- Compare atual: 50 commits à frente e 6 atrás de `main`; merge-base `5e95fc8b1d0244b58fb98d4d0fae36daa0475e9c`.
+- GitHub não reporta checks para o head e não há workflow de push para esta branch; o workflow está configurado para push em `main` e pull requests.
+- Não foi aberto PR, não houve merge/rebase e pytest/CI não foram executados. Correções e regressões estão publicadas, mas validação dinâmica continua pendente.
