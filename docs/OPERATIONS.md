@@ -2,7 +2,7 @@
 
 ## Estado operacional vigente — 2026-12-06
 
-Referência: `main` no commit [`3541228`](https://github.com/Kyra2214/NeuralLinkGame/commit/3541228f73ccb52560976dcc8179cba51b1fdd74).
+Referência: `main` no commit [`61ca14d`](https://github.com/Kyra2214/NeuralLinkGame/commit/61ca14de5a1dc65c7c793281877cd4d6d11baddd).
 
 - Última evidência CI disponível: [47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431), executada sobre o commit `ad11534`, não sobre a referência atual.
 - Suíte Python: 662 testes e 14 subtests aprovados em 17,18 s.
