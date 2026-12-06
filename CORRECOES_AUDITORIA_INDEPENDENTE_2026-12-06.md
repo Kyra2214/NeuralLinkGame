@@ -266,7 +266,8 @@ git diff --check
 - Código: `src/neural_link_game/evolution/breeding.py`.
 - Testes: `tests/test_multi_generation_progression.py`.
 - Documentação: este relatório e `CHANGELOG.md`.
-- SHA do commit de código/publicação: pendente até o commit exclusivo e o push deste módulo.
+- SHA do commit de código/publicação: `4611b13d29fba181bacb4c7c4f56b244002baf2b` (`fix(evolution): preserve descendant identity namespaces`).
+- Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `4611b13d29fba181bacb4c7c4f56b244002baf2b`.
 - Risco residual: a unicidade depende do digest truncado quando o ID completo não cabe no limite de 40 caracteres; o espaço de 96 bits torna colisões acidentais impraticáveis, mas consumidores externos que imponham uma política de IDs diferente precisam preservar o contrato. A genealogia continua limitada ao escopo do repositório/experimento que a registra.
 
 ## Módulos 8–11
