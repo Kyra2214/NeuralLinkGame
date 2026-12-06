@@ -3053,3 +3053,21 @@ Falhas **durante** a escrita (depois de todas as validações, p. ex. erro de E/
 | 12 | `FileNotFoundError` para origem ausente; domínio específico permanece | `inspect` (backup), `import_bundle`, `apply_migrations` (projeto e arquivos de origem) | origem ausente = `FileNotFoundError`; corrompido = `BackupError`; pacote quebrado/pasta = `PortableBundleError`; inelegível/duplicado/vazio = `ProjectUpdateError`; `bundle verify` continua relatório; erros de construtor continuam `ValueError` simples |
 
 Testes antigos de `tests/test_cli_main.py` que esperavam traceback (`pytest.raises`) de `cli.main` passaram a verificar código 2 e mensagem (validate-phase, migrate, backup restore/verify, restore-backup, bundle export/import); a regra tornou o comportamento antigo obsoleto. Os itens 6–8 e 12 estão resolvidos; a varredura de origem ausente não tem mais pendências de decisão.
+
+
+## 19. Validação do build Android — bloqueada por infraestrutura (2026-12-06)
+
+**Escopo:** executar o mesmo build Android previsto pelo workflow (`gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug`) após a suíte Python, a integração selecionada e a cobertura dinâmica.
+
+**Verificações realizadas no sandbox:**
+
+- `java -version`: OpenJDK 21.0.12.1 disponível.
+- `javac -version`: indisponível (`javac: command not found`).
+- `gradle --version`: indisponível; o repositório também não possui `android/gradlew` nem `./gradlew` na raiz.
+- `ANDROID_HOME`/`ANDROID_SDK_ROOT`: não definidos; nenhum Android SDK foi encontrado nos caminhos padrão verificados.
+- `android/local.properties`: ausente.
+- Execução explícita em `android/`: `gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug` terminou com código 127 (`gradle: command not found`).
+
+**Conclusão:** nenhum APK foi gerado e nenhum defeito de produção foi inferido. O módulo de build Android permanece **não validado por falta de JDK com compilador, Gradle e Android SDK neste ambiente**. O workflow `.github/workflows/android-apk.yml` continua sendo a referência executável, pois instala/configura essas dependências no runner de CI.
+
+**Próximo módulo:** auditoria estática das lacunas de cobertura dinâmica e dos caminhos de código ainda não exercitados, sem remover ou alterar código por inferência. A validação Android deverá ser retomada em runner com SDK ou em ambiente Android configurado.

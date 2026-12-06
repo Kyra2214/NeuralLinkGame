@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-06 — Auditoria do build Android bloqueada por infraestrutura
+
+- Tentado em `android/` o comando do workflow: `gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug`.
+- Resultado: código 127 (`gradle: command not found`). O sandbox também não possui `javac`, Android SDK, `ANDROID_HOME`/`ANDROID_SDK_ROOT`, `android/local.properties` ou wrapper Gradle.
+- Nenhum APK foi gerado e nenhum defeito de produção foi inferido. A validação permanece pendente no runner configurado pelo workflow `.github/workflows/android-apk.yml`.
+- Próximo módulo: classificar lacunas de cobertura dinâmica e caminhos de código não exercitados, sem remoções por inferência.
+
 ## 2026-12-05 — Investigação isolada de `phase_payload`
 
 - Inspecionada `src/neural_link_game/persistence/phase_codec.py:30–37`: `phase_payload(content: str) -> dict[str, Any]` valida o envelope de fase com `decode_document` e devolve o payload bruto, sem criar `PhaseDocument`.

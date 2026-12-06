@@ -336,3 +336,12 @@ Lacunas prioritárias:
 - [CI 47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431)
 - [Commit ad11534](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3)
 - [F1.A.1](docs/F1A1_STABLE_FITNESS.md) · [F1.A.3](docs/F1A3_REEVALUABLE_SELECTION.md) · [F1.A.4](docs/F1A4_STABLE_ELITISM.md)
+
+
+## Retomada — módulo de build Android (2026-12-06)
+
+- A suíte Python completa, a integração selecionada e a cobertura dinâmica já foram executadas e documentadas.
+- O build `gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug` foi tentado em `android/` e terminou com código 127: não há Gradle, `javac`, Android SDK nem `android/local.properties` neste sandbox. Nenhum APK foi gerado.
+- Não foi atribuído defeito ao código Android. A validação deve ocorrer no workflow `.github/workflows/android-apk.yml` ou em ambiente com JDK/Gradle/SDK compatíveis.
+- **Próximo módulo:** classificar as lacunas de cobertura dinâmica e os caminhos de código não exercitados, preservando o código e registrando decisões antes de qualquer alteração.
+- Este módulo foi documentado em `docs/AUDITS.md` seção 19 e deve ser commitado antes da próxima frente.
