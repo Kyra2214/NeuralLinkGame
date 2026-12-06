@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.neurallinkgame.app.Trajectory
 import com.neurallinkgame.app.projectTrajectory
+import com.neurallinkgame.app.labelledObservation
 import com.neurallinkgame.app.GenerationMembers
 import com.neurallinkgame.app.MemberInspection
 import com.neurallinkgame.app.MemberSummary
