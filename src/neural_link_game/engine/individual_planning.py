@@ -207,11 +207,17 @@ class IndividualPlanner:
             current_knowledge = (
                 TargetKnowledge.KNOWN if individual_map.knows(target) else TargetKnowledge.UNKNOWN
             )
+        # O modo exploratório não é uma rota fixa: o indivíduo pode mudar
+        # a direção enquanto investiga. Movimento efetivo sob a intenção
+        # explore continua coerente mesmo que o alvo antigo tenha ficado obsoleto.
+        exploratory_motion = (
+            self._mode == PLAN_MODE_EXPLORE and cell_after != cell_before
+        )
         result = self.planning.assess(
             build_action_assessment(
                 tick=tick,
                 verdict=verdict,
-                plan_consistent=closer,
+                plan_consistent=closer or exploratory_motion,
                 current_target_knowledge=current_knowledge,
             )
         )
