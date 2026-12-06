@@ -934,9 +934,17 @@ Escrito e coberto por `tests/test_individual_planning.py`; nenhum experimento fo
 - **Avaliação por passo:** `RepetitionTracker` (D9) + `ContextualPlanning`, com o conhecimento do momento.
   A novidade da célula é medida antes de a visita entrar no mapa. Informação nova: item coletado, porta
   aberta ou entidade ativada pelo próprio indivíduo.
-- **Penalidade:** `-1` após 10 repetições comprovadas consecutivas, aplicada por `ScoreTracker.apply_penalty`
-  com o evento auditável `aimless_repetition`. Independe do `penalty_regime`; para evitar somar com as
-  regras antigas, use o regime `contextual`.
+- **Penalidade D9:** `-1` após 10 repetições consecutivas explicitamente confirmadas pelo contexto,
+  aplicada como `aimless_repetition`. O sinal de confirmação chega por
+  `EpisodeRunner.step(..., confirmed_unproductive_repetition=True)`; a ausência desse sinal não é
+  substituída por inferência baseada apenas em retorno, imobilidade ou falta de descoberta.
+- **Penalidade -30:** a terceira entrada só é elegível quando o mesmo passo traz confirmação contextual
+  D9. Contagem isolada nunca aplica a penalidade. O alerta coletivo só é publicado depois da aplicação.
+- **Inatividade -50:** após 10 passos consecutivos sem deslocamento e sem evento de ação relevante
+  (item coletado, porta aberta, entidade ativada ou objetivo concluído). Aplica-se nos dois regimes;
+  comando de movimento bloqueado não conta como deslocamento nem como ação relevante.
+- **Pressão global:** `-10` por intervalo sem nova descoberta global, nos dois regimes, respeitando a
+  tolerância e o mapa herdado.
 - **Registro de fim de vida:** `planning_summary` (planos por modo, replanejamentos, motivos das avaliações,
   penalidades e ticks) vai para o metadata `contextual_planning` do registro do episódio e para os
   registros `life_ended`/`recent_lives` do executor.
@@ -975,17 +983,11 @@ A implementação inicial aplica `-1` após dez ações consecutivas marcadas co
 
 ### Repetição comprovada (decisão D9)
 
-`evolution/repetition.py` define o que o avaliador pode marcar como `repeated_known_unproductive_behavior`. É repetitiva a ação que **não** traz célula inédita para o próprio indivíduo, **não** produz informação nova, **não** é coerente com plano de destino conhecido e, ao mesmo tempo:
+`evolution/repetition.py` não presume improdutividade a partir de uma reentrada recente, de uma ação obstruída, de imobilidade isolada ou da falta de descoberta. Esses fatos são sinais diagnósticos, não prova de ausência de propósito. O chamador deve fornecer `confirmed_unproductive_repetition=True` somente quando uma avaliação contextual independente confirmar comportamento sem finalidade. O `EpisodeRunner` encaminha esse sinal ao `IndividualPlanner`; sem ele, a sequência D9 não cresce.
 
-- (a) o indivíduo ficou parado sem comando de movimento; ou
-- (b) reentrou em uma célula ocupada nos últimos 10 passos (passos parados ocupam a janela).
+Ações que sempre prevalecem sobre a confirmação: célula inédita para o indivíduo, informação nova ou coerência com plano conhecido. Imobilidade sem comando é tratada pelo contador de inatividade; comando bloqueado é neutro para D9. Isso impede duplicar o -50 com um -1 pelo mesmo período parado.
 
-Classificações sem prova de repetição:
-
-- comando de movimento sem mudança de célula (obstruído);
-- deslocamento para célula já conhecida fora da janela de 10 passos (neutro).
-
-Ação neutra ou obstruída **zera** a sequência, então são exigidas 10 repetições comprovadas consecutivas para aplicar `-1`. Explorar destino desconhecido só vale como propósito se a ação não for laço: `build_action_assessment` torna `consistent_with_plan` falso em laço, e o `ContextualPlanning` também ignora a rota desconhecida quando a repetição é marcada. Atravessar células conhecidas rumo a uma região desconhecida continua sem penalidade.
+Ação neutra, reentrada ou obstruída zera a sequência. São necessárias 10 confirmações consecutivas para aplicar `-1`. Uma terceira entrada na mesma célula só aplica `-30` quando o passo também contém essa confirmação contextual explícita. O objetivo oculto e sua localização nunca participam da avaliação.
 
 ## Contrato de integração
 
