@@ -1,3 +1,7 @@
+## 2026-12-06 — Correções de compilação Kotlin
+
+- AUD-NEW-05: removida extensão JSON duplicada em `Models.kt` e incluído import ausente de `labelledObservation` em `IndividualInspector.kt`. CI posterior ainda pendente.
+
 ## 2026-12-06 — Promoção de evidência coletiva
 
 - Corrigido o conflito de evidência duplicada: uma observação inicialmente não elegível pode ser promovida a confirmação independente quando reapresentada como elegível.
