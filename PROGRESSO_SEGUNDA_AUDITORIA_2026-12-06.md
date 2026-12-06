@@ -82,3 +82,20 @@ O relatório individual e os dois documentos centrais foram atualizados para o M
 ## Próximo módulo
 
 **Módulo 9 concluído documentalmente, aguardando confirmação da publicação. O Módulo 10 — próximo módulo — permanece pendente e não foi iniciado.**
+
+
+## Evidências e limitações do Módulo 10
+
+- O escopo formal foi ranking e seleção: `PopulationEvaluator`, modos `score`/`stable`, chaves reavaliáveis, `SelectionPolicy`, `SelectionOperator`, coordinator e integração com breeding. O benchmark Android e os CLIs posteriores não foram antecipados.
+- Bateria principal: **46 passed** em avaliação, ranking stable, generalização, progressão e coordinator. Bateria adicional: **77 passed**, com sobreposição, em população cooperativa, memória 2+X, score/movimento e ranking stable.
+- O modo score-first padrão e o modo stable opt-in foram confirmados. `individual_progress` é binário e não usa distância a B; recompensas globais `discovery.new`/`exploration.pressure` ficam fora da chave stable. Seleção, elitismo, validações principais e progressão de gerações passaram nos cenários focalizados.
+- A sonda adversarial reproduziu **A34 (baixo/médio)**: `survival_ratio` não comparável (`str`, `list` ou objeto) produz `TypeError` incidental em `SelectionPolicy.validate()`/`SelectionOperator.select()`, enquanto outros tipos inválidos recebem `ValueError` explícito. Não houve aceitação silenciosa nem seleção incorreta demonstrada.
+- A24–A27 foram reexaminados sem novos identificadores; nenhum código de produção, teste oficial, regra ou configuração foi alterado.
+
+## Publicação do Módulo 10
+
+O relatório individual e os dois documentos centrais foram atualizados para o Módulo 10. O commit documental específico, o push e a confirmação dos três SHAs devem ser verificados antes de considerar a etapa publicada.
+
+## Próximo módulo
+
+**Módulo 10 concluído documentalmente, aguardando confirmação da publicação. O Módulo 11 — próximo módulo — permanece pendente e não foi iniciado.**

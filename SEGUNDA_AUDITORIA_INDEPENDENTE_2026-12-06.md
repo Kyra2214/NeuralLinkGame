@@ -125,3 +125,12 @@ Foram executados **152 testes focalizados**, todos aprovados, abrangendo o laço
 A inspeção e as sondas confirmaram que o executor processa `observe → decide → step`, reconhece vitória por `episode.status == "success"` e calcula `distance_remaining` somente como métrica posterior. B é removido das observações normais; não foi encontrado uso de posição/distância de B em score, ação, seleção ou renascimento. A26 (seleção própria score-first) e A27 (recompensa tardia após a escolha da rodada) foram reexaminados no caminho A→B e permanecem achados históricos, sem duplicação. A integração de IDs, gerações, `alpha_parent_id`, mutação, topologia e memória foi confirmada, mas não constitui prova de aprendizagem, melhoria de score, trajetória ou conclusão da missão.
 
 Foi reproduzido o achado novo **A33 (médio)**: uma exceção não tratada durante `_make_life` deixa log, bancos SQLite, WAL/SHM e `.run.lock`, não grava resumo e impede a reutilização imediata do diretório, sem cleanup ou recuperação interna documentada. Nenhuma correção foi aplicada. **O Módulo 10 permanece pendente e não foi iniciado.**
+
+
+## Módulo 10 — Ranking e seleção
+
+**Status:** parcialmente conforme. Relatório técnico: [`audit-notes/module-10.md`](audit-notes/module-10.md).
+
+Foram executadas duas baterias focalizadas com sobreposição: **46 testes** sobre avaliação, ranking stable, generalização, progressão e coordinator, e **77 testes** de integração sobre população cooperativa, memória 2+X, score/movimento e ranking stable; todos passaram. O modo `score` permanece padrão histórico e score-first; `stable` é opt-in, usa somente sinais reavaliáveis e não usa distância até B. A seleção valida população/geração, ranking completo, ordenação, sobreviventes e elitismo. A24–A27 foram reexaminados sem duplicação.
+
+Foi reproduzido o novo achado **A34 (baixo/médio)**: `SelectionPolicy.validate()` rejeita `NaN`, infinito, booleanos e números inválidos com `ValueError`, mas tipos não comparáveis em `survival_ratio` (`str`, `list` ou objeto) geram `TypeError` incidental durante a comparação, em vez de uma rejeição uniforme de contrato. Nenhum código foi alterado. **O Módulo 11 permanece pendente e não foi iniciado.**
