@@ -3235,3 +3235,11 @@ A revisão da cobertura encontrou uma lacuna entre dois testes existentes: um te
 Foi acrescentado o teste test_2plusx_declining_publication_keeps_real_private_evidence em tests/test_example_run_a_to_b_make_life.py. O cenário usa a vida criada por _make_life, o banco individual real e a memória de chat real. A decisão negativa precisa deixar uma linha em local_knowledge e uma evidência em local_evidence, preservar a proveniência do indivíduo/episódio e não publicar mensagem no chat.
 
 **Classificação:** lacuna de validação de integração, não defeito de produção confirmado. A correção de código não foi alterada porque a leitura do fluxo mostrou que _queue_collective_publication registra a evidência privada antes de enfileirar a oportunidade. A nova prova automatizada aguarda CI #639; somente após sua execução o requisito de persistência privada 2+X poderá ser marcado como validado. A medição de custo por tick e taxa de publicação em execução real continua pendente.
+
+## AUD-05 — Ajuste da expectativa de alcance do sensor inimigo (2026-12-06)
+
+A primeira execução com JUnit bloqueante (CI #638, commit 7f7570b) revelou 1 falha entre 119 testes: EditorDraftSensorTest.enemySensorRejectsNonPositiveRangeAndOutOfRangeFov, na asserção de que alcance zero seria inválido.
+
+A comparação com o contrato já existente em grid_phase.py (validação do enemy: detection_range finito e não negativo) e com EditorDraft.kt mostrou que zero é permitido intencionalmente. Um alcance zero representa detecção apenas no ponto de contato; o limite inválido é um valor negativo. A falha era uma expectativa desatualizada do teste, não um defeito de produção.
+
+O teste foi ajustado para rejeitar -0.1 e renomeado para refletir o contrato. A validação de FOV acima de 360 graus permanece como caso inválido. A correção aguarda CI; não se alterou o contrato do motor nem o comportamento do editor.

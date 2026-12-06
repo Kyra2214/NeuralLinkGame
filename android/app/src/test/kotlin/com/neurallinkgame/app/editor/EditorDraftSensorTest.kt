@@ -34,11 +34,11 @@ class EditorDraftSensorTest {
     }
 
     @Test
-    fun enemySensorRejectsNonPositiveRangeAndOutOfRangeFov() {
+    fun enemySensorRejectsNegativeRangeAndOutOfRangeFov() {
         val original = draft()
         val badRange = original.updateBlock(
             index = 0, type = BlockType.Enemy, width = 1, height = 1,
-            detectionRange = 0.0, fovDegrees = 90.0,
+            detectionRange = -0.1, fovDegrees = 90.0,
         )
         assertNotNull(badRange.error)
         assertEquals(original.blocks, badRange.draft.blocks)
