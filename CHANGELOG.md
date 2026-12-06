@@ -1,3 +1,9 @@
+## 2026-12-06 — Auditoria independente: manifesto concorrente (Módulo 6)
+
+- `ExperimentRepository.record_generation()` agora serializa a atualização do manifesto por experimento e relê o índice dentro do lock antes de gravá-lo, evitando perda de gerações quando escritores concorrentes publicam arquivos diferentes.
+- `finish_experiment()` usa o mesmo lock para não sobrescrever uma geração registrada simultaneamente.
+- Adicionada regressão concorrente de duas gerações; testes direcionados, `compileall`, `git diff --check` e reprodução com dois processos independentes aprovados.
+
 ## 2026-12-06 — Auditoria independente: contratos de penalidade (Módulo 1)
 
 - Os regimes `legacy` e `contextual` não suprimem mais a inatividade oficial de -50 nem a pressão configurada de exploração de -10; continuam registrados como metadados compatíveis.

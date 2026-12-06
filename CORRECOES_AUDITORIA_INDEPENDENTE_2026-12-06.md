@@ -191,9 +191,47 @@ git diff --check
 - Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `8acf62fe364781c77249ef654ae41f8c9bfafc34`.
 - Risco residual: consumidores externos que deliberadamente apontam `WorldKnowledgeMemory` e `PopulationMemoryManager` para o mesmo arquivo continuam podendo criar contenção; o executor oficial agora respeita a separação documentada. A normalização cobre os formatos observados, mas não substitui validação semântica de payloads arbitrários importados.
 
-## Módulos 6–11
+## Módulo 6 — Persistência e concorrência
 
-Ainda não investigados. Serão registrados individualmente, na ordem da especificação, apenas depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
+**Situação:** corrigido e validado localmente; publicação pendente do commit exclusivo.
+
+### Achado investigado e causa
+
+- `ExperimentRepository.record_generation()` lia o manifesto antes de preparar/publicar os artefatos e depois gravava essa cópia sem serialização. Dois escritores concorrentes podiam ler a mesma lista de gerações e o último `os.replace()` apagar do índice a geração adicionada pelo outro, embora os arquivos de geração e sidecars permanecessem no disco.
+- `finish_experiment()` usava o mesmo padrão lido-modificado-gravado e podia disputar a atualização do manifesto com o registro de uma geração.
+
+### Correção e regressões
+
+- Adicionado lock advisory por experimento com `fcntl.flock()` em arquivo separado `.manifest.lock`; a publicação dos artefatos imutáveis continua fora do lock, e a atualização do manifesto relê o estado mais recente dentro da seção crítica antes de gravar atomicamente.
+- `finish_experiment()` passou a usar o mesmo lock para não perder gerações ao atualizar status/horário de término.
+- Adicionada regressão determinística em `tests/test_experiment_repository.py`: dois escritores são sincronizados após a leitura inicial do manifesto e devem preservar as gerações `[0, 1]`. A mesma propriedade foi validada adicionalmente com dois processos independentes.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
+  tests/test_experiment_repository.py \
+  tests/test_atomic_publish.py \
+  tests/test_atomic_publish_edges.py
+34 passed in 0.48s
+
+PYTHONPATH=src python -m compileall -q src tests
+git diff --check
+```
+
+Também foi executada uma reprodução controlada com dois processos independentes; resultado: `process concurrency: ok`, com o manifesto preservando `[0, 1]`.
+
+### Arquivos alterados, publicação e risco residual
+
+- Código: `src/neural_link_game/lab/repository.py`.
+- Testes: `tests/test_experiment_repository.py`.
+- Documentação: este relatório e `CHANGELOG.md`.
+- SHA do commit/publicação: pendente até o commit exclusivo e o push deste módulo.
+- Risco residual: escritores externos que alterem diretamente o JSON sem participar do lock continuam fora do contrato; leitores podem observar somente manifestos completos porque a gravação permanece atômica, mas não há reconciliação automática de arquivos de geração órfãos que já existiam antes da correção.
+
+## Módulos 7–11
+
+Ainda não investigados. Serão registrados individualmente, na ordem da especificação, somente depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 
 ## Fechamento global
 
