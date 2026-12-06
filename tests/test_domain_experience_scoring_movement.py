@@ -103,7 +103,8 @@ def _event(seq, name, tick=1, **payload):
 def test_default_policy_values():
     policy = ScorePolicy()
     assert (policy.new_discovery, policy.known_discovery, policy.wrong_path) == (2, 0, -1)
-    assert (policy.repeated_cell, policy.death) == (-30, -1)
+    assert policy.repeated_cell == -30  # legado serializável; não aplicável
+    assert policy.death == -1
 
 
 def test_consume_scores_only_own_events_and_counts_metrics():
@@ -163,22 +164,18 @@ def test_late_discovery_reward_is_idempotent_and_validated():
     assert tracker.score == 4
 
 
-def test_repeated_cell_penalty_only_on_third_visit():
+def test_repeated_cell_penalty_api_is_suspended_regardless_of_visit_count():
     tracker = ScoreTracker("me")
-    tracker.apply_repeated_cell_penalty(cell_x=2, cell_y=3, visit_count=3, tick=8)
-    assert tracker.score == -30
-    assert tracker.events[0].kind == "cell.repeated"
-    assert tracker.events[0].details == {"cell": {"x": 2, "y": 3}, "visit_count": 3}
-    for visits in (1, 2, 4):
-        with pytest.raises(ValueError, match="terceira"):
-            tracker.apply_repeated_cell_penalty(cell_x=0, cell_y=0, visit_count=visits, tick=1)
-    for tick in (0, -1, True, 1.0):
-        with pytest.raises(ValueError, match="tick"):
-            tracker.apply_repeated_cell_penalty(cell_x=0, cell_y=0, visit_count=3, tick=tick)
-    assert tracker.score == -30
+    for visits in (1, 2, 3, 4, 10):
+        with pytest.raises(RuntimeError, match="suspensa"):
+            tracker.apply_repeated_cell_penalty(
+                cell_x=2, cell_y=3, visit_count=visits, tick=8
+            )
+    assert tracker.score == 0 and tracker.events == []
     custom = ScoreTracker("me", ScorePolicy(repeated_cell=-9))
-    custom.apply_repeated_cell_penalty(cell_x=0, cell_y=0, visit_count=3, tick=1)
-    assert custom.score == -9
+    with pytest.raises(RuntimeError, match="suspensa"):
+        custom.apply_repeated_cell_penalty(cell_x=0, cell_y=0, visit_count=3, tick=1)
+    assert custom.score == 0 and custom.events == []
 
 
 def test_apply_penalty_validation_and_copy_of_details():
@@ -199,6 +196,13 @@ def test_apply_penalty_validation_and_copy_of_details():
     ):
         with pytest.raises(ValueError):
             tracker.apply_penalty(details={}, **kwargs)
+    with pytest.raises(RuntimeError, match="suspensa"):
+        tracker.apply_penalty(
+            kind=ScoreEventKind.REPEATED_CELL.value,
+            delta=-30,
+            tick=3,
+            details={"visit_count": 3},
+        )
     assert tracker.score == -4
 
 

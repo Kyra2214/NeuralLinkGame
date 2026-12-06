@@ -33,8 +33,8 @@ def test_contextual_planning_is_opt_in_and_disabled_by_default():
     [
         ("legacy", False, {"inactivity.penalty": -50}),
         ("legacy", True, {"inactivity.penalty": -50, "aimless_repetition": -1}),
-        ("contextual", False, {}),
-        ("contextual", True, {"aimless_repetition": -1}),
+        ("contextual", False, {"inactivity.penalty": -50}),
+        ("contextual", True, {"inactivity.penalty": -50, "aimless_repetition": -1}),
     ],
 )
 def test_penalty_and_planning_controls_are_independent(
@@ -45,8 +45,8 @@ def test_penalty_and_planning_controls_are_independent(
         contextual_planning=contextual_planning,
     )
 
-    # Dez passos sem comando de movimento: o modo legacy pune inatividade;
-    # D8/D9, quando ativo, avalia separadamente a repetição improdutiva.
+    # Inatividade segue as regras oficiais em ambos os regimes; D8/D9 avalia
+    # separadamente a repetição contextual quando habilitado.
     for _ in range(10):
         episode.step((0.0, 0.0))
 
@@ -67,7 +67,7 @@ def test_contextual_regime_does_not_disable_contextual_planning():
 
     assert episode.penalty_regime == "contextual"
     assert episode.planning_summary["penalties"] == 1
-    assert episode.score_tracker.score == -1
+    assert episode.score_tracker.score == -51
 
 
 def test_each_life_record_exposes_effective_penalty_and_planning_modes():

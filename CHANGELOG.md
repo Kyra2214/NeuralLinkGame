@@ -1,3 +1,11 @@
+## 2026-12-06 — Auditoria independente: contratos de penalidade (Módulo 1)
+
+- Os regimes `legacy` e `contextual` não suprimem mais a inatividade oficial de -50 nem a pressão configurada de exploração de -10; continuam registrados como metadados compatíveis.
+- Inatividade mede deslocamento real e interação relevante, não a presença de um comando neural que pode não produzir movimento.
+- As APIs `apply_repeated_cell_penalty` e `apply_penalty(kind="cell.repeated")` agora falham fechadas; a contagem de visitas não altera score nem produz evento. O campo de política antigo permanece somente para leitura/serialização compatível.
+- Regressões específicas executadas: `test_penalty_regime.py`, `test_domain_experience_scoring_movement.py`, `test_progress_feedback.py` e testes de integração de configuração/planejamento.
+- A auditoria independente referenciada na solicitação não consta no checkout nem foi localizada no ambiente; as conclusões deste módulo são sustentadas pelo código, regressões e regras oficiais disponíveis.
+
 ## 2026-12-06 — Conformidade da exploração A→B e penalidades
 
 - Suspensa definitivamente a penalidade de `-30` por terceira entrada em célula; repetição improdutiva continua dependendo de evidência contextual D9, nunca de contagem de visitas.

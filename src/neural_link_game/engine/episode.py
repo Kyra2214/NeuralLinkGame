@@ -690,21 +690,16 @@ class EpisodeRunner:
         )
         if (
             distance <= 1e-6
-            and sum(float(value) ** 2 for value in action) <= 1e-8
             and not relevant_interaction
         ):
             self._stationary_steps += 1
         else:
             self._stationary_steps = 0
             self._stationary_penalty_applied = False
-        if (
-            self._penalty_regime == "legacy"
-            and self._stationary_steps >= 10
-            and not self._stationary_penalty_applied
-        ):
+        if self._stationary_steps >= 10 and not self._stationary_penalty_applied:
             self.score_tracker.apply_penalty(
                 kind="inactivity.penalty", delta=-50, tick=self.world.tick,
-                details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_action"},
+                details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_relevant_action"},
             )
             self._stationary_penalty_applied = True
             if self.world_knowledge_memory is not None:
@@ -720,10 +715,7 @@ class EpisodeRunner:
                     "lesson": "inactivity-without-action-causes-elimination",
                 })
                 self.collective_communication_stats["messages_sent"] += 1
-        pressure_deltas = (
-            self.exploration_pressure.advance(tick=self.world.tick)
-            if self._penalty_regime == "legacy" else ()
-        )
+        pressure_deltas = self.exploration_pressure.advance(tick=self.world.tick)
         for delta in pressure_deltas:
             self.score_tracker.apply_penalty(
                 kind="exploration.pressure", delta=delta, tick=self.world.tick,
@@ -832,8 +824,7 @@ class EpisodeRunner:
                 "collision.resolved", "discovery.new", "item.collected",
                 "door.opened", "entity.activated",
             }
-            if self._penalty_regime == "legacy":
-                relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
+            relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
             consequence_kinds = sorted({
                 event.name for event in self.world.recent_events
                 if event.name in relevant_events
