@@ -3509,3 +3509,19 @@ A revisão final da referência remota confirmou a branch em `868ee74d37210b2243
 - Adicionados testes unitários do tracker e testes de integração do `report_discovery()` para descoberta semântica nova e conhecida.
 
 **Validação:** testes adicionados, mas ainda não executados nesta sessão. O achado E-001 fica corrigido estaticamente e aguarda execução de pytest. A regra de pressão continua sem usar a missão ou qualquer dado de localização do objetivo.
+
+
+### Achado E-003 — D9 e -30 não têm produtor automático de evidência no fluxo de população
+
+**Classificação: lacuna funcional confirmada; não corrigida por heurística nesta etapa.**
+
+- `EpisodeRunner.step()` aceita `confirmed_unproductive_repetition`, mas o valor padrão é `False`.
+- `IndividualPlanner.assess()` e `RepetitionTracker.observe()` apenas encaminham/consomem esse sinal; não produzem a confirmação a partir de uma avaliação autônoma do comportamento.
+- O executor populacional configura o planejamento contextual, mas o fluxo normal de decisão chama o passo com a ação, sem fornecer uma confirmação contextual de improdutividade. Os testes que acionam D9 passam `True` diretamente.
+- Como consequência, no fluxo normal, D9 (-1 após dez confirmações) não é acionada e a penalidade -30 condicional na terceira entrada também permanece inativa.
+
+**Por que não foi criada uma heurística automática agora:** reentrada, ausência de descoberta global, mudança de direção, exploração de região conhecida ou não alcançar um resultado imediato não provam andar a esmo. Um classificador precisa distinguir ciclo repetitivo sem finalidade de investigação legítima, uso do mapa herdado, teste de hipótese, desvio e interação. Usar apenas ausência de descoberta global duplicaria a pressão -10 e violaria a regra de não confundir avaliações.
+
+**Próxima investigação necessária:** definir evidências observáveis e auditáveis de repetição improdutiva (por exemplo, repetição de sequência estado/ação/resultado sem mudança relevante, sem plano válido e sem interação), verificar como os indivíduos declaram/alteram planos e construir casos positivos e negativos antes de ligar o sinal no executor populacional. Nenhum dado do objetivo final pode entrar nessa classificação.
+
+**Validação:** confirmado por inspeção estática dos contratos e do fluxo; testes ainda não executados. Não declarar D9 ou -30 plenamente operacionais até existir produtor contextual e regressões de exploração legítima.
