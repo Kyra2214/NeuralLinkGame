@@ -34,7 +34,7 @@ def test_defaults_without_arguments_except_the_round_limit(tmp_path, monkeypatch
     out = tmp_path / "artifacts" / "a-to-b-2plusx" / "result.json"
     data = summary(out)
     assert data["seed"] == 7 and data["population_size"] == 10 and data["lives_created"] == 10
-    assert data["penalty_regime"] == "legacy" and data["experiment"] == "a-to-b-2plusx"
+    assert data["penalty_regime"] == "contextual" and data["experiment"] == "a-to-b-2plusx"
     assert data["memory_architecture"] == "2+x" and data["memory"]["architecture"] == "2+x"
     assert data["individual_map_sensor"] is True and data["enriched_chat_decision"] is True
     assert data["contextual_planning"] is True
