@@ -95,3 +95,38 @@ def test_unsupported_link_operation_falls_back_to_copy(tmp_path, monkeypatch):
     link_or_copy_no_overwrite(source, destination)
 
     assert destination.read_bytes() == b"payload"
+
+
+def test_fallback_fails_closed_when_atomic_noreplace_is_unavailable(
+    tmp_path, monkeypatch
+):
+    from neural_link_game.persistence import atomic_publish
+
+    monkeypatch.delattr(os, "link", raising=False)
+    source = tmp_path / "source.tmp"
+    destination = tmp_path / "destination.bin"
+    source.write_bytes(b"payload")
+
+    def unavailable(*args):
+        raise NotImplementedError("renameat2 indisponível")
+
+    monkeypatch.setattr(atomic_publish, "_rename_noreplace", unavailable)
+    with pytest.raises(NotImplementedError, match="renameat2 indisponível"):
+        link_or_copy_no_overwrite(source, destination)
+
+    assert not destination.exists()
+    assert list(tmp_path.glob("*.publishing")) == []
+
+
+def test_fallback_atomic_rename_never_overwrites_existing_destination(tmp_path):
+    from neural_link_game.persistence import atomic_publish
+
+    source = tmp_path / "source.tmp"
+    destination = tmp_path / "destination.bin"
+    source.write_bytes(b"new")
+    destination.write_bytes(b"old")
+
+    with pytest.raises(FileExistsError):
+        atomic_publish._rename_noreplace(source, destination)
+
+    assert destination.read_bytes() == b"old"
