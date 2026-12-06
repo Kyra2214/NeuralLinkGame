@@ -1460,3 +1460,10 @@
 - Ação com evidência real de exploração/informação/necessidade continua interrompendo a sequência.
 - Repetição improdutiva explicitamente confirmada continua contando mesmo quando o indivíduo troca de plano.
 - Adicionados testes de regressão para os dois cenários.
+
+## 2026-12-06 — Exploração adaptativa não fica presa ao alvo provisório
+
+- Movimento efetivo no modo `explore` continua sendo ação coerente quando o indivíduo muda de direção antes de alcançar o alvo provisório anterior.
+- Passos sem deslocamento não recebem proteção automática.
+- Confirmação contextual explícita de repetição improdutiva continua prevalecendo.
+- Adicionado teste de regressão para mudança de direção durante exploração.
