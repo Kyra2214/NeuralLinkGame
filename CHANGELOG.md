@@ -7,7 +7,7 @@
 - O ranking `stable` deixou de calcular aproximação espacial a `reach`/B; o campo compatível `progress` agora é binário e representa apenas conclusão da missão.
 - Atualizados `docs/STATUS.md`, `docs/F1A3_REEVALUABLE_SELECTION.md` e `docs/ARCHITECTURAL_PENDING_STATUS.md` para refletir os contratos atuais.
 - Adicionadas regressões para terceira entrada sem penalidade, interação relevante sem movimento, ausência de `goal_vector` por default e ranking sem distância a B.
-- Validação desta revisão: testes direcionados aprovados; suíte completa e CI devem ser executados antes da publicação final.
+- Validação desta revisão: **2198 passed, 33 subtests passed em 60,20 s**; `compileall`, `py_compile`, `git diff --check`, separação código/docs e fronteiras do núcleo aprovados. Build Android/JUnit não verificável localmente por ausência de SDK Android/Gradle Wrapper.
 
 ## 2026-12-06 — Publicação atômica sem sobrescrita
 
