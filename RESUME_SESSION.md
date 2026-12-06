@@ -529,3 +529,13 @@ Lacunas prioritárias:
 - Documentação atualizada em `docs/AUDITS.md`, `docs/ENGINE.md` e `CHANGELOG.md`.
 - Branch `audit/penalty-domain-rule-2026-12-06`: 63 commits à frente e 7 atrás de `main`; merge-base `5e95fc8b1d0244b58fb98d4d0fae36daa0475e9c`. Não integrar/rebasear antes de reconciliar a divergência.
 - Nenhum pytest/CI executado nesta rodada. As alterações estão publicadas na branch, mas aguardam validação dinâmica.
+
+
+## Correção — exploração de conhecimento herdado (2026-12-06)
+
+- Corrigido `ContextualPlanning.assess()`: o modo `explore` não exige que o destino seja desconhecido para ser considerado uma ação com propósito.
+- Movimento coerente com a intenção de explorar uma célula já presente no mapa herdado continua válido como investigação; não exige descoberta global imediata.
+- Confirmação contextual explícita de repetição improdutiva continua prevalecendo e não é mascarada pela intenção `explore`.
+- Testes de regressão escritos em `tests/test_individual_planning.py`; ainda não executados nesta sessão.
+- E-003 permanece aberto: não foi criada heurística automática frágil para D9/-30.
+- Nenhuma alteração em reward, pressão global, fitness, seleção, herança ou missão.
