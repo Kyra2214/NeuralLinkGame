@@ -90,12 +90,9 @@ jobs:
         working-directory: android
         run: gradle --no-daemon --warning-mode all --stacktrace :app:assembleDebug
 
-      # Informativo: roda JUnit/Kotlin sem bloquear a publicação do APK enquanto a
-      # estabilidade dos testes não for comprovada. Remover continue-on-error após a
-      # primeira execução verde.
-      - name: Executar JUnit/Kotlin (informativo)
+      # Bloqueante: falha em qualquer teste Kotlin deve reprovar a CI.
+      - name: Executar JUnit/Kotlin
         id: junit-kotlin
-        continue-on-error: true
         working-directory: android
         run: gradle --no-daemon --warning-mode all --stacktrace :app:testDebugUnitTest
 

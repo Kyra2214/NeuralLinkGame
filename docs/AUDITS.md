@@ -3219,3 +3219,12 @@ A execução 47646547874 compilou os testes Kotlin e executou 119 testes, dos qu
 - HazardPropertiesDraftTest: o teste usava single() em um rascunho com três elementos; passou a inspecionar o bloco editado.
 
 A correção não relaxa a validação de alvos de inimigos nem transforma caminhos em bloqueadores de navegação. A etapa JUnit deverá ser tornada bloqueante após confirmar os testes verdes em CI; o status geral do workflow, sozinho, não basta para declarar sucesso.
+
+## AUD-05 — Validação das correções Kotlin e CI bloqueante (2026-12-06)
+
+- CI #637 (run `47648249433`), no commit `35d29ae`, concluiu com sucesso.
+- A suíte Python com cobertura de branches passou; o APK debug foi compilado e publicado; a tarefa Gradle `:app:testDebugUnitTest` terminou com sucesso.
+- O artefato de relatórios JUnit foi publicado. A etapa Kotlin executou sem falhas nesta CI; por isso, a tolerância temporária a falhas foi removida do workflow.
+- A etapa agora é bloqueante: qualquer falha em `:app:testDebugUnitTest` reprova o job antes da publicação do APK.
+- A alteração do workflow precisa de uma nova execução de CI para validar também o novo comportamento bloqueante. Até essa execução, AUD-05 fica corrigido e com primeira validação verde, mas a mudança de política do CI ainda aguarda confirmação operacional.
+
