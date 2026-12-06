@@ -1359,3 +1359,10 @@
 - Cobertura combinada de linhas/branches: orchestrator 78%, dataset 100%, topology 95%, atomic_publish 100%, phase_validation 98%, json_document 100%, codec 98%; total dos sete arquivos 92%.
 - PR #19 adiciona um teste de integração para o caminho multi-geração ainda pouco exercitado em `curriculum/orchestrator.py`; aguardando CI.
 - Falha de compilação Kotlin do APK ficou fora do escopo e não foi investigada.
+
+
+## 2026-12-06 — Complemento de cobertura do orquestrador
+
+- PR #19 integrado à `main` em `c17f000`.
+- Teste de integração cobre troca de fase entre gerações, scheduler, provider, rebind, preservação dos cérebros, metadados e checkpoints.
+- CI #625 passou na etapa Python com cobertura instrumentada; percentual atualizado do orquestrador pendente de transcrição do log final.
