@@ -1487,3 +1487,10 @@
 - Evita que uma interação bem-sucedida sem deslocamento seja confundida com dez passos sem ação relevante e receba -50.
 - Não inclui colisões, tentativas bloqueadas ou eventos de outros indivíduos.
 - Testes adicionados; execução pendente.
+
+
+## 2026-12-06 — Auditoria histórica da pressão de exploração
+
+- Revisado o histórico dos commits `f839a58`, `f065c15`, `e31e473` e `96ee7f0`.
+- Confirmado que a adaptação do intervalo pela distância desde A foi introduzida deliberadamente; a motivação funcional não está registrada no histórico consultado.
+- E-002 permanece como decisão de desenho pendente. Fórmula preservada, sem mudança de penalidade ou de recompensa.
