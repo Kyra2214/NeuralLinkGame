@@ -1342,3 +1342,12 @@
 - Adicionados testes de borda para `curriculum/orchestrator.py`, `curriculum/dataset.py`, `evolution/topology.py`, `persistence/atomic_publish.py`, `domain/phase_validation.py`, `persistence/json_document.py` e `cooperation/codec.py`.
 - Corrigida validação de `kind` e `schema_version` em `encode_document`: booleanos e floats deixam de ser aceitos como versões de schema; erros de tipo na decodificação passam a ser reportados como `PersistenceError`.
 - Trabalho isolado na branch `audit/coverage-seven-2026-12-06`. Testes/CI ainda pendentes; percentuais não serão atualizados sem nova medição dinâmica.
+
+
+## 2026-12-06 — Auditoria das sete coberturas integrada
+
+- PR #18 integrado à `main` em `db8f9c9`.
+- CI #621: 2.173 testes + 33 subtests aprovados em 58,95 s; CI #622 também passou na etapa Python com os testes de validação de objetivos.
+- CI #623 passou na suíte instrumentada e na etapa de relatório de cobertura dos sete módulos.
+- Workflow passou a medir cobertura de branches e linhas para os sete módulos, sem alterar a política de build Android.
+- O defeito do envelope JSON foi corrigido; nenhuma mudança em reward, fitness, penalidades ou bancos de experimento.
