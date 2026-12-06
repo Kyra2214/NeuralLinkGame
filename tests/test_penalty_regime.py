@@ -30,7 +30,7 @@ class _PressureProbe:
 
 def _contextual(individual_id):
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id=individual_id)
-    episode.penalty_regime = "contextual"
+    episode.penalty_regime = regime
     return episode
 
 
@@ -41,7 +41,7 @@ def test_default_regime_is_legacy_and_invalid_values_are_rejected():
         episode.penalty_regime = "other"
 
 
-def test_contextual_regime_has_no_repeated_cell_penalty_or_warning(tmp_path):
+def test_reentry_without_contextual_proof_has_no_repeated_cell_penalty_or_warning(tmp_path):
     from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
     memory = WorldKnowledgeMemory(tmp_path / "contextual-warnings.sqlite3")
@@ -59,7 +59,8 @@ def test_contextual_regime_has_no_repeated_cell_penalty_or_warning(tmp_path):
     assert receiver._collective_cell_warnings == {}
 
 
-def test_contextual_regime_has_no_inactivity_penalty_or_warning():
+@pytest.mark.parametrize("regime", ["legacy", "contextual"])
+def test_both_regimes_apply_inactivity_penalty_after_ten_idle_steps(regime):
     episode = EpisodeRunner(
         create_single_goal_400_phase(),
         SimulationConfig(seed=4, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
@@ -72,11 +73,25 @@ def test_contextual_regime_has_no_inactivity_penalty_or_warning():
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)
 
-    for _ in range(15):
+    for _ in range(9):
         assert episode.step((0.0, 0.0)) is True
+    assert episode.step((0.0, 0.0)) is False
 
-    assert not [e for e in episode.score_tracker.events if e.kind == "inactivity.penalty"]
-    assert episode.score_tracker.score == 0
+    penalties = [e for e in episode.score_tracker.events if e.kind == "inactivity.penalty"]
+    assert len(penalties) == 1
+    assert penalties[0].delta == -50
+    assert episode.score_tracker.score == -50
+
+
+@pytest.mark.parametrize("regime", ["legacy", "contextual"])
+def test_third_cell_entry_is_not_penalized_without_contextual_proof(regime):
+    episode = EpisodeRunner(create_single_goal_400_phase(), individual_id=f"third-entry-{regime}")
+    episode.penalty_regime = regime
+    for action in ((1.0, 0.0), (-1.0, 0.0)) * 3:
+        episode.step(action)
+    episode.step((1.0, 0.0))
+
+    assert not [e for e in episode.score_tracker.events if e.kind == "cell.repeated"]
 
 
 def test_exploration_pressure_runs_in_both_regimes():
