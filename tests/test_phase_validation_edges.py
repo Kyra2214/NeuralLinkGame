@@ -135,7 +135,7 @@ def test_rule_validator_covers_invalid_conditions_and_action_contracts():
                     {"type": "emit_event", "event_name": "", "payload": []},
                     {"type": "open_door", "is_open": "yes", "door_entity_id": "missing"},
                     {"type": "activate_entity", "enabled": "yes", "target_entity_id": "missing"},
-                    {"type": "push", "target_entity_id": "missing", "impulse": float("inf")},
+                    {"type": "push", "target_entity_id": "missing", "impulse": -1},
                     {"type": "neutralize", "target_entity_id": "missing"},
                     {"type": "unknown"},
                 ],
