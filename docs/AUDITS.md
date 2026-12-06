@@ -3114,3 +3114,23 @@ Testes antigos de `tests/test_cli_main.py` que esperavam traceback (`pytest.rais
 - CI #623 executou a suíte sob `coverage --branch` e concluiu com sucesso a etapa que inclui o relatório dos sete módulos. Os percentuais atualizados devem ser transcritos do log do job após sua conclusão; não se devem estimar valores.
 - O workflow agora mede e imprime cobertura de linhas e branches dos sete módulos auditados.
 - O build Android não faz parte desta frente e não foi investigado, conforme escopo definido. A validação Python e o relatório de cobertura são os critérios usados aqui.
+
+
+## Cobertura medida após a primeira integração — 2026-12-06
+
+Execução CI #623: **2.175 testes aprovados, 33 subtests aprovados, 106,34 s**. O relatório combinado de linhas e branches para os sete arquivos ficou assim:
+
+| Módulo | Cobertura | Linhas não cobertas | Branches parciais |
+|---|---:|---:|---:|
+| `curriculum/orchestrator.py` | 78% | 41 | 17 |
+| `curriculum/dataset.py` | 100% | 0 | 0 |
+| `evolution/topology.py` | 95% | 4 | 5 |
+| `persistence/atomic_publish.py` | 100% | 0 | 0 |
+| `domain/phase_validation.py` | 98% | 4 | 7 |
+| `persistence/json_document.py` | 100% | 0 | 0 |
+| `cooperation/codec.py` | 98% | 1 | 1 |
+| **Total dos sete arquivos** | **92%** | **50** | **30** |
+
+A leitura do relatório mostrou que o restante mais relevante estava concentrado no fluxo multi-geração do orquestrador: provider da próxima fase, rebind dos episódios, metadados e checkpoint de fronteira. PR #19 (`test(curriculum): cover orchestrator generation transitions`) foi aberto para exercitar esse caminho com população real; validação CI ainda em andamento. Nenhum código de produção foi alterado nessa segunda frente.
+
+O build Android da CI #623 falhou em ` :app:compileDebugKotlin `; permanece fora do escopo desta auditoria, conforme pedido, e não foi investigado.
