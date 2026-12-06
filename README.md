@@ -34,7 +34,7 @@ As regras obrigatórias para missão sem pistas, punições, bônus, prioridade 
 
 ## Estado atual
 
-Referência: `main` no commit `ad11534` (2026-12-05). F1.A.1, F1.A.3 e F1.A.4 estão integrados. O CI aprovou 662 testes Python e 14 subtests, compilou o APK debug e publicou o artefato. Isso não equivale a testes JUnit/Kotlin, validação em aparelho, benchmark físico ou comprovação de aprendizagem.
+Referência de runtime: commit `b82e99b2e3b9fce42c406f96fb9766050867dcd1` (2026-12-06); a reconciliação documental desta fase ocorre na branch `audit/phase-3-document-reconciliation-2026-12-06`. F1.A.1, F1.A.3 e F1.A.4 estão integrados. O CI aprovou 662 testes Python e 14 subtests, compilou o APK debug e publicou o artefato. Isso não equivale a testes JUnit/Kotlin, validação em aparelho, benchmark físico ou comprovação de aprendizagem.
 
 O estado por fase, com implementação, testes e lacunas separados, está em [docs/STATUS.md](docs/STATUS.md). A matriz é a fotografia atual; checklists antigos de `docs/PROJECT.md` foram preservados para rastreabilidade.
 

@@ -62,6 +62,11 @@ O workflow atual contém `:app:testDebugUnitTest` com `continue-on-error: true` 
 
 # Audits
 
+## Estado vigente após a reconciliação de exploração — referência `b82e99b`
+
+A implementação atual confirma: a penalidade de `-30` por terceira entrada está suspensa e não é aplicada por contagem de visitas; D9 é o mecanismo separado para repetição improdutiva contextual comprovada; a inatividade exige dez passos sem movimento e sem ação relevante; a pressão de exploração é uma cobrança distinta, condicionada ao regime, à janela de tolerância e à ausência de descoberta global; `goal_vector` não integra os sensores padrão; e o ranking `stable` não usa distância ou aproximação de B, mantendo `progress` como resultado binário de conclusão. As seções consolidadas abaixo preservam achados históricos e devem ser lidas com seus commits/contextos originais, não como substituição deste estado vigente.
+
+
 ## Módulo: atualização do status canônico e operações — 2026-12-06
 
 `docs/STATUS.md` e `docs/OPERATIONS.md` foram atualizados para apontar para o commit atual `8cd0273`, sem reclassificar como executada a evidência CI anterior do commit `ad11534`. Também foi corrigida a divergência de versão do Chaquopy: o catálogo atual usa `17.2.0`, não `17.0.0`. Resultados históricos permanecem identificados como históricos.
@@ -1283,6 +1288,8 @@ Esta auditoria não afirma que cada uma das dezenas de páginas técnicas do rep
 ---
 
 ## Fonte consolidada: `AUDIT_EVALUATION_PENALTIES_CURIOSITY_2026-12-03.md`
+
+> **Registro histórico:** esta fonte descreve o contrato anterior à correção de `b82e99b`. As afirmações abaixo sobre `-30`, defaults de regime e sensores não são o estado vigente; consulte o cabeçalho de estado vigente desta auditoria e `REGRAS_DO_PROJETO.md`.
 
 # Auditoria de avaliação, penalidades e curiosidade
 

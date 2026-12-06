@@ -1,6 +1,6 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit de correção:** [`b82e99b2e3b9fce42c406f96fb9766050867dcd1`](https://github.com/Kyra2214/NeuralLinkGame/commit/b82e99b2e3b9fce42c406f96fb9766050867dcd1)
+**Fotografia:** 2026-12-06 · **Branch:** `audit/phase-3-document-reconciliation-2026-12-06` · **Commit de runtime de referência:** [`b82e99b2e3b9fce42c406f96fb9766050867dcd1`](https://github.com/Kyra2214/NeuralLinkGame/commit/b82e99b2e3b9fce42c406f96fb9766050867dcd1)
 
 Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534` e permanece histórica; os testes executados nesta revisão estão registrados no changelog.
 
@@ -49,7 +49,7 @@ A presença de código ou de um teste isolado não basta para declarar uma fase 
 | Submódulo | Estado |
 |---|---|
 | F1.A.1 — contrato de fitness estável | Integrado na `main`; score bruto preservado e chave estável documentada. |
-| F1.A.3 — métrica reavaliável | Integrada; `ranking_mode="stable"` usa conclusão e evidências locais do episódio, sem distância até B; `score` permanece padrão histórico. |
+| F1.A.3 — métrica reavaliável | Integrada; `ranking_mode="stable"` usa conclusão, evidências locais e custos do episódio, sem distância, direção ou aproximação até B; `progress` é binário e `score` permanece padrão histórico. |
 | F1.A.4 — elitismo alinhado ao ranking | Regressão integrada; elite segue a ordenação ativa e não sofre mutação. |
 
 Detalhes: [F1.A.1](F1A1_STABLE_FITNESS.md), [F1.A.3](F1A3_REEVALUABLE_SELECTION.md), [F1.A.4](F1A4_STABLE_ELITISM.md). O próximo submódulo após F1.A.4 ainda não foi definido.

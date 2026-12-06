@@ -1,3 +1,12 @@
+## 2026-12-06 — Fase 3: reconciliação documental das regras
+
+- Reconciliada a regra oficial com o runtime de `b82e99b`: a terceira entrada na mesma célula nunca gera `-30`; repetição improdutiva é avaliada separadamente pela D9.
+- Documentadas as condições distintas de D9 (`-1` após dez repetições improdutivas consecutivas comprovadas), inatividade (`-50` após dez passos sem movimento e sem ação relevante) e pressão por ausência de descoberta global (`-10`, com janela inicial de 100 passos e primeira cobrança padrão no passo 150).
+- Atualizados os contratos de sensores: `goal_vector` não pertence à suite padrão e só aparece por configuração explícita; o motor pode conhecer a missão para avaliar conclusão, sem fornecer orientação privilegiada ao indivíduo.
+- Atualizado o contrato evolutivo: `stable` é opt-in, não usa distância/aproximação de B e mantém `progress` como resultado binário da missão; `score` continua o modo histórico padrão.
+- Atualizados `REGRAS_DO_PROJETO.md`, `docs/STATUS.md`, `docs/DECISIONS.md`, `docs/ENGINE.md`, `docs/AUDITS.md`, `docs/OPERATIONS.md` e `README.md`. Registros históricos foram preservados e marcados como históricos.
+- Módulo exclusivamente documental; não foram alterados código Python/Kotlin, testes ou parâmetros de execução.
+
 ## 2026-12-06 — Conformidade da exploração A→B e penalidades
 
 - Suspensa definitivamente a penalidade de `-30` por terceira entrada em célula; repetição improdutiva continua dependendo de evidência contextual D9, nunca de contagem de visitas.

@@ -134,7 +134,7 @@ O catálogo declarativo e o validador pertencem ao domínio (`domain/elements.py
 
 ## 17. Percepção
 
-Sensores vivem no domínio e implementam um contrato de saída fixa. `SensorSuite` expõe descriptors e tamanho total de entrada; o cérebro consome apenas o vetor, sem depender dos sensores concretos. A suite padrão do círculo gera 26 valores. Documentação: `docs/ENGINE.md`.
+Sensores vivem no domínio e implementam um contrato de saída fixa. `SensorSuite` expõe descriptors e tamanho total de entrada; o cérebro consome apenas o vetor, sem depender dos sensores concretos. A suite padrão do círculo, sem configuração explícita de `goal_vector`, gera 23 valores. Documentação: `docs/ENGINE.md`.
 
 
 ## 18. Cérebro neural
@@ -317,14 +317,13 @@ Cada sensor declara um `SensorDescriptor` com nome, dimensão de saída e descri
 | SelfStateSensor | 4 | Velocidade normalizada e seno/cosseno da orientação |
 | RaySensor (8 raios) | 16 | Distância normalizada e categoria do primeiro colisor/zona |
 | ContactSensor | 1 | Contato ou morte no passo anterior |
-| GoalVectorSensor | 3 | Direção relativa e distância até a chegada dentro do alcance |
 | ProximitySensor | 2 | Distância e categoria do inimigo/chave/porta/armadilha mais próximo |
 
-Dimensão total inicial: **26 valores**.
+Dimensão total padrão do círculo: **23 valores**. `GoalVectorSensor` é opcional e acrescenta 3 valores somente quando a fase o configura explicitamente.
 
 ## Percepção sem rota pronta
 
-A fase e o editor conhecem o destino. O indivíduo não recebe uma sequência de posições nem o caminho pronto. O GoalVectorSensor só fornece um vetor relativo quando a chegada está dentro do alcance configurado. Os raios detectam colisores e zonas circulares, não o mapa completo.
+A fase e o editor conhecem o destino para avaliar a missão. O indivíduo não recebe uma sequência de posições nem o caminho pronto, e `goal_vector` não faz parte dos sensores padrão. Uma fase pode incluir explicitamente `{"type": "goal_vector", "max_distance": 8.0}` em `metadata.agent_sensors`; isso é uma exceção configurada pela fase, não uma orientação padrão do executor A→B. Os raios detectam colisores e zonas circulares, não o mapa completo.
 
 ## Sensor opcional de limites do mundo
 
@@ -348,7 +347,7 @@ Sensores podem ser ativados ou desativados omitindo-os ou incluindo-os na lista 
 
 ## Depuração visual
 
-A geometria dos raios vem de `RaySensor.trace` (fonte única de `RaySensor.read`), e `GoalVectorSensor`/`ProximitySensor` expõem `nearest_target`. A visualização de depuração será implementada na interface Android (Fase 24) sobre essa geometria, para que raios, alvos e alcances nunca divirjam do que foi entregue ao cérebro.
+A geometria dos raios vem de `RaySensor.trace` (fonte única de `RaySensor.read`); `GoalVectorSensor` permanece disponível apenas para fases que o configurarem explicitamente, e `ProximitySensor` expõe `nearest_target`. A visualização de depuração será implementada na interface Android (Fase 24) sobre essa geometria, para que raios, alvos e alcances nunca divirjam do que foi entregue ao cérebro.
 
 ---
 

@@ -18,17 +18,17 @@ Estas regras são permanentes e devem ser respeitadas em todos os cenários, exp
 
 As punições existem para desestimular comportamento improdutivo, não para impedir exploração legítima nem para ensinar uma rota.
 
-### 2.1 Repetição improdutiva de célula: -30
+### 2.1 Terceira entrada na mesma célula: penalidade suspensa
 
-A terceira entrada na mesma célula pode gerar a penalidade de **-30**, desde que o contexto confirme repetição improdutiva ou comportamento sem propósito.
+A penalidade histórica de **-30** pela terceira entrada na mesma célula está suspensa definitivamente. A terceira entrada, por si só, nunca gera `-30`, em nenhum regime atual.
 
-**Proteção obrigatória:** não aplicar essa punição quando a repetição fizer parte de uma missão, plano coerente, tentativa legítima, desvio necessário, interação ou outra ação com finalidade identificável. A contagem de visitas, sozinha, não prova que o indivíduo está andando a esmo.
+Reentradas e ciclos podem ser observados como evidência para a avaliação contextual D9, mas não substituem essa avaliação. Contagem de visitas, repetição de célula ou saldo de pontuação, isoladamente, não provam comportamento improdutivo.
 
 ### 2.2 Inatividade: -50
 
-Aplicar **-50** quando o indivíduo completar **10 passos consecutivos sem se movimentar e sem executar uma ação relevante**.
+No regime em que essa penalidade está habilitada, aplicar **-50** quando o indivíduo completar **10 passos consecutivos sem movimento e sem ação relevante**. A implementação mede o deslocamento efetivo e a ação física; uma saída pequena só conta como inatividade quando permanece dentro dos limiares operacionais do executor.
 
-Movimento válido ou ação relevante interrompe a sequência. Não confundir espera necessária, interação ou execução de uma ação com inatividade improdutiva.
+Movimento válido interrompe a sequência. Também interrompem a sequência, mesmo sem deslocamento, ações relevantes atribuídas ao próprio indivíduo, incluindo `item.collected`, `door.opened`, `entity.activated` e `objective.completed`. Não classificar espera necessária, interação ou execução de ação válida como inatividade.
 
 ### 2.3 Repetição improdutiva contextual (D9): -1
 
@@ -41,11 +41,19 @@ Aplicar **-1 após 10 repetições improdutivas consecutivas comprovadas**, conf
 
 ### 2.4 Pressão por ausência de descoberta global: -10
 
-A pressão de exploração aplica **-10 por intervalo configurado sem uma nova descoberta global válida**, respeitando a janela inicial de tolerância definida pelo mecanismo.
+No regime em que essa pressão está habilitada, o executor A→B tolera os primeiros **100 passos** sem descoberta própria; sem uma nova descoberta global válida, a primeira cobrança ocorre no passo **150** e as seguintes a cada intervalo de **50 passos** por padrão, com **-10** por limiar. Uma descoberta própria reinicia o contador individual.
 
-O indivíduo nasce com o conhecimento espacial herdado. Portanto, visitar uma área já conhecida pela memória coletiva não é uma descoberta global nova. A pressão serve para estimular novas descobertas para a população, sem revelar ao indivíduo onde elas estão.
+O indivíduo nasce com conhecimento espacial herdado. Visitar uma área já conhecida pela memória coletiva não é uma nova descoberta global. A pressão estimula novas descobertas para a população, sem revelar ao indivíduo onde elas estão. Ela é diferente da inatividade: pode ocorrer enquanto há movimento ou outras ações, e não prova que o indivíduo ficou parado ou agiu sem propósito. Exploração legítima, investigação e interações relevantes não recebem uma penalidade contextual D9 apenas por não produzirem uma descoberta global imediata; a aplicação desta pressão segue o regime explicitamente configurado.
 
-### 2.5 Limites das punições
+### 2.5 Sensores e informações privilegiadas sobre B
+
+A missão pode ser conhecida pelo motor para avaliar conclusão, mas o indivíduo não recebe direção, distância, posição, coordenadas ou rota para B. `goal_vector` não integra os sensores padrão do agente nem do corpo retangular. Uma fase pode configurar `goal_vector` explicitamente em `metadata.agent_sensors`; essa exceção precisa ser explícita e não altera o comportamento padrão. No executor A→B, sensores e raios também são sanitizados para não entregar B ao cérebro.
+
+### 2.6 Ranking evolutivo
+
+O modo histórico `ranking_mode="score"` continua sendo o padrão e usa o score acumulado como critério primário. O modo opt-in `ranking_mode="stable"` usa a chave reavaliável baseada em conclusão, evidências individuais, células distintas e custos locais; não usa proximidade espacial, distância, direção ou aproximação de B. O campo compatível `progress` nesse contrato representa somente a conclusão binária da missão (`0.0` ou `1.0`). Métricas espaciais de laboratório, quando exibidas como diagnóstico separado, não são critério automático de seleção.
+
+### 2.7 Limites das punições
 
 - Não existe punição por “caminho errado” quando o indivíduo não recebeu a localização do objetivo.
 - Colisão física, por si só, não significa erro de caminho.
