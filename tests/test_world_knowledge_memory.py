@@ -126,6 +126,10 @@ def test_episode_runner_exposes_lineage_cell_knowledge_to_a_heritor(tmp_path):
     heir.individual_memory = heir_memory
     heir.inherited_knowledge = inherited_knowledge
 
+    # A herança espacial precisa alimentar o mapa privado usado pelo agente,
+    # não apenas a consulta de histórico do WorldKnowledgeMemory.
+    assert heir.individual_map.knows((200, 0))
+
     inherited = heir.query_world_cell_knowledge(cell_x=200, cell_y=0)
 
     assert inherited is not None
