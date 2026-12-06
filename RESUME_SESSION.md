@@ -1,3 +1,10 @@
+## Retomada — auditoria do workflow Android (2026-12-06)
+
+- AUD-NEW-01 encontrado em `.github/workflows/android-apk.yml`: a limpeza de artefatos filtrava somente pelo nome e podia apagar APKs de outras branches. Correção aplicada no commit `2ebdd3f`: também exige `artifact.workflow_run.head_branch` igual à branch atual.
+- AUD-NEW-02: o workflow executa JUnit/Kotlin de modo informativo e não bloqueante (`continue-on-error: true`); a documentação que dizia que não executava foi corrigida.
+- Aguardando CI para validar o filtro de limpeza e registrar o resultado JUnit. Não há alegação de teste real após a alteração.
+- Próxima atividade: continuar a auditoria estática de integração/CI e registrar cada achado antes de encerrar a auditoria.
+
 # Retomada técnica — NeuralLinkGame
 
 **Atualizado:** 2026-12-05  
