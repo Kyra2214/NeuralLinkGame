@@ -1,3 +1,8 @@
+## 2026-12-06 — Publicação atômica sem sobrescrita
+
+- AUD-NEW-03: fallback de publicação agora usa arquivo temporário no mesmo diretório e `renameat2(RENAME_NOREPLACE)`; se o primitivo não estiver disponível, falha de forma fechada sem expor destino parcial.
+- Adicionados testes para indisponibilidade do primitivo e preservação de destino existente. Compatibilidade Android/Termux e CI ainda pendentes.
+
 ## 2026-12-06 — Serialização do workflow Android
 
 - AUD-NEW-06: workflow Android agora serializa builds/publicações por ref, evitando concorrência entre upload e limpeza de artefatos da mesma branch. Verificação operacional pendente.
