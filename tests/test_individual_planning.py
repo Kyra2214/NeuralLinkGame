@@ -215,7 +215,7 @@ def test_known_path_revisit_with_evidence_is_not_a_loop():
     assert result.purposeful and result.reason == "known_target_with_evidence"
 
 
-def test_explore_toward_known_cell_gets_no_credit_as_exploration():
+def test_exploration_of_inherited_known_cells_remains_purposeful():
     planner = IndividualPlanner((0, 0))
     spatial = IndividualSpatialMap(20.0, 20.0)
     spatial.add_known_many([(1, 0), (2, 0), (3, 0)])
@@ -229,7 +229,25 @@ def test_explore_toward_known_cell_gets_no_credit_as_exploration():
         tick=1, cell_before=(0, 0), cell_after=(1, 0), action=(1.0, 0.0),
         novel_for_individual=False, produced_new_information=False, individual_map=spatial,
     )
+    assert result.purposeful
+    assert result.reason == "exploring_within_declared_plan"
+    assert result.penalty_delta == 0
+
+
+def test_confirmed_repetitive_cycle_is_not_protected_by_explore_intent():
+    planner = IndividualPlanner((0, 0))
+    spatial = IndividualSpatialMap(20.0, 20.0)
+    planner.declare(
+        tick_before=0, cell=(0, 0), action=(1.0, 0.0), mode=PLAN_MODE_EXPLORE,
+        individual_map=spatial,
+    )
+    result = planner.assess(
+        tick=1, cell_before=(0, 0), cell_after=(1, 0), action=(1.0, 0.0),
+        novel_for_individual=False, produced_new_information=False,
+        individual_map=spatial, confirmed_unproductive_repetition=True,
+    )
     assert not result.purposeful
+    assert result.reason == "repeated_known_behavior_without_purpose"
 
 
 def test_planner_uses_only_individual_map_not_global_sources():
