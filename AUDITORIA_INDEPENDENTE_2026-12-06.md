@@ -11,12 +11,12 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 3 |
+| Fase | Escopo | Estado após a publicação 4 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
 | 3 | Sensores, observações, planejamento individual e interface cérebro–ação | **Publicada nesta atualização** |
-| 4 | Exploração, pressão exploratória, repetição, curiosidade e inatividade | Em execução |
+| 4 | Exploração, pressão exploratória, repetição, curiosidade e inatividade | **Publicada nesta atualização** |
 | 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | Aguardando análise |
 | 6 | Pontuação, métricas, ranking e seleção evolutiva | Aguardando análise |
 | 7 | Evolução populacional, reprodução, herança genética e diversidade | Aguardando análise |
@@ -111,6 +111,58 @@ A fábrica A→B adiciona `goal` a `RaySensor.ignored_entity_types` (`run_a_to_b
 
 **Prioridades sugeridas:** (1) centralizar a sanitização anti-goal em todos os caminhos de observação; (2) registrar um snapshot imutável da entrada neural para trace, observação e experiência; (3) preservar a configuração de exclusão no snapshot de sensores; (4) esclarecer e testar o escopo de `ObservationMask` quando entradas adicionais são anexadas.
 
+## Fase 4 — Exploração, pressão, repetição, curiosidade e inatividade
+
+**Resultado:** dois achados classificados como violações comprovadas, duas conformidades parciais e dois riscos. A análise rastreou o episódio integrado, o classificador de descobertas, a memória coletiva, o executor populacional e os módulos puros de repetição, pressão e curiosidade. A existência de testes unitários aprovados não foi tratada como prova automática do comportamento ponta a ponta.
+
+### EXP-01 — Descoberta global validada não reinicia a pressão exploratória no fluxo de duas fontes
+
+**Classificação:** Violação comprovada. **Gravidade:** Alta.
+**Regra:** `REGRAS_DO_PROJETO.md:42-46` exige pressão somente por intervalo sem nova descoberta global válida; uma descoberta válida deve reiniciar o relógio dessa pressão.
+
+No episódio, `engine/episode.py:1979-2003` chama o classificador e, quando há verificador, define `is_new` como `classified_as_new and independently_validated`. A primeira evidência da mesma célula é candidata e ainda não validada; a segunda fonte pode promover o registro, mas o classificador retorna `False` porque o registro já existia. O caminho que chama `ExplorationPressureTracker.record_green` está condicionado a `is_new` em `engine/episode.py:2041-2059`. Assim, a promoção por duas fontes não chama `record_green` em nenhuma das duas observações.
+
+Isso contradiz o contrato porque uma descoberta espacial global efetivamente validada não zera `steps_since_green` nem `penalties_applied`. A vida em regime `legacy` pode receber `exploration.pressure` mesmo após a validação da descoberta. A reprodução estática do fluxo da `CollectiveMemory` confirmou a sequência `first_classified=True`, validação ausente na primeira fonte, `second_classified=False`, validação presente na segunda fonte e recompensa pendente para o primeiro autor; a classificação usada pelo episódio não expõe a promoção como `is_new=True`.
+
+**Lacuna:** não existe teste integrado que conecte duas fontes reais a `EpisodeRunner.report_discovery`, verifique `record_green`, o reset do tracker e a ausência de pressão indevida posterior. `tests/test_exploration_pressure.py:44-89` cobre o tracker diretamente, não a sua integração com a validação coletiva.
+
+### EXP-02 — A estagnação populacional não reconhece a descoberta validada tardiamente
+
+**Classificação:** Violação comprovada. **Gravidade:** Média.
+**Regra:** a pressão e a resposta de exploração devem refletir descoberta global válida; a ausência de nova descoberta não pode ser inferida quando a memória coletiva já promoveu uma descoberta.
+
+`examples/run_a_to_b_population.py:668-678` atualiza `last_discovery_round` somente para eventos `discovery.new` que contenham `metadata.consequence.cell`. A promoção por duas fontes ocorre como evento conhecido no ciclo de validação, enquanto a recompensa posterior aplicada em `examples/run_a_to_b_population.py:171-207` cria um evento `discovery.new` de `late_validation` apenas com `record_id` e sem célula. Portanto, a promoção validada não atualiza `last_discovery_round`. Em `:747-750`, `stagnant_rounds` pode crescer indevidamente até acionar mutação mais forte e injeção aleatória (`>=500` rodadas), apesar de existir uma descoberta global validada.
+
+**Lacuna:** não foi localizado teste que conecte a promoção da `CollectiveMemory` a `last_discovery_round` e aos efeitos de estagnação do executor. Não foi executado experimento populacional para medir esse caminho.
+
+### EXP-03 — Regimes de penalidade tornam exploração, inatividade e pressão não universais
+
+**Classificação:** Parcialmente conforme; risco de política. **Gravidade:** Média.
+
+`EpisodeRunner` inicia em `legacy` (`engine/episode.py:239, 264-267`), mas o executor A→B seleciona `contextual` por padrão (`examples/run_a_to_b_population.py:432-433, 461-462`). Em `engine/episode.py:701-731`, tanto a penalidade de inatividade `-50` quanto a pressão `-10` só são aplicadas no regime `legacy`; o regime contextual mantém o planejamento D9, mas desliga essas duas punições. Isso é coerente com D10 em `docs/PROJECT.md:2217-2219`, porém diverge da leitura literal e geral de `REGRAS_DO_PROJETO.md:27-46` se essas regras forem consideradas obrigatórias sem a exceção operacional documentada. A coexistência exige validação explícita por consumidor e não deve ser confundida com conformidade universal.
+
+### EXP-04 — D9 está integrado, mas depende de configuração externa ao executor genérico
+
+**Classificação:** Parcialmente conforme. **Gravidade:** Média.
+
+Quando `contextual_planning_enabled` está ativo, `engine/episode.py:581-584, 982-1021` conecta o `IndividualPlanner`, `RepetitionTracker` e `ContextualPlanning`. `evolution/repetition.py:94-170` protege célula inédita, informação nova, plano coerente, obstrução e célula fora da janela; `evolution/planning.py:210-248` exige dez repetições comprovadas consecutivas. A fábrica A→B habilita os recursos, mas o `EpisodeRunner` genérico começa com planejamento contextual desativado. Consumidores que o instanciam diretamente não recebem automaticamente a política D8/D9; a conformidade depende do chamador preservar a configuração correta.
+
+### EXP-05 — Curiosidade mede novidade estatística, não exploração útil
+
+**Classificação:** Risco arquitetural, não uma violação normativa comprovada. **Gravidade:** Média.
+
+`evolution/curiosity.py:20-113` quantiza observações, ações e próximas observações a uma casa decimal e mantém contagens globais. O executor A→B observa cada transição em `examples/run_a_to_b_population.py:644-664`; a curiosidade é usada como desempate depois do score em `:630-642` e acrescenta menos de um ponto à qualidade do `BehaviorArchive` em `evolution/behavior_archive.py:54-67`. O sinal não entra na decisão neural nem prova investigação semântica, retenção, reutilização ou melhoria causal. Isso é compatível com a separação documental entre curiosidade e descoberta, mas continua sem validação comportamental.
+
+### EXP-06 — API pública ainda permite aplicar -30 por contagem sem proteção contextual
+
+**Classificação:** Risco arquitetural. **Gravidade:** Média.
+
+O caminho integrado do episódio mantém a penalidade de terceira entrada suspensa (`engine/episode.py:557-580`), e não foi localizado consumidor de produção para ela. Porém, `domain/scoring.py:129-137` ainda expõe `ScoreTracker.apply_repeated_cell_penalty`, que aplica `policy.repeated_cell` quando `visit_count == 3` sem receber qualquer evidência contextual. Um consumidor futuro pode chamar a API com base apenas na contagem, contrariando `REGRAS_DO_PROJETO.md:21-25`. Os testes que exercitam essa API isoladamente demonstram o contrato técnico antigo, não a proteção normativa exigida.
+
+**Comportamentos conformes observados neste escopo:** o ranking não usa distância até B para julgar exploração (`evolution/evaluation.py:46-54`); inatividade considera deslocamento, comando e interações relevantes (`engine/episode.py:678-709`); repetição contextual distingue laço, obstrução, novidade e informação; troca de plano não apaga automaticamente a sequência improdutiva; o tracker de pressão tem janela inicial, limiar derivado e reset direto; `CuriosityArchive` não recebe coordenadas do objetivo nem mapa espacial e não possui interruptor de desativação.
+
+**Prioridades sugeridas:** (1) separar explicitamente “registro novo” de “descoberta promovida/validada” e reiniciar a pressão somente após a validação global; (2) propagar a promoção validada, incluindo célula e rodada, para `last_discovery_round`; (3) definir um contrato único para regimes e impedir que consumidores selecionem combinações incompatíveis sem registro; (4) encapsular ou exigir evidência contextual na API de `-30`; (5) executar cenário integrado de duas fontes, pressão, estagnação e seleção antes de concluir conformidade.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -118,6 +170,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Suíte completa: **2.198 aprovados, 0 reprovados**, em **69,11 s** pelo resumo do pytest (71 s pelo relógio de shell). O sumário `-ra` não reportou testes ignorados nem avisos; não discriminou subtests.
 - Testes dirigidos: `test_penalty_regime.py`, `test_exploration_pressure.py`, `test_example_run_a_to_b_make_life.py`, `test_world_boundary_sensor.py`, `test_objective_conditions.py` e `test_episode_time_limit.py`: **72 aprovados e 5 subtests aprovados**, em **2,04 s** pelo pytest (4 s pelo relógio de shell).
 - A aprovação da suíte confirma apenas que os testes implementados passaram; não elimina as contradições normativas MOV-01/MOV-02 nem prova que os caminhos não cobertos estão conformes.
+- Na Fase 4, a compilação estática `PYTHONPATH=src python -m compileall -q src tests` terminou com código 0. O `pytest` disponível no ambiente atual não foi localizado; não foi atribuído resultado de testes novos a esta fase. A reprodução da promoção por duas fontes da memória coletiva confirmou a perda de `record_green` descrita em EXP-01.
 - `git status --short` permaneceu limpo na `main` após as execuções. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -127,3 +180,4 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 1 | Fase 1 | `82269c704526d4fdb816d33ee7379e84dff602f9` | Enviada |
 | 2 | Fase 2 | `0da93bcbc9484af1b9deca44532713a01637374b` | Enviada |
 | 3 | Fase 3 | Este commit | Enviada nesta atualização |
+| 4 | Fase 4 | `41d81eedb7011a65d330122088ee62f4c1dcef0a` | Enviada nesta atualização |
