@@ -3449,3 +3449,10 @@ O indivíduo recebe o mapa herdado ao nascer. Assim, a ausência de descoberta g
 **Limite importante:** o motor não inventa a confirmação de improdutividade a partir de movimento ou ausência de descoberta. O chamador só deve passar `confirmed_unproductive_repetition=True` quando tiver evidência contextual independente. No fluxo A→B padrão, nenhum classificador privilegiado consulta B oculto para produzir esse sinal. Sem prova, não há D9 nem -30; isso é intencional para obedecer às regras e evitar falsos positivos.
 
 **Validação:** alterações publicadas na branch; pytest/CI ainda pendentes nesta atualização. Não houve mudança na recompensa +2/0, herança, fitness, seleção ou localização da missão.
+
+
+### Complemento — proteção de plano coerente e ação relevante
+
+- `IndividualPlanner` agora trata progresso em direção ao destino declarado pelo próprio indivíduo como coerência de plano mesmo quando o destino ainda é desconhecido. Uma confirmação D9 externa não sobrepõe uma tentativa coerente de cumprir a missão.
+- `EpisodeRunner.step()` expõe `action_relevant=True` para que o chamador proteja espera ou ação contextual necessária sem deslocamento. Eventos observados de coleta, abertura, ativação e conclusão também reiniciam o contador.
+- Teste de regressão cobre a proteção de tentativa coerente rumo a destino desconhecido e o reset da inatividade por ação relevante.
