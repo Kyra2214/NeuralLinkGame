@@ -3134,3 +3134,11 @@ Execução CI #623: **2.175 testes aprovados, 33 subtests aprovados, 106,34 s**.
 A leitura do relatório mostrou que o restante mais relevante estava concentrado no fluxo multi-geração do orquestrador: provider da próxima fase, rebind dos episódios, metadados e checkpoint de fronteira. PR #19 (`test(curriculum): cover orchestrator generation transitions`) foi aberto para exercitar esse caminho com população real; validação CI ainda em andamento. Nenhum código de produção foi alterado nessa segunda frente.
 
 O build Android da CI #623 falhou em ` :app:compileDebugKotlin `; permanece fora do escopo desta auditoria, conforme pedido, e não foi investigado.
+
+
+## Complemento do orquestrador — transição entre gerações (2026-12-06)
+
+- PR #19 integrado à `main` por squash: `c17f000`.
+- Adicionado teste de integração com `PopulationFactory` e episódios reais, exercitando duas gerações, avanço do scheduler, chamada do provider, rebind de episódios, preservação de cérebro/IDs, atualização de metadados e checkpoints de fronteira/final.
+- CI #625 concluiu com sucesso a etapa Python instrumentada e o relatório de cobertura. A cobertura atualizada do orquestrador será registrada assim que o log final estiver disponível.
+- Nenhuma alteração de produção nessa complementação.
