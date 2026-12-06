@@ -3384,3 +3384,10 @@ A busca por chamadas identificou um único ponto de gravação de produção: Ep
 ### Retificação após esclarecimento sobre herança espacial (2026-12-06)
 
 O indivíduo recebe o mapa herdado ao nascer. Assim, a ausência de descoberta global tem significado: a exploração pessoal de uma região já conhecida pela população/linhagem não representa contribuição de conhecimento novo. A pressão global não deve ser removida sob a justificativa de que o indivíduo pode estar explorando algo desconhecido para si. O ajuste do regime padrão deve remover a punição simplista por reentrada em célula, mas preservar a pressão de contribuição global, salvo decisão explícita diferente do usuário.
+
+
+### Ajuste após a retificação da herança (2026-12-06)
+
+- Mantida a pressão global também no regime contextual: EpisodeRunner.step() agora avança ExplorationPressureTracker nos dois regimes e registra exploration.pressure como consequência coletiva nos dois.
+- A penalidade automática cell.repeated (-30 na terceira entrada) continua exclusiva do regime legacy. O regime contextual continua usando D9 para repetição improdutiva e não aplica o -50 legado de inatividade.
+- O cabeçalho do executor e os testes foram atualizados para declarar/esperar pressão global ativa. Testes ainda não executados nesta sessão.
