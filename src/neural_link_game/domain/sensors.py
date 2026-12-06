@@ -185,6 +185,14 @@ class ContactSensor:
         return (0.0,)
 
 
+def _is_goal_entity(entity) -> bool:
+    """Reconhece GOAL pela semântica da zona, não apenas pelo tipo textual."""
+    if entity.entity_type == "goal":
+        return True
+    zone = entity.components.try_get(CircularZone)
+    return zone is not None and zone.kind == ZoneKind.GOAL
+
+
 @dataclass(frozen=True, slots=True)
 class GoalVectorSensor:
     max_distance: float = 8.0
@@ -198,14 +206,7 @@ class GoalVectorSensor:
         observer = world.get_entity(observer_id)
         goals = [
             entity for entity in world.entities
-            if entity.enabled
-            and (
-                entity.entity_type == "goal"
-                or (
-                    (zone := entity.components.try_get(CircularZone)) is not None
-                    and zone.kind == ZoneKind.GOAL
-                )
-            )
+            if entity.enabled and _is_goal_entity(entity)
         ]
         if not goals:
             return None
@@ -255,6 +256,7 @@ class ProximitySensor:
             if entity.enabled
             and entity.entity_id != observer_id
             and entity.entity_type in self.target_types
+            and not _is_goal_entity(entity)
         ]
         if not candidates:
             return None
@@ -374,6 +376,7 @@ class RaySensor:
                 not entity.enabled
                 or entity.entity_id == observer_id
                 or entity.entity_type in self.ignored_entity_types
+                or _is_goal_entity(entity)
             ):
                 continue
             circle = entity.components.try_get(CircleCollider)

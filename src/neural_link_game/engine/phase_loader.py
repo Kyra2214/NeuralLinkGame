@@ -45,6 +45,14 @@ class LoadedPhase:
     agent_entity_id: str | None = None
 
 
+def _goal_guidance_authorization(metadata: dict) -> bool:
+    """Retorna autorização somente quando o metadata contém bool explícito."""
+    value = metadata.get("allow_goal_guidance", False)
+    if type(value) is not bool:
+        raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+    return value
+
+
 class PhaseLoader:
     def __init__(self, validator: PhaseValidator | None = None) -> None:
         self.validator = validator or PhaseValidator()
@@ -78,6 +86,7 @@ class PhaseLoader:
                 raise ValueError("individual_id não pode ser vazio.")
             start = world.get_entity(starts[0])
             agent_entity_id = individual_id
+            allow_goal_guidance = _goal_guidance_authorization(phase.metadata)
             suffix = 1
             while any(item.entity_id == agent_entity_id for item in world.entities):
                 agent_entity_id = f"{individual_id}-{suffix}"
@@ -94,7 +103,7 @@ class PhaseLoader:
                     sensors=build_sensors_from_config(
                         phase.metadata.get("agent_sensors"),
                         world_bounds=(0.0, 0.0, phase.world_width, phase.world_height),
-                        allow_goal_guidance=bool(phase.metadata.get("allow_goal_guidance", False)),
+                        allow_goal_guidance=allow_goal_guidance,
                     ),
                 )
             elif body_type == "rectangle":
@@ -110,7 +119,7 @@ class PhaseLoader:
                     sensors=build_sensors_from_config(
                         phase.metadata["agent_sensors"],
                         world_bounds=(0.0, 0.0, phase.world_width, phase.world_height),
-                        allow_goal_guidance=bool(phase.metadata.get("allow_goal_guidance", False)),
+                        allow_goal_guidance=allow_goal_guidance,
                     ) if "agent_sensors" in phase.metadata else None,
                 )
             else:

@@ -128,11 +128,18 @@ class IndividualSnapshot:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "IndividualSnapshot":
+    def from_dict(
+        cls, data: dict[str, Any], *, allow_goal_guidance: bool = False
+    ) -> "IndividualSnapshot":
         version = data.get("schema_version")
         if data.get("kind") != "individual_snapshot" or version not in {1, 2}:
             raise ValueError("Snapshot de indivíduo incompatível.")
+        if type(allow_goal_guidance) is not bool:
+            raise ValueError("allow_goal_guidance deve ser booleano explícito.")
         transform, body = data["transform"], data["body"]
+        sensors = tuple(dict(item) for item in data["sensors"])
+        for sensor in sensors:
+            _sensor_from_dict(sensor, allow_goal_guidance=allow_goal_guidance)
         return cls(
             entity_id=data["entity_id"], position_x=float(transform["position"]["x"]),
             position_y=float(transform["position"]["y"]),
@@ -144,7 +151,7 @@ class IndividualSnapshot:
             acceleration_x=float(body["acceleration"]["x"]), acceleration_y=float(body["acceleration"]["y"]),
             mass=float(body["mass"]), restitution=float(body["restitution"]), friction=float(body["friction"]),
             direction_x=float(body["direction"]["x"]), direction_y=float(body["direction"]["y"]),
-            sensors=tuple(dict(item) for item in data["sensors"]),
+            sensors=sensors,
             health_current=float(body.get("health_current", 3.0)),
             health_maximum=float(body.get("health_maximum", 3.0)),
             inventory_items=tuple(str(item) for item in body.get("inventory_items", [])),
@@ -160,11 +167,18 @@ class IndividualSnapshot:
             right_command=float(body.get("right_command", 0.0)),
         )
 
-    def instantiate(self, brain_repository=None) -> ModularIndividual:
+    def instantiate(
+        self, brain_repository=None, *, allow_goal_guidance: bool = False
+    ) -> ModularIndividual:
+        if type(allow_goal_guidance) is not bool:
+            raise ValueError("allow_goal_guidance deve ser booleano explícito.")
         transform = Transform2D(position=Vector2(self.position_x, self.position_y),
                                 rotation_radians=self.rotation_radians,
                                 scale=Vector2(self.scale_x, self.scale_y))
-        sensors = tuple(_sensor_from_dict(item) for item in self.sensors)
+        sensors = tuple(
+            _sensor_from_dict(item, allow_goal_guidance=allow_goal_guidance)
+            for item in self.sensors
+        )
         if self.body_kind == "rectangle":
             individual = ModularIndividual.create_rectangle(
                 self.entity_id, transform=transform, width=self.visual_width,
@@ -228,7 +242,11 @@ def _sensor_to_dict(sensor: Sensor) -> dict[str, Any]:
     raise ValueError(f"Sensor sem serializador: {type(sensor).__name__}")
 
 
-def _sensor_from_dict(data: dict[str, Any]) -> Sensor:
+def _sensor_from_dict(
+    data: dict[str, Any], *, allow_goal_guidance: bool = False
+) -> Sensor:
+    if type(allow_goal_guidance) is not bool:
+        raise ValueError("allow_goal_guidance deve ser booleano explícito.")
     sensor_type = data["type"]
     if sensor_type in {"semantic_memory_features", "learned_skill_features", "collective_semantic_features"}:
         return _SnapshotMemoryFeatureSensor(sensor_type, int(data.get("feature_count", 3)))
@@ -236,6 +254,9 @@ def _sensor_from_dict(data: dict[str, Any]) -> Sensor:
     if sensor_type == "rays": return RaySensor(data.get("ray_count", 8), data.get("max_distance", 6.0), data.get("field_of_view_degrees", 360.0), tuple(data.get("ignored_entity_types", ("goal",))))
     if sensor_type == "contact": return ContactSensor()
     if sensor_type == "body_dimensions": return BodyDimensionsSensor(data.get("maximum_dimension", 4.0))
-    if sensor_type == "goal_vector": return GoalVectorSensor(data.get("max_distance", 8.0))
+    if sensor_type == "goal_vector":
+        if not allow_goal_guidance:
+            raise ValueError("GoalVectorSensor exige autorização contextual explícita.")
+        return GoalVectorSensor(data.get("max_distance", 8.0))
     if sensor_type == "proximity": return ProximitySensor(tuple(data.get("target_types", ())), data.get("max_distance", 8.0))
     raise ValueError(f"Tipo de sensor desconhecido: {sensor_type}")
