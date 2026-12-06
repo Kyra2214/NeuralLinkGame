@@ -1,3 +1,8 @@
+## 2026-12-06 — Auditoria independente: validação de max-steps nos CLIs (Módulo 11)
+
+- `run_reference` e `run_single_goal` agora rejeitam `--max-steps` não inteiro ou menor que 1 no próprio `argparse`, com mensagem amigável, stderr e código 2, sem traceback ou artefatos.
+- Atualizadas as regressões dos dois entry points; 156 testes direcionados, `compileall` e `git diff --check` aprovados.
+
 ## 2026-12-06 — Auditoria independente: investigação de ranking e seleção (Módulo 10)
 
 - Confirmado que `EvolutionCoordinator` mantém `ranking_mode="score"` como padrão histórico documentado; `stable` permanece opt-in conforme decisão registrada.

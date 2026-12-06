@@ -387,9 +387,42 @@ git diff --check
 - O relatório e `CHANGELOG.md` foram publicados no commit documental desta fase.
 - Risco residual: `ranking_mode="score"` continua sensível a recompensas globais por compatibilidade histórica; o modo reavaliável existe para experimentos controlados, mas a comparação multi-seed e eventual mudança de padrão continuam dependentes de decisão explícita. A API manual `apply_progress_feedback()` permanece disponível para consumidores externos, embora sem consumidor de produção identificado nesta investigação.
 
-## Módulo 11
+## Módulo 11 — Interfaces CLI
 
-Ainda não investigado. Será registrado somente depois da publicação do Módulo 10. Nenhuma conclusão de ausência/persistência foi presumida.
+**Situação:** corrigido, validado e publicado.
+
+### Achado investigado e causa
+
+- Os dois executores (`run_reference` e `run_single_goal`) declaravam `--max-steps` como `type=int`, mas não validavam positividade no parser.
+- Com `--max-steps 0`, a execução avançava até `SimulationConfig` e levantava `ValueError`; no entry point isso resultava em traceback, não em uma mensagem de uso amigável. No CLI single-goal, a validação também ocorria depois de o parser aceitar o argumento, embora antes da escrita do resultado.
+
+### Correção e regressões
+
+- Adicionado conversor `_positive_max_steps()` em cada CLI. Valores não inteiros ou menores que 1 agora geram `argparse.ArgumentTypeError` com a mensagem `--max-steps deve ser um inteiro positivo.`.
+- O comportamento padrão de `argparse` passa a produzir erro de uso em `stderr` e código 2, sem construir a fase, executar o episódio ou criar arquivos.
+- As regressões dos dois CLIs foram atualizadas para exigir `SystemExit(2)`, mensagem amigável e, no single-goal, ausência de artefatos; os demais argumentos inválidos e entry points continuam cobertos.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python3 -m pytest -q \
+  tests/test_example_run_reference_main.py \
+  tests/test_example_run_single_goal_main.py \
+  tests/test_cli_expected_errors.py \
+  tests/test_cli_main.py
+156 passed in 14.89s
+
+PYTHONPATH=src python3 -m compileall -q src tests
+git diff --check
+```
+
+### Publicação e risco residual
+
+- Código: `src/neural_link_game/examples/run_reference.py` e `src/neural_link_game/examples/run_single_goal.py`.
+- Testes: `tests/test_example_run_reference_main.py` e `tests/test_example_run_single_goal_main.py`.
+- SHA do commit de código/testes: `a0e788f2c62f3e6c4a5207dbe1ba55c19525a5e8` (`fix(cli): reject non-positive max steps cleanly`).
+- Confirmação remota do código: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `a0e788f2c62f3e6c4a5207dbe1ba55c19525a5e8`.
+- Risco residual: outros CLIs que aceitam limites numéricos fora desses dois executores podem ter contratos próprios e não foram alterados neste módulo; a validação cobre especificamente a reprodução normativa de `--max-steps` nos dois CLIs solicitados.
 
 ## Fechamento global
 
