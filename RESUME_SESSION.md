@@ -443,3 +443,12 @@ Lacunas prioritárias:
 - PR #19 integrado à `main` por squash: `c17f000`.
 - Teste de integração com população real cobre duas gerações, provider de fase, rebind dos episódios, preservação de parâmetros neurais/IDs, metadados e checkpoints.
 - CI #625 passou na etapa Python instrumentada; aguardando o log final para registrar a nova cobertura do orquestrador.
+
+
+## Retomada — regra de penalidade A→B (2026-12-06)
+
+- Regra confirmada: B é oculto; direção escolhida, exploração sem descoberta global e retorno por célula não são erros. Penalizar somente andar a esmo/repetição improdutiva comprovada ou estagnação real.
+- Auditoria registrada em docs/AUDITS.md na branch audit/penalty-domain-rule-2026-12-06.
+- Incompatibilidades confirmadas: exploration.pressure penaliza ausência de verde global mesmo com exploração ativa; cell.repeated aplica -30 na terceira entrada sem provar improdutividade. O executor A→B usa contextual_planning=True, mas escolhe penalty_regime=legacy por padrão.
+- D9/planejamento contextual é alinhado em princípio, mas a reentrada em célula recente ainda precisa ser validada contra retornos exploratórios legítimos. inactivity.penalty exige dez passos sem deslocamento e sem comando.
+- Nenhuma regra de reward/fitness foi alterada. Próxima ação: corrigir a configuração padrão A→B e adicionar regressões que provem que exploração e retorno legítimos não são punidos, mantendo punição somente para repetição sem propósito e estagnação real.
