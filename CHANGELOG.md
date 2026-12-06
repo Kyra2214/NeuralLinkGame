@@ -1,3 +1,9 @@
+## 2026-12-06 — Fechamento da primeira auditoria independente
+
+- Módulos 1–11 concluídos na branch `fix/audit-independent-2026-12-06`, sem alteração direta da `main`.
+- Validação final: **2212 testes e 33 subtests aprovados**; `compileall` e `git diff --check` aprovados.
+- `main` local/remota permanece em `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; branch de correção publicada em `ae710fff74eb671dd48c0a64c0ea5173221676d8`.
+
 ## 2026-12-06 — Auditoria independente: validação de max-steps nos CLIs (Módulo 11)
 
 - `run_reference` e `run_single_goal` agora rejeitam `--max-steps` não inteiro ou menor que 1 no próprio `argparse`, com mensagem amigável, stderr e código 2, sem traceback ou artefatos.

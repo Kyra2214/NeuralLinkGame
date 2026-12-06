@@ -426,4 +426,12 @@ git diff --check
 
 ## Fechamento global
 
-Pendente: validação da suíte completa, verificações de compilação/integridade/concorrência/persistência, revisão integral do diff e sequência de commits, inventário final de achados/riscos e confirmação de que `main` permanece intacta.
+**Situação:** concluído na branch `fix/audit-independent-2026-12-06`; `main` não foi modificada.
+
+- Suíte completa: `2212 passed, 33 subtests passed in 61.84s` com `PYTHONPATH=/tmp/nlg-pytest:src python3 -m pytest -q`.
+- `PYTHONPATH=src python3 -m compileall -q src tests` passou.
+- `git diff --check` passou; árvore de trabalho limpa.
+- SHA de `main` local e `origin/main`: `6dca6f508348ecd5dc6e530e23a003e7b44c3250`.
+- SHA final da branch local e remota: `ae710fff74eb671dd48c0a64c0ea5173221676d8`.
+- A validação global encontrou uma expectativa legada no teste de recompensa tardia; ela foi alinhada ao contrato canônico já publicado (campos `discovery_id` e `cell`) no commit `ae710fff74eb671dd48c0a64c0ea5173221676d8`, sem alteração de produção.
+- Os riscos residuais individuais permanecem registrados nos Módulos 1–11; não foi iniciada uma segunda auditoria independente.
