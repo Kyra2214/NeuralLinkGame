@@ -1414,3 +1414,10 @@
 - A evidência exploration.pressure também pode ser publicada coletivamente em ambos os regimes.
 - O modo contextual continua removendo a penalidade simplista por terceira entrada na mesma célula.
 - Testes atualizados, execução pendente.
+
+
+## 2026-12-06 — Revisão normativa da branch de penalidades
+
+- Revisão estática completa contra `REGRAS_DO_PROJETO.md` identificou conflitos em D9 (reentrada recente tratada como prova de improdutividade), ausência do -50 no regime contextual, ausência do -30 contextual condicional e D9 desligável por flag independente.
+- Confirmada a pressão global nos dois regimes e ausência de uso do objetivo oculto no D8/D9 examinado.
+- Branch não aprovada para integração. Nenhum código foi alterado e pytest/CI não foram executados nesta revisão. Detalhes e regressões exigidas em `docs/AUDITS.md`.
