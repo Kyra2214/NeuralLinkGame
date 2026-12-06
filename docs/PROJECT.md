@@ -467,15 +467,12 @@ Este bloco é a referência mais recente e prevalece sobre notas históricas aba
 
 ## MEM-04: decisão neural de publicação coletiva (parcial)
 
-- Adicionada a opção opt-in collective_publish_decision_enabled, desligada por padrão e ligada no executor populacional 2+X.
-- Uma entrada de contexto sinaliza se há uma experiência pendente e uma saída neural dedicada decide compartilhar (valor positivo) ou reter (zero/negativo).
-- A fila é FIFO, limitada a 32 oportunidades; cada decisão processa no máximo uma mensagem por tick.
-- Evidências de autoria são registradas na memória individual antes da decisão, de modo que recusar o compartilhamento não apague o aprendizado privado.
-- Transições, interações e descobertas espaciais usam o mesmo fluxo; controladores externos sem saída neural preservam o comportamento anterior.
-- Testes adicionados para opt-in/reset, publicação/recusa e retenção privada. A primeira CI identificou três regressões de compatibilidade em cérebros/controladores de teste; correções foram aplicadas e aguardam CI própria.
-- Pendentes: validar integração 2+X e conexão da memória individual, adicionar expiração por idade e métricas de saturação da fila, e medir custo por tick/taxa de publicação.
-- Estado parcial: não marcar como concluído até CI verde e integração populacional comprovada.
-- 2026-12-05: implementadas a expiração por idade (`collective_publication_max_age_ticks`, padrão 256 ticks) e as métricas da fila (`collective_publication_report()`, `publication_queue_active_lives`). Restam pendentes a validação 2+X, a conexão com a memória individual e a medição de custo por tick/taxa de publicação em execução real. Testes não executados.
+- A opção opt-in `collective_publish_decision_enabled` continua desligada por padrão e ligada no executor populacional 2+X. Uma entrada sinaliza experiência pendente; uma saída neural dedicada escolhe compartilhar (valor positivo) ou reter (zero/negativo).
+- A fila é FIFO, limitada a 32 oportunidades; cada decisão processa no máximo uma mensagem por tick. Oportunidades antigas expiram após 256 ticks por padrão; relatórios expõem enfileiradas, publicadas, retidas, expiradas, overflow, latência e taxa de publicação.
+- A evidência do autor é registrada na memória individual antes da decisão de compartilhar. A recusa não apaga o aprendizado privado.
+- Integração 2+X validada: `test_2plusx_declining_publication_keeps_real_private_evidence` cria uma vida por `_make_life`, usa o SQLite individual real e o chat real, recusa a publicação e verifica que conhecimento/evidência permanecem privados e nenhuma mensagem é publicada.
+- CI #639 e CI #640 executaram o novo teste na suíte Python. CI #640 (commit `840e2d0`) passou com 2.180 testes Python, 33 subtests e 119 testes Kotlin; a etapa JUnit agora é bloqueante e passou sem `continue-on-error`.
+- **Pendente:** medir custo por tick e taxa de publicação em execução populacional real. A integração da persistência privada está validada; a medição operacional de desempenho ainda não.
 ## F19-A: observabilidade do laboratório (parcial, 2026-12-05)
 
 - Novo `lab/observability.py` (somente leitura sobre o que `record_generation` já grava): `episode_observations`, `neural_activity`, `weight_changes`, `brain_diff`, `provenance`, `replay_spec`, `build_report` e `export_report`. `ExperimentDashboard` delega a esses métodos.

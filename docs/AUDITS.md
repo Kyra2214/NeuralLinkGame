@@ -3270,3 +3270,13 @@ O trecho de AUD-02 que mostrava a identidade textual delimitada por dois-pontos 
 A afirmação de AUD-04 também foi reavaliada contra a main atual: a busca no código de `src/` por `world-fact`, `world_fact`, `world-facts` e usos de `message_type` com esse tipo não encontrou produtor nem consumidor. As únicas ocorrências localizadas estão no texto histórico de AUDITS.md. Portanto, **não há base atual para atribuir a multiplicação a um caminho de `world-fact`**; a referência antiga fica preservada como histórico, mas está supersedida por esta verificação.
 
 Isso é diferente do nome de tabela `world_facts`: também não existe tabela com esse nome no schema atual. A camada espacial usa `cell_observations`/`collective_messages`, e a memória global de descobertas usa `discoveries`/`discovery_evidence`.
+
+## Validação final das correções Kotlin e do fluxo MEM-04 — CI #640 (2026-12-06)
+
+- Commit validado: `840e2d026372d41786a18d3e5ea2083db8c7b2bd` (`test(android): align enemy detection range boundary`).
+- CI #640: [execução](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47649310666) terminou com sucesso. Suíte Python: **2.180 testes e 33 subtests aprovados**. Build Android debug: `BUILD SUCCESSFUL`. JUnit/Kotlin: tarefa `:app:testDebugUnitTest` concluída com sucesso, cobrindo os **119 testes** sem falhas.
+- O teste `EditorDraftSensorTest` foi corrigido para rejeitar alcance negativo (`-0.1`), não zero. O contrato Python em `grid_phase.py` e o próprio `EditorDraft` aceitam `detection_range = 0`; zero significa alcance nulo, não configuração inválida. O teste de FOV acima de 360° continua rejeitando o valor.
+- A CI #638 e a CI #639 foram reprovadas corretamente pela etapa JUnit bloqueante, cada uma por essa expectativa desatualizada. A CI #640 demonstra que a correção removeu a falha e que `continue-on-error` não é mais necessário.
+- **AUD-NEW-02/AUD-NEW-05:** etapa JUnit/Kotlin agora é bloqueante e validada; as oito falhas originais e a falha residual do limite do sensor foram resolvidas. Não reabrir o estado informativo anterior.
+- **MEM-04:** o teste de integração 2+X que usa memória individual SQLite real passou na CI #639 e novamente na #640. A persistência privada quando a publicação é recusada está validada. Permanecem pendentes apenas custo por tick e taxa de publicação em execução real.
+- **AUD-NEW-03:** a CI #640 voltou a exercitar `atomic_publish.py` em Linux (91% de cobertura de linhas no relatório selecionado). O teste real em Android/Termux continua pendente; não inferir disponibilidade de `renameat2` no dispositivo a partir do runner Linux.
