@@ -1216,7 +1216,7 @@ Também é possível informar `--output` e `--manifest`. Os caminhos precisam pe
 
 ## Publicação sem sobrescrita (Android/Termux)
 
-Backups, pacotes portáteis, manifestos binários, importações e atualizações gravam em arquivo temporário e publicam com `persistence/atomic_publish.link_or_copy_no_overwrite`. Ele usa `os.link` quando existe (atômico). No Python do Termux (3.14.10) `os.link` não existe; nesse caso o destino é criado com `O_EXCL` e o conteúdo é copiado, sem nunca sobrescrever (`FileExistsError` se já existir) e removendo o destino parcial em caso de falha. Nesse caminho a publicação não é atômica como o link físico: uma interrupção pode deixar o temporário no disco, mas não um destino parcial publicado como válido por este código.
+Backups, pacotes portáteis, manifestos binários, importações e atualizações gravam em arquivo temporário e publicam com `persistence/atomic_publish.link_or_copy_no_overwrite`. Ele usa `os.link` quando existe (atômico). No Python do Termux (3.14.10) `os.link` não existe; nesse caso o destino é criado com `O_EXCL` e o conteúdo é copiado, sem nunca sobrescrever (`FileExistsError` se já existir) e removendo o destino parcial quando uma exceção é tratada. Encerramento abrupto do processo/SO não executa essa limpeza e pode deixar um destino incompleto visível. Portanto, o fallback não é atômico nem resistente a interrupção abrupta; consumidores precisam validar conteúdo antes de tratá-lo como publicado.
 
 ## Benchmark de episódio completo
 
