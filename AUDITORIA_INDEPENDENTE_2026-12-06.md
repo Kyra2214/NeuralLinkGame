@@ -11,7 +11,7 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 10 |
+| Fase | Escopo | Estado após a publicação 11 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
@@ -22,8 +22,8 @@ Há 12 revisões estáticas especializadas, seguidas por validação e síntese 
 | 7 | Evolução populacional, reprodução, herança genética e diversidade | **Publicada** no commit `e46e3c2592310af4a61909da72ec9ccdde6b039f` |
 | 8 | Persistência, checkpoints, restauração e isolamento de experimentos | **Publicada** no commit `b7f864eddb5d4631d185f945d792a56ad6d3104c` |
 | 9 | Executor A→B e integração real ponta a ponta | **Publicada** no commit `1e068646d3e3084990ba6a7a795678ef748fd718` |
-| 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | **Publicada nesta atualização** |
-| 11 | Cooperação, mensagens, currículo e generalização | Aguardando análise |
+| 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | **Publicada** no commit `a21f69de591443a704dc002281bc2363ccef7dfd` |
+| 11 | Cooperação, mensagens, currículo e generalização | **Publicada nesta atualização** |
 | 12 | Configurações, CLI, exemplos secundários e módulos auxiliares | Aguardando análise |
 | 13 | Execução da suíte completa e testes direcionados; consolidação final de evidências, limitações e prioridades | Suíte e testes dirigidos executados; síntese final pendente |
 
@@ -352,6 +352,26 @@ Isso contradiz a fronteira de geração documentada/implementada para o coordena
 
 **Prioridade sugerida:** após falha batch, restaurar do checkpoint de entrada ou invalidar a sessão até recovery explícita; cobrir o caso com uma primeira chamada parcial/falha seguida de tentativa na mesma sessão, verificando que não se reutilizam ticks parciais.
 
+## Fase 11 — Cooperação, mensagens, currículo e generalização
+
+**Resultado:** não foi confirmada violação nas dimensões neurais, sincronização cooperativa, papéis ou retenção nominal analisados. Foi identificado um risco de interpretação no detector de overfitting: a ausência de coortes de avaliação externas pode produzir `overfitting_detected=false`, igual ao valor usado quando gaps medidos não ultrapassam o limite. A implementação estrutural não demonstra especialização, transferência ou generalização comportamental.
+
+### CUR-11-01 — Falta de amostras externas pode ser interpretada como generalização satisfatória
+
+**Classificação:** Risco arquitetural. **Gravidade:** Média.
+
+`curriculum/generalization.py:69-97` representa taxas/gaps ausentes como `None`, mas define `overfitting_detected` por `any(gap > threshold for gap in gaps)`. Se `gaps` estiver vazio, o resultado é `False`. O relatório também expõe `sample_counts` (`:35-46, 97`), que permite a um consumidor atento identificar a insuficiência de dados, porém o booleano sozinho não diferencia “sem overfitting detectado com amostras suficientes” de “não havia comparação possível”.
+
+No orquestrador, a coorte padrão é `training` quando `metadata.curriculum.cohort` está ausente, e a coorte `novel` é inferida apenas quando `novel_evaluation_map` é verdadeiro (`curriculum/orchestrator.py:308-320, 341-351`). Assim, uma execução pode produzir resultados apenas de treino. Um consumidor que leia somente `overfitting_detected` pode interpretar um resultado inconclusivo como ausência de overfitting; isso é risco de apresentação/consumo, não prova de que os contadores de amostra sejam ocultos nem violação já observada.
+
+**Lacuna de teste:** `tests/test_generalization_evaluation.py` cobre a agregação de execuções por fase em `PopulationEvaluator`, não `OverfittingDetector` nem relatórios sem coortes externas. Não foi localizado teste que exija estado explícito “inconclusivo/insuficiente” quando `evaluation`/`novel` está vazio.
+
+**Comportamentos conformes observados:** `CooperativeDecisionCodec` declara dimensões de entradas/saídas com papel e mensagens, e `PopulationFactory` rejeita dimensões incompatíveis (`cooperation/codec.py:12-14, 64-75`; `evolution/population.py:223-260`). O `PopulationRunner` sincroniza ticks e coleta decisões antes de publicar mensagens para o próximo tick (`engine/population_runner.py:203-263`); o bus limita capacidade, sequencia, filtra emissor/destinatário/canal e expiração (`cooperation/team.py:36-100`). A avaliação de papéis descreve diferenças sem alegar causalidade (`cooperation/roles.py:47-81`). O currículo preserva cérebro e interface neural ao trocar fase, deriva habilidades de objetivos concluídos e associa retenção a descendentes via genealogia (`curriculum/orchestrator.py:90-112, 208-262`; `curriculum/skills.py:99-142`; `curriculum/assessment.py:99-135, 368-400`). O split de dataset agrupa variantes pela fase-fonte antes de separar treino/avaliação (`curriculum/dataset.py:30-88`). Essas garantias estruturais não comprovam que os agentes aprendam papéis nem generalizem.
+
+**Cobertura e limites:** foram lidos, sem execução, testes de bus/board, runner cooperativo, papéis, orquestração curricular, retenção/transferência e generalização. Não foram executados benchmarks ou experimentos pareados de retenção, transferência, papéis ou mapas inéditos. A configuração efetiva do bus/codecs nos consumidores de ponta a ponta foi tratada como dependência de integração, não como prova universal de cooperação.
+
+**Prioridade sugerida:** representar explicitamente “inconclusivo por falta de amostras/coortes” no resultado do detector e nos consumidores; testar execução só-training, sem evaluation/novel e com amostras insuficientes. Validar depois com seeds pareados e fases externas representativas.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -366,6 +386,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Na Fase 8, foram inspecionados estaticamente o repositório de checkpoints, o diário, o serviço e o `ExperimentRepository`. Os testes de persistência foram apenas lidos; `pytest` não foi executado. O risco PER-08-01 decorre do uso de manifesto lido-modificado-gravado com temporário de nome fixo e sem lock, não de uma corrida observada em produção.
 - Na Fase 9, foram rastreados estaticamente o executor A→B, a fábrica de vidas, a consolidação e os relatórios/recompensas tardias. Nenhum teste ou experimento foi executado; os testes listados foram apenas lidos. A ausência de achado novo não comprova eficácia ou conformidade universal.
 - Na Fase 10, foram rastreados estaticamente os handlers de serviço, o runner batch, o recovery live e o diário. Testes foram lidos, mas nenhum teste ou falha foi executado; SRV-10-01 decorre do fluxo de estado observado no serviço/coordenador.
+- Na Fase 11, foram lidos testes cooperativos e curriculares e inspecionado estaticamente o detector de generalização; nenhum teste/benchmark foi executado. CUR-11-01 é risco de interpretação quando faltam amostras externas, não evidência de que um resultado real tenha sido classificado incorretamente.
 - O commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; nesta atualização, somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -381,4 +402,5 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 7 | Fase 7 | `e46e3c2592310af4a61909da72ec9ccdde6b039f` | Enviada |
 | 8 | Fase 8 | `b7f864eddb5d4631d185f945d792a56ad6d3104c` | Enviada |
 | 9 | Fase 9 | `1e068646d3e3084990ba6a7a795678ef748fd718` | Enviada |
-| 10 | Fase 10 | Pendente | Preparada nesta atualização |
+| 10 | Fase 10 | `a21f69de591443a704dc002281bc2363ccef7dfd` | Enviada |
+| 11 | Fase 11 | Pendente | Preparada nesta atualização |
