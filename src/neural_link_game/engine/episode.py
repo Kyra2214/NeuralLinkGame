@@ -521,10 +521,13 @@ class EpisodeRunner:
         action: tuple[float, float],
         *,
         confirmed_unproductive_repetition: bool = False,
+        action_relevant: bool = False,
     ) -> bool:
-        """Avança uma ação; D9 só recebe confirmação contextual explícita."""
+        """Avança uma ação com sinais contextuais opcionais, sem consultar o objetivo oculto."""
         if not isinstance(confirmed_unproductive_repetition, bool):
             raise TypeError("confirmed_unproductive_repetition deve ser booleano.")
+        if not isinstance(action_relevant, bool):
+            raise TypeError("action_relevant deve ser booleano.")
         if self.status != "running":
             return False
         observation = self._observation_for_step()
@@ -692,7 +695,7 @@ class EpisodeRunner:
         self.last_action = tuple(float(value) for value in action)
         self.last_displacement = (float(displacement.x), float(displacement.y))
         distance = (displacement.x * displacement.x + displacement.y * displacement.y) ** 0.5
-        relevant_action = produced_information(
+        relevant_action = action_relevant or produced_information(
             self.world.recent_events, self.agent_id
         ) or any(
             event.name == "objective.completed"
