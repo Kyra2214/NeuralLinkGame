@@ -1,3 +1,10 @@
+## Retomada — falhas Kotlin no CI (2026-12-06)
+
+- AUD-NEW-05: log do workflow `47643992808` mostrou overload duplicado `JSONObject.optStringOrNull` em `Models.kt` e import ausente de `labelledObservation` em `IndividualInspector.kt`.
+- Correções publicadas: `Models.kt` commit `2da3dc2`; `IndividualInspector.kt` commit `0ffede4`.
+- Auditoria e changelog registram o achado. Aguardar CI no estado corrigido e verificar compilação Kotlin/build debug.
+- Também segue pendente validar o filtro de limpeza de artefatos APK e a correção de promoção de evidência coletiva.
+
 ## Retomada — promoção de evidência coletiva (2026-12-06)
 
 - AUD-NEW-04 corrigido em `src/neural_link_game/memory/collective_memory.py`: conflito de `evidence_id` agora promove `independent_confirmation` por `MAX`, em vez de ignorar a atualização.
