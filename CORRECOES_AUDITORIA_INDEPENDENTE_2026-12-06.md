@@ -152,8 +152,8 @@ O smoke integrado de três indivíduos e 100 rodadas foi executado separadamente
 
 ### Publicação e risco residual
 
-- SHA do commit/publicação: a registrar após o commit exclusivo do Módulo 4.
-- Confirmação remota: a registrar após o push imediato.
+- SHA do commit/publicação: `b19efc366d9f65548c59194d09a952f29534d430` (`fix(audit): reset exploration on late discovery validation`).
+- Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `b19efc366d9f65548c59194d09a952f29534d430`.
 - Risco residual: a contenção SQLite na consolidação populacional permanece sem correção até o Módulo 5; a aplicação tardia reinicia a estagnação pelo marco de aplicação, sem usar a célula para orientar o comportamento.
 
 ## Módulos 5–11
