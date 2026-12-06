@@ -2215,8 +2215,8 @@ O registro original dizia que os 14 testes de integração estavam escritos, mas
 | D6 | **Sensor de mapa individual** (20 entradas, derivado só do mapa individual): posição própria, extensão conhecida em 8 direções, densidade em 8 setores, visitas à célula atual, tamanho do mapa. Cache incremental, sem SQL por passo. | O cérebro passa a usar o próprio mapa. |
 | D7 | Decisão sobre ofertas espaciais ganha entradas: presença, dx, dy, distância, "já conheço esta célula", fração de vizinhos desconhecidos, idade da oferta, nº de pendentes. A decisão é sobre a oferta que estava em vista (id guardado). Nenhum dado do mapa global. | Item 4. |
 | D8 | **Planejamento integrado por intenção declarada pelo cérebro:** 1 saída neural `plan_mode` (explorar / seguir caminho conhecido-verificar / livre) + rumo da ação definem alvo e conhecimento do alvo **segundo o mapa individual**. Janela de 10 passos, replanejamento livre a qualquer momento. Avaliação por passo só com conhecimento do momento. | Item 5; não vira lista de tarefas. |
-| D9 | Repetição improdutiva = ação sem célula inédita **para o indivíduo**, sem nova informação, sem coerência com plano de destino conhecido, e (a) parado sem comando ou (b) reentrada em célula visitada nos últimos 10 passos. Exploração de alvo desconhecido só vale se não for laço. Ação neutra/obstruída **zera** a sequência (exige 10 consecutivas comprovadas). Penalidade **-1**. | Item 6. |
-| D10 | `penalty_regime`: `legacy` (padrão, preserva EXP-002/003/004 e testes) e `contextual` (EXP-005: sem -30 de repetição, sem -50, sem pressão de exploração, sem avisos coletivos correspondentes). +2 só na primeira descoberta global permanece. | Reprodutibilidade histórica + requisito. |
+| D9 | Repetição improdutiva só existe quando um avaliador contextual fornece confirmação explícita independente. Reentrada, imobilidade, ação obstruída e falta de descoberta isoladas são neutras; 10 confirmações consecutivas geram **-1**. | REGRAS_DO_PROJETO.md, retificação 2026-12-06. |
+| D10 | `penalty_regime` é mantido como metadado/perfil de compatibilidade; não altera as condições normativas das penalidades. -30 contextual, -50 por inatividade e pressão global aplicam-se segundo `REGRAS_DO_PROJETO.md` nos dois regimes. | Retificação 2026-12-06. |
 | D11 | **Descartada por decisão do usuário (2026-11-29):** EXP-003, EXP-004 e EXP-005 são apenas documentais e não existem no código. O executor não tem perfil de experimento; o usuário inicia o novo experimento por conta própria. Mantido apenas `main(argv)` e `--experiment-id` genérico (sem "EXP-003" fixo). | Item 7. |
 
 ## 3. Pacotes de trabalho (ordem de execução, um commit cada)
@@ -2303,3 +2303,16 @@ A PR consolida o estado atual das fases F1-F6, incluindo:
 - Suíte Python local na cópia da PR: `648 passed, 14 subtests passed`.
 - Check do GitHub Actions da PR: `Testes e APK debug` concluído com sucesso.
 - Nenhuma melhoria adicional fora do estado atual da PR foi aplicada durante a integração.
+
+
+## Retificação normativa das penalidades (2026-12-06)
+
+As descrições de penalidades em registros CP anteriores documentam o comportamento histórico observado na época e não prevalecem sobre `REGRAS_DO_PROJETO.md`.
+
+Com a correção na branch `audit/penalty-domain-rule-2026-12-06`:
+
+- A terceira entrada na célula só aplica -30 se o passo tiver confirmação contextual explícita de repetição improdutiva.
+- D9 recebe confirmação explícita por `EpisodeRunner.step(..., confirmed_unproductive_repetition=True)`; reentrada recente, imobilidade, bloqueio e falta de descoberta não criam essa confirmação.
+- O -50 aplica-se nos dois regimes após dez passos sem deslocamento e sem ação relevante; bloqueio físico não conta como ação relevante.
+- A pressão por descoberta global permanece ativa nos dois regimes, com o mapa herdado respeitado.
+- O objetivo oculto e sua posição não são consultados para classificar comportamento.
