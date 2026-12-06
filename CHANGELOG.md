@@ -1,3 +1,11 @@
+## 2026-12-06 — Fase 6: validação do catálogo e entidades de cenário
+
+- Criada a branch `audit/phase-6-elements-validation-2026-12-06` a partir da Fase 5 publicada.
+- Executados os testes Python direcionados de catálogo declarativo, API `elements.catalog`, criação e conversão de elementos, camadas, validação semântica, referências, comportamentos de cenário, armadilhas e segurança populacional: **143 passed**.
+- A validação confirma o núcleo Python dos 16 tipos declarados, propriedades, defaults, referências e conversão para entidades/componentes; não comprova a integração visual Android.
+- Build Android, JUnit/Kotlin, inspeção visual da paleta/editor e validação em aparelho permanecem pendentes porque este ambiente não possui Gradle nem `gradlew`.
+- Nenhum código de produção ou teste foi alterado nesta etapa; apenas o estado documental foi atualizado.
+
 ## 2026-12-06 — Fase 5: validação do editor e núcleo de fases
 
 - Criada a branch `audit/phase-5-editor-validation-2026-12-06` a partir da Fase 4 publicada.

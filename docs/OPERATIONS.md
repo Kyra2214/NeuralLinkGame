@@ -151,6 +151,9 @@ Camadas da interface Compose em `android/app/src/main/kotlin/com/neurallinkgame/
 - **Paleta visual integrada (CP-089):** a seleção de ferramentas fica em uma faixa flutuante sobre a parte inferior do canvas, com rolagem horizontal e seleção direta. Cada ferramenta de elemento usa forma e cor de preview do catálogo declarativo; a Biblioteca continua disponível para consultar propriedades, mas não é necessária para selecionar uma ferramenta.
 
 
+**Validação da Fase 6 — 2026-12-06:** os testes Python direcionados de catálogo declarativo, API `elements.catalog`, criação/conversão, camadas, validação semântica, referências, comportamentos de cenário, armadilhas e segurança populacional passaram (**143 passed**). Isso valida o núcleo e os contratos de dados, não a integração visual Android. Build, JUnit/Kotlin, inspeção da paleta/editor e teste em aparelho permanecem pendentes.
+
+
 **Gradle do projeto:** o workflow e o Wrapper usam Gradle 8.14.8, com SHA-256 fixado em `gradle-wrapper.properties`. O AGP 8.7.3 exige no mínimo Gradle 8.9; a atualização permanece na linha 8.x.
 
 
