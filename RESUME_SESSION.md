@@ -378,3 +378,12 @@ Lacunas prioritárias:
 - Testes de borda adicionados aos sete módulos. Defeito concreto encontrado e corrigido em `json_document.encode_document`: versões booleanas/flutuantes eram serializadas, apesar do contrato de versão inteira; entradas de tipo inválido no decoder agora são encapsuladas como `PersistenceError`.
 - Nenhuma alteração em reward, fitness, penalidades, memória de experimento ou schema SQLite.
 - **Validação pendente:** o sandbox não conseguiu clonar o GitHub por falha de DNS. Não declarar testes aprovados nem percentuais novos até a execução CI. APK continua fora do escopo desta frente.
+
+
+## Resultado — auditoria das sete menores coberturas (2026-12-06)
+
+- PR #18 integrado à `main` por squash: `db8f9c9`.
+- CI #621: 2.173 testes Python e 33 subtests passaram em 58,95 s. CI #622 passou novamente com os testes adicionais da validação de objetivos.
+- CI #623 passou pela suíte Python instrumentada e pelo comando de relatório de cobertura dos sete módulos; os percentuais atualizados devem ser consultados no log final desse job, sem estimativas.
+- Testes adicionados aos sete módulos; correção de validação em `persistence/json_document.py` para exigir `kind` texto e `schema_version` inteiro positivo não booleano.
+- Reward, fitness, penalidades, aprendizagem e dados de experimentos permaneceram intactos. APK fora do escopo.
