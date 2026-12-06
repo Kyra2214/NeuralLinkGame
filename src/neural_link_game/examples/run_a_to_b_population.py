@@ -430,7 +430,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--penalty-regime", choices=("legacy", "contextual"), default=None,
-        help="legacy (padrão) preserva -30 de repetição, -50 de inatividade e pressão de exploração; contextual os desliga.",
+        help="contextual (padrão) penaliza apenas repetição improdutiva comprovada; legacy preserva as penalidades históricas.",
     )
     parser.add_argument(
         "--experiment-id",
@@ -459,7 +459,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.max_population_steps is None:
         args.max_population_steps = 5_000
     if args.penalty_regime is None:
-        args.penalty_regime = "legacy"
+        args.penalty_regime = "contextual"
     if args.experiment_id is None:
         args.experiment_id = DEFAULT_EXPERIMENT_ID
     try:
