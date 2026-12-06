@@ -236,3 +236,77 @@ def test_orchestrator_retention_evidence_is_noop_without_due_items():
     orchestrator._record_retention_evidence(SimpleNamespace(members=[member]))
     orchestrator._record_retention_evidence(SimpleNamespace(members=[]))
     assert tracker.observations == []
+
+
+
+def test_orchestrator_run_stops_on_stagnation_and_writes_final_checkpoint():
+    phase = create_simple_route_phase()
+    episode = SimpleNamespace(
+        phase=phase,
+        status="success",
+        objectives=SimpleNamespace(statuses={}),
+    )
+    member = SimpleNamespace(member_id="m", episode=episode, generation=0)
+    initial = SimpleNamespace(members=[member], metadata={}, generation=0)
+    next_population = SimpleNamespace(members=[member], metadata={}, generation=1)
+    stagnation = SimpleNamespace(is_stagnant=True)
+    cycle = SimpleNamespace(
+        next_population=next_population,
+        evaluation=SimpleNamespace(ranked=(SimpleNamespace(completed=True),)),
+        stagnation=stagnation,
+    )
+
+    class Checkpoints:
+        def __init__(self):
+            self.saved = []
+
+        def save(self, checkpoint_id, population, **kwargs):
+            self.saved.append((checkpoint_id, population, kwargs))
+
+    checkpoints = Checkpoints()
+    calls = []
+    coordinator = SimpleNamespace(
+        checkpoints=checkpoints,
+        genealogy=None,
+        history=[],
+        run_generation=lambda population, seed, parallel: cycle,
+    )
+
+    def phase_provider(difficulty, generation, seed):
+        calls.append((difficulty, generation, seed))
+        return phase
+
+    orchestrator = CurriculumTrainingOrchestrator(coordinator, phase_provider)
+    result = orchestrator.run(
+        initial,
+        generation_count=3,
+        seed=19,
+        stop_on_stagnation=True,
+    )
+
+    assert len(result.generations) == 1
+    assert calls == []
+    assert result.final_population is next_population
+    assert [item[0] for item in checkpoints.saved] == [
+        "curriculum-final-generation-0001"
+    ]
+
+
+def test_orchestrator_run_rejects_boolean_generation_count_and_seed():
+    orchestrator = _orchestrator()
+    population = SimpleNamespace(members=[], metadata={}, generation=0)
+    with pytest.raises(ValueError, match="generation_count"):
+        orchestrator.run(population, generation_count=True, seed=1)
+    with pytest.raises(ValueError, match="seed"):
+        orchestrator.run(population, generation_count=1, seed=True)
+
+
+def test_orchestrator_run_rejects_malformed_serialized_cohort_outcomes():
+    orchestrator = _orchestrator()
+    population = SimpleNamespace(
+        members=[],
+        metadata={"curriculum_phase_outcomes": [{"success": "yes"}]},
+        generation=0,
+    )
+    with pytest.raises(ValueError, match="coorte serializado"):
+        orchestrator.run(population, generation_count=1, seed=1)
