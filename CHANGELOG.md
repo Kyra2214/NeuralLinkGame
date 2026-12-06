@@ -1396,3 +1396,11 @@
 - PR #19 integrado à `main` em `c17f000`.
 - Teste de integração cobre troca de fase entre gerações, scheduler, provider, rebind, preservação dos cérebros, metadados e checkpoints.
 - CI #625 passou na etapa Python com cobertura instrumentada; percentual atualizado do orquestrador pendente de transcrição do log final.
+
+
+## 2026-12-06 — Penalidades A→B alinhadas à exploração (auditoria)
+
+- O executor A→B passa a usar o regime contextual por padrão quando --penalty-regime não é informado.
+- O regime contextual desativa pressão por ausência de descoberta global e a penalidade automática pela terceira entrada na mesma célula; mantém a penalidade D9 por repetição improdutiva comprovada, inclusive estagnação sem comando.
+- O regime legacy permanece disponível explicitamente para reproduzir o comportamento histórico.
+- Atualizado o teste de configuração padrão. Testes não executados nesta etapa; validação pendente.
