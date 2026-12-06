@@ -1,6 +1,9 @@
 """Cobertura das regras semânticas, rotas e referências de fases."""
 
 from neural_link_game.domain.elements import ElementCatalog
+from neural_link_game.domain.objectives import (
+    ObjectiveCondition, ObjectiveDefinition, ObjectiveGraph, ObjectiveKind,
+)
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
 from neural_link_game.domain.phase_validation import PhaseValidator
 from neural_link_game.examples.reference_maps import create_simple_route_phase
@@ -178,3 +181,66 @@ def test_rule_validator_rejects_invalid_structure_before_actions():
     })
     issues = PhaseValidator()._validate_rules(entity, {"source": entity})
     assert _codes(issues) == {"rule.structure"}
+
+
+
+def test_objective_validator_covers_targets_conditions_durations_and_cycles():
+    phase = create_simple_route_phase()
+    phase.objectives = ObjectiveGraph(objectives=[
+        ObjectiveDefinition(
+            "reach",
+            ObjectiveKind.REACH,
+            target_entity_id="missing",
+            duration_seconds=True,
+            prerequisites=("collect",),
+            preconditions=(
+                ObjectiveCondition("unsupported", target_entity_id="missing"),
+                ObjectiveCondition("elapsed_time", duration_seconds=True),
+                ObjectiveCondition("event", event_name=""),
+                ObjectiveCondition("proximity", radius=0),
+            ),
+        ),
+        ObjectiveDefinition(
+            "collect",
+            ObjectiveKind.COLLECT,
+            target_entity_id="start",
+            prerequisites=("reach",),
+        ),
+        ObjectiveDefinition(
+            "transport",
+            ObjectiveKind.TRANSPORT,
+            target_entity_id="missing-item",
+            destination_entity_id="missing-destination",
+        ),
+        ObjectiveDefinition("survive", ObjectiveKind.SURVIVE, duration_seconds=0),
+    ])
+
+    result = PhaseValidator().validate(phase)
+
+    assert {
+        "objective.duration",
+        "objective.target",
+        "objective.collect_target",
+        "objective.transport_item",
+        "objective.transport_destination",
+        "objective.survive_duration",
+        "objective.condition_type",
+        "objective.condition_target",
+        "objective.condition_duration",
+        "objective.condition_event",
+        "objective.condition_radius",
+        "objective.dependency_cycle",
+    } <= _codes(result.errors)
+
+
+def test_matches_type_rejects_boolean_numbers_and_unknown_types():
+    matches = PhaseValidator._matches_type
+    assert matches(1.5, "number")
+    assert not matches(True, "number")
+    assert matches(1, "integer")
+    assert not matches(True, "integer")
+    assert matches(False, "boolean")
+    assert matches("text", "string")
+    assert matches([], "array")
+    assert matches({}, "object")
+    assert not matches("text", "unknown")
