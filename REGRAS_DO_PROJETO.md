@@ -6,7 +6,9 @@ Estas regras são permanentes e devem ser respeitadas em todos os cenários, exp
 
 ## 1. Missão sem pistas
 
-- O indivíduo recebe uma missão ou objetivo. Ele deve concentrar seus esforços em encontrá-lo ou concluí-lo.
+- O indivíduo recebe uma missão ou objetivo, mas a missão não define nem limita o processo de exploração.
+- **A exploração é o eixo central do comportamento do indivíduo.** É explorando, investigando e produzindo conhecimento que ele amplia a compreensão do mundo e pode descobrir como cumprir a missão.
+- No cenário A→B, B continua sendo a missão principal e o objetivo final, mas não é o foco usado para orientar, medir ou julgar cada ação exploratória. B só pode aparecer como consequência do processo de exploração, nunca como uma pista que conduza esse processo.
 - Nunca fornecer ao indivíduo pistas sobre onde encontrar o objetivo, sua direção, distância, rota, posição, localização provável ou caminho correto.
 - Não entregar mapas com a localização do objetivo, trajetórias prontas, coordenadas ocultas ou informações equivalentes.
 - O indivíduo precisa descobrir por conta própria como cumprir a missão, usando suas capacidades, experiências e conhecimentos legitimamente disponíveis.
@@ -67,13 +69,15 @@ Uma informação que já existe na memória coletiva concede **0** pontos de des
 
 Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado nas métricas e no resultado do episódio. Não inventar uma quantidade adicional de pontos por conclusão: qualquer bônus numérico específico de conclusão precisa ser definido expressamente e documentado antes de ser implementado.
 
-## 4. Prioridade: missão e pesquisa
+## 4. Prioridade: exploração como processo central; missão como objetivo final
 
-- A missão principal é o foco prioritário do indivíduo. Ele deve concentrar seus esforços em cumpri-la.
-- A pesquisa e a exploração não podem ser abandonadas. O indivíduo também deve produzir conhecimento e descobertas novas para si e para a população.
-- Missão e pesquisa devem coexistir: pesquisar não pode apagar a missão principal, e perseguir a missão não deve bloquear toda exploração e produção de conhecimento.
-- O equilíbrio entre as duas atividades deve surgir das capacidades de planejamento, decisão, aprendizagem e evolução do indivíduo, sem fornecer pistas sobre a localização do objetivo.
-- Uma tentativa legítima de cumprir a missão não pode ser tratada automaticamente como andar a esmo só porque não gerou uma descoberta global naquele momento.
+- **A exploração é a atividade central do sistema e o foco da avaliação do comportamento dos indivíduos.** O indivíduo deve explorar, investigar, testar possibilidades e produzir conhecimento.
+- No cenário A→B, encontrar B continua sendo a missão principal e o resultado final desejado. Porém, B não é o centro da lógica de exploração nem uma referência para classificar trajetórias, escolhas ou ações como certas ou erradas.
+- A descoberta de B deve emergir do conhecimento produzido pela exploração. Não orientar o indivíduo em direção a B, não fornecer pistas e não transformar a ausência de sucesso na missão em evidência de exploração improdutiva.
+- A exploração pode ser válida mesmo quando não gera imediatamente uma descoberta global ou não aproxima o indivíduo de uma conclusão observável da missão.
+- Como os indivíduos nascem com o mapa e o conhecimento espacial herdados, a avaliação deve considerar o que fazem com esse conhecimento e se suas ações constituem investigação, descoberta, teste ou contribuição exploratória. Não presumir que toda área visitada é nova, nem que a falta de descoberta imediata significa andar a esmo.
+- O conhecimento produzido pela exploração deve ampliar a memória coletiva e estar disponível conforme as regras de herança e memória do projeto.
+- Uma tentativa legítima de exploração nunca pode ser penalizada apenas porque não encontrou B. Comportamento improdutivo exige evidência própria e contextual, independente do sucesso da missão.
 
 ## 5. Regra de obediência permanente
 
@@ -82,7 +86,7 @@ As quatro regras anteriores são obrigatórias em todo o projeto:
 1. Missão sem pistas.
 2. Punições somente para comportamentos improdutivos comprovados e com as proteções contextuais descritas.
 3. Bônus de descoberta global concedidos uma única vez ao primeiro descobridor.
-4. Missão como prioridade, mantendo pesquisa e exploração ativas.
+4. Exploração como processo central, mantendo a missão principal como objetivo final sem usá-la para julgar a exploração.
 
 Toda implementação, refatoração, experimento, teste, documentação e decisão técnica deve respeitar essas regras. Se o código atual, um teste ou uma proposta entrar em conflito com elas, o conflito deve ser registrado e corrigido. Não alterar silenciosamente as regras para acomodar uma implementação.
 
