@@ -541,3 +541,34 @@ def test_2plusx_inheritance_is_transitive_across_three_generations(tmp_path):
     ]
     assert len(semantic_records) == 2
     assert len(child.semantic_memory._inherited_contexts) == 2
+
+def test_2plusx_live_snapshot_remains_inheritable_after_ancestor_consolidates(tmp_path):
+    env = Env(tmp_path)
+    grandparent = env.plus_x(serial=0, generation=0)
+    grandparent.semantic_memory.record_outcome(
+        observation=(0.15, 0.25, 0.35), reward=4.0,
+        individual_id=grandparent.agent_id, generation=0,
+        episode_id=grandparent.episode_id, tick=1,
+    )
+
+    # O pai nasce enquanto o avô ainda está vivo: recebe um snapshot transitório.
+    parent = env.plus_x(
+        serial=1, manager=env.manager, parent_memory_id=grandparent.agent_id,
+        parent_memory_generation=0, parent_memory_episode_id=grandparent.episode_id,
+        generation=1,
+    )
+    assert len(parent.semantic_memory._inherited_contexts) == 1
+
+    # O avô publica a evidência canônica depois do nascimento do pai.
+    env.manager.consolidate_and_release(
+        individual_id=grandparent.agent_id, generation=0,
+        episode_id=grandparent.episode_id,
+    )
+
+    # O pai continua vivo e tem um filho antes de consolidar a própria vida.
+    child = env.plus_x(
+        serial=2, manager=env.manager, parent_memory_id=parent.agent_id,
+        parent_memory_generation=1, parent_memory_episode_id=parent.episode_id,
+        generation=2,
+    )
+    assert len(child.semantic_memory._inherited_contexts) == 1

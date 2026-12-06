@@ -3297,3 +3297,9 @@ Isso é diferente do nome de tabela `world_facts`: também não existe tabela co
 **Regra de execução:** seguir as frentes na ordem 1→6. Cada achado deve ser classificado como comportamento correto, defeito confirmado, risco potencial ou evidência insuficiente. Corrigir somente defeitos confirmados e acrescentar teste de regressão antes de encerrar cada frente. Não alterar fitness, reward, penalidades ou política de vida como atalho.
 
 **Limite de dados:** o snapshot histórico `exp005-open-audit` reportou `heritage.sqlite3` com aproximadamente 1,7 GB, mas o arquivo não foi localizado na Library nem no Dropbox acessível nesta sessão; a branch `audit/exp005-open-2100` também não existe entre as branches remotas atuais. A causa do volume histórico não pode ser confirmada sem o banco e o commit/schema que o produziu.
+
+### Frente 1 — hipótese de perda de referência após consolidação tardia do ancestral
+
+A leitura de `load_inheritance()` revelou um cenário ainda não coberto: um filho pode receber um snapshot `live-*` enquanto o pai está vivo; se o ancestral consolidar depois, os hashes do snapshot passam a constar em `knowledge_evidence`. Na próxima geração, o filtro pode descartar o snapshot por já estar publicado, embora o pai ainda não possua uma referência canônica em `individual_knowledge_refs` para aquele registro. Nesse cenário, o descendente seguinte pode deixar de receber o conhecimento.
+
+Foi acrescentado `test_2plusx_live_snapshot_remains_inheritable_after_ancestor_consolidates`, reproduzindo avô vivo → nascimento do pai → consolidação do avô → nascimento do neto enquanto o pai ainda está vivo. O teste aguarda CI antes de classificar a hipótese como defeito confirmado e implementar a reconciliação da referência canônica.
