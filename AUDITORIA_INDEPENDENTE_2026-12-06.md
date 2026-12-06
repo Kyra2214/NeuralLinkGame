@@ -11,7 +11,7 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 8 |
+| Fase | Escopo | Estado após a publicação 9 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
@@ -20,8 +20,8 @@ Há 12 revisões estáticas especializadas, seguidas por validação e síntese 
 | 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
 | 6 | Pontuação, métricas, ranking e seleção evolutiva | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
 | 7 | Evolução populacional, reprodução, herança genética e diversidade | **Publicada** no commit `e46e3c2592310af4a61909da72ec9ccdde6b039f` |
-| 8 | Persistência, checkpoints, restauração e isolamento de experimentos | **Publicada nesta atualização** |
-| 9 | Executor A→B e integração real ponta a ponta | Aguardando análise |
+| 8 | Persistência, checkpoints, restauração e isolamento de experimentos | **Publicada** no commit `b7f864eddb5d4631d185f945d792a56ad6d3104c` |
+| 9 | Executor A→B e integração real ponta a ponta | **Publicada nesta atualização** |
 | 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | Aguardando análise |
 | 11 | Cooperação, mensagens, currículo e generalização | Aguardando análise |
 | 12 | Configurações, CLI, exemplos secundários e módulos auxiliares | Aguardando análise |
@@ -320,6 +320,16 @@ Não foi demonstrada concorrência no uso serial de um único coordenador nem a 
 
 **Prioridade sugerida:** serializar gravações por experimento ou usar uma atualização transacional/atômica que detecte concorrência; adicionar teste concorrente que compare todos os sidecars existentes com as gerações listadas no manifesto após múltiplos escritores.
 
+## Fase 9 — Executor A→B e integração real ponta a ponta
+
+**Resultado:** não foi identificado novo achado estático sustentado no executor A→B dentro deste escopo. O caminho nominal conecta criação de vida, configuração de sensores/brain, execução do episódio, coleta de eventos, consolidação de memória e reprodução. Essa conectividade não demonstra eficácia de aprendizagem, sucesso de A→B, robustez a falhas ou conformidade universal; os achados publicados nas Fases 2–6 continuam válidos e não foram anulados por esta revisão.
+
+**Integração nominal observada:** a fase de referência define start, goal e objetivo (`examples/reference_maps.py:261-303`). O executor configura as vidas, filtra `GoalVectorSensor`, manda o `RaySensor` ignorar `goal`, remove goal do alvo do `ProximitySensor`, dimensiona a interface neural e anexa o cérebro (`examples/run_a_to_b_population.py:259-333`). O laço principal liga `observe → decide → step`, registra curiosidade usando a observação base e coleta eventos de descoberta para métricas locais (`run_a_to_b_population.py:647-678`). Na vida encerrada, o fluxo nominal consolida memória antes da substituição e registra nascimento/linhagem (`:758-838`). O executor conecta o classificador/verificador de `CollectiveMemory`, a memória espacial e overlays de leitura; replay de decisão permanece desligado no caminho examinado (`:371-406`). Recompensas tardias são processadas por rodada e há proteção de idempotência por `record_id` nos sumários de vida (`:165-207, 840-842`).
+
+Esses pontos são evidências de integração de chamadas e configuração no código, não de que a descoberta validada sempre reinicia pressão ou atualiza estagnação: tais caminhos permanecem cobertos pelos achados EXP-01/EXP-02 da Fase 4. Da mesma forma, o filtro de objetivo observado no executor populacional não corrige, por si só, o caminho individual `run_single_goal.py` apontado por SEN-01.
+
+**Cobertura e limites:** foram lidos `tests/test_example_run_a_to_b_main_loop.py`, `tests/test_example_run_a_to_b_helpers.py` e `tests/test_integration_consolidation.py`, sem execução. Os testes do laço são parcialmente mockados; os testes de consolidação verificam cenários dirigidos de vida/memória. Nenhum episódio populacional completo, benchmark multi-seed, crash/restart ou experimento de aprendizagem foi executado nesta fase. Não se declara conformidade ponta a ponta com base apenas na chamada entre módulos.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -332,6 +342,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Na Fase 6, `PYTHONPATH=src python3 -m compileall -q src tests` foi executado no clone de trabalho; a reprodução com Python padrão confirmou os defaults `ScorePolicy=(2, 0, -1, -30, -1)`, `elite_count=1`, `ranking_mode="score"` e `stable_score=-29` para uma sequência bruta de `-37` contendo eventos não estacionários. A reprodução isolada de `apply_repeated_cell_penalty` confirmou `-30` sem evidência contextual; `git grep` no `src` do commit fixado encontrou somente a definição da API e somente a definição de `report_wrong_path`, sem produtores reais. Nenhum teste automatizado novo foi declarado aprovado.
 - Na Fase 7, `PYTHONPATH=src python3 -m compileall -q src/neural_link_game/evolution src/neural_link_game/domain/brain.py` terminou com código 0. A reprodução integrada com populações de IDs distintos mas prefixo comum de 28 caracteres confirmou colisão do ID da próxima população e dos IDs de membros, com pais diferentes; nenhum código ou teste foi alterado. `pytest` não está instalado no ambiente atual e não foi executado. Os testes existentes foram lidos, não presumidos aprovados nesta fase.
 - Na Fase 8, foram inspecionados estaticamente o repositório de checkpoints, o diário, o serviço e o `ExperimentRepository`. Os testes de persistência foram apenas lidos; `pytest` não foi executado. O risco PER-08-01 decorre do uso de manifesto lido-modificado-gravado com temporário de nome fixo e sem lock, não de uma corrida observada em produção.
+- Na Fase 9, foram rastreados estaticamente o executor A→B, a fábrica de vidas, a consolidação e os relatórios/recompensas tardias. Nenhum teste ou experimento foi executado; os testes listados foram apenas lidos. A ausência de achado novo não comprova eficácia ou conformidade universal.
 - O commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; nesta atualização, somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -345,4 +356,5 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 5 | Fase 5 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
 | 6 | Fase 6 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
 | 7 | Fase 7 | `e46e3c2592310af4a61909da72ec9ccdde6b039f` | Enviada |
-| 8 | Fase 8 | Pendente | Preparada nesta atualização |
+| 8 | Fase 8 | `b7f864eddb5d4631d185f945d792a56ad6d3104c` | Enviada |
+| 9 | Fase 9 | Pendente | Preparada nesta atualização |
