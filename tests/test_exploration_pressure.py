@@ -87,3 +87,17 @@ def test_single_discovered_route_uses_its_distance_halved_without_extra_averagin
     # Uma única rota: a média de um único valor é o próprio valor.
     assert tracker.threshold == 60
     assert tracker.samples == []
+
+
+def test_any_new_global_discovery_resets_pressure_without_spatial_data():
+    tracker = ExplorationPressureTracker()
+    assert tracker.advance(tick=150) == (-10,)
+
+    tracker.record_discovery(tick=151)
+
+    assert tracker.last_discovery_tick == 151
+    assert tracker.last_green_tick is None
+    assert tracker.steps_since_green == 0
+    assert tracker.penalties_applied == 0
+    assert tracker.advance(tick=200) == ()
+
