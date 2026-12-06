@@ -1,17 +1,17 @@
 # Auditoria técnica independente — NeuralLinkGame
 
-**Estado:** parcial; auditoria em andamento.
+**Estado:** concluída — 13 de 13 fases; conclusões limitadas pelas evidências e ressalvas abaixo.
 **Referência auditada:** branch `main`, commit `6dca6f508348ecd5dc6e530e23a003e7b44c3250`.
 **Branch de publicação do relatório:** `audit/neural-link-game-6dca6f5`.
 **Escopo desta branch:** somente este documento; o código da `main` auditada não foi alterado.
 
-A auditoria é feita diretamente sobre o código do commit fixado, sem usar auditorias anteriores como ponto de partida. Os resultados aqui são parciais e não equivalem à aprovação final. Classificações: **Conforme**, **Violação comprovada**, **Parcialmente conforme**, **Risco arquitetural** e **Não verificável**.
+A auditoria foi continuada sobre o código do commit fixado, preservando as publicações anteriores. A conclusão não significa aprovação integral: cada afirmação permanece delimitada pelas evidências, pelo escopo inspecionado e pelas limitações experimentais registradas. Classificações: **Conforme**, **Violação comprovada**, **Parcialmente conforme**, **Risco arquitetural** e **Não verificável**.
 
 ## Plano e andamento — 13 fases
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 12 |
+| Fase | Escopo | Estado após a conclusão da Fase 13 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
@@ -24,8 +24,8 @@ Há 12 revisões estáticas especializadas, seguidas por validação e síntese 
 | 9 | Executor A→B e integração real ponta a ponta | **Publicada** no commit `1e068646d3e3084990ba6a7a795678ef748fd718` |
 | 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | **Publicada** no commit `a21f69de591443a704dc002281bc2363ccef7dfd` |
 | 11 | Cooperação, mensagens, currículo e generalização | **Publicada** no commit `c5e05644c6f2596d80fb09290a943ae1c243fd99` |
-| 12 | Configurações, CLI, exemplos secundários e módulos auxiliares | **Publicada nesta atualização** |
-| 13 | Execução da suíte completa e testes direcionados; consolidação final de evidências, limitações e prioridades | Suíte e testes dirigidos executados; síntese final pendente |
+| 12 | Configurações, CLI, exemplos secundários e módulos auxiliares | **Publicada** no commit `46fcb9b1a92a4c40fd3042a34a9c20472f25b1fe` |
+| 13 | Execução da suíte completa e testes direcionados; consolidação final de evidências, limitações e prioridades | **Concluída nesta publicação final** |
 
 ## Fase 1 — Documentação e contratos oficiais
 
@@ -390,12 +390,44 @@ Os testes lidos demonstram rejeição de zero (`tests/test_example_run_reference
 
 **Prioridade sugerida:** converter `ConfigurationError` em erro de argumentos uniforme nos entrypoints de exemplo e testar execução subprocess para `--max-steps <= 0`, incluindo mensagem e código de retorno; manter teste que comprova rejeição do valor no núcleo.
 
-## Validação de testes executada até aqui
+## Fase 13 — Suíte completa, testes dirigidos e síntese final
 
-O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
+**Resultado:** a execução independente mais recente aprovou a suíte completa e a bateria dirigida. Experimentos pontuais reproduziram três achados de maior impacto e confirmaram o comportamento de CLI da Fase 12. Os resultados automatizados demonstram apenas os casos exercitados: não anulam violações fora da cobertura, nem provam aprendizagem, generalização ou confiabilidade em Android/produção.
 
-- Suíte completa: **2.198 aprovados, 0 reprovados**, em **69,11 s** pelo resumo do pytest (71 s pelo relógio de shell). O sumário `-ra` não reportou testes ignorados nem avisos; não discriminou subtests.
-- Testes dirigidos: `test_penalty_regime.py`, `test_exploration_pressure.py`, `test_example_run_a_to_b_make_life.py`, `test_world_boundary_sensor.py`, `test_objective_conditions.py` e `test_episode_time_limit.py`: **72 aprovados e 5 subtests aprovados**, em **2,04 s** pelo pytest (4 s pelo relógio de shell).
+### Execução automatizada
+
+`pytest` 9.2.0 foi instalado em `/tmp/nlg-audit-phase13`, sem dependências ou alterações no repositório. A suíte completa foi executada com `PYTHONPATH=src`, caches Python em `/tmp` e `-p no:cacheprovider`:
+
+- Suíte completa (`pytest -ra -p no:cacheprovider tests`): **2.198 aprovados, 0 falhas**, em **64,74 s**.
+- Bateria dirigida: **198 aprovados, 0 falhas**, em **19,97 s**, nos arquivos `test_core_service.py`, `test_live_run.py`, `test_coordinator_run_generations_and_failure.py`, `test_generalization_evaluation.py`, `test_experiment_repository.py`, `test_example_run_reference_main.py`, `test_example_run_single_goal_main.py`, `test_multi_generation_progression.py`, `test_topology_mutation_edges.py`, `test_penalty_regime.py`, `test_exploration_pressure.py`, `test_example_run_a_to_b_make_life.py`, `test_world_boundary_sensor.py`, `test_objective_conditions.py` e `test_episode_time_limit.py`.
+
+Nenhum teste foi criado ou alterado. A bateria dirigida executa testes existentes relacionados a esses fluxos; a verificação específica dos riscos abaixo foi feita também por sondas isoladas no código de referência, usando diretórios temporários fora do clone.
+
+### Sondas de comportamento e evidências
+
+- **SRV-10-01 — confirmado em execução controlada:** duas vidas foram criadas num experimento temporário com `max_population_steps=5`; `experiments.run_generation` retornou `TimeoutError`, embora os mundos tivessem avançado de `[0, 0]` para `[5, 5]`. A mesma sessão e o mesmo objeto `Population` permaneceram acessíveis em `service._sessions`. Isso reproduz estado parcial preservado no endpoint batch (`service/core_service.py:595-611`), consistente com o limite e o avanço de `engine/population_runner.py:148-174` e o tratamento de falha em `evolution/coordinator.py:219-245`.
+- **PER-08-01 — confirmado sob concorrência controlada:** dois escritores sincronizados publicaram os arquivos de geração 0 e 1 no `ExperimentRepository`; ao final, ambos os arquivos existiam, mas o manifesto listava somente `[0]`. Nenhum escritor falhou. A sonda isolou o interleaving leitura-modificação-escrita de `lab/repository.py:71-74, 228-231`; é uma reprodução controlada da perda de atualização, não uma medição de frequência em produção.
+- **CUR-11-01 — confirmado para entrada vazia:** `OverfittingDetector().evaluate(())` retornou `overfitting_detected=False`, as três taxas e os gaps como `None`, e contagens `training=0`, `evaluation=0`, `novel=0` (`curriculum/generalization.py:65-97`). O risco é semântico/de consumo: os contadores permitem detectar insuficiência, mas o booleano sozinho não o faz.
+- **CLI-12-01 — confirmado em subprocesso:** `python -m neural_link_game.examples.run_reference --max-steps 0` e o equivalente `run_single_goal` encerraram com código 1 e traceback de `ConfigurationError` (“max_steps_per_episode deve ser inteiro positivo”). Portanto, o núcleo rejeita o valor, mas o formato de erro conciso de CLI não é fornecido por esses entrypoints.
+
+### Síntese conclusiva — respostas ao escopo
+
+1. **O motor respeita todas as regras oficiais?** Não é possível concluir conformidade global; há violações comprovadas contra regras explicitadas em `REGRAS_DO_PROJETO.md`. Entre elas estão a não aplicação de penalidades normativas no regime contextual no fluxo padrão (MOV-01/02), vazamento local de B pelos raios no executor individual (SEN-01), divergência entre a entrada neural e a observação persistida (OBS-01), falha no reset de pressão/estagnação após validação tardia (EXP-01/02) e inconsistências na identidade/recompensa de descobertas globais (MEM-01/02). O caminho populacional nominal sanitiza alguns sensores, mas essa proteção não é universal.
+2. **Existem contradições entre módulos?** Sim. A auditoria registra conflitos entre regras gerais e regimes documentados/contextuais; validação de descoberta e atualização de pressão/estagnação; deduplicação espacial global e IDs contextualizados; classificação de evidência elegível e autoria do bônus; score-first e avaliação estável; e sinal booleano de overfitting versus amostras externas ausentes. Há ainda divergências documentais históricas sobre sensores, elitismo e defaults. A regra normativa primária prevalece, sem transformar desacordo documental isolado em defeito de código.
+3. **Há comportamentos proibidos ainda ativos?** Sim, nos caminhos comprovados: o sensor de raios do executor single-goal pode identificar B; penalidades normativas ficam desligadas no regime contextual do A→B padrão; a promoção validada por fontes distintas pode não reiniciar pressão nem contagem de estagnação; e uma mesma célula em contextos diferentes pode ser tratada como descoberta nova, além de recompensa ser reivindicada por evidência não elegível. O evento `path.wrong`, por outro lado, não foi encontrado com produtor automático no núcleo; não se deve confundi-lo com colisão.
+4. **As correções existentes funcionam em todos os fluxos?** Não há evidência para afirmar isso. O filtro de objetivo no executor populacional não corrige o executor individual; a recuperação live/restart não cobre o handler batch, cuja falha parcial foi agora reproduzida; testes de persistência serial não cobrem concorrência no manifesto. A suíte aprovada não substitui verificações para caminhos ausentes.
+5. **Exploração, memória, avaliação e evolução são coerentes entre si?** Parcialmente na arquitetura nominal, não comprovadamente no comportamento sistêmico. Há componentes conectados para observação, descobertas, memória coletiva, recompensas, score/ranking, seleção e herança; porém os sinais perdem alinhamento nos limites de validação tardia, deduplicação, recompensa, pressão e seleção. Curiosidade e distância genética são proxies, e retenção estrutural não comprova aprendizagem ou generalização. Não foram feitos benchmarks multi-seed de evolução, mapas inéditos ou transferência.
+6. **Problemas comprovados versus riscos:** violações comprovadas incluem MOV-01/02, SEN-01, OBS-01, EXP-01/02, MEM-01/02 e SRV-10-01; a última também foi reproduzida em execução batch nesta fase. CLI-12-01 é conformidade parcial (valor rejeitado, UX inadequada). PER-08-01 e CUR-11-01 são riscos arquiteturais, mas cada um foi reproduzido sob condições controladas (corrida de manifesto; ausência de coortes). Outros riscos permanecem condicionais: sensores configuráveis/snapshots, colisão de IDs de descendentes, uso da API de -30, alinhamento do modo de ranking e eficácia funcional da evolução/memória. “Não verificável” permanece apropriado para aprendizagem, generalização e robustez experimental não demonstradas.
+7. **Prioridades recomendadas, em ordem:** (1) uniformizar e impor no núcleo os contratos anti-goal e de penalidades/regimes, cobrindo executor individual e populacional; (2) corrigir o ciclo de descoberta global — identidade espacial, elegibilidade/autoria do bônus, promoção tardia, reset da pressão e atualização da estagnação — com testes integrados de duas fontes; (3) tornar falhas batch transacionais ou invalidar/restaurar a sessão e serializar/atualizar o manifesto concorrente com consistência verificável; (4) preservar a identidade exata da entrada neural em trace/observação/experiência e IDs únicos de descendentes; (5) representar avaliação de generalização insuficiente como estado inconclusivo e corrigir a apresentação dos erros CLI; (6) só então executar benchmarks multi-seed, falhas/restarts, transferência e mapas inéditos para avaliar qualidade de aprendizagem, evolução e retenção. Essa ordem prioriza violações normativas e corrupção/uso de estado antes de métricas exploratórias.
+
+**Limites finais:** a auditoria foi estática e experimentalmente dirigida sobre o commit Python fixado. Não incluiu build Android/Chaquopy, JUnit em aparelho, execução de longa duração, crash real de processo/filesystem, carga concorrente em produção ou benchmark de aprendizagem. Os resultados não certificam caminhos não exercitados e não alteram o commit auditado.
+
+## Registros históricos de validação anteriores à Fase 13
+
+Os números abaixo pertencem ao registro anterior da auditoria e **não** são apresentados como a execução da Fase 13. A validação mais recente e seus resultados estão documentados na seção imediatamente anterior.
+
+- Registro histórico de suíte completa: **2.198 aprovados, 0 reprovados**, em **69,11 s** pelo resumo do pytest (71 s pelo relógio de shell). O sumário `-ra` não reportou testes ignorados nem avisos; não discriminou subtests.
+- Registro histórico de testes dirigidos: `test_penalty_regime.py`, `test_exploration_pressure.py`, `test_example_run_a_to_b_make_life.py`, `test_world_boundary_sensor.py`, `test_objective_conditions.py` e `test_episode_time_limit.py`: **72 aprovados e 5 subtests aprovados**, em **2,04 s** pelo pytest (4 s pelo relógio de shell).
 - A aprovação da suíte confirma apenas que os testes implementados passaram; não elimina as contradições normativas MOV-01/MOV-02 nem prova que os caminhos não cobertos estão conformes.
 - Na Fase 4, a compilação estática `PYTHONPATH=src python -m compileall -q src tests` terminou com código 0. O `pytest` disponível no ambiente atual não foi localizado; não foi atribuído resultado de testes novos a esta fase. A reprodução da promoção por duas fontes da memória coletiva confirmou a perda de `record_green` descrita em EXP-01.
 - Na Fase 5, reproduções com a biblioteca padrão confirmaram: a mesma célula espacial em `ctx-a` e `ctx-b` cria duas classificações novas; e um relato inicial não elegível pode receber a reivindicação de +2 após duas confirmações válidas. O `pytest` continua indisponível no ambiente atual; nenhum teste automatizado foi tratado como aprovado nesta fase.
@@ -406,7 +438,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Na Fase 10, foram rastreados estaticamente os handlers de serviço, o runner batch, o recovery live e o diário. Testes foram lidos, mas nenhum teste ou falha foi executado; SRV-10-01 decorre do fluxo de estado observado no serviço/coordenador.
 - Na Fase 11, foram lidos testes cooperativos e curriculares e inspecionado estaticamente o detector de generalização; nenhum teste/benchmark foi executado. CUR-11-01 é risco de interpretação quando faltam amostras externas, não evidência de que um resultado real tenha sido classificado incorretamente.
 - Na Fase 12, foram lidos testes de CLI e exemplos; nenhum teste, comando ou script auxiliar foi executado. CLI-12-01 descreve escape de exceção na camada de apresentação, com rejeição pelo núcleo preservada.
-- O commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; nesta atualização, somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
+- Na publicação da Fase 12, o commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250` e somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
 
@@ -423,4 +455,5 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 9 | Fase 9 | `1e068646d3e3084990ba6a7a795678ef748fd718` | Enviada |
 | 10 | Fase 10 | `a21f69de591443a704dc002281bc2363ccef7dfd` | Enviada |
 | 11 | Fase 11 | `c5e05644c6f2596d80fb09290a943ae1c243fd99` | Enviada |
-| 12 | Fase 12 | Pendente | Preparada nesta atualização |
+| 12 | Fase 12 | `46fcb9b1a92a4c40fd3042a34a9c20472f25b1fe` | Enviada |
+| 13 | Fase 13 e síntese conclusiva | Publicação final nesta branch | Concluída e enviada |
