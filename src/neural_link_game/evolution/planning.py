@@ -208,7 +208,6 @@ class ContextualPlanning:
             and assessment.consistent_with_plan
         )
         purposeful = any((
-            replanned_action,
             unknown_route,
             purposeful_exploration,
             known_destination_with_reason,
@@ -221,19 +220,10 @@ class ContextualPlanning:
         reason = "contextual_action"
         penalty_delta = 0
         if purposeful:
-            # Declarar uma nova intenção torna a troca de plano intencional,
-            # mas a declaração sozinha não apaga repetições já comprovadas.
-            if replanned_action and assessment.repeated_known_unproductive_behavior:
-                self.unproductive_streak += 1
-                if self.unproductive_streak >= self.penalty_window:
-                    penalty_delta = self.penalty_per_unproductive_window
-                    self.total_penalties += 1
-                    self.unproductive_streak = 0
-            elif not replanned_action:
-                self.unproductive_streak = 0
-            if replanned_action:
-                reason = "penalty_for_aimless_repetition" if penalty_delta else "replanned_context"
-            elif purposeful_exploration:
+            # Só evidência da ação executada interrompe uma sequência D9.
+            # Declarar/trocar o plano, por si só, não é ação exploratória.
+            self.unproductive_streak = 0
+            if purposeful_exploration:
                 reason = "exploring_within_declared_plan"
             elif unknown_route:
                 reason = "exploring_unknown_target"
@@ -253,10 +243,13 @@ class ContextualPlanning:
                 self.total_penalties += 1
                 self.unproductive_streak = 0
                 reason = "penalty_for_aimless_repetition"
+        elif replanned_action:
+            # Uma troca de plano sem evidência da ação não é propósito, mas
+            # também não prova improdutividade nem apaga histórico contextual.
+            reason = "replanned_without_action_evidence"
         else:
-            # D9: uma ação neutra/obstruída não prova exploração a esmo e
-            # interrompe a sequência: só dez repetições comprovadas
-            # consecutivas são penalizadas.
+            # Ação neutra/obstruída sem troca de plano interrompe a sequência:
+            # só dez repetições comprovadas consecutivas são penalizadas.
             self.unproductive_streak = 0
             reason = "insufficient_evidence_no_penalty"
 
