@@ -1434,3 +1434,12 @@
 
 
 - Protegidas tentativas coerentes em direção a destinos ainda desconhecidos contra sinal D9 conflitante; adicionado `action_relevant=True` para esperas/ações contextuais necessárias sem deslocamento.
+
+
+## 2026-12-06 — Pressão de exploração reconhece descobertas semânticas
+
+- Corrigido o relógio da pressão global: qualquer descoberta global nova e válida reinicia o intervalo, não apenas a descoberta de célula espacial.
+- Descobertas semânticas (itens, portas, entidades e objetivos) contam como contribuição exploratória sem inventar coordenadas ou distância geométrica.
+- Descobertas conhecidas continuam sem reiniciar o relógio e sem gerar bônus.
+- A referência geométrica e as amostras de distância continuam restritas às descobertas espaciais.
+- Adicionados testes unitários e de integração; execução de pytest/CI ainda pendente.
