@@ -462,3 +462,11 @@ Lacunas prioritárias:
 - Documentados os achados e a correção em docs/AUDITS.md e CHANGELOG.md.
 - O regime legacy continua selecionável explicitamente para compatibilidade histórica; não é mais o padrão A→B.
 - Ainda não foram executados pytest, análise dinâmica ou CI nesta etapa. Próximo: validar os testes específicos, revisar a lógica D9 para garantir que o limiar só puna sequência realmente improdutiva, e continuar as outras frentes da auditoria.
+
+
+## Retomada — rastreamento de gravação de evidências semânticas (2026-12-06)
+
+- EpisodeRunner.step() é o único chamador de produção localizado para SemanticMemory.record_outcome(); a chamada ocorre uma vez ao final de cada passo e inclui individual_id, generation, episode_id e world.tick.
+- A tabela aceita chamadas repetidas, mas o fluxo normal avança tick por step e não foi localizado retry que repita o mesmo tick. A ausência de UNIQUE, sozinha, não comprova duplicação.
+- Classificação: risco de idempotência para chamada repetida externa/recuperação; defeito não confirmado. Não implementar deduplicação sem demonstrar o caminho de repetição e preservar múltiplas evidências legítimas.
+- Registrado em docs/AUDITS.md. Nenhum teste ou alteração de produção nesta frente.
