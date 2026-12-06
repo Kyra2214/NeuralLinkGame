@@ -17,6 +17,7 @@ from neural_link_game.engine.individual_planning import (
     target_cell,
 )
 from neural_link_game.evolution.planning import TargetKnowledge
+from neural_link_game.evolution.repetition import RepetitionKind, RepetitionTracker
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 
 
@@ -97,17 +98,50 @@ def test_exploring_unknown_cells_is_never_penalized():
     assert runner.score_tracker.score == 0
 
 
-def test_penalty_minus_one_only_after_ten_proven_repetitions():
+def test_stationary_steps_do_not_count_as_d9_without_contextual_proof():
     runner = _runner(lambda t: (0.0, 0.0, 0.0))
-    _advance(runner, 9)
+    _advance(runner, 10)
     assert runner.planning_summary["penalties"] == 0
-    assert runner.score_tracker.score == 0
-    _advance(runner, 1)
-    assert runner.planning_summary["penalties"] == 1
-    assert runner.planning_summary["penalty_ticks"] == [10]
-    assert runner.score_tracker.score == -1
-    event = runner.score_tracker.events[-1]
-    assert event.kind == "aimless_repetition" and event.delta == -1
+    assert runner.planning_summary["penalty_ticks"] == []
+    assert runner.score_tracker.score == -50
+    assert not [e for e in runner.score_tracker.events if e.kind == "aimless_repetition"]
+    assert len([e for e in runner.score_tracker.events if e.kind == "inactivity.penalty"]) == 1
+
+
+def test_recent_cell_reentry_is_neutral_without_independent_evidence():
+    tracker = RepetitionTracker((0, 0))
+    tracker.observe(
+        (1, 0), movement_command=True, novel_for_individual=False
+    )
+    verdict = tracker.observe(
+        (0, 0), movement_command=True, novel_for_individual=False
+    )
+
+    assert verdict.kind == RepetitionKind.REENTRY
+    assert not verdict.repeated_known_unproductive_behavior
+    assert verdict.neutral
+
+
+def test_d9_penalizes_only_explicitly_confirmed_repetition():
+    planner = IndividualPlanner((0, 0))
+    spatial = IndividualSpatialMap(20.0, 20.0)
+    result = None
+    for tick in range(1, 11):
+        if not planner.is_ready_for(tick - 1):
+            planner.declare(
+                tick_before=tick - 1, cell=(0, 0), action=(0.0, 0.0),
+                mode=PLAN_MODE_FREE, individual_map=spatial,
+            )
+        result = planner.assess(
+            tick=tick, cell_before=(0, 0), cell_after=(0, 0),
+            action=(0.0, 0.0), novel_for_individual=False,
+            produced_new_information=False, individual_map=spatial,
+            confirmed_unproductive_repetition=True,
+        )
+
+    assert result is not None
+    assert result.penalty_delta == -1
+    assert planner.summary()["penalty_ticks"] == [10]
 
 
 def test_changing_mode_mid_window_is_free_and_does_not_reset_streak_by_itself():
@@ -120,7 +154,7 @@ def test_changing_mode_mid_window_is_free_and_does_not_reset_streak_by_itself():
     assert summary["replans"] == 1
     assert summary["penalties"] == 0
     _advance(runner, 1)
-    assert runner.planning_summary["penalties"] == 1  # trocar o plano não apagou a sequência
+    assert runner.planning_summary["penalties"] == 0  # replanejar não cria prova de repetição
 
 
 def test_known_path_revisit_with_evidence_is_not_a_loop():
