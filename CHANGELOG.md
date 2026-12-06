@@ -1479,3 +1479,11 @@
 - Identificado risco de integração para o futuro classificador: o plano é declarado com a ação neural antes dos caminhos opcionais de replay, que podem substituir a ação efetivamente executada. A avaliação futura precisa observar a ação final e sua consequência.
 - E-003 permanece aberto. Nenhuma heurística automática ou penalidade nova foi ligada ao executor populacional.
 - Inspeção estática; pytest/CI não executados.
+
+
+## 2026-12-06 — Interações bem-sucedidas reconhecidas pela inatividade
+
+- `produced_information()` agora reconhece pegar, soltar e empurrar objetos (`item.picked_up`, `item.dropped`, `item.pushed`) e derrotar entidade (`entity.defeated`), sempre conferindo o agente responsável.
+- Evita que uma interação bem-sucedida sem deslocamento seja confundida com dez passos sem ação relevante e receba -50.
+- Não inclui colisões, tentativas bloqueadas ou eventos de outros indivíduos.
+- Testes adicionados; execução pendente.
