@@ -3550,3 +3550,13 @@ A revisão final da referência remota confirmou a branch em `868ee74d37210b2243
 - Nenhuma heurística automática nova foi criada para produzir confirmação D9; nenhuma ausência de descoberta ou objetivo foi usada como prova.
 
 **Validação:** alterações e testes publicados na branch; pytest/CI ainda não executados nesta rodada.
+
+### Achado E-006 — o plano exploratório podia ficar preso à direção provisória anterior
+
+**Classificação: conflito confirmado com exploração adaptativa; correção implementada.**
+
+- `IndividualPlanner.declare()` mantém o plano enquanto o modo não muda e o alvo provisório ainda não foi alcançado. Como o alvo é calculado a partir da direção da ação no momento da declaração, uma mudança posterior de direção pode deixar esse alvo obsoleto.
+- `IndividualPlanner.assess()` considerava coerente apenas o movimento que aproximava o indivíduo daquele alvo antigo. Assim, uma mudança legítima de direção durante exploração podia ser classificada como ação sem propósito, apesar de o modo exploratório continuar ativo.
+- Corrigido: movimento efetivo sob o modo `explore` é reconhecido como coerente com a intenção exploratória, mesmo que a direção mude antes de alcançar o alvo provisório. Passos sem deslocamento não recebem essa proteção. Confirmação contextual explícita D9 continua prevalecendo.
+- Adicionado teste de regressão com mudança de direção antes de alcançar o alvo antigo.
+- Não foi introduzida rota fixa, orientação pelo objetivo final ou recompensa por movimento. A classificação de repetição improdutiva continua separada e depende de evidência contextual.
