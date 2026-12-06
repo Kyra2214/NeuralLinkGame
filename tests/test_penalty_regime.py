@@ -30,7 +30,7 @@ class _PressureProbe:
 
 def _contextual(individual_id):
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id=individual_id)
-    episode.penalty_regime = regime
+    episode.penalty_regime = "contextual"
     return episode
 
 
@@ -66,7 +66,7 @@ def test_both_regimes_apply_inactivity_penalty_after_ten_idle_steps(regime):
         SimulationConfig(seed=4, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
         individual_id="contextual-idle",
     )
-    episode.penalty_regime = "contextual"
+    episode.penalty_regime = regime
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
     episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
     body = episode.agent.get_component(PhysicsBody)
