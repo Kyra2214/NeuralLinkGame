@@ -43,11 +43,13 @@ jobs:
           python-version: '3.13'
           cache: pip
 
-      - name: Instalar pytest
-        run: python -m pip install --upgrade pip pytest
+      - name: Instalar pytest e coverage
+        run: python -m pip install --upgrade pip pytest coverage
 
-      - name: Executar suíte Python
-        run: PYTHONPATH=src python -m pytest -q -rs
+      - name: Executar suíte Python com cobertura de branches
+        run: |
+          PYTHONPATH=src python -m coverage run --branch -m pytest -q -rs
+          python -m coverage report -m --include='src/neural_link_game/curriculum/orchestrator.py,src/neural_link_game/curriculum/dataset.py,src/neural_link_game/evolution/topology.py,src/neural_link_game/persistence/atomic_publish.py,src/neural_link_game/domain/phase_validation.py,src/neural_link_game/persistence/json_document.py,src/neural_link_game/cooperation/codec.py'
 
       - name: Configurar Java 17
         uses: actions/setup-java@v6

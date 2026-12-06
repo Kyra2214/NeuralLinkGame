@@ -369,3 +369,12 @@ Lacunas prioritárias:
 - Não foi atribuído defeito ao código Android. A validação deve ocorrer no workflow `.github/workflows/android-apk.yml` ou em ambiente com JDK/Gradle/SDK compatíveis.
 - **Próximo módulo:** classificar as lacunas de cobertura dinâmica e os caminhos de código não exercitados, preservando o código e registrando decisões antes de qualquer alteração.
 - Este módulo foi documentado em `docs/AUDITS.md` seção 19 e deve ser commitado antes da próxima frente.
+
+
+## Retomada — auditoria das sete menores coberturas (2026-12-06)
+
+- Branch: `audit/coverage-seven-2026-12-06`, baseada na `main` consultada em 2026-12-06.
+- Sete módulos tratados em sequência: curriculum orchestrator, curriculum dataset, evolution topology, atomic publish, phase validation, JSON document e cooperative codec.
+- Testes de borda adicionados aos sete módulos. Defeito concreto encontrado e corrigido em `json_document.encode_document`: versões booleanas/flutuantes eram serializadas, apesar do contrato de versão inteira; entradas de tipo inválido no decoder agora são encapsuladas como `PersistenceError`.
+- Nenhuma alteração em reward, fitness, penalidades, memória de experimento ou schema SQLite.
+- **Validação pendente:** o sandbox não conseguiu clonar o GitHub por falha de DNS. Não declarar testes aprovados nem percentuais novos até a execução CI. APK continua fora do escopo desta frente.
