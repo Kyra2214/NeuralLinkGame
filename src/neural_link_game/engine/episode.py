@@ -516,7 +516,15 @@ class EpisodeRunner:
             raise ValueError(f"collective_receive_mode deve ser um de {COLLECTIVE_RECEIVE_MODES}.")
         self._collective_receive_mode = value
 
-    def step(self, action: tuple[float, float]) -> bool:
+    def step(
+        self,
+        action: tuple[float, float],
+        *,
+        confirmed_unproductive_repetition: bool = False,
+    ) -> bool:
+        """Avança uma ação; D9 só recebe confirmação contextual explícita."""
+        if not isinstance(confirmed_unproductive_repetition, bool):
+            raise TypeError("confirmed_unproductive_repetition deve ser booleano.")
         if self.status != "running":
             return False
         observation = self._observation_for_step()
@@ -579,7 +587,8 @@ class EpisodeRunner:
         planning_result = None
         if self.contextual_planning_enabled:
             planning_result = self._assess_planning(
-                action, previous_cell, current_cell, planning_novel_cell
+                action, previous_cell, current_cell, planning_novel_cell,
+                confirmed_unproductive_repetition=confirmed_unproductive_repetition,
             )
         # A terceira entrada só pode gerar -30 se o avaliador contextual tiver
         # produzido evidência explícita de repetição improdutiva neste passo.
@@ -587,10 +596,7 @@ class EpisodeRunner:
             visit_count == 3
             and current_cell not in self._penalized_repeat_cells
             and planning_result is not None
-            and planning_result.reason in {
-                "repeated_known_behavior_without_purpose",
-                "penalty_for_aimless_repetition",
-            }
+            and planning_result.repeated_known_unproductive_behavior
         ):
             self._apply_contextual_repeated_cell_penalty(current_cell, visit_count)
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
@@ -986,6 +992,8 @@ class EpisodeRunner:
         previous_cell: tuple[int, int],
         current_cell: tuple[int, int],
         novel_cell: bool,
+        *,
+        confirmed_unproductive_repetition: bool = False,
     ):
         planner = self._planner_for(previous_cell)
         tick_before = self.world.tick - 1
@@ -1008,6 +1016,7 @@ class EpisodeRunner:
                 self.world.recent_events, self.agent_id
             ),
             individual_map=self.individual_map,
+            confirmed_unproductive_repetition=confirmed_unproductive_repetition,
         )
         if result.penalty_delta:
             self.score_tracker.apply_penalty(
