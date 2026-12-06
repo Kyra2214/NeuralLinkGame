@@ -1,3 +1,9 @@
+## Retomada — concorrência do workflow Android (2026-12-06)
+
+- AUD-NEW-06: identificada corrida potencial quando duas execuções na mesma branch publicam APKs e limpam artefatos simultaneamente.
+- Mitigação publicada em `.github/workflows/android-apk.yml`: grupo de concorrência por `github.ref`, sem cancelamento da execução em andamento. Commit: `1937476ecfeae9c6149e5f3db6e774ead7c48bdf`.
+- Aguardar CI e confirmar sequência de publicação/limpeza; execuções iniciadas antes da mudança não recebem serialização retroativa.
+
 ## Retomada — falhas Kotlin no CI (2026-12-06)
 
 - AUD-NEW-05: log do workflow `47643992808` mostrou overload duplicado `JSONObject.optStringOrNull` em `Models.kt` e import ausente de `labelledObservation` em `IndividualInspector.kt`.
