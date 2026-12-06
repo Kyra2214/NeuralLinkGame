@@ -23,7 +23,7 @@ Cada módulo será documentado com comandos, evidências, resultado e limitaçõ
 
 ## Escopo
 
-Serão reexaminados os 13 módulos definidos no protocolo, os achados A01–A13 e eventuais achados novos A14 em diante. Não serão feitas correções na implementação auditada.
+Serão reexaminados os 13 módulos definidos no protocolo e os achados A01–A34; novos achados desta auditoria independente começam em A35. Não serão feitas correções na implementação auditada.
 
 ## Registro de progresso
 
@@ -143,3 +143,13 @@ Foi reproduzido o novo achado **A34 (baixo/médio)**: `SelectionPolicy.validate(
 Foram reexaminados `run_reference` e `run_single_goal`, incluindo implementação, regressões e execução como subprocesso. A bateria focalizada teve **89 testes aprovados**, seguida de compilação dos dois entry points. Sondas independentes testaram `0`, `-1`, `1.5`, `abc`, `nan` e string vazia em cada CLI: todos produziram código 2, stderr com mensagem amigável, stdout vazio, sem traceback e sem criar arquivo ou diretório de saída. `1`, `+1` e ` 1 ` foram aceitos como controles positivos.
 
 A validação dedicada `_positive_max_steps` ocorre no `argparse`, antes de construir a simulação ou criar artefatos. O comportamento histórico anterior, que deixava `0` alcançar `SimulationConfig`, foi localizado no commit `a0e788f` e está corrigido no checkout auditado. **Nenhum achado novo foi registrado e nenhum código foi alterado. Nenhum módulo posterior foi iniciado.**
+
+## Módulo 12 — Configurações, CLI e exemplos
+
+**Status:** parcialmente conforme. Relatório detalhado: [`audit-notes/module-12.md`](audit-notes/module-12.md).
+
+Foram examinadas seis frentes com inspeção estática, testes focados, subprocessos reais das CLIs e sondas runtime. A bateria consolidada passou com **549 testes e 9 subtestes**; baterias por frente também foram executadas, com sobreposição. O checkout de entrada estava no SHA remoto `0fc6f790cdbcc3403a9233c75a6341df2fb251d2`, ancestralidade da base auditada `8b27be2dad716c8d9240c71eeb4e62854f3f193d` confirmada; `src/`, `tests/` e regras não diferiam da base. O Módulo 11 estava publicado no remoto nesse SHA, com commit documental cujo pai é `16b1ab86562843e34341710d251e7eb370a4c07b`.
+
+Novos achados reproduzidos: **A35 (alta)**, metadata textual `"false"` habilita `GoalVectorSensor`; **A36 (média)**, checkpoint da próxima geração omite `ranking_mode=stable` e o resume volta silenciosamente a `score`; **A37 (média)**, colisões entre `--output` do A→B e banco/log substituem artefatos; **A38 (baixa/média)**, `SimulationConfig` aceita booleano como passo temporal e avança um segundo por step; **A39 (baixa)**, valor de faixa inválido em `storage_benchmark` termina com traceback. M3-01/M3-02, A14–A17, A23–A27, A33, A34 e DOC-04/DOC-05 foram reexaminados sem duplicar identificadores. Nenhuma alteração de produção, testes, regras ou configurações foi feita.
+
+**Módulo 12 concluído documentalmente. Módulo 13 — testes finais, integração e síntese — permanece pendente e não foi iniciado.**

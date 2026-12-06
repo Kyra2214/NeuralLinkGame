@@ -113,6 +113,17 @@ O relatório individual e os dois documentos centrais foram atualizados para o M
 
 ## Publicação do Módulo 11
 
-O relatório individual e os dois documentos centrais foram atualizados. O commit documental, o push e os SHAs local/upstream/remoto devem ser confirmados antes de considerar a publicação concluída.
+Publicação confirmada antes do Módulo 12: commit `0fc6f790cdbcc3403a9233c75a6341df2fb251d2`, pai `16b1ab86562843e34341710d251e7eb370a4c07b`. `HEAD`, upstream e `git ls-remote origin refs/heads/audit/second-independent-2026-12-06` coincidiam nesse SHA. O commit contém somente o relatório principal, este progresso e `audit-notes/module-11.md`.
 
-**Nenhum módulo posterior foi iniciado.**
+## Módulo 12 — configurações, CLI e exemplos
+
+- **Status:** parcialmente conforme; somente este módulo foi auditado nesta etapa. As seis frentes cobriram defaults/compatibilidade, CLIs, penalidades e exploração, informação sobre B, exemplos oficiais, e população/limites/seleção/checkpoint.
+- **Estado remoto recuperado:** `main` = `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; branch-base auditada = `8b27be2dad716c8d9240c71eeb4e62854f3f193d`; branch de auditoria antes do Módulo 12 = `0fc6f790cdbcc3403a9233c75a6341df2fb251d2`. Árvore limpa e `HEAD`/upstream/remoto coincidentes. Base é ancestral do HEAD; nenhum diff em `src/`, `tests/` ou `REGRAS_DO_PROJETO.md`.
+- **Testes:** bateria consolidada em `tests/` focada no módulo: **549 passed, 9 subtests passed em 25,29 s**. Baterias independentes adicionais passaram com 76 testes + 5 subtestes; 59 testes; 128 testes + 4 subtestes; e 21 testes, com sobreposição. Pytest e sondas temporárias ficaram em `/tmp`.
+- **Novos achados reproduzidos:** A35 alta — metadata `allow_goal_guidance="false"` habilita `GoalVectorSensor` e revela vetor de B; A36 média — checkpoint da geração seguinte omite `ranking_mode=stable`, e resume volta silenciosamente para `score`, mudando o sobrevivente; A37 média — colisões de `--output` do A→B sobrescrevem banco SQLite ou log JSONL; A38 baixa/média — `SimulationConfig` aceita `fixed_delta_seconds=True`, resultando em um segundo simulado por step; A39 baixa — `storage_benchmark --individuals 0` termina com `ValueError` e traceback.
+- **Achados anteriores reexaminados:** A02/M3-02 e M3-01 (sensores/restauração e zona GOAL com tipo alternativo), A14–A17 e DOC-05 (pressão/D9/-50 e texto do regime), A23/DOC-04 (-30 legado), A24–A27/A34 (ranking/seleção/configuração) e A33 (cenário distinto de resíduos por exceção). Não foram criados IDs duplicados. Uma possível falsa penalização D9 em percurso scripted permaneceu hipótese por falta de evidência de que a revisita produziu informação nova.
+- **Divergências documentais:** o escopo do relatório principal ainda citava somente A01–A13/A14+, agora corrigido para A01–A34 com novos IDs a partir de A35. Blocos “Próximo módulo” antigos são snapshots cronológicos e são superados por esta seção; a publicação do Módulo 11 foi confirmada no Git remoto.
+- **Limitações:** suíte completa, Android, campanhas evolutivas longas, carga extrema e desempenho de aprendizagem não executados. Não foi demonstrado que um agente seguiu a informação de B, que a colisão ocorra sem o operador escolher caminho sobreposto, ou que a perda de ranking mode afete o executor A→B.
+- **Relatório técnico:** `audit-notes/module-12.md`. Nenhum código de produção, teste oficial, regra ou configuração foi alterado. A publicação documental desta etapa será registrada após commit/push e confirmação do SHA remoto.
+
+**Módulo 12 concluído documentalmente. O Módulo 13 — testes finais, integração e síntese — permanece pendente e não foi iniciado.**
