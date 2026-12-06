@@ -3371,6 +3371,6 @@ Teste `test_memory_directory_lock_blocks_concurrent_runs_and_releases` verifica 
 
 ### Configuração efetiva do A→B
 
-run_a_to_b_population.py fixa contextual_planning=True, mas resolve a ausência de --penalty-regime para legacy. Portanto, o executor A→B padrão mantém ativos justamente os mecanismos 1 e 2, apesar do planejamento contextual estar ligado. A configuração padrão precisa ser alinhada à regra de domínio; a alteração de código e seus testes ficam como próxima correção desta frente.
+run_a_to_b_population.py fixa contextual_planning=True, mas resolve a ausência de --penalty-regime para legacy. Portanto, o executor A→B padrão mantém ativos justamente os mecanismos 1 e 2, apesar do planejamento contextual estar ligado. **Correção aplicada nesta branch:** o executor A→B agora escolhe contextual quando --penalty-regime não é informado. O regime legacy continua disponível apenas quando solicitado explicitamente. O teste de configuração padrão foi atualizado para exigir contextual. A execução dos testes ainda está pendente.
 
 **Classificação:** itens 1 e 2 são incompatibilidades confirmadas; item 3 é comportamento limitado, não falha confirmada; item 4 requer validação semântica; item 5 permanece capacidade sem produtor, não erro ativo.
