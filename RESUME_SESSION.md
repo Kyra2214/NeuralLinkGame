@@ -516,3 +516,16 @@ Lacunas prioritárias:
 - Compare atual: 52 commits à frente e 6 atrás de `main`; merge-base `5e95fc8b1d0244b58fb98d4d0fae36daa0475e9c`.
 - GitHub não reporta checks para o head e não há workflow de push para esta branch; o workflow está configurado para push em `main` e pull requests.
 - Não foi aberto PR, não houve merge/rebase e pytest/CI não foram executados. Correções e regressões estão publicadas, mas validação dinâmica continua pendente.
+
+
+## Retomada — auditoria centrada no motor de exploração (2026-12-06)
+
+- A regra normativa atualizada de `main` foi copiada integralmente para `REGRAS_DO_PROJETO.md` nesta branch, sem merge/rebase.
+- E-001 confirmado e corrigido: a pressão global agora reinicia para qualquer descoberta global nova e válida, inclusive descoberta semântica (item, porta, entidade ou objetivo). Somente descoberta espacial atualiza célula/distância; descoberta sem posição não inventa geometria.
+- Adicionado `ExplorationPressureTracker.record_discovery(tick)`; `record_green()` continua mantendo os dados geométricos e reinicia o mesmo relógio global.
+- Testes adicionados em `tests/test_exploration_pressure.py` e `tests/test_progress_feedback.py` para descoberta semântica nova e conhecida. Ainda não executados.
+- E-002 registrado como risco de desenho a investigar: o intervalo da pressão usa metade da distância média/última célula verde desde a origem como quantidade de passos. A fórmula tem testes históricos explícitos; não foi alterada.
+- E-003 confirmado: o fluxo populacional não produz automaticamente `confirmed_unproductive_repetition=True`. Assim, D9 e -30 condicional ficam inativos na execução normal. Não criar heurística baseada em ausência de descoberta, reentrada ou falha de missão; definir evidências de ciclo improdutivo e regressões de exploração legítima primeiro.
+- Documentação atualizada em `docs/AUDITS.md`, `docs/ENGINE.md` e `CHANGELOG.md`.
+- Branch `audit/penalty-domain-rule-2026-12-06`: 63 commits à frente e 7 atrás de `main`; merge-base `5e95fc8b1d0244b58fb98d4d0fae36daa0475e9c`. Não integrar/rebasear antes de reconciliar a divergência.
+- Nenhum pytest/CI executado nesta rodada. As alterações estão publicadas na branch, mas aguardam validação dinâmica.
