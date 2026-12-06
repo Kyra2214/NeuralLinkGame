@@ -548,3 +548,11 @@ Lacunas prioritárias:
 - Repetição explicitamente comprovada continua contando no passo de replanejamento.
 - Testes adicionados em `tests/test_repetition.py`; não executados nesta sessão.
 - D9 ainda aguarda produtor contextual automático seguro no fluxo populacional (E-003).
+
+## Correção — mudança de direção durante exploração (2026-12-06)
+
+- Identificado E-006: o alvo provisório derivado da ação anterior podia ficar obsoleto quando o indivíduo mudava de direção mantendo o modo `explore`.
+- Corrigido `IndividualPlanner.assess()`: qualquer deslocamento efetivo enquanto a intenção atual é `explore` permanece coerente com a exploração, sem exigir aproximação do alvo provisório antigo.
+- Passos sem deslocamento não são protegidos por essa regra; confirmação contextual D9 continua prevalecendo.
+- Teste adicionado em `tests/test_individual_planning.py`; não executado nesta sessão.
+- E-003 continua pendente: produtor contextual automático para D9/-30 ainda precisa de evidência segura.
