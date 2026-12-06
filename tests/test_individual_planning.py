@@ -139,6 +139,26 @@ def test_idle_and_blocked_steps_cannot_be_promoted_to_d9():
     assert not blocked.repeated_known_unproductive_behavior
 
 
+def test_coherent_attempt_toward_unknown_target_overrides_repetition_signal():
+    planner = IndividualPlanner((0, 0))
+    spatial = IndividualSpatialMap(20.0, 20.0)
+    planner.declare(
+        tick_before=0, cell=(0, 0), action=(1.0, 0.0),
+        mode=PLAN_MODE_EXPLORE, individual_map=spatial,
+    )
+
+    result = planner.assess(
+        tick=1, cell_before=(0, 0), cell_after=(1, 0),
+        action=(1.0, 0.0), novel_for_individual=False,
+        produced_new_information=False, individual_map=spatial,
+        confirmed_unproductive_repetition=True,
+    )
+
+    assert result.purposeful
+    assert result.reason == "exploring_unknown_target"
+    assert result.penalty_delta == 0
+
+
 def test_d9_penalizes_only_explicitly_confirmed_repetition():
     planner = IndividualPlanner((0, 0))
     spatial = IndividualSpatialMap(20.0, 20.0)
