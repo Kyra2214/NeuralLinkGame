@@ -597,7 +597,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print("Topologia evolutiva: neurônios e conexões podem surgir, desaparecer, ser podados ou reativados.")
     print("Arquivo comportamental: preserva cérebros úteis por padrão de exploração, sem fornecer mapas aos agentes.")
     if contextual:
-        print("Pressão de exploração e penalidade de inatividade (-50) desligadas neste regime.")
+        print("Pressão de exploração por descoberta global permanece ativa neste regime.")
     else:
         print("Pressão de exploração: média da distância A→último verde por ciclo de 100 passos, dividida por 2; -10 por intervalo sem nova descoberta.")
         print("Inatividade: 10 passos sem movimento e sem comando = -50.")
