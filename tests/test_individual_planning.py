@@ -122,6 +122,23 @@ def test_recent_cell_reentry_is_neutral_without_independent_evidence():
     assert verdict.neutral
 
 
+def test_idle_and_blocked_steps_cannot_be_promoted_to_d9():
+    tracker = RepetitionTracker((0, 0))
+    idle = tracker.observe(
+        (0, 0), movement_command=False, novel_for_individual=False,
+        confirmed_unproductive_repetition=True,
+    )
+    blocked = tracker.observe(
+        (0, 0), movement_command=True, novel_for_individual=False,
+        confirmed_unproductive_repetition=True,
+    )
+
+    assert idle.kind == RepetitionKind.STATIONARY
+    assert blocked.kind == RepetitionKind.OBSTRUCTED
+    assert not idle.repeated_known_unproductive_behavior
+    assert not blocked.repeated_known_unproductive_behavior
+
+
 def test_d9_penalizes_only_explicitly_confirmed_repetition():
     planner = IndividualPlanner((0, 0))
     spatial = IndividualSpatialMap(20.0, 20.0)
