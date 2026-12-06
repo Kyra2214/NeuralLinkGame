@@ -565,9 +565,6 @@ data class ReplayOutcome(
     val trajectoryMatches: Boolean?,
 )
 
-private fun JSONObject.optStringOrNull(key: String): String? =
-    if (!has(key) || isNull(key)) null else getString(key)
-
 private fun JSONArray?.strings(): List<String> =
     if (this == null) emptyList() else List(length()) { getString(it) }
 
