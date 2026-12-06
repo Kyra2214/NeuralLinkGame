@@ -1,3 +1,9 @@
+## 2026-12-06 — Promoção de evidência coletiva
+
+- Corrigido o conflito de evidência duplicada: uma observação inicialmente não elegível pode ser promovida a confirmação independente quando reapresentada como elegível.
+- A promoção é monotônica e não dispensa a exigência de duas fontes distintas.
+- Adicionado teste de regressão para promoção, confirmação independente e recompensa. Suíte/CI após a alteração ainda pendentes.
+
 ## 2026-12-06 — Auditoria da publicação sem sobrescrita
 
 - AUD-NEW-03: identificado que o fallback de `link_or_copy_no_overwrite` remove arquivos parciais em exceções tratadas, mas não em encerramento abrupto do processo. Documentação operacional corrigida para não prometer atomicidade/resistência a interrupção que o fallback não oferece.
