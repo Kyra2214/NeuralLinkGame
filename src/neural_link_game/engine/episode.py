@@ -2099,21 +2099,27 @@ class EpisodeRunner:
             cell = details.get("consequence", {}).get("cell", {})
             if is_new and isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
                 self._cell_discovery_observed.add((cell["x"], cell["y"]))
-        if is_new and discovery_id.startswith("spatial-cell:"):
-            cell = details.get("consequence", {}).get("cell", {})
-            x, y = cell.get("x"), cell.get("y")
+        if is_new:
+            # Toda descoberta global nova e válida contribui para a exploração,
+            # inclusive informação sem posição espacial (item, porta, entidade
+            # ou objetivo). Só células atualizam a referência geométrica verde.
+            discovery_tick = max(1, self.world.tick)
+            if discovery_id.startswith("spatial-cell:"):
+                cell = details.get("consequence", {}).get("cell", {})
+                x, y = cell.get("x"), cell.get("y")
+            else:
+                x = y = None
             if isinstance(x, int) and isinstance(y, int):
                 self.exploration_pressure.record_green(
-                    # Uma descoberta pode ser registrada durante a
-                    # inicialização, antes do primeiro tick do mundo. O
-                    # tracker usa a convenção de ticks positivos.
-                    tick=max(1, self.world.tick),
+                    tick=discovery_tick,
                     cell=(x, y),
                     distance_from_origin=hypot(
                         cell_center_world((x, y))[0] - self.spawn_position.x,
                         cell_center_world((x, y))[1] - self.spawn_position.y,
                     ),
                 )
+            else:
+                self.exploration_pressure.record_discovery(tick=discovery_tick)
                 if self.world_knowledge_memory is not None:
                     previous_cell = details.get("consequence", {}).get("previous_cell", {})
                     message_payload = {
