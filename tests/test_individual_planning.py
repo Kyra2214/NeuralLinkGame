@@ -287,3 +287,23 @@ def test_disabled_by_default_and_has_no_summary():
     assert runner.planning_summary is None
     runner.step((0.0, 0.0))
     assert runner.score_tracker.score == 0
+
+
+
+def test_exploration_direction_change_remains_purposeful_before_old_target():
+    planner = IndividualPlanner((0, 0))
+    spatial = IndividualSpatialMap(20.0, 20.0)
+    planner.declare(
+        tick_before=0, cell=(0, 0), action=(1.0, 0.0), mode=PLAN_MODE_EXPLORE,
+        individual_map=spatial,
+    )
+    # A intenção de explorar continua ativa, mas a direção muda antes de
+    # alcançar o alvo provisório calculado pela ação anterior.
+    result = planner.assess(
+        tick=1, cell_before=(0, 0), cell_after=(0, 1), action=(0.0, 1.0),
+        novel_for_individual=False, produced_new_information=False,
+        individual_map=spatial,
+    )
+    assert result.purposeful
+    assert result.reason == "exploring_within_declared_plan"
+    assert result.penalty_delta == 0
