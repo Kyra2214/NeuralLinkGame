@@ -1,8 +1,8 @@
 """Avaliação de repetição improdutiva (decisão D9 do plano de consolidação).
 
 Módulo puro: não conhece o ambiente, o objetivo oculto nem o mapa global. O
-controlador informa, por passo, apenas o que o próprio indivíduo sabe (célula
-alcançada, se houve comando de movimento, se a célula é inédita *para ele*).
+controlador informa o estado local do passo e, somente quando houver evidência
+independente, a confirmação contextual de repetição improdutiva.
 
 A repetição improdutiva não é inferida apenas por reentrada em célula recente,
 imobilidade ou ausência de descoberta. Esses sinais isolados não provam falta
@@ -73,9 +73,8 @@ class RepetitionVerdict:
 class RepetitionTracker:
     """Acompanha as células dos últimos passos de um indivíduo.
 
-    A janela guarda a célula ocupada ao fim de cada um dos últimos
-    ``window`` passos (passos parados ocupam espaço na janela). Reentrar em
-    uma célula já fora da janela não é repetição comprovada.
+    A janela guarda as células recentes para diagnóstico. Estar dentro ou fora
+    da janela nunca é, isoladamente, prova de improdutividade.
     """
 
     __slots__ = ("window", "current_cell", "_recent")
