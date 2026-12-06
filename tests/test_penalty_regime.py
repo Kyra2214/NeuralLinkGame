@@ -83,6 +83,20 @@ def test_both_regimes_apply_inactivity_penalty_after_ten_idle_steps(regime):
     assert episode.score_tracker.score == -50
 
 
+def test_contextually_relevant_stationary_action_resets_inactivity_counter():
+    episode = _contextual("relevant-wait")
+    for _ in range(9):
+        episode.step((0.0, 0.0))
+    episode.step((0.0, 0.0), action_relevant=True)
+    for _ in range(9):
+        episode.step((0.0, 0.0))
+
+    assert not [e for e in episode.score_tracker.events if e.kind == "inactivity.penalty"]
+    episode.step((0.0, 0.0))
+    penalties = [e for e in episode.score_tracker.events if e.kind == "inactivity.penalty"]
+    assert len(penalties) == 1 and penalties[0].delta == -50
+
+
 @pytest.mark.parametrize("regime", ["legacy", "contextual"])
 def test_third_cell_entry_is_not_penalized_without_contextual_proof(regime):
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id=f"third-entry-{regime}")
