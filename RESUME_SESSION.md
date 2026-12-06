@@ -4,6 +4,12 @@
 **Base oficial:** `main`  
 **Commit de referência:** [`4805163`](https://github.com/Kyra2214/NeuralLinkGame/commit/4805163)
 
+## Retomada — reconciliação documental de opções CLI removidas (2026-12-06)
+
+- `docs/ENGINE.md` foi corrigido para descrever `individual_map_sensor` como configuração interna ativa do executor A→B, sem a antiga opção `--individual-map-sensor`.
+- `docs/AUDITS.md` reclassificou o diagnóstico de flags antigas como histórico e removeu a recomendação de remoção legacy já concluída.
+- Módulo exclusivamente documental; não houve execução de pytest. Próximo passo: corrigir o próximo erro confirmado, mantendo a regra de documentar, commitar e enviar cada módulo antes do seguinte.
+
 ## Retomada — remoção completa do modo legacy de memória A→B (2026-12-06)
 
 - O `main` e `_make_life` de `run_a_to_b_population.py` agora têm somente o contrato de memória 2+X; foram removidos todos os caminhos de criação, configuração e resumo legacy.

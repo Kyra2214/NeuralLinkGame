@@ -1,5 +1,11 @@
 # Audits
 
+## Módulo: reconciliação documental de opções CLI removidas — 2026-12-06
+
+`docs/ENGINE.md` foi corrigido para não afirmar que `--individual-map-sensor` existe ou inicia desativado. O bloco correspondente em `docs/AUDITS.md` foi reclassificado como diagnóstico histórico, e a recomendação de remover `memory_architecture="legacy"` foi retirada porque a remoção já foi concluída. O histórico de decisões permanece preservado como rastreabilidade, com a decisão posterior acima definindo o estado vigente.
+
+Validação realizada: busca de referências, `git diff --check` e compilação dos módulos Python relacionados no módulo anterior; este módulo é exclusivamente documental.
+
 ## Módulo: remoção dos ramos legacy inalcançáveis do CLI A→B — 2026-12-06
 
 O `main` de `run_a_to_b_population.py` fixa a arquitetura 2+X e não oferece opção CLI para selecionar `legacy`. Foram removidos a tabela de IDs por arquitetura, a validação de cinco indivíduos, a criação alternativa de bancos legados, o fallback de resumo legacy e a compatibilidade direta de `_make_life(population_memory=None)`. Os testes comuns da fábrica foram migrados para `Env.plus_x`; foram removidos somente os testes que afirmavam explicitamente a ausência de recursos 2+X. O executor e sua fábrica agora têm um único contrato de memória: 2+X.
@@ -93,7 +99,7 @@ O módulo `src/neural_link_game/cli.py` é um alias curto que reexporta `main` e
 
 Esta revisão não afirma cobertura de execução. Para obter “exercitada” em sentido estrito, ainda será necessário executar uma coleta de cobertura/perfil em uma etapa autorizada, incluindo a suíte completa, entry points e cenários dinâmicos; isso está fora desta etapa. Mesmo então, cobertura zero continuará sendo um sinal para investigação, não prova de código morto.
 
-Recomendações, sem ação automática: (1) decidir o contrato externo de `phase_payload`; (2) decidir se `ComponentHost.__contains__` e `IndividualSpatialMap.__len__` são APIs públicas desejadas; (3) registrar ou remover coordenadamente o caminho de `memory_architecture="legacy"` somente após a decisão sobre compatibilidade e migração dos testes; (4) manter métodos especiais e hooks fora de listas de “funções sem chamada nominal”; (5) na auditoria dinâmica futura, produzir simultaneamente relatório de linhas/ramos, pontos de entrada e chamada por protocolo, preservando a lista bruta para revisão humana.
+Recomendações, sem ação automática: (1) decidir o contrato externo de `phase_payload`; (2) decidir se `ComponentHost.__contains__` e `IndividualSpatialMap.__len__` são APIs públicas desejadas; (3) manter métodos especiais e hooks fora de listas de “funções sem chamada nominal”; (4) na auditoria dinâmica futura, produzir simultaneamente relatório de linhas/ramos, pontos de entrada e chamada por protocolo, preservando a lista bruta para revisão humana.
 
 **Conclusão:** a antiga lista de 22/23 não representa a situação atual. Não há base para remover funções agora, não há função comprovadamente inalcançável entre os candidatos e há um único símbolo (`phase_payload`) que merece decisão explícita por falta de consumidor interno identificado.
 
@@ -1484,16 +1490,13 @@ O ciclo `EpisodeRunner.decide()` só substitui a ação neural por uma ação va
 
 Isso não é necessariamente um defeito: evita que a memória dite comandos e preserva a decisão do próprio cérebro. Mas significa que precisamos provar outra forma de influência cognitiva, por exemplo por contexto semântico/espacial disponibilizado à observação ou usado pelo próprio processo de decisão.
 
-### 3. Entradas adicionais de contexto não estão ativadas por padrão
+### 3. Entradas adicionais de contexto — registro histórico
 
-No executor A→B:
-- `--individual-map-sensor` inicia desativado;
-- `--enriched-chat-decision` inicia desativado;
-- `--contextual-planning` inicia desativado.
+O diagnóstico abaixo descrevia uma versão anterior do executor A→B. As flags CLI `--individual-map-sensor`, `--enriched-chat-decision` e `--contextual-planning` não são opções públicas atuais; o `main` configura esses recursos internamente como ativos.
 
 Essas opções alteram dimensões da rede ou saídas neurais. A observação só concatena mapa individual e contexto espacial/chat quando os respectivos recursos estão habilitados.
 
-**Incompatibilidade com a diretriz do usuário:** capacidades cognitivas devem permanecer ativas, sem interruptores para desligá-las. A configuração atual do executor ainda expõe opções de recursos cognitivos e defaults desativados. Não alterar às pressas: a remoção dessas opções e a ativação coerente dos recursos exigem revisar compatibilidade de dimensões de rede, herança de cérebros e migração dos experimentos existentes.
+**Estado atual:** a remoção dos interruptores CLI e a ativação coerente foram aplicadas no executor; as dimensões de rede e a herança são cobertas pelos testes da fábrica 2+X. O texto original é preservado somente como diagnóstico histórico.
 
 ### 4. Conhecimento espacial não é uma rota imposta
 

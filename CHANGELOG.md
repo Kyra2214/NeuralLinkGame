@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 — Reconciliação documental de opções CLI removidas
+
+- `docs/ENGINE.md` deixou de documentar `--individual-map-sensor` como opção existente/desativada.
+- `docs/AUDITS.md` passou a marcar o diagnóstico de flags antigas como histórico e removeu a recomendação legacy já concluída.
+- Módulo exclusivamente documental; sem execução de pytest.
+
 ## 2026-12-06 — Remoção completa do modo legacy de memória A→B
 
 - `_make_life` passou a exigir `PopulationMemoryManager` e usa exclusivamente os recursos de memória 2+X; foram removidos os condicionais, memórias e metadados do modo legacy.

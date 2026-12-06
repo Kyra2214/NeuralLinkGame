@@ -1456,7 +1456,7 @@ O log não apresenta uma contagem individual por subsistema, portanto este resul
 
 # Sensor de mapa individual e decisão enriquecida sobre ofertas espaciais
 
-Módulo: `neural_link_game/engine/individual_map.py`. Integração: `EpisodeRunner` (`individual_map_sensor_enabled`) e `examples/run_a_to_b_population.py` (`--individual-map-sensor`, desligado por padrão).
+Módulo: `neural_link_game/engine/individual_map.py`. Integração: `EpisodeRunner` (`individual_map_sensor_enabled`) e `examples/run_a_to_b_population.py`, que configura o sensor internamente para o executor A→B. A opção CLI histórica `--individual-map-sensor` não existe mais; o executor atual mantém esse recurso ativo.
 
 ## Fonte dos dados
 O mapa contém só o que esta vida conhece: células herdadas da linhagem, células que o próprio indivíduo alcançou e descobertas do chat que ele aceitou. O mapa global da população nunca é consultado. O cache é incremental (sem SQL por passo): é semeado uma vez, na primeira observação, a partir de `spatial_map_knowledge`, e depois atualizado em `_record_spatial_visit` (visita própria) e `accept_collective_map_message` (chat aceito). Células herdadas ou aceitas não contam como visita.
