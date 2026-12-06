@@ -1,3 +1,9 @@
+## 2026-12-06 — Auditoria do workflow Android
+
+- AUD-NEW-01: limpeza de APK agora filtra também pela branch de origem, evitando excluir artefatos homônimos de outras branches. Validação de execução em CI pendente.
+- AUD-NEW-02: corrigida a classificação documental de JUnit/Kotlin; o workflow executa `:app:testDebugUnitTest` como etapa informativa com `continue-on-error: true`, e publica relatórios quando existirem.
+- A mudança do filtro ainda aguarda CI; não declarar validação operacional concluída.
+
 # Changelog
 
 ## 2026-12-06 — Atualização do status canônico e operações
