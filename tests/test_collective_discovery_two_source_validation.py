@@ -137,3 +137,42 @@ def test_non_eligible_candidate_does_not_count_as_confirmation(tmp_path):
     assert memory.is_validated(
         "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     ) is False
+
+
+def test_duplicate_evidence_can_be_promoted_to_independent_confirmation(tmp_path):
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    evidence = {
+        "state": {"sensor": [0.1, 0.2], "sample": 10},
+        "action": {"move": [0.0, 1.0]},
+        "consequence": {"event": "safe-passage"},
+    }
+    params = {
+        "phase_id": "phase-a",
+        "phase_revision": 1,
+        "individual_id": "agent-a",
+        "generation": 0,
+        "episode_id": "life-a",
+        "tick": 10,
+        "context_id": "sector-a",
+        "metadata": evidence,
+    }
+
+    memory.classify_and_record("safe-route", **params, validated=False)
+    memory.classify_and_record("safe-route", **params, validated=True)
+
+    # A promoção da mesma evidência não substitui a segunda fonte independente.
+    assert memory.is_validated(
+        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) is False
+
+    memory.classify_and_record(
+        "safe-route",
+        **{**params, "individual_id": "agent-b", "episode_id": "life-b", "tick": 11},
+        validated=True,
+    )
+    assert memory.is_validated(
+        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+    ) is True
+    rewards = memory.pending_rewards()
+    assert len(rewards) == 1
+    assert rewards[0]["individual_id"] == "agent-a"
