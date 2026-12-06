@@ -181,6 +181,7 @@ class IndividualPlanner:
         novel_for_individual: bool,
         produced_new_information: bool,
         individual_map: IndividualSpatialMap,
+        confirmed_unproductive_repetition: bool = False,
     ) -> PlanEvaluation:
         """Avalia o passo ``tick`` com o conhecimento do momento."""
         plan = self.planning.current_plan
@@ -202,6 +203,7 @@ class IndividualPlanner:
             novel_for_individual=novel_for_individual,
             produced_new_information=produced_new_information,
             coherent_with_known_plan=coherent_known,
+            confirmed_unproductive_repetition=confirmed_unproductive_repetition,
         )
         current_knowledge = None
         if target is not None:
