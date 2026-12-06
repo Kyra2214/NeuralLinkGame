@@ -11,15 +11,15 @@ A auditoria é feita diretamente sobre o código do commit fixado, sem usar audi
 
 Há 12 revisões estáticas especializadas, seguidas por validação e síntese ponta a ponta. O estado é atualizado a cada publicação nesta branch.
 
-| Fase | Escopo | Estado após a publicação 5 |
+| Fase | Escopo | Estado após a publicação 7 |
 |---:|---|---|
 | 1 | Leitura integral da documentação e contratos oficiais | **Publicada** no commit `82269c704526d4fdb816d33ee7379e84dff602f9` |
 | 2 | Movimento, mundo, física, missão e ciclo do episódio | **Publicada** no commit `0da93bcbc9484af1b9deca44532713a01637374b` |
-| 3 | Sensores, observações, planejamento individual e interface cérebro–ação | **Publicada nesta atualização** |
-| 4 | Exploração, pressão exploratória, repetição, curiosidade e inatividade | **Publicada nesta atualização** |
-| 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | **Publicada nesta atualização** |
-| 6 | Pontuação, métricas, ranking e seleção evolutiva | **Publicada nesta atualização** |
-| 7 | Evolução populacional, reprodução, herança genética e diversidade | Aguardando análise |
+| 3 | Sensores, observações, planejamento individual e interface cérebro–ação | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
+| 4 | Exploração, pressão exploratória, repetição, curiosidade e inatividade | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
+| 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
+| 6 | Pontuação, métricas, ranking e seleção evolutiva | **Publicada** no commit `cdc619928ddd70052b15690d02d17fc9478a32e8` |
+| 7 | Evolução populacional, reprodução, herança genética e diversidade | **Publicada nesta atualização** |
 | 8 | Persistência, checkpoints, restauração e isolamento de experimentos | Aguardando análise |
 | 9 | Executor A→B e integração real ponta a ponta | Aguardando análise |
 | 10 | Serviço, execução ao vivo, recuperação e compatibilidade de regimes | Aguardando análise |
@@ -268,6 +268,40 @@ Contudo, não foi executado um cenário completo que conecte candidato inicial, 
 
 **Lacunas prioritárias:** (1) substituir a API de `-30` por uma operação que exija evidência contextual, ou encapsulá-la para impedir uso por contagem; (2) adicionar um produtor e teste integrado para `path.wrong`, sem derivá-lo de colisões; (3) comparar `score` e `stable` em benchmark multi-seed, incluindo recompensa tardia e seleção; (4) testar confirmação tardia com episódios presentes, ausentes, persistidos e restaurados; (5) alinhar `F1A1`, `F1A3`, `F1A4`, `ENGINE.md` e históricos sobre a chave estável, elitismo e regime padrão.
 
+## Fase 7 — Evolução populacional, reprodução, herança genética e diversidade
+
+**Resultado:** não foi confirmada violação das regras normativas fundamentais nesta fase. A reprodução nominal é de um progenitor por descendente, com cruzamento deliberadamente desligado; a cópia elitista preserva parâmetros/topologia e as mutações são derivadas de seeds. Foi confirmado um risco de colisão de identidades entre populações distintas e uma lacuna na configuração pública do regime de mutação pelo coordenador. A qualidade comportamental da evolução e da distância genética permanece não verificável sem experimentos.
+
+### GEN-01 — IDs da próxima população perdem a parte final do namespace
+
+**Classificação:** Risco arquitetural. **Gravidade:** Média.
+
+`evolution/breeding.py:62-64` constrói `next_population_id` como `g{generation}-{population_id[:28]}`. `PopulationFactory.create` aceita IDs de até 40 caracteres (`evolution/population.py:180-182`), mas `Population.__post_init__` verifica duplicatas de membros e cérebros apenas dentro da própria população (`population.py:50-62`). Portanto, duas populações válidas com o mesmo prefixo de 28 caracteres e sufixos distintos geram o mesmo ID para a população descendente e os mesmos IDs para todos os seus membros.
+
+Uma reprodução integrada, usando duas populações de entrada com prefixo comum de 28 caracteres e sufixos `-A` e `-B`, produziu o mesmo `g1-…` e os mesmos IDs `individual-000/001`; os pais registrados eram diferentes. Isso pode confundir agregadores, relatórios, comparações ou consumidores que assumam identidade global do indivíduo. A colisão em um repositório/experimento concreto não foi demonstrada; por isso o achado é risco, não violação comprovada. Não foi encontrado teste que verifique unicidade entre populações distintas ou que garanta a preservação do namespace de origem.
+
+### GEN-02 — A taxa de mutação não é parâmetro de primeira classe no coordenador
+
+**Classificação:** Conformidade parcial / lacuna de integração. **Gravidade:** Baixa.
+
+`PopulationBreeder` aceita `mutation_config` (`evolution/breeding.py:19-29`), mas `EvolutionCoordinator.__init__` não o expõe e instancia o breeder sem esse argumento (`evolution/coordinator.py:50-88`). O coordenador grava a configuração atual em metadados e a restaura de checkpoints (`coordinator.py:304-334, 438-447, 630-632`), mas o caminho público de construção do coordenador começa sempre com os defaults da mutação, salvo alteração direta do objeto interno `coordinator.breeder.mutation`. A mutação determinística funciona no breeder; o ponto é que um consumidor normal do coordenador não consegue declará-la pela API usada no exemplo oficial de evolução.
+
+Isso reduz a capacidade de comparar/configurar regimes de mutação sem acoplar o chamador a um detalhe interno. A documentação reconhece os valores como experimentais e a decisão de cruzamento desligado como intencional (`docs/DECISIONS.md:229-246`; `docs/ENGINE.md:573-612`); não se classifica a ausência de crossover como defeito.
+
+### GEN-03 — Diversidade genética é um proxy de parâmetros, sem evidência de diversidade funcional
+
+**Classificação:** Risco arquitetural documentado, não violação normativa. **Gravidade:** Média.
+
+`evolution/genome_distance.py:14-33` alinha parâmetros achatados por índice, preenche diferenças de comprimento com zeros e soma uma penalidade baseada na assinatura de topologia. Essa métrica alimenta a novidade genética do ranking e a escolha farthest-first (`evolution/evaluation.py:213-220, 227-249`; `evolution/diversity.py:65-99`). Em topologias heterogêneas, índices correspondentes podem representar conexões funcionalmente diferentes; distância elevada, portanto, não prova diversidade de comportamento nem que a escolha de progenitores evite convergência funcional. O próprio contrato de `ENGINE.md:584-610` a define como heurística de pesquisa e deixa sua qualidade/estabilidade para experimentos.
+
+Não foi localizado benchmark executado que compare a métrica com equivalência funcional, diversidade de comportamento ou sucesso evolutivo. A diversidade ativa reduz concentração somente dentro do conjunto de sobreviventes e não recupera diversidade já perdida; essa limitação é prevista em `docs/ENGINE.md:552-556` e `docs/DECISIONS.md:232, 241`.
+
+**Comportamentos conformes observados:** `PopulationBreeder` seleciona apenas entre sobreviventes; inicia a seleção de diversidade no sobrevivente melhor rankeado e adiciona progenitores por distância mínima ao conjunto já escolhido (`breeding.py:50-60`; `diversity.py:65-99`); descendentes não elitistas recebem um único `parent_id`, mutação de parâmetros e, se configurada, mutação topológica (`breeding.py:91-145`); a elite é clonada sem mutação e acompanha a ordem de ranking (`breeding.py:92-100`); seeds são validadas e usadas por `random.Random` para reprodução/mutação (`breeding.py:44-45, 91-115`; `mutation.py:49-75`; `topology.py:54-85`); o coordenador registra populações na genealogia antes e depois da reprodução (`coordinator.py:430-437`). A topologia experimental recusa remoção/poda que torne qualquer saída inalcançável (`topology.py:122-151, 172-182`).
+
+**Cobertura e limites:** foram lidos `tests/test_multi_generation_progression.py`, `tests/test_evolvable_topology.py`, `tests/test_topology_mutation_edges.py`, `tests/test_heterogeneous_topologies.py` e o teste de interface cooperativa que exercita a reprodução. Eles cobrem progressão/elite, determinismo topológico, operações de borda e topologias heterogêneas, mas não validam identidade global entre populações nem equivalência funcional da distância genética. Os arquivos de topologia/heterogeneidade declaram testes reservados ou não executados. Nesta fase, `compileall` passou e foi executada a reprodução integrada curta que confirmou GEN-01; `pytest` não está instalado no ambiente atual. Nenhum benchmark evolutivo foi executado.
+
+**Prioridades sugeridas:** (1) gerar IDs de descendentes sem truncamento ambíguo e testar colisões entre namespaces; (2) expor `MutationConfig` no coordenador e persistir/restaurar o mesmo valor pelo fluxo público; (3) executar comparações multi-seed entre mutação paramétrica, mutação topológica, diversidade genética e diversidade comportamental antes de tratar a heurística como evidência de exploração evolutiva.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -278,7 +312,8 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - Na Fase 4, a compilação estática `PYTHONPATH=src python -m compileall -q src tests` terminou com código 0. O `pytest` disponível no ambiente atual não foi localizado; não foi atribuído resultado de testes novos a esta fase. A reprodução da promoção por duas fontes da memória coletiva confirmou a perda de `record_green` descrita em EXP-01.
 - Na Fase 5, reproduções com a biblioteca padrão confirmaram: a mesma célula espacial em `ctx-a` e `ctx-b` cria duas classificações novas; e um relato inicial não elegível pode receber a reivindicação de +2 após duas confirmações válidas. O `pytest` continua indisponível no ambiente atual; nenhum teste automatizado foi tratado como aprovado nesta fase.
 - Na Fase 6, `PYTHONPATH=src python3 -m compileall -q src tests` foi executado no clone de trabalho; a reprodução com Python padrão confirmou os defaults `ScorePolicy=(2, 0, -1, -30, -1)`, `elite_count=1`, `ranking_mode="score"` e `stable_score=-29` para uma sequência bruta de `-37` contendo eventos não estacionários. A reprodução isolada de `apply_repeated_cell_penalty` confirmou `-30` sem evidência contextual; `git grep` no `src` do commit fixado encontrou somente a definição da API e somente a definição de `report_wrong_path`, sem produtores reais. Nenhum teste automatizado novo foi declarado aprovado.
-- `git status --short` permaneceu limpo na `main` após as execuções. Não foi feito build Android/JUnit nem benchmark em aparelho.
+- Na Fase 7, `PYTHONPATH=src python3 -m compileall -q src/neural_link_game/evolution src/neural_link_game/domain/brain.py` terminou com código 0. A reprodução integrada com populações de IDs distintos mas prefixo comum de 28 caracteres confirmou colisão do ID da próxima população e dos IDs de membros, com pais diferentes; nenhum código ou teste foi alterado. `pytest` não está instalado no ambiente atual e não foi executado. Os testes existentes foram lidos, não presumidos aprovados nesta fase.
+- O commit de referência de `main` permaneceu `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; nesta atualização, somente este documento de auditoria foi modificado. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
 
@@ -286,7 +321,8 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 |---:|---|---|---|
 | 1 | Fase 1 | `82269c704526d4fdb816d33ee7379e84dff602f9` | Enviada |
 | 2 | Fase 2 | `0da93bcbc9484af1b9deca44532713a01637374b` | Enviada |
-| 3 | Fase 3 | Este commit | Enviada nesta atualização |
-| 4 | Fase 4 | Este commit | Enviada nesta atualização |
-| 5 | Fase 5 | Este commit | Enviada nesta atualização |
-| 6 | Fase 6 | Este commit | Enviada nesta atualização |
+| 3 | Fase 3 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
+| 4 | Fase 4 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
+| 5 | Fase 5 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
+| 6 | Fase 6 | `cdc619928ddd70052b15690d02d17fc9478a32e8` | Enviada |
+| 7 | Fase 7 | Pendente | Preparada nesta atualização |
