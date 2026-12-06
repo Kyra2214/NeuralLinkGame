@@ -1967,7 +1967,17 @@ class EpisodeRunner:
             raise ValueError(
                 "Descoberta válida exige evidências de state, action e consequence."
             )
+        became_globally_validated = False
         if self.discovery_classifier is not None:
+            was_globally_validated = (
+                self.discovery_validation_checker(
+                    discovery_id,
+                    phase_id=self.phase.phase_id,
+                    phase_revision=self.phase.revision,
+                    context_id=context_id,
+                )
+                if self.discovery_validation_checker is not None else False
+            )
             classified_as_new = self.discovery_classifier(
                 discovery_id,
                 phase_id=self.phase.phase_id,
@@ -1990,6 +2000,9 @@ class EpisodeRunner:
                 # transforma o segundo observador no autor da descoberta.
                 # A recompensa continua pendente para o primeiro observador.
                 is_new = bool(classified_as_new and independently_validated)
+                became_globally_validated = bool(
+                    independently_validated and not was_globally_validated
+                )
             else:
                 is_new = classified_as_new
         if not isinstance(is_new, bool):
@@ -2023,6 +2036,7 @@ class EpisodeRunner:
             "discovery_id": discovery_id,
             "context_id": context_id,
             "metadata": details,
+            "globally_validated": became_globally_validated,
         }
         self.world.emit_event(
             "discovery.new" if is_new else "discovery.known",
@@ -2033,7 +2047,7 @@ class EpisodeRunner:
             cell = details.get("consequence", {}).get("cell", {})
             if is_new and isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
                 self._cell_discovery_observed.add((cell["x"], cell["y"]))
-        if is_new and discovery_id.startswith("spatial-cell:"):
+        if (is_new or became_globally_validated) and discovery_id.startswith("spatial-cell:"):
             cell = details.get("consequence", {}).get("cell", {})
             x, y = cell.get("x"), cell.get("y")
             if isinstance(x, int) and isinstance(y, int):

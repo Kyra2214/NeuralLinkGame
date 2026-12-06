@@ -711,13 +711,21 @@ class CollectiveMemory:
         with self._connection() as connection:
             rows = connection.execute(
                 """
-                SELECT record_id, individual_id, episode_id, tick, amount, created_at
-                FROM discovery_reward_claims
-                WHERE applied = 0
-                ORDER BY created_at, record_id
+                SELECT claims.record_id, claims.individual_id, claims.episode_id,
+                       claims.tick, claims.amount, claims.created_at,
+                       discoveries.discovery_id, discoveries.payload_json
+                FROM discovery_reward_claims AS claims
+                JOIN discoveries ON discoveries.record_id = claims.record_id
+                WHERE claims.applied = 0
+                ORDER BY claims.created_at, claims.record_id
                 """
             ).fetchall()
-        return tuple(dict(row) for row in rows)
+        rewards = []
+        for row in rows:
+            reward = dict(row)
+            reward["payload"] = json.loads(reward.pop("payload_json"))
+            rewards.append(reward)
+        return tuple(rewards)
 
     def mark_reward_applied(self, record_id: str) -> bool:
         now = time.time()

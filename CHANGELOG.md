@@ -1428,3 +1428,11 @@
 - PR #19 integrado à `main` em `c17f000`.
 - Teste de integração cobre troca de fase entre gerações, scheduler, provider, rebind, preservação dos cérebros, metadados e checkpoints.
 - CI #625 passou na etapa Python com cobertura instrumentada; percentual atualizado do orquestrador pendente de transcrição do log final.
+
+## 2026-12-06 — Correção da auditoria independente: Módulo 4
+
+- Promoções tardias de descobertas globais agora são identificadas quando a validação independente muda de falso para verdadeiro; o segundo observador não recebe classificação de descoberta nova nem bônus duplicado.
+- A confirmação tardia reinicia a pressão exploratória e o executor populacional reconhece tanto eventos de promoção quanto recompensas aplicadas após o encerramento do autor.
+- Recompensas pendentes expõem a identidade e o payload canônicos da descoberta; o log tardio registra a célula somente como diagnóstico, sem orientar indivíduos para B.
+- Regressão integrada cobre duas fontes, pressão verde única, recompensa única ao primeiro observador e célula canônica preservada.
+- Testes direcionados do módulo: 54 passaram; `compileall` e `git diff --check` passaram. O smoke populacional de 100 rodadas continua falhando com `sqlite3.OperationalError: database is locked` durante consolidação de memória, achado separado para o Módulo 5 (concorrência/persistência), não mascarado nesta correção.

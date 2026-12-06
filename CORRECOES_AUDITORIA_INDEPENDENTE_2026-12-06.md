@@ -116,11 +116,47 @@ PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
 
 ### Publicação e risco residual
 
-- SHA do commit/publicação: a registrar após o commit.
-- Confirmação remota: a registrar após o push.
+- SHA do commit/publicação: `9f0defb54d0ac32cbd272ea76cf74bbbd30b71f3` (`fix(discovery): canonicalize spatial identity and eligible rewards`).
+- Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `9f0defb54d0ac32cbd272ea76cf74bbbd30b71f3`.
 - Risco residual: registros espaciais antigos gravados com identidade contextual não são automaticamente mesclados por uma migração destrutiva; novas gravações respeitam a identidade canônica e bancos antigos devem ser reconciliados por migração explícita.
 
-## Módulos 4–11
+## Módulo 4 — Pressão exploratória e validação tardia
+
+**Situação:** corrigido e validado localmente; publicação pendente do commit exclusivo.
+
+### Achado investigado e causa
+
+- `EpisodeRunner.report_discovery()` consultava a validação depois de classificar o relato, mas calculava `is_new` como `classified_as_new and independently_validated`. Na promoção pela segunda fonte, a descoberta ficava validada, porém o evento era `discovery.known` sem qualquer sinal consumível pela pressão exploratória; a pressão podia permanecer estagnada.
+- O executor populacional atualizava `last_discovery_round` somente para `discovery.new`. Recompensas tardias eram aplicadas ao autor original, inclusive após sua morte, mas não reiniciavam o relógio de estagnação.
+
+### Correção e regressões
+
+- A transição `não validada → validada` agora é marcada explicitamente como `globally_validated`; ela reinicia `record_green()` para células espaciais sem converter o segundo relato em descoberta individual nem pagar bônus local duplicado.
+- O laço populacional reconhece a marca em `discovery.known` e atualiza o marco ao aplicar recompensa tardia. `CollectiveMemory.pending_rewards()` passa a devolver a identidade e o payload canônicos, e o log registra a célula apenas para rastreabilidade.
+- Adicionada regressão integrada em `tests/test_integration_consolidation.py` para duas fontes, pressão verde única, evento conhecido promovido, recompensa única ao primeiro observador e preservação da célula canônica.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
+  tests/test_integration_consolidation.py::test_late_independent_validation_resets_pressure_without_duplicate_bonus \
+  tests/test_collective_discovery_two_source_validation.py \
+  tests/test_example_run_a_to_b_main_loop.py
+54 passed in 1.08s
+
+PYTHONPATH=src python -m compileall -q src tests
+git diff --check
+```
+
+O smoke integrado de três indivíduos e 100 rodadas foi executado separadamente e falhou com `sqlite3.OperationalError: database is locked` em `PopulationMemoryManager.consolidate_and_release`; a falha é registrada como achado de concorrência/persistência do Módulo 5 e não foi mascarada no Módulo 4.
+
+### Publicação e risco residual
+
+- SHA do commit/publicação: a registrar após o commit exclusivo do Módulo 4.
+- Confirmação remota: a registrar após o push imediato.
+- Risco residual: a contenção SQLite na consolidação populacional permanece sem correção até o Módulo 5; a aplicação tardia reinicia a estagnação pelo marco de aplicação, sem usar a célula para orientar o comportamento.
+
+## Módulos 5–11
 
 Ainda não investigados. Serão registrados individualmente, na ordem da especificação, apenas depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 
