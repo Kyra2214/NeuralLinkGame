@@ -3262,3 +3262,11 @@ O teste foi ajustado para rejeitar -0.1 e renomeado para refletir o contrato. A 
 **Conclusão parcial:** o caminho de interpretação de mensagens recebidas e a consolidação canônica de `semantic-relation` possuem proteções explícitas contra a duplicação da mesma mensagem entre receptores. O depósito de chat também tem cursor e transação para não reaplicar mensagens arquivadas. Ainda não há evidência suficiente para explicar o banco histórico de 1,7 GB nem para atribuir a causa a uma dessas camadas.
 
 **Pendências que exigem evidência adicional:** (1) obter o banco preservado e o commit/schema exatos que o produziram; (2) comparar contagens por tabela, chaves e intervalos de origem; (3) decidir, com teste de contrato, se `SemanticMemory.record_outcome` precisa ser idempotente para repetição da mesma origem/episódio/tick. Não criar índice ou migrar dados antes dessa decisão, pois o histórico é append-only e observações distintas precisam continuar separadas.
+
+### Retificação de AUD-02/AUD-04 — nomenclatura e código vigente (2026-12-06)
+
+O trecho de AUD-02 que mostrava a identidade textual delimitada por dois-pontos é histórico e não representa mais a implementação atual. Na main examinada, `_export_for_consolidation()` monta um objeto JSON estruturado com namespace `collective-message`, `sender_id`, `episode_id` e `message_id`, e calcula seu digest. Isso evita colisões por concatenação ambígua, como IDs que contenham dois-pontos.
+
+A afirmação de AUD-04 também foi reavaliada contra a main atual: a busca no código de `src/` por `world-fact`, `world_fact`, `world-facts` e usos de `message_type` com esse tipo não encontrou produtor nem consumidor. As únicas ocorrências localizadas estão no texto histórico de AUDITS.md. Portanto, **não há base atual para atribuir a multiplicação a um caminho de `world-fact`**; a referência antiga fica preservada como histórico, mas está supersedida por esta verificação.
+
+Isso é diferente do nome de tabela `world_facts`: também não existe tabela com esse nome no schema atual. A camada espacial usa `cell_observations`/`collective_messages`, e a memória global de descobertas usa `discoveries`/`discovery_evidence`.
