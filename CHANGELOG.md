@@ -1467,3 +1467,8 @@
 - Passos sem deslocamento não recebem proteção automática.
 - Confirmação contextual explícita de repetição improdutiva continua prevalecendo.
 - Adicionado teste de regressão para mudança de direção durante exploração.
+
+## 2026-12-06 — Cobertura explícita do mapa espacial herdado
+
+- Ampliado o teste de herança para confirmar que células ancestrais chegam ao `IndividualSpatialMap` usado pelo agente, além de permanecerem consultáveis no histórico de conhecimento do mundo.
+- Nenhuma alteração funcional no mecanismo de herança: a inspeção estática confirmou o fluxo de registros espaciais ancestrais até a semeadura do mapa individual.
