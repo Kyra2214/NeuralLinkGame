@@ -1,3 +1,21 @@
+## Auditoria do workflow Android — 2026-12-06
+
+### AUD-NEW-01 — limpeza de APK sem isolamento por branch
+
+**Classificação inicial:** defeito confirmado no workflow; correção aplicada.
+
+**Evidência:** `.github/workflows/android-apk.yml` lista os artefatos do repositório e filtrava apenas pelo nome `NeuralLinkGame-debug-apk` e pelo ID diferente do artefato atual. Como a API lista artefatos de diferentes execuções e branches, um push na `main` podia excluir artefatos de PRs ou de outras branches com o mesmo nome.
+
+**Correção:** a seleção agora exige também `artifact.workflow_run.head_branch === currentBranch`, em que `currentBranch` é derivada de `context.ref`. A limpeza permanece limitada a execuções push na `main`, conforme a condição externa existente.
+
+**Validação pendente:** executar o workflow em CI e conferir o log de limpeza, incluindo a preservação de artefatos de outra branch. A inspeção estática confirma o filtro; ainda não há execução que prove o comportamento real da API.
+
+### AUD-NEW-02 — estado JUnit/Kotlin descrito incorretamente
+
+**Classificação:** divergência documental confirmada; correção documental aplicada.
+
+O workflow atual contém `:app:testDebugUnitTest` com `continue-on-error: true` e publica o relatório quando disponível. Portanto, JUnit/Kotlin é executado de forma informativa e não bloqueante; não é correto dizer que o workflow não o executa. Isso também não equivale a validação obrigatória: falhas JUnit não reprovam o job.
+
 # Audits
 
 ## Módulo: atualização do status canônico e operações — 2026-12-06
