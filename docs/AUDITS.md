@@ -3456,3 +3456,8 @@ O indivíduo recebe o mapa herdado ao nascer. Assim, a ausência de descoberta g
 - `IndividualPlanner` agora trata progresso em direção ao destino declarado pelo próprio indivíduo como coerência de plano mesmo quando o destino ainda é desconhecido. Uma confirmação D9 externa não sobrepõe uma tentativa coerente de cumprir a missão.
 - `EpisodeRunner.step()` expõe `action_relevant=True` para que o chamador proteja espera ou ação contextual necessária sem deslocamento. Eventos observados de coleta, abertura, ativação e conclusão também reiniciam o contador.
 - Teste de regressão cobre a proteção de tentativa coerente rumo a destino desconhecido e o reset da inatividade por ação relevante.
+
+
+### Estado de validação após as correções
+
+A revisão final da referência remota confirmou a branch em `868ee74d37210b22430a1550571398f67eb8cea1`. O compare com `main` reporta 50 commits à frente e 6 atrás. O status combinado do commit não contém checks e não há workflow de push associado: o workflow atual só executa push na `main` e pull request. Nenhum PR foi aberto e nenhum teste foi executado nesta sessão. Portanto, as regressões estão escritas, mas permanecem **não validadas por execução**. Não fazer merge ou rebase sem primeiro reconciliar os seis commits de diferença.
