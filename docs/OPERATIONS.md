@@ -1151,7 +1151,9 @@ ExecutionBudget permite limitar passos de população, tempo de parede, quantida
 
 ## Broad phase de colisões
 
-PhysicsSystem calcula AABBs dos círculos e retângulos e usa sweep-and-prune no eixo X, filtrando sobreposição no eixo Y. Somente pares candidatos seguem para os resolvedores geométricos já existentes. last_candidate_pairs e last_possible_pairs ficam disponíveis para instrumentação. A correção geométrica permanece na narrow phase; medições de desempenho e comparação com o algoritmo anterior ficam reservadas à validação final.
+PhysicsSystem calcula AABBs dos círculos e retângulos e usa sweep-and-prune no eixo X, filtrando sobreposição no eixo Y. Somente pares candidatos seguem para os resolvedores geométricos já existentes. last_candidate_pairs e last_possible_pairs ficam disponíveis para instrumentação. A correção geométrica permanece na narrow phase.
+
+A validação direcionada da Fase 4 executada em 2026-12-06 aprovou 50 testes de movimento, colisões, geometria, limites, broad phase e cenários de interação. Os cenários preparados de círculo-círculo, círculo-parede, limites do mundo e zona de perigo também passaram diretamente. Isso não substitui medições de desempenho, comparação com algoritmo anterior, inspeção visual ou validação em aparelho; esses itens permanecem reservados à validação final.
 
 
 ## Auditoria lógica da memória coletiva

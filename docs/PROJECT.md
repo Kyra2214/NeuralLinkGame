@@ -821,7 +821,7 @@ Dar consistência física ao ambiente e às interações.
 
 **Entrega:** o círculo se movimenta e colide de maneira previsível.
 
-**Estado:** integração, colisões e zonas iniciais implementadas em código; cenários de validação preparados, mas não executados. CP-093 corrige a distância e a normal do contato círculo-retângulo usando segmentos em coordenadas do mundo, inclusive com rotação e escala não uniforme, e adiciona regressão geométrica. CP-094 resolve contatos simultâneos nos dois eixos ao alcançar cantos dos limites, tanto para círculos quanto para retângulos, com regressões dedicadas. Validação final permanece pendente.
+**Estado:** integração, colisões e zonas iniciais implementadas em código. CP-093 corrige a distância e a normal do contato círculo-retângulo usando segmentos em coordenadas do mundo, inclusive com rotação e escala não uniforme, e adiciona regressão geométrica. CP-094 resolve contatos simultâneos nos dois eixos ao alcançar cantos dos limites, tanto para círculos quanto para retângulos, com regressões dedicadas. Na validação direcionada da branch `audit/phase-4-physics-validation-2026-12-06`, os testes de movimento, colisões, geometria, limites, broad phase e cenários passaram: **50 testes**; os quatro cenários preparados (círculo-círculo, círculo-parede, limites e zona de perigo) também passaram diretamente. A fase permanece implementada em parte: validação visual/aparelho, benchmark e combinações físicas não cobertas continuam pendentes.
 
 ## Fase 5: editor visual de fases, núcleo
 

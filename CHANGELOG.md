@@ -1,3 +1,11 @@
+## 2026-12-06 — Fase 4: validação física direcionada
+
+- Criada a branch de trabalho `audit/phase-4-physics-validation-2026-12-06` a partir da Fase 3 publicada.
+- Executados os testes direcionados de movimento, colisões, geometria círculo-retângulo, limites do mundo, broad phase e cenários de interação: **50 passed**.
+- Validados diretamente os quatro cenários preparados: círculo-círculo, círculo-parede, limites do mundo e zona de perigo; todos emitiram os contatos/eventos esperados e mantiveram as invariantes verificadas.
+- A validação confirma apenas o escopo Python direcionado. Não comprova inspeção visual, execução Android/aparelho, todas as combinações físicas ou benchmark de desempenho; a Fase 4 permanece implementada em parte.
+- Nenhum código de produção, Kotlin ou teste foi alterado nesta etapa; apenas a documentação de estado foi atualizada.
+
 ## 2026-12-06 — Fase 3: reconciliação documental das regras
 
 - Reconciliada a regra oficial com o runtime de `b82e99b`: a terceira entrada na mesma célula nunca gera `-30`; repetição improdutiva é avaliada separadamente pela D9.
