@@ -1,3 +1,15 @@
+## AUD-NEW-04 — promoção de evidência duplicada
+
+**Classificação:** defeito confirmado e correção aplicada; validação de suíte pendente.
+
+**Evidência:** `discovery_evidence` usa `evidence_id` como chave única. O antigo `INSERT OR IGNORE` descartava uma segunda submissão da mesma evidência, mesmo quando ela passava de `validated=False` para `validated=True`. Assim, `independent_confirmation` permanecia falso e a observação não podia contribuir para a confirmação independente.
+
+**Correção:** o insert agora usa `ON CONFLICT(evidence_id) DO UPDATE` e promove `independent_confirmation` com `MAX(valor_existente, valor_novo)`. A operação é monotônica: uma evidência elegível não volta a ser inelegível por uma repetição posterior.
+
+**Regressão:** `test_duplicate_evidence_can_be_promoted_to_independent_confirmation` cobre promoção da mesma evidência, preservação da exigência de duas fontes distintas, validação após a segunda fonte e recompensa ao primeiro autor.
+
+**Validação pendente:** executar o teste focado e a suíte completa; confirmar CI no commit que contém a correção e o teste.
+
 ## AUD-NEW-03 — fallback de publicação não é resistente a encerramento abrupto
 
 **Classificação:** limitação de durabilidade/atomicidade confirmada; não corrigida nesta etapa.
