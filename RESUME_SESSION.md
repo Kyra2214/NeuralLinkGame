@@ -539,3 +539,12 @@ Lacunas prioritárias:
 - Testes de regressão escritos em `tests/test_individual_planning.py`; ainda não executados nesta sessão.
 - E-003 permanece aberto: não foi criada heurística automática frágil para D9/-30.
 - Nenhuma alteração em reward, pressão global, fitness, seleção, herança ou missão.
+
+## Correção — replanejamento e sequência D9 (2026-12-06)
+
+- Identificado E-005: `replanned_action` entrava diretamente em `purposeful`, permitindo que a mera declaração de novo plano apagasse a sequência de repetição.
+- Corrigido `ContextualPlanning.assess()`: replanejar isoladamente não é ação com propósito e preserva a sequência sem gerar punição automática.
+- Evidência real da ação (exploração coerente, informação nova, necessidade ou ameaça observada) continua podendo zerar a sequência.
+- Repetição explicitamente comprovada continua contando no passo de replanejamento.
+- Testes adicionados em `tests/test_repetition.py`; não executados nesta sessão.
+- D9 ainda aguarda produtor contextual automático seguro no fluxo populacional (E-003).
