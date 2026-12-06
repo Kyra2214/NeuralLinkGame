@@ -13,7 +13,7 @@ class EditorDraftSensorTest {
         start = Cell(0, 0),
         goal = Cell(11, 11),
         blocks = listOf(
-            GridBlock(BlockType.Enemy, 5, 5, 1, 1, behavior = "pursue"),
+            GridBlock(BlockType.Enemy, 5, 5, 1, 1, behavior = "pursue", targetEntityId = "block-0002"),
         ),
     )
 

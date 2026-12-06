@@ -69,6 +69,6 @@ class EditorDraftHierarchyTest {
         val deleted = moved.draft.deleteLayer(secondId)
         assertNull(deleted.error)
         assertEquals("default", deleted.draft.activeLayerId)
-        assertEquals(1, deleted.draft.layers.size)
+        assertEquals(2, deleted.draft.layers.size)
     }
 }

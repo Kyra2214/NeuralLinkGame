@@ -173,8 +173,8 @@ class EditorDraftEditingTest {
         val result = original.pasteBlocks(clipboard, deltaCol = 2, deltaRow = 3)
 
         assertNull(result.error)
-        assertEquals(GridBlock(BlockType.Wall, 3, 4, 2, 1, 90.0), result.draft.blocks[0])
-        assertEquals(GridBlock(BlockType.Hazard, 6, 4, 1, 1), result.draft.blocks[1])
+        assertEquals(GridBlock(BlockType.Wall, 3, 4, 2, 1, 90.0), result.draft.blocks[1])
+        assertEquals(GridBlock(BlockType.Hazard, 6, 4, 1, 1), result.draft.blocks[2])
     }
 
     @Test

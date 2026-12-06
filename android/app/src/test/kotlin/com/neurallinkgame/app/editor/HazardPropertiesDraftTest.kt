@@ -52,7 +52,7 @@ class HazardPropertiesDraftTest {
     fun customRadiusControlsCircularHitTesting() {
         val result = draft().updateBlock(0, BlockType.Trap, 1, 1, radius = 0.2)
         assertNull(result.error)
-        assertFalse(result.draft.blocks.single().covers(Cell(3, 2)))
+        assertFalse(result.draft.blocks[0].covers(Cell(3, 2)))
     }
 
     @Test

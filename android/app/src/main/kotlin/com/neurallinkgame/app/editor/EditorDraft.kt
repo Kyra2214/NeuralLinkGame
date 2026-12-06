@@ -270,9 +270,9 @@ data class EditorDraft(
     private fun insideGrid(block: GridBlock): Boolean {
         val angle = Math.toRadians(block.rotationDegrees)
         val halfX = if (block.type.circular) block.radius else
-            (block.w * abs(cos(angle)) + block.h * abs(sin(angle))) / 2.0
+            (block.physicalWidth * abs(cos(angle)) + block.physicalHeight * abs(sin(angle))) / 2.0
         val halfY = if (block.type.circular) block.radius else
-            (block.w * abs(sin(angle)) + block.h * abs(cos(angle))) / 2.0
+            (block.physicalWidth * abs(sin(angle)) + block.physicalHeight * abs(cos(angle))) / 2.0
         val centerX = block.col + block.footprintWidth / 2.0 + block.offsetX
         val centerY = block.row + block.footprintHeight / 2.0 + block.offsetY
         return centerX - halfX >= -1e-9 && centerY - halfY >= -1e-9 &&
@@ -281,12 +281,13 @@ data class EditorDraft(
 
     /** Colisão por células realmente tocadas pela forma, inclusive fora do footprint inteiro. */
     private fun overlaps(first: GridBlock, second: GridBlock): Boolean {
-        if (!first.type.blocksPath || !second.type.blocksPath) return false
+        if ((!first.type.blocksPath && first.type != BlockType.Path) ||
+            (!second.type.blocksPath && second.type != BlockType.Path)) return false
         val angle = Math.toRadians(first.rotationDegrees)
         val halfX = if (first.type.circular) first.radius else
-            (first.w * abs(cos(angle)) + first.h * abs(sin(angle))) / 2.0
+            (first.physicalWidth * abs(cos(angle)) + first.physicalHeight * abs(sin(angle))) / 2.0
         val halfY = if (first.type.circular) first.radius else
-            (first.w * abs(sin(angle)) + first.h * abs(cos(angle))) / 2.0
+            (first.physicalWidth * abs(sin(angle)) + first.physicalHeight * abs(cos(angle))) / 2.0
         val centerX = first.col + first.footprintWidth / 2.0 + first.offsetX
         val centerY = first.row + first.footprintHeight / 2.0 + first.offsetY
         val minCol = kotlin.math.floor(centerX - halfX - 0.5).toInt().coerceAtLeast(0)
@@ -1098,17 +1099,18 @@ data class EditorDraft(
                 return EditResult(this, "A rota ultrapassaria os limites seguros do obstáculo móvel.")
             }
         }
-        val circularRadius = when (type) {
+        val defaultRadius = when (type) {
             BlockType.Trap -> maxOf(0.5, minOf(width, height) / 2.0)
             BlockType.Hazard, BlockType.SafeZone -> maxOf(0.75, minOf(width, height) / 2.0)
             BlockType.Enemy -> 0.4
             else -> null
         }
-        val nextRadius = when (type) {
+        val nextRadiusOverride = when (type) {
             BlockType.Trap, BlockType.Hazard, BlockType.SafeZone, BlockType.Enemy ->
-                radius ?: if (type == block.type) block.radius else circularRadius
+                radius ?: if (type == block.type) block.radiusOverride else null
             else -> null
         }
+        val nextRadius = nextRadiusOverride ?: defaultRadius
         val nextDamage = if (type == BlockType.Trap || type == BlockType.Hazard) damage ?: block.damage else 1.0
         val nextTrigger = if (type == BlockType.Trap || type == BlockType.Hazard) triggerMode ?: block.triggerMode else "contact"
         val nextTriggerRange = if (type == BlockType.Trap || type == BlockType.Hazard) triggerRange ?: block.triggerRange else 1.0
@@ -1194,7 +1196,7 @@ data class EditorDraft(
             maximumImpulse = maximumImpulse ?: block.maximumImpulse,
             teleporterPairId = (teleporterPairId ?: block.teleporterPairId).trim(),
             route = nextRoute, speed = nextSpeed, loop = nextLoop,
-            radiusOverride = nextRadius, damage = nextDamage, triggerMode = nextTrigger,
+            radiusOverride = nextRadiusOverride, damage = nextDamage, triggerMode = nextTrigger,
             triggerRange = nextTriggerRange, delaySeconds = nextDelay,
             behavior = nextBehavior, targetEntityId = nextTargetId, guardTargetId = nextGuardTargetId,
             detectionRange = nextDetectionRange, fovDegrees = nextFov, guardRadius = nextGuardRadius,
@@ -1293,17 +1295,22 @@ data class EditorDraft(
                             if (it.targetEntityId.isNotBlank()) properties.put("target_entity_id", it.targetEntityId)
                         }
                         BlockType.Crate -> properties.put("auto_pickup", it.autoPickup).put("maximum_impulse", it.maximumImpulse)
-                        BlockType.Trap, BlockType.Hazard -> properties.put("radius", it.radius)
-                            .put("damage", it.damage).put("trigger", it.triggerMode)
-                            .put("trigger_range", it.triggerRange).put("delay_seconds", it.delaySeconds)
-                        BlockType.SafeZone -> properties.put("radius", it.radius)
+                        BlockType.Trap, BlockType.Hazard -> {
+                            if (it.radiusOverride != null) properties.put("radius", it.radiusOverride)
+                            properties.put("damage", it.damage).put("trigger", it.triggerMode)
+                                .put("trigger_range", it.triggerRange).put("delay_seconds", it.delaySeconds)
+                        }
+                        BlockType.SafeZone -> if (it.radiusOverride != null) {
+                            properties.put("radius", it.radiusOverride)
+                        }
                         BlockType.Floor -> if (it.colorOverride != null) properties.put("color", it.colorOverride)
                         BlockType.Path -> {
                             properties.put("thickness", it.thickness)
                             if (it.colorOverride != null) properties.put("color", it.colorOverride)
                         }
                         BlockType.Enemy -> {
-                            properties.put("radius", it.radius).put("behavior", it.behavior)
+                            if (it.radiusOverride != null) properties.put("radius", it.radiusOverride)
+                            properties.put("behavior", it.behavior)
                                 .put("speed", it.speed).put("detection_range", it.detectionRange)
                                 .put("fov_degrees", it.fovDegrees).put("guard_radius", it.guardRadius)
                                 .put("objective", it.objective).put("loop", it.loop)

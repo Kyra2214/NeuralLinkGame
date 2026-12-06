@@ -3204,3 +3204,18 @@ O build Android da CI #623 falhou em ` :app:compileDebugKotlin `; permanece fora
 - Adicionado teste de integração com `PopulationFactory` e episódios reais, exercitando duas gerações, avanço do scheduler, chamada do provider, rebind de episódios, preservação de cérebro/IDs, atualização de metadados e checkpoints de fronteira/final.
 - CI #625 concluiu com sucesso a etapa Python instrumentada e o relatório de cobertura. A cobertura atualizada do orquestrador será registrada assim que o log final estiver disponível.
 - Nenhuma alteração de produção nessa complementação.
+
+
+## AUD-05 — Falhas JUnit Kotlin após correção de compilação (2026-12-06)
+
+A execução 47646547874 compilou os testes Kotlin e executou 119 testes, dos quais 8 falharam. O relatório JUnit foi inspecionado. As falhas foram classificadas e corrigidas nesta revisão:
+
+- EditorDraftEditingTest: a expectativa de colagem ignorava o bloco já existente no rascunho; os índices foram corrigidos para refletir a inserção ao final da lista.
+- EditorDraftEditingTest: ao mudar para um elemento circular, o raio calculado era materializado como override explícito. Agora o raio padrão permanece derivado do tipo e das dimensões; somente raios personalizados são overrides.
+- PersistedGridDraftRoundTripTest e SavedPhaseEditorMetadataParsingTest: a serialização gravava o raio calculado como personalizado. toParams() agora inclui radius somente quando existe radiusOverride; raios personalizados continuam preservados.
+- EditorDraftHierarchyTest: a expectativa foi corrigida. Ao excluir uma das duas camadas adicionais, permanecem a Principal e a outra camada (2 no total).
+- EditorDraftPathDrawingTest: colisões de caminhos com bloqueadores eram ignoradas porque Path.blocksPath=false. A validação agora verifica interseção geométrica entre caminhos e elementos bloqueadores, usando a espessura física real do caminho.
+- EditorDraftSensorTest: o cenário de perseguição não fornecia o alvo obrigatório; o fixture agora declara um ID de alvo.
+- HazardPropertiesDraftTest: o teste usava single() em um rascunho com três elementos; passou a inspecionar o bloco editado.
+
+A correção não relaxa a validação de alvos de inimigos nem transforma caminhos em bloqueadores de navegação. A etapa JUnit deverá ser tornada bloqueante após confirmar os testes verdes em CI; o status geral do workflow, sozinho, não basta para declarar sucesso.
