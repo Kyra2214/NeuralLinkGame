@@ -73,6 +73,9 @@ def test_add_neuron_respects_the_per_layer_limit_without_mutating_source():
     network = NeuralNetwork(NeuralNetworkConfig(3, (2,), 2), seed=3)
     mutator = EvolvableTopologyMutator(TopologyMutationConfig(
         add_neuron_probability=1,
+        remove_neuron_probability=0,
+        prune_connection_probability=0,
+        regrow_connection_probability=0,
         maximum_neurons_per_layer=2,
     ))
 
