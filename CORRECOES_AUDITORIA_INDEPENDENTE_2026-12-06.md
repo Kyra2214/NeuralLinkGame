@@ -52,7 +52,7 @@ Uma execução exploratória inicial, antes de atualizar as expectativas dos tes
 
 - SHA do commit/publicação: `9e88d9c4238a38bfd33c159a4a758f2b21c8f6ff` (`fix(penalties): enforce official penalty contracts`).
 - Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou o mesmo SHA; branch local acompanha `origin/fix/audit-independent-2026-12-06` e estava limpa após a publicação.
-- Risco residual principal: o arquivo da auditoria independente citado na especificação está ausente; comparações exatas com suas evidências não são possíveis até recuperá-lo. O campo legado `repeated_cell` ainda aparece em serialização, mas nenhuma API pode aplicá-lo.
+- Risco residual principal do Módulo 1: o campo legado `repeated_cell` ainda aparece em serialização, mas nenhuma API pode aplicá-lo.
 
 ## Módulo 2 — Sensores e localização de B
 
@@ -83,8 +83,8 @@ PYTHONPATH=/tmp/nlg-pytest:src python -m pytest -q \
 
 ### Publicação e risco residual
 
-- SHA do commit/publicação: a registrar após o commit.
-- Confirmação remota: a registrar após o push.
+- SHA do commit/publicação: `74a3168dc22b37c9dbbb35f53a233fd7f5e00827` (`fix(sensors): prevent unauthorized goal leakage`).
+- Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `74a3168dc22b37c9dbbb35f53a233fd7f5e00827`.
 - Risco residual: `GoalVectorSensor` continua disponível somente quando uma fase declara explicitamente `allow_goal_guidance`; essa exceção documentada não é usada pelos exemplos A→B. A proteção de sensores customizados construídos manualmente fora das fábricas continua responsabilidade do chamador.
 
 ## Módulos 3–11
