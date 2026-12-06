@@ -3525,3 +3525,16 @@ A revisão final da referência remota confirmou a branch em `868ee74d37210b2243
 **Próxima investigação necessária:** definir evidências observáveis e auditáveis de repetição improdutiva (por exemplo, repetição de sequência estado/ação/resultado sem mudança relevante, sem plano válido e sem interação), verificar como os indivíduos declaram/alteram planos e construir casos positivos e negativos antes de ligar o sinal no executor populacional. Nenhum dado do objetivo final pode entrar nessa classificação.
 
 **Validação:** confirmado por inspeção estática dos contratos e do fluxo; testes ainda não executados. Não declarar D9 ou -30 plenamente operacionais até existir produtor contextual e regressões de exploração legítima.
+
+
+### Achado E-004 — exploração em área conhecida era classificada automaticamente como sem propósito
+
+**Classificação: conflito confirmado com o princípio de exploração como eixo central; correção implementada.**
+
+- O planejador reconhecia como exploração contextualizada apenas um destino classificado como desconhecido. Quando o mapa herdado já continha a célula, o modo neural `explore` podia ser tratado como ação sem propósito, mesmo com deslocamento coerente com a intenção declarada.
+- Isso confundia novidade espacial individual com investigação. Conhecimento herdado não significa que a área esteja esgotada: o indivíduo pode revisitar, testar hipóteses, procurar detalhes ou produzir informação sem entrar em uma célula inédita.
+- Corrigido em `ContextualPlanning.assess()`: uma ação coerente com um plano explicitamente declarado como `explore` permanece purposeful mesmo se o destino já for conhecido. A proteção não se aplica quando existe confirmação contextual explícita de repetição improdutiva.
+- Testes de regressão cobrem exploração de célula conhecida/herdada sem descoberta imediata e garantem que a confirmação explícita de ciclo improdutivo não seja mascarada pela intenção `explore`.
+- Nenhuma regra de recompensa, pressão global, fitness, seleção, herança ou missão foi alterada.
+
+**Limite preservado:** E-003 continua aberto. A correção impede um falso negativo na avaliação da exploração, mas não inventa um classificador automático para D9/-30. Reentrada, ausência de descoberta e intenção declarada isoladamente continuam insuficientes para provar andar a esmo.
