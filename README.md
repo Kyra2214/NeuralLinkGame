@@ -16,6 +16,10 @@ O projeto começa com um ambiente mínimo: uma bola precisa encontrar a linha de
 
 O protótipo atual combina um núcleo Python de simulação, percepção, redes neurais, população/evolução e memória com uma interface Android Kotlin/Compose conectada por uma fachada JSON. O foco principal é o motor/cérebro: receber um objetivo e permitir que os agentes descubram como agir, sem receber trajetórias ou estratégias prontas. O editor e a visualização são ferramentas de laboratório, não o produto final.
 
+## Regras fundamentais do projeto
+
+As regras obrigatórias para missão sem pistas, punições, bônus, prioridade entre missão e pesquisa e obediência permanente estão em [REGRAS_DO_PROJETO.md](REGRAS_DO_PROJETO.md). Esse documento deve ser consultado antes de qualquer alteração que afete o comportamento ou a avaliação dos indivíduos.
+
 ## Princípios
 
 1. **Implementação autoral:** o núcleo neural, o aprendizado, a evolução, a memória e a lógica dos experimentos serão desenvolvidos neste projeto.
