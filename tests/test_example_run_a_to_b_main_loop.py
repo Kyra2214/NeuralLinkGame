@@ -705,3 +705,38 @@ def test_real_round_scope_keeps_the_run_consistent_over_many_rounds(tmp_path, en
     code, out = launch(tmp_path, population=2, steps=25)
     assert code == 1
     assert summary(out)["population_steps"] == 25
+
+@pytest.mark.parametrize("value", ["../escape", "nested/name", "a\\b", ".", "é", ""])
+def test_experiment_id_rejects_path_components_before_creating_files(tmp_path, value):
+    output = tmp_path / "out" / "result.json"
+    memory = tmp_path / "memory"
+    with pytest.raises(SystemExit) as error:
+        mod.main([
+            "--experiment-id", value, "--population-size", "1",
+            "--max-population-steps", "1", "--output", str(output),
+            "--memory-dir", str(memory),
+        ])
+    assert error.value.code == 2
+    assert not output.parent.exists()
+    assert not memory.exists()
+
+
+def test_experiment_id_is_canonicalized_to_lowercase():
+    assert mod._normalize_experiment_id("Exp-005_A") == "exp-005_a"
+
+
+def test_nonempty_memory_directory_is_refused_without_modification(tmp_path):
+    memory = tmp_path / "memory"
+    memory.mkdir()
+    sentinel = memory / "keep.txt"
+    sentinel.write_text("existing experiment data", encoding="utf-8")
+    output = tmp_path / "out" / "result.json"
+    with pytest.raises(SystemExit) as error:
+        mod.main([
+            "--experiment-id", "second-experiment", "--population-size", "1",
+            "--max-population-steps", "1", "--output", str(output),
+            "--memory-dir", str(memory),
+        ])
+    assert error.value.code == 2
+    assert sentinel.read_text(encoding="utf-8") == "existing experiment data"
+    assert not output.parent.exists()

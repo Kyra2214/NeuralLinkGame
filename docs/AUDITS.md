@@ -3335,3 +3335,9 @@ Foi reforçado o smoke test real 2+X para verificar que os caminhos de todas as 
 O executor `run_a_to_b_population` não instancia `RunRecoveryJournal` nem `GenerationCheckpointRepository`. Ele grava um resumo com `stop_reason=interrupted` quando recebe `KeyboardInterrupt`, preserva os bancos individuais ativos e recusa reabrir diretório de memória não vazio. Portanto, **não oferece retomada da população após reinício**; o `RunRecoveryJournal` é usado por outros caminhos (`EvolutionCoordinator`/serviço), não por este executor.
 
 **Classificação:** limitação funcional confirmada, não corrupção de dados. Os bancos ativos e seus caminhos são preservados, mas o estado da população não é reconstruído. Não implementar retomada parcial fingindo continuidade; uma retomada real exigiria checkpoint consistente de população, estado de cada vida, cursor de mensagens e vínculos de memória.
+
+### Frente 4 — identificador de experimento seguro e diretório de memória não reutilizável
+
+A leitura do CLI encontrou que `experiment_id` era interpolado diretamente em `artifacts/{experiment_id}` após apenas `lower()`. Valores como `../escape` ou `nested/name` podiam escapar da raiz padrão de artefatos. A correção adiciona `_normalize_experiment_id()`, aceita apenas ASCII alfanumérico, `_` e `-`, e normaliza para minúsculas antes de usar o ID em caminhos e metadados.
+
+Também foram adicionadas regressões que garantem que IDs inválidos são recusados antes de criar arquivos, que a normalização é consistente e que um diretório de memória não vazio é recusado sem tocar no conteúdo existente. A concorrência simultânea sobre o mesmo diretório vazio continua como risco separado; a verificação atual de diretório não é um lock interprocesso.

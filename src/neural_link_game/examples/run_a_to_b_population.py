@@ -42,6 +42,19 @@ from neural_link_game.memory.population_memory import PopulationMemoryManager
 
 GOAL = Vector2(300.0, 200.0)
 DEFAULT_EXPERIMENT_ID = "a-to-b-2plusx"
+
+
+def _normalize_experiment_id(value: str) -> str:
+    """Return a filesystem-safe, canonical experiment identifier."""
+    if (
+        not value
+        or not value.isascii()
+        or any(not (character.isalnum() or character in "_-") for character in value)
+    ):
+        raise ValueError(
+            "--experiment-id deve conter apenas letras ASCII, números, '_' ou '-'."
+        )
+    return value.lower()
 SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 
 
@@ -408,10 +421,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.penalty_regime = "legacy"
     if args.experiment_id is None:
         args.experiment_id = DEFAULT_EXPERIMENT_ID
+    try:
+        args.experiment_id = _normalize_experiment_id(args.experiment_id)
+    except ValueError as exc:
+        parser.error(str(exc))
     experiment_id = args.experiment_id
     if args.population_size < 1:
         parser.error("--population-size deve ser positivo.")
-    default_root = f"artifacts/{args.experiment_id.lower()}"
+    default_root = f"artifacts/{experiment_id}"
     if args.output is None:
         args.output = Path(default_root) / "result.json"
     if args.memory_dir is None:
