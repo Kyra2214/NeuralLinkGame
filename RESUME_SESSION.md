@@ -493,3 +493,15 @@ Lacunas prioritárias:
 - Conflitos confirmados: D9 trata reentrada recente como repetição improdutiva sem prova contextual suficiente; regime contextual desliga -50 por inatividade e não implementa -30 condicional; D9 depende de flag independente e pode ficar desligado; docstring do regime está desatualizada sobre pressão.
 - Conformidades: pressão global permanece ativa nos dois regimes e reinicia em descoberta global nova; D8/D9 examinado não consulta B oculto nem fornece rota; não foi encontrado produtor ativo de `path.wrong` no fluxo revisado.
 - Não integrar ainda. Não houve alteração de código nem execução de pytest/CI nesta revisão estática. Próxima etapa: corrigir os critérios e acrescentar regressões descritas em `docs/AUDITS.md`, sem alterar regras de reward/fitness ou seleção.
+
+
+## Retomada — correção das penalidades conforme regras fundamentais (2026-12-06)
+
+- Branch: `audit/penalty-domain-rule-2026-12-06`; alterações isoladas, não integradas.
+- D9: só recebe `confirmed_unproductive_repetition=True` quando o chamador dispõe de evidência contextual independente. Reentrada, imobilidade e bloqueio não são prova.
+- -30: terceira entrada exige confirmação contextual D9 no mesmo passo; sem isso, não pune.
+- -50: dez passos sem deslocamento e sem ação relevante observada, nos dois regimes. Imobilidade não entra também na D9.
+- Pressão global: permanece nos dois regimes; evidência de inatividade é reconhecida coletivamente em ambos.
+- Regressões atualizadas em `tests/test_repetition.py`, `tests/test_individual_planning.py` e `tests/test_penalty_regime.py`.
+- Documentação alinhada em `docs/ENGINE.md` e `docs/PROJECT.md`.
+- Ainda falta executar pytest/CI e revisar os resultados antes de considerar a correção validada. Não integrar/rebasear até nova comparação com main.
