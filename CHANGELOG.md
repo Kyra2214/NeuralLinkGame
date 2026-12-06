@@ -1335,3 +1335,10 @@
 - Atualizado `actions/github-script` para v8, que executa em Node.js 24.
 - Atualizado Chaquopy de 17.0.0 para 17.2.0; a linha 17.1 corrigiu avisos de depreciação para preparar o plugin para Gradle 10, e 17.2 mantém suporte ao AGP 8.7.3/Python 3.13.
 - Os avisos de propriedades Groovy internas do AGP (`isCrunchPngs`, `isUseProguard`, `isWearAppUnbundled`) permanecem sob investigação; não foram ocultados. A atualização precisa passar pela CI antes de ser considerada concluída.
+
+
+## 2026-12-06 — Auditoria das sete menores coberturas dinâmicas
+
+- Adicionados testes de borda para `curriculum/orchestrator.py`, `curriculum/dataset.py`, `evolution/topology.py`, `persistence/atomic_publish.py`, `domain/phase_validation.py`, `persistence/json_document.py` e `cooperation/codec.py`.
+- Corrigida validação de `kind` e `schema_version` em `encode_document`: booleanos e floats deixam de ser aceitos como versões de schema; erros de tipo na decodificação passam a ser reportados como `PersistenceError`.
+- Trabalho isolado na branch `audit/coverage-seven-2026-12-06`. Testes/CI ainda pendentes; percentuais não serão atualizados sem nova medição dinâmica.
