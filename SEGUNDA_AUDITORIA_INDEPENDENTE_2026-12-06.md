@@ -32,3 +32,19 @@ Ver [`PROGRESSO_SEGUNDA_AUDITORIA_2026-12-06.md`](PROGRESSO_SEGUNDA_AUDITORIA_20
 ## Achados
 
 Ainda não investigados.
+
+## Módulo 1 — Documentação e contratos
+
+**Status:** parcialmente conforme. Relatório detalhado: [`audit-notes/module-01.md`](audit-notes/module-01.md).
+
+O módulo confirmou estaticamente os contratos centrais de penalidade, exclusão padrão de `goal` nos raios, autorização explícita para `goal_vector`/proximidade, ranking `score` como padrão e elitismo `1`. A reprodução direta de `ScoreTracker.apply_repeated_cell_penalty(...)` levantou `RuntimeError`, sem aplicação indevida observada do `-30`.
+
+Foram reproduzidas as seguintes inconsistências documentais:
+
+- **DOC-01 (médio):** o README apresenta `main` em `ad11534` como fotografia de estado sem marcar claramente que é histórica.
+- **DOC-02 (médio):** o changelog e o fechamento anterior tratam `ae710fff…` como SHA final, enquanto o SHA remoto efetivo auditado é `8b27be2…`.
+- **DOC-03 (médio):** `docs/DECISIONS.md` ainda menciona comunicação para cinco indivíduos, mas o executor atual fixa dez por padrão.
+- **DOC-04 (baixo/médio):** `ScorePolicy.repeated_cell` continua serializando `-30`, embora a API de aplicação esteja suspensa; a aplicação indevida não foi reproduzida.
+- **DOC-05 (médio):** o help da CLI A→B ainda descreve `contextual` como desligando `-50/pressão`, contradizendo a regra e a implementação corrigida.
+
+Limitações principais: `pytest` não está instalado; portanto, a suíte e regressões pytest não foram executadas. `compileall`, scripts estáticos e reproduções Python diretas foram executados. Não foram alterados arquivos de produção, testes ou configurações.
