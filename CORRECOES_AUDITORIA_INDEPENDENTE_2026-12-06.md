@@ -349,9 +349,47 @@ git diff --check
 - Confirmação remota do código: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `e1cdf0081c927d256e3c3e2631dc42bb857ce876`.
 - Risco residual: a ausência de uma coorte continua sendo inconclusiva, não uma falha; consumidores devem tratar `None` como estado sem evidência suficiente e não convertê-lo em aprovação. O detector não impõe um tamanho mínimo por coorte quando existe comparação, pois esse critério não estava definido neste achado.
 
-## Módulos 10–11
+## Módulo 10 — Ranking e seleção
 
-Ainda não investigados. Serão registrados individualmente, na ordem da especificação, somente depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
+**Situação:** investigado, sem defeito de produção confirmado; nenhuma alteração de código foi necessária.
+
+### Fluxo investigado e critérios
+
+- `EvolutionCoordinator` usa `ranking_mode="score"` por padrão e encaminha esse modo para `PopulationEvaluator`; `SelectionOperator` consome diretamente a ordenação produzida pelo avaliador.
+- O ranking histórico usa o score bruto como primeiro critério e métricas locais somente como desempate. Essa escolha está explicitamente documentada como padrão histórico; `ranking_mode="stable"` é opt-in e não deve ser tornado padrão sem benchmark e decisão específica.
+- O modo `stable` usa `reevaluable_fitness_key`: conclusão, descobertas individuais, células distintas, sobrevivência, mortes, caminhos errados, passos e novidade genética. `individual_progress()` é binário e depende somente de conclusão; não calcula aproximação espacial a B.
+- A busca de consumidores mostrou que `progress_feedback` existe como API de scoring, mas não possui chamada de produção no executor atual. O ranking não lê `distance_traveled`, `distance_remaining` nem geometria de B como critério.
+
+### Resultado, regressões e decisão
+
+- Não foi encontrada orientação indireta para B no ranking efetivamente usado: a distância até B aparece somente em relatórios/diagnóstico, não na chave de seleção. Alterar o padrão `score` ou remover a API histórica sem evidência adicional violaria a decisão registrada em `docs/DECISIONS.md`.
+- As regressões existentes em `tests/test_evaluation_ranking.py` e `tests/test_stable_ranking.py` cobrem score primário, desempate por conclusão/sobrevivência, estabilidade entre estados globais e ausência de distância na chave reavaliável. Nenhum teste artificial novo foi necessário.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python3 -m pytest -q \
+  tests/test_evaluation_ranking.py \
+  tests/test_stable_ranking.py \
+  tests/test_coordinator_run_generations_and_failure.py \
+  tests/test_multi_generation_progression.py \
+  tests/test_example_run_a_to_b_main_loop.py \
+  tests/test_example_run_a_to_b_main_setup.py
+113 passed in 2.67s
+
+PYTHONPATH=src python3 -m compileall -q src tests
+git diff --check
+```
+
+### Publicação e risco residual
+
+- Nenhum arquivo de produção ou teste foi alterado no Módulo 10; a fase é documental e registra a decisão de preservar o contrato histórico.
+- O relatório e `CHANGELOG.md` foram publicados no commit documental desta fase.
+- Risco residual: `ranking_mode="score"` continua sensível a recompensas globais por compatibilidade histórica; o modo reavaliável existe para experimentos controlados, mas a comparação multi-seed e eventual mudança de padrão continuam dependentes de decisão explícita. A API manual `apply_progress_feedback()` permanece disponível para consumidores externos, embora sem consumidor de produção identificado nesta investigação.
+
+## Módulo 11
+
+Ainda não investigado. Será registrado somente depois da publicação do Módulo 10. Nenhuma conclusão de ausência/persistência foi presumida.
 
 ## Fechamento global
 

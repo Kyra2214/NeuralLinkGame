@@ -1,3 +1,9 @@
+## 2026-12-06 — Auditoria independente: investigação de ranking e seleção (Módulo 10)
+
+- Confirmado que `EvolutionCoordinator` mantém `ranking_mode="score"` como padrão histórico documentado; `stable` permanece opt-in conforme decisão registrada.
+- Confirmado que o modo `stable` usa progresso binário por conclusão e métricas locais reavaliáveis, sem distância até B; distância aparece apenas em diagnóstico/relatório.
+- Nenhum defeito de produção confirmado e nenhum código alterado; 113 testes direcionados, `compileall` e `git diff --check` aprovados.
+
 ## 2026-12-06 — Auditoria independente: detector de generalização inconclusivo (Módulo 9)
 
 - `OverfittingDetector` deixou de tratar ausência de amostras/coortes comparáveis como `overfitting_detected=False`; agora retorna `None` (inconclusivo).
