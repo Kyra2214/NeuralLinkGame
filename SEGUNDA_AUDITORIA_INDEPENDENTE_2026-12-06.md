@@ -58,3 +58,16 @@ Foram executados oito testes focalizados via `unittest`, todos aprovados, além 
 Foi reproduzido integralmente o achado novo **M2-01 (médio/alto em fases com rotação)**: blocos retangulares rotacionados em ângulos arbitrários são posicionados pelo centro da footprint rasterizada, enquanto o colisor mantém as dimensões físicas originais. No cenário 10×10 com bloco 2×1 em 37,5°, a diferença medida foi `(+0,5; -1,0)` em relação ao centro geométrico esperado. Isso desloca a geometria física em relação ao terreno declarado e pode fazer colisões ocorrerem em locais diferentes do editor. Nenhuma correção foi aplicada.
 
 A física, limites, conversão mundo→célula e registro pós-físico da trajetória permaneceram coerentes nos cenários executados. Limitações: `pytest` não está instalado; a suíte completa, Android, renderização, benchmark e replay completo não foram executados.
+
+## Módulo 3 — Sensores, observação e planejamento
+
+**Status:** parcialmente conforme. Relatório detalhado: [`audit-notes/module-03.md`](audit-notes/module-03.md).
+
+Foram executados 19 testes focalizados via `unittest`, todos aprovados, além de sondas independentes de sensores, snapshot e consistência entre observação, trace e persistência. O A09 não foi reproduzido nos caminhos individual, cooperativo e de trace examinados.
+
+O A02 foi apenas parcialmente resolvido. Dois achados foram reproduzidos:
+
+- **M3-01 (alto em caminhos alternativos):** `RaySensor` ignora `entity_type="goal"`, mas detecta uma `CircularZone` com `ZoneKind.GOAL` quando o tipo textual é outro, revelando direção e distância aproximada.
+- **M3-02 (alto):** `_sensor_from_dict`, usado na restauração de snapshot, reconstitui `GoalVectorSensor` sem exigir autorização explícita da fase; a sonda produziu direção e distância reais até B. A integração completa com uma entrada externa não confiável permaneceu inconclusiva.
+
+Nos caminhos normais, `goal_vector` não é padrão, `proximity(goal)` é bloqueado, B como entidade `goal` é ignorado e a observação usada pelo cérebro coincide com trace, experiência e registro. Nenhuma correção foi aplicada.
