@@ -12,7 +12,7 @@
 
 ## Módulo 1 — Contratos de penalidade e regimes
 
-**Situação:** corrigido e validado localmente; publicação do commit ainda pendente neste registro.
+**Situação:** corrigido, validado e publicado.
 
 ### Achados investigados e causa
 
@@ -43,15 +43,15 @@ PYTHONPATH=src python3 -m pytest -q \
   tests/test_contextual_planning_episode.py \
   tests/test_individual_planning.py \
   tests/test_example_run_a_to_b_main_setup.py
-111 passed in 1.60s
+111 passed in 1.63s
 ```
 
 Uma execução exploratória inicial, antes de atualizar as expectativas dos testes antigos, identificou quatro falhas que codificavam a supressão de inatividade em `contextual`; após atualizar as expectativas para o contrato oficial, os sete arquivos direcionados passaram (111 testes). A reprodução direta do comportamento antigo da API de terceira visita ocorreu antes da correção.
 
 ### Publicação e risco residual
 
-- SHA do commit/publicação: a preencher após o commit do módulo.
-- Confirmação remota: pendente.
+- SHA do commit/publicação: `9e88d9c4238a38bfd33c159a4a758f2b21c8f6ff` (`fix(penalties): enforce official penalty contracts`).
+- Confirmação remota: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou o mesmo SHA; branch local acompanha `origin/fix/audit-independent-2026-12-06` e estava limpa após a publicação.
 - Risco residual principal: o arquivo da auditoria independente citado na especificação está ausente; comparações exatas com suas evidências não são possíveis até recuperá-lo. O campo legado `repeated_cell` ainda aparece em serialização, mas nenhuma API pode aplicá-lo.
 
 ## Módulos 2–11
