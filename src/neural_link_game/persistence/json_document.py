@@ -7,10 +7,14 @@ from neural_link_game.core.errors import PersistenceError, UnsupportedSchemaVers
 
 
 def encode_document(kind: str, schema_version: int, payload: dict[str, Any]) -> str:
-    if not kind or not kind.strip():
+    if not isinstance(kind, str) or not kind.strip():
         raise PersistenceError("O tipo do documento não pode ser vazio.")
-    if schema_version < 1:
-        raise PersistenceError("schema_version deve ser maior ou igual a 1.")
+    if (
+        isinstance(schema_version, bool)
+        or not isinstance(schema_version, int)
+        or schema_version < 1
+    ):
+        raise PersistenceError("schema_version deve ser inteiro maior ou igual a 1.")
     if not isinstance(payload, dict):
         raise PersistenceError("payload deve ser um objeto JSON.")
 
@@ -39,7 +43,7 @@ def decode_document(
 ) -> dict[str, Any]:
     try:
         document = json.loads(content)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, TypeError, UnicodeDecodeError) as exc:
         raise PersistenceError(f"JSON inválido: {exc}") from exc
 
     if not isinstance(document, dict):
