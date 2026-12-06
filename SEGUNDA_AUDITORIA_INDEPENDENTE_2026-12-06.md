@@ -48,3 +48,13 @@ Foram reproduzidas as seguintes inconsistências documentais:
 - **DOC-05 (médio):** o help da CLI A→B ainda descreve `contextual` como desligando `-50/pressão`, contradizendo a regra e a implementação corrigida.
 
 Limitações principais: `pytest` não está instalado; portanto, a suíte e regressões pytest não foram executadas. `compileall`, scripts estáticos e reproduções Python diretas foram executados. Não foram alterados arquivos de produção, testes ou configurações.
+
+## Módulo 2 — Mundo, terreno e movimentação
+
+**Status:** parcialmente conforme. Relatório detalhado: [`audit-notes/module-02.md`](audit-notes/module-02.md).
+
+Foram executados oito testes focalizados via `unittest`, todos aprovados, além de sondas independentes de movimento, limites, colisões, células, trajetória e carregamento de obstáculos. O achado anterior A01, relacionado à escala do movimento por mini-célula, não foi reproduzido nos cenários avaliados.
+
+Foi reproduzido integralmente o achado novo **M2-01 (médio/alto em fases com rotação)**: blocos retangulares rotacionados em ângulos arbitrários são posicionados pelo centro da footprint rasterizada, enquanto o colisor mantém as dimensões físicas originais. No cenário 10×10 com bloco 2×1 em 37,5°, a diferença medida foi `(+0,5; -1,0)` em relação ao centro geométrico esperado. Isso desloca a geometria física em relação ao terreno declarado e pode fazer colisões ocorrerem em locais diferentes do editor. Nenhuma correção foi aplicada.
+
+A física, limites, conversão mundo→célula e registro pós-físico da trajetória permaneceram coerentes nos cenários executados. Limitações: `pytest` não está instalado; a suíte completa, Android, renderização, benchmark e replay completo não foram executados.
