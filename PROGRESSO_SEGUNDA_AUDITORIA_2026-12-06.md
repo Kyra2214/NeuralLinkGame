@@ -14,6 +14,7 @@
 3. **Sensores, observação e planejamento — parcialmente conforme.** M3-01 e M3-02 reproduzidos em caminhos alternativos; A09 não reproduzido. `audit-notes/module-03.md`.
 4. **Exploração, pressão e penalidades — parcialmente conforme.** 65 testes focados passaram; A14–A17 e reavaliações em `audit-notes/module-04.md`.
 5. **Descoberta global, memória e conhecimento — parcialmente conforme.** Bateria final estritamente M5: 240 testes focados e 19 subtestes passaram; smoke A→B (3 indivíduos/100 rodadas) e testes associados: 31 passaram. A18 (agregação semântica sem escopo contextual suficiente, baixa/condicional), A19 (ingestão sem validação/aceite no caminho semântico, média) e A20 (replay condicional de chat em leitor genérico, baixa) foram registrados em `audit-notes/module-05.md`. MEM-01/MEM-02 e o erro histórico de contenção SQLite não foram reproduzidos nos caminhos focados. O fluxo A→B aplica diretório isolado, cursor no nascimento e TTL; sem alegação de que todos os riscos condicionais desaparecem em qualquer consumidor.
+6. **Pontuação, ranking e seleção — parcialmente conforme.** Relatório `audit-notes/module-06.md`; A21–A27. Baterias focadas repetidas passaram: 104, 41 e 128 testes (conjuntos sobrepostos). SCO-03 foi mantido como risco material de política do evaluator genérico score-first; SCO-04 foi confirmado no fluxo genérico, em que recompensa tardia anterior a avaliação mudou o sobrevivente na sonda, enquanto A→B escolhe Alfa antes de aplicar a recompensa tardia daquele laço. Nenhum uso de distância a B como critério foi encontrado nos caminhos examinados.
 
 ## Evidências e limitações do Módulo 5
 
@@ -23,10 +24,21 @@
 - Nenhuma alteração em código de produção, testes oficiais, regras ou configurações; sondas temporárias fora do repositório.
 - Uma frente paralela preliminar ultrapassou o limite do Módulo 5 para inspecionar checkpoints/snapshots/recovery, e uma bateria ampla incluiu quatro testes do Módulo 8; esse conteúdo foi excluído da bateria final e das conclusões do Módulo 5. O desvio está detalhado no relatório individual; o Módulo 8 continua pendente e não foi declarado concluído.
 
+## Evidências e limitações do Módulo 6
+
+- Inspeção focada de APIs de scoring, eventos, evaluator/selection, coordinator até seleção e integração A→B até a escolha de Alfa; código e testes em `src/`/`tests/` sem diferenças para a base auditada.
+- Três regressões focadas passaram (104, 41 e 128; com sobreposição). A suite completa, evolução prolongada e reprodução de reward tardio via memória coletiva ponta a ponta não foram executadas.
+- Achados A21–A27: rastreabilidade de penalidades entre tracker e eventos; validação direcional da API; limitação de proteção contra -30; risco score-first; desempate por ordem de entrada; integração A→B score-first própria; recompensa tardia antes da seleção genérica e após a escolha A→B.
+- A14–A17 foram reexaminados somente quanto a possível efeito no score/ranking; os comportamentos de M4 não foram reexecutados. Módulos 7 e 8 continuam pendentes e não foram examinados.
+- O desvio de escopo da frente M5 sobre checkpoints/recovery permanece expressamente registrado em `audit-notes/module-05.md`; conclusões/testes daquela incursão permanecem excluídos, sem serem reutilizados como resultados de M6 ou M8.
+- Nenhuma alteração em código de produção, testes oficiais, regras ou configurações.
+
 ## Publicação
 
-O relatório individual, relatório principal e este progresso compõem a publicação documental específica do Módulo 5. O commit documental `68508ee4d262c129d9a124694ef5c1cac8c409f9` foi enviado à branch de auditoria; `git fetch`, `git rev-parse HEAD`, upstream e `git ls-remote origin refs/heads/audit/second-independent-2026-12-06` confirmaram esse mesmo SHA, com árvore limpa. Esta linha registra o commit que publicou o relatório técnico; uma atualização posterior de progresso pode avançar o HEAD sem alterar o relatório nem o código auditado.
+O relatório individual, relatório principal e progresso do Módulo 5 compõem a publicação documental específica desse módulo. O commit documental `68508ee4d262c129d9a124694ef5c1cac8c409f9` foi enviado e confirmado no remoto; a atualização posterior do progresso foi publicada em `ecedada8995b215c484aea99425a896a018c681d`.
+
+Os documentos do Módulo 6 foram redigidos e aguardam commit documental, push e confirmação direta do SHA remoto. O SHA de publicação será registrado após a confirmação; o SHA de entrada confirmado antes da redação era `ecedada8995b215c484aea99425a896a018c681d`, igual a HEAD, upstream e ref remota, com árvore limpa.
 
 ## Próximo módulo
 
-**Módulo 6 — Pontuação, ranking e seleção** é o próximo na sequência e só será iniciado depois da publicação documental do Módulo 5 e da confirmação direta do SHA remoto.
+**Módulo 6 concluído tecnicamente, com publicação pendente.** O Módulo 7 — Evolução, reprodução e herança — não será iniciado até o commit documental do Módulo 6 estar publicado e o SHA remoto ser confirmado diretamente.
