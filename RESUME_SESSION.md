@@ -449,7 +449,7 @@ Lacunas prioritárias:
 
 - Regra confirmada: B é oculto; direção escolhida, exploração sem descoberta global e retorno por célula não são erros. Penalizar somente andar a esmo/repetição improdutiva comprovada ou estagnação real.
 - Auditoria registrada em docs/AUDITS.md na branch audit/penalty-domain-rule-2026-12-06.
-- Incompatibilidades confirmadas: exploration.pressure penaliza ausência de verde global mesmo com exploração ativa; cell.repeated aplica -30 na terceira entrada sem provar improdutividade. O executor A→B usa contextual_planning=True, mas escolhe penalty_regime=legacy por padrão.
+- Retificação: exploration.pressure é um sinal válido porque o indivíduo recebe o mapa herdado; ausência de descoberta global indica falta de contribuição nova para o conhecimento coletivo, não simples falta de exploração pessoal. A incompatibilidade confirmada é cell.repeated (-30 na terceira entrada sem provar improdutividade).
 - D9/planejamento contextual é alinhado em princípio, mas a reentrada em célula recente ainda precisa ser validada contra retornos exploratórios legítimos. inactivity.penalty exige dez passos sem deslocamento e sem comando.
 - Nenhuma regra de reward/fitness foi alterada. Próxima ação: corrigir a configuração padrão A→B e adicionar regressões que provem que exploração e retorno legítimos não são punidos, mantendo punição somente para repetição sem propósito e estagnação real.
 
@@ -470,3 +470,10 @@ Lacunas prioritárias:
 - A tabela aceita chamadas repetidas, mas o fluxo normal avança tick por step e não foi localizado retry que repita o mesmo tick. A ausência de UNIQUE, sozinha, não comprova duplicação.
 - Classificação: risco de idempotência para chamada repetida externa/recuperação; defeito não confirmado. Não implementar deduplicação sem demonstrar o caminho de repetição e preservar múltiplas evidências legítimas.
 - Registrado em docs/AUDITS.md. Nenhum teste ou alteração de produção nesta frente.
+
+
+## Retificação — mapa herdado e pressão global (2026-12-06)
+
+- O indivíduo nasce com o mapa herdado. Logo, uma região não percorrida pessoalmente pode já ser conhecida pela população/linhagem; a falta de descoberta verde global é um sinal válido de falta de contribuição nova.
+- Retirada a classificação de exploration.pressure como defeito. Não remover essa pressão por presumir que toda exploração pessoal é novidade global.
+- O ajuste necessário é retirar a penalidade simplista por terceira entrada na mesma célula, mantendo a pressão por contribuição global. O regime contextual atual desliga ambas, então precisa ser refinado antes de ser considerado a configuração final.
