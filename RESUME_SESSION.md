@@ -395,3 +395,10 @@ Lacunas prioritárias:
 - Cobertura combinada linhas/branches: orchestrator 78%, dataset 100%, topology 95%, atomic_publish 100%, phase_validation 98%, json_document 100%, codec 98%; total 92% nos sete módulos.
 - O relatório localizou o principal restante no caminho multi-geração do orchestrator. PR #19 acrescenta um teste de integração para transição de fase, preservação de cérebro, metadados e checkpoints; CI em andamento.
 - Build Kotlin do APK não foi investigado, pois está fora do escopo solicitado.
+
+
+## Complemento — transição de fase do orquestrador
+
+- PR #19 integrado à `main` por squash: `c17f000`.
+- Teste de integração com população real cobre duas gerações, provider de fase, rebind dos episódios, preservação de parâmetros neurais/IDs, metadados e checkpoints.
+- CI #625 passou na etapa Python instrumentada; aguardando o log final para registrar a nova cobertura do orquestrador.
