@@ -572,3 +572,11 @@ Lacunas prioritárias:
 - Risco genérico de integração: `decide()` declara o plano com a ação neural antes de possíveis substituições por replay de memória. Um futuro avaliador deve usar a ação realmente executada e a consequência correspondente. O executor A→B atual não configura esses caminhos de replay.
 - Direção segura: classificador local por vida, baseado em repetição persistente de sequência estado/ação executada/consequência, sem investigação/interação/progresso válido. Reentrada, mapa conhecido, falta de descoberta global, falta de movimento ou novidade estatística coletiva isolados nunca confirmam improdutividade.
 - E-003 permanece aberto. Nenhuma heurística ou penalidade foi ativada. Inspeção estática; testes/CI não executados.
+
+
+## Correção E-009 — eventos de interação e inatividade -50 (2026-12-06)
+
+- Identificada lacuna: o reconhecimento de ação relevante não cobria eventos de sucesso já emitidos por `CarrySystem` (`item.picked_up`, `item.dropped`, `item.pushed`) nem `entity.defeated`.
+- Atualizado `produced_information()` para reconhecer esses eventos somente quando o payload atribui a ação ao próprio indivíduo.
+- Isso impede falso -50 quando a interação ocorre sem deslocamento. Colisões, comandos bloqueados e eventos de outros indivíduos continuam sem proteção automática.
+- Testes de regressão adicionados em `tests/test_individual_planning.py`. Pytest/CI ainda não executados.
