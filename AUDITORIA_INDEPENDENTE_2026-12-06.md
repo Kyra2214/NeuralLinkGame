@@ -18,7 +18,7 @@ Há 12 revisões estáticas especializadas, seguidas por validação e síntese 
 | 3 | Sensores, observações, planejamento individual e interface cérebro–ação | **Publicada nesta atualização** |
 | 4 | Exploração, pressão exploratória, repetição, curiosidade e inatividade | **Publicada nesta atualização** |
 | 5 | Descobertas, conhecimento espacial/global e memória coletiva/herdada | **Publicada nesta atualização** |
-| 6 | Pontuação, métricas, ranking e seleção evolutiva | Aguardando análise |
+| 6 | Pontuação, métricas, ranking e seleção evolutiva | **Publicada nesta atualização** |
 | 7 | Evolução populacional, reprodução, herança genética e diversidade | Aguardando análise |
 | 8 | Persistência, checkpoints, restauração e isolamento de experimentos | Aguardando análise |
 | 9 | Executor A→B e integração real ponta a ponta | Aguardando análise |
@@ -217,6 +217,57 @@ Os bancos, referências, overlays e snapshots demonstram persistência e separa�
 
 **Prioridades sugeridas:** (1) separar identidade global de célula da identidade contextual de evidência; (2) filtrar `independent_confirmation=1` ao escolher o autor da recompensa; (3) adicionar testes de duas fontes com relatos não elegíveis, contextos distintos, importação e promoção tardia; (4) executar crash/restart entre consolidação e nascimento; (5) validar a entrada neural de descobertas herdadas; (6) unificar ou remover o tratamento legado de `area-discovery`.
 
+## Fase 6 — Pontuação, métricas, ranking e seleção evolutiva
+
+**Resultado:** quatro riscos/lacunas e conformidades importantes foram confirmados; não foi encontrada nesta fase uma nova violação normativa comprovada no fluxo integrado de seleção. A análise rastreou os eventos de score, métricas de episódio, modos de ranking, seleção de sobreviventes, elitismo, recompensas tardias e consumidores reais no coordenador populacional. O código foi confrontado diretamente com o commit `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; os testes existentes não foram tratados como prova automática.
+
+### SCO-01 — A API pública de repetição ainda permite -30 sem evidência contextual
+
+**Classificação:** Risco arquitetural. **Gravidade:** Média.
+
+`domain/scoring.py:129-137` expõe `ScoreTracker.apply_repeated_cell_penalty` e aplica `policy.repeated_cell` quando `visit_count == 3`. A assinatura exige apenas célula, contagem e tick; não exige plano, histórico recente, resultado, interação ou qualquer evidência de repetição improdutiva. Uma reprodução com a biblioteca padrão confirmou `score == -30` e um evento `cell.repeated` contendo somente célula e contagem.
+
+O fluxo integrado não chama essa API: `engine/episode.py:557-580` registra a terceira entrada, mas suspende expressamente a penalidade por contagem isolada e delega repetição comprovada à D9. `git grep` no `src` do commit fixado encontrou apenas a própria definição da API. Portanto, não há violação integrada comprovada nesta evidência; permanece o risco de um consumidor futuro aplicar a punição contrariando `REGRAS_DO_PROJETO.md:21-25`.
+
+### SCO-02 — `path.wrong` é pontuável, mas não possui produtor real no núcleo auditado
+
+**Classificação:** Conformidade parcial / lacuna de integração. **Gravidade:** Média.
+
+`ScoreTracker.consume` pontua `path.wrong` somente quando o payload identifica o indivíduo (`domain/scoring.py:90-92`), e `EpisodeRunner.report_wrong_path` fornece uma API explícita para emitir o evento (`engine/episode.py:2093-2119`). Porém, a busca no `src` do commit fixado encontrou apenas a definição de `report_wrong_path`, sem chamada produtora. Assim, `wrong_paths` tende a permanecer zero salvo chamada externa explícita, e o ranking não recebe essa evidência em um caminho automático demonstrado.
+
+Isso não autoriza converter colisões em caminho errado: `collision.resolved` apenas incrementa `metrics.collisions` (`domain/scoring.py:96-100`), em conformidade com a regra que separa colisão física de erro semântico. O ponto que não foi demonstrado é a integração de um produtor legítimo de `path.wrong`; não há base para declarar que o sistema automaticamente reconhece caminhos improdutivos.
+
+### SCO-03 — O modo histórico score-first continua padrão e pode privilegiar recompensa global
+
+**Classificação:** Risco arquitetural / decisão de política. **Gravidade:** Média.
+
+`EvolutionCoordinator` cria `PopulationEvaluator` com `ranking_mode="score"` por padrão (`evolution/coordinator.py:75-83`). Nesse modo, `PopulationEvaluator` ordena pela tupla `(score, *tail)` (`evolution/evaluation.py:246-249`), de modo que um score bruto maior decide antes de conclusão, descoberta individual, células distintas e demais métricas locais. Como `discovery.new` e `exploration.pressure` dependem da memória global, um indivíduo pode ganhar prioridade por uma recompensa global que não é estacionária entre gerações.
+
+Existe uma alternativa explícita: `ranking_mode="stable"` usa `reevaluable_fitness` (`evaluation.py:235-249`), sem distância ou direção até B; `stable_score` e o score bruto são mantidos como diagnóstico/relatório. A reprodução confirmou os defaults `PopulationEvaluator().ranking_mode == "score"` e `SelectionPolicy().elite_count == 1`. Isso caracteriza risco de alinhamento e não uma violação comprovada, porque o projeto documenta `score` como modo histórico e oferece o modo estável para o consumidor que o selecionar.
+
+### SCO-04 — A evidência de recompensa tardia entra antes da avaliação, mas a cobertura ponta a ponta é insuficiente
+
+**Classificação:** Conformidade parcial; não verificável quanto à seleção em todos os casos. **Gravidade:** Média.
+
+`EvolutionCoordinator.complete_generation` chama `apply_pending_discovery_rewards` antes de avaliar a população (`coordinator.py:418-420`). O método atualiza o histórico do membro, o `ScoreTracker` quando o episódio correspondente ainda está presente e o repositório episódico (`coordinator.py:170-217`), com idempotência por `record_id` nos caminhos observados. Isso preserva a intenção de incorporar a confirmação global antes da seleção.
+
+Contudo, não foi executado um cenário completo que conecte candidato inicial, confirmação independente, promoção, recompensa tardia, membro ainda presente/removido e ranking subsequente. Também não há validação automatizada disponível neste ambiente para provar todos os caminhos de persistência e restauração. A ordem no coordenador é evidência de integração nominal, não prova de correção ponta a ponta em casos de fronteira.
+
+### Conformidades observadas
+
+- `ScorePolicy` mantém `+2`, `0`, `-1`, `-30` e `-1` para descoberta nova, descoberta conhecida, caminho errado, repetição e morte (`domain/scoring.py:34-40`); `mark_completed` somente registra conclusão (`scoring.py:185-186`) e não inventa bônus numérico.
+- Score e métricas permanecem separados: passos, tempo, distância, colisões, caminhos errados, mortes e conclusão são campos próprios (`scoring.py:43-62`).
+- O ranking estável exclui `discovery.new` e `exploration.pressure` de `stable_score` (`evaluation.py:19-25`) e usa descobertas por identidade, células distintas, conclusão, sobrevivência, custos locais e novidade genética (`evaluation.py:33-80`). Não usa distância/direção até B.
+- A seleção valida população/geração, exige um ranking completo e ordenado, e preserva o prefixo dos melhores indivíduos conforme a chave ativa (`selection.py:63-108`).
+- A elite é clonada sem mutação e a linhagem é registrada (`breeding.py:91-145`); portanto, no modo estável, a elite segue a avaliação estável, e no modo histórico segue o score-first.
+- O ranking e a política de seleção são persistidos nos metadados/checkpoints e restaurados pelo coordenador (`coordinator.py:304-334, 624-640`).
+
+### Inconsistências documentais registradas, sem tratá-las como defeitos de implementação
+
+`docs/F1A1_STABLE_FITNESS.md:12-18` descreve `stable_score` como parte da chave, enquanto `docs/F1A3_REEVALUABLE_SELECTION.md:12-22` e o código atual o tratam como diagnóstico, deixando `reevaluable_fitness` como chave efetiva. `F1A4_STABLE_ELITISM.md:6-10` é coerente com o código e com `elite_count=1`, mas outras fotografias históricas/documentos citam elitismo desativado. Há também registros divergentes sobre o regime padrão do executor A→B. Esses conflitos exigem saneamento documental; não foram convertidos em violações do commit auditado porque os contratos mais recentes e os metadados efetivos descrevem o comportamento atual.
+
+**Lacunas prioritárias:** (1) substituir a API de `-30` por uma operação que exija evidência contextual, ou encapsulá-la para impedir uso por contagem; (2) adicionar um produtor e teste integrado para `path.wrong`, sem derivá-lo de colisões; (3) comparar `score` e `stable` em benchmark multi-seed, incluindo recompensa tardia e seleção; (4) testar confirmação tardia com episódios presentes, ausentes, persistidos e restaurados; (5) alinhar `F1A1`, `F1A3`, `F1A4`, `ENGINE.md` e históricos sobre a chave estável, elitismo e regime padrão.
+
 ## Validação de testes executada até aqui
 
 O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar pytest 9.2.0 em um ambiente virtual temporário em `/tmp`, sem instalar dependências no repositório. O comando foi `PYTHONPATH=src python -m pytest -ra -p no:cacheprovider tests`, com caches Python redirecionados para `/tmp`.
@@ -226,6 +277,7 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 - A aprovação da suíte confirma apenas que os testes implementados passaram; não elimina as contradições normativas MOV-01/MOV-02 nem prova que os caminhos não cobertos estão conformes.
 - Na Fase 4, a compilação estática `PYTHONPATH=src python -m compileall -q src tests` terminou com código 0. O `pytest` disponível no ambiente atual não foi localizado; não foi atribuído resultado de testes novos a esta fase. A reprodução da promoção por duas fontes da memória coletiva confirmou a perda de `record_green` descrita em EXP-01.
 - Na Fase 5, reproduções com a biblioteca padrão confirmaram: a mesma célula espacial em `ctx-a` e `ctx-b` cria duas classificações novas; e um relato inicial não elegível pode receber a reivindicação de +2 após duas confirmações válidas. O `pytest` continua indisponível no ambiente atual; nenhum teste automatizado foi tratado como aprovado nesta fase.
+- Na Fase 6, `PYTHONPATH=src python3 -m compileall -q src tests` foi executado no clone de trabalho; a reprodução com Python padrão confirmou os defaults `ScorePolicy=(2, 0, -1, -30, -1)`, `elite_count=1`, `ranking_mode="score"` e `stable_score=-29` para uma sequência bruta de `-37` contendo eventos não estacionários. A reprodução isolada de `apply_repeated_cell_penalty` confirmou `-30` sem evidência contextual; `git grep` no `src` do commit fixado encontrou somente a definição da API e somente a definição de `report_wrong_path`, sem produtores reais. Nenhum teste automatizado novo foi declarado aprovado.
 - `git status --short` permaneceu limpo na `main` após as execuções. Não foi feito build Android/JUnit nem benchmark em aparelho.
 
 ## Registro de publicações
@@ -237,3 +289,4 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 3 | Fase 3 | Este commit | Enviada nesta atualização |
 | 4 | Fase 4 | Este commit | Enviada nesta atualização |
 | 5 | Fase 5 | Este commit | Enviada nesta atualização |
+| 6 | Fase 6 | Este commit | Enviada nesta atualização |
