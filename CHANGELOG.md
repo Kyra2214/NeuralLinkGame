@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-05 — Auditoria da varredura de funções não triviais
+
+- Revisão estática completa sobre o commit `4805163`, sem alterar produção, remover funções, criar testes artificiais, executar o teste geral, build ou auditoria final.
+- Inventário AST de `src/`: 1.249 definições, das quais **1.222 não triviais**; 214 decoradas foram tratadas pela linha real do `def` (`property`, `staticmethod`, `classmethod`, setters e `contextmanager`), sem o erro histórico de comparar `co_firstlineno` com a linha do decorator.
+- 1.214 funções têm referência estática nominal em `src`, `tests` ou `scripts`; 8 não têm referência nominal. A revisão manual reclassificou 7 como hooks, operadores, iterador lazy ou APIs públicas potenciais. Só `persistence/phase_codec.py:30 phase_payload` ficou sem consumidor interno identificado; não foi removido e continua pendente de decisão sobre API externa.
+- Nenhuma função foi comprovadamente inalcançável. O ramo `memory_architecture="legacy"` do `main` A→B é inalcançável pela CLI porque `main` fixa `2+x`, mas a compatibilidade legacy de `_make_life` continua diretamente chamável e coberta por helpers/testes; isso foi registrado como código legado, não como função morta.
+- A comparação com 157, 104, 33 e 22/23 está em `docs/AUDITS.md`; as contagens antigas mediam estados diferentes e/ou “não executada naquela suíte”, e misturavam decorators, protocolos e listas incrementais. Esta etapa não declara cobertura de execução nem autoriza remoções.
+
 ## 2026-12-06 — F25-AQ: captura central de erros esperados na CLI e exceções de origem ausente (CHECKPOINT_071)
 
 - **Decisões aplicadas (ver `docs/DECISIONS.md`):** itens 6–8 (erros esperados = `Erro: ...` em `stderr` e código 2; inesperados mantêm traceback; sem `except Exception`) e item 12 (origem ausente = `FileNotFoundError`; exceções de domínio permanecem quando justificadas).

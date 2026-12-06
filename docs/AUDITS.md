@@ -1,5 +1,68 @@
 # Audits
 
+## Revisão da antiga varredura de funções não triviais — 2026-12-05
+
+**Base:** `main`, commit `4805163` (`feat: update neural link checkpoint and CLI expected errors`). **Escopo:** funções e métodos Python em `src/`, comparados com referências em `src/`, `tests/` e `scripts/`, pontos de entrada declarados, decorators, protocolos especiais, hooks dinâmicos, registros e o histórico documental. Esta etapa foi somente investigativa: não alterou produção, não removeu símbolos, não criou testes artificiais e não executou o teste geral, build, benchmark ou auditoria final.
+
+### Resultado executivo
+
+| Medida | Quantidade | Interpretação |
+|---|---:|---|
+| Definições Python em `src/` | 1.249 | Inclui funções triviais, métodos gerados por `dataclass` e pontos de entrada. |
+| Funções/métodos não triviais analisados | **1.222** | Corpo não reduzido a docstring, `pass` ou `...`; este é o denominador desta revisão. |
+| Com referência estática nominal encontrada | 1.214 | Evidência de nome/atributo em `src`, `tests` ou `scripts`; não equivale sozinha a execução. |
+| Sem referência AST nominal | 8 | Todos foram revisados individualmente abaixo. |
+| Com uso por protocolo/hook identificado entre os 8 | 5 confirmados + 2 APIs públicas potenciais | `__getattr__`, operadores, `__len__` e `__iter__` não aparecem como chamada nominal. |
+| Exercitadas em runtime nesta investigação | **não medido** | Por solicitação, não foram executados teste geral, perfil de cobertura ou cenários dinâmicos. |
+| Sem consumidor interno identificado após revisão | **1** | `persistence/phase_codec.py:30 phase_payload`. |
+| Função comprovadamente inalcançável | **0** | Ausência de referência não prova inalcançabilidade; nenhum corpo de função foi demonstrado impossível. |
+| Código legado/potencialmente morto em nível de função | **1 candidato** | `phase_payload`; ainda pode ser API pública externa. |
+
+O número “1.214 com referência” é uma medida de evidência estática, não uma declaração de cobertura de execução. Métodos com o mesmo nome em classes diferentes exigem resolução de tipos para provar o alvo exato; chamadas por `len`, operadores, iteração, importação lazy e reflexão não são reduzidas a uma chamada nominal. Portanto, a quantidade **exercitada em runtime não foi medida nesta etapa**. A conclusão operacional é: **1.222 analisadas; 1.221 com alguma evidência estática ou estrutural de uso; nenhuma comprovadamente inalcançável; 1 sem consumidor interno identificado**.
+
+### Método e correção dos decorators
+
+Foi usado um inventário AST independente, limitado ao código de produção Python em `src/`. A análise preservou a linha do `FunctionDef` e registrou separadamente `@property`, `@staticmethod`, `@classmethod`, setters e `@contextmanager`; não usou `co_firstlineno` como substituto cego da linha do `def`. Em `src/` há 214 funções decoradas: 101 propriedades, 71 estáticos, 26 de classe, 13 context managers e 3 setters. A contagem histórica que comparava `co_firstlineno` com a linha do `def` confundia a linha do decorator com a da função e inflava a lista.
+
+Além da AST, foram consultados imports, `__all__`, `__getattr__`, `getattr`/`setattr`, callbacks, registros, operadores especiais, os entry points de `pyproject.toml`, testes que importam os símbolos, o ramo de memória `legacy` e o histórico Git. A busca não alcança consumidores fora deste repositório, plugins instalados, chamadas por strings construídas externamente ou execução real da suíte.
+
+### Lista detalhada dos oito candidatos atuais
+
+| Local | Classificação | Motivo e evidência |
+|---|---|---|
+| `src/neural_link_game/cooperation/__init__.py:25` — `__getattr__` | **Hook dinâmico usado** | É o hook PEP 562 que resolve nomes de `_EXPORTS` sob demanda por `import_module`, grava o resultado em `globals()` e produz `AttributeError` para nome desconhecido. Testes usam `from neural_link_game.cooperation import TeamCommunicationBus` e `SharedObjectiveBoard`; a ausência de chamada AST nominal é esperada. Manter. |
+| `src/neural_link_game/core/coordinates.py:20` — `Vector2.__add__` | **Operador usado** | É acionado por `self.position + scaled` em `Transform2D.local_to_world` e por operações de física/cenário. O chamador usa `+`, não `Vector2.__add__`. Manter e medir por comportamento, não por busca nominal. |
+| `src/neural_link_game/core/coordinates.py:23` — `Vector2.__sub__` | **Operador usado** | É acionado por `(point - self.position)` em `world_to_local` e por diferenças vetoriais no motor/física. O chamador usa `-`. Manter. |
+| `src/neural_link_game/domain/components.py:59` — `ComponentHost.__contains__` | **Protocolo/API pública potencial** | Implementa `component_type in host`. Não foi encontrado consumidor interno inequívoco desse operador; a API principal usa `get`, `try_get` e `values`. Não é seguro remover: pode ser contrato público. Manter até decisão explícita de API; se desejado, criar depois um teste de contrato real, não artificial. |
+| `src/neural_link_game/engine/individual_map.py:53` — `IndividualSpatialMap.__len__` | **Protocolo/API pública potencial** | Implementa `len(mapa)` corretamente. O episódio usa o mapa e calcula recursos internamente, mas não foi identificado uso interno inequívoco de `len(IndividualSpatialMap)`. É uma conveniência pública plausível, não prova de código morto. Manter até decisão de API. |
+| `src/neural_link_game/evolution/behavior_archive.py:33` — `BehaviorArchive.__len__` | **Operador usado e exercitado** | `run_a_to_b_population.py:719` usa `len(behavior_archive) > 0`; as linhas 966 e 979 gravam `behavior_archive_entries: len(behavior_archive)` nos relatórios. O operador não aparece como chamada nominal. Manter. |
+| `src/neural_link_game/memory/population_memory.py:74` — `LazyEvidence.__iter__` | **Iterador lazy usado e exercitado** | `PopulationMemoryManager` cria `LazyEvidence` na linha 896 e consumidores percorrem `for evidence_item in evidence`/`for item in evidence` nas linhas 939–1042. O teste `tests/test_population_memory.py` verifica o tipo e materializa as evidências. A iteração é deliberadamente tardia e paginada; não remover. |
+| `src/neural_link_game/persistence/phase_codec.py:30` — `phase_payload` | **Sem consumidor interno identificado; API pública possível** | A função valida o envelope via `decode_document` e devolve o payload bruto, mas `src`, `tests` e `scripts` usam `encode_phase`/`decode_phase` e não `phase_payload`. O histórico Git mostra que foi introduzida como helper de codec, não que seja definitivamente morta. Não remover nesta auditoria: decidir entre documentá-la/testá-la como API pública ou deprecá-la/removê-la em mudança própria após verificar consumidores externos. |
+
+### Legado e código potencialmente morto fora dos oito
+
+Há uma distinção necessária entre arquitetura de memória e regime de penalidade. `penalty_regime="legacy"` continua sendo uma opção real e documentada; não é código morto. Já `memory_architecture="legacy"` permanece implementada em `_make_life` e é exercitada pelos helpers/testes de `test_example_run_a_to_b_make_life.py`, mas o `main` atual fixa `args.memory_architecture = "2+x"` em `run_a_to_b_population.py:407`. Assim, o ramo do `main` que exige cinco indivíduos (`:422`), cria memórias legadas (`:443–446`) e monta o resumo `"architecture": "legacy"` (`:974–984`) é **inalcançável a partir da CLI atual**, embora a função/fábrica legacy continue chamável diretamente. Isso é um cluster legado de compatibilidade, não uma função comprovadamente inalcançável.
+
+O módulo `src/neural_link_game/cli.py` é um alias curto que reexporta `main` e permite execução como módulo; não tem consumidor interno textual, mas pode ser uma interface externa de compatibilidade. Os entry points oficiais de `pyproject.toml` apontam para `neural_link_game.__main__:main`, portanto não deve ser contado como morto sem decisão de compatibilidade.
+
+### Comparação com os números históricos
+
+- **157:** primeira medição desta linha de investigação, baseada em perfil de chamadas e AST com classificação ainda incorreta; incluía funções não triviais e falsos positivos de decorators/protocolos, além de refletir um estado anterior do código.
+- **104:** medição F25-G: 104 não triviais de 150 funções consideradas sem chamada durante 912 testes. Era cobertura dinâmica de uma execução específica, não inventário de todos os consumidores possíveis; podia chamar uma função por operador, hook ou caminho indireto sem atribuição correta ao método.
+- **33:** F25-S corrigiu a associação da linha de funções decoradas e reduziu a lista. A lista já era mais limpa, mas ainda era “não chamada durante aquela suíte”, não prova de ausência de API pública, operador ou caminho CLI.
+- **22/23:** F25-Z/F25-AA foram listas incrementais de itens restantes, não um novo perfil completo. A própria documentação reconheceu que a lista somava 23 itens enquanto o texto dizia 22; também contava `main` de exemplos de forma inconsistente (quatro versus cinco).
+- **1 candidato atual:** a revisão atual não reproduz nenhuma dessas contagens porque usa outro denominador e outro contrato: inventaria todas as 1.222 funções não triviais de `src`, cruza referências estáticas e revisa manualmente protocolos/hooks. Sete dos oito “sem chamada nominal” têm uso ou justificativa estrutural; somente `phase_payload` não possui consumidor interno identificado.
+
+### Limitações e recomendações
+
+Esta revisão não afirma cobertura de execução. Para obter “exercitada” em sentido estrito, ainda será necessário executar uma coleta de cobertura/perfil em uma etapa autorizada, incluindo a suíte completa, entry points e cenários dinâmicos; isso está fora desta etapa. Mesmo então, cobertura zero continuará sendo um sinal para investigação, não prova de código morto.
+
+Recomendações, sem ação automática: (1) decidir o contrato externo de `phase_payload`; (2) decidir se `ComponentHost.__contains__` e `IndividualSpatialMap.__len__` são APIs públicas desejadas; (3) registrar ou remover coordenadamente o caminho de `memory_architecture="legacy"` somente após a decisão sobre compatibilidade e migração dos testes; (4) manter métodos especiais e hooks fora de listas de “funções sem chamada nominal”; (5) na auditoria dinâmica futura, produzir simultaneamente relatório de linhas/ramos, pontos de entrada e chamada por protocolo, preservando a lista bruta para revisão humana.
+
+**Conclusão:** a antiga lista de 22/23 não representa a situação atual. Não há base para remover funções agora, não há função comprovadamente inalcançável entre os candidatos e há um único símbolo (`phase_payload`) que merece decisão explícita por falta de consumidor interno identificado.
+
+---
+
 ## Bug encontrado em auditoria — scanner de integridade vs. SQLite corrompido — 2026-12-05
 
 **Origem:** F25-B (CHECKPOINT_030), ao escrever testes de `persistence/integrity.py`. **Registro separado dos testes adicionados.**

@@ -2,7 +2,15 @@
 
 **Atualizado:** 2026-12-05  
 **Base oficial:** `main`  
-**Commit de referência:** [`ad11534`](https://github.com/Kyra2214/NeuralLinkGame/commit/ad11534d883245fc02cfbc304526091faccbb3a3)
+**Commit de referência:** [`4805163`](https://github.com/Kyra2214/NeuralLinkGame/commit/4805163)
+
+## Retomada — revisão da varredura de funções não triviais (2026-12-05)
+
+- Investigação somente documental concluída sobre o estado atual: inventário AST de `src/` com 1.249 definições e **1.222 funções/métodos não triviais**.
+- 1.214 têm referência estática nominal; 8 não aparecem como chamada nominal. A revisão de decorators e protocolos reclassificou 7 como hooks/operadores/iterador lazy/APIs potenciais. O único candidato sem consumidor interno identificado é `src/neural_link_game/persistence/phase_codec.py:30 phase_payload`; nada foi removido.
+- Nenhuma função foi comprovadamente inalcançável. O ramo de `memory_architecture="legacy"` é inalcançável pelo `main` A→B porque ele fixa `2+x`, mas continua como compatibilidade diretamente chamável e coberta por helpers/testes. O `penalty_regime="legacy"` é independente e continua uma opção real.
+- As diferenças históricas entre 157, 104, 33 e 22/23, a lista detalhada dos oito candidatos, limitações e recomendações estão em `docs/AUDITS.md`; o resumo também está no topo de `CHANGELOG.md`.
+- **Não executados nesta etapa:** teste geral, cobertura dinâmica, build, benchmark e auditoria final. **Próximo passo pendente de decisão:** definir o destino de `phase_payload`, das duas APIs públicas potenciais (`ComponentHost.__contains__` e `IndividualSpatialMap.__len__`) e do caminho de memória legacy antes da etapa dinâmica final.
 
 ## Retomada — CHECKPOINT_071 (F25-AQ)
 
