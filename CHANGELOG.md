@@ -1,3 +1,7 @@
+## 2026-12-06 — Serialização do workflow Android
+
+- AUD-NEW-06: workflow Android agora serializa builds/publicações por ref, evitando concorrência entre upload e limpeza de artefatos da mesma branch. Verificação operacional pendente.
+
 ## 2026-12-06 — Correções de compilação Kotlin
 
 - AUD-NEW-05: removida extensão JSON duplicada em `Models.kt` e incluído import ausente de `labelledObservation` em `IndividualInspector.kt`. CI posterior ainda pendente.
