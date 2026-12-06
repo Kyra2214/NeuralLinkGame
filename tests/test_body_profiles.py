@@ -21,7 +21,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
         self.assertEqual(profile.body_id, "rectangle_differential_v1")
         self.assertEqual(profile.action_schema, "differential_drive_v1")
         self.assertEqual(profile.observation_size, individual.get_component(SensorSuite).input_size)
-        self.assertEqual(profile.observation_size, 28)
+        self.assertEqual(profile.observation_size, 25)
         self.assertEqual(profile.action_size, 2)
 
     def test_brain_dimensions_are_derived_from_body_profile(self):
@@ -36,7 +36,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
             seed=17,
         )
         individual.attach_brain(brain)
-        self.assertEqual(individual.brain.input_size, 28)
+        self.assertEqual(individual.brain.input_size, 25)
         self.assertEqual(individual.brain.output_size, 2)
 
     def test_differential_action_uses_two_wheel_commands(self):
@@ -55,7 +55,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
         snapshot = IndividualSnapshot.capture(individual)
         restored = IndividualSnapshot.from_dict(snapshot.to_dict()).instantiate()
         self.assertEqual(restored.body_id, individual.body_id)
-        self.assertEqual(restored.body_profile.observation_size, 28)
+        self.assertEqual(restored.body_profile.observation_size, 25)
         restored_snapshot = IndividualSnapshot.capture(restored)
         self.assertAlmostEqual(restored_snapshot.visual_width, 1.2)
         self.assertAlmostEqual(restored_snapshot.wheel_base, 0.85)
@@ -73,7 +73,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
             legacy["body"].pop(key, None)
         restored = IndividualSnapshot.from_dict(legacy).instantiate()
         self.assertEqual(restored.body_id, "circle_v1")
-        self.assertEqual(restored.body_profile.observation_size, 26)
+        self.assertEqual(restored.body_profile.observation_size, 23)
 
 
     def test_skill_transfer_registry_checks_source_and_target_interfaces(self):

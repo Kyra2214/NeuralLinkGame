@@ -10,7 +10,7 @@
 
 Este relatório consolida somente pendências que afetam decisões de arquitetura, contratos, integração ou validação necessária para declarar o produto concluído. Ele separa implementação escrita de comportamento comprovado. A existência de código, teste escrito ou tela declarada não equivale a integração executada, eficácia comportamental ou validação em aparelho.
 
-`docs/STATUS.md` continua sendo a matriz canônica por fase, mas sua fotografia registrada ainda aponta para o commit `ad11534`. O checkout auditado já avançou além desse commit, incluindo a remoção do modo de memória `legacy` do executor A→B e a reconciliação de documentação. Portanto, os itens abaixo devem ser lidos junto com as correções posteriores registradas em `CHANGELOG.md`, `RESUME_SESSION.md` e no topo de `docs/AUDITS.md`.
+`docs/STATUS.md` continua sendo a matriz canônica por fase. A evidência CI de `ad11534` é histórica; a fotografia atual acompanha a revisão de conformidade registrada em `CHANGELOG.md`. Os itens abaixo devem ser lidos junto com as correções posteriores registradas em `RESUME_SESSION.md` e no topo de `docs/AUDITS.md`.
 
 ## 2. Resumo executivo
 

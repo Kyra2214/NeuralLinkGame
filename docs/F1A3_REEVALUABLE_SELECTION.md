@@ -1,6 +1,6 @@
 # F1.A.3 — Métrica reavaliável de seleção
 
-**Estado:** concluído e integrado na `main` (`ae49119`).
+**Estado:** concluído e integrado na `main`; a métrica não usa distância até B.
 **Escopo:** chave de seleção do modo `ranking_mode="stable"`
 
 ## Objetivo
@@ -12,7 +12,7 @@ Impedir que a seleção evolutiva use recompensas cujo valor depende do estado g
 A chave `IndividualEvaluation.reevaluable_fitness` é calculada somente a partir da fase e das evidências do episódio do próprio indivíduo, nesta ordem:
 
 1. conclusão da missão;
-2. progresso espacial relativo ao alvo `reach`, limitado ao intervalo `[0, 1]`;
+2. resultado binário de conclusão (zero para vidas não concluídas; um para vidas concluídas), sem distância, direção ou progresso até o alvo;
 3. quantidade de descobertas individuais por identidade (`discovery_id`/`record_id`), independentemente de o evento ter sido classificado como `discovery.new` ou `discovery.known`;
 4. células distintas visitadas;
 5. sobrevivência, mortes, caminhos errados, passos e novidade genética como desempates locais.
@@ -38,6 +38,10 @@ PYTHONPATH=src python -m pytest -q \
 ```
 
 Também foram aprovados `py_compile` nos arquivos alterados e `git diff --check`.
+
+## Correção de conformidade
+
+O campo de compatibilidade `progress` permanece serializado para não quebrar consumidores, mas agora representa somente o resultado binário da missão. `individual_progress()` não consulta entidades, coordenadas, distâncias ou trajetória para orientar a seleção. Assim, o ranking estável não transforma B em referência implícita de exploração.
 
 ## Limites
 

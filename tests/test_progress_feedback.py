@@ -198,7 +198,7 @@ def test_known_spatial_cell_does_not_award_or_deduct_points():
     assert not any(event.kind == "discovery.new" for event in episode.score_tracker.events)
 
 
-def test_third_entry_into_same_cell_costs_thirty_points():
+def test_third_entry_into_same_cell_does_not_cost_points():
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="repeat-cell")
 
     # Alterna entre duas mini-células usando o movimento normal do indivíduo.
@@ -216,19 +216,15 @@ def test_third_entry_into_same_cell_costs_thirty_points():
 
     episode.step((1.0, 0.0))
 
-    penalties = [
+    assert not [
         event for event in episode.score_tracker.events
         if event.kind == "cell.repeated"
     ]
-    assert len(penalties) == 1
-    assert penalties[0].delta == -30
-    assert penalties[0].details["visit_count"] == 3
-    assert penalties[0].details["cell"] == {"x": 101, "y": 2000}
-    assert episode.score_tracker.score == -30
+    assert episode.score_tracker.score == 0
 
 
 
-def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
+def test_third_entry_does_not_publish_repeated_cell_warning(tmp_path):
     from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
     phase = create_single_goal_400_phase()
@@ -241,27 +237,13 @@ def test_repeated_cell_warning_is_shared_with_other_individuals(tmp_path):
     sender.step((1.0, 0.0))
     sender.step((-1.0, 0.0))
     sender.step((1.0, 0.0))
-    assert sender.score_tracker.score == -30
+    assert sender.score_tracker.score == 0
 
     receiver = EpisodeRunner(phase, individual_id="repeat-receiver")
     receiver.world_knowledge_memory = memory
     receiver._ingest_collective_messages()
 
-    import hashlib
-
-    cell_ref = hashlib.sha256(
-        f"{sender.spatial_map_id}:101:2000".encode("utf-8")
-    ).hexdigest()
-    warnings = receiver._collective_cell_warnings[cell_ref]
-    assert len(warnings) == 1
-    assert warnings[0]["cell_ref"] == cell_ref
-    assert len(cell_ref) == 64
-    assert all(character in "0123456789abcdef" for character in cell_ref)
-    assert "cell" not in warnings[0]
-    assert warnings[0]["penalty"] == -30
-    assert warnings[0]["visit_count"] == 3
-    assert warnings[0]["no_discovery_observed_in_this_life"] is True
-    assert warnings[0]["evidence_scope"] == "this_individual_life_and_this_cell"
+    assert receiver._collective_cell_warnings == {}
 
 
 def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():

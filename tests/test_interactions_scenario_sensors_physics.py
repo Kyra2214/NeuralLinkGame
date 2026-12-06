@@ -314,7 +314,7 @@ def test_default_sensor_config_builds_the_default_sensors():
     assert [type(s) for s in built] == [type(s) for s in default_agent_sensors()]
     assert [s.descriptor.output_size for s in built] == [s.descriptor.output_size for s in default_agent_sensors()]
     assert [type(s) for s in build_sensors_from_config(None)] == [
-        SelfStateSensor, RaySensor, ContactSensor, GoalVectorSensor, ProximitySensor]
+        SelfStateSensor, RaySensor, ContactSensor, ProximitySensor]
 
 
 def test_body_dimensions_sensor_reads_visual_then_collider_then_zero():

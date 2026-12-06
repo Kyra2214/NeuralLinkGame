@@ -1,8 +1,8 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit:** [`5aeeb41`](https://github.com/Kyra2214/NeuralLinkGame/commit/5aeeb41209e991a659bf12a21e122d2967bad050)
+**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit de correção:** referenciado no changelog após a consolidação desta revisão.
 
-Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534`; os commits posteriores incluem correções de código/documentação que ainda não foram reexecutados neste sandbox.
+Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534` e permanece histórica; os testes executados nesta revisão estão registrados no changelog.
 
 ## Critérios de leitura
 
@@ -32,7 +32,7 @@ A presença de código ou de um teste isolado não basta para declarar uma fase 
 | 11. Cérebro neural | `domain/brain.py`, pacote `neural/`, inspeção e persistência; testes de cálculo, ciclo de vida, topologias e snapshots. | **Implementado e coberto por testes Python.** Correção técnica não comprova capacidade de resolver desafios complexos. |
 | 12. Aprendizado individual | Experiência, memória individual, análise e integração de transições; testes de memória, planejamento e integração. | **Implementado em parte.** Melhora sustentada, retenção e transferência dependem de experimentos controlados. |
 | 13. População | `evolution/population.py`, `population_runner.py`, fábricas, execução lockstep, isolamento e checkpoints; testes de população e progressão multi-geração. | **Implementada e coberta por testes Python.** Progressão/reprodução nos cenários cobertos não prova aprendizagem ou melhoria geral. |
-| 14. Evolução | Avaliação, seleção, reprodução, coordenação, mutação, genealogia e topologia; testes de ranking, reprodução, elitismo e progressão. | **Implementada em parte.** F1.A.1, F1.A.3 e F1.A.4 integrados. `ranking_mode="score"` continua padrão histórico. Benchmarks multi-seed ainda necessários. |
+| 14. Evolução | Avaliação, seleção, reprodução, coordenação, mutação, genealogia e topologia; testes de ranking, reprodução, elitismo e progressão. | **Implementada em parte.** F1.A.1, F1.A.3 e F1.A.4 integrados; `ranking_mode="stable"` não usa distância até B. `ranking_mode="score"` continua padrão histórico. Benchmarks multi-seed ainda necessários. |
 | 15. Memória | Pacotes `memory/`, memória individual/coletiva/semântica, evidências independentes, herança e persistência; testes de memória e integração 2+X. | **Implementada em parte.** Eficácia de retenção e aprendizagem coletiva precisa de avaliação experimental. |
 | 16. Curriculum | Pacote `curriculum/` com progressão, habilidades, avaliação, variantes, generalização e transferência; testes de regressão e matriz. | **Infraestrutura implementada em parte.** F19-G (2026-12-05): tela de comparação de experimentos, Kotlin sem build. Eficácia curricular, retenção e transferência dependem de protocolos executados. |
 | 17. Desafios avançados | Objetivos compostos, interações, inventário, portas/chaves, teletransportes, armadilhas e comportamentos; testes de cenários e objetivos. | **Runtime implementado em parte.** Mapas compostos, combate, oclusão e interação completa exigem validação específica. |
@@ -49,7 +49,7 @@ A presença de código ou de um teste isolado não basta para declarar uma fase 
 | Submódulo | Estado |
 |---|---|
 | F1.A.1 — contrato de fitness estável | Integrado na `main`; score bruto preservado e chave estável documentada. |
-| F1.A.3 — métrica reavaliável | Integrada; `ranking_mode="stable"` usa evidências locais do episódio; `score` permanece padrão histórico. |
+| F1.A.3 — métrica reavaliável | Integrada; `ranking_mode="stable"` usa conclusão e evidências locais do episódio, sem distância até B; `score` permanece padrão histórico. |
 | F1.A.4 — elitismo alinhado ao ranking | Regressão integrada; elite segue a ordenação ativa e não sofre mutação. |
 
 Detalhes: [F1.A.1](F1A1_STABLE_FITNESS.md), [F1.A.3](F1A3_REEVALUABLE_SELECTION.md), [F1.A.4](F1A4_STABLE_ELITISM.md). O próximo submódulo após F1.A.4 ainda não foi definido.

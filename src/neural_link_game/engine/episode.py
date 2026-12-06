@@ -486,7 +486,7 @@ class EpisodeRunner:
 
     @property
     def penalty_regime(self) -> str:
-        """Regime de penalidades: ``legacy`` (regras originais) ou ``contextual`` (sem -30, -50 e pressão)."""
+        """Regime operacional; a penalidade de -30 nunca é ativada por visitas."""
         return self._penalty_regime
 
     @penalty_regime.setter
@@ -575,51 +575,9 @@ class EpisodeRunner:
                         },
                     },
                 )
-            # Terceira entrada na mesma célula: -30, com alerta coletivo.
-            # No regime contextual não há penalidade nem aviso por terceira
-            # entrada na mesma célula: a repetição improdutiva segue a D9.
-            if (
-                self._penalty_regime == "legacy"
-                and visit_count == 3
-                and current_cell not in self._penalized_repeat_cells
-            ):
-                self.score_tracker.apply_repeated_cell_penalty(
-                    cell_x=current_cell[0],
-                    cell_y=current_cell[1],
-                    visit_count=visit_count,
-                    tick=self.world.tick,
-                )
-                self._penalized_repeat_cells.add(current_cell)
-                if self.world_knowledge_memory is not None:
-                    self._record_own_publication(
-                        knowledge_key=f"repeated-cell-warning:{current_cell[0]}:{current_cell[1]}",
-                        kind="repeated-cell-warning",
-                        payload={"cell": {"x": current_cell[0], "y": current_cell[1]}},
-                        outcome="warning",
-                        evidence={
-                            "sender_id": self.agent_id, "visit_count": visit_count,
-                            "penalty": self.score_tracker.policy.repeated_cell,
-                            "origin": "own-publication",
-                        },
-                    )
-                    cell_ref = hashlib.sha256(
-                        f"{self.spatial_map_id}:{current_cell[0]}:{current_cell[1]}".encode("utf-8")
-                    ).hexdigest()
-                    self.publish_collective_message(
-                        "repeated-cell-warning",
-                        {
-                            "cell_ref": cell_ref,
-                            "visit_count": visit_count,
-                            "penalty": self.score_tracker.policy.repeated_cell,
-                            "score_after_penalty": self.score_tracker.score,
-                            "step": self.world.tick,
-                            "lesson": "third-entry-same-cell-strong-penalty",
-                            "no_discovery_observed_in_this_life": current_cell not in self._cell_discovery_observed,
-                            "evidence_scope": "this_individual_life_and_this_cell",
-                            "confidence": "observed_for_this_life_only",
-                        },
-                    )
-                    self.collective_communication_stats["messages_sent"] += 1
+            # Uma terceira entrada não prova repetição improdutiva. A
+            # penalidade de -30 permanece suspensa; a repetição contextual
+            # comprovada é avaliada exclusivamente pela D9.
         if self.contextual_planning_enabled:
             self._assess_planning(
                 action, previous_cell, current_cell, planning_novel_cell
@@ -717,7 +675,24 @@ class EpisodeRunner:
         self.last_action = tuple(float(value) for value in action)
         self.last_displacement = (float(displacement.x), float(displacement.y))
         distance = (displacement.x * displacement.x + displacement.y * displacement.y) ** 0.5
-        if distance <= 1e-6 and sum(float(value) ** 2 for value in action) <= 1e-8:
+        relevant_interaction = any(
+            event.name in {
+                "item.collected",
+                "door.opened",
+                "entity.activated",
+                "objective.completed",
+            }
+            and (
+                event.payload.get("agent_id") == self.agent_id
+                or event.payload.get("actor_entity_id") == self.agent_id
+            )
+            for event in self.world.recent_events
+        )
+        if (
+            distance <= 1e-6
+            and sum(float(value) ** 2 for value in action) <= 1e-8
+            and not relevant_interaction
+        ):
             self._stationary_steps += 1
         else:
             self._stationary_steps = 0

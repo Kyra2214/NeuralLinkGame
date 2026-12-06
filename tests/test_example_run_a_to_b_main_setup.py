@@ -34,7 +34,7 @@ def test_defaults_without_arguments_except_the_round_limit(tmp_path, monkeypatch
     out = tmp_path / "artifacts" / "a-to-b-2plusx" / "result.json"
     data = summary(out)
     assert data["seed"] == 7 and data["population_size"] == 10 and data["lives_created"] == 10
-    assert data["penalty_regime"] == "legacy" and data["experiment"] == "a-to-b-2plusx"
+    assert data["penalty_regime"] == "contextual" and data["experiment"] == "a-to-b-2plusx"
     assert data["memory_architecture"] == "2+x" and data["memory"]["architecture"] == "2+x"
     assert data["individual_map_sensor"] is True and data["enriched_chat_decision"] is True
     assert data["contextual_planning"] is True
@@ -188,10 +188,10 @@ def test_header_for_the_legacy_penalty_regime(tmp_path, capsys):
     text = capsys.readouterr().out
     assert text.splitlines()[0] == "EXPERIMENTO A-B | 1 INDIVÍDUOS ATIVOS | 1 RODADAS GLOBAIS | MEMÓRIA 2+x"
     assert "Regime de penalidades: legacy." in text
-    assert "Repetição: terceira entrada na mesma célula = -30; alerta coletivo." in text
+    assert "Repetição: sem -30 por célula; repetição improdutiva comprovada (D9)" in text
     assert "Pressão de exploração: média da distância" in text
     assert "Inatividade: 10 passos sem movimento e sem comando = -50." in text
-    assert "desligadas neste regime" not in text and "D9" not in text
+    assert "desligadas neste regime" not in text and "D9" in text
     assert "Vida: 400 passos ou pontuação -30. Renascimento automático em A." in text
     assert "Destino oculto: sensores não recebem direção, distância ou coordenadas de B." in text
 

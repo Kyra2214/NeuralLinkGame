@@ -1,3 +1,14 @@
+## 2026-12-06 — Conformidade da exploração A→B e penalidades
+
+- Suspensa definitivamente a penalidade de `-30` por terceira entrada em célula; repetição improdutiva continua dependendo de evidência contextual D9, nunca de contagem de visitas.
+- O executor A→B passou a usar `penalty_regime="contextual"` por padrão; o regime `legacy` permanece somente como compatibilidade para as penalidades permitidas de inatividade/pressão.
+- O contador de inatividade agora reconhece `item.collected`, `door.opened`, `entity.activated` e `objective.completed` do próprio agente como ações relevantes, mesmo sem deslocamento.
+- Removido `goal_vector` dos sensores padrão de agentes e corpos retangulares; o sensor só é aceito quando uma fase o configura explicitamente.
+- O ranking `stable` deixou de calcular aproximação espacial a `reach`/B; o campo compatível `progress` agora é binário e representa apenas conclusão da missão.
+- Atualizados `docs/STATUS.md`, `docs/F1A3_REEVALUABLE_SELECTION.md` e `docs/ARCHITECTURAL_PENDING_STATUS.md` para refletir os contratos atuais.
+- Adicionadas regressões para terceira entrada sem penalidade, interação relevante sem movimento, ausência de `goal_vector` por default e ranking sem distância a B.
+- Validação desta revisão: testes direcionados aprovados; suíte completa e CI devem ser executados antes da publicação final.
+
 ## 2026-12-06 — Publicação atômica sem sobrescrita
 
 - AUD-NEW-03: fallback de publicação agora usa arquivo temporário no mesmo diretório e `renameat2(RENAME_NOREPLACE)`; se o primitivo não estiver disponível, falha de forma fechada sem expor destino parcial.

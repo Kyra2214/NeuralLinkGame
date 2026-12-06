@@ -586,7 +586,6 @@ def default_rectangle_sensors(width: float = 0.9, height: float = 0.55) -> tuple
         SelfStateSensor(),
         RaySensor(ray_count=8, max_distance=6.0, field_of_view_degrees=270.0),
         ContactSensor(),
-        GoalVectorSensor(max_distance=8.0),
         ProximitySensor(("enemy", "key", "door", "trap"), max_distance=8.0),
         BodyDimensionsSensor(),
     )
@@ -676,7 +675,6 @@ def default_agent_sensor_config() -> list[dict]:
         {"type": "self_state"},
         {"type": "rays", "ray_count": 8, "max_distance": 6.0, "field_of_view_degrees": 360.0},
         {"type": "contact"},
-        {"type": "goal_vector", "max_distance": 8.0},
         {"type": "proximity", "target_types": ["enemy", "key", "door", "trap"], "max_distance": 8.0},
     ]
 
@@ -686,7 +684,6 @@ def default_agent_sensors() -> tuple[Sensor, ...]:
         SelfStateSensor(),
         RaySensor(ray_count=8, max_distance=6.0, field_of_view_degrees=360.0),
         ContactSensor(),
-        GoalVectorSensor(max_distance=8.0),
         ProximitySensor(("enemy", "key", "door", "trap"), max_distance=8.0),
     )
 

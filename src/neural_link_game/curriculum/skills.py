@@ -219,8 +219,8 @@ class SkillTransferRegistry:
     def defaults(cls) -> "SkillTransferRegistry":
         schemas = ("direction_xy_v1", "differential_drive_v1")
         rules = (
-            SkillTransferRule("goal_navigation", ("goal_vector", "rays"), schemas,
-                              "Navegação com vetor de chegada e percepção de obstáculos."),
+            SkillTransferRule("goal_navigation", ("rays",), schemas,
+                              "Navegação exploratória com percepção de obstáculos, sem vetor de chegada."),
             SkillTransferRule("hazard_avoidance", ("rays", "contact"), schemas,
                               "Evitar colisões e zonas perigosas."),
             SkillTransferRule("item_approach", ("proximity", "rays"), schemas,

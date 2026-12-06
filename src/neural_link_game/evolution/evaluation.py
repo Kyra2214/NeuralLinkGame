@@ -1,7 +1,7 @@
 """Avaliação objetiva de indivíduos sem misturar score e métricas."""
 
 from dataclasses import dataclass
-from math import floor, hypot
+from math import floor
 from typing import Any, Iterable, Mapping
 
 from neural_link_game.evolution.population import Population
@@ -44,31 +44,14 @@ def individual_discovery_count(tracker: Any) -> int:
 
 
 def individual_progress(phase: Any, trajectory: Iterable[Any], completed: bool) -> float:
-    """Progresso espacial reavaliável, limitado a ``[0, 1]``.
+    """Retorna apenas o resultado binário da missão, nunca distância até B.
 
-    O cálculo usa somente a fase, a trajetória e o resultado do próprio indivíduo.
-    Fases sem objetivo ``reach`` usam conclusão como único sinal de progresso.
+    ``phase`` e ``trajectory`` permanecem na assinatura por compatibilidade com
+    relatórios e consumidores existentes. Aproximação espacial a qualquer
+    objetivo não é evidência autorizada de exploração nem critério de seleção.
     """
-    if completed:
-        return 1.0
-    points = tuple(trajectory)
-    if not points:
-        return 0.0
-    target = None
-    entities = {entity.entity_id: entity for entity in phase.entities}
-    for objective in phase.objectives.objectives:
-        kind = getattr(objective.kind, "value", objective.kind)
-        if kind == "reach" and objective.target_entity_id in entities:
-            position = entities[objective.target_entity_id].transform.position
-            target = (float(position.x), float(position.y))
-            break
-    if target is None:
-        return 0.0
-    distances = [hypot(point.x - target[0], point.y - target[1]) for point in points]
-    initial = distances[0]
-    if initial <= 0.0:
-        return 1.0
-    return max(0.0, min(1.0, 1.0 - min(distances) / initial))
+    del phase, trajectory
+    return 1.0 if completed else 0.0
 
 
 def reevaluable_fitness_key(
@@ -205,7 +188,7 @@ class PopulationEvaluator:
 
     ``ranking_mode="score"`` (padrão histórico): score primário; métricas só desempatam.
     ``ranking_mode="stable"``: usa uma chave reavaliável derivada da conclusão,
-    progresso, descobertas individuais, exploração e custos locais. O score bruto e
+    descobertas individuais, exploração e custos locais. O score bruto e
     o ``stable_score`` continuam registrados, mas não decidem a seleção.
     """
 

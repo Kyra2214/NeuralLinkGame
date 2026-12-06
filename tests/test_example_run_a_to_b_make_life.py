@@ -96,7 +96,7 @@ def test_configuration_flags_are_forwarded(tmp_path):
     assert meta(off)["penalty_regime"] == "contextual"
     on = env.plus_x(serial=4)
     assert on.individual_map_sensor_enabled is True and on.contextual_planning_enabled is True
-    assert on.penalty_regime == "legacy" and meta(on)["penalty_regime"] == "legacy"
+    assert on.penalty_regime == "contextual" and meta(on)["penalty_regime"] == "contextual"
 
 
 def test_experiment_id_overrides_the_default(tmp_path):
@@ -132,8 +132,8 @@ def test_goal_is_hidden_from_observations_and_memory_sensors_come_last(tmp_path)
     assert not any(isinstance(s, GoalVectorSensor) for s in found)
     assert [type(s) for s in found[-3:]] == list(MEMORY_SENSORS)
     raw = EpisodeRunner(PHASE, individual_id="raw").agent.get_component(SensorSuite).sensors
-    assert any(isinstance(s, GoalVectorSensor) for s in raw)
-    assert len(found) == len(raw) - 1 + 3
+    assert not any(isinstance(s, GoalVectorSensor) for s in raw)
+    assert len(found) == len(raw) + 3
 
 
 def test_ray_sensors_ignore_goal_entities(tmp_path):

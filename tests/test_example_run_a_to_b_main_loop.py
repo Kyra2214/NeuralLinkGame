@@ -336,7 +336,7 @@ def test_life_end_is_logged_and_summarised_with_the_distance_to_the_goal(tmp_pat
     assert life["life_steps"] == 1 and life["score"] == 0
     assert life["status"] == "timeout" and life["reason"] == "timeout"
     assert life["distance_remaining"] == pytest.approx(290.0)
-    assert life["penalty_regime"] == "legacy"
+    assert life["penalty_regime"] == "contextual"
     assert life["contextual_planning_enabled"] is True
     assert life["collective_publish_decision_enabled"] is False
     assert life["planning"] == {"plan": 0} and life["diagnostics"] == {"serial": 0}
@@ -454,7 +454,7 @@ def test_score_floor_death_inherits_the_best_running_life(tmp_path, env):
     assert child["mutation_strength"] == 0.15 and child["birth_reason"] == "score_floor"
     assert child["parent_memory_generation"] == 0 and child["parent_memory_episode_id"] == "ep-002"
     assert child["lineage_sender_ids"] == ("ind-002",)
-    assert child["experiment_id"] == "a-to-b-2plusx" and child["penalty_regime"] == "legacy"
+    assert child["experiment_id"] == "a-to-b-2plusx" and child["penalty_regime"] == "contextual"
     assert child["individual_map_sensor"] is True and child["enriched_chat_decision"] is True
     assert child["contextual_planning"] is True and child["experience_deposit"] is not None
     birth = [e for e in log_events(out) if e["event"] == "birth"]

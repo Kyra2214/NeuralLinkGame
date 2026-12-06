@@ -107,7 +107,7 @@ def test_same_genome_same_phase_and_seed_keeps_stable_fitness_across_generations
     assert first_raw.fitness_key != later_raw.fitness_key
 
 
-def test_stable_mode_ranks_by_reevaluable_progress_then_cells():
+def test_stable_mode_ranks_by_completion_then_local_exploration():
     population = _population()
     lucky, explorer = population.members
     # "lucky" tem score bruto maior só por descoberta global; "explorer" visitou mais células
@@ -121,7 +121,7 @@ def test_stable_mode_ranks_by_reevaluable_progress_then_cells():
     assert stable.best.member_id == explorer.member_id
     assert stable.best.score == -10  # score bruto continua registrado
     assert stable.best.stable_score == 0 and stable.best.distinct_cells == 6
-    assert stable.best.progress > stable.ranked[1].progress
+    assert stable.best.progress == stable.ranked[1].progress == 0.0
     assert stable.best.reevaluable_fitness == stable.best.fitness_key
 
 

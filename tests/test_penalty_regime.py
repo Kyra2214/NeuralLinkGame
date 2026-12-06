@@ -41,6 +41,16 @@ def test_default_regime_is_legacy_and_invalid_values_are_rejected():
         episode.penalty_regime = "other"
 
 
+def test_legacy_regime_keeps_third_entry_penalty_suspended():
+    episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="legacy-repeat")
+    for action in ((1.0, 0.0), (-1.0, 0.0)) * 4:
+        episode.step(action)
+
+    assert episode.score_tracker.score == 0
+    assert not [event for event in episode.score_tracker.events if event.kind == "cell.repeated"]
+    assert episode._collective_cell_warnings == {}
+
+
 def test_contextual_regime_has_no_repeated_cell_penalty_or_warning(tmp_path):
     from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
@@ -77,6 +87,24 @@ def test_contextual_regime_has_no_inactivity_penalty_or_warning():
 
     assert not [e for e in episode.score_tracker.events if e.kind == "inactivity.penalty"]
     assert episode.score_tracker.score == 0
+
+
+def test_relevant_interaction_resets_inactivity_counter(monkeypatch):
+    episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="interaction-idle")
+    episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
+    body = episode.agent.get_component(PhysicsBody)
+    body.velocity = Vector2(0.0, 0.0)
+    body.acceleration = Vector2(0.0, 0.0)
+
+    def emit_interaction(world, _delta):
+        world.emit_event("item.collected", {"agent_id": episode.agent_id, "item_id": "key"})
+
+    monkeypatch.setattr(episode.scenario, "update", emit_interaction)
+    for _ in range(12):
+        assert episode.step((0.0, 0.0)) is True
+
+    assert episode._stationary_steps == 0
+    assert not [event for event in episode.score_tracker.events if event.kind == "inactivity.penalty"]
 
 
 def test_exploration_pressure_runs_only_in_the_legacy_regime():

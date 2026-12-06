@@ -24,10 +24,10 @@ class WorldBoundarySensorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_sensors_from_config([{"type": "world_bounds", "max_distance": True}], world_bounds=(0, 0, 10, 10))
 
-    def test_default_circle_sensor_contract_remains_26_values(self):
+    def test_default_circle_sensor_contract_has_no_goal_vector(self):
         loaded = PhaseLoader().load(create_simple_route_phase(), spawn_individual=True)
         agent = loaded.world.get_entity(loaded.agent_entity_id)
-        self.assertEqual(agent.get_component(SensorSuite).input_size, 26)
+        self.assertEqual(agent.get_component(SensorSuite).input_size, 23)
 
     def test_direct_sensor_rejects_invalid_bounds(self):
         with self.assertRaises(ValueError):

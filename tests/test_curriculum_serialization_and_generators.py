@@ -184,7 +184,7 @@ def test_default_transfer_registry_has_the_three_documented_rules():
     registry = SkillTransferRegistry.defaults()
     assert sorted(registry.rules) == ["goal_navigation", "hazard_avoidance", "item_approach"]
     rule = registry.rules["goal_navigation"]
-    assert rule.required_sensors == ("goal_vector", "rays")
+    assert rule.required_sensors == ("rays",)
     assert rule.allowed_action_schemas == ("direction_xy_v1", "differential_drive_v1")
     assert SkillTransferRegistry.defaults().rules is not registry.rules
     with pytest.raises(ValueError, match="duplicada"):

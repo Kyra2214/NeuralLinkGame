@@ -52,6 +52,7 @@ class _Env:
             semantic_memory=None, learning_memory=None, semantic_knowledge=None,
             population_memory=self.population_memory, experience_deposit=self.deposit,
             experiment_id="integration-check",
+            penalty_regime="legacy",
         )
         options.update(overrides)
         return _make_life(**options)

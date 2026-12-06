@@ -228,7 +228,7 @@ def _make_life(
     parent_memory_id: str | None = None,
     parent_memory_generation: int = 0,
     experiment_id: str | None = None,
-    penalty_regime: str = "legacy",
+    penalty_regime: str = "contextual",
     parent_memory_episode_id: str = "live-inheritance-snapshot",
     individual_map_sensor: bool = True,
     enriched_chat_decision: bool = True,
@@ -430,7 +430,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--penalty-regime", choices=("legacy", "contextual"), default=None,
-        help="legacy (padrão) preserva -30 de repetição, -50 de inatividade e pressão de exploração; contextual os desliga.",
+        help="contextual (padrão) mantém -30 suspenso e desliga -50/pressão; legacy mantém apenas -50/pressão.",
     )
     parser.add_argument(
         "--experiment-id",
@@ -459,7 +459,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.max_population_steps is None:
         args.max_population_steps = 5_000
     if args.penalty_regime is None:
-        args.penalty_regime = "legacy"
+        args.penalty_regime = "contextual"
     if args.experiment_id is None:
         args.experiment_id = DEFAULT_EXPERIMENT_ID
     try:
@@ -587,7 +587,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if contextual:
         print("Repetição: sem -30 por célula; repetição improdutiva comprovada (D9) = -1 a cada 10 consecutivas.")
     else:
-        print("Repetição: terceira entrada na mesma célula = -30; alerta coletivo.")
+        print("Repetição: sem -30 por célula; repetição improdutiva comprovada (D9) = -1 a cada 10 consecutivas.")
     print("Seleção: morte por -30 pode herdar Alfa ou representante do arquivo; recém-nascidos não entram na seleção.")
     print("A distância até B nunca altera a pontuação.")
     print("Vida: 400 passos ou pontuação -30. Renascimento automático em A.")
