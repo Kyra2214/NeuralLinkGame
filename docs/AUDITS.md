@@ -1,3 +1,13 @@
+## AUD-NEW-05 — compilação Kotlin: extensão duplicada e import ausente
+
+**Classificação:** defeito de compilação confirmado; correção aplicada; CI posterior pendente.
+
+**Evidência de CI:** execução `47643992808`, commit `2ebdd3f`, falhou em `:app:compileDebugKotlin`. O log aponta duas declarações top-level idênticas de `JSONObject.optStringOrNull` em `Models.kt` (linhas 202 e 568), causando overload conflitante e ambiguidades em chamadas subsequentes. O mesmo log aponta `labelledObservation` não resolvida em `IndividualInspector.kt`.
+
+**Correções:** removida a segunda declaração duplicada de `optStringOrNull`; adicionado o import explícito de `com.neurallinkgame.app.labelledObservation` em `IndividualInspector.kt`.
+
+**Validação pendente:** confirmar que o novo CI passa por compilação Kotlin, testes unitários e build debug. A falha antiga não deve ser confundida com o estado após a correção.
+
 ## AUD-NEW-04 — promoção de evidência duplicada
 
 **Classificação:** defeito confirmado e correção aplicada; validação de suíte pendente.
