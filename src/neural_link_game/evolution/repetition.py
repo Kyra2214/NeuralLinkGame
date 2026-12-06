@@ -4,22 +4,13 @@ Módulo puro: não conhece o ambiente, o objetivo oculto nem o mapa global. O
 controlador informa, por passo, apenas o que o próprio indivíduo sabe (célula
 alcançada, se houve comando de movimento, se a célula é inédita *para ele*).
 
-Uma ação é repetitiva quando NENHUMA das justificativas abaixo vale:
-
-- a célula alcançada é inédita para o indivíduo;
-- a ação produziu informação nova;
-- a ação é coerente com um plano de destino conhecido (com base de
-  conhecimento, avaliada por quem chama);
-
-e, ao mesmo tempo, vale uma das condições de laço:
-
-- (a) o indivíduo ficou parado sem comando de movimento;
-- (b) o indivíduo reentrou em uma célula visitada nos últimos 10 passos.
-
-Ações que não são nem justificadas nem repetitivas são neutras. Isso inclui
-comando sem mudança de célula (obstruído) e deslocamento para célula já
-conhecida fora da janela. Ação neutra ou obstruída zera a sequência no
-``ContextualPlanning``, o que exige 10 repetições comprovadas consecutivas.
+A repetição improdutiva não é inferida apenas por reentrada em célula recente,
+imobilidade ou ausência de descoberta. Esses sinais isolados não provam falta
+de propósito. O chamador só pode marcar uma repetição como comprovada quando
+dispuser de evidência contextual independente (por exemplo, avaliação explícita
+de comportamento sem finalidade). Reentrada, comando obstruído e imobilidade
+são registrados como sinais neutros/diagnósticos. A inatividade real é tratada
+separadamente pelo contador de dez passos do EpisodeRunner.
 """
 from __future__ import annotations
 
@@ -42,11 +33,12 @@ class RepetitionKind(str, Enum):
     COHERENT_WITH_PLAN = "coherent_with_known_plan"
     STATIONARY = "stationary_without_command"
     REENTRY = "reentry_within_window"
+    CONFIRMED_UNPRODUCTIVE = "confirmed_unproductive_repetition"
     OBSTRUCTED = "obstructed"
     NEUTRAL = "neutral"
 
 
-_REPETITIVE = frozenset({RepetitionKind.STATIONARY, RepetitionKind.REENTRY})
+_REPETITIVE = frozenset({RepetitionKind.CONFIRMED_UNPRODUCTIVE})
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,13 +56,18 @@ class RepetitionVerdict:
 
     @property
     def is_loop(self) -> bool:
-        """Parado sem comando ou reentrada na janela; invalida explorar o desconhecido."""
+        """Somente uma repetição explicitamente comprovada pelo contexto."""
         return self.kind in _REPETITIVE
 
     @property
     def neutral(self) -> bool:
-        """Sem prova de propósito nem de repetição (zera a sequência)."""
-        return self.kind in (RepetitionKind.OBSTRUCTED, RepetitionKind.NEUTRAL)
+        """Sinal sem prova de improdutividade; zera a sequência D9."""
+        return self.kind in (
+            RepetitionKind.STATIONARY,
+            RepetitionKind.REENTRY,
+            RepetitionKind.OBSTRUCTED,
+            RepetitionKind.NEUTRAL,
+        )
 
 
 class RepetitionTracker:
@@ -99,6 +96,7 @@ class RepetitionTracker:
         novel_for_individual: bool,
         produced_new_information: bool = False,
         coherent_with_known_plan: bool = False,
+        confirmed_unproductive_repetition: bool = False,
     ) -> RepetitionVerdict:
         """Classifica o passo e avança a janela."""
         _validate_cell(cell_after, "cell_after")
@@ -107,6 +105,7 @@ class RepetitionTracker:
             ("novel_for_individual", novel_for_individual),
             ("produced_new_information", produced_new_information),
             ("coherent_with_known_plan", coherent_with_known_plan),
+            ("confirmed_unproductive_repetition", confirmed_unproductive_repetition),
         ):
             if not isinstance(value, bool):
                 raise TypeError(f"{name} deve ser booleano.")
@@ -121,6 +120,8 @@ class RepetitionTracker:
             kind = RepetitionKind.NEW_INFORMATION
         elif coherent_with_known_plan:
             kind = RepetitionKind.COHERENT_WITH_PLAN
+        elif confirmed_unproductive_repetition:
+            kind = RepetitionKind.CONFIRMED_UNPRODUCTIVE
         elif not moved and not movement_command:
             kind = RepetitionKind.STATIONARY
         elif not moved:
@@ -151,8 +152,9 @@ def build_action_assessment(
 ) -> ActionAssessment:
     """Monta o ``ActionAssessment`` aplicando a D9.
 
-    Um laço (parado sem comando ou reentrada na janela) nunca é coerente com
-    um plano de exploração: ``consistent_with_plan`` só vale sem laço.
+    Somente a repetição explicitamente comprovada pelo contexto impede que a
+    ação seja considerada coerente com o plano. Reentrada e imobilidade isoladas
+    não são prova de comportamento sem propósito.
     """
     if not isinstance(verdict, RepetitionVerdict):
         raise TypeError("verdict deve ser RepetitionVerdict.")
