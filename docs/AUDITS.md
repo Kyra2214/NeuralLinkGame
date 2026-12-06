@@ -3391,3 +3391,35 @@ O indivíduo recebe o mapa herdado ao nascer. Assim, a ausência de descoberta g
 - Mantida a pressão global também no regime contextual: EpisodeRunner.step() agora avança ExplorationPressureTracker nos dois regimes e registra exploration.pressure como consequência coletiva nos dois.
 - A penalidade automática cell.repeated (-30 na terceira entrada) continua exclusiva do regime legacy. O regime contextual continua usando D9 para repetição improdutiva e não aplica o -50 legado de inatividade.
 - O cabeçalho do executor e os testes foram atualizados para declarar/esperar pressão global ativa. Testes ainda não executados nesta sessão.
+
+
+## Revisão completa da branch contra REGRAS_DO_PROJETO.md (2026-12-06)
+
+**Escopo:** comparação de `audit/penalty-domain-rule-2026-12-06` com a `main` atual e inspeção dos sete arquivos alterados, além dos contratos de pontuação, planejamento D8/D9, rastreador de repetição e pressão global. A branch estava divergente: 19 commits à frente e 6 atrás; merge-base `5e95fc8b1d0244b58fb98d4d0fae36daa0475e9c`, base `main` `3fa26ecdf8f48c2b97a353a3cce0e5173f4004fa`.
+
+### Conflitos confirmados com as regras
+
+1. **D9 classifica reentrada recente como prova suficiente de laço.** `RepetitionTracker.observe()` retorna `REENTRY` sempre que a célula de chegada está na janela recente, exceto quando há célula inédita, informação nova ou coerência com destino conhecido. `build_action_assessment()` transforma esse estado diretamente em `repeated_known_unproductive_behavior`. A própria documentação do módulo diz que reentrada na janela é condição de repetição. Isso contradiz a regra 2.1 e os limites da regra 2.5: retorno por uma célula pode integrar exploração, missão, desvio ou tentativa legítima e, isoladamente, não prova falta de propósito. O planejamento também impede que um laço seja coerente com o plano. **Classificação: conflito confirmado de critério; requer evidência contextual adicional e regressões de retorno legítimo.**
+
+2. **Regime contextual omite a punição de inatividade obrigatória.** Em `EpisodeRunner.step()`, o contador de dez passos sem movimento e sem comando só aplica `inactivity.penalty = -50` quando o regime é `legacy`. O teste `test_contextual_regime_has_no_inactivity_penalty_or_warning` afirma explicitamente que o regime contextual não deve aplicar a penalidade. Isso contradiz a regra 2.2, que não limita o -50 a um regime. **Classificação: conflito confirmado entre implementação/teste e regra normativa.**
+
+3. **Regime contextual omite o -30 condicional da terceira entrada.** A chamada a `apply_repeated_cell_penalty()` só ocorre em `legacy`; em `contextual`, a terceira entrada não é avaliada para a penalidade contextual. A regra 2.1 não manda eliminar o -30: exige aplicá-lo somente quando o contexto confirmar improdutividade, protegendo missão, plano coerente, tentativa legítima, desvio e interação. O regime legacy, por sua vez, continua aplicando -30 apenas pela contagem, sem essa proteção. **Classificação: conflito confirmado nos dois lados: ausência no contextual e critério simplista no legacy.**
+
+4. **D9 é opcional e pode ficar totalmente desligado.** `EpisodeRunner.step()` só chama `_assess_planning()` quando `contextual_planning_enabled` é verdadeiro. O regime de penalidades e o planejamento são flags independentes; o teste de regime contextual não ativa planejamento. Portanto, escolher `contextual` não garante que D9 esteja em operação. No executor A→B atual, o planejamento é ativado separadamente, mas o contrato geral do runner não garante isso. **Classificação: lacuna de configuração/contrato; exigir configuração explícita ou validar incompatibilidade.**
+
+5. **Documentação interna contraditória.** A docstring de `penalty_regime` ainda descreve contextual como “sem -30, -50 e pressão”, embora a branch tenha mantido a pressão nos dois regimes e o teste espere isso. A descrição deve refletir o comportamento real e, após a correção normativa, não deve declarar -30/-50 simplesmente desligados. **Classificação: defeito documental confirmado.**
+
+### Conformidades verificadas
+
+- A pressão global é avançada nos dois regimes. `report_discovery()` reinicia o rastreador somente quando a classificação global aceita uma nova descoberta espacial (`is_new`), consistente com o mapa herdado e com o requisito de contribuição nova para a população.
+- A pressão não revela coordenadas de B nem uma rota ao indivíduo. O D8/D9 examinado usa ação, célula local e mapa individual; não consulta o objetivo oculto.
+- Não foi localizado produtor ativo de `path.wrong` no fluxo examinado; a rota escolhida não é penalizada por não alcançar B.
+- O executor A→B passa a escolher `contextual` quando `--penalty-regime` não é informado, e o teste de configuração padrão foi atualizado. Isso corrige o default do executor, mas não resolve os conflitos de critérios descritos acima.
+- A sequência D9 não é apagada automaticamente só por trocar o plano; ações neutras/obstruídas zeram a sequência. Esse aspecto está alinhado com a regra de não permitir que replanejamento cosmético apague evidência.
+
+### Validação e decisão
+
+- A branch altera sete arquivos: `CHANGELOG.md`, `RESUME_SESSION.md`, `docs/AUDITS.md`, `episode.py`, `run_a_to_b_population.py` e dois testes.
+- Os próprios registros da branch declaram que os testes ainda não foram executados nesta etapa. Esta revisão foi estática via conteúdo remoto do GitHub; não foi executado pytest nem CI nesta revisão.
+- **Não aprovada para integração.** Não fazer merge/rebase nem tratar a branch como compatível com as regras até resolver os conflitos confirmados e adicionar testes de regressão para: retorno legítimo dentro da janela D9; terceira entrada com contexto produtivo e improdutivo; inatividade após dez passos nos dois regimes; D9 ligado/desligado por configuração explícita; pressão global preservada.
+- Nenhuma alteração de código, pontuação, reward/fitness ou política de seleção foi feita nesta revisão. A branch permanece isolada.
