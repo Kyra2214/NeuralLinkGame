@@ -468,3 +468,34 @@ def test_2plusx_semantic_memory_receives_the_inherited_records(tmp_path):
     assert child.semantic_memory._inherited_contexts
     orphan = env.plus_x(serial=2, manager=env.manager)
     assert orphan.inherited_knowledge == () and not orphan.semantic_memory._inherited_contexts
+
+def test_2plusx_declining_publication_keeps_real_private_evidence(tmp_path):
+    env = Env(tmp_path)
+    life = env.plus_x()
+
+    local_record = {
+        "knowledge_key": "experience-note:private-publication",
+        "kind": "experience-note",
+        "payload": {"lesson": "found a safe passage"},
+        "outcome": "positive",
+        "evidence": {"origin": "own-observation"},
+    }
+    life._queue_collective_publication(
+        "experience-note",
+        {"lesson": "found a safe passage"},
+        local_record=local_record,
+        deferred=False,
+    )
+    life._resolve_collective_publication_choice(-0.7)
+
+    knowledge = life.individual_memory.query_local_knowledge(kind="experience-note")
+    evidence = life.individual_memory.query_local_evidence(kind="experience-note")
+    assert len(knowledge) == 1
+    assert knowledge[0]["knowledge_key"] == local_record["knowledge_key"]
+    assert knowledge[0]["payload"] == local_record["payload"]
+    assert len(evidence) == 1
+    assert evidence[0]["individual_id"] == life.agent_id
+    assert evidence[0]["episode_id"] == life.episode_id
+    assert evidence[0]["evidence"] == local_record["evidence"]
+    assert life.collective_publication_report()["withheld"] == 1
+    assert life.recent_collective_messages(limit=10) == ()

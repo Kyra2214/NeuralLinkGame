@@ -3228,3 +3228,10 @@ A correção não relaxa a validação de alvos de inimigos nem transforma camin
 - A etapa agora é bloqueante: qualquer falha em `:app:testDebugUnitTest` reprova o job antes da publicação do APK.
 - A alteração do workflow precisa de uma nova execução de CI para validar também o novo comportamento bloqueante. Até essa execução, AUD-05 fica corrigido e com primeira validação verde, mas a mudança de política do CI ainda aguarda confirmação operacional.
 
+## MEM-04 — Integração real da publicação voluntária com memória privada (2026-12-06)
+
+A revisão da cobertura encontrou uma lacuna entre dois testes existentes: um teste unitário simulava o método de gravação privada, e outro verificava que _make_life conectava individual_memory; nenhum dos dois provava em conjunto que uma vida 2+X real persistia no SQLite privado uma evidência quando recusava publicá-la.
+
+Foi acrescentado o teste test_2plusx_declining_publication_keeps_real_private_evidence em tests/test_example_run_a_to_b_make_life.py. O cenário usa a vida criada por _make_life, o banco individual real e a memória de chat real. A decisão negativa precisa deixar uma linha em local_knowledge e uma evidência em local_evidence, preservar a proveniência do indivíduo/episódio e não publicar mensagem no chat.
+
+**Classificação:** lacuna de validação de integração, não defeito de produção confirmado. A correção de código não foi alterada porque a leitura do fluxo mostrou que _queue_collective_publication registra a evidência privada antes de enfileirar a oportunidade. A nova prova automatizada aguarda CI #639; somente após sua execução o requisito de persistência privada 2+X poderá ser marcado como validado. A medição de custo por tick e taxa de publicação em execução real continua pendente.
