@@ -3583,3 +3583,18 @@ A inspeção do ciclo completo confirmou que o sinal continua sem produtor no ex
 **Direção segura para E-003:** construir um avaliador local por indivíduo que compare sequências observáveis de estado, ação efetivamente executada e consequência, incluindo interação/eventos e estado do plano. A confirmação só poderá ocorrer após repetição persistente de um ciclo equivalente sem mudança relevante, sem investigação ou interação observável e sem progresso de uma intenção válida. A semelhança de transição, a célula conhecida, a falta de descoberta global ou a falta de deslocamento não bastam isoladamente. Devem existir regressões que garantam tanto a detecção de ciclos improdutivos comprovados quanto a preservação de exploração em células herdadas, mudanças de direção, revisitas investigativas, tentativas bloqueadas e interações.
 
 **Estado:** E-003 continua aberto; nenhuma heurística foi conectada ao executor e nenhuma penalidade foi ativada por esta investigação. Inspeção estática apenas; pytest/CI não executados.
+
+
+### E-009 — eventos de interação relevantes não protegiam a inatividade -50 (2026-12-06)
+
+**Classificação: lacuna funcional confirmada; correção aplicada nesta branch.**
+
+- `EpisodeRunner.step()` usa `produced_information()` para reconhecer ações relevantes mesmo quando não há deslocamento, evitando a penalidade -50 de inatividade.
+- A lista anterior cobria coleta de item, abertura de porta e ativação de entidade, mas o próprio motor também emite `item.picked_up`, `item.dropped` e `item.pushed` em `CarrySystem`, além de `entity.defeated` em `NeutralizeEntityAction`.
+- Esses eventos identificam o agente por `agent_id` ou `actor_entity_id`. Se ocorrerem sem deslocamento, a lista anterior não os reconhecia; o contador de inatividade podia avançar e aplicar -50 apesar da interação bem-sucedida.
+- Corrigido `produced_information()` para incluir os quatro eventos e validar o ator responsável. Não foram incluídos eventos genéricos, colisões, comandos bloqueados ou eventos de outros agentes.
+- Testes adicionados para as quatro interações e para rejeição de evento atribuído a outro indivíduo.
+
+**Limite:** a correção protege eventos de sucesso já emitidos pelo motor. Não declara que qualquer evento ambiental seja ação relevante nem muda a regra de dez passos sem deslocamento e sem ação relevante.
+
+**Validação:** teste escrito e código atualizado; pytest/CI ainda não executados.
