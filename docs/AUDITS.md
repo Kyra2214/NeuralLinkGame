@@ -3090,3 +3090,18 @@ Testes antigos de `tests/test_cli_main.py` que esperavam traceback (`pytest.rais
 **Conclusão:** nenhum APK foi gerado e nenhum defeito de produção foi inferido. O módulo de build Android permanece **não validado por falta de JDK com compilador, Gradle e Android SDK neste ambiente**. O workflow `.github/workflows/android-apk.yml` continua sendo a referência executável, pois instala/configura essas dependências no runner de CI.
 
 **Próximo módulo:** auditoria estática das lacunas de cobertura dinâmica e dos caminhos de código ainda não exercitados, sem remover ou alterar código por inferência. A validação Android deverá ser retomada em runner com SDK ou em ambiente Android configurado.
+
+
+## Auditoria das sete menores coberturas dinâmicas — 2026-12-06
+
+**Escopo:** os sete módulos com menor cobertura registrada na execução de referência de 2026-12-06. Base de código: `a8d833f`; trabalho isolado na branch `audit/coverage-seven-2026-12-06`. Cobertura baixa é uma lacuna de exercício, não evidência automática de defeito.
+
+1. **`curriculum/orchestrator.py` (62%)** — adicionados testes para validação do construtor, registro de evidências de habilidade/retenção, populações vazias, metadados inválidos, encerramento por estagnação e checkpoint final. Sem alteração de produção nesta frente.
+2. **`curriculum/dataset.py` (63%)** — adicionados testes para separação determinística por fase-fonte, agrupamento de variantes, ausência de vazamento, seed/proporção inválidos, conjunto vazio, fonte única, tipos incorretos e identidade duplicada. Sem alteração de produção nesta frente.
+3. **`evolution/topology.py` (63%)** — adicionados testes para validação da configuração, seed inválida, mutação desativada, primeira camada oculta, limite de neurônios, remoção sem esvaziar camada, poda com conectividade e reativação de peso zerado. Sem alteração de produção nesta frente.
+4. **`persistence/atomic_publish.py` (68%)** — adicionados testes para fallback após falha de hard link, preservação do destino existente, origem ausente, falha de cópia parcial e operação de link não suportada. Sem alteração de produção nesta frente.
+5. **`domain/phase_validation.py` (70%)** — adicionados testes para estrutura, avisos sem início/chegada, tipo desconhecido, propriedades, rotas, limites, FOV, referências e regras/ações semânticas. Nenhuma alteração de produção foi feita; os testes exercitam contratos existentes.
+6. **`persistence/json_document.py` (71%)** — além dos testes de envelope, foi corrigido um defeito de validação: `encode_document` aceitava `bool` e `float` como versão de schema (por exemplo, `True` e `1.5`), embora o decoder exija inteiro não booleano. Agora o encoder exige `str` não vazio para `kind` e inteiro positivo não booleano para `schema_version`; erros de tipo/decodificação JSON são convertidos em `PersistenceError`.
+7. **`cooperation/codec.py` (73%)** — adicionados testes para configurações inválidas, slots/payload, emissor fora do roster, valores não finitos, vetor de papel, saída sem comunicação e emissor único. Sem alteração de produção nesta frente.
+
+**Validação:** os testes foram adicionados à branch; ainda não foram executados neste ambiente. O sandbox não conseguiu clonar o repositório por indisponibilidade de resolução de `github.com`; portanto, não se declara suíte aprovada nem novos percentuais de cobertura. A execução CI será usada para validar a branch antes da integração. Não houve alteração de reward, fitness, penalidades, schema de banco ou dados de experimentos.
