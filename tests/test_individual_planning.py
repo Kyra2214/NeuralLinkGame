@@ -1,6 +1,7 @@
 """Testes do planejamento individual integrado ao EpisodeRunner (D8/D9)."""
 import json
 from math import floor
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,6 +16,7 @@ from neural_link_game.engine.individual_planning import (
     IndividualPlanner,
     decode_plan_mode,
     target_cell,
+    produced_information,
 )
 from neural_link_game.evolution.planning import TargetKnowledge
 from neural_link_game.evolution.repetition import RepetitionKind, RepetitionTracker
@@ -307,3 +309,22 @@ def test_exploration_direction_change_remains_purposeful_before_old_target():
     assert result.purposeful
     assert result.reason == "exploring_within_declared_plan"
     assert result.penalty_delta == 0
+
+
+def test_successful_carry_and_neutralization_events_are_relevant_actions():
+    events = (
+        SimpleNamespace(name="item.picked_up", payload={"agent_id": "agent-1"}),
+        SimpleNamespace(name="item.dropped", payload={"agent_id": "agent-1"}),
+        SimpleNamespace(name="item.pushed", payload={"agent_id": "agent-1"}),
+        SimpleNamespace(name="entity.defeated", payload={"actor_entity_id": "agent-1"}),
+    )
+
+    assert produced_information(events, "agent-1")
+    assert not produced_information(events, "another-agent")
+
+
+def test_unrelated_actor_events_do_not_count_as_this_agents_action():
+    events = (
+        SimpleNamespace(name="entity.defeated", payload={"actor_entity_id": "another-agent"}),
+    )
+    assert not produced_information(events, "agent-1")
