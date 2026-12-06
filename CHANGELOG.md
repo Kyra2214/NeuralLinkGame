@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 — Correção documental do planejamento contextual
+
+- `docs/AUDITS.md` deixou de afirmar que `contextual_planning_enabled` inicia desativado no executor A→B.
+- O estado atual é `contextual_planning=True`, fixado pelo `main` e registrado nos metadados; `penalty_regime="legacy"` continua sendo uma configuração independente.
+- Módulo exclusivamente documental; sem execução de pytest.
+
 ## 2026-12-06 — Reconciliação documental de opções CLI removidas
 
 - `docs/ENGINE.md` deixou de documentar `--individual-map-sensor` como opção existente/desativada.

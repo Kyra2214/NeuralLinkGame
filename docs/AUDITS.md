@@ -1,5 +1,9 @@
 # Audits
 
+## Módulo: correção documental do planejamento contextual — 2026-12-06
+
+Corrigida a afirmação de que `contextual_planning_enabled` inicia desativado no exemplo A→B. O `main` atual fixa essa configuração como ativa e o resumo registra o valor; o regime de penalidade `legacy` permanece uma dimensão independente. Módulo exclusivamente documental; `git diff --check` será a validação aplicável antes do commit.
+
 ## Módulo: reconciliação documental de opções CLI removidas — 2026-12-06
 
 `docs/ENGINE.md` foi corrigido para não afirmar que `--individual-map-sensor` existe ou inicia desativado. O bloco correspondente em `docs/AUDITS.md` foi reclassificado como diagnóstico histórico, e a recomendação de remover `memory_architecture="legacy"` foi retirada porque a remoção já foi concluída. O histórico de decisões permanece preservado como rastreabilidade, com a decisão posterior acima definindo o estado vigente.
@@ -1273,9 +1277,9 @@ Essas condições são verificadas no fluxo de passos. Na implementação examin
 
 Desliga as três penalidades legacy acima: -30 por terceira entrada, -50 por inatividade e pressão de exploração.
 
-A penalidade contextual de repetição improdutiva é um mecanismo separado: depende de `contextual_planning_enabled`, que é uma opção independente e vem desativada por padrão no exemplo A→B. Quando ativada, o agente declara um plano e o resultado é avaliado após a ação. O planejador usa novidade individual, informação produzida, coerência do plano e padrões de repetição; um obstáculo com comando de movimento é neutro, e a penalidade só é aplicada quando a repetição improdutiva é comprovada.
+A penalidade contextual de repetição improdutiva é um mecanismo separado: depende de `contextual_planning_enabled`, que é uma configuração independente e fica ativa no executor A→B atual. O agente declara um plano e o resultado é avaliado após a ação. O planejador usa novidade individual, informação produzida, coerência do plano e padrões de repetição; um obstáculo com comando de movimento é neutro, e a penalidade só é aplicada quando a repetição improdutiva é comprovada.
 
-**Ponto que exige confirmação da configuração usada nas execuções do usuário:** o exemplo A→B define `legacy` como padrão. Para afirmar que uma execução específica não pune investigação intencional, precisamos conferir os metadados/argumentos dessa execução: regime de penalidade e ativação do planejamento contextual. Não se deve inferir o regime apenas pelo fato de existir uma missão.
+**Ponto que exige confirmação da configuração usada nas execuções do usuário:** o exemplo A→B define `legacy` como regime de penalidade padrão, mas fixa o planejamento contextual como ativo e grava ambos nos metadados do resumo. Para afirmar que uma execução específica não pune investigação intencional, deve-se conferir o regime de penalidade efetivo no artefato; não se deve inferir o regime apenas pelo fato de existir uma missão.
 
 ## 4. CuriosityArchive: integração encontrada
 

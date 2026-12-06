@@ -4,6 +4,11 @@
 **Base oficial:** `main`  
 **Commit de referência:** [`4805163`](https://github.com/Kyra2214/NeuralLinkGame/commit/4805163)
 
+## Retomada — correção documental do planejamento contextual (2026-12-06)
+
+- `docs/AUDITS.md` foi corrigido: o executor A→B fixa `contextual_planning=True`; somente `penalty_regime="legacy"` continua sendo o regime de penalidade padrão independente.
+- O módulo é exclusivamente documental. Não houve execução de pytest; a alteração será commitada e enviada antes da próxima busca.
+
 ## Retomada — reconciliação documental de opções CLI removidas (2026-12-06)
 
 - `docs/ENGINE.md` foi corrigido para descrever `individual_map_sensor` como configuração interna ativa do executor A→B, sem a antiga opção `--individual-map-sensor`.
