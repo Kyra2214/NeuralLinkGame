@@ -3538,3 +3538,15 @@ A revisão final da referência remota confirmou a branch em `868ee74d37210b2243
 - Nenhuma regra de recompensa, pressão global, fitness, seleção, herança ou missão foi alterada.
 
 **Limite preservado:** E-003 continua aberto. A correção impede um falso negativo na avaliação da exploração, mas não inventa um classificador automático para D9/-30. Reentrada, ausência de descoberta e intenção declarada isoladamente continuam insuficientes para provar andar a esmo.
+
+### Achado E-005 — trocar o plano podia mascarar repetição sem evidência da ação
+
+**Classificação: defeito confirmado no contrato D9; correção implementada.**
+
+- `ContextualPlanning.assess()` incluía `replanned_action` diretamente na expressão de ação com propósito. Assim, declarar uma nova intenção podia zerar uma sequência D9 mesmo quando a ação executada não apresentava evidência exploratória, informativa, de necessidade ou de resposta a ameaça.
+- Isso permitia que a simples troca de rótulo/intenção mascarasse comportamento repetitivo, contrariando o contrato de que replanejar é livre, mas não apaga evidência anterior por si só.
+- Corrigido: replanejamento isolado não é classificado como purposeful e não reinicia a sequência. Se a ação executada produzir evidência contextual real, ela continua podendo ser purposeful e zerar a sequência. Se houver confirmação de repetição improdutiva, a sequência continua contando inclusive no passo de replanejamento.
+- Adicionados testes para: (1) cinco repetições comprovadas, replanejamento sem evidência e mais cinco repetições gerarem D9; (2) replanejamento acompanhado de exploração coerente e evidenciada interromper a sequência.
+- Nenhuma heurística automática nova foi criada para produzir confirmação D9; nenhuma ausência de descoberta ou objetivo foi usada como prova.
+
+**Validação:** alterações e testes publicados na branch; pytest/CI ainda não executados nesta rodada.
