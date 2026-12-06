@@ -486,7 +486,7 @@ class EpisodeRunner:
 
     @property
     def penalty_regime(self) -> str:
-        """Regime de penalidades: ``legacy`` (regras originais) ou ``contextual`` (sem -30, -50 e pressão)."""
+        """Perfil de compatibilidade; todas as penalidades obedecem às regras contextuais."""
         return self._penalty_regime
 
     @penalty_regime.setter
@@ -554,6 +554,7 @@ class EpisodeRunner:
             and current_cell != previous_cell
             and not self.individual_map.knows(current_cell)
         )
+        visit_count = None
         if current_cell != previous_cell:
             visit_count = self._cell_entry_counts.get(current_cell, 0) + 1
             self._cell_entry_counts[current_cell] = visit_count
@@ -575,55 +576,23 @@ class EpisodeRunner:
                         },
                     },
                 )
-            # Terceira entrada na mesma célula: -30, com alerta coletivo.
-            # No regime contextual não há penalidade nem aviso por terceira
-            # entrada na mesma célula: a repetição improdutiva segue a D9.
-            if (
-                self._penalty_regime == "legacy"
-                and visit_count == 3
-                and current_cell not in self._penalized_repeat_cells
-            ):
-                self.score_tracker.apply_repeated_cell_penalty(
-                    cell_x=current_cell[0],
-                    cell_y=current_cell[1],
-                    visit_count=visit_count,
-                    tick=self.world.tick,
-                )
-                self._penalized_repeat_cells.add(current_cell)
-                if self.world_knowledge_memory is not None:
-                    self._record_own_publication(
-                        knowledge_key=f"repeated-cell-warning:{current_cell[0]}:{current_cell[1]}",
-                        kind="repeated-cell-warning",
-                        payload={"cell": {"x": current_cell[0], "y": current_cell[1]}},
-                        outcome="warning",
-                        evidence={
-                            "sender_id": self.agent_id, "visit_count": visit_count,
-                            "penalty": self.score_tracker.policy.repeated_cell,
-                            "origin": "own-publication",
-                        },
-                    )
-                    cell_ref = hashlib.sha256(
-                        f"{self.spatial_map_id}:{current_cell[0]}:{current_cell[1]}".encode("utf-8")
-                    ).hexdigest()
-                    self.publish_collective_message(
-                        "repeated-cell-warning",
-                        {
-                            "cell_ref": cell_ref,
-                            "visit_count": visit_count,
-                            "penalty": self.score_tracker.policy.repeated_cell,
-                            "score_after_penalty": self.score_tracker.score,
-                            "step": self.world.tick,
-                            "lesson": "third-entry-same-cell-strong-penalty",
-                            "no_discovery_observed_in_this_life": current_cell not in self._cell_discovery_observed,
-                            "evidence_scope": "this_individual_life_and_this_cell",
-                            "confidence": "observed_for_this_life_only",
-                        },
-                    )
-                    self.collective_communication_stats["messages_sent"] += 1
+        planning_result = None
         if self.contextual_planning_enabled:
-            self._assess_planning(
+            planning_result = self._assess_planning(
                 action, previous_cell, current_cell, planning_novel_cell
             )
+        # A terceira entrada só pode gerar -30 se o avaliador contextual tiver
+        # produzido evidência explícita de repetição improdutiva neste passo.
+        if (
+            visit_count == 3
+            and current_cell not in self._penalized_repeat_cells
+            and planning_result is not None
+            and planning_result.reason in {
+                "repeated_known_behavior_without_purpose",
+                "penalty_for_aimless_repetition",
+            }
+        ):
+            self._apply_contextual_repeated_cell_penalty(current_cell, visit_count)
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
         if self.discovery_classifier is not None and decision_context_id:
@@ -717,14 +686,20 @@ class EpisodeRunner:
         self.last_action = tuple(float(value) for value in action)
         self.last_displacement = (float(displacement.x), float(displacement.y))
         distance = (displacement.x * displacement.x + displacement.y * displacement.y) ** 0.5
-        if distance <= 1e-6 and sum(float(value) ** 2 for value in action) <= 1e-8:
+        relevant_action = produced_information(
+            self.world.recent_events, self.agent_id
+        ) or any(
+            event.name == "objective.completed"
+            and event.payload.get("agent_id") == self.agent_id
+            for event in self.world.recent_events
+        )
+        if distance <= 1e-6 and not relevant_action:
             self._stationary_steps += 1
         else:
             self._stationary_steps = 0
             self._stationary_penalty_applied = False
         if (
-            self._penalty_regime == "legacy"
-            and self._stationary_steps >= 10
+            self._stationary_steps >= 10
             and not self._stationary_penalty_applied
         ):
             self.score_tracker.apply_penalty(
@@ -1011,7 +986,7 @@ class EpisodeRunner:
         previous_cell: tuple[int, int],
         current_cell: tuple[int, int],
         novel_cell: bool,
-    ) -> None:
+    ):
         planner = self._planner_for(previous_cell)
         tick_before = self.world.tick - 1
         if not planner.is_ready_for(tick_before):
@@ -1045,6 +1020,50 @@ class EpisodeRunner:
                     "window": planner.planning.penalty_window,
                 },
             )
+        return result
+
+    def _apply_contextual_repeated_cell_penalty(
+        self, cell: tuple[int, int], visit_count: int
+    ) -> None:
+        """Aplica -30 somente após confirmação contextual explícita."""
+        self.score_tracker.apply_repeated_cell_penalty(
+            cell_x=cell[0],
+            cell_y=cell[1],
+            visit_count=visit_count,
+            tick=self.world.tick,
+        )
+        self._penalized_repeat_cells.add(cell)
+        if self.world_knowledge_memory is None:
+            return
+        self._record_own_publication(
+            knowledge_key=f"repeated-cell-warning:{cell[0]}:{cell[1]}",
+            kind="repeated-cell-warning",
+            payload={"cell": {"x": cell[0], "y": cell[1]}},
+            outcome="warning",
+            evidence={
+                "sender_id": self.agent_id,
+                "visit_count": visit_count,
+                "penalty": self.score_tracker.policy.repeated_cell,
+                "origin": "own-publication",
+            },
+        )
+        cell_ref = hashlib.sha256(
+            f"{self.spatial_map_id}:{cell[0]}:{cell[1]}".encode("utf-8")
+        ).hexdigest()
+        self.publish_collective_message(
+            "repeated-cell-warning",
+            {
+                "cell_ref": cell_ref,
+                "visit_count": visit_count,
+                "penalty": self.score_tracker.policy.repeated_cell,
+                "score_after_penalty": self.score_tracker.score,
+                "step": self.world.tick,
+                "lesson": "third-entry-contextually-confirmed-unproductive",
+                "evidence_scope": "this_individual_life_and_this_cell",
+                "confidence": "contextually_confirmed_for_this_life",
+            },
+        )
+        self.collective_communication_stats["messages_sent"] += 1
 
     def individual_diagnostics(self) -> dict[str, Any]:
         """Diagnóstico somente leitura desta vida: mapa por origem e penalidades.
