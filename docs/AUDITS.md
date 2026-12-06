@@ -3560,3 +3560,13 @@ A revisão final da referência remota confirmou a branch em `868ee74d37210b2243
 - Corrigido: movimento efetivo sob o modo `explore` é reconhecido como coerente com a intenção exploratória, mesmo que a direção mude antes de alcançar o alvo provisório. Passos sem deslocamento não recebem essa proteção. Confirmação contextual explícita D9 continua prevalecendo.
 - Adicionado teste de regressão com mudança de direção antes de alcançar o alvo antigo.
 - Não foi introduzida rota fixa, orientação pelo objetivo final ou recompensa por movimento. A classificação de repetição improdutiva continua separada e depende de evidência contextual.
+
+### Achado E-007 — cobertura insuficiente do mapa espacial herdado no mapa de decisão
+
+**Classificação: lacuna de teste; inspeção não encontrou falha funcional no fluxo atual.**
+
+- O fluxo de herança consolida referências do pai, `load_inheritance()` entrega registros `spatial-cell`, `EpisodeRunner.spatial_map_knowledge` agrega esses registros e `_ensure_individual_map_seeded()` semeia o mapa privado antes do uso sensorial/planejamento.
+- O teste existente verificava que o herdeiro conseguia consultar o histórico ancestral no `WorldKnowledgeMemory`, mas não verificava que a célula também estava presente no `IndividualSpatialMap` efetivamente consultado pelo agente.
+- Adicionada uma asserção de integração: após receber `inherited_knowledge`, o herdeiro precisa reconhecer a célula ancestral via `heir.individual_map.knows()`.
+- Não foi alterado o mecanismo de herança, nem compartilhado o mapa global. O indivíduo recebe somente os registros espaciais herdados destinados à sua vida.
+- A validação dinâmica ainda depende de pytest/CI.
