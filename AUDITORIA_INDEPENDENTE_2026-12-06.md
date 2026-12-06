@@ -180,4 +180,4 @@ O ambiente inicial não tinha `pytest`. A suíte foi executada após instalar py
 | 1 | Fase 1 | `82269c704526d4fdb816d33ee7379e84dff602f9` | Enviada |
 | 2 | Fase 2 | `0da93bcbc9484af1b9deca44532713a01637374b` | Enviada |
 | 3 | Fase 3 | Este commit | Enviada nesta atualização |
-| 4 | Fase 4 | `41d81eedb7011a65d330122088ee62f4c1dcef0a` | Enviada nesta atualização |
+| 4 | Fase 4 | Este commit | Enviada nesta atualização |
