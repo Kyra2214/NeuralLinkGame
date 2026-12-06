@@ -94,6 +94,50 @@ def test_first_global_spatial_discovery_awards_two_points():
     )
 
 
+def test_new_semantic_global_discovery_resets_exploration_pressure():
+    episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="semantic-explorer")
+    calls = []
+    episode.exploration_pressure = SimpleNamespace(
+        record_discovery=lambda **kwargs: calls.append(kwargs),
+        record_green=lambda **kwargs: calls.append(kwargs),
+    )
+
+    episode.report_discovery(
+        "item-collected:phase:1:key",
+        is_new=True,
+        context_id="semantic-context",
+        metadata={
+            "state": [0.0],
+            "action": [1.0, 0.0],
+            "consequence": {"event": "item.collected", "item_id": "key"},
+        },
+    )
+
+    assert calls == [{"tick": 1}]
+
+
+def test_known_semantic_discovery_does_not_reset_exploration_pressure():
+    episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="known-semantic")
+    calls = []
+    episode.exploration_pressure = SimpleNamespace(
+        record_discovery=lambda **kwargs: calls.append(kwargs),
+        record_green=lambda **kwargs: calls.append(kwargs),
+    )
+
+    episode.report_discovery(
+        "item-collected:phase:1:key",
+        is_new=False,
+        context_id="semantic-context",
+        metadata={
+            "state": [0.0],
+            "action": [1.0, 0.0],
+            "consequence": {"event": "item.collected", "item_id": "key"},
+        },
+    )
+
+    assert calls == []
+
+
 def test_positive_score_does_not_extend_the_individual_life_past_1000_steps():
     episode = EpisodeRunner(
         create_single_goal_400_phase(),
