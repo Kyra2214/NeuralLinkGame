@@ -1,6 +1,6 @@
 # Segunda Auditoria Independente — NeuralLinkGame
 
-**Status:** em andamento  
+**Status:** concluída — Módulo 13 encerrado
 **Repositório:** `Kyra2214/NeuralLinkGame`  
 **Branch auditada:** `fix/audit-independent-2026-12-06`  
 **Branch de auditoria:** `audit/second-independent-2026-12-06`
@@ -23,7 +23,7 @@ Cada módulo será documentado com comandos, evidências, resultado e limitaçõ
 
 ## Escopo
 
-Serão reexaminados os 13 módulos definidos no protocolo e os achados A01–A34; novos achados desta auditoria independente começam em A35. Não serão feitas correções na implementação auditada.
+Foram reexaminados os 13 módulos definidos no protocolo e os achados A01–A39, além dos registros complementares M2-01, M3-01, M3-02 e DOC-01–DOC-05. O fechamento está em `AUDITORIA_FINAL_INDEPENDENTE_2026-12-06.md`. Não foram feitas correções na implementação auditada.
 
 ## Registro de progresso
 
@@ -152,4 +152,15 @@ Foram examinadas seis frentes com inspeção estática, testes focados, subproce
 
 Novos achados reproduzidos: **A35 (alta)**, metadata textual `"false"` habilita `GoalVectorSensor`; **A36 (média)**, checkpoint da próxima geração omite `ranking_mode=stable` e o resume volta silenciosamente a `score`; **A37 (média)**, colisões entre `--output` do A→B e banco/log substituem artefatos; **A38 (baixa/média)**, `SimulationConfig` aceita booleano como passo temporal e avança um segundo por step; **A39 (baixa)**, valor de faixa inválido em `storage_benchmark` termina com traceback. M3-01/M3-02, A14–A17, A23–A27, A33, A34 e DOC-04/DOC-05 foram reexaminados sem duplicar identificadores. Nenhuma alteração de produção, testes, regras ou configurações foi feita.
 
-**Módulo 12 concluído documentalmente. Módulo 13 — testes finais, integração e síntese — permanece pendente e não foi iniciado.**
+**Registro histórico do Módulo 12: naquele ponto, o Módulo 13 permanecia pendente; o encerramento atual está registrado abaixo e no relatório final.**
+
+
+## Módulo 13 — Auditoria cruzada e consolidação final
+
+**Status:** concluído. Relatório final: [`AUDITORIA_FINAL_INDEPENDENTE_2026-12-06.md`](AUDITORIA_FINAL_INDEPENDENTE_2026-12-06.md).
+
+A branch remota foi recuperada em `a5fc59abffe14c5dfc39cfbb757f68aae3c4e0b8`, com árvore limpa e os 12 módulos anteriores publicados. A revisão cruzada preservou os IDs históricos, separou achados canônicos de reexames e registrou como inconclusivos A03–A08 e A10–A13 porque a evidência histórica original desses IDs não está na árvore publicada.
+
+A suíte completa foi executada com `PYTHONPATH=/tmp/module13-pytest:src PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider`: **2212 passed, 33 subtests passed em 65,31 s**, sem falhas, sem testes ignorados e sem warnings. `compileall` de `src` e `tests` também passou. Isso não elimina os achados reproduzidos por sondas independentes.
+
+O fechamento consolidou 47 registros entre A01–A39 e M/DOC: 29 confirmados, 6 parcialmente confirmados, 2 não reproduzidos e 10 inconclusivos; nenhum foi apagado, e nenhum novo registro foi classificado como duplicado ou superado. Não houve alteração de código, testes, regras ou configurações, nem merge.

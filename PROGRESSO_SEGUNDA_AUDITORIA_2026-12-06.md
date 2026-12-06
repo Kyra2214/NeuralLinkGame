@@ -1,5 +1,7 @@
 # Progresso — Segunda Auditoria Independente
 
+**Estado final:** concluída; os 13 módulos foram documentados e publicados na branch `audit/second-independent-2026-12-06`.
+
 ## Estado remoto recuperado
 
 - Repositório: `Kyra2214/NeuralLinkGame`.
@@ -126,4 +128,19 @@ Publicação confirmada antes do Módulo 12: commit `0fc6f790cdbcc3403a9233c75a6
 - **Limitações:** suíte completa, Android, campanhas evolutivas longas, carga extrema e desempenho de aprendizagem não executados. Não foi demonstrado que um agente seguiu a informação de B, que a colisão ocorra sem o operador escolher caminho sobreposto, ou que a perda de ranking mode afete o executor A→B.
 - **Relatório técnico:** `audit-notes/module-12.md`. Nenhum código de produção, teste oficial, regra ou configuração foi alterado. A publicação documental desta etapa será registrada após commit/push e confirmação do SHA remoto.
 
-**Módulo 12 concluído documentalmente. O Módulo 13 — testes finais, integração e síntese — permanece pendente e não foi iniciado.**
+**Registro histórico do Módulo 12: naquele ponto, o Módulo 13 permanecia pendente; o encerramento atual está registrado abaixo e no relatório final.**
+
+
+## Encerramento do Módulo 13
+
+13. **Auditoria cruzada e consolidação final — concluído.** Relatório: `AUDITORIA_FINAL_INDEPENDENTE_2026-12-06.md`.
+
+- SHA auditado na entrada: `a5fc59abffe14c5dfc39cfbb757f68aae3c4e0b8`.
+- Estado remoto e local coincidentes; árvore limpa antes da documentação final.
+- Suíte completa: `2212 passed, 33 subtests passed`, 0 falhas, 0 ignorados, 65,31 s.
+- Compilação de `src` e `tests`: aprovada.
+- Consolidação: 47 registros; 29 confirmados, 6 parcialmente confirmados, 2 não reproduzidos e 10 inconclusivos.
+- A03–A08 e A10–A13 permanecem inconclusivos por ausência da evidência histórica original na árvore publicada; nenhum ID foi inventado, apagado ou renomeado.
+- Nenhuma alteração em produção, testes oficiais, regras ou configurações; nenhum merge.
+
+A documentação histórica anterior foi preservada. O relatório principal agora referencia o relatório final e registra a conclusão do Módulo 13.
