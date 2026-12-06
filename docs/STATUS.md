@@ -8,7 +8,7 @@ Esta é a fonte canônica para interpretar o estado atual das fases. Checklists 
 
 - **Implementado em parte:** código relevante existe, mas requisitos, integrações ou validações continuam pendentes.
 - **Coberto por testes Python:** há testes na suíte Python; no commit de referência, a suíte completa passou.
-- **Teste Android pendente:** arquivos JUnit/Kotlin podem existir, mas o workflow atual não os executa.
+- **JUnit/Kotlin informativo:** o workflow atual executa `:app:testDebugUnitTest` com `continue-on-error: true`; a etapa não bloqueia o job quando falha. Isso não substitui validação instrumentada ou em aparelho.
 - **Validação física pendente:** não há evidência de teste em aparelho real nesta fotografia.
 - **Validação comportamental pendente:** testes unitários não comprovam aprendizagem, generalização, transferência, especialização ou cooperação.
 
@@ -60,7 +60,7 @@ Detalhes: [F1.A.1](F1A1_STABLE_FITNESS.md), [F1.A.3](F1A3_REEVALUABLE_SELECTION.
 - [GitHub Actions 47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431): conclusão `success`.
 - Resultado da suíte: **662 testes Python e 14 subtests aprovados em 17,18 s**.
 - O workflow executou `PYTHONPATH=src python -m pytest -q -rs`, compilou `:app:assembleDebug` e publicou `NeuralLinkGame-debug-apk`.
-- Não executa JUnit/Kotlin, testes instrumentados, instalação em aparelho, benchmark físico ou release.
+- O workflow atual executa JUnit/Kotlin em modo informativo e não bloqueante; não executa testes instrumentados, instalação em aparelho, benchmark físico ou release.
 - APK debug é artefato temporário de CI, não aplicativo publicado.
 
 ## Configuração Android observada
