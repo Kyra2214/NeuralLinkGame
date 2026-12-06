@@ -192,17 +192,14 @@ class IndividualPlanner:
             and cell_after != cell_before
             and _distance(cell_after, target) < _distance(cell_before, target)
         )
-        coherent_known = (
-            closer
-            and plan.target_knowledge == TargetKnowledge.KNOWN
-            and plan.has_known_basis
-        )
         verdict = self.tracker.observe(
             cell_after,
             movement_command=has_movement_command(action),
             novel_for_individual=novel_for_individual,
             produced_new_information=produced_new_information,
-            coherent_with_known_plan=coherent_known,
+            # Uma ação que segue o destino declarado pelo próprio indivíduo é
+            # coerente mesmo quando esse destino ainda é desconhecido.
+            coherent_with_known_plan=closer,
             confirmed_unproductive_repetition=confirmed_unproductive_repetition,
         )
         current_knowledge = None
