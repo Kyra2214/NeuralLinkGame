@@ -1,6 +1,6 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit:** [`61ca14d`](https://github.com/Kyra2214/NeuralLinkGame/commit/61ca14de5a1dc65c7c793281877cd4d6d11baddd)
+**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit:** [`5aeeb41`](https://github.com/Kyra2214/NeuralLinkGame/commit/5aeeb41209e991a659bf12a21e122d2967bad050)
 
 Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534`; os commits posteriores incluem correções de código/documentação que ainda não foram reexecutados neste sandbox.
 
