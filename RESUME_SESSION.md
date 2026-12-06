@@ -4,6 +4,46 @@
 **Base oficial:** `main`  
 **Commit de referência:** [`4805163`](https://github.com/Kyra2214/NeuralLinkGame/commit/4805163)
 
+## Retomada — investigação isolada de `phase_payload` (2026-12-05)
+
+- Investigação estática concluída para `src/neural_link_game/persistence/phase_codec.py:30–37`. `phase_payload(content: str) -> dict[str, Any]` valida o envelope `phase` com `decode_document` e retorna o dicionário bruto; `decode_phase` (`:18–27`) segue o caminho tipado e cria `PhaseDocument`.
+- Não foram encontrados consumidores em `src`, `tests`, `scripts` ou documentação; os consumidores de `phase_codec` usam `encode_phase`/`decode_phase`. Não há importação nominal, export em `persistence/__init__.py`, `__all__`, entry point em `pyproject.toml`, registro, callback, reflexão ou serialização que alcance especificamente `phase_payload`.
+- **Classificação final:** **função interna sem consumidor conhecido / API pública potencial não formalizada**. A responsabilidade é tecnicamente válida para obter payload validado sem materializar o modelo, mas não há consumidor interno, necessidade arquitetural demonstrada ou evidência de API pública intencional. A ausência de consumidor externo não pôde ser provada.
+- Nada foi alterado em produção, a função não foi excluída/renomeada e não foram criados testes artificiais. A conclusão detalhada está em `docs/AUDITS.md`; o registro conciso está no topo de `CHANGELOG.md`.
+- **Decisão registrada pelo usuário:** manter `phase_payload` intacta, como pendência de decisão arquitetural, não como defeito. A vistoria dos erros registrados em `docs/AUDITS.md` deve seguir separadamente, sem misturar essa questão.
+- **Próxima ordem de trabalho:** (1) consolidar a classificação dos erros; (2) decidir as correções necessárias; (3) corrigir um grupo por vez; (4) criar ou ajustar testes específicos para cada correção; (5) executar a suíte completa com `pytest` real; (6) fazer integração, cobertura dinâmica e build Android; (7) somente então realizar a auditoria final.
+- **Estado de validação:** ainda não houve validação de execução das últimas alterações documentais. O `git diff --check` confirmou apenas a consistência básica do diff; não executar nesta retomada a suíte geral, build, benchmark ou auditoria final.
+
+## Retomada — consolidação da vistoria de erros (2026-12-06)
+
+- A classificação dos achados de `docs/AUDITS.md` foi consolidada sem alterar produção. Os itens de origem ausente/CLI, `CP-102`, `CP-103`, `CP-104`, `IMP-01`, `IMP-02` e herança/consolidação têm correções registradas; as funcionalidades de publicação coletiva e otimizações recentes ainda aguardam validação.
+- Os 16 erros persistentes do CI são **falhas reais ainda não classificadas individualmente**. Não devem ser tratados como regressão nem corrigidos por inferência; é necessário executar a suíte completa com `pytest` real e comparar com o commit-base.
+- Lacunas como `report_wrong_path` sem produtor e a cadeia empírica de influência cognitiva foram separadas como questões arquiteturais/empíricas, não defeitos confirmados. Hipóteses sobre crescimento de evidências continuam sem causa confirmada.
+- **Próximo passo:** executar a suíte real, preservar a lista exata de falhas, comparar com a base, classificar cada falha e só então decidir/corrigir grupos com testes específicos. Depois: integração, cobertura dinâmica, build Android e auditoria final. `phase_payload` permanece fora desta frente.
+
+## Retomada — validação da suíte Python real (2026-12-06)
+
+- Executado `PYTHONPATH=src python -m pytest -ra` com o pytest real: **2062 passed, 0 failed**, código de saída 0, em 65,63 s.
+- As 16 falhas históricas dos workflows anteriores não se reproduziram no checkout atual. Permanecem como histórico de CI a reconciliar, mas não há defeito atual confirmado por essa lista.
+- As correções documentadas passam pela suíte Python atual. Ainda faltam integração, cobertura dinâmica e build Android antes da auditoria final; não há validação de aparelho físico neste resultado. `phase_payload` continua intacta e separada.
+
+## Retomada — integração Python explícita (2026-12-06)
+
+- Executados os testes selecionados de consolidação, sensores de memória, progressão multi-geração, população cooperativa e memória 2+X: **42 passed, 0 failed** em 5,12 s.
+- A integração Python selecionada está verde. Próximas etapas: cobertura dinâmica e build Android; a auditoria final permanece bloqueada até ambas.
+
+## Retomada — cobertura dinâmica (2026-12-06)
+
+- `coverage.py 7.18.0` instrumentou a suíte completa: **2062 testes e 33 subtests aprovados** em 168,47 s; **91% de linhas** em 32.639 statements e aproximadamente **81,84% de branches** em 6.778 branches.
+- Menores módulos de produção: `curriculum/orchestrator.py`/`dataset.py`, `evolution/topology.py`, `persistence/atomic_publish.py`, `domain/phase_validation.py`, `persistence/json_document.py` e `cooperation/codec.py`. São lacunas de cobertura, não defeitos confirmados.
+- Próximo passo: build Android. A auditoria final continua bloqueada até concluir o build; não há validação de aparelho físico.
+
+## Retomada — build Android no sandbox (2026-12-06)
+
+- A primeira tentativa de `:app:assembleDebug` falhou por ausência de `JAVA_COMPILER`/`javac`. Depois foi instalado `openjdk-17-jdk` e o Gradle 8.14.8 foi baixado com SHA-256 conferido.
+- A segunda tentativa com JDK 17 falhou por `SDK location not found`: não havia `ANDROID_HOME` válido nem `android/local.properties` apontando para o SDK. Nenhum APK foi gerado.
+- O build Android permanece não validado por limitação de infraestrutura. A auditoria final continua bloqueada até uma execução em ambiente com Android SDK configurado; `phase_payload` permanece intacta e separada.
+
 ## Retomada — revisão da varredura de funções não triviais (2026-12-05)
 
 - Investigação somente documental concluída sobre o estado atual: inventário AST de `src/` com 1.249 definições e **1.222 funções/métodos não triviais**.

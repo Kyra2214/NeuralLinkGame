@@ -1,5 +1,35 @@
 # Audits
 
+## Fechamento da vistoria e validações — 2026-12-06
+
+### `phase_payload`
+
+`src/neural_link_game/persistence/phase_codec.py:30–37` define `phase_payload(content: str) -> dict[str, Any]`. A função valida o envelope `phase` com `decode_document` e retorna o payload bruto sem criar `PhaseDocument`; `decode_phase` (`:18–27`) segue o caminho tipado. A busca não encontrou consumidores em `src`, `tests`, `scripts`, exports, entry points, callbacks, registros, reflexão, serialização ou documentação pública. Os consumidores de `phase_codec` usam `encode_phase`/`decode_phase`. **Decisão:** manter intacta, como pendência de decisão arquitetural, não como defeito. Ela permanece fora da vistoria dos erros.
+
+### Classificação dos erros
+
+As correções dos itens de origem ausente/CLI, `CP-102`, `CP-103`, `CP-104`, `IMP-01`, `IMP-02`, herança sob demanda e consolidação incremental estão registradas como aplicadas. As funcionalidades de publicação coletiva e algumas otimizações permanecem em validação. As 16 falhas históricas dos workflows `#539`, `#560` e `#567` não foram reproduzidas no checkout atual e não podem ser tratadas como defeitos atuais sem reproduzir o commit/ambiente correspondente. Lacunas como `report_wrong_path` sem produtor e a cadeia empírica de influência cognitiva são questões arquiteturais/empíricas, não defeitos confirmados.
+
+### Suíte Python real
+
+Executado `PYTHONPATH=src python -m pytest -ra` com pytest real: **2062 passed, 0 failed**, código 0, em **65,63 s**. As correções documentadas passam pela suíte Python atual; isso não substitui integração Android, cobertura dinâmica ou build.
+
+### Integração explícita
+
+Executados `test_integration_consolidation.py`, `test_memory_sensor_integration.py`, `test_multi_generation_progression.py`, `test_cooperative_population_factory_interface.py`, `test_cooperative_population_runner.py` e `test_population_memory_2_plus_x.py`: **42 passed, 0 failed** em **5,12 s**.
+
+### Cobertura dinâmica
+
+Com `coverage.py 7.18.0`, `python -m coverage run --branch -m pytest -q` produziu **2062 testes e 33 subtests aprovados** em **168,47 s**, com **91% de linhas** em 32.639 statements e aproximadamente **81,84% de branches** em 6.778 branches. As menores coberturas de produção foram `curriculum/orchestrator.py` (62%), `curriculum/dataset.py` (63%), `evolution/topology.py` (63%), `persistence/atomic_publish.py` (68%), `domain/phase_validation.py` (70%), `persistence/json_document.py` (71%) e `cooperation/codec.py` (73%). São lacunas de exercício, não defeitos automáticos.
+
+### Build Android
+
+O Gradle 8.14.8 foi baixado e validado pelo SHA-256 do workflow. A primeira tentativa de `:app:assembleDebug` falhou porque o Java disponível não fornecia `JAVA_COMPILER`/`javac`. Após instalar `openjdk-17-jdk`, a segunda tentativa com `JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64` falhou por `SDK location not found`: não havia `ANDROID_HOME` válido nem `android/local.properties` apontando para um SDK. **Nenhum APK foi gerado.** O build Android permanece não validado por limitação de infraestrutura, não por defeito de produção confirmado.
+
+### Estado e sequência
+
+Os resultados acima não autorizam declarar release nem concluir a auditoria final. O próximo passo é repetir o build em ambiente com Android SDK configurado; depois registrar o resultado e somente então realizar a auditoria final. Nenhum código de produção foi alterado nesta etapa.
+
 ## Revisão da antiga varredura de funções não triviais — 2026-12-05
 
 **Base:** `main`, commit `4805163` (`feat: update neural link checkpoint and CLI expected errors`). **Escopo:** funções e métodos Python em `src/`, comparados com referências em `src/`, `tests/` e `scripts/`, pontos de entrada declarados, decorators, protocolos especiais, hooks dinâmicos, registros e o histórico documental. Esta etapa foi somente investigativa: não alterou produção, não removeu símbolos, não criou testes artificiais e não executou o teste geral, build, benchmark ou auditoria final.

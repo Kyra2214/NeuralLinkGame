@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-12-05 — Investigação isolada de `phase_payload`
+
+- Inspecionada `src/neural_link_game/persistence/phase_codec.py:30–37`: `phase_payload(content: str) -> dict[str, Any]` valida o envelope de fase com `decode_document` e devolve o payload bruto, sem criar `PhaseDocument`.
+- Nenhum consumidor foi encontrado em `src`, `tests`, `scripts`, exports, entry points, callbacks, registros, serialização, CLI, Android ou documentação pública. Os consumidores de `phase_codec` usam `encode_phase`/`decode_phase`.
+- Classificação: **função interna sem consumidor identificado**, não uso indireto comprovado e não código obsoleto comprovado. A responsabilidade é conceitualmente válida, mas não há necessidade demonstrada na arquitetura atual nem evidência de API pública intencional.
+- Decisão registrada: manter a função intacta, como **pendência de decisão arquitetural**, não como defeito. A vistoria dos erros de `docs/AUDITS.md` seguirá separadamente.
+- Nenhuma alteração de produção, teste artificial, suíte geral, build, benchmark ou auditoria final. O `git diff --check` confirmou apenas a consistência básica do diff; ainda não houve validação de execução das alterações documentais. O fluxo seguinte é classificar erros, decidir e corrigir grupos, criar/ajustar testes específicos, executar pytest real, integração, cobertura dinâmica, build Android e só então auditoria final.
+
+## 2026-12-06 — Consolidação da vistoria de erros
+
+- Consolidada em `docs/AUDITS.md` a classificação dos achados: correções já aplicadas nos itens de origem ausente/CLI, `CP-102`, `CP-103`, `CP-104`, `IMP-01`, `IMP-02` e herança/consolidação; funcionalidades ainda em validação; lacunas arquiteturais; e hipóteses não confirmadas.
+- Os 16 erros persistentes dos workflows foram mantidos como **falhas reais ainda não classificadas individualmente**. Não serão atribuídos a uma alteração nem corrigidos por inferência: primeiro devem ser reproduzidos com `pytest` real e comparados ao commit-base.
+- `phase_payload` permanece fora desta vistoria, intacta e registrada como pendência arquitetural, não defeito. Nenhum código de produção foi alterado nesta etapa.
+
+## 2026-12-06 — Suíte completa com pytest real
+
+- Executado `PYTHONPATH=src python -m pytest -ra` com o pytest real: **2062 passed, 0 failed**, código 0, em 65,63 s.
+- As 16 falhas históricas dos workflows anteriores não foram reproduzidas no checkout atual; ficam como histórico a reconciliar, não como defeitos atuais confirmados.
+- Próximos passos: integração, cobertura dinâmica e build Android; a auditoria final só deve ocorrer depois dessas etapas.
+
+## 2026-12-06 — Integração explícita
+
+- Executados os testes selecionados de consolidação, sensores de memória, progressão multi-geração, população cooperativa e memória 2+X: **42 passed, 0 failed** em 5,12 s.
+- A integração Python selecionada passou; cobertura dinâmica e build Android continuam pendentes.
+
+## 2026-12-06 — Cobertura dinâmica
+
+- `coverage.py 7.18.0` instrumentou a suíte completa: **2062 testes e 33 subtests aprovados** em 168,47 s.
+- Resultado: **91% de linhas** (32.639 statements) e aproximadamente **81,84% de branches** (6.778 branches).
+- As menores coberturas de produção ficaram em `curriculum/orchestrator.py`/`dataset.py`, `evolution/topology.py`, `persistence/atomic_publish.py`, `domain/phase_validation.py`, `persistence/json_document.py` e `cooperation/codec.py`. São lacunas de exercício, não defeitos confirmados.
+- Próximo passo: build Android; a auditoria final continua bloqueada até concluir essa etapa.
+
+## 2026-12-06 — Build Android no sandbox
+
+- A primeira tentativa de `:app:assembleDebug` falhou porque o Java disponível não fornecia `JAVA_COMPILER`/`javac`.
+- Após instalar JDK 17 e validar Gradle 8.14.8 pelo SHA-256 do workflow, a segunda tentativa falhou por `SDK location not found`: o sandbox não tinha `ANDROID_HOME` válido nem `android/local.properties` configurado.
+- Nenhum APK foi gerado. O build Android permanece não validado por limitação de infraestrutura, não por defeito de produção confirmado; a auditoria final continua bloqueada.
+
 ## 2026-12-05 — Auditoria da varredura de funções não triviais
 
 - Revisão estática completa sobre o commit `4805163`, sem alterar produção, remover funções, criar testes artificiais, executar o teste geral, build ou auditoria final.
