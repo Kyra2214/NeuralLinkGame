@@ -1,3 +1,9 @@
+## Retomada — publicação sem sobrescrita (2026-12-06)
+
+- AUD-NEW-03: `link_or_copy_no_overwrite` tem fallback que cria o destino com `O_EXCL` e copia diretamente. Exceções Python removem o parcial, mas encerramento abrupto pode deixar arquivo incompleto visível. `tests/test_atomic_publish_edges.py` só cobre exceção tratada, não encerramento do processo.
+- `docs/AUDITS.md` registra a limitação; `docs/OPERATIONS.md` já não promete atomicidade no fallback.
+- Próximo passo: investigar mecanismo compatível com Android/Termux que mantenha no-overwrite e publicação atômica; não usar `os.replace` sem resolver corrida de sobrescrita.
+
 ## Retomada — auditoria do workflow Android (2026-12-06)
 
 - AUD-NEW-01 encontrado em `.github/workflows/android-apk.yml`: a limpeza de artefatos filtrava somente pelo nome e podia apagar APKs de outras branches. Correção aplicada no commit `2ebdd3f`: também exige `artifact.workflow_run.head_branch` igual à branch atual.
