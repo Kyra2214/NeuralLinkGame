@@ -226,7 +226,8 @@ Também foi executada uma reprodução controlada com dois processos independent
 - Código: `src/neural_link_game/lab/repository.py`.
 - Testes: `tests/test_experiment_repository.py`.
 - Documentação: este relatório e `CHANGELOG.md`.
-- SHA do commit/publicação: pendente até o commit exclusivo e o push deste módulo.
+- SHA do commit de código: `7ba07c4ef21309d3a4e2ae34a18af576ccd4da86` (`fix(storage): preserve experiment manifest under concurrency`).
+- Confirmação remota do código: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `7ba07c4ef21309d3a4e2ae34a18af576ccd4da86`.
 - Risco residual: escritores externos que alterem diretamente o JSON sem participar do lock continuam fora do contrato; leitores podem observar somente manifestos completos porque a gravação permanece atômica, mas não há reconciliação automática de arquivos de geração órfãos que já existiam antes da correção.
 
 ## Módulos 7–11
