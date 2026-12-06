@@ -3341,3 +3341,9 @@ O executor `run_a_to_b_population` não instancia `RunRecoveryJournal` nem `Gene
 A leitura do CLI encontrou que `experiment_id` era interpolado diretamente em `artifacts/{experiment_id}` após apenas `lower()`. Valores como `../escape` ou `nested/name` podiam escapar da raiz padrão de artefatos. A correção adiciona `_normalize_experiment_id()`, aceita apenas ASCII alfanumérico, `_` e `-`, e normaliza para minúsculas antes de usar o ID em caminhos e metadados.
 
 Também foram adicionadas regressões que garantem que IDs inválidos são recusados antes de criar arquivos, que a normalização é consistente e que um diretório de memória não vazio é recusado sem tocar no conteúdo existente. A concorrência simultânea sobre o mesmo diretório vazio continua como risco separado; a verificação atual de diretório não é um lock interprocesso.
+
+### Frente 1 — cobertura dos quatro agregadores com evidência parcialmente publicada
+
+Além do caso de `semantic-relation`, foi acrescentado um teste parametrizado por cenário para `semantic-context`, `learned-skill` e `transition-evidence`. Cada cenário publica a primeira evidência por um ramo irmão, mantém a segunda inédita no snapshot do pai e exige que o filho receba a soma correta sem duplicar a primeira evidência.
+
+Com isso, os quatro ramos de `unpublished_delta()` passam a ter cobertura de integração. A nova validação aguarda CI #648.

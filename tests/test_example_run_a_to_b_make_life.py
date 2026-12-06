@@ -1,8 +1,11 @@
 """Testes de `_make_life` (examples/run_a_to_b_population.py): montagem de uma vida."""
 from __future__ import annotations
 
+import json
 import random
 from dataclasses import replace
+
+import pytest
 
 import pytest
 
@@ -649,3 +652,76 @@ def test_partial_published_semantic_relation_snapshot_merges_only_unpublished_ev
     assert inherited.payload["confidence_sum"] == pytest.approx(1.4)
     (snapshot,) = child.inherited_snapshot_records()
     assert [item["evidence_hash"] for item in snapshot["evidence"]] == ["collective-message-2"]
+
+def test_partial_published_snapshots_rebuild_all_supported_aggregate_kinds(tmp_path):
+    cases = [
+        {
+            "kind": "semantic-context", "key": "semantic-context:partial",
+            "first": {"reward": 1.0}, "second": {"reward": 2.0},
+            "first_payload": {"evidence_count": 1, "reward_sum": 1.0, "positive_count": 1, "negative_count": 0, "last_seen": 10.0},
+            "total_payload": {"evidence_count": 2, "reward_sum": 3.0, "positive_count": 2, "negative_count": 0, "last_seen": 11.0},
+            "expected": {"evidence_count": 2, "reward_sum": 3.0, "positive_count": 2, "negative_count": 0, "last_seen": 11.0},
+        },
+        {
+            "kind": "learned-skill", "key": "learned-skill:route-planning",
+            "first": {"evidence_count": 1, "success_count": 1, "failure_count": 0, "reward_sum": 1.0, "contributors_json": json.dumps(["grandparent"]), "last_seen": 10.0},
+            "second": {"evidence_count": 2, "success_count": 2, "failure_count": 0, "reward_sum": 2.0, "contributors_json": json.dumps(["parent"]), "last_seen": 11.0},
+            "first_payload": {"evidence_count": 1, "success_count": 1, "failure_count": 0, "reward_sum": 1.0, "contributors_json": json.dumps(["grandparent"]), "status": "candidate", "last_seen": 10.0},
+            "total_payload": {"evidence_count": 3, "success_count": 3, "failure_count": 0, "reward_sum": 3.0, "contributors_json": json.dumps(["grandparent", "parent"]), "status": "validated", "last_seen": 11.0},
+            "expected": {"evidence_count": 3, "success_count": 3, "failure_count": 0, "reward_sum": 3.0, "contributors_json": json.dumps(["grandparent", "parent"]), "status": "validated", "last_seen": 11.0},
+        },
+        {
+            "kind": "transition-evidence", "key": "transition-evidence:door-open",
+            "first": {"reward": 1.0, "consequences": ["opened"]},
+            "second": {"reward": 2.0, "consequences": ["opened", "hit"]},
+            "first_payload": {"count": 1, "reward_sum": 1.0, "consequences": {"opened": 1}},
+            "total_payload": {"count": 2, "reward_sum": 3.0, "consequences": {"opened": 2, "hit": 1}},
+            "expected": {"count": 2, "reward_sum": 3.0, "consequences": {"opened": 2, "hit": 1}},
+        },
+    ]
+
+    for index, case in enumerate(cases):
+        manager = PopulationMemoryManager(tmp_path / f"aggregate-{index}")
+        evidence = []
+        for number, data in enumerate((case["first"], case["second"]), start=1):
+            evidence.append({
+                "evidence_hash": f"{case['kind']}-evidence-{number}",
+                "knowledge_key": case["key"],
+                "individual_id": "grandparent" if number == 1 else "parent",
+                "generation": 0 if number == 1 else 1,
+                "episode_id": "source-episode", "tick": number,
+                "outcome": "success",
+                "evidence_json": json.dumps(data, sort_keys=True),
+                "recorded_at": 9.0 + number,
+            })
+
+        sibling = manager.acquire("sibling")
+        sibling.add_inherited_snapshot(
+            record_id="live-sibling", knowledge_key=case["key"],
+            kind=case["kind"], payload=case["first_payload"],
+            original_source_id="grandparent", evidence=[evidence[0]],
+        )
+        manager.consolidate_and_release(
+            individual_id="sibling", generation=1, episode_id="sibling-episode",
+        )
+
+        parent = manager.acquire("parent")
+        parent.add_inherited_snapshot(
+            record_id="live-parent", knowledge_key=case["key"],
+            kind=case["kind"], payload=case["total_payload"],
+            original_source_id="grandparent", evidence=evidence,
+        )
+        child = manager.acquire("child")
+        (inherited,) = manager.load_inheritance(
+            parent_id="parent", child_id="child", child_memory=child,
+        )
+        for field, expected in case["expected"].items():
+            actual = inherited.payload[field]
+            if isinstance(expected, float):
+                assert actual == pytest.approx(expected)
+            else:
+                assert actual == expected
+        (snapshot,) = child.inherited_snapshot_records()
+        assert [item["evidence_hash"] for item in snapshot["evidence"]] == [
+            evidence[1]["evidence_hash"]
+        ]
