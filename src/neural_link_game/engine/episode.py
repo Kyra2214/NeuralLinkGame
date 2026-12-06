@@ -241,6 +241,7 @@ class EpisodeRunner:
         # Controle de custo por tick: uma leitura do chat e uma observação reaproveitada por tick.
         self._chat_ingested_tick: int | None = None
         self._observation_cache: tuple[Any, tuple[float, ...]] | None = None
+        self._last_decision_observation: tuple[int, tuple[float, ...]] | None = None
         self._observation_version = 0
         self._collective_context_evidence: dict[
             str, dict[str, Any]
@@ -519,7 +520,15 @@ class EpisodeRunner:
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
             return False
-        observation = self._observation_for_step()
+        decision_observation = self._last_decision_observation
+        self._last_decision_observation = None
+        if decision_observation is not None and decision_observation[0] == self.world.tick:
+            # A decisão pode consumir uma publicação pendente e invalidar o cache
+            # no mesmo tick. A entrada usada pelo cérebro continua sendo a fonte
+            # da transição, do trace e da experiência persistida.
+            observation = decision_observation[1]
+        else:
+            observation = self._observation_for_step()
         decision_context_id = (
             self._last_decision_context_id
             if self._last_decision_context_id is not None
@@ -1053,9 +1062,11 @@ class EpisodeRunner:
             self._chat_ingested_tick = self.world.tick
             self._ingest_collective_messages()
             self._touch_observation()
+        decision_observation = tuple(float(value) for value in observation)
+        self._last_decision_observation = (self.world.tick, decision_observation)
         self._neural_decision_for_next_step = True
         if hasattr(self.agent.brain, "forward_with_trace"):
-            trace = self.agent.brain.forward_with_trace(observation)
+            trace = self.agent.brain.forward_with_trace(decision_observation)
             self.recorder.record_network_trace(
                 tick=self.world.tick + 1,
                 individual_id=self.agent_id,
@@ -1063,7 +1074,7 @@ class EpisodeRunner:
             )
             neural_outputs = trace.outputs
         else:
-            neural_outputs = self.agent.brain.decide(observation)
+            neural_outputs = self.agent.brain.decide(decision_observation)
         if self.extra_output_size:
             if len(neural_outputs) != self.agent.action_size + self.extra_output_size:
                 raise RuntimeError(
@@ -1082,7 +1093,7 @@ class EpisodeRunner:
                 self._declare_plan(decode_plan_mode(neural_outputs[extra]), neural_action)
         else:
             neural_action = tuple(neural_outputs)
-        self.last_observation_norm = sum(float(value) ** 2 for value in observation) ** 0.5
+        self.last_observation_norm = sum(value ** 2 for value in decision_observation) ** 0.5
         self.last_neural_action = tuple(float(value) for value in neural_action)
         self.last_memory_decision = None
         self._last_decision_context_id = None
