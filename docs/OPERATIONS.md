@@ -7,7 +7,7 @@ Referência: `main` no commit [`8cd0273`](https://github.com/Kyra2214/NeuralLink
 - Última evidência CI disponível: [47541420431](https://github.com/Kyra2214/NeuralLinkGame/actions/runs/47541420431), executada sobre o commit `ad11534`, não sobre a referência atual.
 - Suíte Python: 662 testes e 14 subtests aprovados em 17,18 s.
 - O workflow executou `PYTHONPATH=src python -m pytest -q -rs`, `:app:assembleDebug` e publicação do APK debug.
-- O workflow **não** executa JUnit/Kotlin, testes instrumentados, instalação em aparelho, benchmark físico ou build/release assinado.
+- O workflow executa `:app:testDebugUnitTest` em modo informativo (`continue-on-error: true`) e publica relatórios quando disponíveis; falhas JUnit/Kotlin não bloqueiam o job. Não executa testes instrumentados, instalação em aparelho, benchmark físico ou build/release assinado.
 - Configuração observada: AGP 8.7.3, Kotlin 2.0.21, Chaquopy 17.2.0, Python 3.13, Gradle 8.14.8, Java 17, SDK 35, minSdk 24.
 - O version catalog atual é `android/gradle/libs.versions.toml`; referências históricas a Chaquopy 17.0.0 e a builds ainda não validados são registros anteriores, não a configuração atual.
 
