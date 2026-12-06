@@ -564,3 +564,11 @@ Lacunas prioritárias:
 - Lacuna encontrada na cobertura: o teste verificava consulta ancestral no `WorldKnowledgeMemory`, mas não a presença da célula no `IndividualSpatialMap` de decisão.
 - Adicionada asserção de integração em `tests/test_world_knowledge_memory.py` para `heir.individual_map.knows((200, 0))`.
 - Teste ainda não executado nesta sessão.
+
+## Aprofundamento E-003 — produtor contextual D9/-30 (2026-12-06)
+
+- Reinspecionado o ciclo `EpisodeRunner.decide()` → `EpisodeRunner.step()` → `_assess_planning()` → `IndividualPlanner.assess()` → `RepetitionTracker.observe()`. O executor populacional chama `episode.step(action)` sem confirmação, portanto D9 e -30 seguem sem produtor automático.
+- `CuriosityArchive` usa assinatura quantizada de observação + ação + próxima observação e agrega transições de toda a população. Serve como diagnóstico de novidade estatística, não como prova de improdutividade de um indivíduo; não conectar diretamente ao booleano D9.
+- Risco genérico de integração: `decide()` declara o plano com a ação neural antes de possíveis substituições por replay de memória. Um futuro avaliador deve usar a ação realmente executada e a consequência correspondente. O executor A→B atual não configura esses caminhos de replay.
+- Direção segura: classificador local por vida, baseado em repetição persistente de sequência estado/ação executada/consequência, sem investigação/interação/progresso válido. Reentrada, mapa conhecido, falta de descoberta global, falta de movimento ou novidade estatística coletiva isolados nunca confirmam improdutividade.
+- E-003 permanece aberto. Nenhuma heurística ou penalidade foi ativada. Inspeção estática; testes/CI não executados.
