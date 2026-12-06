@@ -51,6 +51,7 @@ class RunRecoveryJournal:
             "last_completed_generation": generation,
             "active_generation": None,
             "resume_checkpoint_id": next_checkpoint_id,
+            "pending_next_checkpoint_id": None,
             "updated_at": self._now(),
         })
         state.setdefault("events", []).append({

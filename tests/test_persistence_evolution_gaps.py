@@ -2,6 +2,9 @@
 
 import json
 import math
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 
@@ -281,3 +284,33 @@ def test_brain_mutation_with_zero_rate_still_changes_one_parameter():
     assert sum(diffs) == 1
     same = parent.mutate(seed=2, mutation_rate=1.0, mutation_strength=0.0)
     assert len(same.flatten_parameters()) == len(parent.flatten_parameters())
+
+def test_checkpoint_publication_never_overwrites_under_concurrent_same_id(tmp_path, monkeypatch):
+    phase, population = _population()
+    repository = FileGenerationCheckpointRepository(tmp_path)
+    destination = repository.directory / "generation-race.json"
+    barrier = threading.Barrier(2)
+    original_exists = Path.exists
+
+    def synchronized_exists(path):
+        if path == destination:
+            barrier.wait(timeout=10)
+            return False
+        return original_exists(path)
+
+    monkeypatch.setattr(Path, "exists", synchronized_exists)
+
+    def save_once():
+        try:
+            repository.save("generation-race", population)
+            return "saved"
+        except PersistenceError:
+            return "exists"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: save_once(), range(2)))
+
+    assert sorted(outcomes) == ["exists", "saved"]
+    restored, document = repository.load("generation-race", phase)
+    assert document["checkpoint_id"] == "generation-race"
+    assert restored.generation == population.generation

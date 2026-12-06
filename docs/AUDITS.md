@@ -3363,3 +3363,11 @@ A CI #648 encontrou uma regressão de compatibilidade: a normalização foi apli
 ### Frente 1 — normalização semântica do JSON de contributors
 
 A CI #648 também apontou apenas diferença de espaços na serialização de `contributors_json` do agregado `learned-skill`; o conteúdo JSON era equivalente. O teste agora compara o valor decodificado, não a formatação textual. Os três agregadores restantes passaram na mesma execução.
+
+### Frente 6 — checkpoint imutável sob concorrência e estado limpo do diário
+
+A auditoria confirmou que `FileGenerationCheckpointRepository.save()` fazia `destination.exists()` seguido de `os.replace()`. Apesar da mensagem contratual de que checkpoints anteriores não são sobrescritos, duas instâncias concorrentes podiam passar pela verificação e a segunda substituir a primeira. A publicação agora usa `link_or_copy_no_overwrite()` do módulo `atomic_publish`, mantendo fsync do diretório e convertendo colisão em `PersistenceError`.
+
+Foi acrescentado um teste concorrente que sincroniza duas gravações no mesmo ID e exige exatamente um sucesso e uma recusa, depois valida o SHA-256 do checkpoint vencedor. Também corrigi `RunRecoveryJournal.complete_generation()` para limpar `pending_next_checkpoint_id` ao avançar para `ready`; o teste do diário agora cobre esse estado terminal consistente.
+
+CI #651 validará a frente 6. O restante do fluxo permanece: checkpoint da próxima geração é salvo antes de o diário avançar; se o processo cair entre essas etapas, `restore_interrupted_run()` reconcilia o checkpoint pendente; se o diário já estiver `ready`, o serviço usa o último checkpoint íntegro. A retomada é por fronteira de geração, não por tick.

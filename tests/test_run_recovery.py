@@ -17,12 +17,13 @@ class RunRecoveryJournalTests(unittest.TestCase):
     def test_completed_generation_advances_resume_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = RunRecoveryJournal(directory)
-            journal.begin_generation(3, "generation-0003")
+            journal.begin_generation(3, "generation-0003", "generation-0004")
             journal.complete_generation(3, "generation-0004")
             self.assertIsNone(journal.interrupted_checkpoint())
             state = journal.read()
             self.assertEqual(state["status"], "ready")
             self.assertEqual(state["resume_checkpoint_id"], "generation-0004")
+            self.assertIsNone(state["pending_next_checkpoint_id"])
 
     def test_reconciles_checkpoint_saved_before_unexpected_shutdown(self):
         with tempfile.TemporaryDirectory() as directory:

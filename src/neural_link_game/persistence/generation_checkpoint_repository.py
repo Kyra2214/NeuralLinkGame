@@ -13,6 +13,7 @@ from neural_link_game.core.errors import PersistenceError
 from neural_link_game.domain.brain import NeuralNetwork
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.evolution.population import Population, PopulationFactory
+from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
 _CHECKPOINT_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -113,9 +114,17 @@ class FileGenerationCheckpointRepository:
                 temporary.flush()
                 os.fsync(temporary.fileno())
                 temporary_path = Path(temporary.name)
-            os.replace(temporary_path, destination)
+            link_or_copy_no_overwrite(temporary_path, destination)
+            temporary_path.unlink(missing_ok=True)
+            temporary_path = None
             self._fsync_directory(self.directory)
-        except OSError as exc:
+        except FileExistsError as exc:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            raise PersistenceError(
+                f"O checkpoint {checkpoint_id!r} já existe; checkpoints anteriores não são sobrescritos."
+            ) from exc
+        except (OSError, NotImplementedError) as exc:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
             raise PersistenceError(f"Não foi possível salvar checkpoint: {exc}") from exc
