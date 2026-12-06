@@ -63,3 +63,22 @@ O relatório individual, o relatório principal e este progresso do Módulo 7 fo
 ## Próximo módulo
 
 **Módulo 8 concluído documentalmente.** O Módulo 9 — Executor A→B — permanece pendente e não foi iniciado nesta sessão.
+
+
+## Evidências e limitações do Módulo 9
+
+- O executor A→B foi auditado módulo a módulo em `run_a_to_b_population.py`, com inspeção de `_make_life`, `main`, seleção de Alfa, renascimento, consolidação, recompensas tardias, vitória, logs e resumo.
+- A bateria focalizada correta passou com **152 testes**: `test_example_run_a_to_b_main_loop.py`, `main_setup.py`, `main_reports.py`, `make_life.py` e `helpers.py`. A primeira tentativa listou um arquivo inexistente e foi corrigida; essa falha de seleção não foi tratada como resultado do código.
+- Smoke real de uma vida e duas rodadas criou resumo/log/memória, terminou por `max_population_steps` e não declarou vitória por aproximação. A ordem real é `observe → decide → step`; a vitória depende de `status == "success"`; distância a B é apenas métrica de relatório.
+- A fábrica sanitiza `GoalVectorSensor`, raios e proximidade; não foi encontrado uso de posição/distância de B para observação, ação, score, seleção ou renascimento. IDs, gerações, `alpha_parent_id`, herança, mutação, topologia e memória 2+X foram confirmados pelos testes.
+- A26 (Alfa score-first próprio do A→B) e A27 (recompensas tardias após a escolha da rodada) foram reexaminados sem duplicação. A integração técnica não foi tratada como prova de aprendizagem, melhoria de score, trajetória ou conclusão da missão.
+- A sonda de exceção durante `_make_life` reproduziu **A33 (médio)**: artefatos parciais (`individual-logs.jsonl`, bancos SQLite, WAL/SHM e `.run.lock`) permanecem sem `result.json`; uma nova tentativa no mesmo diretório é recusada. Não foi simulado kill real, queda de energia ou corrupção de SQLite.
+- Nenhum arquivo de produção, teste oficial, regra ou configuração foi alterado; sondas ficaram fora do repositório.
+
+## Publicação do Módulo 9
+
+O relatório individual e os dois documentos centrais foram atualizados para o Módulo 9. O commit documental específico, o push e a confirmação dos três SHAs devem ser verificados antes de considerar a etapa publicada.
+
+## Próximo módulo
+
+**Módulo 9 concluído documentalmente, aguardando confirmação da publicação. O Módulo 10 — próximo módulo — permanece pendente e não foi iniciado.**

@@ -114,3 +114,14 @@ Foram reproduzidos dois achados novos: **A28 (baixo/médio)**, `expand_brain` ac
 Foram executados **184 testes** na bateria ampliada de persistência, checkpoints, recovery, atomicidade, migrações, integridade, backups, restauração, CLI e repositórios; todos passaram. A bateria de serviço, manifestos e isolamento passou com **77 testes**; há sobreposição entre as baterias. Os caminhos normais de checkpoint v2, SHA-256, migração, publicação atômica, diário de recovery, backup/restauração e diretórios `runs/<experiment_id>` funcionaram nos cenários cobertos.
 
 Três achados novos foram reproduzidos: **A30 (médio)**, `IndividualSnapshot.from_dict()` aceita `NaN`, `Infinity` e geração negativa; **A31 (médio)**, `list_checkpoints()` marca como válido um checkpoint estruturalmente inválido e `load_latest()` pode escolhê-lo sem fallback ao checkpoint íntegro anterior; e **A32 (baixo)**, `reconcile_completed_checkpoint()` aceita geração negativa em diário válido. A contenção SQLite histórica não foi reproduzida nas baterias executadas, mas não houve kill real ou stress concorrente longo. Nenhuma correção foi aplicada. O Módulo 9 permanece pendente.
+
+
+## Módulo 9 — Executor A→B
+
+**Status:** parcialmente conforme. Relatório técnico: [`audit-notes/module-09.md`](audit-notes/module-09.md).
+
+Foram executados **152 testes focalizados**, todos aprovados, abrangendo o laço principal, setup, relatórios, criação de vida, sensores, memória 2+X, herança, mutação, seleção de Alfa, renascimento, recompensas tardias e isolamento de artefatos. Um smoke real de uma vida por duas rodadas terminou corretamente com `stop_reason=max_population_steps`, sem vencedor por aproximação.
+
+A inspeção e as sondas confirmaram que o executor processa `observe → decide → step`, reconhece vitória por `episode.status == "success"` e calcula `distance_remaining` somente como métrica posterior. B é removido das observações normais; não foi encontrado uso de posição/distância de B em score, ação, seleção ou renascimento. A26 (seleção própria score-first) e A27 (recompensa tardia após a escolha da rodada) foram reexaminados no caminho A→B e permanecem achados históricos, sem duplicação. A integração de IDs, gerações, `alpha_parent_id`, mutação, topologia e memória foi confirmada, mas não constitui prova de aprendizagem, melhoria de score, trajetória ou conclusão da missão.
+
+Foi reproduzido o achado novo **A33 (médio)**: uma exceção não tratada durante `_make_life` deixa log, bancos SQLite, WAL/SHM e `.run.lock`, não grava resumo e impede a reutilização imediata do diretório, sem cleanup ou recuperação interna documentada. Nenhuma correção foi aplicada. **O Módulo 10 permanece pendente e não foi iniciado.**
