@@ -1421,3 +1421,13 @@
 - Revisão estática completa contra `REGRAS_DO_PROJETO.md` identificou conflitos em D9 (reentrada recente tratada como prova de improdutividade), ausência do -50 no regime contextual, ausência do -30 contextual condicional e D9 desligável por flag independente.
 - Confirmada a pressão global nos dois regimes e ausência de uso do objetivo oculto no D8/D9 examinado.
 - Branch não aprovada para integração. Nenhum código foi alterado e pytest/CI não foram executados nesta revisão. Detalhes e regressões exigidas em `docs/AUDITS.md`.
+
+
+## 2026-12-06 — Penalidades alinhadas às regras fundamentais
+
+- D9 passou a exigir confirmação contextual explícita; reentrada, imobilidade, bloqueio e ausência de descoberta isolados não geram repetição improdutiva.
+- A terceira entrada na célula só aplica -30 quando o passo tem confirmação D9 explícita; contagem isolada não pune nem publica alerta.
+- A inatividade -50 passou a valer nos dois regimes após dez passos sem deslocamento e sem ação relevante observada, sem duplicar D9.
+- Pressão global mantida nos dois regimes; evidência de inatividade reconhecida coletivamente em ambos.
+- Testes de regressão atualizados para retorno legítimo, confirmação D9, terceira entrada e inatividade.
+- Sem alteração em recompensa de descoberta, herança, fitness, seleção ou objetivo oculto. Testes/CI pendentes.
