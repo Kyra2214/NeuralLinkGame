@@ -3053,3 +3053,32 @@ Falhas **durante** a escrita (depois de todas as validações, p. ex. erro de E/
 | 12 | `FileNotFoundError` para origem ausente; domínio específico permanece | `inspect` (backup), `import_bundle`, `apply_migrations` (projeto e arquivos de origem) | origem ausente = `FileNotFoundError`; corrompido = `BackupError`; pacote quebrado/pasta = `PortableBundleError`; inelegível/duplicado/vazio = `ProjectUpdateError`; `bundle verify` continua relatório; erros de construtor continuam `ValueError` simples |
 
 Testes antigos de `tests/test_cli_main.py` que esperavam traceback (`pytest.raises`) de `cli.main` passaram a verificar código 2 e mensagem (validate-phase, migrate, backup restore/verify, restore-backup, bundle export/import); a regra tornou o comportamento antigo obsoleto. Os itens 6–8 e 12 estão resolvidos; a varredura de origem ausente não tem mais pendências de decisão.
+
+
+## 19. Auditoria estática de continuidade: seis frentes do ciclo populacional (2026-12-06)
+
+**Escopo desta etapa:** registrar as seis frentes que serão investigadas em profundidade antes de qualquer correção. A inspeção é estática, baseada no código da `main` no commit `2bbbbc6`. Não foram executados testes, cobertura, benchmark, experimento populacional ou build nesta etapa. Nenhum arquivo de produção foi alterado.
+
+### Frentes e estado da investigação
+
+| Frente | Área principal | Evidência/observação inicial | Estado |
+|---|---|---|---|
+| 1. Herança de conhecimento | `memory/population_memory.py`, `examples/run_a_to_b_population.py` | O nascimento 2+X arquiva o chat coletivo antes de posicionar o cursor e captura uma linha de base com exclusão dos remetentes da linhagem. O caminho de herança e os limites entre cérebro, mapa, evidências e memória consolidada ainda precisam ser percorridos integralmente. | Parcial; sem conclusão |
+| 2. Consolidação e liberação | `PopulationMemoryManager.consolidate_and_release`, executor A→B | A morte de um indivíduo chama consolidação/liberação. No encerramento normal por vitória, o trecho inspecionado consolida o vencedor; não foi localizada no bloco de encerramento uma passagem geral pelos demais indivíduos ativos. Em limite de rodadas/interrupção, também não foi observada consolidação geral nesse bloco. Os bancos não consolidados podem permanecer no disco; ainda não foi demonstrada perda de dados. | Lacuna de ciclo de vida a confirmar |
+| 3. Recuperação após interrupção | `persistence/run_recovery.py`, diário e executor populacional | A existência do diário de recuperação do coordenador não prova, por si só, retomada integral do experimento A→B e de seus indivíduos ativos. É necessário mapear o que é recuperado, o que é reconstruído e o que permanece apenas em bancos individuais. | Não concluída |
+| 4. Isolamento entre experimentos | criação do executor, diretórios e bancos 2+X | O executor deriva diretório padrão do identificador do experimento e recusa reutilizar diretório de memória não vazio. A separação entre todos os artefatos, caminhos customizados, identificadores normalizados e instâncias simultâneas ainda precisa ser verificada. | Parcial; sem prova de isolamento total |
+| 5. Seleção e reprodução | executor A→B, candidatos Alfa e arquivo comportamental | Os candidatos Alfa são congelados no início da rodada; vidas nascidas durante a rodada não entram na seleção da mesma rodada. A escolha de pai também pode envolver arquivo comportamental e injeção de linhagem aleatória. A compatibilidade completa dessas regras com os contratos vigentes ainda precisa ser revisada sem alterar fitness, reward ou penalidades. | Parcial; sem conclusão |
+| 6. Persistência de checkpoints | `GenerationCheckpointRepository`, `RunRecoveryJournal`, coordenador | Há mecanismos distintos de checkpoint de geração e diário de falha/recuperação. Ainda é necessário verificar atomicidade, ordem de gravação, consistência entre checkpoint e diário, idempotência e comportamento em falhas entre etapas. | Não concluída |
+
+### Observações preliminares que não devem ser confundidas com defeitos confirmados
+
+- A consolidação final incompleta dos indivíduos ativos é uma lacuna observada no fluxo inspecionado; a persistência dos bancos individuais impede concluir, sem investigação adicional, que houve perda de conhecimento.
+- A recuperação do diário do coordenador não deve ser tratada como recuperação completa do executor A→B.
+- A existência de diretórios separados por experimento não basta para provar isolamento de todos os recursos, especialmente quando caminhos customizados são aceitos.
+- A lógica de seleção descrita acima é uma leitura parcial do executor. Não autoriza alterar fitness, reward, penalidades, política de vida ou regras de aprendizagem.
+
+### Critérios para fechar cada frente
+
+Cada frente deverá apresentar: (1) arquivos e linhas examinados; (2) fluxo de chamadas e estados envolvidos; (3) contrato esperado derivado das decisões/documentação vigentes; (4) cenários de falha e reinício; (5) classificação como comportamento correto, defeito confirmado, risco potencial ou evidência insuficiente; (6) testes existentes e lacunas, sem criar testes artificiais.
+
+**Próximo passo:** concluir a frente 1 (herança de conhecimento) e seguir na ordem até a frente 6. Não corrigir código durante a investigação. Qualquer correção deverá ser proposta separadamente, com justificativa e teste de regressão específico.
