@@ -1472,3 +1472,10 @@
 
 - Ampliado o teste de herança para confirmar que células ancestrais chegam ao `IndividualSpatialMap` usado pelo agente, além de permanecerem consultáveis no histórico de conhecimento do mundo.
 - Nenhuma alteração funcional no mecanismo de herança: a inspeção estática confirmou o fluxo de registros espaciais ancestrais até a semeadura do mapa individual.
+
+## 2026-12-06 — Aprofundamento da integração D9/-30 (auditoria)
+
+- Confirmado que `CuriosityArchive` é um arquivo estatístico coletivo de novidade de transições, não uma fonte suficiente de prova contextual de improdutividade individual.
+- Identificado risco de integração para o futuro classificador: o plano é declarado com a ação neural antes dos caminhos opcionais de replay, que podem substituir a ação efetivamente executada. A avaliação futura precisa observar a ação final e sua consequência.
+- E-003 permanece aberto. Nenhuma heurística automática ou penalidade nova foi ligada ao executor populacional.
+- Inspeção estática; pytest/CI não executados.
