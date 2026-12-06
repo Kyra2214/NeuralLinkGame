@@ -120,12 +120,12 @@ class RepetitionTracker:
             kind = RepetitionKind.NEW_INFORMATION
         elif coherent_with_known_plan:
             kind = RepetitionKind.COHERENT_WITH_PLAN
-        elif confirmed_unproductive_repetition:
-            kind = RepetitionKind.CONFIRMED_UNPRODUCTIVE
         elif not moved and not movement_command:
             kind = RepetitionKind.STATIONARY
         elif not moved:
             kind = RepetitionKind.OBSTRUCTED
+        elif confirmed_unproductive_repetition:
+            kind = RepetitionKind.CONFIRMED_UNPRODUCTIVE
         elif cell_after in self._recent:
             kind = RepetitionKind.REENTRY
         else:
