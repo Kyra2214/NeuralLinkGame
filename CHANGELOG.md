@@ -1,3 +1,9 @@
+## 2026-12-06 — Auditoria independente: detector de generalização inconclusivo (Módulo 9)
+
+- `OverfittingDetector` deixou de tratar ausência de amostras/coortes comparáveis como `overfitting_detected=False`; agora retorna `None` (inconclusivo).
+- `False` permanece reservado para comparações existentes dentro do limiar, e `True` para gap acima do limiar.
+- Adicionadas regressões para conjunto vazio, amostra não comparável e gaps abaixo/acima do limite; 111 testes direcionados, `compileall` e `git diff --check` aprovados.
+
 ## 2026-12-06 — Auditoria independente: coerência da observação neural (Módulo 8)
 
 - `EpisodeRunner` agora preserva a observação exata usada na decisão neural quando a escolha de publicação coletiva invalida o cache no mesmo tick.

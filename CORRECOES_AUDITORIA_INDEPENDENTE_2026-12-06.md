@@ -310,7 +310,46 @@ git diff --check
 - Confirmação remota do código: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `42c2d77dea1e8664ca1379593391d34880e8e98d`.
 - Risco residual: chamadas externas que invocam `step()` sem passar por `decide()` continuam usando a observação recalculada pelo runner; isso é o contrato do caminho de controle externo e não representa uma decisão neural rastreada. A regressão cobre a invalidação de cache causada pela decisão coletiva no mesmo tick.
 
-## Módulos 9–11
+## Módulo 9 — Detector e generalização
+
+**Situação:** corrigido, validado e publicado.
+
+### Achado investigado e causa
+
+- `OverfittingDetector.evaluate()` calculava `overfitting_detected` com `any(gap > threshold for gap in gaps)`. Quando não havia amostras ou coortes comparáveis, `gaps` era vazio e `any(())` retornava `False`.
+- Esse `False` confundia “não foi detectado” com “não há dados para avaliar”, produzindo uma aprovação artificial apesar de as taxas e gaps já estarem corretamente representados como `None`.
+- O critério existente foi preservado: somente gaps observados entre coortes disponíveis são comparados ao limiar; nenhuma inferência é feita a partir da ausência de dados.
+
+### Correção e regressões
+
+- `GeneralizationReport.overfitting_detected` agora aceita `None` para resultado inconclusivo. O detector retorna `None` quando não existe ao menos uma comparação válida entre coortes.
+- `False` continua significando que as comparações existentes ficaram dentro do limite; `True` continua significando que ao menos um gap excedeu o limite.
+- Adicionado `tests/test_curriculum_generalization_detector.py`, cobrindo conjunto vazio, apenas treinamento, gap dentro do limiar e gap acima do limiar, inclusive a serialização do resultado inconclusivo.
+
+### Testes executados
+
+```text
+PYTHONPATH=/tmp/nlg-pytest:src python3 -m pytest -q \
+  tests/test_curriculum_generalization_detector.py \
+  tests/test_curriculum_coverage_edges.py \
+  tests/test_curriculum_orchestrator_transitions.py \
+  tests/test_curriculum_phase16_regressions.py \
+  tests/test_curriculum_serialization_and_generators.py
+111 passed in 0.47s
+
+PYTHONPATH=src python3 -m compileall -q src tests
+git diff --check
+```
+
+### Publicação e risco residual
+
+- Código: `src/neural_link_game/curriculum/generalization.py`.
+- Testes: `tests/test_curriculum_generalization_detector.py`.
+- SHA do commit de código/testes: `e1cdf0081c927d256e3c3e2631dc42bb857ce876` (`fix(curriculum): mark missing generalization samples inconclusive`).
+- Confirmação remota do código: `git ls-remote origin refs/heads/fix/audit-independent-2026-12-06` retornou `e1cdf0081c927d256e3c3e2631dc42bb857ce876`.
+- Risco residual: a ausência de uma coorte continua sendo inconclusiva, não uma falha; consumidores devem tratar `None` como estado sem evidência suficiente e não convertê-lo em aprovação. O detector não impõe um tamanho mínimo por coorte quando existe comparação, pois esse critério não estava definido neste achado.
+
+## Módulos 10–11
 
 Ainda não investigados. Serão registrados individualmente, na ordem da especificação, somente depois da publicação do módulo precedente. Nenhuma conclusão de ausência/persistência foi presumida.
 
