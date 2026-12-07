@@ -163,11 +163,6 @@ class EpisodeRecorder:
         )
 
     def _record_event(self, event: WorldEvent) -> None:
-        self._events.append(
-            {
-                "sequence": event.sequence,
-                "tick": event.tick,
-                "name": event.name,
-                "payload": dict(event.payload),
-            }
-        )
+        # O envelope é persistido aditivamente. Registros antigos continuam válidos
+        # porque consumidores devem tratar os metadados ausentes como legado.
+        self._events.append(event.to_dict())

@@ -1,11 +1,14 @@
+import json
 from dataclasses import replace
 
 import pytest
 
 from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
+from neural_link_game.engine.recording import EpisodeRecorder
 from neural_link_game.engine.world import World
 from neural_link_game.examples.reference_maps import create_simple_route_phase
 from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 
 
 def test_event_envelope_preserves_identity_and_classification():
@@ -57,3 +60,61 @@ def test_episode_runner_runtime_events_carry_episode_identity():
     runner = EpisodeRunner(create_simple_route_phase(), individual_id="event-agent")
     event = runner.world.emit_event("runtime.marker", {"ok": True})
     assert event.episode_id == runner.episode_id
+
+
+def test_episode_recorder_persists_the_full_event_envelope():
+    recorder = EpisodeRecorder(
+        phase_id="phase", phase_version="1", seed=1, code_version="test",
+        episode_id="episode-1",
+    )
+    bus = EventBus()
+    recorder.attach(bus)
+    bus.publish(
+        2, "interaction.result", {"extension": {"kept": True}},
+        experiment_id="experiment-1", episode_id="episode-1", actor_id="agent-a",
+        target_id="door-1", decision_id="decision-1", action_id="action-1",
+        consequence={"opened": True}, access_class=AccessClass.INDIVIDUAL,
+        provenance=("world", "interaction"),
+    )
+    bus.dispatch_pending()
+    stored = recorder.to_dict()["events"][0]
+    assert stored["actor_id"] == "agent-a"
+    assert stored["decision_id"] == "decision-1"
+    assert stored["consequence"] == {"opened": True}
+    assert stored["access_class"] == "individual"
+    assert stored["provenance"] == ["world", "interaction"]
+    round_trip = json.loads(recorder.to_json())["payload"]
+    assert round_trip["events"][0] == stored
+
+
+def test_episode_repository_preserves_legacy_record_json_without_event_metadata(tmp_path):
+    repository = EpisodeMemoryRepository(tmp_path / "episodes.sqlite")
+    exported = {
+        "kind": "individual_episodic_memory",
+        "schema_version": 1,
+        "episodes": [{
+            "episode_id": "legacy-episode",
+            "individual_id": "legacy-agent",
+            "generation": 0,
+            "phase_id": "phase",
+            "phase_revision": "1",
+            "outcome": "success",
+            "score": 1,
+            "final_tick": 2,
+            "metrics": {},
+            "experience": {},
+            "record_json": json.dumps({
+                "kind": "episode_record", "schema_version": 1,
+                "payload": {"events": [{
+                    "sequence": 1, "tick": 1, "name": "legacy.event",
+                    "payload": {"value": True},
+                }]},
+            }),
+            "initial_state": {},
+            "final_state": {},
+            "recorded_at": 1.0,
+        }],
+    }
+    assert repository.import_json(json.dumps(exported)) == 1
+    result = repository.search(individual_id="legacy-agent")[0]
+    assert json.loads(result["record_json"])["payload"]["events"][0]["name"] == "legacy.event"

@@ -366,13 +366,15 @@ O módulo **Envelope universal de evento e classificação de acesso** também f
 
 O módulo **Integração da identidade de episódio no fluxo real** foi concluído parcialmente como unidade independente: `World` aceita contexto explícito e `EpisodeRunner` propaga seu `episode_id` aos eventos de runtime, sem reescrever eventos de bootstrap. Evidência: `audit-notes/module-00-03-event-context-integration.md`; regressão: **21 passed**. O `experiment_id`, ator/alvo, decisão/ação e persistência do envelope ainda permanecem pendentes.
 
+O módulo **Persistência do envelope no registro episódico** foi concluído: `EpisodeRecorder` grava o envelope completo por meio de `WorldEvent.to_dict()`, mantendo compatibilidade aditiva com registros antigos. Evidência: `audit-notes/module-00-04-episode-envelope-persistence.md`; regressão ampliada: **53 passed**. A origem ainda precisa preencher universalmente ator/alvo/decisão/ação e a memória precisa aplicar `AccessClass` antes de qualquer entrega.
+
 - Base: `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`.
 - Branch de trabalho: `fix/key-door-chat-stall-audit-2026-12-07`.
-- Código de produção: módulos 0.1–0.3 alterados em `memory/world_knowledge.py`, `engine/events.py`, `engine/world.py` e `engine/episode.py`.
-- Testes: módulos 0.1–0.3 adicionaram regressões em `test_collective_memory_boundaries.py` e `test_event_envelope.py`; execuções focadas registraram 34, 22 e 21 aprovações.
+- Código de produção: módulos 0.1–0.4 alterados em `memory/world_knowledge.py`, `engine/events.py`, `engine/world.py`, `engine/episode.py` e `engine/recording.py`.
+- Testes: módulos 0.1–0.4 adicionaram regressões em `test_collective_memory_boundaries.py` e `test_event_envelope.py`; execuções focadas registraram 34, 22, 21 e 53 aprovações.
 - Configurações/dados de experimentos: não alterados.
 - CI: não iniciado.
 - PR/merge: não iniciado.
 - `main`: não alterada.
 
-**Próxima etapa:** propagar atores/decisões/consequências e persistir o envelope no registro episódico, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
+**Próxima etapa:** propagar atores/decisões/consequências na origem e aplicar a classificação de acesso nas fronteiras de memória, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
