@@ -278,7 +278,8 @@ def test_editor_palette_does_not_cover_canvas_and_uses_catalog_previews():
     screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
     assert "CanvasToolPalette(" in screen
     assert ".verticalScroll(rememberScrollState())" in screen
-    assert "Box(Modifier.fillMaxWidth().height(320.dp))" in screen
+    assert "val gridHeight = (LocalConfiguration.current.screenHeightDp * 0.34f).coerceIn(200f, 380f).dp" in screen
+    assert "Box(Modifier.fillMaxWidth().height(gridHeight))" in screen
     assert "Modifier.align(Alignment.BottomCenter)" not in screen
     assert "item.previewGlyph(catalog)" in screen
     assert "item.previewColor(catalog)" in screen
@@ -291,8 +292,8 @@ def test_editor_palette_does_not_cover_canvas_and_uses_catalog_previews():
 def test_editor_entity_hierarchy_lists_blocks_and_selects_the_inspector_target():
     screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
     assert 'Text("Hierarquia de entidades · ${draft.blocks.size}"' in screen
-    assert "items(hierarchyRows, key = { it.key })" in screen
-    assert "val index = row.blockIndex ?: return@items" in screen
+    assert "gridItems(" in screen
+    assert "val index = row.blockIndex ?: return@gridItems" in screen
     assert "} ?: listOf(index)" in screen
     assert "selectedBlockIndices = block.groupId?.let { groupId ->" in screen
     assert "selectedBlockIndices = row.members.filter" in screen

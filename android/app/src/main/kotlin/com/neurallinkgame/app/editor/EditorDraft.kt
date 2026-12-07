@@ -118,6 +118,9 @@ private fun parseEditorRules(array: JSONArray?): List<EditorScenarioRule> {
     }
 }
 
+/** Motivo pelo qual a fase ainda não pode ser salva ou testada. */
+data class ReadinessIssue(val blockIndex: Int?, val message: String, val needsRoute: Boolean = false)
+
 /** Retângulo de quadrados: [w] × [h] a partir de ([col], [row]). */
 data class GridBlock(
     val type: BlockType, val col: Int, val row: Int, val w: Int, val h: Int,
@@ -1250,17 +1253,34 @@ data class EditorDraft(
     private fun editableDefaultLayer(): Boolean =
         layer("default")?.let { it.visible && !it.locked } == true
 
-    val isReady: Boolean get() = start != null && goal != null && name.isNotBlank() &&
-        blocks.all { block -> when (block.type) {
-            BlockType.MovingObstacle -> block.route.size >= 2 && block.route.distinct().size >= 2
-            BlockType.Enemy -> when (block.behavior) {
-                "patrol" -> block.route.size >= 2 && block.route.distinct().size >= 2
-                "pursue" -> block.targetEntityId.isNotBlank()
-                "guard" -> block.targetEntityId.isNotBlank() && block.guardTargetId.isNotBlank()
-                else -> false
+    /** Pendências que impedem salvar/testar. [ReadinessIssue.blockIndex] aponta o bloco com problema, quando houver. */
+    fun readinessIssues(): List<ReadinessIssue> = buildList {
+        if (start == null) add(ReadinessIssue(null, "Falta definir o ponto de partida (A)."))
+        if (goal == null) add(ReadinessIssue(null, "Falta definir o ponto de chegada (B)."))
+        if (name.isBlank()) add(ReadinessIssue(null, "A fase precisa de um nome."))
+        blocks.forEachIndexed { index, block ->
+            val label = "${index + 1}. ${block.type.label}"
+            val validRoute = block.route.size >= 2 && block.route.distinct().size >= 2
+            when (block.type) {
+                BlockType.MovingObstacle ->
+                    if (!validRoute) add(ReadinessIssue(index, "$label: falta a rota (pelo menos 2 pontos diferentes).", needsRoute = true))
+                BlockType.Enemy -> when (block.behavior) {
+                    "patrol" ->
+                        if (!validRoute) add(ReadinessIssue(index, "$label: patrulha precisa de rota (pelo menos 2 pontos diferentes).", needsRoute = true))
+                    "pursue" ->
+                        if (block.targetEntityId.isBlank()) add(ReadinessIssue(index, "$label: perseguir precisa de um ID de alvo."))
+                    "guard" -> {
+                        if (block.targetEntityId.isBlank()) add(ReadinessIssue(index, "$label: proteger precisa de um ID de alvo."))
+                        if (block.guardTargetId.isBlank()) add(ReadinessIssue(index, "$label: proteger precisa do ID do objeto protegido."))
+                    }
+                    else -> add(ReadinessIssue(index, "$label: comportamento desconhecido."))
+                }
+                else -> Unit
             }
-            else -> true
-        } }
+        }
+    }
+
+    val isReady: Boolean get() = readinessIssues().isEmpty()
 
     /** Corpo de `phases.create_from_grid`; a gravação de fase ainda exige [isReady]. Para exportar prefabs, A/B ausentes usam âncoras neutras. */
     fun toParams(): JSONObject = JSONObject()

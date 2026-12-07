@@ -2,6 +2,7 @@ package com.neurallinkgame.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -102,8 +103,10 @@ private fun GridMiniature(cols: Int, rows: Int) {
     val line = MaterialTheme.colorScheme.outlineVariant
     val border = MaterialTheme.colorScheme.primary
     val ratio = (cols.toFloat() / rows).coerceIn(0.2f, 5f)
+    // O Box limita a área; o Canvas escolhe o maior tamanho com a proporção certa que caiba em 220dp de altura.
+    Box(Modifier.fillMaxWidth().heightIn(max = 220.dp), contentAlignment = Alignment.Center) {
     Canvas(
-        Modifier.fillMaxWidth().heightIn(max = 220.dp).aspectRatio(ratio)
+        Modifier.heightIn(max = 220.dp).aspectRatio(ratio)
             .semantics { contentDescription = "Miniatura da grade de $cols por $rows quadrados" },
     ) {
         val stepsX = minOf(cols, 20)
@@ -111,5 +114,6 @@ private fun GridMiniature(cols: Int, rows: Int) {
         for (i in 1 until stepsX) drawLine(line, Offset(size.width * i / stepsX, 0f), Offset(size.width * i / stepsX, size.height), 1f)
         for (i in 1 until stepsY) drawLine(line, Offset(0f, size.height * i / stepsY), Offset(size.width, size.height * i / stepsY), 1f)
         drawRect(border, style = Stroke(width = 3f))
+    }
     }
 }
