@@ -5,7 +5,7 @@ from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.interaction_contract import (
     InteractionAttempt, InteractionResult, InteractionSurface, InteractionTool,
 )
-from neural_link_game.domain.interactions import Inventory
+from neural_link_game.domain.interactions import Collectible, Inventory
 from neural_link_game.engine.entity import WorldEntity
 from neural_link_game.engine.interaction_system import InteractionSystem
 from neural_link_game.engine.world import World
@@ -18,8 +18,9 @@ def entity(entity_id, entity_type="object"):
 def test_interaction_dispatch_is_extensible_and_emits_one_generic_result():
     world = World()
     actor, target, tool = entity("agent", "individual"), entity("door"), entity("tool", "item")
-    actor.add_component(Inventory({"tool"}))
+    actor.add_component(Inventory({"tool-item"}))
     target.add_component(InteractionSurface({"unlock", "damage"}, reach=2.0))
+    tool.add_component(Collectible("tool-item"))
     tool.add_component(InteractionTool({"unlock", "damage"}, power=3.0, reach=2.0))
     for item in (actor, target, tool):
         world.add_entity(item)
