@@ -40,6 +40,8 @@ from neural_link_game.engine.individual_planning import (
     produced_information,
 )
 from neural_link_game.engine.objectives import ObjectiveSystem
+from neural_link_game.domain.interaction_contract import InteractionAttempt, InteractionResult
+from neural_link_game.engine.interaction_system import InteractionSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.physics import PhysicsSystem, WorldBounds
 from neural_link_game.engine.recording import EpisodeRecorder
@@ -143,6 +145,8 @@ class EpisodeRunner:
             WorldBounds(0, 0, phase.world_width, phase.world_height)
         )
         self.scenario = ScenarioSystem()
+        self.interaction_system = InteractionSystem()
+        self._pending_interaction_attempts: list[InteractionAttempt] = []
         self.episode_id = uuid4().hex
         self.recorder = EpisodeRecorder(
             phase_id=phase.phase_id,
@@ -522,6 +526,23 @@ class EpisodeRunner:
             raise ValueError(f"collective_receive_mode deve ser um de {COLLECTIVE_RECEIVE_MODES}.")
         self._collective_receive_mode = value
 
+    def register_interaction_handler(self, action_id: str, handler: Callable) -> None:
+        """Registra uma capacidade de interação extensível para esta fase/episódio."""
+        self.interaction_system.register(action_id, handler)
+
+    def queue_interaction_attempt(self, attempt: InteractionAttempt) -> None:
+        """Agenda uma tentativa do próprio indivíduo para resolução no ciclo do mundo."""
+        if not isinstance(attempt, InteractionAttempt):
+            raise TypeError("attempt deve ser InteractionAttempt.")
+        if attempt.actor_entity_id != self.agent_id:
+            raise ValueError("O indivíduo só pode agendar tentativas em seu próprio nome.")
+        self._pending_interaction_attempts.append(attempt)
+
+    def _process_pending_interaction_attempts(self) -> None:
+        pending, self._pending_interaction_attempts = self._pending_interaction_attempts, []
+        for attempt in pending:
+            self.interaction_system.attempt(self.world, attempt)
+
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
             return False
@@ -546,6 +567,7 @@ class EpisodeRunner:
         self.agent.act(action, self.config.fixed_delta_seconds)
         self.scenario.update(self.world, self.config.fixed_delta_seconds)
         self.physics.update(self.world, self.config.fixed_delta_seconds)
+        self._process_pending_interaction_attempts()
         self.objectives.update(self.world, self.config.fixed_delta_seconds)
         self.recorder.record_observation(
             tick=self.world.tick,
