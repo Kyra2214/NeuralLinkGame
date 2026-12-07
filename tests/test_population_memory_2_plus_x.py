@@ -4,6 +4,7 @@ from neural_link_game.memory.collective_memory import CollectiveMemory
 from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.memory.population_memory import PopulationMemoryManager
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+import pytest
 
 
 def test_two_core_databases_plus_experiment_scoped_collective_store(tmp_path):
@@ -57,3 +58,20 @@ def test_chat_expiration_archives_in_the_same_shared_database_transaction(tmp_pa
     assert baseline["events"][0]["message_id"] == message_id
     assert world.stats()["chat"]["archived"] == 1
     assert world.stats()["chat"]["expired"] == 1
+
+
+def test_population_memory_namespace_is_persisted_and_cannot_be_reused_by_another_experiment(tmp_path):
+    PopulationMemoryManager(tmp_path, experiment_id="experiment-a")
+    reopened = PopulationMemoryManager(tmp_path, experiment_id="experiment-a")
+    assert reopened.experiment_id == "experiment-a"
+    with pytest.raises(ValueError, match="outro experimento"):
+        PopulationMemoryManager(tmp_path, experiment_id="experiment-b")
+    with pytest.raises(ValueError, match="outro experimento"):
+        PopulationMemoryManager(tmp_path)
+
+
+def test_experiment_namespace_cannot_be_attached_retroactively_to_legacy_history(tmp_path):
+    manager = PopulationMemoryManager(tmp_path)
+    manager.acquire("agent-a")
+    with pytest.raises(ValueError, match="histórico"):
+        PopulationMemoryManager(tmp_path, experiment_id="new-experiment")

@@ -368,13 +368,15 @@ O módulo **Integração da identidade de episódio no fluxo real** foi concluí
 
 O módulo **Persistência do envelope no registro episódico** foi concluído: `EpisodeRecorder` grava o envelope completo por meio de `WorldEvent.to_dict()`, mantendo compatibilidade aditiva com registros antigos. Evidência: `audit-notes/module-00-04-episode-envelope-persistence.md`; regressão ampliada: **53 passed**. A origem ainda precisa preencher universalmente ator/alvo/decisão/ação e a memória precisa aplicar `AccessClass` antes de qualquer entrega.
 
+O módulo **Contrato de namespace e isolamento de memória** foi concluído parcialmente: `PopulationMemoryManager` persiste `experiment_id`, exige correspondência ao reabrir um diretório marcado e rejeita anexação retroativa a bancos legados com histórico. Evidência: `audit-notes/module-00-05-memory-experiment-isolation.md`; regressão ampliada de memória: **171 passed, 19 subtests passed**. Construtores de memórias usados diretamente ainda dependem de caminhos distintos e a identidade ainda precisa ser propagada universalmente aos registros.
+
 - Base: `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`.
 - Branch de trabalho: `fix/key-door-chat-stall-audit-2026-12-07`.
-- Código de produção: módulos 0.1–0.4 alterados em `memory/world_knowledge.py`, `engine/events.py`, `engine/world.py`, `engine/episode.py` e `engine/recording.py`.
-- Testes: módulos 0.1–0.4 adicionaram regressões em `test_collective_memory_boundaries.py` e `test_event_envelope.py`; execuções focadas registraram 34, 22, 21 e 53 aprovações.
+- Código de produção: módulos 0.1–0.5 alterados em `memory/world_knowledge.py`, `memory/population_memory.py`, `engine/events.py`, `engine/world.py`, `engine/episode.py` e `engine/recording.py`.
+- Testes: módulos 0.1–0.5 adicionaram regressões em `test_collective_memory_boundaries.py`, `test_event_envelope.py` e `test_population_memory_2_plus_x.py`; execuções focadas registraram 34, 22, 21, 53 e 171 aprovações (com 19 subtestes).
 - Configurações/dados de experimentos: não alterados.
 - CI: não iniciado.
 - PR/merge: não iniciado.
 - `main`: não alterada.
 
-**Próxima etapa:** propagar atores/decisões/consequências na origem e aplicar a classificação de acesso nas fronteiras de memória, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
+**Próxima etapa:** propagar atores/decisões/consequências e `experiment_id` na origem, além de aplicar a classificação de acesso nas fronteiras de memória, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
