@@ -1,6 +1,6 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit de correção:** [`b82e99b2e3b9fce42c406f96fb9766050867dcd1`](https://github.com/Kyra2214/NeuralLinkGame/commit/b82e99b2e3b9fce42c406f96fb9766050867dcd1)
+**Fotografia:** 2026-12-06 · **Branch:** `audit/phase-11-neural-brain-validation-2026-12-06` · **Base auditada:** `main@6dca6f5`
 
 Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534` e permanece histórica; os testes executados nesta revisão estão registrados no changelog.
 
@@ -43,6 +43,17 @@ A presença de código ou de um teste isolado não basta para declarar uma fase 
 | 22. Cooperação e pesquisa | `cooperation/`, papéis, mensagens, objetivos compartilhados, máscaras, topologias heterogêneas e matriz de pesquisa; testes de contrato/integração. | **Infraestrutura experimental implementada em parte.** Especialização causal, cooperação eficaz e transferência dependem de experimentos. |
 | 23. Distribuição e ecossistema | CLI, inicializador, galeria, bundles portáteis, backup/restore, manifesto e SBOM; testes de bundle e integridade. | **Ferramentas implementadas em parte.** APK debug não é release; assinatura, publicação e inventário nativo real pendentes. |
 | 24. Android | App Kotlin/Compose, Chaquopy, ponte JSON, editor, laboratório, serviço em primeiro plano, perfis móveis e workflow APK. | **Build debug validado em CI histórico; integração Android parcial.** JUnit/Kotlin é executado em modo informativo e não bloqueante; instrumentação, instalação e validação física permanecem pendentes; sem release publicada nesta fotografia. |
+
+## Auditoria em andamento das Fases 11–13
+
+### Fase 11 — cérebro neural
+
+Documento: [AUDIT_PHASE11_NEURAL_BRAIN_VALIDATION_2026-12-06](AUDIT_PHASE11_NEURAL_BRAIN_VALIDATION_2026-12-06.md).
+
+- **Validado tecnicamente:** cálculo, dimensões, inicialização determinística, clone/mutação, topologias, snapshots, persistência, inspeção e compatibilidade com sensores/ações no caminho auditado.
+- **Evidência local executada:** 22 + 71 + 74 testes direcionados aprovados; estes resultados são locais e não são evidência de CI.
+- **Validado parcialmente:** o cérebro é agnóstico a B e o executor padrão remove `GoalVectorSensor`, mas a API de configuração de baixo nível ainda permite construir/restaurar esse sensor. Não há comprovação de invariância global para configurações arbitrárias.
+- **Não validado:** Android, aparelho, benchmark e aprendizagem comportamental.
 
 ## Evolução F1 confirmada
 
