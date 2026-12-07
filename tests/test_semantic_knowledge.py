@@ -151,6 +151,7 @@ def test_episode_ingestion_interprets_message_before_next_brain_decision(tmp_pat
     receiver.semantic_knowledge_memory = semantic
     receiver.collective_communication_enabled = True
     receiver.observe()  # A ingestão ocorre antes da leitura sensorial usada pela rede.
+    assert receiver.accept_collective_semantic_message(1) is True
 
     assert receiver._interpreted_collective_knowledge[0]["subject"] == "key"
     assert semantic.query_relation(subject="key", relation="used_on", object="door-83")["successes"] == 1

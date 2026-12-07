@@ -201,7 +201,9 @@ class EpisodeRunner:
         self._penalized_repeat_cells: set[tuple[int, int]] = set()
         self._cell_discovery_observed: set[tuple[int, int]] = set()
         self._collective_cell_warnings: dict[str, list[dict[str, Any]]] = {}
-        self.exploration_pressure = ExplorationPressureTracker()
+        self.exploration_pressure = ExplorationPressureTracker(
+            world_units_per_step=1.0 / MINI_GRID_SUBDIVISIONS
+        )
         self._stationary_steps = 0
         self._stationary_penalty_applied = False
         # Última ação física e deslocamento: diagnóstico leve do ciclo decisão→movimento.
@@ -248,6 +250,9 @@ class EpisodeRunner:
         ] = {}
         self._collective_chat_knowledge: list[dict[str, Any]] = []
         self._collective_chat_message_ids: set[int] = set()
+        self._collective_chat_messages: dict[int, dict[str, Any]] = {}
+        self._accepted_collective_semantic_message_ids: set[int] = set()
+        self._interpreted_collective_message_ids: set[int] = set()
         # Descobertas recebidas pelo chat ficam pendentes: cada cérebro decide incorporá-las ou ignorá-las.
         self._pending_collective_map_messages: dict[int, dict[str, Any]] = {}
         self._resolved_collective_map_message_ids: set[int] = set()
@@ -558,11 +563,11 @@ class EpisodeRunner:
         current_position = self.agent.transform.position
         current_cell = world_to_cell(current_position.x, current_position.y)
         # Novidade para o indivíduo é medida antes de registrar a visita no mapa individual.
-        planning_novel_cell = (
-            self.contextual_planning_enabled
-            and current_cell != previous_cell
+        individual_cell_was_unknown = (
+            current_cell != previous_cell
             and not self.individual_map.knows(current_cell)
         )
+        planning_novel_cell = self.contextual_planning_enabled and individual_cell_was_unknown
         if current_cell != previous_cell:
             visit_count = self._cell_entry_counts.get(current_cell, 0) + 1
             self._cell_entry_counts[current_cell] = visit_count
@@ -697,15 +702,23 @@ class EpisodeRunner:
             )
             for event in self.world.recent_events
         )
-        if (
-            distance <= 1e-6
-            and not relevant_interaction
-        ):
+        if distance < 1e-4 and not relevant_interaction:
             self._stationary_steps += 1
         else:
             self._stationary_steps = 0
             self._stationary_penalty_applied = False
-        if self._stationary_steps >= 10 and not self._stationary_penalty_applied:
+        repetition_penalty_applied = any(
+            event.kind == "aimless_repetition" and event.tick == self.world.tick
+            for event in self.score_tracker.events
+        )
+        if repetition_penalty_applied:
+            # D9 já penalizou a mesma sequência contextual de dez passos;
+            # não duplicar a cobrança de inatividade no mesmo comportamento.
+            self._stationary_penalty_applied = True
+        if (
+            self._stationary_steps >= 10
+            and not self._stationary_penalty_applied
+        ):
             self.score_tracker.apply_penalty(
                 kind="inactivity.penalty", delta=-50, tick=self.world.tick,
                 details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_relevant_action"},
@@ -724,7 +737,20 @@ class EpisodeRunner:
                     "lesson": "inactivity-without-action-causes-elimination",
                 })
                 self.collective_communication_stats["messages_sent"] += 1
-        pressure_deltas = self.exploration_pressure.advance(tick=self.world.tick)
+        valid_exploration = (
+            individual_cell_was_unknown
+        ) or bool(produced_information(self.world.recent_events, self.agent_id))
+        try:
+            pressure_deltas = self.exploration_pressure.advance(
+                tick=self.world.tick,
+                valid_exploration=valid_exploration,
+            )
+        except TypeError as exc:
+            # Extensões antigas do tracker só conhecem ``tick``; não esconda
+            # outros TypeErrors, mas preserve esse contrato de substituição.
+            if "valid_exploration" not in str(exc):
+                raise
+            pressure_deltas = self.exploration_pressure.advance(tick=self.world.tick)
         for delta in pressure_deltas:
             self.score_tracker.apply_penalty(
                 kind="exploration.pressure", delta=delta, tick=self.world.tick,
@@ -1576,6 +1602,34 @@ class EpisodeRunner:
         """Conhecimento recebido pelo chat; não contém ações para executar."""
         return tuple(dict(item) for item in self._collective_chat_knowledge)
 
+    def accept_collective_semantic_message(self, message_id: int) -> bool:
+        """Aceita explicitamente uma mensagem recebida para interpretação semântica."""
+        if isinstance(message_id, bool) or not isinstance(message_id, int):
+            raise ValueError("message_id deve ser inteiro.")
+        message = self._collective_chat_messages.get(message_id)
+        if message is None or message["sender_id"] == self.agent_id:
+            return False
+        self._accepted_collective_semantic_message_ids.add(message_id)
+        self._interpret_collective_semantic_message(message)
+        return True
+
+    def _interpret_collective_semantic_message(self, message: dict[str, Any]) -> None:
+        message_id = int(message["message_id"])
+        if (
+            self.semantic_knowledge_memory is None
+            or message_id not in self._accepted_collective_semantic_message_ids
+            or message_id in self._interpreted_collective_message_ids
+        ):
+            return
+        interpreted = self.semantic_knowledge_memory.interpret(message)
+        self._interpreted_collective_message_ids.add(message_id)
+        if interpreted is not None:
+            self._interpreted_collective_knowledge.append({
+                "message_id": message_id,
+                "source": message["sender_id"],
+                **interpreted,
+            })
+
     def _ingest_collective_messages(self) -> None:
         """Recebe mensagens novas e transforma experiências em evidência local de decisão."""
         if self.world_knowledge_memory is None:
@@ -1608,14 +1662,8 @@ class EpisodeRunner:
                             "message_type": message_type,
                             "payload": payload,
                         })
-                        if self.semantic_knowledge_memory is not None:
-                            interpreted = self.semantic_knowledge_memory.interpret(message)
-                            if interpreted is not None:
-                                self._interpreted_collective_knowledge.append({
-                                    "message_id": message_id,
-                                    "source": message["sender_id"],
-                                    **interpreted,
-                                })
+                        self._collective_chat_messages[message_id] = dict(message)
+                        self._interpret_collective_semantic_message(message)
                         self.collective_communication_stats["messages_received"] += 1
                 continue
             if message_type == "inactivity-warning":
@@ -2215,6 +2263,9 @@ class EpisodeRunner:
         collective_context_evidence = self._collective_context_evidence
         collective_chat_knowledge = self._collective_chat_knowledge
         collective_chat_message_ids = self._collective_chat_message_ids
+        collective_chat_messages = self._collective_chat_messages
+        accepted_collective_semantic_message_ids = self._accepted_collective_semantic_message_ids
+        interpreted_collective_message_ids = self._interpreted_collective_message_ids
         pending_collective_map_messages = self._pending_collective_map_messages
         resolved_collective_map_message_ids = self._resolved_collective_map_message_ids
         individual_memory = getattr(self, "individual_memory", None)
@@ -2281,6 +2332,9 @@ class EpisodeRunner:
         fresh._collective_context_evidence = collective_context_evidence
         fresh._collective_chat_knowledge = collective_chat_knowledge
         fresh._collective_chat_message_ids = collective_chat_message_ids
+        fresh._collective_chat_messages = collective_chat_messages
+        fresh._accepted_collective_semantic_message_ids = accepted_collective_semantic_message_ids
+        fresh._interpreted_collective_message_ids = interpreted_collective_message_ids
         fresh._pending_collective_map_messages = pending_collective_map_messages
         fresh._resolved_collective_map_message_ids = resolved_collective_map_message_ids
         fresh.individual_memory = individual_memory

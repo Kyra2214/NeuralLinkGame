@@ -434,7 +434,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--penalty-regime", choices=("legacy", "contextual"), default=None,
-        help="contextual (padrão) mantém -30 suspenso e desliga -50/pressão; legacy mantém apenas -50/pressão.",
+        help="contextual (padrão) mantém -30 suspenso e habilita planejamento D9; ambos os regimes aplicam -50/pressão.",
     )
     parser.add_argument(
         "--experiment-id",

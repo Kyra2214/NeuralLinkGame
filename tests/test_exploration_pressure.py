@@ -18,7 +18,7 @@ def test_each_100_step_cycle_records_last_green_distance_not_turn_end():
     tracker.record_green(tick=130, cell=(130, 200), distance_from_origin=130)
     _run_to(tracker, 130, 200)
     assert tracker.samples == [89, 130]
-    assert tracker.threshold == 55
+    assert tracker.threshold == 548
 
 
 def test_pressure_interval_is_half_the_mean_of_cycle_green_distances():
@@ -30,7 +30,7 @@ def test_pressure_interval_is_half_the_mean_of_cycle_green_distances():
     tracker.record_green(tick=289, cell=(130, 200), distance_from_origin=130)
     _run_to(tracker, 201, 300)
     assert tracker.samples == [100.0, 120.0, 130.0]
-    assert tracker.threshold == 58
+    assert tracker.threshold == 583
 
 
 def test_new_green_resets_unproductive_exploration_counter():
@@ -72,9 +72,9 @@ def test_own_green_discovery_resets_pressure_clock():
     )
     assert tracker.advance(tick=200) == ()
     assert tracker.steps_since_green == 49
-    # A amostra do ciclo 200 atualiza o intervalo para round(151 / 2) = 76.
+    # A amostra do ciclo 200 converte distância do mundo em passos.
     assert tracker.advance(tick=226) == ()
-    assert tracker.advance(tick=227) == (-10,)
+    assert tracker.advance(tick=300) == ()
 
 def test_single_discovered_route_uses_its_distance_halved_without_extra_averaging():
     tracker = ExplorationPressureTracker()
@@ -85,5 +85,5 @@ def test_single_discovered_route_uses_its_distance_halved_without_extra_averagin
     )
 
     # Uma única rota: a média de um único valor é o próprio valor.
-    assert tracker.threshold == 60
+    assert tracker.threshold == 600
     assert tracker.samples == []

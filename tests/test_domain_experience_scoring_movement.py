@@ -241,7 +241,9 @@ def test_update_motion_completion_and_serialization():
     data = tracker.to_dict()
     assert data["individual_id"] == "me" and data["score"] == -2
     assert data["policy"] == {
-        "new_discovery": 2, "known_discovery": 0, "wrong_path": -1, "repeated_cell": -30, "death": -1,
+        "new_discovery": 2, "known_discovery": 0, "wrong_path": -1,
+        "repeated_cell": None, "legacy_repeated_cell": -30,
+        "repeated_cell_status": "suspended", "death": -1,
     }
     assert data["metrics"] == IndividualMetrics(
         steps=2, elapsed_seconds=0.5, distance_traveled=1.5, completed=True

@@ -136,10 +136,10 @@ class ScoreTracker:
     def apply_penalty(self, *, kind: str, delta: int, tick: int, details: dict[str, Any]) -> None:
         if not isinstance(kind, str) or not kind.strip():
             raise ValueError("kind deve ser texto não vazio.")
-        if kind == ScoreEventKind.REPEATED_CELL.value:
+        if kind == ScoreEventKind.REPEATED_CELL.value or delta == -30:
             raise RuntimeError(
-                "A penalidade por repetição de célula está suspensa; "
-                "visitas não podem gerar pontuação sem evidência contextual."
+                "A penalidade de -30 está suspensa; repetição de célula "
+                "não pode gerar pontuação sem evidência contextual."
             )
         if isinstance(delta, bool) or not isinstance(delta, int) or delta >= 0:
             raise ValueError("delta deve ser inteiro negativo.")
@@ -201,7 +201,11 @@ class ScoreTracker:
                 "new_discovery": self.policy.new_discovery,
                 "known_discovery": self.policy.known_discovery,
                 "wrong_path": self.policy.wrong_path,
-                "repeated_cell": self.policy.repeated_cell,
+                # Compatibilidade explícita: o valor histórico é preservado
+                # somente como legado e não representa uma penalidade aplicável.
+                "repeated_cell": None,
+                "legacy_repeated_cell": self.policy.repeated_cell,
+                "repeated_cell_status": "suspended",
                 "death": self.policy.death,
             },
             "metrics": self.metrics.to_dict(),
