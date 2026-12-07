@@ -1,0 +1,368 @@
+# Plano mestre consolidado de arquitetura, riscos e correções do NeuralLinkGame
+
+**Data:** 2026-12-07  
+**Repositório:** `Kyra2214/NeuralLinkGame`  
+**Branch:** `fix/key-door-chat-stall-audit-2026-12-07`  
+**Base consolidada:** `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`  
+**Escopo:** consolidação documental das auditorias existentes. Nenhuma correção de produção ou teste foi iniciada.
+
+## 1. Objetivo e limites
+
+Este documento reúne os achados, regras permanentes, dependências e propostas de validação produzidos pela auditoria arquitetural. Ele serve como referência única para uma futura fase de implementação.
+
+**Este documento não autoriza nem executa alterações de código.** Nesta etapa:
+- não alterar código de produção;
+- não alterar nem criar testes;
+- não alterar configuração de experimentos;
+- não executar migrações ou modificar bancos de dados;
+- não iniciar CI, PR ou merge;
+- não alterar `main`;
+- não apagar, reinicializar ou misturar dados de experimentos.
+
+O inventário da auditoria final registrou 45 documentos antes do relatório final de consistência. Depois foi publicado o aprofundamento de generalização e transferência. O conjunto documental considerado nesta consolidação contém, portanto, **46 documentos de auditoria**, incluindo atualizações e relatórios de aprofundamento. Esse número não representa 46 defeitos independentes: há sobreposição, refinamento e contratos compartilhados.
+
+A auditoria foi predominantemente estática. As propostas de testes descritas nos relatórios não devem ser interpretadas como testes executados ou comportamento validado em runtime.
+
+## 2. Princípios inegociáveis do projeto
+
+### 2.1 Missão e segredo de B
+- B define o sucesso externo da missão; não define o caminho, ritmo, prioridades nem currículo de aprendizagem do indivíduo.
+- O sistema avaliador pode conhecer B para verificar conclusão.
+- O indivíduo não pode receber coordenada, direção, distância, rota, mapa privilegiado, dica de proximidade ou proxy equivalente de B.
+- A regra deve valer no caminho padrão e nas APIs genéricas, snapshots, sensores, memória, mensagens, herança, observabilidade e recuperação.
+- B não precisa ser uma coordenada: pode ser objeto, porta, chefe, desafio ou condição.
+- Objetivos intermediários autônomos não podem ser usados como canal indireto para revelar B.
+
+### 2.2 Autonomia e exploração
+- Não confundir imobilidade com ausência de atividade cognitiva.
+- Esperar, observar, investigar, testar hipótese, interagir, planejar e revisar são atividades potencialmente válidas.
+- Ausência de descoberta global ou de deslocamento não prova improdutividade.
+- Nenhum indivíduo deve ser forçado a seguir uma rota herdada ou estratégia única.
+- Não introduzir `goal_vector` ou `apply_progress_feedback` como atalhos para orientar o indivíduo.
+
+### 2.3 Aprendizagem e herança
+- Experimentos são isolados. Não existe aprendizagem entre experimentos salvo autorização explícita.
+- Herança deve transmitir conhecimento, evidências, limites e proveniência, não impor caminhos.
+- Receber não significa aceitar; aceitar não significa compreender; compreender não significa usar; usar não significa que a ação foi eficaz.
+- Hipótese, evidência, confiança, corroboracão e fato estabelecido são estados diferentes.
+- Não descartar silenciosamente tipos ou campos desconhecidos.
+
+### 2.4 Precisão científica
+Usar níveis separados:
+1. componente implementado;
+2. componente conectado ao fluxo;
+3. informação percebida;
+4. decisão disponível ao indivíduo;
+5. informação examinada/aceita;
+6. conhecimento incorporado e recuperável;
+7. conhecimento efetivamente usado;
+8. retenção demonstrada;
+9. generalização/transferência demonstrada;
+10. causalidade sustentada por controles.
+
+Nunca declarar um nível superior com base apenas na evidência de um nível inferior.
+
+## 3. Diagnóstico executivo consolidado
+
+A arquitetura possui muitos componentes úteis: sensores, eventos, episódios, memórias, semântica, herança, mensagens coletivas, objetivos, física, interação, snapshots, recuperação, observabilidade e infraestrutura cooperativa. O problema recorrente não é apenas ausência de componentes; é a falta de contratos universais ligando-os.
+
+Os principais padrões de risco são:
+
+- fluxos baseados em allowlists de nomes de eventos e tipos;
+- informação armazenada sem chegar a uma decisão neural;
+- informação herdada representada apenas por sinais agregados, sem recuperação do conteúdo;
+- compatibilidade nominal de sensores/ações confundida com compatibilidade semântica;
+- regras automáticas do mundo confundidas com decisão consciente do indivíduo;
+- evidência de resultado confundida com atribuição causal;
+- persistência parcial ou falha silenciosa em fluxos com vários subsistemas;
+- snapshots e migrações que preservam dimensões, mas não necessariamente o significado;
+- métricas de sucesso confundidas com aprendizagem, transferência ou cooperação;
+- divergência entre estado real do serviço e estado apresentado pela interface.
+
+### 3.1 Achados de maior risco
+
+| Prioridade | Área | Risco consolidado |
+|---|---|---|
+| P0 | Segredo de B | API genérica permite caminho de configuração que pode expor orientação de objetivo, embora não tenha sido encontrado vazamento no fluxo A→B padrão auditado |
+| P0 | Eventos e aprendizagem | Experiências relevantes podem ser filtradas, não classificadas, não entregues ou não incorporadas |
+| P0 | Integridade transacional | Falhas de flush/commit e operações multi-DB podem perder mensagens ou deixar estado parcial |
+| P0 | Recuperação e isolamento | Checkpoints/snapshots não carregam universalmente identidade, revisão e proveniência suficientes |
+| P1 | Percepção e ação | O cérebro não tem um contrato geral de investigação/interação; sensores resumem excessivamente o mundo |
+| P1 | Aceitação de conhecimento | Não há ciclo durável e simétrico de examinar, aceitar, ignorar, adiar e revogar |
+| P1 | Herança semântica | Relações herdadas podem alimentar agregados sem serem recuperáveis por consulta específica |
+| P1 | Aprendizagem causal | Não existe ciclo universal de hipótese, previsão, intervenção, consequência e revisão |
+| P1 | Planejamento e autonomia | Planejamento curto e agenda de objetivos predominantemente externa |
+| P1 | Extensibilidade | Catálogo customizado não garante loader, sensores, affordances e ações genéricos |
+| P1 | Diagnóstico | Falta correlação universal entre observação, decisão, ação, evento e consequência |
+| P2 | Escalabilidade | Episódios, trajetórias, exportações e expiração podem materializar grandes volumes em memória |
+| P2 | Avaliação | Benchmarks não isolam suficientemente aprendizagem individual, herança, mutação, seleção e acaso |
+| P2 | Android/UI | Algumas operações locais podem declarar sucesso ou limpar estado após falha do serviço |
+
+P0/P1/P2 são prioridades propostas para organizar a futura implementação, não classificações oficiais já aprovadas no código.
+
+## 4. Contratos arquiteturais que precisam existir
+
+### 4.1 Envelope universal de experiência e evento
+
+Toda experiência relevante deve poder percorrer:
+
+**evento do mundo → percepção → registro episódico → classificação → consolidação → publicação coletiva quando aplicável → entrega com proveniência → oportunidade individual de examinar → aceitar/ignorar/adiar → interpretação → incorporação → recuperação → uso possível.**
+
+O envelope extensível precisa comportar, sem depender de nomes fixos:
+- identidade global do experimento, execução, episódio, tick e sequência;
+- ator, alvo, objeto, ferramenta e entidades envolvidas;
+- decisão e tentativa associadas;
+- ação solicitada, ação aceita, ação executada e efeito produzido;
+- estado anterior e posterior, quando observável;
+- consequência e observabilidade;
+- origem, produtor, testemunhas, evidências e referências;
+- classe de acesso: pública/coletiva, individual/privada, restrita ou segredo da missão;
+- confiança, incerteza, versão do esquema e versão do interpretador.
+
+Eventos operacionais internos não precisam virar mensagens coletivas. A classificação deve distinguir evento operacional, experiência potencialmente aprendível e dado privado/restrito. Tipos novos precisam ser preservados e tratados de forma observável, mesmo quando ainda não compreendidos.
+
+### 4.2 Contrato de decisão e ação
+
+A observação deve descrever propriedades relevantes, não apenas comprimir o mundo em distância e categoria. O contrato precisa permitir que o indivíduo escolha, quando aplicável:
+- mover-se e orientar-se;
+- esperar e observar;
+- investigar um alvo ou propriedade;
+- interagir, coletar, carregar, soltar, empurrar, ativar ou usar ferramenta;
+- consultar memória específica;
+- formular e testar hipótese;
+- solicitar ajuda ou responder a outro indivíduo;
+- selecionar/revisar foco e objetivo intermediário.
+
+A existência de uma API de interação ou regra automática não prova que o cérebro decidiu usá-la. Registrar separadamente intenção, tentativa, aceitação, execução, efeito e percepção da consequência.
+
+### 4.3 Sensores e ações versionados
+
+Cada dimensão sensorial e cada ação precisam de contrato semântico explícito:
+- nome estável e identificador;
+- versão semântica;
+- significado de cada dimensão;
+- unidade, normalização, intervalo e convenção;
+- parâmetros e condições;
+- política de acesso e classificação;
+- compatibilidade/migração;
+- origem de dados e estado de disponibilidade.
+
+Igualdade de nome e tamanho não é compatibilidade suficiente. Mudança de ordem ou significado não pode reinterpretar pesos herdados silenciosamente. Sensores substitutos que retornam zeros não devem parecer observações reais.
+
+### 4.4 Memória, aceitação e proveniência
+
+Para cada destinatário, registrar de forma durável os estados relevantes:
+**disponível → entregue → examinado → aceito/rejeitado/adiado → interpretado → incorporado → recuperado → usado**, com possibilidade explícita de revogação/revisão.
+
+Ausência de aceitação não pode ser interpretada como rejeição. Recebimento não pode incorporar automaticamente conhecimento quando a regra exigir escolha individual. Evidência de transição que hoje percorre caminho automático deve obedecer ao mesmo contrato ou ser explicitamente classificada como dado de atualização não opcional.
+
+Preservar múltiplas origens e transformações. Um único `original_source_id` não representa adequadamente um conhecimento consolidado de várias fontes.
+
+### 4.5 Hipóteses e causalidade
+
+O ciclo geral deve ser:
+**observação → pergunta/hipótese → predição registrada antes do teste → intervenção → consequência observada → atribuição com incerteza → confirmação, restrição, refutação ou suspensão da hipótese.**
+
+Não transformar uma mensagem isolada em certeza corroborada. Preservar evidência contrária. Diferenciar causalidade de correlação, coincidência, regra automática, colisão incidental e conclusão do objetivo.
+
+### 4.6 Objetivos e planejamento
+
+O objetivo final externo é critério de sucesso do experimento. A agenda intermediária pertence ao indivíduo e deve poder ser criada, priorizada, revisada e abandonada sem receber informação privilegiada sobre B.
+
+Planejamento precisa distinguir:
+- foco imediato;
+- plano de curto prazo;
+- intenção de médio/longo prazo;
+- condição para continuar ou revisar;
+- espera deliberada;
+- custo e risco;
+- evidência nova que justifica mudar de plano.
+
+Não punir revisão coerente de plano como se fosse indecisão improdutiva.
+
+### 4.7 Integridade, recuperação e isolamento
+
+- Cada registro persistente deve carregar namespace de experimento/execução e proveniência apropriados.
+- Operações multi-DB precisam de protocolo de commit/rollback ou journal que permita detectar e reparar estado parcial.
+- Falha ao persistir uma mensagem não pode limpar a fila sem recuperação ou registro durável da perda.
+- Checkpoint precisa vincular identidade do experimento, revisão da fase, versão de esquema, versão de código, configuração efetiva, hash e cadeia de proveniência.
+- Recuperação deve verificar compatibilidade semântica, não apenas dimensões ou `phase_id`.
+- Manter fallback histórico validado para checkpoints, quando seguro.
+- Concorrência de leitura-modificação-escrita precisa de lock, CAS ou mecanismo equivalente.
+- Expiração deve arquivar integralmente antes de excluir, sem limites fixos que possam deixar mensagens fora do arquivo.
+
+### 4.8 Observabilidade e reconciliação
+
+Uma trilha deve correlacionar:
+**observação → estado de memória disponível → foco/consulta → saída neural → decisão selecionada → ação final → evento → consequência → percepção posterior → aprendizagem.**
+
+Diagnóstico de parada deve distinguir espera, planejamento, falta de affordance, ação inválida, colisão, bloqueio, falha de execução, ausência de percepção e escolha deliberada.
+
+A UI só deve confirmar parada, descarte, atualização ou conclusão depois de confirmar o resultado do serviço. Falha deve preservar o último estado coerente e sinalizar divergência.
+
+## 5. Mapa de dependências e ordem proposta de implementação
+
+A ordem abaixo é uma dependência arquitetural. Não é autorização para começar agora.
+
+### Fase 0 — Regras, barreiras e contratos comuns
+1. Formalizar invariantes do segredo de B em todos os caminhos.
+2. Definir envelope universal de evento/experiência, identidade e classificação de acesso.
+3. Definir namespace e isolamento por experimento.
+4. Definir semântica/versionamento de sensores, ações, snapshots e mensagens.
+5. Definir política de falhas observáveis e integridade transacional.
+
+**Portão de saída:** nenhuma API genérica pode violar regra normativa; todo dado tem identidade, classificação e versão; tipo desconhecido não desaparece silenciosamente.
+
+### Fase 1 — Percepção, decisão e interação
+1. Inventariar dimensões sensoriais efetivas por corpo/configuração.
+2. Criar contrato genérico de propriedades, estados e affordances.
+3. Criar decisões neurais gerais para investigar/interagir/esperar/consultar.
+4. Correlacionar intenção, tentativa, execução e efeito.
+5. Incluir saúde, inventário, contato e consequência de forma semanticamente útil.
+
+**Portão de saída:** o indivíduo recebe informação suficiente para distinguir situações relevantes e pode escolher ações; regras automáticas não são contadas como decisão neural.
+
+### Fase 2 — Experiência, memória e comunicação
+1. Conectar evento universal ao episódio e memória individual.
+2. Remover perdas causadas por allowlists rígidas.
+3. Implementar estado durável de entrega/exame/aceitação/recusa/adiamento.
+4. Unificar políticas de mensagens sem expor dados privados ou B.
+5. Tornar conhecimento herdado consultável por conteúdo e proveniência.
+
+**Portão de saída:** cada experiência relevante pode ser rastreada até o destinatário e cada decisão de conhecimento é auditável.
+
+### Fase 3 — Aprendizagem, hipótese e transferência
+1. Distinguir memória externa, recuperação, plasticidade durante a vida e evolução genética.
+2. Implementar hipótese/predição/intervenção/revisão.
+3. Representar atributos e conceitos sem taxonomia fechada de objetos.
+4. Controlar confiança, independência de fontes e evidência contraditória.
+5. Validar transferência em entidades e contextos novos, registrando uso efetivo.
+
+**Portão de saída:** retenção, generalização, transferência e causalidade são métricas separadas e demonstradas.
+
+### Fase 4 — Autonomia, agenda e planejamento temporal
+1. Separar missão externa de agenda individual.
+2. Permitir objetivos intermediários próprios.
+3. Dar ao indivíduo percepção temporal suficiente para aprender duração, sequência e espera.
+4. Permitir planejamento hierárquico e revisão por evidência.
+5. Garantir que exploração legítima não seja confundida com inatividade.
+
+**Portão de saída:** o indivíduo pode escolher como investigar e organizar seu trabalho sem receber pistas sobre B.
+
+### Fase 5 — Ambiente extensível e cooperação
+1. Unificar catálogo, loader, propriedades, affordances, sensores e ações.
+2. Definir fallback genérico observável para entidades/mecânicas novas.
+3. Implementar comunicação com destinatário, confirmação e estado de compreensão sem presumir aceitação.
+4. Permitir escolha e negociação de papéis/tarefas quando aplicável.
+5. Preservar segredo de B em toda coordenação.
+
+**Portão de saída:** conteúdo novo não exige alteração espalhada em listas fixas; cooperação é demonstrada no executor real, não apenas em protótipos.
+
+### Fase 6 — Atomicidade, recuperação e interface
+1. Tornar tick populacional e persistência recuperáveis.
+2. Testar falhas injetadas em cada fronteira transacional.
+3. Corrigir reconciliação de estado da UI com resultado do serviço.
+4. Vincular snapshots a fase/revisão/configuração/código.
+5. Validar continuidade após reinício e falha parcial.
+
+**Portão de saída:** nenhuma operação declara sucesso após falha; recuperação mantém estados coerentes e isolados.
+
+### Fase 7 — Validação científica, escala e Android
+1. Consolidar testes unitários por contrato, sem duplicação.
+2. Executar integração com `EpisodeRunner` real.
+3. Executar testes multi-geração, herança e isolamento.
+4. Comparar controles: sem memória, com memória, com herança, mutação, seleção e acaso.
+5. Usar múltiplas seeds, intervalos de incerteza, tamanho de efeito e amostras adequadas.
+6. Testar carga, memória, persistência, exportação e expiração.
+7. Validar Termux/ARM64, CI e aparelho Android.
+
+**Portão de saída:** evidência reproduzível de comportamento, aprendizagem, generalização e estabilidade. CI verde é necessário, mas não suficiente.
+
+## 6. Matriz de rastreabilidade dos grandes domínios
+
+| Domínio auditado | Contrato a satisfazer | Evidência mínima futura |
+|---|---|---|
+| Eventos e episódios | envelope universal e correlação | evento chega ao episódio com ator, alvo, decisão e consequência |
+| Chat e conhecimento coletivo | entrega e decisão individual | trilha por destinatário, sem aceitação implícita |
+| Herança e linhagem | conteúdo consultável e proveniência | descendente recupera evidência e origem específica |
+| Percepção e sensores | semântica versionada | dimensões interpretadas corretamente após snapshot/transferência |
+| Ações e objetos | affordance e decisão geral | ação escolhida pelo indivíduo, não apenas regra automática |
+| Física e causalidade | antes/depois e atribuição | previsão anterior ao teste e consequência observada |
+| Curiosidade e atenção | investigação não reduzida a novidade | hipótese, foco, pergunta e resultado rastreáveis |
+| Memória e retenção | política de consolidação/revisão | conhecimento persiste, é recuperado e pode ser refutado |
+| Planejamento e objetivos | agenda autônoma separada de B | objetivo intermediário escolhido e revisado pelo indivíduo |
+| Cooperação | destinatário, compreensão e coordenação | contribuição causal demonstrada no executor real |
+| Ambiente aberto | extensibilidade ponta a ponta | entidade nova utilizável sem lista fixa espalhada |
+| Persistência e recuperação | atomicidade e compatibilidade | falha injetada recupera estado sem perda silenciosa |
+| Observabilidade | trilha de decisão completa | timeline individual explica por que a ação final ocorreu |
+| Interface Android | reconciliação serviço/UI | falha não é apresentada como sucesso |
+| Escala | limites, paginação e arquivamento íntegro | carga acima dos limites históricos não perde dados |
+| Avaliação científica | controles e incerteza | resultado atribuído ao mecanismo com evidência adequada |
+
+## 7. Critérios globais de aceite
+
+A arquitetura só deve ser considerada pronta para uma validação integrada quando todos estes pontos forem demonstrados:
+
+1. Nenhuma rota de execução, API, sensor, snapshot, memória ou mensagem fornece B ou proxy equivalente.
+2. Toda experiência relevante tem identidade e caminho rastreável até percepção, memória e classificação.
+3. Tipos novos e campos desconhecidos não são descartados silenciosamente.
+4. Dados privados, coletivos e restritos têm política uniforme em todos os caminhos.
+5. Recebimento, exame, aceitação, rejeição, adiamento, incorporação, recuperação e uso são estados distinguíveis.
+6. Conhecimento herdado é recuperável por conteúdo, com múltiplas origens e transformações preservadas.
+7. Sensores e ações têm semântica versionada e compatibilidade comprovada.
+8. O indivíduo pode perceber, decidir e executar interações gerais; regras automáticas são identificadas como tais.
+9. Espera e investigação não são confundidas com inatividade improdutiva.
+10. Hipóteses podem ser testadas, restringidas e refutadas sem apagar evidências.
+11. Generalização e transferência são avaliadas em contextos realmente novos.
+12. Objetivos intermediários podem ser escolhidos pelo indivíduo sem revelar B.
+13. Tick, memória, comunicação e persistência recuperam-se de falhas parciais sem divergência silenciosa.
+14. Snapshots e migrações preservam significado, versão, configuração e identidade.
+15. Observabilidade explica a decisão final e a consequência percebida.
+16. UI só confirma operações concluídas pelo serviço.
+17. Métricas separam desempenho, retenção, generalização, transferência, causalidade, plasticidade e evolução.
+18. Resultados são reproduzíveis, multi-seed, com controles e incerteza.
+19. Escala e expiração preservam integralmente dados e evidências.
+20. Validação real em ARM64/Android confirma os contratos relevantes.
+
+## 8. Backlog de validação a consolidar
+
+Os relatórios individuais propõem centenas de casos. Na futura implementação, esses casos devem ser normalizados em uma suíte única por contrato, mantendo os cenários específicos como fixtures. Não copiar todos os casos para uma lista monolítica nem executar tudo antes de corrigir dependências fundamentais.
+
+A ordem de testes recomendada:
+1. invariantes e contratos puros;
+2. persistência, migração e isolamento;
+3. integração do ciclo de evento/experiência;
+4. percepção/decisão/ação no executor real;
+5. memória/aceitação/herança multi-geração;
+6. causalidade e transferência controladas;
+7. cooperação e falhas parciais;
+8. escala e exportação;
+9. UI, Termux, CI e aparelho.
+
+Cada teste futuro deve declarar: requisito, cenário, evidência observada, resultado esperado, camada, seed/configuração e falha que detecta. Testes estruturais não podem ser usados como prova de aprendizagem comportamental.
+
+## 9. Riscos e incertezas que permanecem abertos
+
+- A auditoria é estática; não confirma a frequência real dos defeitos em execução.
+- Alguns relatórios se baseiam em inspeções anteriores de componentes e devem ser revalidados no SHA exato antes de implementar.
+- Não foi executada suíte de testes nesta consolidação.
+- Não foram medidos novamente desempenho, consumo de memória ou comportamento Android.
+- Não foi demonstrado vazamento de B no fluxo A→B padrão; foi identificada uma rota de API/configuração que exige barreira.
+- Não foi demonstrado vazamento normal entre experimentos; foi identificada dependência de isolamento por diretório/manager e ausência de identidade obrigatória em cada registro.
+- Algumas hipóteses de perda em carga, concorrência ou falha dependem de testes de estresse e injeção de falhas.
+- Severidades e ordem são propostas de planejamento e podem mudar após revalidação técnica.
+
+## 10. Estado e autorização
+
+**Consolidação documental concluída. Nenhuma implementação iniciada.**
+
+- Base: `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`.
+- Branch de trabalho: `fix/key-door-chat-stall-audit-2026-12-07`.
+- Código de produção: não alterado.
+- Testes: não alterados nem executados.
+- Configurações/dados de experimentos: não alterados.
+- CI: não iniciado.
+- PR/merge: não iniciado.
+- `main`: não alterada.
+
+**Próxima etapa, somente após autorização específica:** transformar este plano em tarefas técnicas rastreáveis e iniciar a implementação pela Fase 0, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
