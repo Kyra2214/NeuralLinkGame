@@ -110,3 +110,82 @@ def test_core_service_resume_reidrata_tick_temporal(tmp_path):
     next_frame = second.handle("experiments.live_step", {"experiment_id": "resume-temporal", "steps": 1})
     assert next_frame["ok"], next_frame
     assert next_frame["result"]["tick"] == 2
+
+
+def test_morte_do_primeiro_nao_fecha_coorte_com_nascimentos_iniciais_pendentes():
+    scheduler = BirthScheduler.initial(5)
+    assert [event["member_id"] for event in scheduler.release(tick=0)] == ["1"]
+
+    scheduler.record_death("1", "1", tick=0)
+
+    assert scheduler.completed_generations == []
+    for tick, expected_id in ((5, "2"), (10, "3"), (15, "4"), (20, "5")):
+        released = scheduler.release(tick=tick)
+        assert [event["member_id"] for event in released] == [expected_id]
+        assert released[0]["temporal_generation"] == 0
+        assert scheduler.completed_generations == []
+
+
+def test_limite_de_geracoes_preserva_nascimento_pendente():
+    scheduler = BirthScheduler.initial(1)
+    scheduler.release(tick=0)
+    scheduler.record_death("1", "1", tick=0)
+
+    assert scheduler.completed_generations == [0]
+    assert len(scheduler.pending) == 1
+    assert scheduler.pending[0].temporal_generation == 1
+    assert scheduler.pending[0].scheduled_tick == 0
+
+
+def _run_scheduler_to_tick(scheduler: BirthScheduler, end_tick: int) -> None:
+    scheduler.release(tick=0)
+    scheduler.record_death("1", "1", tick=0)
+    for _ in range(end_tick):
+        scheduler.advance(1)
+
+
+def test_execucao_continua_e_pausada_retomada_sao_temporalmente_equivalentes():
+    continuous = BirthScheduler.initial(5)
+    _run_scheduler_to_tick(continuous, 25)
+
+    paused = BirthScheduler.initial(5)
+    paused.release(tick=0)
+    paused.record_death("1", "1", tick=0)
+    for _ in range(7):
+        paused.advance(1)
+    resumed = BirthScheduler.from_dict(paused.to_dict())
+    for _ in range(18):
+        resumed.advance(1)
+
+    assert resumed.to_dict() == continuous.to_dict()
+    assert [event["member_id"] for event in resumed.born] == [
+        event["member_id"] for event in continuous.born
+    ]
+
+
+def test_morte_nao_e_contada_como_sucesso_no_modo_ate_conclusao():
+    from neural_link_game.engine.population_runner import PopulationRunner
+    from neural_link_game.evolution.breeding import PopulationBreeder
+    from neural_link_game.evolution.population import PopulationFactory
+    from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+    population = PopulationFactory().create(
+        create_single_goal_400_phase(), population_size=1, seed=23
+    )
+    runner = TemporalPopulationRunner(
+        population,
+        scheduler=BirthScheduler.initial(1),
+        breeder=PopulationBreeder(),
+        duration=ExperimentDuration(
+            mode=DurationMode.UNTIL_COMPLETION, limit=None, completion_target=1
+        ),
+        runner=PopulationRunner(population),
+        seed=23,
+    )
+    member = population.members[0]
+    member.episode.score_tracker.metrics.deaths = 1
+    runner._observe_finished()
+
+    assert runner.successful_count == 0
+    assert runner.completed is False
+    assert runner.scheduler.completed_generations == [0]

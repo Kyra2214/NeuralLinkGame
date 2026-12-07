@@ -212,20 +212,11 @@ class BirthScheduler:
         self.deaths.append({"lineage_root": lineage_root, "parent_id": parent_id, "tick": tick})
         self.next_sequence += 1
         replacement_generation = generation
-        if self.live_by_generation.get(generation, 0) == 0:
+        pending_same_generation = any(
+            item.temporal_generation == generation for item in self.pending
+        )
+        if self.live_by_generation.get(generation, 0) == 0 and not pending_same_generation:
             replacement_generation = generation + 1
-            # Se a última vida da coorte terminou antes de nascimentos já
-            # programados, esses nascimentos pertencem à coorte seguinte. A
-            # fila continua FIFO; apenas a coorte temporal é corrigida.
-            self.pending = [
-                BirthRequest(
-                    item.sequence, item.lineage_root, item.parent_id,
-                    item.requested_tick, item.scheduled_tick,
-                    replacement_generation if item.temporal_generation == generation
-                    else item.temporal_generation,
-                )
-                for item in self.pending
-            ]
             if generation not in self.completed_generations:
                 self.completed_generations.append(generation)
                 self.completed_generations.sort()

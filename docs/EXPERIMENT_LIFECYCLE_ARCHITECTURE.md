@@ -42,6 +42,12 @@ sucessos de missão; mortes não contam e substitutos continuam sujeitos ao mesm
 alvo. Essa semântica é a de indivíduos avaliados que precisam concluir, não a de
 um primeiro sucesso.
 
+Uma morte antes dos nascimentos iniciais restantes não fecha a coorte: requests
+programados para a geração 0 continuam pertencendo a ela nos ticks 5, 10, 15 e 20.
+Se o limite de gerações for alcançado enquanto já houver um request futuro, o
+evento permanece no estado persistido; atingir o limite não é motivo para truncar
+a fila.
+
 ## Desenho
 
 `BirthScheduler` é o núcleo determinístico e serializável. Ele mantém o relógio

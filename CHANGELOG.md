@@ -6,6 +6,11 @@
   parcial, e `until_completion` usa alvo coerente com a população em vez de 1
   implícito. Foram adicionados testes de limite 1/2/3, snapshot real via nova
   instância do serviço e preservação de fila/linhagens/tick.
+- Segunda revisão corrigiu o fechamento prematuro quando o primeiro de cinco
+  indivíduos morre antes dos nascimentos nos ticks 5/10/15/20. A fila de requests
+  da geração 0 agora impede a conclusão antecipada; foram adicionados testes para
+  limite com nascimento pendente, equivalência contínua versus pausa/retomada e
+  morte que não conta como sucesso em `until_completion`.
 - Adicionado `BirthScheduler` serializável com relógio global, nascimento no tick 0, intervalo inicial de cinco ticks, fila FIFO, reposição após mortes, coortes temporais e IDs hierárquicos de linhagem.
 - Separadas política de vida individual e duração global nos modos `global_steps`, `generations` e `until_completion`, com validação mutuamente exclusiva.
 - Integrados `TemporalPopulationRunner`, `PopulationRunner.add_member()` e `PopulationBreeder.breed_replacement()` sem recriar sobreviventes; a execução temporal permanece viva com população ativa vazia enquanto houver eventos pendentes.
