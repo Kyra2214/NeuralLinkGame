@@ -1,4 +1,5 @@
 """Despacho universal de tentativas de interação."""
+from math import hypot
 from collections.abc import Callable
 
 from neural_link_game.domain.interaction_contract import (
@@ -57,6 +58,14 @@ class InteractionSystem:
                 result = InteractionResult("failed", evidence={"reason": "tool_unavailable"})
                 self._emit(world, attempt, result)
                 return result
+            reach = min(float(surface.reach), float(tool.reach))
+        else:
+            reach = float(surface.reach)
+        offset = target.transform.position - actor.transform.position
+        if hypot(offset.x, offset.y) > reach:
+            result = InteractionResult("failed", evidence={"reason": "out_of_reach", "reach": reach})
+            self._emit(world, attempt, result)
+            return result
         result = handler(world, attempt)
         if not isinstance(result, InteractionResult):
             raise TypeError("Handler de interação deve retornar InteractionResult.")
