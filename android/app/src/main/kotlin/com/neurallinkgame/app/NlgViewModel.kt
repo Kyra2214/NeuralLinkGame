@@ -413,11 +413,12 @@ class NlgViewModel(private val repository: NlgRepository) : ViewModel() {
     fun create(
         id: String, phaseId: String, name: String, populationSize: Int, seed: Int, maxSteps: Int,
         chatDecision: Boolean, lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String,
+        durationMode: String = "global_steps", durationLimit: Int? = 10000, completionTarget: Int? = null,
     ) =
         launchBusy(id) {
             repository.create(
                 id, phaseId, name.ifBlank { id }, populationSize, seed, maxSteps, chatDecision,
-                lifeMaxSteps, lifeMinimumScore, resourceProfile,
+                lifeMaxSteps, lifeMinimumScore, resourceProfile, durationMode, durationLimit, completionTarget,
             )
                 .onSuccess { status -> _state.update { it.copy(states = it.states + (id to status)) } }
                 .onFailure(::fail)

@@ -272,6 +272,19 @@ class ExperimentRepository:
     def read_manifest(self, experiment_id: str) -> dict[str, Any]:
         return self._read_manifest(experiment_id)
 
+    def update_metadata(self, experiment_id: str, values: dict[str, Any]) -> dict[str, Any]:
+        """Mescla metadados de configuração sob o lock do manifesto."""
+        if not isinstance(values, dict):
+            raise TypeError("values deve ser um objeto.")
+        with self._manifest_lock(experiment_id):
+            manifest = self._read_manifest(experiment_id)
+            metadata = manifest.setdefault("metadata", {})
+            if not isinstance(metadata, dict):
+                raise ValueError("metadata do manifesto não é um objeto.")
+            metadata.update(values)
+            self._write_json(self.root / experiment_id / "manifest.json", manifest)
+            return dict(metadata)
+
     def read_generation(self, experiment_id: str, generation: int) -> dict[str, Any]:
         self._validate_id(experiment_id)
         path = self.root / experiment_id / "generations" / f"{generation:06d}.json"

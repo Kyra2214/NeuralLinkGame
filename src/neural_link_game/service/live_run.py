@@ -29,7 +29,11 @@ from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.population import Population, PopulationMember
+from neural_link_game.evolution.experiment_lifecycle import (
+    BirthScheduler, ExperimentDuration, TemporalPopulationRunner,
+)
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.persistence.lifecycle_state_repository import LifecycleStateRepository
 
 CHAT_BUFFER = 300
 FRAME_CHAT_LIMIT = 60
@@ -506,3 +510,80 @@ class LiveRun:
     def _storage_stats(self) -> dict[str, Any] | None:
         stats = getattr(self.memory, "stats", None)
         return stats() if callable(stats) else None
+
+
+class TemporalLiveRun(LiveRun):
+    """Execução ao vivo com relógio global e nascimentos escalonados."""
+
+    def __init__(
+        self,
+        coordinator: EvolutionCoordinator,
+        population: Population,
+        memory: WorldKnowledgeMemory,
+        *,
+        seed: int,
+        duration: ExperimentDuration,
+        state_path: str | None = None,
+    ) -> None:
+        self.coordinator = coordinator
+        self.population = population
+        self.seed = seed
+        self.generation = population.generation
+        self.ticks = 0
+        self.finished = False
+        self.cycle = None
+        self.memory = memory
+        self.state_repository = LifecycleStateRepository(state_path) if state_path is not None else None
+        self._chat = deque(maxlen=CHAT_BUFFER)
+        self._labels = {member.member_id: label_for(i) for i, member in enumerate(population.members)}
+        self._new_cells = {member.member_id: 0 for member in population.members}
+        self._interactions = 0
+        self._started = monotonic()
+        coordinator.begin_generation(population, seed=seed)
+        wire_chat(population, memory)
+        self.runner = coordinator.create_runner(population)
+        self.lifecycle = TemporalPopulationRunner(
+            population,
+            scheduler=BirthScheduler.initial(population.size),
+            breeder=coordinator.breeder,
+            duration=duration,
+            runner=self.runner,
+            seed=seed,
+        )
+        self._persist_lifecycle()
+
+    def _persist_lifecycle(self) -> None:
+        if self.state_repository is not None:
+            self.state_repository.save(self.lifecycle.to_dict())
+
+    def advance(self, steps: int) -> dict[str, Any]:
+        if self.finished:
+            raise RuntimeError("A execução temporal já terminou.")
+        trails: dict[str, list[list[float]]] = {}
+        advanced = 0
+        for _ in range(steps):
+            before = {m.member_id: len(m.episode.trajectory) for m in self.population.members}
+            self.lifecycle.step()
+            self._persist_lifecycle()
+            advanced += 1
+            self.ticks = self.lifecycle.scheduler.global_tick
+            for member in self.population.members:
+                points = member.episode.trajectory[before.get(member.member_id, 0):]
+                trails[member.member_id] = [[round(p.x, 3), round(p.y, 3)] for p in points]
+            if self.lifecycle.completed:
+                self.finished = True
+                break
+        return self._frame(trails=trails, chat=[], advanced=advanced, full=False)
+
+    def snapshot(self) -> dict[str, Any]:
+        trails = {
+            member.member_id: [[round(p.x, 3), round(p.y, 3)] for p in member.episode.trajectory[-FULL_TRAIL_LIMIT:]]
+            for member in self.population.members
+        }
+        return self._frame(trails=trails, chat=[], advanced=0, full=True)
+
+    def abort(self) -> None:
+        self.lifecycle.pause()
+        self._persist_lifecycle()
+        self.runner.close()
+        self.finished = True

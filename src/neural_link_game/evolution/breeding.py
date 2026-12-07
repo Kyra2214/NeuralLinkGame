@@ -7,7 +7,7 @@ from typing import Any
 from neural_link_game.evolution.evaluation import PopulationEvaluation
 from neural_link_game.evolution.diversity import DiversityPolicy, DiversityPreserver
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
-from neural_link_game.evolution.population import Population, PopulationFactory
+from neural_link_game.evolution.population import Population, PopulationFactory, PopulationMember
 from neural_link_game.evolution.selection import SelectionPolicy, SelectionOperator
 from neural_link_game.evolution.topology import (
     EvolvableTopologyMutator, TopologyMutationConfig,
@@ -193,3 +193,65 @@ class PopulationBreeder:
             }
         )
         return next_population
+
+    def breed_replacement(
+        self,
+        parent: PopulationMember,
+        *,
+        member_id: str,
+        brain_id: str,
+        generation: int,
+        seed: int,
+    ) -> PopulationMember:
+        """Cria um único descendente sem substituir a coorte temporal.
+
+        O fluxo clássico ``breed`` continua sendo a barreira de geração. Este método
+        é usado somente pelo ciclo temporal: o pai é escolhido pela fila de linhagem,
+        o cérebro passa pelo mesmo mutador e o episódio nasce sem carregar sensores,
+        coordenadas ou pistas privilegiadas sobre o objetivo.
+        """
+        if not isinstance(seed, int) or isinstance(seed, bool):
+            raise ValueError("seed deve ser inteiro.")
+        episode = parent.episode.__class__(
+            parent.episode.phase,
+            parent.episode.config,
+            individual_id=member_id,
+            shared_objective_board=parent.episode.shared_objective_board,
+            observation_mask=parent.episode.observation_mask,
+        )
+        episode.spatial_chat_decision_enabled = parent.episode.spatial_chat_decision_enabled
+        episode.collective_publish_decision_enabled = parent.episode.collective_publish_decision_enabled
+        episode.individual_map_sensor_enabled = parent.episode.individual_map_sensor_enabled
+        episode.contextual_planning_enabled = parent.episode.contextual_planning_enabled
+        episode.planning_penalty = parent.episode.planning_penalty
+        episode.spatial_chat_enriched_enabled = parent.episode.spatial_chat_enriched_enabled
+        mutation = self.mutation.mutate(parent.brain, seed=seed)
+        child_brain = mutation.network
+        topology_result = (
+            self.topology_mutator.mutate(child_brain, seed=seed + 700_001)
+            if self.topology_mutator is not None else None
+        )
+        if topology_result is not None:
+            child_brain = topology_result.network
+        episode.attach_brain(child_brain, brain_id=brain_id, generation=generation)
+        child = PopulationMember(
+            member_id=member_id,
+            brain_id=brain_id,
+            episode=episode,
+            generation=generation,
+            parent_ids=(parent.member_id,),
+            role_id=parent.role_id,
+        )
+        child.history.append({
+            "event": "born",
+            "parent_ids": [parent.member_id],
+            "generation": generation,
+            "elite": False,
+            "mutated_parameters": mutation.mutated_parameters,
+            "mutation_seed": seed,
+            "topology_operation": (
+                topology_result.operation if topology_result is not None else None
+            ),
+            "topology_hidden_layers": list(child_brain.config.hidden_layers),
+        })
+        return child

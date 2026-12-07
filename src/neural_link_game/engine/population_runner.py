@@ -57,6 +57,29 @@ class PopulationRunner:
                 memories[id(memory)] = memory
         return tuple(memories.values())
 
+    def add_member(
+        self,
+        member: PopulationMember,
+        *,
+        cooperative_codec: CooperativeDecisionCodec | None = None,
+    ) -> None:
+        """Insere um nascimento temporal no runner sem recriar os sobreviventes."""
+        if any(existing.member_id == member.member_id for existing in self.population.members):
+            raise ValueError("Não é possível inserir membro com member_id duplicado.")
+        if any(existing.brain_id == member.brain_id for existing in self.population.members):
+            raise ValueError("Não é possível inserir membro com brain_id duplicado.")
+        if cooperative_codec is not None:
+            if cooperative_codec.member_id != member.member_id:
+                raise ValueError("Codec cooperativo não corresponde ao novo membro.")
+            if cooperative_codec.local_input_size != member.episode.agent.get_component(SensorSuite).input_size:
+                raise ValueError("Codec cooperativo espera dimensão sensorial local diferente.")
+            if cooperative_codec.action_size != member.episode.agent.action_size:
+                raise ValueError("Codec cooperativo espera dimensão de ação incompatível.")
+            member.episode.attach_cooperative_codec(cooperative_codec)
+            self.cooperative_codecs[member.member_id] = cooperative_codec
+        self.population.members.append(member)
+        self.max_workers = min(self.max_workers or 1, max(1, self.population.size))
+
     def step_all(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
         """Avança uma rodada; as gravações na memória coletiva viram uma transação só."""
         memories = self._round_memories()

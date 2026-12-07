@@ -1,3 +1,12 @@
+## 2026-12-07 — Ciclo de vida temporal de experimentos
+
+- Adicionado `BirthScheduler` serializável com relógio global, nascimento no tick 0, intervalo inicial de cinco ticks, fila FIFO, reposição após mortes, coortes temporais e IDs hierárquicos de linhagem.
+- Separadas política de vida individual e duração global nos modos `global_steps`, `generations` e `until_completion`, com validação mutuamente exclusiva.
+- Integrados `TemporalPopulationRunner`, `PopulationRunner.add_member()` e `PopulationBreeder.breed_replacement()` sem recriar sobreviventes; a execução temporal permanece viva com população ativa vazia enquanto houver eventos pendentes.
+- Persistência atômica de estado lifecycle e transporte da duração pelo CoreService, manifesto, retomada e Android Compose/Kotlin; o fluxo legado por barreira permanece compatível quando nenhum modo temporal explícito é enviado.
+- Documentação: `docs/EXPERIMENT_LIFECYCLE_ARCHITECTURE.md`; regressões determinísticas em `tests/test_experiment_lifecycle.py`.
+- Validação local: suíte completa **2237 testes e 33 subtests aprovados**; testes focados posteriores em execução temporal/serviço/Android aprovados após a correção final. O clone não possui `android/gradlew`, portanto não foi alegado build Android local.
+
 ## 2026-12-06 — Fechamento da primeira auditoria independente
 
 - Módulos 1–11 concluídos na branch `fix/audit-independent-2026-12-06`, sem alteração direta da `main`.
