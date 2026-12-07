@@ -1,3 +1,11 @@
+## 2026-12-06 — Fase 9: validação do ambiente de treinamento e jogo de referência
+
+- Criada a branch `audit/phase-9-training-environment-validation-2026-12-06` a partir da Fase 8 publicada.
+- Executados os testes Python direcionados de mapas de referência, validação de fases, sessão manual, controlador aleatório, execução headless, limites de episódio, reinício, trajetórias, eventos e replay: **170 passed, 5 subtests passed**.
+- A validação confirma o ambiente de referência sem cérebro neural, os limites por passos e duração, resultados de sucesso/falha/timeout, controle manual, execução aleatória determinística, reinício limpo e persistência de trajetória/eventos.
+- A interface manual por toque, build/JUnit Kotlin, inspeção visual, aparelho e evidência de aprendizagem A→B permanecem pendentes; os testes validam infraestrutura, não aprendizagem.
+- Nenhum código de produção ou teste foi alterado nesta etapa; apenas o estado documental foi atualizado.
+
 ## 2026-12-06 — Fase 7: validação de entidades, regras e comportamentos
 
 - Criada a branch `audit/phase-7-scenario-behaviors-validation-2026-12-06` a partir da Fase 6 publicada.

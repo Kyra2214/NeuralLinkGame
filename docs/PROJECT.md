@@ -1029,7 +1029,7 @@ Construir o primeiro desafio simples e verificável.
 
 **Entrega:** primeiro ambiente que pode ser testado antes de conectar o cérebro neural.
 
-**Estado:** mapas de referência, carregamento com indivíduo sem cérebro, controle manual, controlador aleatório, execução headless, limite de passos, reinício e gravação de trajetória/eventos implementados. Execução e validação final permanecem pendentes.
+**Estado:** mapas de referência, carregamento com indivíduo sem cérebro, controle manual, controlador aleatório, execução headless, limites de passos e duração, reinício e gravação de trajetória/eventos implementados. A validação direcionada desta revisão passou (**170 testes e 5 subtests**), cobrindo o ambiente e o replay. A interface manual por toque, validação visual/aparelho e evidência de aprendizagem A→B permanecem pendentes.
 
 ## CP-096: percepção configurável das bordas do mundo (2026-12-04)
 
