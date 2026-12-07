@@ -115,7 +115,7 @@ def test_reference_validation_covers_doors_teleporters_and_enemy_behaviors():
     )
     by_id = {item.entity_id: item for item in (door, teleporter, pursuer, guard)}
 
-    assert "reference.door_key" in _codes(validator._validate_references(door, by_id))
+    assert "reference.door_key_pair" in _codes(validator._validate_references(door, by_id))
     assert "reference.teleporter_target" in _codes(
         validator._validate_references(teleporter, by_id)
     )
@@ -244,3 +244,23 @@ def test_matches_type_rejects_boolean_numbers_and_unknown_types():
     assert matches([], "array")
     assert matches({}, "object")
     assert not matches("text", "unknown")
+
+
+
+def test_key_and_door_must_form_one_unique_bidirectional_pair():
+    validator = PhaseValidator()
+    door_without_id = PhaseEntity("door-empty", "door", properties={})
+    key_without_door = PhaseEntity("key-orphan", "key", properties={"key_id": "orphan"})
+    assert "reference.key_id_required" in _codes(
+        validator._validate_references(door_without_id, {"door-empty": door_without_id})
+    )
+    assert "reference.key_door_pair" in _codes(
+        validator._validate_references(key_without_door, {"key-orphan": key_without_door})
+    )
+
+    door = PhaseEntity("door-red", "door", properties={"key_id": "red"})
+    key_a = PhaseEntity("key-red-a", "key", properties={"key_id": "red"})
+    key_b = PhaseEntity("key-red-b", "key", properties={"key_id": "red"})
+    by_id = {item.entity_id: item for item in (door, key_a, key_b)}
+    assert "reference.door_key_pair" in _codes(validator._validate_references(door, by_id))
+    assert "reference.key_door_pair" in _codes(validator._validate_references(key_a, by_id))
