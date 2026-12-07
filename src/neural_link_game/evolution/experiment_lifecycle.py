@@ -364,8 +364,8 @@ class TemporalPopulationRunner:
     def _should_finish(self) -> bool:
         if not self._duration_reached():
             return False
-        if self.duration.mode is DurationMode.GENERATIONS:
-            return True
+        # Atingir o número de coortes concluídas não pode truncar nascimentos
+        # já enfileirados. Drene a fila FIFO antes de encerrar, em qualquer modo.
         return not self.scheduler.pending
 
     def _observe_finished(self) -> None:
