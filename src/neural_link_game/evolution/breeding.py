@@ -1,6 +1,7 @@
 """Reprodução de uma nova geração por seleção e mutação."""
 
 import random
+import hashlib
 from typing import Any
 
 from neural_link_game.evolution.evaluation import PopulationEvaluation
@@ -11,6 +12,23 @@ from neural_link_game.evolution.selection import SelectionPolicy, SelectionOpera
 from neural_link_game.evolution.topology import (
     EvolvableTopologyMutator, TopologyMutationConfig,
 )
+
+
+def _next_population_id(population_id: str, generation: int) -> str:
+    """Deriva um ID descendente sem descartar o namespace do progenitor."""
+    prefix = f"g{generation}-"
+    available = 40 - len(prefix)
+    if available < 2:
+        raise ValueError("generation não permite formar um population_id válido.")
+    if len(population_id) <= available:
+        return prefix + population_id
+
+    digest = hashlib.sha256(
+        f"{generation}\0{population_id}".encode("utf-8")
+    ).hexdigest()
+    readable_size = max(1, available - 1 - 12)
+    digest_size = available - readable_size - 1
+    return prefix + population_id[:readable_size] + "-" + digest[:digest_size]
 
 
 class PopulationBreeder:
@@ -60,7 +78,9 @@ class PopulationBreeder:
             raise RuntimeError("A seleção não deixou progenitores disponíveis.")
 
         next_generation = population.generation + 1
-        next_population_id = f"g{next_generation}-{population.population_id[:28]}"
+        next_population_id = _next_population_id(
+            population.population_id, next_generation
+        )
         simulation_config = population.members[0].episode.config
         phase = population.members[0].episode.phase
         brain_config = parents[0].brain.config

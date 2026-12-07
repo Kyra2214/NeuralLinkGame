@@ -135,6 +135,27 @@ def test_spatial_offers_do_not_enter_the_deposit_or_the_newborn_map(tmp_path):
     assert not newborn.individual_map.knows((5, 200))
 
 
+def test_late_independent_validation_resets_pressure_without_duplicate_bonus(tmp_path):
+    env = _Env(tmp_path)
+    first = env.life(0)
+    second = env.life(1)
+
+    _discovery(first, 7, 200)
+    assert first.exploration_pressure.last_green_tick is None
+    assert first.score_tracker.score == 0
+
+    _discovery(second, 7, 200)
+    assert second.exploration_pressure.last_green_tick == 1
+    assert [event.kind for event in second.score_tracker.events].count("discovery.new") == 0
+    assert [event.kind for event in second.score_tracker.events].count("discovery.known") == 1
+    assert second.score_tracker.events[-1].details["globally_validated"] is True
+
+    rewards = env.collective_memory.pending_rewards()
+    assert len(rewards) == 1
+    assert rewards[0]["individual_id"] == first.agent_id
+    assert rewards[0]["payload"]["consequence"]["cell"] == {"x": 7, "y": 200}
+
+
 # 4 ----------------------------------------------------------------------------------------------
 def test_child_knows_cells_of_the_whole_lineage(tmp_path):
     env = _Env(tmp_path)

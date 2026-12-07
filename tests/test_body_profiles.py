@@ -62,6 +62,15 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
         self.assertAlmostEqual(restored_snapshot.left_command, 0.25)
         self.assertAlmostEqual(restored_snapshot.right_command, 0.75)
 
+    def test_snapshot_round_trip_preserves_ray_goal_exclusion(self):
+        individual = ModularIndividual.create_circle("sensor-snapshot")
+        snapshot = IndividualSnapshot.capture(individual)
+        restored = IndividualSnapshot.from_dict(snapshot.to_dict()).instantiate()
+        rays = [sensor for sensor in restored.get_component(SensorSuite).sensors
+                 if sensor.descriptor.name == "rays"]
+        self.assertEqual(len(rays), 1)
+        self.assertIn("goal", rays[0].ignored_entity_types)
+
     def test_schema_one_circle_snapshot_remains_readable(self):
         individual = ModularIndividual.create_circle("legacy-circle")
         legacy = IndividualSnapshot.capture(individual).to_dict()

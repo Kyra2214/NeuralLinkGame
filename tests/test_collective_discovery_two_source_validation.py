@@ -99,6 +99,36 @@ def test_promotion_uses_first_complete_independent_evidence_payload(tmp_path):
         phase_id="phase-a", phase_revision=1, context_id="sector-a"
     )
     assert visible[0]["payload"]["metadata"]["lesson"] == "verified safe passage"
+    rewards = memory.pending_rewards()
+    assert rewards[0]["individual_id"] == "agent-b"
+    assert rewards[0]["episode_id"] == "life-b"
+
+
+def test_spatial_cell_is_global_across_decision_contexts(tmp_path):
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    metadata = {
+        "state": {"sensor": [0.1]},
+        "action": {"move": [1.0, 0.0]},
+        "consequence": {"cell": {"x": 3, "y": 4}},
+    }
+    assert memory.classify_and_record(
+        "spatial-cell:3:4", phase_id="phase-a", phase_revision=1,
+        individual_id="agent-a", generation=0, episode_id="life-a", tick=1,
+        context_id="context-a", metadata=metadata, validated=True,
+    ) is True
+    assert memory.classify_and_record(
+        "spatial-cell:3:4", phase_id="phase-a", phase_revision=1,
+        individual_id="agent-b", generation=0, episode_id="life-b", tick=2,
+        context_id="context-b", metadata=metadata, validated=True,
+    ) is False
+    assert len(memory.search(phase_id="phase-a", phase_revision=1)) == 1
+    assert memory.is_validated(
+        "spatial-cell:3:4", phase_id="phase-a", phase_revision=1,
+        context_id="context-b",
+    ) is True
+    rewards = memory.pending_rewards()
+    assert len(rewards) == 1
+    assert rewards[0]["individual_id"] == "agent-a"
 
 
 def test_manual_validation_cannot_bypass_two_independent_sources(tmp_path):

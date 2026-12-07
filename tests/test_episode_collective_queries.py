@@ -177,6 +177,43 @@ def test_run_brain_is_deterministic_for_same_seed():
     assert results[0].score == results[1].score
 
 
+def test_trace_observation_and_experience_share_decision_input_after_publication_choice():
+    class _WorldKnowledge:
+        def publish_message(self, **kwargs):
+            return 1
+
+    runner = _runner(max_steps_per_episode=1)
+    runner.collective_publish_enabled = True
+    runner.collective_publish_decision_enabled = True
+    runner.world_knowledge_memory = _WorldKnowledge()
+    runner.attach_brain(
+        NeuralNetwork(
+            NeuralNetworkConfig(
+                input_size=len(runner.observe()),
+                hidden_layers=(4,),
+                output_size=runner.agent.action_size + 1,
+            ),
+            seed=17,
+        ),
+        brain_id="trace-input",
+    )
+    runner._queue_collective_publication(
+        "experience-note", {"lesson": "same decision input"}, deferred=False
+    )
+
+    observation = runner.observe()
+    action = runner.decide(observation)
+    runner.step(action)
+
+    record = runner.recorder.to_dict()
+    trace_input = tuple(record["network_traces"][0]["trace"]["inputs"])
+    persisted_observation = tuple(record["observations"][0]["values"])
+    experience_observation = runner.experience.steps[0].observation
+    assert trace_input == tuple(observation)
+    assert persisted_observation == trace_input
+    assert experience_observation == trace_input
+
+
 @pytest.mark.parametrize("generation", [-1, True, 1.0, "1"])
 def test_attach_brain_rejects_invalid_generation(generation):
     runner = _runner()

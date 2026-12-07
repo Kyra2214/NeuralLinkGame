@@ -17,7 +17,7 @@ class _PressureProbe:
 
     def advance(self, *, tick):
         self.calls += 1
-        return []
+        return [-10] if tick == 3 else []
 
     def record_green(self, **kwargs):
         pass
@@ -69,7 +69,7 @@ def test_contextual_regime_has_no_repeated_cell_penalty_or_warning(tmp_path):
     assert receiver._collective_cell_warnings == {}
 
 
-def test_contextual_regime_has_no_inactivity_penalty_or_warning():
+def test_contextual_regime_applies_inactivity_penalty():
     episode = EpisodeRunner(
         create_single_goal_400_phase(),
         SimulationConfig(seed=4, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
@@ -82,11 +82,35 @@ def test_contextual_regime_has_no_inactivity_penalty_or_warning():
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)
 
-    for _ in range(15):
+    for _ in range(9):
         assert episode.step((0.0, 0.0)) is True
 
-    assert not [e for e in episode.score_tracker.events if e.kind == "inactivity.penalty"]
-    assert episode.score_tracker.score == 0
+    assert episode.step((0.0, 0.0)) is False
+    inactivity_events = [e for e in episode.score_tracker.events if e.kind == "inactivity.penalty"]
+    assert len(inactivity_events) == 1 and inactivity_events[0].delta == -50
+    assert episode.score_tracker.score == -50
+
+
+@pytest.mark.parametrize("penalty_regime", ["legacy", "contextual"])
+def test_stationary_nonzero_command_does_not_prevent_inactivity_penalty(monkeypatch, penalty_regime):
+    episode = EpisodeRunner(
+        create_single_goal_400_phase(),
+        SimulationConfig(seed=4, fixed_delta_seconds=1 / 60, max_steps_per_episode=1_000),
+        individual_id=f"blocked-command-{penalty_regime}",
+    )
+    episode.penalty_regime = penalty_regime
+    episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
+    episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
+    body = episode.agent.get_component(PhysicsBody)
+    body.velocity = Vector2(0.0, 0.0)
+    body.acceleration = Vector2(0.0, 0.0)
+    monkeypatch.setattr(type(episode.agent), "act", lambda _self, _action, _delta: None)
+
+    for _ in range(9):
+        assert episode.step((1.0, 0.0)) is True
+    assert episode.step((1.0, 0.0)) is False
+    assert episode._stationary_steps == 10
+    assert [event.delta for event in episode.score_tracker.events if event.kind == "inactivity.penalty"] == [-50]
 
 
 def test_relevant_interaction_resets_inactivity_counter(monkeypatch):
@@ -107,7 +131,7 @@ def test_relevant_interaction_resets_inactivity_counter(monkeypatch):
     assert not [event for event in episode.score_tracker.events if event.kind == "inactivity.penalty"]
 
 
-def test_exploration_pressure_runs_only_in_the_legacy_regime():
+def test_exploration_pressure_runs_in_both_penalty_regimes():
     legacy = EpisodeRunner(create_single_goal_400_phase(), individual_id="pressure-legacy")
     legacy.exploration_pressure = _PressureProbe()
     contextual = _contextual("pressure-contextual")
@@ -118,7 +142,10 @@ def test_exploration_pressure_runs_only_in_the_legacy_regime():
         contextual.step((1.0, 0.0))
 
     assert legacy.exploration_pressure.calls == 3
-    assert contextual.exploration_pressure.calls == 0
+    assert contextual.exploration_pressure.calls == 3
+    assert legacy.score_tracker.score == -10
+    assert contextual.score_tracker.score == -10
+    assert [event.delta for event in contextual.score_tracker.events if event.kind == "exploration.pressure"] == [-10]
 
 
 def test_regime_survives_reset():

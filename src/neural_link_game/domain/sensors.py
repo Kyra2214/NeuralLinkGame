@@ -185,6 +185,14 @@ class ContactSensor:
         return (0.0,)
 
 
+def _is_goal_entity(entity) -> bool:
+    """Reconhece GOAL pela semântica da zona, não apenas pelo tipo textual."""
+    if entity.entity_type == "goal":
+        return True
+    zone = entity.components.try_get(CircularZone)
+    return zone is not None and zone.kind == ZoneKind.GOAL
+
+
 @dataclass(frozen=True, slots=True)
 class GoalVectorSensor:
     max_distance: float = 8.0
@@ -198,14 +206,7 @@ class GoalVectorSensor:
         observer = world.get_entity(observer_id)
         goals = [
             entity for entity in world.entities
-            if entity.enabled
-            and (
-                entity.entity_type == "goal"
-                or (
-                    (zone := entity.components.try_get(CircularZone)) is not None
-                    and zone.kind == ZoneKind.GOAL
-                )
-            )
+            if entity.enabled and _is_goal_entity(entity)
         ]
         if not goals:
             return None
@@ -255,6 +256,7 @@ class ProximitySensor:
             if entity.enabled
             and entity.entity_id != observer_id
             and entity.entity_type in self.target_types
+            and not _is_goal_entity(entity)
         ]
         if not candidates:
             return None
@@ -312,7 +314,8 @@ class RaySensor:
     ray_count: int = 8
     max_distance: float = 6.0
     field_of_view_degrees: float = 360.0
-    ignored_entity_types: tuple[str, ...] = ()
+    # B é a missão, não uma pista de exploração; o default seguro não o expõe.
+    ignored_entity_types: tuple[str, ...] = ("goal",)
 
     @property
     def descriptor(self) -> SensorDescriptor:
@@ -373,6 +376,7 @@ class RaySensor:
                 not entity.enabled
                 or entity.entity_id == observer_id
                 or entity.entity_type in self.ignored_entity_types
+                or _is_goal_entity(entity)
             ):
                 continue
             circle = entity.components.try_get(CircleCollider)
@@ -595,6 +599,7 @@ def build_sensors_from_config(
     config: list[dict] | None,
     *,
     world_bounds: tuple[float, float, float, float] | None = None,
+    allow_goal_guidance: bool = False,
 ) -> tuple[Sensor, ...]:
     """Constrói sensores configuráveis a partir de metadata versionada da fase."""
     if config is None:
@@ -634,6 +639,7 @@ def build_sensors_from_config(
                 ray_count=ray_count,
                 max_distance=float(max_distance),
                 field_of_view_degrees=float(field_of_view),
+                ignored_entity_types=("goal",),
             ))
         elif sensor_type == "world_bounds":
             if world_bounds is None:
@@ -648,6 +654,11 @@ def build_sensors_from_config(
                 raise ValueError("maximum_dimension deve ser positivo e finito.")
             sensors.append(BodyDimensionsSensor(float(maximum_dimension)))
         elif sensor_type == "goal_vector":
+            if not allow_goal_guidance:
+                raise ValueError(
+                    "goal_vector exige autorização explícita da fase; "
+                    "B não pode orientar a exploração por padrão."
+                )
             max_distance = item.get("max_distance", 8.0)
             if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
                 raise ValueError("max_distance do goal_vector deve ser positivo e finito.")
@@ -658,6 +669,8 @@ def build_sensors_from_config(
                 not isinstance(value, str) or not value for value in target_types
             ):
                 raise ValueError("O sensor proximity exige target_types não vazio.")
+            if "goal" in target_types and not allow_goal_guidance:
+                raise ValueError("proximity para goal exige autorização explícita da fase.")
             max_distance = item.get("max_distance", 8.0)
             if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
                 raise ValueError("max_distance do proximity deve ser positivo e finito.")

@@ -1,3 +1,65 @@
+## 2026-12-06 — Fechamento da primeira auditoria independente
+
+- Módulos 1–11 concluídos na branch `fix/audit-independent-2026-12-06`, sem alteração direta da `main`.
+- Validação final: **2212 testes e 33 subtests aprovados**; `compileall` e `git diff --check` aprovados.
+- `main` local/remota permanece em `6dca6f508348ecd5dc6e530e23a003e7b44c3250`; branch de correção publicada em `ae710fff74eb671dd48c0a64c0ea5173221676d8`.
+
+## 2026-12-06 — Auditoria independente: validação de max-steps nos CLIs (Módulo 11)
+
+- `run_reference` e `run_single_goal` agora rejeitam `--max-steps` não inteiro ou menor que 1 no próprio `argparse`, com mensagem amigável, stderr e código 2, sem traceback ou artefatos.
+- Atualizadas as regressões dos dois entry points; 156 testes direcionados, `compileall` e `git diff --check` aprovados.
+
+## 2026-12-06 — Auditoria independente: investigação de ranking e seleção (Módulo 10)
+
+- Confirmado que `EvolutionCoordinator` mantém `ranking_mode="score"` como padrão histórico documentado; `stable` permanece opt-in conforme decisão registrada.
+- Confirmado que o modo `stable` usa progresso binário por conclusão e métricas locais reavaliáveis, sem distância até B; distância aparece apenas em diagnóstico/relatório.
+- Nenhum defeito de produção confirmado e nenhum código alterado; 113 testes direcionados, `compileall` e `git diff --check` aprovados.
+
+## 2026-12-06 — Auditoria independente: detector de generalização inconclusivo (Módulo 9)
+
+- `OverfittingDetector` deixou de tratar ausência de amostras/coortes comparáveis como `overfitting_detected=False`; agora retorna `None` (inconclusivo).
+- `False` permanece reservado para comparações existentes dentro do limiar, e `True` para gap acima do limiar.
+- Adicionadas regressões para conjunto vazio, amostra não comparável e gaps abaixo/acima do limite; 111 testes direcionados, `compileall` e `git diff --check` aprovados.
+
+## 2026-12-06 — Auditoria independente: coerência da observação neural (Módulo 8)
+
+- `EpisodeRunner` agora preserva a observação exata usada na decisão neural quando a escolha de publicação coletiva invalida o cache no mesmo tick.
+- O trace neural, a observação persistida e o `ExperienceStep` passam a compartilhar a mesma entrada; cérebros sem `forward_with_trace()` também recebem a tupla normalizada.
+- Adicionada regressão para publicação pendente com saída neural extra; 111 testes direcionados, `compileall` e `git diff --check` aprovados.
+
+## 2026-12-06 — Auditoria independente: identidade de descendentes (Módulo 7)
+
+- `PopulationBreeder` deixou de truncar `population_id` no prefixo de 28 caracteres ao criar a próxima geração.
+- IDs descendentes preservam o namespace completo quando possível e usam digest determinístico do ID completo quando o limite de 40 caracteres exige compactação, evitando colisões entre populações distintas.
+- Adicionada regressão de namespaces com prefixo comum; testes direcionados, `compileall` e `git diff --check` aprovados.
+
+## 2026-12-06 — Auditoria independente: manifesto concorrente (Módulo 6)
+
+- `ExperimentRepository.record_generation()` agora serializa a atualização do manifesto por experimento e relê o índice dentro do lock antes de gravá-lo, evitando perda de gerações quando escritores concorrentes publicam arquivos diferentes.
+- `finish_experiment()` usa o mesmo lock para não sobrescrever uma geração registrada simultaneamente.
+- Adicionada regressão concorrente de duas gerações; testes direcionados, `compileall`, `git diff --check` e reprodução com dois processos independentes aprovados.
+
+## 2026-12-06 — Auditoria independente: contratos de penalidade (Módulo 1)
+
+- Os regimes `legacy` e `contextual` não suprimem mais a inatividade oficial de -50 nem a pressão configurada de exploração de -10; continuam registrados como metadados compatíveis.
+- Inatividade mede deslocamento real e interação relevante, não a presença de um comando neural que pode não produzir movimento.
+- As APIs `apply_repeated_cell_penalty` e `apply_penalty(kind="cell.repeated")` agora falham fechadas; a contagem de visitas não altera score nem produz evento. O campo de política antigo permanece somente para leitura/serialização compatível.
+- Regressões específicas executadas: `test_penalty_regime.py`, `test_domain_experience_scoring_movement.py`, `test_progress_feedback.py` e testes de integração de configuração/planejamento.
+- A auditoria independente referenciada na solicitação não consta no checkout nem foi localizada no ambiente; as conclusões deste módulo são sustentadas pelo código, regressões e regras oficiais disponíveis.
+
+## 2026-12-06 — Proteção antiobjetivo em todos os sensores padrão
+
+- Módulo 2 da correção da auditoria: `RaySensor` passou a ignorar `goal` por padrão, inclusive no executor individual `run_single_goal.py`.
+- `goal_vector` e proximidade de `goal` em fases configuráveis agora exigem `allow_goal_guidance=True` explícito; os exemplos A→B não usam essa autorização.
+- Snapshots de indivíduos preservam `ignored_entity_types` dos raios, mantendo a proteção após restauração.
+- Testes direcionados: 69 aprovados.
+
+## 2026-12-06 — Identidade global e recompensa elegível de descobertas
+
+- Módulo 3 da correção da auditoria: células `spatial-cell:x:y` agora têm identidade global por fase/revisão, independentemente do contexto de decisão.
+- O bônus de `+2` só pode ser reivindicado pela primeira evidência com confirmação independente; o filtro vale para promoção automática, validação manual e importação.
+- Testes direcionados de memória coletiva e consolidação: 25 aprovados.
+
 ## 2026-12-06 — Conformidade da exploração A→B e penalidades
 
 - Suspensa definitivamente a penalidade de `-30` por terceira entrada em célula; repetição improdutiva continua dependendo de evidência contextual D9, nunca de contagem de visitas.
@@ -1407,3 +1469,18 @@
 - PR #19 integrado à `main` em `c17f000`.
 - Teste de integração cobre troca de fase entre gerações, scheduler, provider, rebind, preservação dos cérebros, metadados e checkpoints.
 - CI #625 passou na etapa Python com cobertura instrumentada; percentual atualizado do orquestrador pendente de transcrição do log final.
+
+## 2026-12-06 — Correção da auditoria independente: Módulo 4
+
+- Promoções tardias de descobertas globais agora são identificadas quando a validação independente muda de falso para verdadeiro; o segundo observador não recebe classificação de descoberta nova nem bônus duplicado.
+- A confirmação tardia reinicia a pressão exploratória e o executor populacional reconhece tanto eventos de promoção quanto recompensas aplicadas após o encerramento do autor.
+- Recompensas pendentes expõem a identidade e o payload canônicos da descoberta; o log tardio registra a célula somente como diagnóstico, sem orientar indivíduos para B.
+- Regressão integrada cobre duas fontes, pressão verde única, recompensa única ao primeiro observador e célula canônica preservada.
+- Testes direcionados do módulo: 54 passaram; `compileall` e `git diff --check` passaram. O smoke populacional de 100 rodadas continua falhando com `sqlite3.OperationalError: database is locked` durante consolidação de memória, achado separado para o Módulo 5 (concorrência/persistência), não mascarado nesta correção.
+
+## 2026-12-06 — Correção da auditoria independente: Módulo 5
+
+- O executor A→B deixou de abrir `WorldKnowledgeMemory` sobre `heritage.sqlite3`, que permanecia em transação por rodada enquanto a consolidação populacional tentava `BEGIN IMMEDIATE` no mesmo arquivo. O banco mundial agora usa `world-knowledge.sqlite3`, mantendo `heritage.sqlite3` exclusivo para herança/consolidação.
+- A mesclagem de `transition-evidence` durante herança agora normaliza tanto listas de consequências de evidência local quanto agregados em dicionário, evitando falha de batch ao consolidar vidas reais.
+- O resumo registra explicitamente o banco mundial; os testes de setup e smoke foram atualizados para o contrato separado.
+- Validação: 31 testes direcionados passaram, incluindo smoke de 3 indivíduos/100 rodadas; `compileall` e `git diff --check` passaram.

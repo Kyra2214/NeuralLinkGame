@@ -241,6 +241,7 @@ class EpisodeRunner:
         # Controle de custo por tick: uma leitura do chat e uma observação reaproveitada por tick.
         self._chat_ingested_tick: int | None = None
         self._observation_cache: tuple[Any, tuple[float, ...]] | None = None
+        self._last_decision_observation: tuple[int, tuple[float, ...]] | None = None
         self._observation_version = 0
         self._collective_context_evidence: dict[
             str, dict[str, Any]
@@ -519,7 +520,15 @@ class EpisodeRunner:
     def step(self, action: tuple[float, float]) -> bool:
         if self.status != "running":
             return False
-        observation = self._observation_for_step()
+        decision_observation = self._last_decision_observation
+        self._last_decision_observation = None
+        if decision_observation is not None and decision_observation[0] == self.world.tick:
+            # A decisão pode consumir uma publicação pendente e invalidar o cache
+            # no mesmo tick. A entrada usada pelo cérebro continua sendo a fonte
+            # da transição, do trace e da experiência persistida.
+            observation = decision_observation[1]
+        else:
+            observation = self._observation_for_step()
         decision_context_id = (
             self._last_decision_context_id
             if self._last_decision_context_id is not None
@@ -690,21 +699,16 @@ class EpisodeRunner:
         )
         if (
             distance <= 1e-6
-            and sum(float(value) ** 2 for value in action) <= 1e-8
             and not relevant_interaction
         ):
             self._stationary_steps += 1
         else:
             self._stationary_steps = 0
             self._stationary_penalty_applied = False
-        if (
-            self._penalty_regime == "legacy"
-            and self._stationary_steps >= 10
-            and not self._stationary_penalty_applied
-        ):
+        if self._stationary_steps >= 10 and not self._stationary_penalty_applied:
             self.score_tracker.apply_penalty(
                 kind="inactivity.penalty", delta=-50, tick=self.world.tick,
-                details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_action"},
+                details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_relevant_action"},
             )
             self._stationary_penalty_applied = True
             if self.world_knowledge_memory is not None:
@@ -720,10 +724,7 @@ class EpisodeRunner:
                     "lesson": "inactivity-without-action-causes-elimination",
                 })
                 self.collective_communication_stats["messages_sent"] += 1
-        pressure_deltas = (
-            self.exploration_pressure.advance(tick=self.world.tick)
-            if self._penalty_regime == "legacy" else ()
-        )
+        pressure_deltas = self.exploration_pressure.advance(tick=self.world.tick)
         for delta in pressure_deltas:
             self.score_tracker.apply_penalty(
                 kind="exploration.pressure", delta=delta, tick=self.world.tick,
@@ -832,8 +833,7 @@ class EpisodeRunner:
                 "collision.resolved", "discovery.new", "item.collected",
                 "door.opened", "entity.activated",
             }
-            if self._penalty_regime == "legacy":
-                relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
+            relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
             consequence_kinds = sorted({
                 event.name for event in self.world.recent_events
                 if event.name in relevant_events
@@ -1062,9 +1062,11 @@ class EpisodeRunner:
             self._chat_ingested_tick = self.world.tick
             self._ingest_collective_messages()
             self._touch_observation()
+        decision_observation = tuple(float(value) for value in observation)
+        self._last_decision_observation = (self.world.tick, decision_observation)
         self._neural_decision_for_next_step = True
         if hasattr(self.agent.brain, "forward_with_trace"):
-            trace = self.agent.brain.forward_with_trace(observation)
+            trace = self.agent.brain.forward_with_trace(decision_observation)
             self.recorder.record_network_trace(
                 tick=self.world.tick + 1,
                 individual_id=self.agent_id,
@@ -1072,7 +1074,7 @@ class EpisodeRunner:
             )
             neural_outputs = trace.outputs
         else:
-            neural_outputs = self.agent.brain.decide(observation)
+            neural_outputs = self.agent.brain.decide(decision_observation)
         if self.extra_output_size:
             if len(neural_outputs) != self.agent.action_size + self.extra_output_size:
                 raise RuntimeError(
@@ -1091,7 +1093,7 @@ class EpisodeRunner:
                 self._declare_plan(decode_plan_mode(neural_outputs[extra]), neural_action)
         else:
             neural_action = tuple(neural_outputs)
-        self.last_observation_norm = sum(float(value) ** 2 for value in observation) ** 0.5
+        self.last_observation_norm = sum(value ** 2 for value in decision_observation) ** 0.5
         self.last_neural_action = tuple(float(value) for value in neural_action)
         self.last_memory_decision = None
         self._last_decision_context_id = None
@@ -1976,7 +1978,17 @@ class EpisodeRunner:
             raise ValueError(
                 "Descoberta válida exige evidências de state, action e consequence."
             )
+        became_globally_validated = False
         if self.discovery_classifier is not None:
+            was_globally_validated = (
+                self.discovery_validation_checker(
+                    discovery_id,
+                    phase_id=self.phase.phase_id,
+                    phase_revision=self.phase.revision,
+                    context_id=context_id,
+                )
+                if self.discovery_validation_checker is not None else False
+            )
             classified_as_new = self.discovery_classifier(
                 discovery_id,
                 phase_id=self.phase.phase_id,
@@ -1999,6 +2011,9 @@ class EpisodeRunner:
                 # transforma o segundo observador no autor da descoberta.
                 # A recompensa continua pendente para o primeiro observador.
                 is_new = bool(classified_as_new and independently_validated)
+                became_globally_validated = bool(
+                    independently_validated and not was_globally_validated
+                )
             else:
                 is_new = classified_as_new
         if not isinstance(is_new, bool):
@@ -2032,6 +2047,7 @@ class EpisodeRunner:
             "discovery_id": discovery_id,
             "context_id": context_id,
             "metadata": details,
+            "globally_validated": became_globally_validated,
         }
         self.world.emit_event(
             "discovery.new" if is_new else "discovery.known",
@@ -2042,7 +2058,7 @@ class EpisodeRunner:
             cell = details.get("consequence", {}).get("cell", {})
             if is_new and isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
                 self._cell_discovery_observed.add((cell["x"], cell["y"]))
-        if is_new and discovery_id.startswith("spatial-cell:"):
+        if (is_new or became_globally_validated) and discovery_id.startswith("spatial-cell:"):
             cell = details.get("consequence", {}).get("cell", {})
             x, y = cell.get("x"), cell.get("y")
             if isinstance(x, int) and isinstance(y, int):

@@ -2,6 +2,8 @@
 
 from datetime import datetime, timezone
 import csv
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
@@ -225,10 +227,16 @@ class ExperimentRepository:
             raise FileExistsError(
                 f"Geração {generation} já foi registrada no experimento {experiment_id!r} com conteúdo diferente."
             ) from exc
-        manifest["generations"].append(generation)
-        manifest["generations"] = sorted(set(manifest["generations"]))
-        manifest["latest_generation"] = generation
-        self._write_json(self.root / experiment_id / "manifest.json", manifest)
+        # O manifesto é um índice lido-modificado-gravado. Os sidecars e o
+        # registro da geração são imutáveis e podem ser publicados fora do
+        # lock; a atualização do índice precisa serializar escritores
+        # concorrentes e reler o estado mais recente dentro da seção crítica.
+        with self._manifest_lock(experiment_id):
+            manifest = self._read_manifest(experiment_id)
+            manifest["generations"].append(generation)
+            manifest["generations"] = sorted(set(manifest["generations"]))
+            manifest["latest_generation"] = generation
+            self._write_json(self.root / experiment_id / "manifest.json", manifest)
         return path
 
     def list_experiments(self) -> tuple[dict[str, Any], ...]:
@@ -315,10 +323,11 @@ class ExperimentRepository:
     def finish_experiment(self, experiment_id: str, *, status: str = "completed") -> None:
         if status not in {"completed", "failed", "cancelled"}:
             raise ValueError("status deve ser completed, failed ou cancelled.")
-        manifest = self._read_manifest(experiment_id)
-        manifest["status"] = status
-        manifest["finished_at"] = datetime.now(timezone.utc).isoformat()
-        self._write_json(self.root / experiment_id / "manifest.json", manifest)
+        with self._manifest_lock(experiment_id):
+            manifest = self._read_manifest(experiment_id)
+            manifest["status"] = status
+            manifest["finished_at"] = datetime.now(timezone.utc).isoformat()
+            self._write_json(self.root / experiment_id / "manifest.json", manifest)
 
     def export_episode_json(
         self,
@@ -405,6 +414,19 @@ class ExperimentRepository:
         if manifest.get("schema_version") != self.SCHEMA_VERSION:
             raise ValueError("Versão do experimento não suportada.")
         return manifest
+
+    @contextmanager
+    def _manifest_lock(self, experiment_id: str):
+        """Serializa atualizações read-modify-write de um experimento."""
+        self._validate_id(experiment_id)
+        lock_path = self.root / experiment_id / ".manifest.lock"
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with lock_path.open("a+", encoding="utf-8") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
     @staticmethod
     def _mean(values) -> float:

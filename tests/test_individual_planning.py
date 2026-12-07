@@ -105,8 +105,8 @@ def test_penalty_minus_one_only_after_ten_proven_repetitions():
     _advance(runner, 1)
     assert runner.planning_summary["penalties"] == 1
     assert runner.planning_summary["penalty_ticks"] == [10]
-    assert runner.score_tracker.score == -1
-    event = runner.score_tracker.events[-1]
+    assert runner.score_tracker.score == -51  # D9 -1 + inatividade oficial -50
+    event = next(event for event in runner.score_tracker.events if event.kind == "aimless_repetition")
     assert event.kind == "aimless_repetition" and event.delta == -1
 
 

@@ -193,6 +193,8 @@ def _apply_pending_discovery_rewards(
             # O log append-only preserva o ajuste mesmo se o resumo limitado já descartou a vida.
             applied = True
         if applied:
+            consequence = reward.get("payload", {}).get("consequence", {})
+            cell = consequence.get("cell", {}) if isinstance(consequence, dict) else {}
             with log_path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({
                     "event": "late_discovery_reward",
@@ -201,6 +203,8 @@ def _apply_pending_discovery_rewards(
                     "episode_id": episode_id,
                     "tick": tick,
                     "delta": amount,
+                    "discovery_id": reward.get("discovery_id"),
+                    "cell": cell if isinstance(cell, dict) else {},
                 }, ensure_ascii=False) + "\n")
             collective_memory.mark_reward_applied(record_id)
             applied_records.append(record_id)
@@ -502,7 +506,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # evita contenção entre gravações paralelas do chat/observações e validação.
     collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
     world_knowledge = WorldKnowledgeMemory(
-        population_memory.heritage_path,
+        args.memory_dir / "world-knowledge.sqlite3",
         chat_database_path=population_memory.chat_path,
     )
     semantic_memory = None
@@ -669,13 +673,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 new_events = episode.score_tracker.events[cursor:]
                 event_cursors[episode.agent_id] = len(episode.score_tracker.events)
                 for score_event in new_events:
-                    if score_event.kind == "discovery.new":
-                        consequence = score_event.details.get("metadata", {}).get("consequence", {})
+                    if score_event.kind in {"discovery.new", "discovery.known"}:
+                        metadata = score_event.details.get("metadata", {})
+                        consequence = metadata.get("consequence", {})
                         cell = consequence.get("cell", {})
                         if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
                             discovered_cell = (cell["x"], cell["y"])
-                            individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
-                            last_discovery_round = population_steps
+                            if score_event.kind == "discovery.new":
+                                individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
+                            if (
+                                score_event.kind == "discovery.new"
+                                or score_event.details.get("globally_validated", False)
+                            ):
+                                last_discovery_round = population_steps
 
                 if episode.status == "success":
                     winner = episode
@@ -837,9 +847,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                     curiosity_novel_transitions[replacement.agent_id] = 0
                     active[index] = replacement
 
-            _apply_pending_discovery_rewards(
+            late_reward_records = _apply_pending_discovery_rewards(
                 collective_memory, active, completed_lives, log_path
             )
+            if late_reward_records:
+                # A promoção pode chegar depois da morte do autor. O registro
+                # canônico da recompensa já traz a célula; a aplicação é o
+                # marco seguro para não manter a população em estagnação.
+                last_discovery_round = population_steps
             population_steps += 1
             if population_steps % 100 == 0:
                 # O chat já expira sozinho por rodada (arquivando antes de apagar); aqui só
@@ -999,6 +1014,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "memory": {
             "architecture": "2+x",
             "heritage_database": str(population_memory.heritage_path),
+            "world_knowledge_database": str(world_knowledge.database_path),
             "chat_database": str(population_memory.chat_path),
             "individual_database_count": population_memory.database_count - 2,
             "active_individual_databases": {

@@ -1,10 +1,23 @@
 """Regressão de integração: descendentes precisam executar em gerações posteriores."""
 
+from neural_link_game.evolution.breeding import _next_population_id
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
 from neural_link_game.evolution.population import PopulationFactory
 from neural_link_game.evolution.selection import SelectionPolicy
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+
+def test_descendant_population_ids_preserve_distinct_parent_namespaces():
+    first_parent = "shared-population-prefix-abcdefgh-A"
+    second_parent = "shared-population-prefix-abcdefgh-B"
+
+    first_child = _next_population_id(first_parent, 1)
+    second_child = _next_population_id(second_parent, 1)
+
+    assert first_child != second_child
+    assert len(first_child) <= 40 and len(second_child) <= 40
+    assert f"{first_child}-individual-000" != f"{second_child}-individual-000"
 
 
 def test_descendants_execute_and_move_through_generations_one_and_two():

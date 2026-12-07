@@ -16,12 +16,24 @@ from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 
 
+def _positive_max_steps(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "--max-steps deve ser um inteiro positivo."
+        ) from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("--max-steps deve ser um inteiro positivo.")
+    return parsed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Experimento de um indivíduo: sair de A e alcançar B."
     )
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--max-steps", type=int, default=10_000)
+    parser.add_argument("--max-steps", type=_positive_max_steps, default=10_000)
     parser.add_argument("--output", type=Path, default=Path("artifacts/single-goal-a-to-b.json"))
     args = parser.parse_args()
 

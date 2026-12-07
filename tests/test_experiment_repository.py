@@ -2,6 +2,7 @@
 
 import csv
 import json
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -300,3 +301,40 @@ def test_record_generation_replay_is_idempotent_and_repairs_manifest(repo):
     assert repaired["generations"] == [0]
     assert repaired["latest_generation"] == 0
     assert repo.read_generation(EXP, 0)["population_id"] == "pop"
+
+
+def test_concurrent_generation_records_preserve_manifest_index(repo, monkeypatch):
+    repo.create_experiment(EXP, name="N", metadata={})
+    original_read_manifest = repo._read_manifest
+    first_reads = threading.Barrier(2)
+    local = threading.local()
+
+    def synchronized_read_manifest(experiment_id):
+        read_count = getattr(local, "read_count", 0)
+        local.read_count = read_count + 1
+        manifest = original_read_manifest(experiment_id)
+        if read_count == 0:
+            first_reads.wait(timeout=5)
+        return manifest
+
+    monkeypatch.setattr(repo, "_read_manifest", synchronized_read_manifest)
+    errors = []
+
+    def record(generation):
+        try:
+            _record(repo, generation)
+        except Exception as exc:  # pragma: no cover - falha é reerguida abaixo
+            errors.append(exc)
+
+    threads = [threading.Thread(target=record, args=(generation,)) for generation in (0, 1)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+
+    assert not any(thread.is_alive() for thread in threads)
+    assert errors == []
+    monkeypatch.undo()
+    manifest = repo.read_manifest(EXP)
+    assert manifest["generations"] == [0, 1]
+    assert {repo.read_generation(EXP, generation)["generation"] for generation in (0, 1)} == {0, 1}

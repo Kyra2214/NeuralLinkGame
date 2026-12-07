@@ -30,7 +30,8 @@ class GeneralizationReport:
     novel_rate: float | None
     training_evaluation_gap: float | None
     training_novel_gap: float | None
-    overfitting_detected: bool
+    # None significa inconclusivo: não houve coortes comparáveis suficientes.
+    overfitting_detected: bool | None
     threshold: float
     sample_counts: dict[str, int]
 
@@ -92,7 +93,10 @@ class OverfittingDetector:
             novel_rate=rates["novel"],
             training_evaluation_gap=train_eval,
             training_novel_gap=train_novel,
-            overfitting_detected=any(gap > self.maximum_allowed_gap for gap in gaps),
+            overfitting_detected=(
+                any(gap > self.maximum_allowed_gap for gap in gaps)
+                if gaps else None
+            ),
             threshold=float(self.maximum_allowed_gap),
             sample_counts=counts,
         )
