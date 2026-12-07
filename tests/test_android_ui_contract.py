@@ -272,12 +272,14 @@ def test_kotlin_life_policy_defaults_match_the_core():
     assert "class LifePolicyInfo" in (_KOTLIN / "Models.kt").read_text(encoding="utf-8")
 
 
-# --- Paleta do editor integrada ao canvas (CP-089) ---
+# --- Paleta do editor sem sobreposição e com navegação horizontal (CP-089) ---
 
-def test_editor_palette_is_overlaid_on_canvas_and_uses_catalog_previews():
+def test_editor_palette_does_not_cover_canvas_and_uses_catalog_previews():
     screen = (_ANDROID_MAIN / "kotlin" / "com" / "neurallinkgame" / "app" / "ui" / "PhaseEditorScreen.kt").read_text(encoding="utf-8")
     assert "CanvasToolPalette(" in screen
-    assert "Modifier.align(Alignment.BottomCenter)" in screen
+    assert ".verticalScroll(rememberScrollState())" in screen
+    assert "Box(Modifier.fillMaxWidth().height(320.dp))" in screen
+    assert "Modifier.align(Alignment.BottomCenter)" not in screen
     assert "item.previewGlyph(catalog)" in screen
     assert "item.previewColor(catalog)" in screen
     assert "onClick = { onSelect(item) }" in screen
