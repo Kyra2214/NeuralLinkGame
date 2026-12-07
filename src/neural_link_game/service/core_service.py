@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import json
 import sys
+import base64
+import pickle
 from math import isfinite
 import threading
 from uuid import uuid4
@@ -61,6 +63,7 @@ from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.persistence.prefab_repository import FilePrefabRepository
 from neural_link_game.persistence.run_recovery import RunRecoveryJournal
+from neural_link_game.persistence.lifecycle_state_repository import LifecycleStateRepository
 from neural_link_game.service.grid_phase import GridPhaseError, _block, _blocks_overlap, build_grid_phase
 from neural_link_game.service.live_run import LiveRun, TemporalLiveRun
 
@@ -862,10 +865,26 @@ class CoreService:
         )
         coordinator.experiment_repository = self._experiments
         coordinator.experiment_id = experiment_id
-        try:
-            population = coordinator.restore_interrupted_run(phase)
-        except RuntimeError:
-            population = self._restore_latest_checkpoint(coordinator, phase)
+        lifecycle_path = self.project_root / "runs" / experiment_id / "lifecycle-state.json"
+        lifecycle_state = LifecycleStateRepository(lifecycle_path).load()
+        population = None
+        if lifecycle_state is not None and lifecycle_state.get("population_pickle"):
+            try:
+                decoded = base64.b64decode(lifecycle_state["population_pickle"], validate=True)
+                restored = pickle.loads(decoded)
+            except Exception as exc:
+                raise ServiceError(f"Estado lifecycle persistido ilegível: {exc}") from exc
+            if not isinstance(restored, Population):
+                raise ServiceError("Snapshot lifecycle não contém uma Population válida.")
+            phase_ids = {member.episode.phase.phase_id for member in restored.members}
+            if phase_ids != {phase.phase_id}:
+                raise ServiceError("Snapshot lifecycle pertence a outra fase.")
+            population = restored
+        if population is None:
+            try:
+                population = coordinator.restore_interrupted_run(phase)
+            except RuntimeError:
+                population = self._restore_latest_checkpoint(coordinator, phase)
         # Parâmetro explícito vence o manifesto. Checkpoints antigos (cérebros sem as entradas
         # do chat) são ampliados aqui, de forma determinística, sem mudar o movimento.
         wants_chat = _optional_bool(

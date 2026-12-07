@@ -269,7 +269,8 @@ private fun CreateDialog(
     var resourceProfile by rememberSaveable { mutableStateOf(MobileResourceProfile.BALANCED.id) }
     var durationMode by rememberSaveable { mutableStateOf("global_steps") }
     var durationLimit by rememberSaveable { mutableStateOf("10000") }
-    var completionTarget by rememberSaveable { mutableStateOf("1") }
+    var completionTarget by rememberSaveable { mutableStateOf("10") }
+    var completionTargetEdited by rememberSaveable { mutableStateOf(false) }
     val selectedProfile = MobileResourceProfiles.effectiveProfile(LocalContext.current, resourceProfile)
     val cleanId = id.trim()
     val idError = when {
@@ -305,7 +306,7 @@ private fun CreateDialog(
                     name, { name = it }, label = { Text("Nome (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    size, { size = it }, label = { Text("Quantidade de indivíduos") }, singleLine = true, keyboardOptions = numbers,
+                    size, { size = it; if (!completionTargetEdited) completionTarget = it }, label = { Text("Quantidade de indivíduos") }, singleLine = true, keyboardOptions = numbers,
                     isError = sizeValue == null || sizeValue < 1 || sizeValue > selectedProfile.maxPopulationSize,
                     supportingText = { Text("Mínimo 1; máximo ${selectedProfile.maxPopulationSize} no perfil ${selectedProfile.label}.") },
                     modifier = Modifier.fillMaxWidth(),
@@ -366,7 +367,7 @@ private fun CreateDialog(
                 }
                 if (durationMode == "until_completion") {
                     OutlinedTextField(
-                        completionTarget, { completionTarget = it }, label = { Text("Indivíduos requeridos que devem alcançar B") },
+                        completionTarget, { completionTarget = it; completionTargetEdited = true }, label = { Text("Indivíduos requeridos que devem alcançar B") },
                         singleLine = true, keyboardOptions = numbers, isError = completionTargetValue == null || completionTargetValue < 1,
                         supportingText = { Text("Somente a avaliação da missão conta como sucesso; morte não conta.") }, modifier = Modifier.fillMaxWidth(),
                     )

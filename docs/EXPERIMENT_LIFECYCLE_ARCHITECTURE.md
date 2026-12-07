@@ -18,6 +18,30 @@ reinicia episódios sobreviventes e não transforma uma morte individual em fim 
 experimento. Os campos de duração são mutuamente exclusivos e serão transportados
 como configuração do manifesto, serviço e Android.
 
+## Auditoria de 2026-12-07
+
+Os três defeitos adicionais foram confirmados. O limite de `generations` comparava
+o índice da coorte atual com o limite, embora a coorte inicial seja a geração 0;
+isso podia encerrar uma configuração de uma geração no marco errado. A contagem
+agora usa somente `completed_generations`, incrementada quando a coorte realmente
+fica sem vidas, e não descarta nascimentos que já estejam na fila.
+
+O `TemporalLiveRun` também reinicializava o scheduler e não tinha uma representação
+serializada da população em andamento. O estado persistido agora contém o scheduler
+com relógio, fila, contadores, linhagens e coortes concluídas, além de um snapshot
+da `Population`. Ao reabrir, o serviço valida o tipo e a fase do snapshot, reidrata
+os dois objetos juntos e religa apenas as referências de runtime (memórias e
+classificadores que contêm locks). Sobreviventes, episódios, IDs e progresso não
+são recriados. Um snapshot parcial não é tratado como checkpoint de início de
+geração.
+
+No modo `until_completion`, o alvo Android deixou de iniciar silenciosamente em 1:
+ele acompanha a população configurada enquanto o usuário não editar o campo, e
+uma edição explícita permanece como alvo do manifesto. O serviço contabiliza apenas
+sucessos de missão; mortes não contam e substitutos continuam sujeitos ao mesmo
+alvo. Essa semântica é a de indivíduos avaliados que precisam concluir, não a de
+um primeiro sucesso.
+
 ## Desenho
 
 `BirthScheduler` é o núcleo determinístico e serializável. Ele mantém o relógio

@@ -116,10 +116,12 @@ class BirthScheduler:
     birth_interval: int = 5
     global_tick: int = 0
     temporal_generation: int = 0
+    completed_generations: list[int] = field(default_factory=list)
     next_sequence: int = 0
     next_birth_tick: int = 0
     live_by_lineage: dict[str, int] = field(default_factory=dict)
     lineage_counters: dict[str, int] = field(default_factory=dict)
+    live_by_generation: dict[int, int] = field(default_factory=dict)
     pending: list[BirthRequest] = field(default_factory=list)
     born: list[dict[str, Any]] = field(default_factory=list)
     deaths: list[dict[str, Any]] = field(default_factory=list)
@@ -155,11 +157,12 @@ class BirthScheduler:
         if not self.pending or self.pending[0].scheduled_tick > tick:
             raise LookupError("Nenhum nascimento está elegível neste tick.")
         request = self.pending.pop(0)
-        if not self.live_by_lineage:
-            self.temporal_generation = 0
-        elif not any(value > 0 for value in self.live_by_lineage.values()):
-            self.temporal_generation += 1
+        if request.temporal_generation > self.temporal_generation:
+            self.temporal_generation = request.temporal_generation
         self.live_by_lineage[request.lineage_root] = self.live_by_lineage.get(request.lineage_root, 0) + 1
+        self.live_by_generation[request.temporal_generation] = (
+            self.live_by_generation.get(request.temporal_generation, 0) + 1
+        )
         counter = self.lineage_counters[request.lineage_root]
         member_id = request.lineage_root if counter == 0 else f"{request.lineage_root}.{counter}"
         self.lineage_counters[request.lineage_root] = counter + 1
@@ -192,13 +195,40 @@ class BirthScheduler:
             released.extend(self.release())
         return tuple(released)
 
-    def record_death(self, lineage_root: str, parent_id: str, *, tick: int) -> BirthRequest:
+    def record_death(
+        self,
+        lineage_root: str,
+        parent_id: str,
+        *,
+        tick: int,
+        birth_generation: int | None = None,
+    ) -> BirthRequest:
         """Registra uma morte e agenda sua reposição sem perder eventos simultâneos."""
         if lineage_root not in self.lineage_counters:
             raise ValueError("linhagem desconhecida.")
         self.live_by_lineage[lineage_root] = max(0, self.live_by_lineage.get(lineage_root, 0) - 1)
+        generation = self.temporal_generation if birth_generation is None else birth_generation
+        self.live_by_generation[generation] = max(0, self.live_by_generation.get(generation, 0) - 1)
         self.deaths.append({"lineage_root": lineage_root, "parent_id": parent_id, "tick": tick})
         self.next_sequence += 1
+        replacement_generation = generation
+        if self.live_by_generation.get(generation, 0) == 0:
+            replacement_generation = generation + 1
+            # Se a última vida da coorte terminou antes de nascimentos já
+            # programados, esses nascimentos pertencem à coorte seguinte. A
+            # fila continua FIFO; apenas a coorte temporal é corrigida.
+            self.pending = [
+                BirthRequest(
+                    item.sequence, item.lineage_root, item.parent_id,
+                    item.requested_tick, item.scheduled_tick,
+                    replacement_generation if item.temporal_generation == generation
+                    else item.temporal_generation,
+                )
+                for item in self.pending
+            ]
+            if generation not in self.completed_generations:
+                self.completed_generations.append(generation)
+                self.completed_generations.sort()
         scheduled = (
             tick
             if not self.pending
@@ -210,7 +240,7 @@ class BirthScheduler:
             parent_id=parent_id,
             requested_tick=tick,
             scheduled_tick=scheduled,
-            temporal_generation=self.temporal_generation,
+            temporal_generation=replacement_generation,
         )
         self.pending.append(request)
         return request
@@ -221,10 +251,12 @@ class BirthScheduler:
             "birth_interval": self.birth_interval,
             "global_tick": self.global_tick,
             "temporal_generation": self.temporal_generation,
+            "completed_generations": list(self.completed_generations),
             "next_sequence": self.next_sequence,
             "next_birth_tick": self.next_birth_tick,
             "live_by_lineage": dict(self.live_by_lineage),
             "lineage_counters": dict(self.lineage_counters),
+            "live_by_generation": dict(self.live_by_generation),
             "pending": [item.to_dict() for item in self.pending],
             "born": list(self.born),
             "deaths": list(self.deaths),
@@ -237,10 +269,12 @@ class BirthScheduler:
             birth_interval=int(value.get("birth_interval", 5)),
             global_tick=int(value.get("global_tick", 0)),
             temporal_generation=int(value.get("temporal_generation", 0)),
+            completed_generations=[int(item) for item in value.get("completed_generations", ())],
             next_sequence=int(value.get("next_sequence", 0)),
             next_birth_tick=int(value.get("next_birth_tick", 0)),
             live_by_lineage={str(k): int(v) for k, v in dict(value.get("live_by_lineage", {})).items()},
             lineage_counters={str(k): int(v) for k, v in dict(value.get("lineage_counters", {})).items()},
+            live_by_generation={int(k): int(v) for k, v in dict(value.get("live_by_generation", {})).items()},
             pending=[BirthRequest.from_dict(item) for item in value.get("pending", ())],
             born=[dict(item) for item in value.get("born", ())],
             deaths=[dict(item) for item in value.get("deaths", ())],
@@ -260,6 +294,7 @@ class TemporalPopulationRunner:
         duration: ExperimentDuration,
         runner: PopulationRunner | None = None,
         seed: int = 0,
+        restored_state: dict[str, Any] | None = None,
     ) -> None:
         if not population.members:
             raise ValueError("A população temporal precisa de um membro-protótipo.")
@@ -270,13 +305,30 @@ class TemporalPopulationRunner:
         self.runner = runner or PopulationRunner(population)
         self.seed = seed
         self._counted_successes: set[str] = set()
-        self._initial_slots = list(population.members)
-        for member in self._initial_slots:
-            member.eliminated = True
-        self._lineage_by_member: dict[str, str] = {}
-        self._parent_by_lineage: dict[str, Any] = {}
-        self.successful_count = 0
-        self.completed = False
+        self._initial_slots = [] if restored_state is not None else list(population.members)
+        if restored_state is None:
+            for member in self._initial_slots:
+                member.eliminated = True
+        self._lineage_by_member: dict[str, str] = {
+            str(member_id): str(lineage)
+            for member_id, lineage in (restored_state or {}).get("member_lineages", {}).items()
+            if any(member.member_id == member_id for member in population.members)
+        }
+        self._generation_by_member: dict[str, int] = {
+            str(member_id): int(generation)
+            for member_id, generation in (restored_state or {}).get("member_generations", {}).items()
+        }
+        members_by_id = {member.member_id: member for member in population.members}
+        self._parent_by_lineage: dict[str, Any] = {
+            lineage: members_by_id[member_id]
+            for member_id, lineage in self._lineage_by_member.items()
+            if member_id in members_by_id
+        }
+        self.successful_count = int((restored_state or {}).get("successful_count", 0))
+        self._counted_successes = {
+            member.member_id for member in population.members if member.status == "success"
+        }
+        self.completed = bool((restored_state or {}).get("completed", False))
         self.paused = False
         self._release_current_tick()
 
@@ -290,6 +342,7 @@ class TemporalPopulationRunner:
             if parent is None and slot is not None:
                 slot.eliminated = False
                 self._lineage_by_member[slot.member_id] = event["lineage_root"]
+                self._generation_by_member[slot.member_id] = event["temporal_generation"]
                 self._parent_by_lineage[event["lineage_root"]] = slot
                 continue
             parent = parent or self.population.members[0]
@@ -305,6 +358,7 @@ class TemporalPopulationRunner:
                 member.history[-1]["parent_ids"] = []
             self.runner.add_member(member)
             self._lineage_by_member[member.member_id] = event["lineage_root"]
+            self._generation_by_member[member.member_id] = event["temporal_generation"]
             self._parent_by_lineage[event["lineage_root"]] = member
         return released
 
@@ -312,9 +366,16 @@ class TemporalPopulationRunner:
         if self.duration.mode is DurationMode.GLOBAL_STEPS:
             return self.scheduler.global_tick >= int(self.duration.limit)
         if self.duration.mode is DurationMode.GENERATIONS:
-            return self.scheduler.temporal_generation >= int(self.duration.limit)
+            return len(self.scheduler.completed_generations) >= int(self.duration.limit)
         target = self.duration.completion_target or self.scheduler.population_size
         return self.successful_count >= target
+
+    def _should_finish(self) -> bool:
+        if not self._duration_reached():
+            return False
+        if self.duration.mode is DurationMode.GENERATIONS:
+            return True
+        return not self.scheduler.pending
 
     def _observe_finished(self) -> None:
         for member in self.population.members:
@@ -324,7 +385,12 @@ class TemporalPopulationRunner:
             if member.status in {"dead", "failure", "timeout"} and not member.eliminated:
                 lineage = self._lineage_by_member[member.member_id]
                 self._parent_by_lineage[lineage] = member
-                self.scheduler.record_death(lineage, member.member_id, tick=self.scheduler.global_tick)
+                self.scheduler.record_death(
+                    lineage,
+                    member.member_id,
+                    tick=self.scheduler.global_tick,
+                    birth_generation=self._generation_by_member.get(member.member_id),
+                )
                 member.eliminated = True
 
     def step(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
@@ -332,14 +398,14 @@ class TemporalPopulationRunner:
             return ()
         if self.paused:
             raise RuntimeError("Execução temporal pausada.")
-        if self._duration_reached() and not self.scheduler.pending:
+        if self._should_finish():
             self.completed = True
             return ()
         results = self.runner.step_all(parallel=parallel) if self.population.active_members else ()
         self._observe_finished()
         self.scheduler.advance(1)
         self._release_current_tick()
-        if self._duration_reached() and not self.scheduler.pending:
+        if self._should_finish():
             self.completed = True
         return results
 
@@ -373,4 +439,5 @@ class TemporalPopulationRunner:
             "paused": self.paused,
             "seed": self.seed,
             "member_lineages": dict(self._lineage_by_member),
+            "member_generations": dict(self._generation_by_member),
         }

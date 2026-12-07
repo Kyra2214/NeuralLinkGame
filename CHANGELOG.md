@@ -1,5 +1,11 @@
 ## 2026-12-07 — Ciclo de vida temporal de experimentos
 
+- Auditoria adicional confirmou e corrigiu três falhas: limites de geração agora
+  contam coortes temporais completas (índice inicial 0), retomadas reidratam
+  scheduler e população juntos sem duplicar sobreviventes ou regravar checkpoint
+  parcial, e `until_completion` usa alvo coerente com a população em vez de 1
+  implícito. Foram adicionados testes de limite 1/2/3, snapshot real via nova
+  instância do serviço e preservação de fila/linhagens/tick.
 - Adicionado `BirthScheduler` serializável com relógio global, nascimento no tick 0, intervalo inicial de cinco ticks, fila FIFO, reposição após mortes, coortes temporais e IDs hierárquicos de linhagem.
 - Separadas política de vida individual e duração global nos modos `global_steps`, `generations` e `until_completion`, com validação mutuamente exclusiva.
 - Integrados `TemporalPopulationRunner`, `PopulationRunner.add_member()` e `PopulationBreeder.breed_replacement()` sem recriar sobreviventes; a execução temporal permanece viva com população ativa vazia enquanto houver eventos pendentes.

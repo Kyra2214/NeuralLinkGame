@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from collections import deque
 from contextlib import nullcontext
+import base64
+import pickle
 from time import monotonic
 from typing import Any
 
@@ -539,22 +541,50 @@ class TemporalLiveRun(LiveRun):
         self._new_cells = {member.member_id: 0 for member in population.members}
         self._interactions = 0
         self._started = monotonic()
+        saved_state = self.state_repository.load() if self.state_repository is not None else None
+        # Um snapshot lifecycle já representa uma geração em andamento. Marcar o
+        # checkpoint como já emitido evita que a preparação de runtime tente salvar
+        # a população parcial como se fosse o início da geração.
+        if saved_state is not None and saved_state.get("population_pickle"):
+            coordinator._checkpointed_generation = population.generation
         coordinator.begin_generation(population, seed=seed)
         wire_chat(population, memory)
         self.runner = coordinator.create_runner(population)
+        scheduler = BirthScheduler.from_dict(saved_state["scheduler"]) if saved_state and "scheduler" in saved_state else BirthScheduler.initial(population.size)
         self.lifecycle = TemporalPopulationRunner(
             population,
-            scheduler=BirthScheduler.initial(population.size),
+            scheduler=scheduler,
             breeder=coordinator.breeder,
             duration=duration,
             runner=self.runner,
             seed=seed,
+            restored_state=saved_state,
         )
         self._persist_lifecycle()
 
     def _persist_lifecycle(self) -> None:
         if self.state_repository is not None:
-            self.state_repository.save(self.lifecycle.to_dict())
+            state = self.lifecycle.to_dict()
+            runtime_fields = (
+                "discovery_classifier", "discovery_validation_checker",
+                "collective_memory", "world_knowledge_memory",
+            )
+            detached: list[tuple[Any, str, Any]] = []
+            try:
+                for member in self.population.members:
+                    episode = member.episode
+                    for field_name in runtime_fields:
+                        value = getattr(episode, field_name, None)
+                        detached.append((episode, field_name, value))
+                        setattr(episode, field_name, None)
+                snapshot = pickle.dumps(self.population, protocol=pickle.HIGHEST_PROTOCOL)
+            finally:
+                for episode, field_name, value in detached:
+                    setattr(episode, field_name, value)
+            state["population_pickle"] = base64.b64encode(
+                snapshot
+            ).decode("ascii")
+            self.state_repository.save(state)
 
     def advance(self, steps: int) -> dict[str, Any]:
         if self.finished:
