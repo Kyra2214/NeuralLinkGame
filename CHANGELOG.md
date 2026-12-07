@@ -1,3 +1,11 @@
+## 2026-12-06 — Fase 10: validação de sensores e observação
+
+- Criada a branch `audit/phase-10-sensors-observation-validation-2026-12-06` a partir da Fase 9 publicada.
+- Executados os testes Python direcionados de sensores direcionais e de borda, geometria de raios, observação, normalização, máscaras, layout sensorial, planejamento e integração com episódios/memória: **156 passed, 5 subtests passed**.
+- A validação confirma o contrato configurável de percepção, a suite padrão de 26 valores, dimensões/descriptors estáveis, seleção de alvos, limites/colisões próximas e registro de layout das observações.
+- O overlay visual Android, desenho de raios/alcances, playtest manual sem `SensorSuite`, build/JUnit Kotlin e validação perceptiva em aparelho permanecem pendentes.
+- Nenhum código de produção ou teste foi alterado nesta etapa; apenas o estado documental foi atualizado.
+
 ## 2026-12-06 — Fase 9: validação do ambiente de treinamento e jogo de referência
 
 - Criada a branch `audit/phase-9-training-environment-validation-2026-12-06` a partir da Fase 8 publicada.

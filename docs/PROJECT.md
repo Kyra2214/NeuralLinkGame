@@ -1067,7 +1067,7 @@ Definir como o indivíduo percebe o mundo, sem entregar a solução pronta.
 
 **Entrega:** conjunto de sensores configurável e documentado para o círculo inicial.
 
-**Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. `RaySensor.trace` é a única fonte da geometria dos raios, usada também por `read`, e `nearest_target` expõe o alvo escolhido, para a futura visualização de depuração. Escrita, sem execução; validação final pendente.
+**Estado:** suite padrão de 26 valores implementada com estado próprio, raios, contato, chegada e proximidade; dimensões e descriptors estáveis. `RaySensor.trace` é a única fonte da geometria dos raios, usada também por `read`, e `nearest_target` expõe o alvo escolhido, para a futura visualização de depuração. A validação direcionada desta revisão passou (**156 testes e 5 subtests**), cobrindo sensores, máscaras, layout e integração com episódios/memória. Overlay visual, desenho de raios/alcances, playtest manual sem `SensorSuite` e validação Android/aparelho permanecem pendentes.
 
 ## CP-099: cobertura de ciclo de vida do cérebro neural (2026-12-04)
 
