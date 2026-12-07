@@ -28,6 +28,18 @@ class World:
         self._tick = 0
         self._recent_events: tuple[WorldEvent, ...] = ()
         self.events = event_bus or EventBus()
+        self._experiment_id: str | None = None
+        self._episode_id: str | None = None
+
+    def configure_event_context(
+        self, *, experiment_id: str | None = None, episode_id: str | None = None
+    ) -> None:
+        """Define o contexto dos próximos eventos sem reescrever o histórico."""
+        for name, value in (("experiment_id", experiment_id), ("episode_id", episode_id)):
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{name} deve ser texto não vazio ou None.")
+        self._experiment_id = experiment_id
+        self._episode_id = episode_id
 
     @property
     def tick(self) -> int:
@@ -69,7 +81,11 @@ class World:
         self.emit_event("entity.transformed", {"entity_id": entity_id})
 
     def emit_event(self, event_name: str, payload: dict[str, object]) -> WorldEvent:
-        return self.events.publish(self._tick, event_name, payload)
+        return self.events.publish(
+            self._tick, event_name, payload,
+            experiment_id=self._experiment_id,
+            episode_id=self._episode_id,
+        )
 
     def begin_step(self) -> None:
         self._tick += 1

@@ -144,6 +144,7 @@ class EpisodeRunner:
         )
         self.scenario = ScenarioSystem()
         self.episode_id = uuid4().hex
+        self.world.configure_event_context(episode_id=self.episode_id)
         self.recorder = EpisodeRecorder(
             phase_id=phase.phase_id,
             phase_version=str(phase.revision),

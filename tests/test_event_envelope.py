@@ -3,6 +3,9 @@ from dataclasses import replace
 import pytest
 
 from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
+from neural_link_game.engine.world import World
+from neural_link_game.examples.reference_maps import create_simple_route_phase
+from neural_link_game.engine.episode import EpisodeRunner
 
 
 def test_event_envelope_preserves_identity_and_classification():
@@ -39,3 +42,18 @@ def test_event_validation_rejects_invalid_classification_and_schema():
         replace(WorldEvent(1, 0, "x", {}), access_class="public")
     with pytest.raises(ValueError, match="schema_version"):
         replace(WorldEvent(1, 0, "x", {}), schema_version=0)
+
+
+def test_world_propagates_event_context_without_rewriting_bootstrap_history():
+    world = World()
+    bootstrap = world.emit_event("bootstrap", {})
+    world.configure_event_context(episode_id="episode-1")
+    current = world.emit_event("runtime", {})
+    assert bootstrap.episode_id is None
+    assert current.episode_id == "episode-1"
+
+
+def test_episode_runner_runtime_events_carry_episode_identity():
+    runner = EpisodeRunner(create_simple_route_phase(), individual_id="event-agent")
+    event = runner.world.emit_event("runtime.marker", {"ok": True})
+    assert event.episode_id == runner.episode_id
