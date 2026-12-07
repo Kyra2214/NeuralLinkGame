@@ -229,3 +229,34 @@ def test_limite_de_geracoes_aguarda_nascimento_pendente_antes_de_encerrar():
     assert temporal.scheduler.global_tick == 5
     assert temporal.scheduler.pending == []
     assert [event["member_id"] for event in temporal.scheduler.born] == ["1", "1.1"]
+
+
+def test_nascimentos_escalonados_viram_membros_ativos_ao_avancar_o_relogio():
+    """Regressão: ``step`` descartava os nascimentos devolvidos por ``scheduler.advance``,
+    então só o indivíduo do tick 0 ficava ativo e a população parava."""
+    from neural_link_game.engine.population_runner import PopulationRunner
+    from neural_link_game.evolution.breeding import PopulationBreeder
+    from neural_link_game.evolution.population import PopulationFactory
+    from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+    population = PopulationFactory().create(
+        create_single_goal_400_phase(), population_size=4, seed=5
+    )
+    runner = TemporalPopulationRunner(
+        population,
+        scheduler=BirthScheduler.initial(4),
+        breeder=PopulationBreeder(),
+        duration=ExperimentDuration(
+            mode=DurationMode.GLOBAL_STEPS, limit=1000, completion_target=None
+        ),
+        runner=PopulationRunner(population),
+        seed=5,
+    )
+    assert sum(not m.eliminated for m in population.members) == 1
+    for _ in range(15):
+        runner.step()
+    born_ids = {event["member_id"] for event in runner.scheduler.born}
+    assert born_ids == {"1", "2", "3", "4"}
+    # Todo nascimento registrado precisa ter um membro correspondente na simulação.
+    assert len(runner._lineage_by_member) == 4
+    assert not runner._initial_slots

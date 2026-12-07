@@ -323,8 +323,13 @@ class TemporalPopulationRunner:
         self.paused = False
         self._release_current_tick()
 
-    def _release_current_tick(self) -> tuple[dict[str, Any], ...]:
-        released = self.scheduler.release(tick=self.scheduler.global_tick)
+    def _release_current_tick(
+        self, released: tuple[dict[str, Any], ...] | None = None
+    ) -> tuple[dict[str, Any], ...]:
+        # ``scheduler.advance`` já consome a fila e devolve os nascimentos; quem o
+        # chama deve repassá-los aqui, senão eles são registrados e nunca viram membros.
+        if released is None:
+            released = self.scheduler.release(tick=self.scheduler.global_tick)
         for event in released:
             if event["member_id"] in self._lineage_by_member:
                 continue
@@ -394,8 +399,7 @@ class TemporalPopulationRunner:
             return ()
         results = self.runner.step_all(parallel=parallel) if self.population.active_members else ()
         self._observe_finished()
-        self.scheduler.advance(1)
-        self._release_current_tick()
+        self._release_current_tick(self.scheduler.advance(1))
         if self._should_finish():
             self.completed = True
         return results
