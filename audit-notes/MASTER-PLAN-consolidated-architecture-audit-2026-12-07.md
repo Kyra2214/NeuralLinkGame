@@ -370,13 +370,15 @@ O módulo **Persistência do envelope no registro episódico** foi concluído: `
 
 O módulo **Contrato de namespace e isolamento de memória** foi concluído parcialmente: `PopulationMemoryManager` persiste `experiment_id`, exige correspondência ao reabrir um diretório marcado e rejeita anexação retroativa a bancos legados com histórico. Evidência: `audit-notes/module-00-05-memory-experiment-isolation.md`; regressão ampliada de memória: **171 passed, 19 subtests passed**. Construtores de memórias usados diretamente ainda dependem de caminhos distintos e a identidade ainda precisa ser propagada universalmente aos registros.
 
+O módulo **Namespace e classificação na fronteira da memória coletiva** foi concluído parcialmente: `WorldKnowledgeMemory` agora valida `experiment_id` nos bancos principal e de chat, persiste `access_class` nas mensagens, aceita público/individual dirigido e rejeita classes restritas no canal coletivo. O fluxo principal propaga o identificador do experimento. Evidência: `audit-notes/module-00-06-memory-access-namespace.md`; regressão ampliada: **207 passed, 19 subtests passed**. `CollectiveMemory` e `CollectiveExperienceDeposit` ainda dependem de isolamento por caminho.
+
 - Base: `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`.
 - Branch de trabalho: `fix/key-door-chat-stall-audit-2026-12-07`.
-- Código de produção: módulos 0.1–0.5 alterados em `memory/world_knowledge.py`, `memory/population_memory.py`, `engine/events.py`, `engine/world.py`, `engine/episode.py` e `engine/recording.py`.
-- Testes: módulos 0.1–0.5 adicionaram regressões em `test_collective_memory_boundaries.py`, `test_event_envelope.py` e `test_population_memory_2_plus_x.py`; execuções focadas registraram 34, 22, 21, 53 e 171 aprovações (com 19 subtestes).
+- Código de produção: módulos 0.1–0.6 alterados em `memory/world_knowledge.py`, `memory/population_memory.py`, `examples/run_a_to_b_population.py`, `engine/events.py`, `engine/world.py`, `engine/episode.py` e `engine/recording.py`.
+- Testes: módulos 0.1–0.6 adicionaram regressões em `test_collective_memory_boundaries.py`, `test_event_envelope.py`, `test_population_memory_2_plus_x.py` e `test_world_knowledge_round.py`; execuções focadas registraram 34, 22, 21, 53, 171 e 207 aprovações (com 19 subtestes nas duas últimas suítes).
 - Configurações/dados de experimentos: não alterados.
 - CI: não iniciado.
 - PR/merge: não iniciado.
 - `main`: não alterada.
 
-**Próxima etapa:** propagar atores/decisões/consequências e `experiment_id` na origem, além de aplicar a classificação de acesso nas fronteiras de memória, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
+**Próxima etapa:** propagar atores/decisões/consequências na origem, adicionar namespace direto a `CollectiveMemory`/`CollectiveExperienceDeposit` e conectar estados duráveis de entrega/exame/aceitação, sem pular os portões de aceite nem alterar regras normativas silenciosamente.

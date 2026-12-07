@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.population_runner import PopulationRunner
 from neural_link_game.examples.reference_maps import create_simple_route_phase
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
@@ -277,3 +278,32 @@ def test_live_service_uses_one_connection_and_at_most_one_transaction_per_round(
     assert storage["rounds"]["avg_transactions"] <= 1.0
     assert storage["totals"]["connections_opened"] == 1
     assert storage["last_round"]["connections_opened"] == 0
+
+
+def test_collective_chat_persists_access_class_and_rejects_restricted_data(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3", experiment_id="exp-a")
+    message_id = memory.publish_message(
+        map_id=MAP_ID, sender_id="a", generation=0, episode_id="e1", tick=1,
+        message_type="private-result", payload={"result": "ok"},
+        recipient_id="b", access_class=AccessClass.INDIVIDUAL,
+    )
+    message = memory.read_messages(map_id=MAP_ID, reader_id="b")[0]
+    assert message["message_id"] == message_id
+    assert message["access_class"] == "individual"
+    assert memory.read_messages(map_id=MAP_ID, reader_id="c") == ()
+    with pytest.raises(ValueError, match="Classes restritas"):
+        memory.publish_message(
+            map_id=MAP_ID, sender_id="a", generation=0, episode_id="e1", tick=2,
+            message_type="secret", payload={"result": "hidden"},
+            access_class=AccessClass.MISSION_SECRET,
+        )
+
+
+def test_world_knowledge_namespace_is_enforced_on_reopen(tmp_path):
+    path = tmp_path / "world.sqlite3"
+    WorldKnowledgeMemory(path, experiment_id="exp-a")
+    WorldKnowledgeMemory(path, experiment_id="exp-a")
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path, experiment_id="exp-b")
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path)

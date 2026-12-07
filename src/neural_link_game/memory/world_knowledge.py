@@ -16,8 +16,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from neural_link_game.engine.events import AccessClass
 
-_SCHEMA_VERSION = 2
+
+_SCHEMA_VERSION = 3
 
 # Mensagens do chat vivem poucas rodadas: publicada na rodada r, some no fim da rodada r+TTL.
 DEFAULT_MESSAGE_TTL_ROUNDS = 2
@@ -107,6 +109,7 @@ class WorldKnowledgeMemory:
         chat_database_path: str | Path | None = None,
         persistent_connection: bool = True,
         synchronous: str | None = None,
+        experiment_id: str | None = None,
     ) -> None:
         if not isinstance(persistent_connection, bool):
             raise ValueError("persistent_connection deve ser booleano.")
@@ -116,6 +119,11 @@ class WorldKnowledgeMemory:
             raise ValueError(f"synchronous deve ser um de {_SYNCHRONOUS_MODES}.")
         self.persistent_connection = persistent_connection
         self.synchronous = synchronous.upper()
+        if experiment_id is not None and (
+            not isinstance(experiment_id, str) or not experiment_id.strip()
+        ):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
+        self.experiment_id = experiment_id
         self.database_path = Path(database_path).expanduser().resolve()
         self.chat_database_path = (
             Path(chat_database_path).expanduser().resolve()
@@ -151,6 +159,39 @@ class WorldKnowledgeMemory:
         self._initialize()
         if self.chat_database_path != self.database_path:
             self._initialize_chat_database()
+        self._ensure_experiment_namespace("main")
+        if self.chat_database_path != self.database_path:
+            self._ensure_experiment_namespace("chat")
+
+    def _ensure_experiment_namespace(self, kind: str) -> None:
+        """Impede abrir um acervo marcado por outro experimento ou sem identidade."""
+        with self._raw(kind) as connection:
+            row = connection.execute(
+                "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+            ).fetchone()
+            stored = None if row is None else str(row["value"])
+            if stored is not None and stored != self.experiment_id:
+                raise ValueError(
+                    "Banco de conhecimento já pertence a outro experimento; "
+                    "não é permitido reutilizá-lo sem o namespace correto."
+                )
+            if stored is None and self.experiment_id is not None:
+                tables = ("cell_observations", "collective_messages")
+                has_history = any(
+                    connection.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() is not None
+                    for table in tables if connection.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+                    ).fetchone() is not None
+                )
+                if has_history:
+                    raise ValueError(
+                        "Banco legado com histórico não pode receber experiment_id "
+                        "retroativamente; use um banco isolado."
+                    )
+                connection.execute(
+                    "INSERT INTO world_knowledge_metadata(key,value) VALUES('experiment_id',?)",
+                    (self.experiment_id,),
+                )
 
     # ------------------------------------------------------------------ conexões
     def _kind_path(self, kind: str) -> Path:
@@ -420,13 +461,24 @@ class WorldKnowledgeMemory:
                     generation INTEGER NOT NULL, episode_id TEXT NOT NULL,
                     tick INTEGER NOT NULL, message_type TEXT NOT NULL,
                     payload_json TEXT NOT NULL, recipient_id TEXT,
-                    created_at REAL NOT NULL
+                    created_at REAL NOT NULL,
+                    access_class TEXT NOT NULL DEFAULT 'public'
                 );
                 CREATE INDEX IF NOT EXISTS idx_collective_messages_timeline
                     ON collective_messages(map_id, message_id);
                 CREATE INDEX IF NOT EXISTS idx_collective_messages_recipient
                     ON collective_messages(map_id, recipient_id, message_id);
             """)
+            columns = {
+                item["name"] for item in connection.execute(
+                    "PRAGMA table_info(collective_messages)"
+                ).fetchall()
+            }
+            if "access_class" not in columns:
+                connection.execute(
+                    "ALTER TABLE collective_messages ADD COLUMN "
+                    "access_class TEXT NOT NULL DEFAULT 'public'"
+                )
 
     def latest_message_id(self, *, map_id: str) -> int:
         """Retorna o cursor atual para que recém-nascidos não recebam mensagens antigas."""
@@ -457,6 +509,7 @@ class WorldKnowledgeMemory:
             "episode_id": row["episode_id"], "tick": row["tick"],
             "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
+            "access_class": row["access_class"],
         } for row in rows)
 
     # ------------------------------------------------------------------ ciclo de vida
@@ -592,7 +645,8 @@ class WorldKnowledgeMemory:
                     message_type TEXT NOT NULL,
                     payload_json TEXT NOT NULL,
                     recipient_id TEXT,
-                    created_at REAL NOT NULL
+                    created_at REAL NOT NULL,
+                    access_class TEXT NOT NULL DEFAULT 'public'
                 );
                 CREATE INDEX IF NOT EXISTS idx_collective_messages_timeline
                     ON collective_messages(map_id, message_id);
@@ -629,6 +683,22 @@ class WorldKnowledgeMemory:
                         if "experience_note" not in columns:
                             connection.execute(
                                 "ALTER TABLE cell_observations ADD COLUMN experience_note TEXT"
+                            )
+                        connection.execute(
+                            "UPDATE world_knowledge_metadata SET value=? WHERE key='schema_version'",
+                            ("2",),
+                        )
+                        current_version = 2
+                    if current_version == 2:
+                        columns = {
+                            item["name"] for item in connection.execute(
+                                "PRAGMA table_info(collective_messages)"
+                            ).fetchall()
+                        }
+                        if "access_class" not in columns:
+                            connection.execute(
+                                "ALTER TABLE collective_messages ADD COLUMN "
+                                "access_class TEXT NOT NULL DEFAULT 'public'"
                             )
                         connection.execute(
                             "UPDATE world_knowledge_metadata SET value=? WHERE key='schema_version'",
@@ -818,8 +888,19 @@ class WorldKnowledgeMemory:
 
     _INSERT_MESSAGE = (
         "INSERT INTO collective_messages(map_id, sender_id, generation, episode_id, tick, "
-        "message_type, payload_json, recipient_id, created_at) VALUES(?,?,?,?,?,?,?,?,?)"
+        "message_type, payload_json, recipient_id, created_at, access_class) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?)"
     )
+
+    @staticmethod
+    def _validate_access_class(access_class: AccessClass, recipient_id: str | None) -> str:
+        if not isinstance(access_class, AccessClass):
+            raise ValueError("access_class deve ser uma classificação explícita.")
+        if access_class in {AccessClass.RESTRICTED, AccessClass.MISSION_SECRET, AccessClass.DEBUG}:
+            raise ValueError("Classes restritas não podem ser publicadas no canal coletivo.")
+        if access_class is AccessClass.INDIVIDUAL and recipient_id is None:
+            raise ValueError("Mensagem individual exige recipient_id explícito.")
+        return access_class.value
 
     def _cache_append(self, map_id: str, message_id: int, row: tuple[Any, ...]) -> None:
         entry = self._chat_cache.get(map_id)
@@ -838,6 +919,7 @@ class WorldKnowledgeMemory:
         message_type: str,
         payload: dict[str, Any],
         recipient_id: str | None = None,
+        access_class: AccessClass = AccessClass.PUBLIC,
     ) -> int:
         """Publica uma mensagem no mesmo histórico coletivo consultado por vivos e herdeiros.
 
@@ -848,8 +930,9 @@ class WorldKnowledgeMemory:
             map_id, sender_id, generation, episode_id, tick, message_type, payload,
             recipient_id,
         )
+        access_value = self._validate_access_class(access_class, recipient_id)
         row = (map_id, sender_id, generation, episode_id, tick, message_type, encoded,
-               recipient_id, time.time())
+               recipient_id, time.time(), access_value)
         with self._lock:
             with self._write("chat") as connection:
                 cursor = connection.execute(self._INSERT_MESSAGE, row)
@@ -869,6 +952,7 @@ class WorldKnowledgeMemory:
         message_type: str,
         payload: dict[str, Any],
         recipient_id: str | None = None,
+        access_class: AccessClass = AccessClass.PUBLIC,
     ) -> int:
         """Como ``publish_message``, mas dentro de uma rodada grava em lote ao sair dela.
 
@@ -880,14 +964,15 @@ class WorldKnowledgeMemory:
                 return self.publish_message(
                     map_id=map_id, sender_id=sender_id, generation=generation,
                     episode_id=episode_id, tick=tick, message_type=message_type,
-                    payload=payload, recipient_id=recipient_id,
+                    payload=payload, recipient_id=recipient_id, access_class=access_class,
                 )
             encoded = self._validate_message(
                 map_id, sender_id, generation, episode_id, tick, message_type, payload,
                 recipient_id,
             )
+            access_value = self._validate_access_class(access_class, recipient_id)
             self._pending_chat.append((map_id, sender_id, generation, episode_id, tick,
-                                       message_type, encoded, recipient_id, time.time()))
+                                       message_type, encoded, recipient_id, time.time(), access_value))
             self._chat_stats["buffered"] += 1
             self._track_map(map_id)
             return 0
@@ -911,7 +996,7 @@ class WorldKnowledgeMemory:
             "message_id": row[0], "map_id": row[1], "sender_id": row[2],
             "generation": row[3], "episode_id": row[4], "tick": row[5],
             "message_type": row[6], "payload": _sanitize_collective_payload(json.loads(row[7])),
-            "recipient_id": row[8], "created_at": row[9],
+            "recipient_id": row[8], "created_at": row[9], "access_class": row[10],
         }
 
     def _read_messages_cached(
@@ -928,7 +1013,7 @@ class WorldKnowledgeMemory:
                     ).fetchall()
                 tuples = [(r["message_id"], r["map_id"], r["sender_id"], r["generation"],
                            r["episode_id"], r["tick"], r["message_type"], r["payload_json"],
-                           r["recipient_id"], r["created_at"]) for r in rows]
+                           r["recipient_id"], r["created_at"], r["access_class"]) for r in rows]
                 entry = {"floor": after_message_id, "ids": [t[0] for t in tuples],
                          "rows": tuples}
                 self._chat_cache[map_id] = entry
@@ -988,6 +1073,7 @@ class WorldKnowledgeMemory:
             "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             "recipient_id": row["recipient_id"],
             "created_at": row["created_at"],
+            "access_class": row["access_class"],
         } for row in rows)
 
     def read_recent_messages(
@@ -1015,6 +1101,7 @@ class WorldKnowledgeMemory:
             "episode_id": row["episode_id"], "tick": row["tick"],
             "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
+            "access_class": row["access_class"],
         } for row in reversed(rows))
 
     def get_known_cells(

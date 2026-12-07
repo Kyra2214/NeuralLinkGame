@@ -501,13 +501,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Só depois de todas as recusas: uma execução recusada não deixa dados de experimento.
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.touch()
-    population_memory = PopulationMemoryManager(args.memory_dir)
+    population_memory = PopulationMemoryManager(args.memory_dir, experiment_id=experiment_id)
     # O catálogo de descobertas é local ao experimento: isolá-lo da herança
     # evita contenção entre gravações paralelas do chat/observações e validação.
     collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
     world_knowledge = WorldKnowledgeMemory(
         args.memory_dir / "world-knowledge.sqlite3",
         chat_database_path=population_memory.chat_path,
+        experiment_id=experiment_id,
     )
     semantic_memory = None
     learning_memory = None
