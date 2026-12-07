@@ -237,33 +237,51 @@ class PhaseValidator:
         by_id: dict[str, PhaseEntity],
     ) -> list[PhaseValidationIssue]:
         issues: list[PhaseValidationIssue] = []
-        if entity.entity_type == "door":
-            required_key = entity.properties.get("key_id", "")
-            if required_key and not any(
-                item.entity_type == "key"
-                and item.properties.get("key_id", "main-key") == required_key
-                for item in by_id.values()
-            ):
-                issues.append(
-                    PhaseValidationIssue(
-                        "reference.door_key",
+        if entity.entity_type in {"door", "key"}:
+            raw_key_id = entity.properties.get("key_id", "main-key")
+            key_id = raw_key_id.strip() if isinstance(raw_key_id, str) else ""
+            if not key_id:
+                issues.append(PhaseValidationIssue(
+                    "reference.key_id_required",
+                    IssueSeverity.ERROR,
+                    "Toda chave e toda porta precisam de um key_id não vazio.",
+                    entity.entity_id,
+                ))
+            else:
+                matching_keys = [
+                    item for item in by_id.values()
+                    if item.entity_type == "key"
+                    and item.properties.get("key_id", "main-key") == key_id
+                ]
+                matching_doors = [
+                    item for item in by_id.values()
+                    if item.entity_type == "door"
+                    and item.properties.get("key_id", "") == key_id
+                ]
+                if entity.entity_type == "door" and len(matching_keys) != 1:
+                    issues.append(PhaseValidationIssue(
+                        "reference.door_key_pair",
                         IssueSeverity.ERROR,
-                        f"A porta exige a chave {required_key!r}, mas nenhuma chave correspondente existe.",
+                        f"A porta precisa de exatamente uma chave correspondente a {key_id!r}; encontradas {len(matching_keys)}.",
                         entity.entity_id,
-                    )
-                )
+                    ))
+                if entity.entity_type == "key" and len(matching_doors) != 1:
+                    issues.append(PhaseValidationIssue(
+                        "reference.key_door_pair",
+                        IssueSeverity.ERROR,
+                        f"A chave precisa de exatamente uma porta correspondente a {key_id!r}; encontradas {len(matching_doors)}.",
+                        entity.entity_id,
+                    ))
         if entity.entity_type == "teleporter":
             target_id = entity.properties.get("target_entity_id")
             target = by_id.get(target_id) if isinstance(target_id, str) else None
             if target is None or target.entity_type != "teleporter" or target.entity_id == entity.entity_id:
-                issues.append(
-                    PhaseValidationIssue(
-                        "reference.teleporter_target",
-                        IssueSeverity.ERROR,
-                        "Teletransportador precisa apontar para outro teletransportador existente.",
-                        entity.entity_id,
-                    )
-                )
+                issues.append(PhaseValidationIssue(
+                    "reference.teleporter_target",
+                    IssueSeverity.ERROR,
+                    "Teletransportador precisa apontar para outro teletransportador existente.",
+                    entity.entity_id,
+                ))
         if entity.entity_type == "enemy":
             behavior = entity.properties.get("behavior", "patrol")
             required_references = []
@@ -277,32 +295,13 @@ class PhaseValidator:
             for property_name, label in required_references:
                 target_id = entity.properties.get(property_name)
                 if not isinstance(target_id, str) or (target_id != "$agent" and target_id not in by_id):
-                    issues.append(
-                        PhaseValidationIssue(
-                            "reference.enemy_target",
-                            IssueSeverity.ERROR,
-                            f"O inimigo precisa referenciar {label} existente.",
-                            entity.entity_id,
-                        )
-                    )
-        if entity.entity_type == "door":
-            key_id = entity.properties.get("key_id", "")
-            if key_id:
-                matching_keys = [
-                    item for item in by_id.values()
-                    if item.entity_type == "key" and item.properties.get("key_id") == key_id
-                ]
-                if not matching_keys:
-                    issues.append(
-                        PhaseValidationIssue(
-                            "reference.door_key",
-                            IssueSeverity.ERROR,
-                            f"A porta referencia uma chave inexistente: {key_id}",
-                            entity.entity_id,
-                        )
-                    )
+                    issues.append(PhaseValidationIssue(
+                        "reference.enemy_target",
+                        IssueSeverity.ERROR,
+                        f"O inimigo precisa referenciar {label} existente.",
+                        entity.entity_id,
+                    ))
         return issues
-
 
 
     def _validate_objectives(
