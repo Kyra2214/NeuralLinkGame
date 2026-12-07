@@ -4,9 +4,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -54,11 +60,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
@@ -358,6 +366,38 @@ fun PhaseEditorScreen(
     var ruleAdditionalActions by remember { mutableStateOf(emptyList<EditorRuleAction>()) }
     var newLayerName by rememberSaveable { mutableStateOf("") }
     var zoomCommand by remember { mutableStateOf<ZoomCommand?>(null) }
+    var showIssues by rememberSaveable(draft.phaseId) { mutableStateOf(false) }
+    val issues = draft.readinessIssues()
+    val gridHeight = (LocalConfiguration.current.screenHeightDp * 0.34f).coerceIn(200f, 380f).dp
+    val loadBlockFields: (GridBlock) -> Unit = { block ->
+        selectedBlockType = block.type
+        widthText = block.w.toString()
+        heightText = block.h.toString()
+        rotationText = block.rotationDegrees.toString()
+        offsetXText = block.offsetX.toString()
+        offsetYText = block.offsetY.toString()
+        keyIdText = block.keyId
+        cooldownText = block.cooldownSteps.toString()
+        impulseText = block.maximumImpulse.toString()
+        teleporterPairIdText = block.teleporterPairId
+        routeText = formatRouteCells(block.route)
+        speedText = block.speed.toString()
+        loopEnabled = block.loop
+        radiusText = block.radius.toString()
+        damageText = block.damage.toString()
+        triggerModeText = block.triggerMode
+        triggerRangeText = block.triggerRange.toString()
+        delaySecondsText = block.delaySeconds.toString()
+        behaviorText = block.behavior
+        targetEntityIdText = block.targetEntityId
+        guardTargetIdText = block.guardTargetId
+        detectionRangeText = block.detectionRange.toString()
+        fovDegreesText = block.fovDegrees.toString()
+        guardRadiusText = block.guardRadius.toString()
+        objectiveText = block.objective
+        thicknessText = block.thickness.toString()
+        colorText = block.colorOverride ?: if (block.type == BlockType.Path) "#596675" else "#39434f"
+    }
     val beginRuleEdit: (Int, Int?) -> Unit = { blockIndex, ruleIndex ->
         val existing = ruleIndex?.let { draft.blocks.getOrNull(blockIndex)?.rules?.getOrNull(it) }
         ruleEditorBlockIndex = blockIndex
@@ -596,7 +636,6 @@ fun PhaseEditorScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -606,7 +645,10 @@ fun PhaseEditorScreen(
                 Text(draft.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text("${draft.cols} × ${draft.rows}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = onSave, enabled = draft.isReady && !saving && !testing) {
+            Button(
+                onClick = { if (issues.isEmpty()) onSave() else showIssues = true },
+                enabled = !saving && !testing,
+            ) {
                 Text(if (saving) "Salvando…" else "Salvar")
             }
         }
@@ -627,7 +669,10 @@ fun PhaseEditorScreen(
                 }) { Text("Modelos (${prefabs.size})") }
             }
             item {
-                OutlinedButton(onClick = onStartTest, enabled = draft.isReady && !saving && !testing) {
+                OutlinedButton(
+                    onClick = { if (issues.isEmpty()) onStartTest() else showIssues = true },
+                    enabled = !saving && !testing,
+                ) {
                     Text(if (testing) "Preparando…" else "Testar fase")
                 }
             }
@@ -644,16 +689,15 @@ fun PhaseEditorScreen(
             )
         }
         if (routeEditIndex != null) {
+            Text(
+                "Rota: ${routeEditPoints.size} ponto(s). Toque na grade para adicionar.",
+                style = MaterialTheme.typography.labelLarge,
+            )
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "Rota: ${routeEditPoints.size} pontos",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f),
-                )
                 TextButton(onClick = {
                     if (routeEditPoints.isNotEmpty()) routeEditPoints = routeEditPoints.dropLast(1)
                 }, enabled = routeEditPoints.isNotEmpty()) { Text("Desfazer ponto") }
@@ -686,7 +730,7 @@ fun PhaseEditorScreen(
         }
         if (sensorEditIndex != null) {
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -730,11 +774,14 @@ fun PhaseEditorScreen(
             when {
                 draft.start == null -> "1) Toque no quadrado de partida (A)."
                 draft.goal == null -> "2) Toque no quadrado de chegada (B)."
+                issues.isNotEmpty() -> "⚠ ${issues.size} pendência(s) impedem salvar. Toque em Salvar para ver e corrigir."
                 else -> "3) Coloque paredes e obstáculos para forçar o desvio. Salve quando terminar."
             },
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (issues.isNotEmpty() && draft.start != null && draft.goal != null)
+                MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Box(Modifier.fillMaxWidth().height(320.dp)) {
+        Box(Modifier.fillMaxWidth().height(gridHeight)) {
             GridCanvas(
                 draft = draft, move = tool == Tool.Move, tool = tool,
                 pathThickness = thicknessText.replace(',', '.').toDoubleOrNull() ?: 0.25,
@@ -798,142 +845,52 @@ fun PhaseEditorScreen(
                 sensorEditIndex = null
             },
         )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Camadas", style = MaterialTheme.typography.labelLarge)
-            LazyRow(
-                Modifier.weight(1f).padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(draft.layers.sortedBy { it.order }) { layer ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        FilterChip(
-                            selected = draft.activeLayerId == layer.id,
-                            onClick = { report(onEdit { it.setActiveLayer(layer.id) }) },
-                            label = { Text(layer.name, maxLines = 1) },
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                            TextButton(
-                                onClick = { report(onEdit { it.moveLayer(layer.id, -1) }) },
-                                enabled = layer.id != "default" && layer.order > 1,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
-                            ) { Text("↑") }
-                            TextButton(
-                                onClick = { report(onEdit { it.moveLayer(layer.id, 1) }) },
-                                enabled = layer.id != "default" && layer.order < draft.layers.maxOf { it.order },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
-                            ) { Text("↓") }
-                            TextButton(
-                                onClick = { report(onEdit { it.updateLayer(layer.id, visible = !layer.visible) }) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
-                            ) { Text(if (layer.visible) "Ocultar" else "Mostrar") }
-                            TextButton(
-                                onClick = { report(onEdit { it.updateLayer(layer.id, locked = !layer.locked) }) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
-                            ) { Text(if (layer.locked) "Desbloquear" else "Bloquear") }
-                            if (layer.id != "default") {
-                                TextButton(
-                                    onClick = { layerToDeleteId = layer.id },
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
-                                ) { Text("Excluir") }
-                            }
-                        }
-                    }
-                }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "A: ${draft.start?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · B: ${draft.goal?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · ${draft.blocks.size} blocos",
+                style = MaterialTheme.typography.labelSmall,
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                item { TextButton(onClick = onUndo, enabled = canUndo) { Text("Desfazer") } }
+                item { TextButton(onClick = onRedo, enabled = canRedo) { Text("Refazer") } }
+                item { TextButton(onClick = { zoomCommand = ZoomCommand.Out }) { Text("Zoom −") } }
+                item { TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") } }
+                item { TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") } }
             }
-            TextButton(onClick = { newLayerName = ""; showLayerDialog = true }) { Text("+") }
         }
-        Text("Hierarquia de entidades · ${draft.blocks.size}", style = MaterialTheme.typography.labelLarge)
-        LazyColumn(
-            Modifier.fillMaxWidth().heightIn(max = 220.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(hierarchyRows, key = { it.key }) { row ->
-                if (row.groupId != null && row.blockIndex == null) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        TextButton(onClick = {
-                            expandedGroupIds = if (row.groupId in expandedGroupIds) {
-                                expandedGroupIds - row.groupId
-                            } else expandedGroupIds + row.groupId
-                        }) { Text(if (row.groupId in expandedGroupIds) "▾" else "▸") }
-                        Text("Grupo ${row.groupId} · ${row.members.size}", modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
+        val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
+        if (tool == Tool.Enemy) {
+            val enemyColor = Color(0xFFB84C54)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = enemyColor.copy(alpha = 0.12f),
+                border = BorderStroke(1.5.dp, enemyColor),
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("● Inimigo", style = MaterialTheme.typography.titleMedium, color = enemyColor, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Toque na grade para colocar. Depois toque em “Editar inimigo” para definir comportamento e rota.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    val lastEnemy = draft.blocks.indexOfLast { it.type == BlockType.Enemy }
+                    Button(
+                        enabled = lastEnemy >= 0,
+                        onClick = {
+                            val enemy = draft.blocks[lastEnemy]
+                            loadBlockFields(enemy)
                             tool = Tool.Select
                             selectedPoint = null
-                            routeEditIndex = null
-                            routeEditPoints = emptyList()
-                            sensorEditIndex = null
-                            selectedBlockIndices = row.members.filter { draft.isVisible(draft.blocks[it]) && !draft.isLocked(draft.blocks[it]) }
-                        }) { Text("Selecionar") }
-                    }
-                } else {
-                    val index = row.blockIndex ?: return@items
-                    val block = draft.blocks[index]
-                    val broken = draft.brokenReferenceCount(index)
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = if (row.groupId == null) 0.dp else 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FilterChip(
-                            selected = index in selectedBlockIndices,
-                            enabled = draft.isVisible(block) && !draft.isLocked(block),
-                            onClick = {
-                                tool = Tool.Select
-                                selectedPoint = null
-                                routeEditIndex = null
-                                routeEditPoints = emptyList()
-                                sensorEditIndex = null
-                                selectedBlockIndices = block.groupId?.let { groupId ->
-                                    draft.blocks.indices.filter { memberIndex ->
-                                        draft.blocks[memberIndex].groupId == groupId &&
-                                            draft.isVisible(draft.blocks[memberIndex]) &&
-                                            !draft.isLocked(draft.blocks[memberIndex])
-                                    }
-                                } ?: listOf(index)
-                                selectedBlockType = block.type
-                                widthText = block.w.toString()
-                                heightText = block.h.toString()
-                                rotationText = block.rotationDegrees.toString()
-                                offsetXText = block.offsetX.toString()
-                                offsetYText = block.offsetY.toString()
-                                keyIdText = block.keyId
-                                cooldownText = block.cooldownSteps.toString()
-                                impulseText = block.maximumImpulse.toString()
-                                teleporterPairIdText = block.teleporterPairId
-                                routeText = formatRouteCells(block.route)
-                                speedText = block.speed.toString()
-                                loopEnabled = block.loop
-                                radiusText = block.radius.toString()
-                                damageText = block.damage.toString()
-                                triggerModeText = block.triggerMode
-                                triggerRangeText = block.triggerRange.toString()
-                                delaySecondsText = block.delaySeconds.toString()
-                                behaviorText = block.behavior
-                                targetEntityIdText = block.targetEntityId
-                                guardTargetIdText = block.guardTargetId
-                                detectionRangeText = block.detectionRange.toString()
-                                fovDegreesText = block.fovDegrees.toString()
-                                guardRadiusText = block.guardRadius.toString()
-                                objectiveText = block.objective
-                                thicknessText = block.thickness.toString()
-                                colorText = block.colorOverride
-                                    ?: if (block.type == BlockType.Path) "#596675" else "#39434f"
-                            },
-                            label = {
-                                Text(
-                                    "${index + 1}. ${block.type.label}" + if (broken > 0) " ⚠ $broken" else "",
-                                    maxLines = 1,
-                                )
-                            },
-                        )
-                    }
+                            selectedBlockIndices = listOf(lastEnemy)
+                        },
+                    ) { Text("Editar inimigo", maxLines = 1, softWrap = false) }
                 }
             }
         }
-        val selectedIndices = selectedBlockIndices.filter { it in draft.blocks.indices }
         if (tool == Tool.SelectCells) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -959,12 +916,12 @@ fun PhaseEditorScreen(
                 }
             } else {
                 val selected = draft.blocks.getOrNull(selectedIndices.singleOrNull() ?: -1)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (selected == null) "Selecionados: ${selectedIndices.size} blocos"
-                        else "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
-                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
-                    )
+                Text(
+                    if (selected == null) "Selecionados: ${selectedIndices.size} blocos"
+                    else "Selecionado: ${selected.type.label} · ${selected.footprintWidth}×${selected.footprintHeight} · ${selected.rotationDegrees}°",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selected != null && !selected.type.circular) {
                         TextButton(onClick = {
                             val nextAngle = (selected.rotationDegrees + 90.0) % 360.0
@@ -1095,51 +1052,7 @@ fun PhaseEditorScreen(
         if (tool == Tool.Select && selectedIndices.size == 1) {
             val index = selectedIndices.single()
             val selected = draft.blocks[index]
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (selected.type == BlockType.MovingObstacle || selected.type == BlockType.Enemy) {
-                    TextButton(onClick = {
-                        sensorEditIndex = null
-                        routeEditIndex = index
-                        routeEditPoints = selected.route
-                        tool = Tool.Route
-                    }) { Text("Editar rota visualmente") }
-                }
-                if (selected.type == BlockType.Enemy) {
-                    TextButton(onClick = {
-                        routeEditIndex = null
-                        routeEditPoints = emptyList()
-                        sensorEditIndex = index
-                        sensorEditMode = SensorEditMode.Range
-                        tool = Tool.Sensor
-                    }) { Text("Editar sensor visualmente") }
-                }
-                TextButton(onClick = { beginRuleEdit(index, null) }) {
-                    Text("Gatilhos e conexões (${selected.rules.size})")
-                }
-                Text("Propriedades do bloco", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        widthText, { widthText = it.filter(Char::isDigit).take(4) },
-                        label = { Text("Largura") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(100.dp),
-                    )
-                    Text("×")
-                    OutlinedTextField(
-                        heightText, { heightText = it.filter(Char::isDigit).take(4) },
-                        label = { Text("Altura") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(90.dp),
-                    )
-                    if (!selected.type.circular) {
-                        OutlinedTextField(
-                            rotationText, { rotationText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                            label = { Text("Ângulo °") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.width(90.dp),
-                        )
-                    }
-                    Button(onClick = {
+            val applyProperties: () -> Unit = {
                         val width = widthText.toIntOrNull() ?: selected.w
                         val height = heightText.toIntOrNull() ?: selected.h
                         val angle = rotationText.replace(',', '.').toDoubleOrNull() ?: selected.rotationDegrees
@@ -1192,8 +1105,122 @@ fun PhaseEditorScreen(
                             report(error)
                             if (error == null) rotationText = angle.toString()
                         }
-                    }) { Text("Aplicar") }
+            }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (selected.type == BlockType.Enemy) {
+                    val enemyColor = Color(0xFFB84C54)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = enemyColor.copy(alpha = 0.12f),
+                        border = BorderStroke(1.5.dp, enemyColor),
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("● Inimigo ${index + 1}", style = MaterialTheme.typography.titleMedium, color = enemyColor, fontWeight = FontWeight.Bold)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = behaviorText == "patrol", onClick = { behaviorText = "patrol" }, label = { Text("Patrulha") })
+                                FilterChip(selected = behaviorText == "pursue", onClick = { behaviorText = "pursue" }, label = { Text("Perseguir") })
+                                FilterChip(selected = behaviorText == "guard", onClick = { behaviorText = "guard" }, label = { Text("Proteger") })
+                                if (behaviorText == "patrol") {
+                                    FilterChip(
+                                        selected = loopEnabled,
+                                        onClick = { loopEnabled = !loopEnabled },
+                                        label = { Text(if (loopEnabled) "Em ciclo" else "Vai e volta") },
+                                    )
+                                }
+                            }
+                            val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                            val numeric: (String) -> String = { v -> v.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(radiusText, { radiusText = numeric(it) }, label = { Text("Raio", maxLines = 1) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+                                OutlinedTextField(speedText, { speedText = numeric(it) }, label = { Text("Veloc.", maxLines = 1) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+                                OutlinedTextField(detectionRangeText, { detectionRangeText = numeric(it) }, label = { Text("Detecção", maxLines = 1) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(fovDegreesText, { fovDegreesText = numeric(it) }, label = { Text("Visão °", maxLines = 1) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+                                OutlinedTextField(guardRadiusText, { guardRadiusText = numeric(it) }, label = { Text("Guarda", maxLines = 1) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+                                OutlinedTextField(objectiveText, { objectiveText = it.take(80) }, label = { Text("Objetivo", maxLines = 1) }, singleLine = true, modifier = Modifier.weight(1f))
+                            }
+                            if (behaviorText == "patrol" || routeText.isNotBlank()) {
+                                OutlinedTextField(
+                                    routeText, { routeText = it.take(1200) },
+                                    label = { Text("Rota (coluna,linha; coluna,linha)") },
+                                    placeholder = { Text("2,2; 6,2; 6,6") },
+                                    supportingText = { Text("Patrulha exige 2 pontos diferentes. Ou use “Editar rota visualmente”.") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (behaviorText == "pursue" || behaviorText == "guard") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedTextField(
+                                        targetEntityIdText, { targetEntityIdText = it.take(100) },
+                                        label = { Text("Alvo (start, goal, \$agent…)", maxLines = 1) },
+                                        singleLine = true, modifier = Modifier.weight(1f),
+                                    )
+                                    if (behaviorText == "guard") {
+                                        OutlinedTextField(
+                                            guardTargetIdText, { guardTargetIdText = it.take(100) },
+                                            label = { Text("Protegido (ID)", maxLines = 1) },
+                                            singleLine = true, modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = {
+                                    sensorEditIndex = null
+                                    routeEditIndex = index
+                                    routeEditPoints = selected.route
+                                    tool = Tool.Route
+                                }) { Text("Editar rota", maxLines = 1, softWrap = false) }
+                                OutlinedButton(onClick = {
+                                    routeEditIndex = null
+                                    routeEditPoints = emptyList()
+                                    sensorEditIndex = index
+                                    sensorEditMode = SensorEditMode.Range
+                                    tool = Tool.Sensor
+                                }) { Text("Editar sensor", maxLines = 1, softWrap = false) }
+                                Button(onClick = applyProperties) { Text("Aplicar inimigo", maxLines = 1, softWrap = false) }
+                            }
+                        }
+                    }
                 }
+                if (selected.type == BlockType.MovingObstacle) {
+                    TextButton(onClick = {
+                        sensorEditIndex = null
+                        routeEditIndex = index
+                        routeEditPoints = selected.route
+                        tool = Tool.Route
+                    }) { Text("Editar rota visualmente") }
+                }
+                TextButton(onClick = { beginRuleEdit(index, null) }) {
+                    Text("Gatilhos e conexões (${selected.rules.size})")
+                }
+                Text("Propriedades do bloco", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        widthText, { widthText = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Largura") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("×")
+                    OutlinedTextField(
+                        heightText, { heightText = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Altura") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!selected.type.circular) {
+                        OutlinedTextField(
+                            rotationText, { rotationText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                            label = { Text("Ângulo °") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    }
+                    Button(onClick = applyProperties, modifier = Modifier.fillMaxWidth()) { Text("Aplicar") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         offsetXText, { offsetXText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' || ch == '-' }.take(8) },
@@ -1355,82 +1382,7 @@ fun PhaseEditorScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    BlockType.Enemy -> {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FilterChip(selected = behaviorText == "patrol", onClick = { behaviorText = "patrol" }, label = { Text("Patrulha") })
-                            FilterChip(selected = behaviorText == "pursue", onClick = { behaviorText = "pursue" }, label = { Text("Perseguir") })
-                            FilterChip(selected = behaviorText == "guard", onClick = { behaviorText = "guard" }, label = { Text("Proteger") })
-                        }
-                        OutlinedTextField(
-                            radiusText, { radiusText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                            label = { Text("Raio") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (behaviorText == "patrol" || routeText.isNotBlank()) {
-                            OutlinedTextField(
-                                routeText, { routeText = it.take(1200) },
-                                label = { Text("Rota (coluna,linha; coluna,linha)") },
-                                placeholder = { Text("2,2; 6,2; 6,6") },
-                                supportingText = { Text("Patrulha exige dois pontos diferentes. Rota opcional para fallback.") },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (behaviorText == "pursue" || behaviorText == "guard") {
-                            OutlinedTextField(
-                                targetEntityIdText, { targetEntityIdText = it.take(100) },
-                                label = { Text("ID do alvo (ex.: start, goal, block-0001 ou \$agent)") },
-                                singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (behaviorText == "guard") {
-                            OutlinedTextField(
-                                guardTargetIdText, { guardTargetIdText = it.take(100) },
-                                label = { Text("ID do objeto protegido") },
-                                singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                speedText, { speedText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                                label = { Text("Velocidade") }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f),
-                            )
-                            OutlinedTextField(
-                                detectionRangeText, { detectionRangeText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                                label = { Text("Alcance de detecção") }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                fovDegreesText, { fovDegreesText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                                label = { Text("Campo de visão °") }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f),
-                            )
-                            OutlinedTextField(
-                                guardRadiusText, { guardRadiusText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                                label = { Text("Raio de guarda") }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        OutlinedTextField(
-                            objectiveText, { objectiveText = it.take(80) },
-                            label = { Text("Objetivo do inimigo") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (behaviorText == "patrol") {
-                            FilterChip(
-                                selected = loopEnabled,
-                                onClick = { loopEnabled = !loopEnabled },
-                                label = { Text(if (loopEnabled) "Patrulha em ciclo" else "Vai e volta") },
-                            )
-                        }
-                    }
+                    BlockType.Enemy -> Unit // painel próprio, em destaque, no topo
                     BlockType.Trap, BlockType.Hazard -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
@@ -1476,7 +1428,7 @@ fun PhaseEditorScreen(
                     }
                     else -> Unit
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BlockType.values().forEach { type ->
                         FilterChip(
                             selected = selectedBlockType == type,
@@ -1535,19 +1487,164 @@ fun PhaseEditorScreen(
                 )
             }
         }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                "A: ${draft.start?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · B: ${draft.goal?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · ${draft.blocks.size} blocos",
-                style = MaterialTheme.typography.labelSmall,
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                item { TextButton(onClick = onUndo, enabled = canUndo) { Text("Desfazer") } }
-                item { TextButton(onClick = onRedo, enabled = canRedo) { Text("Refazer") } }
-                item { TextButton(onClick = { zoomCommand = ZoomCommand.Out }) { Text("Zoom −") } }
-                item { TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") } }
-                item { TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") } }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Camadas", style = MaterialTheme.typography.labelLarge)
+            LazyRow(
+                Modifier.weight(1f).padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(draft.layers.sortedBy { it.order }) { layer ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        FilterChip(
+                            selected = draft.activeLayerId == layer.id,
+                            onClick = { report(onEdit { it.setActiveLayer(layer.id) }) },
+                            label = { Text(layer.name, maxLines = 1) },
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            TextButton(
+                                onClick = { report(onEdit { it.moveLayer(layer.id, -1) }) },
+                                enabled = layer.id != "default" && layer.order > 1,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                            ) { Text("↑") }
+                            TextButton(
+                                onClick = { report(onEdit { it.moveLayer(layer.id, 1) }) },
+                                enabled = layer.id != "default" && layer.order < draft.layers.maxOf { it.order },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                            ) { Text("↓") }
+                            TextButton(
+                                onClick = { report(onEdit { it.updateLayer(layer.id, visible = !layer.visible) }) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                            ) { Text(if (layer.visible) "Ocultar" else "Mostrar") }
+                            TextButton(
+                                onClick = { report(onEdit { it.updateLayer(layer.id, locked = !layer.locked) }) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                            ) { Text(if (layer.locked) "Desbloquear" else "Bloquear") }
+                            if (layer.id != "default") {
+                                TextButton(
+                                    onClick = { layerToDeleteId = layer.id },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                                ) { Text("Excluir") }
+                            }
+                        }
+                    }
+                }
+            }
+            TextButton(onClick = { newLayerName = ""; showLayerDialog = true }) { Text("+") }
+        }
+        Text("Hierarquia de entidades · ${draft.blocks.size}", style = MaterialTheme.typography.labelLarge)
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 96.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            gridItems(
+                hierarchyRows,
+                key = { it.key },
+                span = { row ->
+                    if (row.groupId != null && row.blockIndex == null) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+                },
+            ) { row ->
+                if (row.groupId != null && row.blockIndex == null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        TextButton(onClick = {
+                            expandedGroupIds = if (row.groupId in expandedGroupIds) {
+                                expandedGroupIds - row.groupId
+                            } else expandedGroupIds + row.groupId
+                        }) { Text(if (row.groupId in expandedGroupIds) "▾" else "▸") }
+                        Text("Grupo ${row.groupId} · ${row.members.size}", modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            tool = Tool.Select
+                            selectedPoint = null
+                            routeEditIndex = null
+                            routeEditPoints = emptyList()
+                            sensorEditIndex = null
+                            selectedBlockIndices = row.members.filter { draft.isVisible(draft.blocks[it]) && !draft.isLocked(draft.blocks[it]) }
+                        }) { Text("Selecionar") }
+                    }
+                } else {
+                    val index = row.blockIndex ?: return@gridItems
+                    val block = draft.blocks[index]
+                    val broken = draft.brokenReferenceCount(index)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            modifier = Modifier.fillMaxWidth(),
+                            selected = index in selectedBlockIndices,
+                            enabled = draft.isVisible(block) && !draft.isLocked(block),
+                            onClick = {
+                                tool = Tool.Select
+                                selectedPoint = null
+                                routeEditIndex = null
+                                routeEditPoints = emptyList()
+                                sensorEditIndex = null
+                                selectedBlockIndices = block.groupId?.let { groupId ->
+                                    draft.blocks.indices.filter { memberIndex ->
+                                        draft.blocks[memberIndex].groupId == groupId &&
+                                            draft.isVisible(draft.blocks[memberIndex]) &&
+                                            !draft.isLocked(draft.blocks[memberIndex])
+                                    }
+                                } ?: listOf(index)
+                                loadBlockFields(block)
+                            },
+                            label = {
+                                Text(
+                                    (if (row.groupId != null) "↳ " else "") + "${index + 1}. ${block.type.label}" + if (broken > 0) " ⚠ $broken" else "",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            },
+                        )
+                    }
+                }
             }
         }
+        }
+    }
+    if (showIssues) {
+        AlertDialog(
+            onDismissRequest = { showIssues = false },
+            title = { Text("Falta pouco para salvar") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (issues.isEmpty()) Text("Tudo certo! Pode salvar.")
+                    issues.forEach { issue ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(issue.message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            val blockIndex = issue.blockIndex
+                            val block = blockIndex?.let { draft.blocks.getOrNull(it) }
+                            if (blockIndex != null && block != null) {
+                                TextButton(onClick = {
+                                    showIssues = false
+                                    selectedPoint = null
+                                    sensorEditIndex = null
+                                    loadBlockFields(block)
+                                    selectedBlockIndices = listOf(blockIndex)
+                                    if (issue.needsRoute) {
+                                        routeEditIndex = blockIndex
+                                        routeEditPoints = block.route
+                                        tool = Tool.Route
+                                        onNotify("Toque na grade para marcar os pontos da rota e depois em Aplicar rota.")
+                                    } else {
+                                        routeEditIndex = null
+                                        routeEditPoints = emptyList()
+                                        tool = Tool.Select
+                                    }
+                                }) { Text(if (issue.needsRoute) "Definir rota" else "Corrigir") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showIssues = false }) { Text("Fechar") } },
+        )
     }
     if (showElementCatalog) {
         AlertDialog(

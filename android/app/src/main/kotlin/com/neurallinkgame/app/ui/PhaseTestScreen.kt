@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.neurallinkgame.app.ui
 
 import androidx.activity.compose.BackHandler
@@ -5,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,10 +83,10 @@ fun PhaseTestScreen(
                 }
             }
             item {
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     PlaytestPill(
                         when (ui.phaseState) {
@@ -97,7 +100,6 @@ fun PhaseTestScreen(
                             else -> MaterialTheme.colorScheme.primary
                         },
                     )
-                    Spacer(Modifier.weight(1f))
                     OutlinedButton(onClick = onStep, enabled = !playing && !loading) { Text("＋ 1 tick") }
                     Button(onClick = onTogglePlay, enabled = !loading && ui.phaseState == "running") {
                         Text(if (playing) "Pausar" else "Executar")

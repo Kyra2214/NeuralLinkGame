@@ -1,9 +1,12 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.neurallinkgame.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -256,12 +259,12 @@ private fun Controls(
     onToggleAuto: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(onClick = onTogglePlay) {
                 Text(if (ui.playing) "⏸ Pausar" else if (ui.finishedCycle != null) "▶ Próxima geração" else "▶ Continuar")
             }
             OutlinedButton(onClick = onStep, enabled = !ui.playing && !ui.loading && ui.finishedCycle == null) { Text("Passo") }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text("mapa completo", style = MaterialTheme.typography.labelMedium)
                 Switch(checked = ui.showAll, onCheckedChange = { onToggleAll() }, modifier = Modifier.padding(start = 6.dp))
             }

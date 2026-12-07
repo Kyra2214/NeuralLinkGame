@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.neurallinkgame.app.ui
 
 import androidx.activity.compose.BackHandler
@@ -6,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -118,7 +121,7 @@ private fun PhaseCard(phase: PhaseEntry, opening: Boolean, onOpen: (String) -> U
                 if (!phase.valid) StatusPill("Inválida", MaterialTheme.colorScheme.error)
             }
             Text(phase.phaseId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatusPill("rev ${phase.revision}", MaterialTheme.colorScheme.secondary)
                 StatusPill("${phase.entityCount} entidades", MaterialTheme.colorScheme.secondary)
                 StatusPill("${phase.objectiveCount} objetivos", MaterialTheme.colorScheme.secondary)
