@@ -36,7 +36,7 @@ def test_interaction_dispatch_is_extensible_and_emits_one_generic_result():
 
     assert result.status == "success"
     assert result.consequence == {"opened": True}
-    events = [event for event in world.events.pending if event.name == "interaction.resolved"]
+    events = [event for event in world.events.dispatch_pending() if event.name == "interaction.resolved"]
     assert len(events) == 1
     assert events[0].payload["action_id"] == "unlock"
     assert events[0].payload["tool_entity_id"] == "tool"
