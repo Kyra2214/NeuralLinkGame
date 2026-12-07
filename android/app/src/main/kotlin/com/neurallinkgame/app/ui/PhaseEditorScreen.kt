@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -592,7 +593,13 @@ fun PhaseEditorScreen(
     }
     val eraseCell: (Cell) -> Unit = { cell -> onEdit { EditResult(it.erase(cell)) } }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { requestExit() }) { Text("← Sair") }
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
@@ -603,22 +610,30 @@ fun PhaseEditorScreen(
                 Text(if (saving) "Salvando…" else "Salvar")
             }
         }
-        Row(
+        LazyRow(
             Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { showElementCatalog = true }) {
-                Text("Biblioteca${if (catalogLoading) "…" else " (${catalog.size})"}")
+            item {
+                TextButton(onClick = { showElementCatalog = true }) {
+                    Text("Biblioteca${if (catalogLoading) "…" else " (${catalog.size})"}")
+                }
             }
-            TextButton(onClick = {
-                onRefreshPrefabs()
-                showPrefabLibrary = true
-            }) { Text("Modelos (${prefabs.size})") }
-            OutlinedButton(onClick = onStartTest, enabled = draft.isReady && !saving && !testing) {
-                Text(if (testing) "Preparando…" else "Testar fase")
+            item {
+                TextButton(onClick = {
+                    onRefreshPrefabs()
+                    showPrefabLibrary = true
+                }) { Text("Modelos (${prefabs.size})") }
             }
-            TextButton(onClick = { showHelp = true }) { Text("Ajuda") }
+            item {
+                OutlinedButton(onClick = onStartTest, enabled = draft.isReady && !saving && !testing) {
+                    Text(if (testing) "Preparando…" else "Testar fase")
+                }
+            }
+            item {
+                TextButton(onClick = { showHelp = true }) { Text("Ajuda") }
+            }
         }
         if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (pendingPrefabBlocks != null) {
@@ -719,7 +734,7 @@ fun PhaseEditorScreen(
             },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(320.dp)) {
             GridCanvas(
                 draft = draft, move = tool == Tool.Move, tool = tool,
                 pathThickness = thicknessText.replace(',', '.').toDoubleOrNull() ?: 0.25,
@@ -769,22 +784,20 @@ fun PhaseEditorScreen(
                 },
                 onEraseCell = eraseCell,
             )
-            CanvasToolPalette(
-                selectedTool = tool,
-                catalog = catalog,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                onSelect = { item ->
-                    tool = item
-                    if (item != Tool.SelectCells) cellSelection = GridCellSelection()
-                    if (item != Tool.Select) selectedPoint = null
-                    routeEditIndex = null
-                    routeEditPoints = emptyList()
-                    sensorEditIndex = null
-                },
-            )
         }
+        CanvasToolPalette(
+            selectedTool = tool,
+            catalog = catalog,
+            modifier = Modifier.fillMaxWidth(),
+            onSelect = { item ->
+                tool = item
+                if (item != Tool.SelectCells) cellSelection = GridCellSelection()
+                if (item != Tool.Select) selectedPoint = null
+                routeEditIndex = null
+                routeEditPoints = emptyList()
+                sensorEditIndex = null
+            },
+        )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Camadas", style = MaterialTheme.typography.labelLarge)
             LazyRow(
@@ -1522,16 +1535,18 @@ fun PhaseEditorScreen(
                 )
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 "A: ${draft.start?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · B: ${draft.goal?.let { "(${it.col + 1}, ${it.row + 1})" } ?: "—"} · ${draft.blocks.size} blocos",
-                style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall,
             )
-            TextButton(onClick = onUndo, enabled = canUndo) { Text("Desfazer") }
-            TextButton(onClick = onRedo, enabled = canRedo) { Text("Refazer") }
-            TextButton(onClick = { zoomCommand = ZoomCommand.Out }) { Text("Zoom −") }
-            TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") }
-            TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                item { TextButton(onClick = onUndo, enabled = canUndo) { Text("Desfazer") } }
+                item { TextButton(onClick = onRedo, enabled = canRedo) { Text("Refazer") } }
+                item { TextButton(onClick = { zoomCommand = ZoomCommand.Out }) { Text("Zoom −") } }
+                item { TextButton(onClick = { zoomCommand = ZoomCommand.In }) { Text("Zoom +") } }
+                item { TextButton(onClick = { zoomCommand = ZoomCommand.Fit }) { Text("Ajustar") } }
+            }
         }
     }
     if (showElementCatalog) {
