@@ -1,6 +1,6 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-06 · **Branch:** `audit/phase-12-individual-learning-validation-2026-12-06` · **Base auditada:** `audit/phase-11-neural-brain-validation-2026-12-06@55a9365`
+**Fotografia:** 2026-12-06 · **Branch:** `audit/phase-13-population-validation-2026-12-06` · **Commit da fotografia:** [`04db00dc2333b51ba87a0e5506057ce3a26c3833`](https://github.com/Kyra2214/NeuralLinkGame/commit/04db00dc2333b51ba87a0e5506057ce3a26c3833) · **Base auditada:** `audit/phase-12-individual-learning-validation-2026-12-06@474a954`
 
 Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534` e permanece histórica; os testes executados nesta revisão estão registrados no changelog.
 

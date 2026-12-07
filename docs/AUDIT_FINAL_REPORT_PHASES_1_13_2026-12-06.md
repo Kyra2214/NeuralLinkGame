@@ -24,7 +24,7 @@ Este relatório consolida a documentação histórica disponível e as três aud
 | 10 | `audit/phase-10-sensors-observation-validation-2026-12-06` / `893badf586a08fd9edc9bcf8a1894ef651b8aa9d` | Registro documental fornecido e branch remota verificada. |
 | 11 | `audit/phase-11-neural-brain-validation-2026-12-06` / `55a9365a3be0992bd0f278520a5bd25c00642676` | Auditoria desta continuidade, publicada e verificada. |
 | 12 | `audit/phase-12-individual-learning-validation-2026-12-06` / `474a954206a553064a0870dc51e02d526b0b68f5` | Auditoria desta continuidade, publicada e verificada. |
-| 13 | `audit/phase-13-population-validation-2026-12-06` / **commit desta publicação** | Auditoria desta continuidade; branch e commit serão verificados após o commit/push. |
+| 13 | `audit/phase-13-population-validation-2026-12-06` / `04db00dc2333b51ba87a0e5506057ce3a26c3833` | Auditoria desta continuidade, publicada e verificada. |
 
 A branch da Fase 10 não foi reescrita nem alterada. A continuidade foi realizada sobre a `main` atual, cujo estado é o ponto de integração documental corrente; a relação histórica entre branches anteriores não foi presumida quando não era verificável.
 
