@@ -5,7 +5,7 @@ from collections.abc import Callable
 from neural_link_game.domain.interaction_contract import (
     InteractionAttempt, InteractionResult, InteractionSurface, InteractionTool,
 )
-from neural_link_game.domain.interactions import Inventory
+from neural_link_game.domain.interactions import Collectible, Inventory
 
 
 class InteractionSystem:
@@ -50,9 +50,11 @@ class InteractionSystem:
                 return result
             tool = tool_entity.components.try_get(InteractionTool)
             inventory = actor.components.try_get(Inventory)
+            collectible = tool_entity.components.try_get(Collectible)
+            inventory_item_id = collectible.item_id if collectible is not None else tool_entity.entity_id
             if (
                 not tool_entity.enabled or tool is None or inventory is None
-                or not inventory.contains(tool_entity.entity_id)
+                or not inventory.contains(inventory_item_id)
                 or attempt.action_id not in tool.capabilities
             ):
                 result = InteractionResult("failed", evidence={"reason": "tool_unavailable"})
