@@ -1,3 +1,23 @@
+## 2026-12-07 — Ciclo de vida temporal de experimentos
+
+- Auditoria adicional confirmou e corrigiu três falhas: limites de geração agora
+  contam coortes temporais completas (índice inicial 0), retomadas reidratam
+  scheduler e população juntos sem duplicar sobreviventes ou regravar checkpoint
+  parcial, e `until_completion` usa alvo coerente com a população em vez de 1
+  implícito. Foram adicionados testes de limite 1/2/3, snapshot real via nova
+  instância do serviço e preservação de fila/linhagens/tick.
+- Segunda revisão corrigiu o fechamento prematuro quando o primeiro de cinco
+  indivíduos morre antes dos nascimentos nos ticks 5/10/15/20. A fila de requests
+  da geração 0 agora impede a conclusão antecipada; foram adicionados testes para
+  limite com nascimento pendente, equivalência contínua versus pausa/retomada e
+  morte que não conta como sucesso em `until_completion`.
+- Adicionado `BirthScheduler` serializável com relógio global, nascimento no tick 0, intervalo inicial de cinco ticks, fila FIFO, reposição após mortes, coortes temporais e IDs hierárquicos de linhagem.
+- Separadas política de vida individual e duração global nos modos `global_steps`, `generations` e `until_completion`, com validação mutuamente exclusiva.
+- Integrados `TemporalPopulationRunner`, `PopulationRunner.add_member()` e `PopulationBreeder.breed_replacement()` sem recriar sobreviventes; a execução temporal permanece viva com população ativa vazia enquanto houver eventos pendentes.
+- Persistência atômica de estado lifecycle e transporte da duração pelo CoreService, manifesto, retomada e Android Compose/Kotlin; o fluxo legado por barreira permanece compatível quando nenhum modo temporal explícito é enviado.
+- Documentação: `docs/EXPERIMENT_LIFECYCLE_ARCHITECTURE.md`; regressões determinísticas em `tests/test_experiment_lifecycle.py`.
+- Validação local: suíte completa **2237 testes e 33 subtests aprovados**; testes focados posteriores em execução temporal/serviço/Android aprovados após a correção final. O clone não possui `android/gradlew`, portanto não foi alegado build Android local.
+
 ## 2026-12-06 — Fechamento da primeira auditoria independente
 
 - Módulos 1–11 concluídos na branch `fix/audit-independent-2026-12-06`, sem alteração direta da `main`.

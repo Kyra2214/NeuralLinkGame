@@ -65,7 +65,8 @@ fun ExperimentsScreen(
     experiments: List<ExperimentSummary>, states: Map<String, ExperimentState>, busy: Set<String>,
     phases: List<PhaseEntry>, backgroundExperimentId: String?,
     onCreate: (id: String, phaseId: String, name: String, size: Int, seed: Int, steps: Int, chatDecision: Boolean,
-        lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String) -> Unit,
+        lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String, durationMode: String,
+        durationLimit: Int?, completionTarget: Int?) -> Unit,
     onRun: (String) -> Unit, onResume: (String) -> Unit, onFinish: (String) -> Unit,
     onDelete: (String) -> Unit, onRefresh: () -> Unit, onOpenLab: (String) -> Unit, onLive: (String) -> Unit,
     onBackgroundRun: (String) -> Unit, onBackgroundStop: () -> Unit,
@@ -110,9 +111,9 @@ fun ExperimentsScreen(
         CreateDialog(
             phases = phases.filter { it.valid }, existingIds = experiments.map { it.id }.toSet(),
             onDismiss = { creating = false },
-        ) { id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor, resourceProfile ->
+        ) { id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor, resourceProfile, durationMode, durationLimit, completionTarget ->
             creating = false
-            onCreate(id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor, resourceProfile)
+            onCreate(id, phase, name, size, seed, steps, chatDecision, lifeSteps, lifeFloor, resourceProfile, durationMode, durationLimit, completionTarget)
         }
     }
     deleting?.let { id ->
@@ -165,6 +166,14 @@ private fun ExperimentCard(
                     "Vida: até ${it.maxSteps} passos; encerra com pontuação abaixo de ${it.minimumScore}.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            state?.duration?.let {
+                val detail = if (it.mode == "until_completion") {
+                    "até ${it.completionTarget ?: 0} indivíduo(s) alcançar(em) B"
+                } else {
+                    "${it.limit ?: 0} ${if (it.mode == "generations") "gerações temporais" else "passos globais"}"
+                }
+                Text("Duração global: $detail", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state?.population?.takeIf { active }?.let { PopulationBar(it) }
             cycle?.let {
@@ -246,7 +255,7 @@ private fun PopulationBar(population: PopulationInfo) {
 @Composable
 private fun CreateDialog(
     phases: List<PhaseEntry>, existingIds: Set<String>, onDismiss: () -> Unit,
-    onConfirm: (String, String, String, Int, Int, Int, Boolean, Int, Int, String) -> Unit,
+    onConfirm: (String, String, String, Int, Int, Int, Boolean, Int, Int, String, String, Int?, Int?) -> Unit,
 ) {
     var id by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
@@ -258,6 +267,10 @@ private fun CreateDialog(
     var lifeSteps by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MAX_STEPS.toString()) }
     var lifeFloor by rememberSaveable { mutableStateOf(DEFAULT_LIFE_MINIMUM_SCORE.toString()) }
     var resourceProfile by rememberSaveable { mutableStateOf(MobileResourceProfile.BALANCED.id) }
+    var durationMode by rememberSaveable { mutableStateOf("global_steps") }
+    var durationLimit by rememberSaveable { mutableStateOf("10000") }
+    var completionTarget by rememberSaveable { mutableStateOf("10") }
+    var completionTargetEdited by rememberSaveable { mutableStateOf(false) }
     val selectedProfile = MobileResourceProfiles.effectiveProfile(LocalContext.current, resourceProfile)
     val cleanId = id.trim()
     val idError = when {
@@ -271,10 +284,14 @@ private fun CreateDialog(
     val stepsValue = steps.toIntOrNull()
     val lifeStepsValue = lifeSteps.trim().toIntOrNull()
     val lifeFloorValue = lifeFloor.trim().toIntOrNull()
+    val durationLimitValue = durationLimit.trim().toIntOrNull()
+    val completionTargetValue = completionTarget.trim().toIntOrNull()
     val valid = cleanId.isNotEmpty() && idError == null && phaseId.isNotBlank() &&
         sizeValue != null && sizeValue >= 1 && sizeValue <= selectedProfile.maxPopulationSize &&
         seedValue != null && stepsValue != null && stepsValue >= 1 &&
-        lifeStepsValue != null && lifeStepsValue >= 1 && lifeFloorValue != null
+        lifeStepsValue != null && lifeStepsValue >= 1 && lifeFloorValue != null &&
+        if (durationMode == "until_completion") completionTargetValue != null && completionTargetValue >= 1
+        else durationLimitValue != null && durationLimitValue >= 1
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -289,7 +306,7 @@ private fun CreateDialog(
                     name, { name = it }, label = { Text("Nome (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    size, { size = it }, label = { Text("Quantidade de indivíduos") }, singleLine = true, keyboardOptions = numbers,
+                    size, { size = it; if (!completionTargetEdited) completionTarget = it }, label = { Text("Quantidade de indivíduos") }, singleLine = true, keyboardOptions = numbers,
                     isError = sizeValue == null || sizeValue < 1 || sizeValue > selectedProfile.maxPopulationSize,
                     supportingText = { Text("Mínimo 1; máximo ${selectedProfile.maxPopulationSize} no perfil ${selectedProfile.label}.") },
                     modifier = Modifier.fillMaxWidth(),
@@ -338,6 +355,29 @@ private fun CreateDialog(
                     isError = stepsValue == null || stepsValue < 1, supportingText = { Text("Inteiro, mínimo 1.") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Text("Duração global do experimento", style = MaterialTheme.typography.labelLarge)
+                listOf("global_steps" to "Passos globais", "generations" to "Gerações temporais", "until_completion" to "Até concluir a missão").forEach { (mode, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected = durationMode == mode, role = Role.RadioButton, onClick = { durationMode = mode }).padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = durationMode == mode, onClick = null)
+                        Text(label)
+                    }
+                }
+                if (durationMode == "until_completion") {
+                    OutlinedTextField(
+                        completionTarget, { completionTarget = it; completionTargetEdited = true }, label = { Text("Indivíduos requeridos que devem alcançar B") },
+                        singleLine = true, keyboardOptions = numbers, isError = completionTargetValue == null || completionTargetValue < 1,
+                        supportingText = { Text("Somente a avaliação da missão conta como sucesso; morte não conta.") }, modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    OutlinedTextField(
+                        durationLimit, { durationLimit = it }, label = { Text(if (durationMode == "generations") "Quantidade de gerações temporais" else "Passos globais") },
+                        singleLine = true, keyboardOptions = numbers, isError = durationLimitValue == null || durationLimitValue < 1,
+                        supportingText = { Text("A vida individual continua separada deste relógio.") }, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 // O rótulo e o texto de apoio ficam dentro da área tocável; o estado também é lido por extenso.
                 Row(
                     Modifier.fillMaxWidth()
@@ -378,7 +418,9 @@ private fun CreateDialog(
         confirmButton = {
             TextButton(enabled = valid, onClick = {
                 onConfirm(cleanId, phaseId, name.trim(), sizeValue!!, seedValue!!, stepsValue!!, chatDecision,
-                    lifeStepsValue!!, lifeFloorValue!!, resourceProfile)
+                    lifeStepsValue!!, lifeFloorValue!!, resourceProfile, durationMode,
+                    if (durationMode == "until_completion") null else durationLimitValue,
+                    if (durationMode == "until_completion") completionTargetValue else null)
             }) { Text("Criar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },

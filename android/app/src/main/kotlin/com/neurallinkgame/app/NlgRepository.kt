@@ -175,6 +175,7 @@ class NlgRepository(private val bridge: CoreBridge) {
     suspend fun create(
         id: String, phaseId: String, name: String, populationSize: Int, seed: Int, maxSteps: Int,
         chatDecision: Boolean, lifeMaxSteps: Int, lifeMinimumScore: Int, resourceProfile: String,
+        durationMode: String = "global_steps", durationLimit: Int? = 10000, completionTarget: Int? = null,
     ) : Result<ExperimentState> {
         val budget = bridge.mobileExecutionBudget(resourceProfile)
         val maximumPopulation = budget.getInt("max_population_size")
@@ -191,6 +192,8 @@ class NlgRepository(private val bridge: CoreBridge) {
                 .put("population_size", populationSize).put("seed", seed)
                 .put("max_steps_per_episode", maxSteps).put("chat_decision", chatDecision)
                 .put("life_policy", JSONObject().put("max_steps", lifeMaxSteps).put("minimum_score", lifeMinimumScore))
+                .put("duration", JSONObject().put("mode", durationMode)
+                    .put("limit", durationLimit).put("completion_target", completionTarget))
                 .put("budget", budget),
         ).mapCatching(::parseExperimentState)
     }

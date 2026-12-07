@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import json
 import sys
+import base64
+import pickle
 from math import isfinite
 import threading
 from uuid import uuid4
@@ -40,6 +42,7 @@ from neural_link_game.engine.scenario import ScenarioSystem
 from neural_link_game.core.execution_budget import ExecutionBudget
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy
+from neural_link_game.evolution.experiment_lifecycle import ExperimentDuration
 from neural_link_game.evolution.population import (
     Population, PopulationFactory, enable_spatial_chat_decision,
 )
@@ -60,8 +63,9 @@ from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.persistence.prefab_repository import FilePrefabRepository
 from neural_link_game.persistence.run_recovery import RunRecoveryJournal
+from neural_link_game.persistence.lifecycle_state_repository import LifecycleStateRepository
 from neural_link_game.service.grid_phase import GridPhaseError, _block, _blocks_overlap, build_grid_phase
-from neural_link_game.service.live_run import LiveRun
+from neural_link_game.service.live_run import LiveRun, TemporalLiveRun
 
 API_VERSION = 1
 
@@ -97,6 +101,8 @@ class _Session:
     generations_run: int = 0
     last_cycle: dict[str, Any] | None = None
     live: LiveRun | None = None
+    duration: ExperimentDuration = ExperimentDuration()
+    temporal: bool = False
 
 
 class CoreService:
@@ -572,6 +578,7 @@ class CoreService:
         population_size = _optional_int(params, "population_size", 10, minimum=1)
         seed = _optional_int(params, "seed", 0)
         max_steps = _optional_int(params, "max_steps_per_episode", 10_000, minimum=1)
+        duration = ExperimentDuration.from_dict(params.get("duration"))
         phase = self._phases.load(phase_id)
         coordinator = self._build_coordinator(
             experiment_id, params.get("budget"),
@@ -588,7 +595,11 @@ class CoreService:
         coordinator.start_experiment(
             self._experiments, experiment_id, name, population, notes=notes
         )
-        session = self._new_session(experiment_id, phase_id, seed, population, coordinator)
+        self._experiments.update_metadata(experiment_id, {"duration": duration.to_dict()})
+        session = self._new_session(
+            experiment_id, phase_id, seed, population, coordinator,
+            duration=duration, temporal="duration" in params,
+        )
         self._sessions[experiment_id] = session
         return self._describe(session)
 
@@ -623,9 +634,18 @@ class CoreService:
         if session.live is None:
             if session.world_knowledge is None:
                 raise ServiceError("Chat coletivo indisponível para este experimento.")
-            session.live = LiveRun(
+            live_type = TemporalLiveRun if session.temporal else LiveRun
+            live_kwargs = {
+                "seed": session.base_seed + session.population.generation,
+            }
+            if session.temporal:
+                live_kwargs["duration"] = session.duration
+                live_kwargs["state_path"] = str(
+                    self.project_root / "runs" / session.experiment_id / "lifecycle-state.json"
+                )
+            session.live = live_type(
                 session.coordinator, session.population, session.world_knowledge,
-                seed=session.base_seed + session.population.generation,
+                **live_kwargs,
             )
             started = True
         live = session.live
@@ -643,6 +663,8 @@ class CoreService:
             session.last_cycle = _cycle_to_dict(cycle)
             session.live = None
             frame["cycle"] = session.last_cycle
+        elif live.finished and session.temporal:
+            session.live = None
         frame["status"] = self._describe(session)
         return frame
 
@@ -681,6 +703,7 @@ class CoreService:
                 isinstance(metadata, dict) and metadata.get("chat_decision", False)
             ),
             "life_policy": metadata.get("life_policy") if isinstance(metadata, dict) else None,
+            "duration": metadata.get("duration") if isinstance(metadata, dict) else None,
         }
 
     def _experiments_history(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -842,10 +865,26 @@ class CoreService:
         )
         coordinator.experiment_repository = self._experiments
         coordinator.experiment_id = experiment_id
-        try:
-            population = coordinator.restore_interrupted_run(phase)
-        except RuntimeError:
-            population = self._restore_latest_checkpoint(coordinator, phase)
+        lifecycle_path = self.project_root / "runs" / experiment_id / "lifecycle-state.json"
+        lifecycle_state = LifecycleStateRepository(lifecycle_path).load()
+        population = None
+        if lifecycle_state is not None and lifecycle_state.get("population_pickle"):
+            try:
+                decoded = base64.b64decode(lifecycle_state["population_pickle"], validate=True)
+                restored = pickle.loads(decoded)
+            except Exception as exc:
+                raise ServiceError(f"Estado lifecycle persistido ilegível: {exc}") from exc
+            if not isinstance(restored, Population):
+                raise ServiceError("Snapshot lifecycle não contém uma Population válida.")
+            phase_ids = {member.episode.phase.phase_id for member in restored.members}
+            if phase_ids != {phase.phase_id}:
+                raise ServiceError("Snapshot lifecycle pertence a outra fase.")
+            population = restored
+        if population is None:
+            try:
+                population = coordinator.restore_interrupted_run(phase)
+            except RuntimeError:
+                population = self._restore_latest_checkpoint(coordinator, phase)
         # Parâmetro explícito vence o manifesto. Checkpoints antigos (cérebros sem as entradas
         # do chat) são ampliados aqui, de forma determinística, sem mudar o movimento.
         wants_chat = _optional_bool(
@@ -853,7 +892,12 @@ class CoreService:
         )
         if wants_chat:
             enable_spatial_chat_decision(population, seed=seed)
-        session = self._new_session(experiment_id, phase_id, seed, population, coordinator)
+        duration = ExperimentDuration.from_dict(metadata.get("duration"))
+        session = self._new_session(
+            experiment_id, phase_id, seed, population, coordinator,
+            duration=duration,
+            temporal=isinstance(metadata.get("duration"), dict),
+        )
         self._sessions[experiment_id] = session
         return self._describe(session)
 
@@ -908,6 +952,7 @@ class CoreService:
     def _new_session(
         self, experiment_id: str, phase_id: str, seed: int,
         population: Population, coordinator: EvolutionCoordinator,
+        *, duration: ExperimentDuration | None = None, temporal: bool = False,
     ) -> _Session:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
@@ -923,6 +968,8 @@ class CoreService:
         return _Session(
             experiment_id, phase_id, seed, population, coordinator,
             world_knowledge=world_knowledge,
+            duration=duration or ExperimentDuration(),
+            temporal=temporal,
         )
 
     def _recover_population(self, session: _Session, cause: BaseException | None) -> None:
@@ -979,6 +1026,7 @@ class CoreService:
                 for member in session.population.members
             ),
             "life_policy": _life_policy_to_dict(session.coordinator.life_policy),
+            "duration": session.duration.to_dict(),
             "population_size": session.population.size,
             "last_cycle": session.last_cycle,
             "population": {key: summary[key] for key in (

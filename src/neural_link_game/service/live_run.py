@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from collections import deque
 from contextlib import nullcontext
+import base64
+import pickle
 from time import monotonic
 from typing import Any
 
@@ -29,7 +31,11 @@ from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.evolution.coordinator import EvolutionCoordinator, EvolutionCycleResult
 from neural_link_game.evolution.population import Population, PopulationMember
+from neural_link_game.evolution.experiment_lifecycle import (
+    BirthScheduler, ExperimentDuration, TemporalPopulationRunner,
+)
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.persistence.lifecycle_state_repository import LifecycleStateRepository
 
 CHAT_BUFFER = 300
 FRAME_CHAT_LIMIT = 60
@@ -506,3 +512,108 @@ class LiveRun:
     def _storage_stats(self) -> dict[str, Any] | None:
         stats = getattr(self.memory, "stats", None)
         return stats() if callable(stats) else None
+
+
+class TemporalLiveRun(LiveRun):
+    """Execução ao vivo com relógio global e nascimentos escalonados."""
+
+    def __init__(
+        self,
+        coordinator: EvolutionCoordinator,
+        population: Population,
+        memory: WorldKnowledgeMemory,
+        *,
+        seed: int,
+        duration: ExperimentDuration,
+        state_path: str | None = None,
+    ) -> None:
+        self.coordinator = coordinator
+        self.population = population
+        self.seed = seed
+        self.generation = population.generation
+        self.ticks = 0
+        self.finished = False
+        self.cycle = None
+        self.memory = memory
+        self.state_repository = LifecycleStateRepository(state_path) if state_path is not None else None
+        self._chat = deque(maxlen=CHAT_BUFFER)
+        self._labels = {member.member_id: label_for(i) for i, member in enumerate(population.members)}
+        self._new_cells = {member.member_id: 0 for member in population.members}
+        self._interactions = 0
+        self._started = monotonic()
+        saved_state = self.state_repository.load() if self.state_repository is not None else None
+        # Um snapshot lifecycle já representa uma geração em andamento. Marcar o
+        # checkpoint como já emitido evita que a preparação de runtime tente salvar
+        # a população parcial como se fosse o início da geração.
+        if saved_state is not None and saved_state.get("population_pickle"):
+            coordinator._checkpointed_generation = population.generation
+        coordinator.begin_generation(population, seed=seed)
+        wire_chat(population, memory)
+        self.runner = coordinator.create_runner(population)
+        scheduler = BirthScheduler.from_dict(saved_state["scheduler"]) if saved_state and "scheduler" in saved_state else BirthScheduler.initial(population.size)
+        self.lifecycle = TemporalPopulationRunner(
+            population,
+            scheduler=scheduler,
+            breeder=coordinator.breeder,
+            duration=duration,
+            runner=self.runner,
+            seed=seed,
+            restored_state=saved_state,
+        )
+        self._persist_lifecycle()
+
+    def _persist_lifecycle(self) -> None:
+        if self.state_repository is not None:
+            state = self.lifecycle.to_dict()
+            runtime_fields = (
+                "discovery_classifier", "discovery_validation_checker",
+                "collective_memory", "world_knowledge_memory",
+            )
+            detached: list[tuple[Any, str, Any]] = []
+            try:
+                for member in self.population.members:
+                    episode = member.episode
+                    for field_name in runtime_fields:
+                        value = getattr(episode, field_name, None)
+                        detached.append((episode, field_name, value))
+                        setattr(episode, field_name, None)
+                snapshot = pickle.dumps(self.population, protocol=pickle.HIGHEST_PROTOCOL)
+            finally:
+                for episode, field_name, value in detached:
+                    setattr(episode, field_name, value)
+            state["population_pickle"] = base64.b64encode(
+                snapshot
+            ).decode("ascii")
+            self.state_repository.save(state)
+
+    def advance(self, steps: int) -> dict[str, Any]:
+        if self.finished:
+            raise RuntimeError("A execução temporal já terminou.")
+        trails: dict[str, list[list[float]]] = {}
+        advanced = 0
+        for _ in range(steps):
+            before = {m.member_id: len(m.episode.trajectory) for m in self.population.members}
+            self.lifecycle.step()
+            self._persist_lifecycle()
+            advanced += 1
+            self.ticks = self.lifecycle.scheduler.global_tick
+            for member in self.population.members:
+                points = member.episode.trajectory[before.get(member.member_id, 0):]
+                trails[member.member_id] = [[round(p.x, 3), round(p.y, 3)] for p in points]
+            if self.lifecycle.completed:
+                self.finished = True
+                break
+        return self._frame(trails=trails, chat=[], advanced=advanced, full=False)
+
+    def snapshot(self) -> dict[str, Any]:
+        trails = {
+            member.member_id: [[round(p.x, 3), round(p.y, 3)] for p in member.episode.trajectory[-FULL_TRAIL_LIMIT:]]
+            for member in self.population.members
+        }
+        return self._frame(trails=trails, chat=[], advanced=0, full=True)
+
+    def abort(self) -> None:
+        self.lifecycle.pause()
+        self._persist_lifecycle()
+        self.runner.close()
+        self.finished = True

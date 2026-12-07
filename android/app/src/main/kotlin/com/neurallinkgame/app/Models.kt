@@ -178,6 +178,7 @@ data class CycleSummary(
 
 /** Política de vida do núcleo: limite de passos por vida e piso de pontuação. */
 data class LifePolicyInfo(val maxSteps: Int, val minimumScore: Int)
+data class ExperimentDurationInfo(val mode: String, val limit: Int?, val completionTarget: Int?)
 
 data class ExperimentState(
     val id: String, val phaseId: String?, val active: Boolean, val generation: Int,
@@ -189,6 +190,7 @@ data class ExperimentState(
     val chatDecision: Boolean = false,
     /** Política de vida em uso; `null` em experimentos antigos, que usam os padrões do núcleo ao retomar. */
     val lifePolicy: LifePolicyInfo? = null,
+    val duration: ExperimentDurationInfo? = null,
 )
 
 data class History(
@@ -314,6 +316,13 @@ fun parseExperimentState(result: JSONObject): ExperimentState {
         chatDecision = result.optBoolean("chat_decision", false),
         lifePolicy = result.optJSONObject("life_policy")?.let {
             LifePolicyInfo(it.optInt("max_steps"), it.optInt("minimum_score"))
+        },
+        duration = result.optJSONObject("duration")?.let {
+            ExperimentDurationInfo(
+                it.optString("mode", "global_steps"),
+                if (it.has("limit") && !it.isNull("limit")) it.optInt("limit") else null,
+                if (it.has("completion_target") && !it.isNull("completion_target")) it.optInt("completion_target") else null,
+            )
         },
     )
 }
