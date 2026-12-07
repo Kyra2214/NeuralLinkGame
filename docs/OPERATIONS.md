@@ -145,6 +145,8 @@ Camadas da interface Compose em `android/app/src/main/kotlin/com/neurallinkgame/
 
 **Validação da Fase 7 — 2026-12-06:** os testes Python direcionados de entidades, separação do indivíduo neural, estados, ações, regras, condições, objetivos compartilhados, patrulha, perseguição, guarda e ciclo de objetivos passaram (**83 passed**). Isso valida o núcleo, não a experiência visual. A perseguição não possui oclusão/raycast; patrulha e guarda são cinemáticas; não há sistema de combate; build/JUnit Kotlin e aparelho permanecem pendentes.
 
+**Validação da Fase 8 — 2026-12-06:** os testes Python direcionados de grafo de objetivos, condições, dependências, objetivos compartilhados, eventos, validação, interações e sessão manual passaram (**135 passed**). Isso valida o runtime e os contratos do núcleo, não o editor visual de nós. O painel atual trabalha com JSON estruturado; build/JUnit Kotlin, inspeção visual completa do grafo e aparelho permanecem pendentes.
+
 - **Pares de teletransportadores:** no painel do teletransportador, selecione diretamente o ID do outro bloco (`block-0002`, por exemplo). O editor grava referências recíprocas e permite desvincular o par. O campo legado `pair_id` continua disponível para compatibilidade; destinos automáticos por ordem permanecem como fallback para teletransportadores sem vínculo explícito.
 
 - **Caminhos com espessura contínua:** selecione `path` e ajuste a espessura em unidades do mundo (por exemplo, 0,25 ou 0,5). O editor preserva o comprimento e orientação do trecho, desenha a faixa com a espessura real, salva o valor no rascunho canônico e valida os limites físicos. `path` e `floor` continuam sendo overlays não bloqueantes para a navegação.

@@ -1448,3 +1448,12 @@
 - PR #19 integrado à `main` em `c17f000`.
 - Teste de integração cobre troca de fase entre gerações, scheduler, provider, rebind, preservação dos cérebros, metadados e checkpoints.
 - CI #625 passou na etapa Python com cobertura instrumentada; percentual atualizado do orquestrador pendente de transcrição do log final.
+## 2026-12-06 — Fase 8: validação de objetivos, eventos e lógica de fases
+
+- Criada a branch `audit/phase-8-objectives-events-validation-2026-12-06` a partir da Fase 7 publicada.
+- Executados os testes Python direcionados de grafo de objetivos, condições, dependências, objetivos compartilhados, eventos, validação, interações e sessão manual: **135 passed**.
+- A validação confirma os contratos do núcleo para objetivos de alcançar, coletar, ativar, sobreviver, eliminar, evitar e transportar, além de pré/pós-condições, sequências, alternativas, eventos de vitória/falha/morte/reinício e inspeção de estado.
+- O painel atual edita JSON estruturado; editor visual de nós, inspeção visual completa do grafo Android, build/JUnit Kotlin e aparelho permanecem pendentes.
+- Nenhum código de produção ou teste foi alterado nesta etapa; apenas o estado documental foi atualizado.
+
+## 2026-12-06 — Fase 7: validação de entidades, regras e comportamentos

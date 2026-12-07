@@ -984,7 +984,7 @@ Permitir desafios compostos, definidos no editor.
 
 **Entrega:** editor capaz de descrever fases com múltiplas condições e etapas.
 
-**Estado:** grafo de objetivos, runtime, validação e teste manual sem população neural implementados. O painel atual edita JSON estruturado; editor visual de nós e validação final permanecem pendentes.
+**Estado:** grafo de objetivos, runtime, validação e teste manual sem população neural implementados. A validação direcionada desta revisão passou (**135 testes**), cobrindo tipos de objetivos, condições, dependências, eventos e integração da sessão manual. O painel atual edita JSON estruturado; editor visual de nós, inspeção visual completa do grafo e validação Android/aparelho permanecem pendentes.
 
 ## CP-093: limite temporal explícito por episódio (2026-12-04)
 
