@@ -79,14 +79,41 @@ Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado na
 - O conhecimento produzido pela exploração deve ampliar a memória coletiva e estar disponível conforme as regras de herança e memória do projeto.
 - Uma tentativa legítima de exploração nunca pode ser penalizada apenas porque não encontrou B. Comportamento improdutivo exige evidência própria e contextual, independente do sucesso da missão.
 
-## 5. Regra de obediência permanente
+## 5. Nascimento escalonado e reposição de indivíduos
 
-As quatro regras anteriores são obrigatórias em todo o projeto:
+O nascimento dos indivíduos da população segue um escalonamento automático e obrigatório. O intervalo padrão é de **5 ticks globais** e não é configurável pelo usuário.
+
+### 5.1 Nascimento da população inicial
+
+- O primeiro indivíduo nasce no início da geração (tick 0).
+- Os demais indivíduos da população inicial nascem em sequência, respeitando intervalos de 5 ticks globais entre nascimentos: por exemplo, ticks 0, 5, 10, 15 e assim por diante.
+- O escalonamento pertence à geração inteira. Não usar o relógio individual de cada episódio para calcular os intervalos.
+
+### 5.2 Reposição após morte
+
+- Quando **um único indivíduo** morre em determinado tick, seu substituto deve nascer em seguida, sem aguardar o intervalo de 5 ticks.
+- Quando **dois ou mais indivíduos morrem no mesmo tick**, as reposições entram no escalonamento: o primeiro substituto nasce em seguida e os demais nascem com intervalos de 5 ticks globais entre si.
+- Exemplo: cinco mortes simultâneas geram cinco reposições. A primeira nasce imediatamente após o processamento das mortes; as quatro restantes são distribuídas, uma a cada 5 ticks.
+- Mortes ocorridas em ticks diferentes são processadas como eventos distintos. Não agrupar mortes de ticks diferentes como se fossem simultâneas.
+
+### 5.3 Integridade do ciclo de vida
+
+- O sistema deve registrar mortes e agendar reposições sem duplicar vagas, perder indivíduos ou criar mais indivíduos que o tamanho definido para a população.
+- Indivíduos aguardando nascimento são **pendentes**, não indivíduos ativos, mortos ou episódios concluídos.
+- A geração não pode ser encerrada enquanto houver indivíduos ativos ou nascimentos/reposições pendentes.
+- O escalonador deve usar um único relógio global de ticks da geração e processar deterministicamente mortes, reposições imediatas e fila de nascimentos.
+- O nascimento não pode conceder ao indivíduo informação privilegiada sobre a missão, o objetivo ou o caminho até ele. As regras de percepção, memória e herança continuam integralmente válidas.
+- O intervalo de 5 ticks é uma regra padrão do sistema, não um parâmetro de configuração da fase ou do experimento.
+
+## 6. Regra de obediência permanente
+
+As cinco regras anteriores são obrigatórias em todo o projeto:
 
 1. Missão sem pistas.
 2. Punições somente para comportamentos improdutivos comprovados e com as proteções contextuais descritas.
 3. Bônus de descoberta global concedidos uma única vez ao primeiro descobridor.
 4. Exploração como processo central, mantendo a missão principal como objetivo final sem usá-la para julgar a exploração.
+5. Nascimento escalonado e reposição de indivíduos conforme a regra da seção 5.
 
 Toda implementação, refatoração, experimento, teste, documentação e decisão técnica deve respeitar essas regras. Se o código atual, um teste ou uma proposta entrar em conflito com elas, o conflito deve ser registrado e corrigido. Não alterar silenciosamente as regras para acomodar uma implementação.
 
