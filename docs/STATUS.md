@@ -64,6 +64,21 @@ Documento: [AUDIT_PHASE12_INDIVIDUAL_LEARNING_VALIDATION_2026-12-06](AUDIT_PHASE
 - **Validado parcialmente:** reutilização de estratégias e consulta de conhecimento são exercitadas, mas não comprovam competência em tarefa nova.
 - **Pendente:** experimento controlado de aprendizagem, retenção comportamental, transferência, Android, aparelho e benchmark.
 
+### Fase 13 — população
+
+Documento: [AUDIT_PHASE13_POPULATION_VALIDATION_2026-12-06](AUDIT_PHASE13_POPULATION_VALIDATION_2026-12-06.md).
+
+- **Validado tecnicamente:** criação, isolamento, IDs/seeds, lockstep, cooperação, reprodução nos cenários cobertos, checkpoints, recuperação e limites de execução.
+- **Evidência local executada:** 285 resultados aprovados nos comandos direcionados, com sobreposição entre conjuntos, e 4 subtests; estes resultados são locais e não são evidência de CI.
+- **Validado parcialmente:** execução cooperativa/threads e proteção do caminho padrão contra B; não há benchmark de desempenho nem invariância para configurações arbitrárias de sensores.
+- **Pendente:** melhoria sustentada entre gerações, aprendizagem coletiva, retenção/transferência, Android, aparelho e benchmark físico.
+
+## Revisão final das Fases 1–13
+
+Relatório: [AUDIT_FINAL_REPORT_PHASES_1_13_2026-12-06](AUDIT_FINAL_REPORT_PHASES_1_13_2026-12-06.md).
+
+As Fases 11–13 têm branches e commits próprios publicados. As branches identificáveis das Fases 3–10 foram confirmadas remotamente. Não foram encontrados no material disponível nomes/commits verificáveis para as Fases 1–2; essa ausência permanece registrada, sem invenção de evidência. Nenhuma fase anterior foi reaberta. CI geral e merge continuam aguardando autorização explícita.
+
 ## Evolução F1 confirmada
 
 | Submódulo | Estado |
