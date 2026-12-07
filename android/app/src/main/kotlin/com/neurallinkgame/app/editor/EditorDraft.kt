@@ -1261,6 +1261,22 @@ data class EditorDraft(
         blocks.forEachIndexed { index, block ->
             val label = "${index + 1}. ${block.type.label}"
             val validRoute = block.route.size >= 2 && block.route.distinct().size >= 2
+            if (block.type == BlockType.Door || block.type == BlockType.Key) {
+                val keyId = block.keyId.trim()
+                val matchingKeys = blocks.withIndex().filter {
+                    it.value.type == BlockType.Key && it.value.keyId.trim() == keyId
+                }
+                val matchingDoors = blocks.withIndex().filter {
+                    it.value.type == BlockType.Door && it.value.keyId.trim() == keyId
+                }
+                when {
+                    keyId.isBlank() -> add(ReadinessIssue(index, "$label: informe um identificador de chave."))
+                    block.type == BlockType.Door && matchingKeys.size != 1 ->
+                        add(ReadinessIssue(index, "$label: precisa de exatamente uma chave com o mesmo identificador."))
+                    block.type == BlockType.Key && matchingDoors.size != 1 ->
+                        add(ReadinessIssue(index, "$label: precisa de exatamente uma porta com o mesmo identificador."))
+                }
+            }
             when (block.type) {
                 BlockType.MovingObstacle ->
                     if (!validRoute) add(ReadinessIssue(index, "$label: falta a rota (pelo menos 2 pontos diferentes).", needsRoute = true))
