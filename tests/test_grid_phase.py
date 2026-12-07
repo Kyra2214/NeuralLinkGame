@@ -954,3 +954,30 @@ def test_scenario_rules_are_preserved_on_generic_grid_entities(tmp_path):
     )["payload"]
     wall = next(item for item in payload["entities"] if item["entity_type"] == "wall")
     assert wall["properties"]["rules"] == rules
+
+
+
+@pytest.mark.parametrize("blocks", [
+    [{"type": "key", "col": 2, "row": 2, "w": 1, "h": 1,
+      "properties": {"key_id": "orphan"}}],
+    [
+        {"type": "key", "col": 2, "row": 2, "w": 1, "h": 1,
+         "properties": {"key_id": "vault"}},
+        {"type": "key", "col": 3, "row": 2, "w": 1, "h": 1,
+         "properties": {"key_id": "vault"}},
+        {"type": "door", "col": 5, "row": 2, "w": 1, "h": 2,
+         "properties": {"key_id": "vault", "is_open": False}},
+    ],
+    [
+        {"type": "key", "col": 2, "row": 2, "w": 1, "h": 1,
+         "properties": {"key_id": "vault"}},
+        {"type": "door", "col": 5, "row": 2, "w": 1, "h": 2,
+         "properties": {"key_id": "vault", "is_open": False}},
+        {"type": "door", "col": 7, "row": 2, "w": 1, "h": 2,
+         "properties": {"key_id": "vault", "is_open": False}},
+    ],
+])
+def test_grid_editor_rejects_orphaned_or_ambiguous_key_door_pairs(tmp_path, blocks):
+    response = _create(tmp_path, blocks=blocks)
+    assert response["ok"] is False
+    assert any(word in response["error"]["message"].lower() for word in ("chave", "porta", "key_id"))
