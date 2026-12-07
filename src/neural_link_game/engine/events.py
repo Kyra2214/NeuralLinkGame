@@ -2,7 +2,18 @@
 
 from collections import deque
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Callable, Mapping
+
+
+class AccessClass(str, Enum):
+    """Política de exposição de um evento fora do produtor original."""
+
+    PUBLIC = "public"
+    INDIVIDUAL = "individual"
+    RESTRICTED = "restricted"
+    MISSION_SECRET = "mission_secret"
+    DEBUG = "debug"
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,6 +22,47 @@ class WorldEvent:
     tick: int
     name: str
     payload: Mapping[str, Any]
+    experiment_id: str | None = None
+    episode_id: str | None = None
+    actor_id: str | None = None
+    target_id: str | None = None
+    decision_id: str | None = None
+    action_id: str | None = None
+    consequence: Mapping[str, Any] | None = None
+    access_class: AccessClass = AccessClass.PUBLIC
+    schema_version: int = 1
+    provenance: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.sequence < 1:
+            raise ValueError("sequence do evento deve ser positivo.")
+        if self.tick < 0:
+            raise ValueError("tick não pode ser negativo.")
+        if not self.name or not self.name.strip():
+            raise ValueError("name do evento não pode ser vazio.")
+        if not isinstance(self.access_class, AccessClass):
+            raise ValueError("access_class deve ser uma classificação explícita.")
+        if isinstance(self.schema_version, bool) or self.schema_version < 1:
+            raise ValueError("schema_version do evento deve ser positivo.")
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serializa o envelope sem descartar campos desconhecidos do payload."""
+        return {
+            "sequence": self.sequence,
+            "tick": self.tick,
+            "name": self.name,
+            "payload": dict(self.payload),
+            "experiment_id": self.experiment_id,
+            "episode_id": self.episode_id,
+            "actor_id": self.actor_id,
+            "target_id": self.target_id,
+            "decision_id": self.decision_id,
+            "action_id": self.action_id,
+            "consequence": None if self.consequence is None else dict(self.consequence),
+            "access_class": self.access_class.value,
+            "schema_version": self.schema_version,
+            "provenance": list(self.provenance),
+        }
 
 
 EventHandler = Callable[[WorldEvent], None]
@@ -36,13 +88,22 @@ class EventBus:
         if handlers and handler in handlers:
             handlers.remove(handler)
 
-    def publish(self, tick: int, event_name: str, payload: Mapping[str, Any]) -> WorldEvent:
+    def publish(
+        self, tick: int, event_name: str, payload: Mapping[str, Any], **metadata: Any
+    ) -> WorldEvent:
         if tick < 0:
             raise ValueError("tick não pode ser negativo.")
         if not event_name:
             raise ValueError("event_name não pode ser vazio.")
         self._sequence += 1
-        event = WorldEvent(self._sequence, tick, event_name, dict(payload))
+        allowed = {
+            "experiment_id", "episode_id", "actor_id", "target_id", "decision_id",
+            "action_id", "consequence", "access_class", "schema_version", "provenance",
+        }
+        unknown = set(metadata) - allowed
+        if unknown:
+            raise ValueError(f"Metadados de evento desconhecidos: {sorted(unknown)}")
+        event = WorldEvent(self._sequence, tick, event_name, dict(payload), **metadata)
         self._queue.append(event)
         return event
 

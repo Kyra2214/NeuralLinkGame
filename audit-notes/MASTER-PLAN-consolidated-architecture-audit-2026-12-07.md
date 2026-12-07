@@ -362,13 +362,15 @@ O módulo **Barreira de segredo de B na memória coletiva** foi implementado na 
 
 Evidência do módulo: `audit-notes/module-00-01-secret-b.md`. Testes focados: **34 passed** em `tests/test_collective_memory_boundaries.py` e `tests/test_phase1_goal_leakage_regressions.py`. O módulo ainda não demonstra uma política positiva baseada em classificação de acesso para campos desconhecidos; essa lacuna permanece pendente para o módulo 0.2.
 
+O módulo **Envelope universal de evento e classificação de acesso** também foi concluído como contrato puro. `WorldEvent` agora suporta identidade contextual, ator/alvo, decisão/ação, consequência, proveniência, versão e classificação explícita, com falha observável para metadados desconhecidos e compatibilidade com produtores legados. Evidência: `audit-notes/module-00-02-universal-event-envelope.md`; regressão: **22 passed**. A propagação automática a todos os produtores, episódios e memórias ainda não foi declarada concluída.
+
 - Base: `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`.
 - Branch de trabalho: `fix/key-door-chat-stall-audit-2026-12-07`.
-- Código de produção: módulo 0.1 alterado em `memory/world_knowledge.py`.
-- Testes: módulo 0.1 adicionou regressões em `test_collective_memory_boundaries.py`; testes focados executados com 34 aprovações.
+- Código de produção: módulos 0.1 e 0.2 alterados em `memory/world_knowledge.py` e `engine/events.py`.
+- Testes: módulos 0.1 e 0.2 adicionaram regressões em `test_collective_memory_boundaries.py` e `test_event_envelope.py`; execuções focadas registraram 34 e 22 aprovações.
 - Configurações/dados de experimentos: não alterados.
 - CI: não iniciado.
 - PR/merge: não iniciado.
 - `main`: não alterada.
 
-**Próxima etapa:** iniciar o módulo 0.2 de envelope universal/classificação de acesso, somente após concluir o commit e push do módulo 0.1, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
+**Próxima etapa:** integrar o envelope ao fluxo real de episódio/memória, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
