@@ -354,15 +354,21 @@ Cada teste futuro deve declarar: requisito, cenário, evidência observada, resu
 
 ## 10. Estado e autorização
 
-**Consolidação documental concluída. Nenhuma implementação iniciada.**
+**Consolidação documental concluída; implementação incremental iniciada.**
+
+### Implementação incremental iniciada — Fase 0, módulo 0.1
+
+O módulo **Barreira de segredo de B na memória coletiva** foi implementado na branch de trabalho após revalidação do achado de sanitização semântica. A política existente removia coordenadas, vetores e comandos por nomes conhecidos, mas não cobria aliases equivalentes como `goal_vector`, `goal_position`, `goal_direction`, `goal_distance`, `target_position`, `destination`, `waypoint` e campos de localização de objetivo aninhados. A lista foi ampliada e a regressão parametrizada foi adicionada; as proteções sensoriais e de snapshot já presentes foram preservadas.
+
+Evidência do módulo: `audit-notes/module-00-01-secret-b.md`. Testes focados: **34 passed** em `tests/test_collective_memory_boundaries.py` e `tests/test_phase1_goal_leakage_regressions.py`. O módulo ainda não demonstra uma política positiva baseada em classificação de acesso para campos desconhecidos; essa lacuna permanece pendente para o módulo 0.2.
 
 - Base: `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`.
 - Branch de trabalho: `fix/key-door-chat-stall-audit-2026-12-07`.
-- Código de produção: não alterado.
-- Testes: não alterados nem executados.
+- Código de produção: módulo 0.1 alterado em `memory/world_knowledge.py`.
+- Testes: módulo 0.1 adicionou regressões em `test_collective_memory_boundaries.py`; testes focados executados com 34 aprovações.
 - Configurações/dados de experimentos: não alterados.
 - CI: não iniciado.
 - PR/merge: não iniciado.
 - `main`: não alterada.
 
-**Próxima etapa, somente após autorização específica:** transformar este plano em tarefas técnicas rastreáveis e iniciar a implementação pela Fase 0, sem pular os portões de aceite nem alterar regras normativas silenciosamente.
+**Próxima etapa:** iniciar o módulo 0.2 de envelope universal/classificação de acesso, somente após concluir o commit e push do módulo 0.1, sem pular os portões de aceite nem alterar regras normativas silenciosamente.

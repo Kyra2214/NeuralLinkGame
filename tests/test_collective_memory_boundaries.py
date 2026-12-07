@@ -46,6 +46,40 @@ def test_collective_chat_strips_actions_and_spatial_coordinates(tmp_path):
     assert "area" not in payload
 
 
+@pytest.mark.parametrize(
+    "sensitive_key",
+    (
+        "goal_vector", "goal_position", "goal_direction", "goal_distance",
+        "target_position", "target_direction", "target_distance", "destination",
+        "waypoint", "objective_location", "objective_position", "objective_direction",
+        "objective_distance", "distance_to_goal",
+    ),
+)
+def test_collective_chat_strips_semantic_goal_aliases_recursively(tmp_path, sensitive_key):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    memory.publish_message(
+        map_id="map",
+        sender_id="agent-a",
+        generation=1,
+        episode_id="episode-a",
+        tick=12,
+        message_type="experience-note",
+        payload={
+            "result": "positive",
+            "lesson": "door-opened",
+            "nested": {sensitive_key: {"x": 12, "y": 8}},
+        },
+    )
+
+    payload = memory.read_messages(
+        map_id="map", reader_id="agent-b", after_message_id=0
+    )[0]["payload"]
+
+    assert payload == {
+        "result": "positive", "lesson": "door-opened", "nested": {},
+    }
+
+
 def test_legacy_area_discovery_is_rejected_for_new_publications(tmp_path):
     memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
 

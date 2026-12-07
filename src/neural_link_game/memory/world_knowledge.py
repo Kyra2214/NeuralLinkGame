@@ -38,6 +38,13 @@ _COLLECTIVE_PRIVATE_KEYS = frozenset({
     "coordinates", "coordinate", "position", "positions", "x", "y", "dx", "dy",
     "target_x", "target_y", "cell", "cells", "area", "previous_cell",
     "entry_direction", "direction", "heading", "velocity", "route", "path", "waypoints",
+    # Aliases semânticos de orientação/localização da missão. O indivíduo não pode
+    # receber B por uma nomenclatura diferente da usada pelos sensores.
+    "goal_vector", "goal_position", "goal_direction", "goal_distance",
+    "target_position", "target_direction", "target_distance", "destination",
+    "destination_position", "destination_direction", "destination_distance",
+    "waypoint", "objective_location", "objective_position", "objective_direction",
+    "objective_distance", "distance_to_goal", "distance_to_target", "bearing",
 })
 
 
