@@ -1,6 +1,6 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-06 · **Branch:** `main` · **Commit de correção:** [`b82e99b2e3b9fce42c406f96fb9766050867dcd1`](https://github.com/Kyra2214/NeuralLinkGame/commit/b82e99b2e3b9fce42c406f96fb9766050867dcd1)
+**Fotografia:** 2026-12-06 · **Branch:** `audit/phase-13-population-validation-2026-12-06` · **Commit da fotografia:** [`04db00dc2333b51ba87a0e5506057ce3a26c3833`](https://github.com/Kyra2214/NeuralLinkGame/commit/04db00dc2333b51ba87a0e5506057ce3a26c3833) · **Base auditada:** `audit/phase-12-individual-learning-validation-2026-12-06@474a954`
 
 Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534` e permanece histórica; os testes executados nesta revisão estão registrados no changelog.
 
@@ -43,6 +43,41 @@ A presença de código ou de um teste isolado não basta para declarar uma fase 
 | 22. Cooperação e pesquisa | `cooperation/`, papéis, mensagens, objetivos compartilhados, máscaras, topologias heterogêneas e matriz de pesquisa; testes de contrato/integração. | **Infraestrutura experimental implementada em parte.** Especialização causal, cooperação eficaz e transferência dependem de experimentos. |
 | 23. Distribuição e ecossistema | CLI, inicializador, galeria, bundles portáteis, backup/restore, manifesto e SBOM; testes de bundle e integridade. | **Ferramentas implementadas em parte.** APK debug não é release; assinatura, publicação e inventário nativo real pendentes. |
 | 24. Android | App Kotlin/Compose, Chaquopy, ponte JSON, editor, laboratório, serviço em primeiro plano, perfis móveis e workflow APK. | **Build debug validado em CI histórico; integração Android parcial.** JUnit/Kotlin é executado em modo informativo e não bloqueante; instrumentação, instalação e validação física permanecem pendentes; sem release publicada nesta fotografia. |
+
+## Auditoria em andamento das Fases 11–13
+
+### Fase 11 — cérebro neural
+
+Documento: [AUDIT_PHASE11_NEURAL_BRAIN_VALIDATION_2026-12-06](AUDIT_PHASE11_NEURAL_BRAIN_VALIDATION_2026-12-06.md).
+
+- **Validado tecnicamente:** cálculo, dimensões, inicialização determinística, clone/mutação, topologias, snapshots, persistência, inspeção e compatibilidade com sensores/ações no caminho auditado.
+- **Evidência local executada:** 22 + 71 + 74 testes direcionados aprovados; estes resultados são locais e não são evidência de CI.
+- **Validado parcialmente:** o cérebro é agnóstico a B e o executor padrão remove `GoalVectorSensor`, mas a API de configuração de baixo nível ainda permite construir/restaurar esse sensor. Não há comprovação de invariância global para configurações arbitrárias.
+- **Não validado:** Android, aparelho, benchmark e aprendizagem comportamental.
+
+### Fase 12 — aprendizado individual
+
+Documento: [AUDIT_PHASE12_INDIVIDUAL_LEARNING_VALIDATION_2026-12-06](AUDIT_PHASE12_INDIVIDUAL_LEARNING_VALIDATION_2026-12-06.md).
+
+- **Validado tecnicamente:** registro de experiência, associação ação/consequência, memória, persistência, recuperação, retenção técnica, planejamento e isolamento nos caminhos cobertos.
+- **Evidência local executada:** 393 testes direcionados e 19 subtests aprovados; estes resultados são locais e não são evidência de CI.
+- **Validado parcialmente:** reutilização de estratégias e consulta de conhecimento são exercitadas, mas não comprovam competência em tarefa nova.
+- **Pendente:** experimento controlado de aprendizagem, retenção comportamental, transferência, Android, aparelho e benchmark.
+
+### Fase 13 — população
+
+Documento: [AUDIT_PHASE13_POPULATION_VALIDATION_2026-12-06](AUDIT_PHASE13_POPULATION_VALIDATION_2026-12-06.md).
+
+- **Validado tecnicamente:** criação, isolamento, IDs/seeds, lockstep, cooperação, reprodução nos cenários cobertos, checkpoints, recuperação e limites de execução.
+- **Evidência local executada:** 285 resultados aprovados nos comandos direcionados, com sobreposição entre conjuntos, e 4 subtests; estes resultados são locais e não são evidência de CI.
+- **Validado parcialmente:** execução cooperativa/threads e proteção do caminho padrão contra B; não há benchmark de desempenho nem invariância para configurações arbitrárias de sensores.
+- **Pendente:** melhoria sustentada entre gerações, aprendizagem coletiva, retenção/transferência, Android, aparelho e benchmark físico.
+
+## Revisão final das Fases 1–13
+
+Relatório: [AUDIT_FINAL_REPORT_PHASES_1_13_2026-12-06](AUDIT_FINAL_REPORT_PHASES_1_13_2026-12-06.md).
+
+As Fases 11–13 têm branches e commits próprios publicados. As branches identificáveis das Fases 3–10 foram confirmadas remotamente. Não foram encontrados no material disponível nomes/commits verificáveis para as Fases 1–2; essa ausência permanece registrada, sem invenção de evidência. Nenhuma fase anterior foi reaberta. CI geral e merge continuam aguardando autorização explícita.
 
 ## Evolução F1 confirmada
 
