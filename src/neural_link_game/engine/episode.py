@@ -40,7 +40,7 @@ from neural_link_game.engine.individual_planning import (
     produced_information,
 )
 from neural_link_game.engine.objectives import ObjectiveSystem
-from neural_link_game.domain.interaction_contract import InteractionAttempt, InteractionResult
+from neural_link_game.domain.interaction_contract import InteractionAttempt
 from neural_link_game.engine.interaction_system import InteractionSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.physics import PhysicsSystem, WorldBounds
