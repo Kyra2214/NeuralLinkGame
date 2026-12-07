@@ -1,6 +1,6 @@
 # Estado real do projeto
 
-**Fotografia:** 2026-12-06 · **Branch:** `audit/phase-11-neural-brain-validation-2026-12-06` · **Base auditada:** `main@6dca6f5`
+**Fotografia:** 2026-12-06 · **Branch:** `audit/phase-12-individual-learning-validation-2026-12-06` · **Base auditada:** `audit/phase-11-neural-brain-validation-2026-12-06@55a9365`
 
 Esta é a fonte canônica para interpretar o estado atual das fases. Checklists e registros CP preservados em `PROJECT.md`, `CHANGELOG.md`, `HISTORY.md` e `AUDITS.md` são rastreabilidade histórica, não uma fotografia independente do estado atual. Em caso de divergência, prevalecem esta matriz e as evidências atuais de `OPERATIONS.md`. A última evidência CI citada abaixo pertence ao commit `ad11534` e permanece histórica; os testes executados nesta revisão estão registrados no changelog.
 
@@ -54,6 +54,15 @@ Documento: [AUDIT_PHASE11_NEURAL_BRAIN_VALIDATION_2026-12-06](AUDIT_PHASE11_NEUR
 - **Evidência local executada:** 22 + 71 + 74 testes direcionados aprovados; estes resultados são locais e não são evidência de CI.
 - **Validado parcialmente:** o cérebro é agnóstico a B e o executor padrão remove `GoalVectorSensor`, mas a API de configuração de baixo nível ainda permite construir/restaurar esse sensor. Não há comprovação de invariância global para configurações arbitrárias.
 - **Não validado:** Android, aparelho, benchmark e aprendizagem comportamental.
+
+### Fase 12 — aprendizado individual
+
+Documento: [AUDIT_PHASE12_INDIVIDUAL_LEARNING_VALIDATION_2026-12-06](AUDIT_PHASE12_INDIVIDUAL_LEARNING_VALIDATION_2026-12-06.md).
+
+- **Validado tecnicamente:** registro de experiência, associação ação/consequência, memória, persistência, recuperação, retenção técnica, planejamento e isolamento nos caminhos cobertos.
+- **Evidência local executada:** 393 testes direcionados e 19 subtests aprovados; estes resultados são locais e não são evidência de CI.
+- **Validado parcialmente:** reutilização de estratégias e consulta de conhecimento são exercitadas, mas não comprovam competência em tarefa nova.
+- **Pendente:** experimento controlado de aprendizagem, retenção comportamental, transferência, Android, aparelho e benchmark.
 
 ## Evolução F1 confirmada
 
