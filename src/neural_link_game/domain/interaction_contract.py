@@ -4,6 +4,7 @@ Novas mecânicas registram capacidades e handlers sem alterar uma lista central
 de tipos de objeto ou nomes de eventos específicos.
 """
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any, Callable, Protocol
 
 from neural_link_game.contracts import EntityId
@@ -59,6 +60,7 @@ class InteractionSurface:
     """Capacidades oferecidas por um alvo; capacidades são extensíveis por ID."""
 
     capabilities: set[str]
+    reach: float = 1.0
     entity_id: EntityId | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
@@ -66,6 +68,8 @@ class InteractionSurface:
             not isinstance(item, str) or not item.strip() for item in self.capabilities
         ):
             raise ValueError("capabilities deve ser um conjunto de identificadores não vazios.")
+        if isinstance(self.reach, bool) or not isinstance(self.reach, (int, float)) or not isfinite(self.reach) or self.reach < 0:
+            raise ValueError("reach deve ser finito e não negativo.")
 
     def on_attach(self, entity_id: EntityId) -> None:
         self.entity_id = entity_id
@@ -80,16 +84,18 @@ class InteractionTool:
 
     capabilities: set[str]
     power: float = 1.0
+    reach: float = 1.0
     entity_id: EntityId | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
-        from math import isfinite
         if not isinstance(self.capabilities, set) or any(
             not isinstance(item, str) or not item.strip() for item in self.capabilities
         ):
             raise ValueError("capabilities deve ser um conjunto de identificadores não vazios.")
         if isinstance(self.power, bool) or not isinstance(self.power, (int, float)) or not isfinite(self.power) or self.power < 0:
             raise ValueError("power deve ser finito e não negativo.")
+        if isinstance(self.reach, bool) or not isinstance(self.reach, (int, float)) or not isfinite(self.reach) or self.reach < 0:
+            raise ValueError("reach deve ser finito e não negativo.")
 
     def on_attach(self, entity_id: EntityId) -> None:
         self.entity_id = entity_id
