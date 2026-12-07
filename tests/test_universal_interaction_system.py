@@ -19,8 +19,8 @@ def test_interaction_dispatch_is_extensible_and_emits_one_generic_result():
     world = World()
     actor, target, tool = entity("agent", "individual"), entity("door"), entity("tool", "item")
     actor.add_component(Inventory({"tool"}))
-    target.add_component(InteractionSurface({"unlock", "damage"}))
-    tool.add_component(InteractionTool({"unlock", "damage"}, power=3.0))
+    target.add_component(InteractionSurface({"unlock", "damage"}, reach=2.0))
+    tool.add_component(InteractionTool({"unlock", "damage"}, power=3.0, reach=2.0))
     for item in (actor, target, tool):
         world.add_entity(item)
 
@@ -80,3 +80,22 @@ def test_interaction_contract_rejects_invalid_values():
         InteractionTool({"damage"}, power=-1)
     with pytest.raises(ValueError):
         InteractionResult("maybe")
+
+
+def test_interaction_attempt_respects_target_and_tool_reach():
+    world = World()
+    actor = entity("agent", "individual")
+    target = WorldEntity("target", "object", Transform2D(position=Vector2(4.0, 0.0)))
+    tool = entity("tool", "item")
+    actor.add_component(Inventory({"tool"}))
+    target.add_component(InteractionSurface({"damage"}, reach=5.0))
+    tool.add_component(InteractionTool({"damage"}, reach=2.0))
+    for item in (actor, target, tool):
+        world.add_entity(item)
+    system = InteractionSystem()
+    called = []
+    system.register("damage", lambda w, a: called.append(a) or InteractionResult("success"))
+    result = system.attempt(world, InteractionAttempt("agent", "target", "damage", "tool"))
+    assert result.status == "failed"
+    assert result.evidence["reason"] == "out_of_reach"
+    assert called == []
