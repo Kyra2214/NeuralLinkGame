@@ -916,6 +916,56 @@ class EpisodeRunner:
                     # Controladores externos não possuem saída neural de publicação.
                     self._dispatch_collective_publication(candidate)
             for event in self.world.recent_events:
+                if event.name != "interaction.resolved":
+                    continue
+                if event.payload.get("actor_entity_id") != self.agent_id:
+                    continue
+                target_id = str(event.payload.get("target_entity_id", "unknown-target"))
+                action_id = str(event.payload.get("action_id", "unknown-action"))
+                outcome = str(event.payload.get("status", "failed"))
+                consequence = dict(event.payload.get("consequence", {}))
+                evidence = dict(event.payload.get("evidence", {}))
+                local_record = {
+                    "knowledge_key": (
+                        f"interaction-result:{target_id}:{action_id}:{self.world.tick}"
+                    ),
+                    "kind": "interaction-result",
+                    "payload": {
+                        "target_id": target_id,
+                        "action_id": action_id,
+                        "result": outcome,
+                        "consequence": consequence,
+                    },
+                    "outcome": outcome,
+                    "evidence": {
+                        "sender_id": self.agent_id,
+                        "origin": "own-interaction-attempt",
+                        "step": self.world.tick,
+                        "tool_entity_id": event.payload.get("tool_entity_id"),
+                        "details": evidence,
+                    },
+                }
+                candidate = {
+                    "message_type": "interaction-result",
+                    "payload": {
+                        "target_id": target_id,
+                        "action_id": action_id,
+                        "result": outcome,
+                        "consequence": consequence,
+                        "evidence": evidence,
+                        "evidence_scope": "observed-interaction-attempt",
+                    },
+                    "local_record": local_record,
+                    "deferred": False,
+                }
+                if (
+                    self.collective_publish_decision_enabled
+                    and self._neural_decision_for_next_step
+                ):
+                    self._queue_collective_publication(**candidate)
+                else:
+                    self._dispatch_collective_publication(candidate)
+            for event in self.world.recent_events:
                 if event.name not in {"item.collected", "door.opened", "entity.activated"}:
                     continue
                 actor_id = (
