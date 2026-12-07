@@ -750,3 +750,38 @@ class EditorDraftTeleporterPairTest {
         assertEquals("portal-a", restored.blocks.single().teleporterPairId)
     }
 }
+
+
+class EditorDraftKeyDoorReadinessTest {
+    private fun base(blocks: List<GridBlock>) = EditorDraft(
+        name = "Chave e porta", cols = 10, rows = 10,
+        start = Cell(0, 0), goal = Cell(9, 9), blocks = blocks,
+    )
+
+    @Test fun readinessRejectsDoorWithoutMatchingKey() {
+        val draft = base(listOf(GridBlock(BlockType.Door, 5, 2, 1, 2, keyId = "vault")))
+        org.junit.Assert.assertTrue(draft.readinessIssues().any { it.message.contains("chave", ignoreCase = true) })
+    }
+
+    @Test fun readinessRejectsKeyWithoutMatchingDoor() {
+        val draft = base(listOf(GridBlock(BlockType.Key, 2, 2, 1, 1, keyId = "vault")))
+        org.junit.Assert.assertTrue(draft.readinessIssues().any { it.message.contains("porta", ignoreCase = true) })
+    }
+
+    @Test fun readinessRejectsDuplicateMatchingKeys() {
+        val draft = base(listOf(
+            GridBlock(BlockType.Key, 2, 2, 1, 1, keyId = "vault"),
+            GridBlock(BlockType.Key, 3, 2, 1, 1, keyId = "vault"),
+            GridBlock(BlockType.Door, 5, 2, 1, 2, keyId = "vault"),
+        ))
+        org.junit.Assert.assertTrue(draft.readinessIssues().isNotEmpty())
+    }
+
+    @Test fun readinessAcceptsExactlyOneMatchingPair() {
+        val draft = base(listOf(
+            GridBlock(BlockType.Key, 2, 2, 1, 1, keyId = "vault"),
+            GridBlock(BlockType.Door, 5, 2, 1, 2, keyId = "vault"),
+        ))
+        org.junit.Assert.assertTrue(draft.readinessIssues().isEmpty())
+    }
+}
