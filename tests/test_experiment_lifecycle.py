@@ -189,3 +189,43 @@ def test_morte_nao_e_contada_como_sucesso_no_modo_ate_conclusao():
     assert runner.successful_count == 0
     assert runner.completed is False
     assert runner.scheduler.completed_generations == [0]
+
+
+def test_limite_de_geracoes_aguarda_nascimento_pendente_antes_de_encerrar():
+    from dataclasses import replace
+    from neural_link_game.engine.population_runner import PopulationRunner
+    from neural_link_game.evolution.breeding import PopulationBreeder
+    from neural_link_game.evolution.population import PopulationFactory
+    from neural_link_game.examples.reference_maps import create_single_goal_400_phase
+
+    population = PopulationFactory().create(
+        create_single_goal_400_phase(), population_size=1, seed=31
+    )
+    scheduler = BirthScheduler.initial(1)
+    scheduler.release(tick=0)
+    scheduler.record_death("1", "1", tick=0)
+    # A geração 0 já terminou, mas a reposição da geração 1 continua na fila.
+    scheduler.pending[0] = replace(scheduler.pending[0], scheduled_tick=5)
+    assert scheduler.completed_generations == [0]
+    assert len(scheduler.pending) == 1
+
+    temporal = TemporalPopulationRunner(
+        population,
+        scheduler=scheduler,
+        breeder=PopulationBreeder(),
+        duration=ExperimentDuration(mode=DurationMode.GENERATIONS, limit=1),
+        runner=PopulationRunner(population),
+        seed=31,
+    )
+
+    assert temporal._should_finish() is False
+    assert temporal.step() == ()
+    assert temporal.completed is False
+    assert len(temporal.scheduler.pending) == 1
+
+    temporal.run(max_ticks=10)
+
+    assert temporal.completed is True
+    assert temporal.scheduler.global_tick == 5
+    assert temporal.scheduler.pending == []
+    assert [event["member_id"] for event in temporal.scheduler.born] == ["1", "1.1"]
