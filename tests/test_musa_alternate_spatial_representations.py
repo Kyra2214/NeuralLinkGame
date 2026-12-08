@@ -37,7 +37,10 @@ from types import SimpleNamespace
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Transform2D, Vector2
-from neural_link_game.engine.events import AccessClass
+from neural_link_game.engine.events import AccessClass, issue_evaluator_authorization
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
+
 from neural_link_game.engine.episode import (
     _extract_cell_coordinates,
     _payload_cell_is_secret,
@@ -369,7 +372,7 @@ def test_report_discovery_publishes_identity_only_on_the_bus(tmp_path):
     life.discovery_validation_checker = None
     seen = []
     life.world.events.subscribe(
-        "*", seen.append, allowed_access=frozenset(AccessClass)
+        "*", seen.append, allowed_access=frozenset(AccessClass), authorization=AUTH
     )
     life.report_discovery(
         "spatial-cell:7:200",
@@ -449,6 +452,7 @@ def test_live_generation_delivers_discovery_events_without_leak(tmp_path):
             allowed_access={
                 AccessClass.PUBLIC, AccessClass.INDIVIDUAL, AccessClass.RESTRICTED,
             },
+            authorization=AUTH,
         )
         operator_view[member.member_id] = seen
 

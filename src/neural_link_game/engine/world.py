@@ -8,9 +8,11 @@ from neural_link_game.core.coordinates import Transform2D
 from neural_link_game.engine.entity import WorldEntity, is_goal_entity
 from neural_link_game.engine.events import (
     AccessClass,
+    EvaluatorAuthorization,
     EventBus,
     WorldEvent,
     authorized_event_view,
+    issue_evaluator_authorization,
     normalize_allowed_access,
 )
 
@@ -37,6 +39,14 @@ class World:
         self.events = event_bus or EventBus()
         self._experiment_id: str | None = None
         self._episode_id: str | None = None
+        # Capability do avaliador para uso INTERNO do mundo (módulo 23):
+        # ``finish_step``/``dispatch_reported_events`` esvaziam a fila
+        # integral para o tuplo interno ``_recent_events`` e o ``step``
+        # publica o evento DEBUG — operações do avaliador. A capability
+        # é privada e nunca exposta: quem segura o mundo não a obtém pela
+        # API pública; sistemas do avaliador recebem a sua própria do
+        # ``EpisodeRunner`` na construção.
+        self._evaluator_authorization = issue_evaluator_authorization()
 
     def configure_event_context(
         self, *, experiment_id: str | None = None, episode_id: str | None = None
@@ -74,6 +84,7 @@ class World:
     def recent_events_for(
         self,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[WorldEvent, ...]:
         """Eventos do tick atual para um leitor com autorização declarada.
 
@@ -86,10 +97,16 @@ class World:
         declarada no ponto de chamada — ver os leitores legítimos
         (``EpisodeRunner``, ``ObjectiveSystem``, ``ScenarioSystem``,
         ``ContactSensor``) — nunca implícita.
+
+        Módulo 23: o conjunto declarado diz O QUÊ o leitor pede; a
+        capability do avaliador (``authorization=``) é o que autoriza
+        conteúdo acima de PUBLIC. Sem ela, o teto efetivo é PUBLIC —
+        um detentor comum que declare FULL recebe visões redigidas.
         """
         allowed = normalize_allowed_access(allowed_access)
         return tuple(
-            authorized_event_view(event, allowed) for event in self._recent_events
+            authorized_event_view(event, allowed, authorization=authorization)
+            for event in self._recent_events
         )
 
     @property
@@ -272,6 +289,7 @@ class World:
         access_class: AccessClass | None = None,
         schema_version: int = 1,
         provenance: tuple[str, ...] = (),
+        authorization: EvaluatorAuthorization | None = None,
     ) -> WorldEvent:
         if access_class is None:
             if self.events.require_context:
@@ -292,6 +310,7 @@ class World:
             access_class=access_class,
             schema_version=schema_version,
             provenance=provenance,
+            authorization=authorization,
         )
 
     def begin_step(self) -> None:
@@ -301,21 +320,31 @@ class World:
         self,
         *,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[WorldEvent, ...]:
-        self.emit_event("world.step", {"tick": self._tick}, access_class=AccessClass.DEBUG)
+        self.emit_event(
+            "world.step", {"tick": self._tick},
+            access_class=AccessClass.DEBUG,
+            authorization=self._evaluator_authorization,
+        )
         # Despacho interno completo (módulo 18): o tuplo interno
         # ``_recent_events`` continua guardando os eventos inteiros —
         # fronteira do processo (módulos 13–15/17). O que sai pelo ponto
         # de acesso público é a visão autorizada (``recent_events_for``,
         # abaixo); o retorno de ``dispatch_pending()`` sem autorização
         # seria a visão redigida e quebraria os leitores avaliadores.
-        self._recent_events = self.events.dispatch_pending_for(frozenset(AccessClass))
-        return self.recent_events_for(allowed_access)
+        # Módulo 23: o esvaziamento integral apresenta a capability
+        # interna do mundo; o retorno usa a capability do chamador.
+        self._recent_events = self.events.dispatch_pending_for(
+            frozenset(AccessClass), authorization=self._evaluator_authorization
+        )
+        return self.recent_events_for(allowed_access, authorization=authorization)
 
     def dispatch_reported_events(
         self,
         *,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[WorldEvent, ...]:
         """Inclui eventos reportados após finish_step no conjunto recente do tick atual.
 
@@ -330,18 +359,24 @@ class World:
         # Despacho interno completo (módulo 18): ver ``finish_step`` —
         # os eventos inteiros vão para o tuplo interno; o retorno é a
         # visão autorizada do chamador.
-        events = self.events.dispatch_pending_for(frozenset(AccessClass))
+        events = self.events.dispatch_pending_for(
+            frozenset(AccessClass), authorization=self._evaluator_authorization
+        )
         if events:
             self._recent_events += events
-        return tuple(authorized_event_view(event, allowed) for event in events)
+        return tuple(
+            authorized_event_view(event, allowed, authorization=authorization)
+            for event in events
+        )
 
     def step(
         self,
         *,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[WorldEvent, ...]:
         self.begin_step()
-        return self.finish_step(allowed_access=allowed_access)
+        return self.finish_step(allowed_access=allowed_access, authorization=authorization)
 
     def snapshot(self) -> WorldSnapshot:
         """Cópia profunda do estado do mundo — superfície do AVALIADOR (módulo 20).

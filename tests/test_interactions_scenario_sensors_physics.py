@@ -21,8 +21,16 @@ from neural_link_game.domain.sensors import (
     SelfStateSensor, build_sensors_from_config, default_agent_sensor_config, default_agent_sensors,
 )
 from neural_link_game.engine.entity import WorldEntity
-from neural_link_game.engine.events import AccessClass
+from neural_link_game.engine.events import (
+    AccessClass, issue_evaluator_authorization,
+)
 from neural_link_game.engine.physics import PhysicsSystem
+
+# Módulo 23: o harness verifica a física como avaliador — lê payloads
+# (inclusive "collision.resolved", cujo conteúdo é MISSION_SECRET por
+# causa do vetor "normal" na consequence) e a física assina eventos
+# MISSION_SECRET de zona de objetivo.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.physics_scenarios import (
     circle_circle_scenario, circle_wall_scenario, danger_zone_scenario, world_bounds_scenario,
 )
@@ -371,7 +379,10 @@ def _events(world, physics, steps, name):
         # A autorização completa é declarada aqui, no ponto de leitura,
         # em vez de o teste depender da visão pública redigida.
         found.extend(
-            e for e in world.recent_events_for(frozenset(AccessClass))
+            e
+            for e in world.recent_events_for(
+                frozenset(AccessClass), authorization=AUTH
+            )
             if e.name == name
         )
     return found
@@ -420,7 +431,7 @@ def test_goal_zone_events_are_classified_as_mission_secret():
     world.add_entity(goal)
 
     world.begin_step()
-    PhysicsSystem().update(world, 0.1)
+    PhysicsSystem(authorization=AUTH).update(world, 0.1)
     events = world.finish_step()
     by_name = {event.name: event for event in events}
 

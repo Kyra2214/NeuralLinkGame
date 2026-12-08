@@ -17,8 +17,14 @@ import unittest
 import pytest
 
 from neural_link_game.engine.events import (
-    AccessClass, EventBus, WorldEvent,
+    AccessClass,
+    EventBus,
+    WorldEvent,
+    issue_evaluator_authorization,
 )
+
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.world import World
 
 FULL = frozenset(AccessClass)
@@ -56,6 +62,7 @@ def _bus_with_mixed_events():
         # classificaria o conteúdo como MISSION_SECRET pela regra 9).
         {"entity_id": "agent", "zone_id": "door-1"},
         access_class=AccessClass.MISSION_SECRET,
+        authorization=AUTH,
     )
     return bus
 
@@ -172,7 +179,7 @@ class NestedStructureTests(unittest.TestCase):
             consequence={"path": {"cells": [[137, 211]]}},
             access_class=AccessClass.PUBLIC,
         )
-        (event,) = bus.dispatch_pending(allowed_access=FULL)
+        (event,) = bus.dispatch_pending(allowed_access=FULL, authorization=AUTH)
         self.assertEqual(
             event.payload["route"], [{"x": 137, "y": 211}]
         )
@@ -183,7 +190,7 @@ class NestedStructureTests(unittest.TestCase):
 class AuthorizedCallerTests(unittest.TestCase):
     def test_authorized_caller_receives_full_event(self) -> None:
         bus = _bus_with_mixed_events()
-        dispatched = bus.dispatch_pending(allowed_access=FULL)
+        dispatched = bus.dispatch_pending(allowed_access=FULL, authorization=AUTH)
         by_name = {event.name: event for event in dispatched}
         secret = by_name["custom.secret"]
         self.assertEqual(
@@ -198,8 +205,8 @@ class AuthorizedCallerTests(unittest.TestCase):
 
     def test_dispatch_pending_for_matches_keyword_form(self) -> None:
         self.assertEqual(
-            _bus_with_mixed_events().dispatch_pending_for(FULL),
-            _bus_with_mixed_events().dispatch_pending(allowed_access=FULL),
+            _bus_with_mixed_events().dispatch_pending_for(FULL, authorization=AUTH),
+            _bus_with_mixed_events().dispatch_pending(allowed_access=FULL, authorization=AUTH),
         )
         self.assertEqual(
             _bus_with_mixed_events().dispatch_pending_for(),
@@ -217,7 +224,7 @@ class AuthorizedCallerTests(unittest.TestCase):
         bus.subscribe(
             "custom.secret",
             lambda event: authorized_received.append(event),
-            allowed_access=FULL,
+            allowed_access=FULL, authorization=AUTH,
         )
         dispatched = bus.dispatch_pending()
         self.assertEqual(public_received, [])
@@ -282,7 +289,7 @@ class RetryAndDiagnosisTests(unittest.TestCase):
         def failing(event):
             raise RuntimeError("handler exploded")
 
-        bus.subscribe("custom.secret", failing, allowed_access=FULL)
+        bus.subscribe("custom.secret", failing, allowed_access=FULL, authorization=AUTH)
         bus.subscribe("custom.clean", lambda event: good_received.append(event.name))
         bus.publish(
             1, "custom.secret",
@@ -354,7 +361,7 @@ class WorldIntegrationTests(unittest.TestCase):
         self.assertEqual(
             world.recent_events[0].payload, {"redacted": True}
         )
-        full = world.recent_events_for(FULL)
+        full = world.recent_events_for(FULL, authorization=AUTH)
         self.assertEqual(
             full[0].payload,
             {"goal_distance": 307, "cell": {"x": 137, "y": 211}},
@@ -377,7 +384,7 @@ class WorldIntegrationTests(unittest.TestCase):
             {"goal_distance": SECRET_DISTANCE},
             access_class=AccessClass.PUBLIC,
         )
-        authorized = world.dispatch_reported_events(allowed_access=FULL)
+        authorized = world.dispatch_reported_events(allowed_access=FULL, authorization=AUTH)
         self.assertEqual(authorized[0].payload, {"goal_distance": 307})
 
 

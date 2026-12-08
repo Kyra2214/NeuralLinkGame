@@ -24,7 +24,15 @@ confunda o segredo com sequência, tick ou outros números do envelope.
 
 import json
 
-from neural_link_game.engine.events import AccessClass, ContentRefusal, EventBus
+from neural_link_game.engine.events import (
+    AccessClass,
+    ContentRefusal,
+    EventBus,
+    issue_evaluator_authorization,
+)
+
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
 
 ALL = frozenset(AccessClass)
 PUBLIC_ONLY = frozenset({AccessClass.PUBLIC})
@@ -152,7 +160,7 @@ def test_secret_handler_failure_is_redacted_in_the_failures_property():
         calls.append(event.name)
         raise RuntimeError("transient")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert calls == ["x"]
@@ -175,7 +183,7 @@ def test_secret_handler_failure_is_excluded_from_the_snapshot():
     def failing(event):
         raise RuntimeError("transient")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     snapshot = bus.failures_snapshot()
@@ -229,7 +237,7 @@ def test_retry_of_secret_failure_delivers_only_to_the_authorized_handler():
     def public_handler(event):
         calls.append(("public", event.name))
 
-    bus.subscribe("x", flaky, allowed_access=ALL)
+    bus.subscribe("x", flaky, allowed_access=ALL, authorization=AUTH)
     bus.subscribe("x", public_handler)  # só PUBLIC
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
@@ -256,7 +264,7 @@ def test_retry_failed_return_value_is_redacted():
     def failing(event):
         raise RuntimeError("always")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     remaining = bus.retry_failed()
@@ -275,7 +283,7 @@ def test_public_half_of_a_failure_stays_visible():
     def failing(event):
         raise RuntimeError("transient")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", {"count": 3}, access_class=AccessClass.PUBLIC,
                 consequence={"cell": {"x": 211, "y": 307}})
     bus.dispatch_pending()
@@ -285,7 +293,7 @@ def test_public_half_of_a_failure_stays_visible():
     assert view.consequence == {"redacted": True}
 
     bus2 = EventBus()
-    bus2.subscribe("x", failing, allowed_access=ALL)
+    bus2.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus2.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC,
                  consequence={"status": "ok"})
     bus2.dispatch_pending()
@@ -333,7 +341,7 @@ def test_mixed_snapshot_keeps_public_and_excludes_secret():
     def failing(event):
         raise RuntimeError("transient")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", {"value": 3}, access_class=AccessClass.PUBLIC)
     bus.publish(2, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()

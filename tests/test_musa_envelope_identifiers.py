@@ -32,8 +32,11 @@ import pytest
 
 from neural_link_game.engine.events import (
     AccessClass, EventBus, WorldEvent, authorized_event_view, envelope_class,
-    redacted_event, REDACTED_IDENTIFIER,
+    issue_evaluator_authorization, redacted_event, REDACTED_IDENTIFIER,
 )
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
+
 from neural_link_game.engine.recording import (
     EpisodeRecorder, load_episode_record,
 )
@@ -218,7 +221,7 @@ class RedactedViewTests(unittest.TestCase):
 
     def test_authorized_full_view_preserves_identifiers(self) -> None:
         event = _event(**_secret_envelope())
-        view = authorized_event_view(event, FULL)
+        view = authorized_event_view(event, FULL, authorization=AUTH)
         self.assertIs(view, event)
         self.assertEqual(view.target_id, SECRET_CELL_ID)
         self.assertEqual(view.action_id, SECRET_SPATIAL_ID)
@@ -269,7 +272,7 @@ class RedactedViewTests(unittest.TestCase):
         self.assertIsNone(view.experiment_id)
         self.assertEqual(view.provenance, (REDACTED_IDENTIFIER, "world"))
         _assert_no_secret(_dump(view))
-        full = authorized_event_view(event, FULL)
+        full = authorized_event_view(event, FULL, authorization=AUTH)
         self.assertIs(full, event)
         self.assertEqual(full.payload["goal_distance"], SECRET_DISTANCE)
         self.assertEqual(full.target_id, SECRET_CELL_ID)
@@ -282,7 +285,7 @@ class RedactedViewTests(unittest.TestCase):
         self.assertIsNone(view.experiment_id)
         self.assertIsNone(view.episode_id)
         _assert_no_secret(_dump(view))
-        self.assertIs(authorized_event_view(event, FULL), event)
+        self.assertIs(authorized_event_view(event, FULL, authorization=AUTH), event)
 
     def test_provenance_mixed_entries_only_secret_ones_redacted(self) -> None:
         event = _event(**_opaque_envelope(
@@ -329,7 +332,7 @@ class DeliveryTests(unittest.TestCase):
         seen = []
         bus.subscribe(
             "entity.activated", lambda event: seen.append(event),
-            allowed_access=FULL,
+            allowed_access=FULL, authorization=AUTH,
         )
         bus.publish(
             5, "entity.activated", {"note": "ok"},
@@ -359,7 +362,7 @@ class DeliveryTests(unittest.TestCase):
             5, "entity.activated", {"note": "ok"},
             access_class=AccessClass.PUBLIC, **_secret_envelope(),
         )
-        dispatched_full = bus2.dispatch_pending_for(FULL)
+        dispatched_full = bus2.dispatch_pending_for(FULL, authorization=AUTH)
         self.assertEqual(dispatched_full[0].target_id, SECRET_CELL_ID)
         self.assertEqual(dispatched_full[0].provenance, (SECRET_SENSOR, "world"))
 
@@ -381,7 +384,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(events[0].provenance, (REDACTED_IDENTIFIER, "world"))
         self.assertEqual(events[0].actor_id, "agent-1")
         _assert_no_secret(_dump(events))
-        full = [e for e in world.recent_events_for(FULL)
+        full = [e for e in world.recent_events_for(FULL, authorization=AUTH)
                 if e.name == "entity.activated"]
         self.assertEqual(full[0].target_id, SECRET_CELL_ID)
         self.assertEqual(full[0].provenance, (SECRET_SENSOR, "world"))
@@ -396,7 +399,7 @@ class SnapshotRestoreTests(unittest.TestCase):
             calls.append(event)
             raise RuntimeError("boom")
 
-        bus.subscribe("entity.activated", failing, allowed_access=FULL)
+        bus.subscribe("entity.activated", failing, allowed_access=FULL, authorization=AUTH)
         bus.publish(
             5, "entity.activated", {"note": "ok"},
             access_class=AccessClass.PUBLIC, **_secret_envelope(),
@@ -412,7 +415,7 @@ class SnapshotRestoreTests(unittest.TestCase):
         )
 
         restored = EventBus()
-        restored.subscribe("entity.activated", failing, allowed_access=FULL)
+        restored.subscribe("entity.activated", failing, allowed_access=FULL, authorization=AUTH)
         restored.restore_failures_snapshot(snapshot)
         # A restauração não ressuscita o identificador: a visão legível
         # continua redigida e o retry entrega o evento como restaurado.
@@ -517,8 +520,8 @@ class RetryDiagnosisTests(unittest.TestCase):
         def ok(event):
             received.append(event)
 
-        bus.subscribe("entity.activated", failing, allowed_access=FULL)
-        bus.subscribe("entity.activated", ok, allowed_access=FULL)
+        bus.subscribe("entity.activated", failing, allowed_access=FULL, authorization=AUTH)
+        bus.subscribe("entity.activated", ok, allowed_access=FULL, authorization=AUTH)
         bus.publish(
             5, "entity.activated", {"note": "ok"},
             access_class=AccessClass.PUBLIC, **_secret_envelope(),
@@ -570,7 +573,7 @@ class IsolationRecordingTests(unittest.TestCase):
             code_version="test", episode_id="episode-1",
         )
         bus = EventBus()
-        recorder.attach(bus)
+        recorder.attach(bus, authorization=AUTH)
         bus.publish(
             2, "probe.secret", {"note": "ok"},
             access_class=AccessClass.PUBLIC, **_secret_envelope(),

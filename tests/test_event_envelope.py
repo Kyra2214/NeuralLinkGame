@@ -3,7 +3,13 @@ from dataclasses import replace
 
 import pytest
 
-from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
+from neural_link_game.engine.events import (
+    AccessClass, EventBus, WorldEvent, issue_evaluator_authorization,
+)
+
+# Módulo 23: o recorder é auditor — o attach assina FULL e apresenta
+# a capability do avaliador.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.recording import EpisodeRecorder
 from neural_link_game.engine.world import World
 from neural_link_game.examples.reference_maps import create_simple_route_phase
@@ -156,7 +162,7 @@ def test_episode_recorder_persists_the_full_event_envelope():
         episode_id="episode-1",
     )
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     bus.publish(
         2, "interaction.result", {"extension": {"kept": True}},
         experiment_id="experiment-1", episode_id="episode-1", actor_id="agent-a",

@@ -32,6 +32,105 @@ _CLASS_RANK = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Papel de avaliador (módulo 23)
+#
+# Até o módulo 22, a "autorização" era um conjunto autodeclarado:
+# qualquer código em processo que segurasse o bus/o mundo montava
+# ``frozenset(AccessClass)`` e recebia o evento secreto integral
+# (C1/C2/D2) ou assinava DEBUG/MISSION_SECRET (D3). Um conjunto é um
+# valor público — montável por qualquer importador — e por isso era uma
+# chave-mestra ao alcance de todos.
+#
+# A autorização para acesso total passa a ser um PAPEL, não um conjunto:
+# :class:`EvaluatorAuthorization` é uma capability selada — só
+# :func:`issue_evaluator_authorization` a constrói, e o construtor recusa
+# qualquer token que não seja o token privado deste módulo. O conjunto
+# declarado (``allowed_access``) continua dizendo O QUÊ o portador pode
+# receber; a capability diz QUEM ele é. Sem ela, o teto efetivo de
+# qualquer leitura/assinatura é PUBLIC: um detentor comum que declare
+# FULL recebe visões redigidas, não o evento integral; assinar
+# DEBUG/MISSION_SECRET sem ela é recusado.
+#
+# Limite honesto: em Python não há privacidade real — um código em
+# processo determinado pode importar o emissor e cunhar a capability, ou
+# ler atributos privados. O que a capability fecha é a
+# AUTO-autorização pela API pública: ela não é mais expressável com
+# valores públicos (``frozenset(AccessClass)``), exige importar
+# explicitamente o emissor do avaliador, e cada portador é auditável
+# (``grep issue_evaluator_authorization`` mostra todos). A fronteira do
+# processo (C3) continua documentada nos módulos 13–15/17/20.
+# ---------------------------------------------------------------------------
+_EVALUATOR_TOKEN = object()
+
+
+class EvaluatorAuthorization:
+    """Capability selada do papel de avaliador (módulo 23).
+
+    Só :func:`issue_evaluator_authorization` constrói uma instância
+    válida: o construtor recusa qualquer token que não seja o token
+    privado deste módulo. A instância não carrega nenhum dado além do
+    próprio papel — não é identidade, não expira e não é revogável
+    (a revogação é a re-assinatura com conjunto menor, módulo 15).
+    """
+
+    __slots__ = ("_token",)
+
+    def __init__(self, token: object) -> None:
+        if token is not _EVALUATOR_TOKEN:
+            raise ValueError(
+                "EvaluatorAuthorization só pode ser emitida por "
+                "issue_evaluator_authorization()."
+            )
+        self._token = token
+
+    def __copy__(self) -> "EvaluatorAuthorization":
+        # A capability é um papel, não um valor: uma cópia do detentor
+        # legítimo continua sendo a mesma capability. Sem isto, o
+        # ``deepcopy`` de um World/EventBus (retomada de experimento)
+        # copiaria o token e a cópia deixaria de ser reconhecida.
+        return self
+
+    def __deepcopy__(self, _memo: dict[int, Any]) -> "EvaluatorAuthorization":
+        return self
+
+    def __reduce__(self) -> tuple[Any, tuple[()]]:
+        # Idem para o pickle: a retomada de experimento serializa a
+        # população inteira (mundos e barramentos incluídos). O unpickle
+        # re-emite a capability a partir do token do módulo — a mesma
+        # identidade, não uma nova autoridade: quem despickla já executa
+        # código arbitrário (o pickle não é fronteira de segurança), e
+        # só quem já detinha a capability a recupera.
+        return (issue_evaluator_authorization, ())
+
+
+def issue_evaluator_authorization() -> EvaluatorAuthorization:
+    """Emite a capability do papel de avaliador.
+
+    Quem emite é o avaliador: o ``World`` (para o seu próprio despacho
+    interno), o ``EpisodeRunner`` (para si e para os sistemas que
+    constrói) e os serviços do operador (``LiveRun``). Cérebros, sensores
+    e plugins NÃO recebem a capability na construção — é por isso que a
+    auto-autorização deixa de ser expressável pela API pública.
+    """
+    return EvaluatorAuthorization(_EVALUATOR_TOKEN)
+
+
+def is_evaluator_authorization(value: Any) -> bool:
+    """True só para uma capability genuína do avaliador."""
+    return (
+        isinstance(value, EvaluatorAuthorization)
+        and value._token is _EVALUATOR_TOKEN
+    )
+
+
+def _requires_evaluator(allowed: frozenset[AccessClass]) -> bool:
+    """True quando o conjunto declarado pede alguma classe acima de PUBLIC."""
+    return any(
+        _CLASS_RANK[item] > _CLASS_RANK[AccessClass.PUBLIC] for item in allowed
+    )
+
+
 # Campos identificadores do envelope (módulo 19): os campos de
 # :class:`WorldEvent` que identificam o experimento, o episódio, os
 # participantes e a cadeia de decisão/ação — e que, por isso, precisam de
@@ -767,6 +866,7 @@ def normalize_allowed_access(
 def authorized_event_view(
     event: WorldEvent,
     allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    authorization: EvaluatorAuthorization | None = None,
 ) -> WorldEvent:
     """Visão autorizada de um evento no ponto de acesso (módulo 17).
 
@@ -789,6 +889,18 @@ def authorized_event_view(
       e cada identificador que codifica o segredo vira ``None`` (ou o
       marcador, na provenance).
 
+    Módulo 23 — o conjunto declarado deixou de ser a autorização: ele
+    diz O QUÊ o leitor pede, mas só a capability do avaliador
+    (``authorization=``) autoriza conteúdo acima de PUBLIC. Sem ela, o
+    teto efetivo é PUBLIC — um detentor comum que declare FULL recebe
+    visões redigidas, não o evento integral (C2/D2). É por isso que o
+    ``ContactSensor`` continua funcionando sem capability: ele só consome
+    eventos de conteúdo PUBLIC (``entity.died``/``collision.resolved``
+    pelo nome e por ids); o conjunto {RESTRICTED, MISSION_SECRET} que
+    ele declara continua valendo como filtro de classe declarada, e o
+    conteúdo secreto continua redigido. O avaliador apresenta a
+    capability e mantém o teto do conjunto declarado.
+
     A redação é por CONTEÚDO, não por rótulo: um evento declarado
     MISSION_SECRET com conteúdo PUBLIC continua visível (o conteúdo é
     que decide, módulos 01/09), e um evento declarado PUBLIC com
@@ -804,9 +916,16 @@ def authorized_event_view(
     """
     allowed = normalize_allowed_access(allowed_access)
     max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
+    effective = _effective_class(event)
     if (
         event.access_class in allowed
-        and _CLASS_RANK[_effective_class(event)] <= _CLASS_RANK[max_allowed]
+        and (
+            effective is AccessClass.PUBLIC
+            or (
+                is_evaluator_authorization(authorization)
+                and _CLASS_RANK[effective] <= _CLASS_RANK[max_allowed]
+            )
+        )
     ):
         return event
     return _redacted_event(event)
@@ -868,10 +987,22 @@ class EventBus:
         if type(require_context) is not bool:
             raise ValueError("require_context deve ser booleano.")
         self._queue: deque[WorldEvent] = deque()
-        # Por evento: (handler, classes de acesso que o handler pode receber).
+        # Por evento: (handler, classes de acesso que o handler pode
+        # receber, capability do avaliador apresentada na assinatura).
         # A autorização é decidida no ponto de acesso: um handler só recebe
-        # eventos cuja classe declarou explicitamente (módulo 06, 2026-12-08).
-        self._handlers: dict[str, list[tuple[EventHandler, frozenset[AccessClass]]]] = {}
+        # eventos cuja classe declarou explicitamente (módulo 06, 2026-12-08)
+        # — e, desde o módulo 23, só recebe conteúdo acima de PUBLIC quando
+        # a assinatura apresentou a capability do avaliador (a capability
+        # fica guardada com a assinatura e é revalidada a cada entrega e
+        # retry, ver :meth:`_deliver`).
+        self._handlers: dict[str, list[tuple[EventHandler, frozenset[AccessClass], EvaluatorAuthorization | None]]] = {}
+        # Capability do avaliador para uso INTERNO do bus (módulo 23): o
+        # despacho público (:meth:`dispatch_pending`) precisa esvaziar a
+        # fila e entregar aos handlers — uma operação do avaliador — sem
+        # exigir que o chamador apresente a capability (o retorno continua
+        # sendo a visão autorizada do chamador). O atributo é privado e
+        # nunca exposto: quem segura o bus não o obtém pela API pública.
+        self._evaluator_authorization = issue_evaluator_authorization()
         self._failures: list[DispatchFailure] = []
         # Recusas de conteúdo (módulo 10, corrigidas no módulo 13): entregas
         # bloqueadas porque a classe do conteúdo excede o conjunto permitido
@@ -903,6 +1034,7 @@ class EventBus:
         handler: EventHandler,
         *,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> None:
         """Assina eventos declarando as classes de acesso autorizadas.
 
@@ -911,6 +1043,14 @@ class EventBus:
         RESTRICTED, MISSION_SECRET ou DEBUG por acidente. Quem precisa de
         mais — gravação de auditoria, visão do operador — declara o conjunto
         completo no ponto de assinatura.
+
+        Módulo 23 — o conjunto declarado deixou de ser a autorização:
+        assinar qualquer classe acima de PUBLIC exige apresentar a
+        capability do avaliador (``authorization=``); sem ela, a
+        assinatura é recusada (``ValueError``). Um detentor comum do bus
+        não se auto-autoriza mais com ``frozenset(AccessClass)`` (C2/D2).
+        A capability fica guardada com a assinatura e é revalidada a cada
+        entrega e retry (:meth:`_deliver`).
 
         Re-assinatura (módulo 15): a declaração mais recente é a
         autorização vigente — re-assinar o mesmo handler com outro
@@ -928,20 +1068,26 @@ class EventBus:
             allowed = frozenset(allowed_access)
             if not allowed or any(not isinstance(item, AccessClass) for item in allowed):
                 raise ValueError("allowed_access deve ser um conjunto não vazio de AccessClass.")
+        if _requires_evaluator(allowed) and not is_evaluator_authorization(authorization):
+            raise ValueError(
+                "Assinar classes acima de PUBLIC exige a capability do "
+                "avaliador (authorization=): o conjunto declarado não é "
+                "autorização."
+            )
         handlers = self._handlers.setdefault(event_name, [])
-        for index, (registered, _) in enumerate(handlers):
+        for index, (registered, _, _) in enumerate(handlers):
             if registered == handler:
-                handlers[index] = (registered, allowed)
+                handlers[index] = (registered, allowed, authorization)
                 break
         else:
-            handlers.append((handler, allowed))
+            handlers.append((handler, allowed, authorization))
 
     def unsubscribe(self, event_name: str, handler: EventHandler) -> None:
         handlers = self._handlers.get(event_name)
         if handlers:
             self._handlers[event_name] = [
-                (registered, allowed)
-                for registered, allowed in handlers
+                (registered, allowed, authorization)
+                for registered, allowed, authorization in handlers
                 if registered != handler
             ]
 
@@ -983,10 +1129,29 @@ class EventBus:
         allowed = {
             "experiment_id", "episode_id", "actor_id", "target_id", "decision_id",
             "action_id", "consequence", "access_class", "schema_version", "provenance",
+            # Módulo 23: a capability do avaliador viaja como metadado de
+            # publicação (não é campo do evento — é consumida aqui e
+            # descartada antes da construção do WorldEvent).
+            "authorization",
         }
         unknown = set(metadata) - allowed
         if unknown:
             raise ValueError(f"Metadados de evento desconhecidos: {sorted(unknown)}")
+        # Módulo 23 (D3): assinar DEBUG/MISSION_SECRET exige o papel de
+        # avaliador — um produtor arbitrário não forja mais
+        # ``objective.completed``/``goal.reached`` nem esconde conteúdo
+        # PUBLIC por superclassificação. PUBLIC/INDIVIDUAL/RESTRICTED
+        # continuam assináveis por declaração (o conteúdo continua sendo
+        # verificado na entrega, módulos 06/10/19).
+        access_class = metadata.get("access_class")
+        if access_class in {AccessClass.DEBUG, AccessClass.MISSION_SECRET}:
+            if not is_evaluator_authorization(metadata.get("authorization")):
+                raise ValueError(
+                    "Assinar DEBUG/MISSION_SECRET exige a capability do "
+                    "avaliador (authorization=): a classe restrita não é "
+                    "autodeclarada pelo produtor."
+                )
+        metadata.pop("authorization", None)
         if self.require_context:
             missing = tuple(
                 name for name in ("experiment_id", "episode_id", "access_class")
@@ -1012,6 +1177,7 @@ class EventBus:
         self,
         *,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[WorldEvent, ...]:
         """Despacha os eventos pendentes e devolve a visão autorizada do chamador.
 
@@ -1036,35 +1202,62 @@ class EventBus:
         marcador ``{"redacted": True}``; nome, sequência, tick, ids e
         classe declarada continuam visíveis — o evento nunca some do
         retorno, só o conteúdo secreto. Quem precisa do evento inteiro
-        declara a autorização no ponto de chamada, via
-        ``allowed_access=`` ou :meth:`dispatch_pending_for`.
+        declara o conjunto no ponto de chamada, via
+        ``allowed_access=``, e apresenta a capability do avaliador
+        (``authorization=``, módulo 23): sem ela, o teto efetivo é
+        PUBLIC mesmo com o conjunto FULL — um detentor comum não obtém
+        o evento integral (C2/D2).
         """
         allowed = normalize_allowed_access(allowed_access)
-        dispatched = self._dispatch_pending_full()
-        return tuple(authorized_event_view(event, allowed) for event in dispatched)
+        dispatched = self._dispatch_pending_full(
+            authorization=self._evaluator_authorization
+        )
+        return tuple(
+            authorized_event_view(event, allowed, authorization=authorization)
+            for event in dispatched
+        )
 
     def dispatch_pending_for(
         self,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[WorldEvent, ...]:
         """Despacha os eventos pendentes para um chamador com autorização declarada.
 
         Espelho de ``World.recent_events_for`` (módulo 17): a autorização
         é declarada no ponto de chamada, nunca implícita. ``None`` é o
-        padrão fechado (só conteúdo PUBLIC).
+        padrão fechado (só conteúdo PUBLIC). Módulo 23: o conjunto
+        declarado diz O QUÊ o chamador pede; a capability do avaliador
+        (``authorization=``) é o que autoriza conteúdo acima de PUBLIC.
         """
-        return self.dispatch_pending(allowed_access=allowed_access)
+        return self.dispatch_pending(
+            allowed_access=allowed_access, authorization=authorization
+        )
 
-    def _dispatch_pending_full(self) -> tuple[WorldEvent, ...]:
+    def _dispatch_pending_full(
+        self, authorization: EvaluatorAuthorization | None = None,
+    ) -> tuple[WorldEvent, ...]:
         """Despacho interno: esvazia a fila, entrega aos handlers, devolve os eventos inteiros.
 
-        Uso exclusivamente interno de :mod:`neural_link_game.engine.world`:
-        ``finish_step``/``dispatch_reported_events`` guardam os eventos
-        inteiros no tuplo interno ``World._recent_events`` — fronteira do
-        processo (módulos 13–15/17), nunca superfície legível. Nada fora
-        de ``engine/world.py`` deve chamá-lo: o ponto de acesso público
-        é :meth:`dispatch_pending`, que devolve a visão autorizada.
+        Módulo 23 (C1): o despacho integral exige a capability do
+        avaliador — um detentor comum do bus que o chame diretamente é
+        recusado (``ValueError``). O uso interno continua: ``World``
+        (``finish_step``/``dispatch_reported_events``) apresenta a sua
+        própria capability para guardar os eventos inteiros no tuplo
+        interno ``World._recent_events`` — fronteira do processo
+        (módulos 13–15/17), nunca superfície legível — e
+        :meth:`dispatch_pending` apresenta a capability interna do bus
+        para o seu próprio esvaziamento (o retorno continua sendo a
+        visão autorizada do chamador). Nada fora de ``engine/world.py``
+        e do próprio bus deve chamá-lo: o ponto de acesso público é
+        :meth:`dispatch_pending`, que devolve a visão autorizada.
         """
+        if not is_evaluator_authorization(authorization):
+            raise ValueError(
+                "O despacho integral exige a capability do avaliador "
+                "(authorization=): use dispatch_pending(), que devolve a "
+                "visão autorizada do chamador."
+            )
         dispatched: list[WorldEvent] = []
         while self._queue:
             event = self._queue.popleft()
@@ -1075,14 +1268,16 @@ class EventBus:
             # com o conjunto permitido de cada handler.
             content_class = _content_class(event)
             envelope = _envelope_class(event)
-            for handler, allowed in tuple(self._handlers.get(event.name, ())):
+            for handler, allowed, handler_authorization in tuple(self._handlers.get(event.name, ())):
                 self._deliver(
                     event, handler, allowed,
+                    authorization=handler_authorization,
                     content_class=content_class, envelope_class=envelope,
                 )
-            for handler, allowed in tuple(self._handlers.get("*", ())):
+            for handler, allowed, handler_authorization in tuple(self._handlers.get("*", ())):
                 self._deliver(
                     event, handler, allowed,
+                    authorization=handler_authorization,
                     content_class=content_class, envelope_class=envelope,
                 )
         return tuple(dispatched)
@@ -1093,6 +1288,7 @@ class EventBus:
         handler: EventHandler,
         allowed: frozenset[AccessClass],
         *,
+        authorization: EvaluatorAuthorization | None = None,
         content_class: AccessClass | None = None,
         envelope_class: AccessClass | None = None,
         attempts: int = 0,
@@ -1154,7 +1350,18 @@ class EventBus:
             else envelope_class
         )
         max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
-        if _CLASS_RANK[effective_class] > _CLASS_RANK[max_allowed]:
+        # Módulo 23 — revalidação do papel a cada entrega (e retry): o
+        # conjunto declarado diz O QUÊ o handler pede, mas conteúdo acima
+        # de PUBLIC só é entregue quando a assinatura guardada apresentou
+        # a capability do avaliador. ``subscribe`` já recusa criar essa
+        # assinatura sem capability; este cheque é a defesa em profundidade
+        # no ponto de entrega — uma assinatura adulterada (ou legada, sem
+        # capability guardada) nunca entrega conteúdo restrito, e o retry
+        # reavalia do mesmo jeito porque passa pela mesma entrega.
+        if _CLASS_RANK[effective_class] > _CLASS_RANK[max_allowed] or (
+            _CLASS_RANK[effective_class] > _CLASS_RANK[AccessClass.PUBLIC]
+            and not is_evaluator_authorization(authorization)
+        ):
             # Registro de recusa SÓ METADADOS (módulo 13): nome, sequência,
             # tick, handler, classe declarada, classe do conteúdo, conjunto
             # permitido e motivo — nunca o payload nem a consequence. O
@@ -1346,7 +1553,7 @@ class EventBus:
                         attempts=failure.attempts,
                     )
                 continue
-            handler, allowed = entry
+            handler, allowed, authorization = entry
             content_class = _content_class(failure.event)
             envelope = _envelope_class(failure.event)
             effective_class = (
@@ -1357,6 +1564,7 @@ class EventBus:
             before = len(self._failures)
             outcome = self._deliver(
                 failure.event, handler, allowed,
+                authorization=authorization,
                 content_class=content_class, envelope_class=envelope,
                 attempts=failure.attempts,
             )

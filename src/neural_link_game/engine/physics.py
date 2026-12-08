@@ -11,7 +11,7 @@ from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
-from neural_link_game.engine.events import AccessClass
+from neural_link_game.engine.events import AccessClass, EvaluatorAuthorization
 from neural_link_game.engine.world import World
 
 
@@ -51,8 +51,17 @@ class Contact:
 class PhysicsSystem:
     """Integra movimento e resolve contatos de círculos com círculos/retângulos."""
 
-    def __init__(self, bounds: WorldBounds | None = None) -> None:
+    def __init__(
+        self,
+        bounds: WorldBounds | None = None,
+        authorization: EvaluatorAuthorization | None = None,
+    ) -> None:
         self.bounds = bounds
+        # Capability do avaliador (módulo 23): sem ela, o sistema não
+        # assina MISSION_SECRET (``goal.reached``) — o runner a entrega
+        # na construção; construído sem ela, só publica
+        # PUBLIC/INDIVIDUAL/RESTRICTED.
+        self._authorization = authorization
         self._active_zone_contacts: set[tuple[str, str]] = set()
         self.last_contacts: tuple[Contact, ...] = ()
         self.last_candidate_pairs = 0
@@ -180,15 +189,27 @@ class PhysicsSystem:
         self._process_zones(world, zone_actors, entities)
         self.last_contacts = tuple(contacts)
         for contact in contacts:
+            # Módulo 23: o payload carrega só a identidade da colisão
+            # (participantes, penetração, causa — conteúdo PUBLIC); a
+            # geometria (vetor normal, lista de 2 floats) vive na
+            # consequence — a classificação unificada trata qualquer lista
+            # de 2 números como forma sensível (falha fechada, módulo 01),
+            # então o normal no payload tornava o evento inteiro secreto e
+            # o ContactSensor (lado do indivíduo, sem capability) deixava
+            # de detectar a colisão. A redação é por metade (módulo 16):
+            # sem capability, o sensor vê os participantes e o avaliador
+            # (com capability) vê também a geometria. Nenhum leitor em
+            # src lia payload["normal"] — o ScoreTracker só lê
+            # entity_a/entity_b.
             world.emit_event(
                 "collision.resolved",
                 {
                     "entity_a": contact.entity_a,
                     "entity_b": contact.entity_b,
-                    "normal": [contact.normal.x, contact.normal.y],
                     "penetration": contact.penetration,
                     "cause": contact.cause,
                 },
+                consequence={"normal": [contact.normal.x, contact.normal.y]},
                 access_class=AccessClass.RESTRICTED,
             )
 
@@ -575,6 +596,9 @@ class PhysicsSystem:
                         if zone.kind == ZoneKind.GOAL
                         else AccessClass.RESTRICTED
                     ),
+                    # Módulo 23: "zone.enter" numa zona GOAL é assinado
+                    # MISSION_SECRET — exige a capability do avaliador.
+                    authorization=self._authorization,
                 )
                 if zone.kind == ZoneKind.DANGER and zone_entity.components.try_get(TrapState) is None:
                     world.emit_event(
@@ -587,5 +611,6 @@ class PhysicsSystem:
                         "goal.reached",
                         {"entity_id": individual.entity_id, "zone_id": zone_entity.entity_id},
                         access_class=AccessClass.MISSION_SECRET,
+                        authorization=self._authorization,
                     )
         self._active_zone_contacts = current_contacts

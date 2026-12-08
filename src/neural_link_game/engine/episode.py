@@ -23,7 +23,7 @@ from neural_link_game.domain.objectives import (
     ObjectiveKind,
 )
 from neural_link_game.contracts import BrainPort
-from neural_link_game.engine.events import AccessClass
+from neural_link_game.engine.events import AccessClass, issue_evaluator_authorization
 from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
@@ -358,6 +358,12 @@ class EpisodeRunner:
         self.agent = self.world.get_entity(self.agent_id)
         self.brain_id: str | None = None
         self.generation = 0
+        # Papel de avaliador (módulo 23): o runner É o avaliador — emite
+        # a capability para si e a entrega, na construção, aos sistemas
+        # que constrói (objetivos, física) e ao gravador auditor.
+        # Cérebros e sensores nunca a recebem: é por isso que a
+        # auto-autorização deixa de ser expressável pela API pública.
+        self._evaluator_authorization = issue_evaluator_authorization()
         if not isinstance(self.agent, ModularIndividual):
             raise TypeError("O indivíduo carregado não implementa ModularIndividual.")
         self._normalize_spawn_inside_world()
@@ -383,9 +389,11 @@ class EpisodeRunner:
             self.agent_id,
             shared_objective_board=shared_objective_board,
             member_id=individual_id,
+            authorization=self._evaluator_authorization,
         )
         self.physics = PhysicsSystem(
-            WorldBounds(0, 0, phase.world_width, phase.world_height)
+            WorldBounds(0, 0, phase.world_width, phase.world_height),
+            authorization=self._evaluator_authorization,
         )
         self.scenario = ScenarioSystem()
         self.episode_id = uuid4().hex
@@ -412,7 +420,7 @@ class EpisodeRunner:
         self.recorder.set_metadata("fixed_delta_seconds", self.config.fixed_delta_seconds)
         self.recorder.set_metadata("max_steps_per_episode", self.config.max_steps_per_episode)
         self.recorder.set_metadata("max_duration_seconds", self.config.max_duration_seconds)
-        self.recorder.attach(self.world.events)
+        self.recorder.attach(self.world.events, authorization=self._evaluator_authorization)
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
         # Captura do __init__: as flags de interface ainda não existem
@@ -551,6 +559,18 @@ class EpisodeRunner:
             "messages_sent": 0, "messages_received": 0, "unknown_messages": 0,
             "actions_reused": 0
         }
+
+    def _evaluator_events(self) -> tuple[Any, ...]:
+        """Eventos recentes com a autorização do avaliador (módulo 23).
+
+        O conjunto declarado (``_EVALUATOR_ACCESS``) diz O QUÊ o runner
+        pede; a capability guardada na construção diz QUEM ele é. Sem
+        ela, o teto efetivo seria PUBLIC e o ``ScoreTracker``/a memória
+        de aprendizagem deixariam de ver os eventos inteiros.
+        """
+        return self.world.recent_events_for(
+            _EVALUATOR_ACCESS, authorization=self._evaluator_authorization
+        )
 
     def _normalize_spawn_inside_world(self) -> None:
         """Evita que a correção de borda no primeiro tick conte como caminhada."""
@@ -919,7 +939,7 @@ class EpisodeRunner:
             source=action_source,
         )
         self.world.finish_step()
-        self.score_tracker.consume(self.world.recent_events_for(_EVALUATOR_ACCESS), self.world)
+        self.score_tracker.consume(self._evaluator_events(), self.world)
         previous_cell = world_to_cell(previous_position.x, previous_position.y)
         current_position = self.agent.transform.position
         current_cell = world_to_cell(current_position.x, current_position.y)
@@ -966,7 +986,7 @@ class EpisodeRunner:
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
         if self.discovery_classifier is not None and decision_context_id:
-            for event in self.world.recent_events_for(_EVALUATOR_ACCESS):
+            for event in self._evaluator_events():
                 if (
                     event.name != "item.collected"
                     or event.payload.get("agent_id") != self.agent_id
@@ -989,7 +1009,7 @@ class EpisodeRunner:
                     },
                 )
         if self.discovery_classifier is not None and decision_context_id:
-            for event in self.world.recent_events_for(_EVALUATOR_ACCESS):
+            for event in self._evaluator_events():
                 if (
                     event.name != "door.opened"
                     or event.payload.get("actor_entity_id") != self.agent_id
@@ -1010,7 +1030,7 @@ class EpisodeRunner:
                     },
                 )
         if self.discovery_classifier is not None and decision_context_id:
-            for event in self.world.recent_events_for(_EVALUATOR_ACCESS):
+            for event in self._evaluator_events():
                 if (
                     event.name != "entity.activated"
                     or event.payload.get("actor_entity_id") != self.agent_id
@@ -1031,7 +1051,7 @@ class EpisodeRunner:
                     },
                 )
         if self.discovery_classifier is not None and decision_context_id and self.objectives.phase_state != "won":
-            for event in self.world.recent_events_for(_EVALUATOR_ACCESS):
+            for event in self._evaluator_events():
                 if (
                     event.name == "objective.completed"
                     and event.payload.get("agent_id") == self.agent_id
@@ -1067,7 +1087,7 @@ class EpisodeRunner:
                 event.payload.get("agent_id") == self.agent_id
                 or event.payload.get("actor_entity_id") == self.agent_id
             )
-            for event in self.world.recent_events_for(_EVALUATOR_ACCESS)
+            for event in self._evaluator_events()
         )
         if distance < 1e-4 and not relevant_interaction:
             self._stationary_steps += 1
@@ -1106,7 +1126,7 @@ class EpisodeRunner:
                 self.collective_communication_stats["messages_sent"] += 1
         valid_exploration = (
             individual_cell_was_unknown
-        ) or bool(produced_information(self.world.recent_events_for(_EVALUATOR_ACCESS), self.agent_id))
+        ) or bool(produced_information(self._evaluator_events(), self.agent_id))
         try:
             pressure_deltas = self.exploration_pressure.advance(
                 tick=self.world.tick,
@@ -1193,7 +1213,7 @@ class EpisodeRunner:
                 },
                 access_class=AccessClass.RESTRICTED,
             )
-            timeout_events = self.world.dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS)
+            timeout_events = self.world.dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS, authorization=self._evaluator_authorization)
             self.score_tracker.consume(timeout_events, self.world)
         elif life_end == LifeEndReason.STEP_LIMIT or self.world.tick >= self.config.max_steps_per_episode:
             self.status = "timeout"
@@ -1216,13 +1236,13 @@ class EpisodeRunner:
             # ``"normal"``, ``discovery.new``), como no ramo
             # ``time_limit`` acima, que já usava
             # ``dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS)``.
-            timeout_events = self.world.events.dispatch_pending(allowed_access=_EVALUATOR_ACCESS)
+            timeout_events = self.world.events.dispatch_pending(allowed_access=_EVALUATOR_ACCESS, authorization=self._evaluator_authorization)
             self.score_tracker.consume(timeout_events, self.world)
 
         reward = self.score_tracker.score - previous_score
         if self.learning_memory is not None:
             learning_effects = {
-                event.name for event in self.world.recent_events_for(_EVALUATOR_ACCESS)
+                event.name for event in self._evaluator_events()
                 if event.name in {
                     "collision.resolved", "discovery.new", "discovery.known",
                     "item.collected", "door.opened", "entity.activated",
@@ -1245,7 +1265,7 @@ class EpisodeRunner:
             }
             relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
             consequence_kinds = sorted({
-                event.name for event in self.world.recent_events_for(_EVALUATOR_ACCESS)
+                event.name for event in self._evaluator_events()
                 if event.name in relevant_events
             })
             if reward != 0.0 or consequence_kinds:
@@ -1299,7 +1319,7 @@ class EpisodeRunner:
                 else:
                     # Controladores externos não possuem saída neural de publicação.
                     self._dispatch_collective_publication(candidate)
-            for event in self.world.recent_events_for(_EVALUATOR_ACCESS):
+            for event in self._evaluator_events():
                 if event.name not in {"item.collected", "door.opened", "entity.activated"}:
                     continue
                 actor_id = (
@@ -1414,7 +1434,7 @@ class EpisodeRunner:
             action=tuple(action),
             novel_for_individual=novel_cell,
             produced_new_information=produced_information(
-                self.world.recent_events_for(_EVALUATOR_ACCESS), self.agent_id
+                self._evaluator_events(), self.agent_id
             ),
             individual_map=self.individual_map,
         )
@@ -2736,7 +2756,7 @@ class EpisodeRunner:
 
     def _dispatch_reported_events(self) -> None:
         """Não perde eventos explícitos reportados no último passo do episódio."""
-        events = self.world.dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS)
+        events = self.world.dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS, authorization=self._evaluator_authorization)
         self.score_tracker.consume(events, self.world)
 
     def attach_brain(

@@ -43,7 +43,11 @@ from neural_link_game.engine.events import (
     AccessClass,
     EventBus,
     SecretFailureDrop,
+    issue_evaluator_authorization,
 )
+
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
 
 ALL = frozenset(AccessClass)
 PUBLIC_ONLY = frozenset({AccessClass.PUBLIC})
@@ -71,7 +75,7 @@ def _bus_with_secret_failure():
         calls.append(event.payload.get("goal_distance"))
         raise RuntimeError("always")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert calls == [137]
@@ -92,7 +96,7 @@ def test_repr_of_secret_event_and_failure_exposes_nothing():
     def failing(event):
         raise RuntimeError("boom")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC,
                 consequence={"cell": {"x": 211, "y": 307}})
     bus.dispatch_pending()
@@ -129,7 +133,7 @@ def test_repr_redacts_each_half_independently():
     def failing(event):
         raise RuntimeError("transient")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", {"count": 3}, access_class=AccessClass.PUBLIC,
                 consequence={"cell": {"x": 211, "y": 307}})
     bus.dispatch_pending()
@@ -140,7 +144,7 @@ def test_repr_redacts_each_half_independently():
     _assert_no_secret(text)
 
     bus2 = EventBus()
-    bus2.subscribe("x", failing, allowed_access=ALL)
+    bus2.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus2.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC,
                  consequence={"status": "ok"})
     bus2.dispatch_pending()
@@ -187,7 +191,7 @@ def test_retry_does_not_deliver_to_handler_re_signed_with_smaller_set():
         if state["fail"]:
             raise RuntimeError("first")
 
-    bus.subscribe("x", flaky, allowed_access=ALL)
+    bus.subscribe("x", flaky, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert calls == [137]
@@ -226,7 +230,7 @@ def test_retry_does_not_deliver_to_recreated_handler_with_same_qualname_and_smal
         return handler
 
     first = make_handler()
-    bus.subscribe("x", first, allowed_access=ALL)
+    bus.subscribe("x", first, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert calls == [137]
@@ -259,7 +263,7 @@ def test_authorization_change_between_attempts_is_a_recorded_content_refusal():
         if state["fail"]:
             raise RuntimeError("first")
 
-    bus.subscribe("x", flaky, allowed_access=ALL)
+    bus.subscribe("x", flaky, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert calls == [137]
@@ -291,13 +295,13 @@ def test_resubscribe_with_larger_set_restores_delivery_and_keeps_order():
         order.append("second")
 
     bus.subscribe("x", first, allowed_access=PUBLIC_ONLY)
-    bus.subscribe("x", second, allowed_access=ALL)
+    bus.subscribe("x", second, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert order == ["second"]  # o primeiro foi recusado (só PUBLIC)
     assert len(bus.content_refusals) == 1
 
-    bus.subscribe("x", first, allowed_access=ALL)  # re-assina maior
+    bus.subscribe("x", first, allowed_access=ALL, authorization=AUTH)  # re-assina maior
     bus.publish(2, "x", dict(SECRET_PAYLOAD), access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert order == ["second", "first", "second"]  # ordem preservada
@@ -319,9 +323,9 @@ def test_declared_class_authorization_loss_on_retry_is_a_recorded_drop():
         if state["fail"]:
             raise RuntimeError("first")
 
-    bus.subscribe("x", flaky, allowed_access=ALL)
+    bus.subscribe("x", flaky, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", dict(SECRET_PAYLOAD),
-                access_class=AccessClass.MISSION_SECRET)
+                access_class=AccessClass.MISSION_SECRET, authorization=AUTH)
     bus.dispatch_pending()
     assert calls == ["x"]
     assert len(bus.failures) == 1
@@ -531,7 +535,7 @@ def test_redacted_marker_record_is_not_resurrected_by_restore():
 
     restored.restore_failures_snapshot(crafted)
     assert restored.failures == ()
-    restored.subscribe("x", handler, allowed_access=ALL)
+    restored.subscribe("x", handler, allowed_access=ALL, authorization=AUTH)
     assert restored.retry_failed() == ()
     assert delivered == []
     _assert_no_secret(_dump(restored.failures_snapshot()))

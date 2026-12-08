@@ -26,6 +26,7 @@ from neural_link_game.engine.events import (
     AccessClass,
     ENVELOPE_IDENTIFIER_FIELDS,
     REDACTED_IDENTIFIER,
+    EvaluatorAuthorization,
     EventBus,
     WorldEvent,
     redacted_event,
@@ -186,7 +187,11 @@ class EpisodeRecorder:
         self._final_individual_state: dict[str, Any] | None = None
         self._attached_bus: EventBus | None = None
 
-    def attach(self, event_bus: EventBus) -> None:
+    def attach(
+        self,
+        event_bus: EventBus,
+        authorization: EvaluatorAuthorization | None = None,
+    ) -> None:
         if self._attached_bus is event_bus:
             return
         self.detach()
@@ -198,7 +203,13 @@ class EpisodeRecorder:
         # PERSISTIDO: o assinante vê tudo (para auditar), mas
         # ``_record_event`` só guarda a visão redigida — o arquivo pode
         # ser copiado, exportado e renderizado sem carregar o segredo.
-        event_bus.subscribe("*", self._record_event, allowed_access=frozenset(AccessClass))
+        # Módulo 23: a assinatura FULL exige a capability do avaliador —
+        # o runner a entrega aqui; sem ela, o attach é recusado.
+        event_bus.subscribe(
+            "*", self._record_event,
+            allowed_access=frozenset(AccessClass),
+            authorization=authorization,
+        )
 
     def detach(self) -> None:
         if self._attached_bus is not None:

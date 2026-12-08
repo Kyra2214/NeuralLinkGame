@@ -27,7 +27,14 @@ entregue a agentes.
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.domain.scoring import ScoreEventKind, ScoreTracker
-from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
+from neural_link_game.engine.events import (
+    AccessClass, EventBus, WorldEvent, issue_evaluator_authorization,
+)
+
+# Módulo 23: estes testes exercem o bus como avaliador — assinaturas
+# acima de PUBLIC e assinaturas de classe restrita pelo produtor
+# apresentam a capability do avaliador.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import (
     _cell_from_discovery_id,
@@ -50,8 +57,9 @@ def test_event_bus_default_is_public_only():
     bus.publish(1, "x", {}, access_class=AccessClass.PUBLIC)
     bus.publish(1, "x", {}, access_class=AccessClass.INDIVIDUAL)
     bus.publish(1, "x", {}, access_class=AccessClass.RESTRICTED)
-    bus.publish(1, "x", {}, access_class=AccessClass.MISSION_SECRET)
-    bus.publish(1, "x", {}, access_class=AccessClass.DEBUG)
+    bus.publish(1, "x", {}, access_class=AccessClass.MISSION_SECRET,
+                authorization=AUTH)
+    bus.publish(1, "x", {}, access_class=AccessClass.DEBUG, authorization=AUTH)
     dispatched = bus.dispatch_pending()
     assert len(dispatched) == 5  # a fila despacha tudo; a entrega é filtrada
     assert len(received) == 1  # só o PUBLIC chega ao assinante sem declaração
@@ -61,9 +69,10 @@ def test_event_bus_declared_handler_receives_its_classes():
     bus = EventBus()
     received = []
     bus.subscribe("x", lambda event: received.append(event.access_class),
-                  allowed_access={AccessClass.INDIVIDUAL, AccessClass.RESTRICTED})
+                  allowed_access={AccessClass.INDIVIDUAL, AccessClass.RESTRICTED},
+                  authorization=AUTH)
     for klass in AccessClass:
-        bus.publish(1, "x", {}, access_class=klass)
+        bus.publish(1, "x", {}, access_class=klass, authorization=AUTH)
     bus.dispatch_pending()
     assert set(received) == {AccessClass.INDIVIDUAL, AccessClass.RESTRICTED}
 
@@ -88,8 +97,9 @@ def test_event_bus_failed_delivery_retry_respects_authorization():
     bus = EventBus()
     calls = []
     bus.subscribe("x", lambda event: calls.append(event.name),
-                  allowed_access={AccessClass.RESTRICTED})
-    bus.publish(1, "x", {}, access_class=AccessClass.MISSION_SECRET)
+                  allowed_access={AccessClass.RESTRICTED}, authorization=AUTH)
+    bus.publish(1, "x", {}, access_class=AccessClass.MISSION_SECRET,
+                authorization=AUTH)
     bus.dispatch_pending()
     assert calls == []  # nunca entregue: não há falha para retryar
     assert bus.failures == ()

@@ -35,6 +35,7 @@ from neural_link_game.domain.elements import ElementCatalog
 from neural_link_game.domain.scenario_components import ScenarioStateComponent
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.engine.objectives import ManualPhaseSession, ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.physics import PhysicsSystem
@@ -115,6 +116,10 @@ class CoreService:
         self._experiments = ExperimentRepository(self.project_root)
         self._sessions: dict[str, _Session] = {}
         self._phase_tests: dict[str, _ManualTest] = {}
+        # Módulo 23: o serviço é operador/avaliador — emite a sua
+        # capability para os sistemas que constrói nos playtests manuais
+        # (ObjectiveSystem/PhysicsSystem assinam eventos MISSION_SECRET).
+        self._evaluator_authorization = issue_evaluator_authorization()
         self._lock = threading.RLock()
         self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "api.info": self._api_info,
@@ -333,13 +338,18 @@ class CoreService:
         )
         if loaded.agent_entity_id is None:
             raise ServiceError("A fase precisa ter um ponto A para iniciar o teste.")
-        objective_system = ObjectiveSystem(loaded.objective_graph, loaded.agent_entity_id)
+        objective_system = ObjectiveSystem(
+            loaded.objective_graph, loaded.agent_entity_id,
+            authorization=self._evaluator_authorization,
+        )
         session = ManualPhaseSession(
             loaded.world,
             loaded.agent_entity_id,
             objective_system,
             scenario_system=ScenarioSystem(),
-            physics_system=PhysicsSystem(),
+            physics_system=PhysicsSystem(
+                authorization=self._evaluator_authorization
+            ),
         )
         session_id = "playtest-" + uuid4().hex[:16]
         test = _ManualTest(

@@ -23,7 +23,11 @@ import pickle
 from time import monotonic
 from typing import Any
 
-from neural_link_game.engine.events import AccessClass, WorldEvent
+from neural_link_game.engine.events import (
+    AccessClass,
+    WorldEvent,
+    issue_evaluator_authorization,
+)
 from neural_link_game.core.hard_memory_limit import apply_hard_memory_limit, release_hard_memory_limit
 from neural_link_game.core.memory_usage import process_resident_memory_bytes
 from neural_link_game.domain.movement import DirectionalMovement
@@ -91,6 +95,10 @@ class LiveRun:
         self.population = population
         self.seed = seed
         self.generation = population.generation
+        # Papel de avaliador (módulo 23): o LiveRun é o operador ao vivo —
+        # emite a sua própria capability para os coletores por membro
+        # (assinatura {PUBLIC, INDIVIDUAL, RESTRICTED}).
+        self._evaluator_authorization = issue_evaluator_authorization()
         self.ticks = 0
         self.finished = False
         self.cycle: EvolutionCycleResult | None = None
@@ -144,9 +152,11 @@ class LiveRun:
             # entity.died (RESTRICTED) do próprio membro. Eventos
             # MISSION_SECRET (objetivos, goal.reached, phase.won) e DEBUG
             # não são digeridos e não são recebidos.
+            # Módulo 23: a assinatura acima de PUBLIC exige a capability
+            # do avaliador — o LiveRun é o operador e a emite na construção.
             bus.subscribe("*", collect, allowed_access={
                 AccessClass.PUBLIC, AccessClass.INDIVIDUAL, AccessClass.RESTRICTED,
-            })
+            }, authorization=self._evaluator_authorization)
             self._handlers.append((bus, collect))
 
     def _detach_collectors(self) -> None:
@@ -546,6 +556,9 @@ class TemporalLiveRun(LiveRun):
         self.finished = False
         self.cycle = None
         self.memory = memory
+        # Papel de avaliador (módulo 23): como o __init__ não chama
+        # super(), a capability é emitida aqui também (ver LiveRun).
+        self._evaluator_authorization = issue_evaluator_authorization()
         self.state_repository = LifecycleStateRepository(state_path) if state_path is not None else None
         self._chat = deque(maxlen=CHAT_BUFFER)
         self._labels = {member.member_id: label_for(i) for i, member in enumerate(population.members)}

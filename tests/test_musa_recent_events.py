@@ -21,7 +21,10 @@ from neural_link_game.domain.scenario_components import (
 from neural_link_game.domain.scoring import ScoreTracker
 from neural_link_game.domain.sensors import ContactSensor
 from neural_link_game.engine.entity import WorldEntity
-from neural_link_game.engine.events import AccessClass
+from neural_link_game.engine.events import AccessClass, issue_evaluator_authorization
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
+
 from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.scenario import EventCondition, ScenarioSystem
 from neural_link_game.engine.world import World
@@ -55,6 +58,7 @@ def _world_with_mixed_events():
         "goal.reached",
         {"entity_id": "agent", "zone_id": "door-1"},
         access_class=AccessClass.MISSION_SECRET,
+        authorization=AUTH,
     )
     world.finish_step()
     return world
@@ -146,7 +150,7 @@ class HalfRedactionTests(unittest.TestCase):
         world.finish_step()
         default = [e for e in world.recent_events if e.name == "custom.half"][0]
         (whole,) = [
-            e for e in world.recent_events_for(FULL) if e.name == "custom.half"
+            e for e in world.recent_events_for(FULL, authorization=AUTH) if e.name == "custom.half"
         ]
         self.assertEqual(whole.payload["goal_distance"], SECRET_DISTANCE)
         self.assertEqual(whole.consequence["cell"], SECRET_CELL)
@@ -177,7 +181,7 @@ class StepReturnTests(unittest.TestCase):
             {"cell": dict(SECRET_CELL)},
             access_class=AccessClass.PUBLIC,
         )
-        stepped = world.step(allowed_access=FULL)
+        stepped = world.step(allowed_access=FULL, authorization=AUTH)
         whole = [e for e in stepped if e.name == "custom.secret"][0]
         self.assertEqual(whole.payload["cell"], SECRET_CELL)
         # dispatch_reported_events: padrão redigido, autorizado inteiro.
@@ -193,7 +197,7 @@ class StepReturnTests(unittest.TestCase):
             {"goal_distance": SECRET_DISTANCE},
             access_class=AccessClass.PUBLIC,
         )
-        reported_full = world.dispatch_reported_events(allowed_access=FULL)
+        reported_full = world.dispatch_reported_events(allowed_access=FULL, authorization=AUTH)
         self.assertEqual(
             [e for e in reported_full if e.name == "custom.secret"][0].payload,
             {"goal_distance": SECRET_DISTANCE},
@@ -215,15 +219,17 @@ class StepReturnTests(unittest.TestCase):
 class LegitimateConsumerTests(unittest.TestCase):
     def _world_with_collision_and_discovery(self):
         world = World()
+        # Forma do produtor (physics.py, módulo 23): participantes no
+        # payload (PUBLIC), geometria ("normal") na consequence.
         world.emit_event(
             "collision.resolved",
             {
                 "entity_a": "agent",
                 "entity_b": "wall",
-                "normal": [0.0, 1.0],
                 "penetration": 0.1,
                 "cause": "overlap",
             },
+            consequence={"normal": [0.0, 1.0]},
             access_class=AccessClass.RESTRICTED,
         )
         world.emit_event(
@@ -237,17 +243,24 @@ class LegitimateConsumerTests(unittest.TestCase):
     def test_score_tracker_with_authorized_view_still_scores(self) -> None:
         world = self._world_with_collision_and_discovery()
         tracker = ScoreTracker("agent")
-        tracker.consume(world.recent_events_for(FULL), world)
+        tracker.consume(world.recent_events_for(FULL, authorization=AUTH), world)
         self.assertEqual(tracker.metrics.collisions, 1)
         self.assertEqual(tracker.score, 2)  # discovery.new +2
-        # A visão padrão não conta a colisão: o payload chega redigido
-        # (o vetor "normal" torna o conteúdo MISSION_SECRET) — é por
-        # isso que o runner declara a autorização, em vez de ler a
-        # propriedade. O score da descoberta, de conteúdo PUBLIC, fica.
+        # Módulo 23 — mudança intencional: a visão padrão AGORA conta a
+        # colisão. Os participantes (entity_a/entity_b) são conteúdo
+        # PUBLIC e viajam no payload (a geometria "normal" vive na
+        # consequence, redigida por padrão) — por isso o contador de
+        # colisões, que só lê os participantes, funciona sem capability.
+        # O que a visão padrão NÃO vê é a geometria: a consequence chega
+        # redigida. O score da descoberta, de conteúdo PUBLIC, fica.
         tracker_default = ScoreTracker("agent")
         tracker_default.consume(world.recent_events, world)
-        self.assertEqual(tracker_default.metrics.collisions, 0)
+        self.assertEqual(tracker_default.metrics.collisions, 1)
         self.assertEqual(tracker_default.score, 2)
+        default_collision = [
+            e for e in world.recent_events if e.name == "collision.resolved"
+        ][0]
+        self.assertEqual(default_collision.consequence, {"redacted": True})
 
     def test_contact_sensor_still_detects_collision_and_death(self) -> None:
         world = World()
@@ -257,7 +270,8 @@ class LegitimateConsumerTests(unittest.TestCase):
         world.emit_event(
             "collision.resolved",
             {"entity_a": "agent", "entity_b": "wall",
-             "normal": [0.0, 1.0], "penetration": 0.1, "cause": "overlap"},
+             "penetration": 0.1, "cause": "overlap"},
+            consequence={"normal": [0.0, 1.0]},
             access_class=AccessClass.RESTRICTED,
         )
         world.finish_step()
@@ -267,7 +281,8 @@ class LegitimateConsumerTests(unittest.TestCase):
         world2.emit_event(
             "collision.resolved",
             {"entity_a": "other", "entity_b": "wall",
-             "normal": [0.0, 1.0], "penetration": 0.1, "cause": "overlap"},
+             "penetration": 0.1, "cause": "overlap"},
+            consequence={"normal": [0.0, 1.0]},
             access_class=AccessClass.RESTRICTED,
         )
         world2.finish_step()
@@ -296,6 +311,7 @@ class LegitimateConsumerTests(unittest.TestCase):
                                     target_entity_id="goal"),
             ]),
             "agent",
+            authorization=AUTH,
         )
         world.begin_step()
         world.emit_event(

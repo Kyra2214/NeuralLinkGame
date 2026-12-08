@@ -61,7 +61,11 @@ from neural_link_game.engine.events import (
     EventBus,
     REDACTED_IDENTIFIER,
     authorized_event_view,
+    issue_evaluator_authorization,
 )
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
+
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.spatial_grid import world_to_cell
 from neural_link_game.engine.world import World
@@ -249,12 +253,12 @@ class EntityAccessTests(unittest.TestCase):
         # A física é avaliador: declara a autorização e continua vendo B —
         # sem ela, nenhuma fase seria vencível.
         world = _world_with_overlapping_goal()
-        PhysicsSystem().update(world, 0.1)
+        PhysicsSystem(authorization=AUTH).update(world, 0.1)
         events = world.finish_step()
         names = {event.name for event in events}
         assert "zone.enter" in names
         assert "goal.reached" in names
-        full = {e.name: e for e in world.recent_events_for(FULL)}
+        full = {e.name: e for e in world.recent_events_for(FULL, authorization=AUTH)}
         assert full["goal.reached"].payload["zone_id"] == "goal"
         # ...mas a visão padrão não entrega o identificador secreto.
         default = {e.name: e for e in world.recent_events}
@@ -394,7 +398,7 @@ class PayloadIdentifierPolicyTests(unittest.TestCase):
         world = _world_with_goal()
         world.finish_step()
         created = next(
-            e for e in world.recent_events_for(FULL)
+            e for e in world.recent_events_for(FULL, authorization=AUTH)
             if e.name == "entity.created" and e.payload.get("entity_id") == "goal"
         )
         assert created.payload == {"entity_id": "goal", "entity_type": "goal"}
@@ -425,7 +429,7 @@ class PayloadIdentifierPolicyTests(unittest.TestCase):
     def test_authorized_handler_receives_identifier_payload_whole(self) -> None:
         bus = EventBus()
         received = []
-        bus.subscribe("custom.event", received.append, allowed_access=FULL)
+        bus.subscribe("custom.event", received.append, allowed_access=FULL, authorization=AUTH)
         bus.publish(
             1, "custom.event",
             {"entity_id": "goal", "status": "ok"},
@@ -511,7 +515,7 @@ class UnknownEventTypeTests(unittest.TestCase):
         world.emit_event("something.else", {"note": "ok"}, access_class=AccessClass.PUBLIC)
         world.finish_step()
         tracker = ScoreTracker("agent")
-        tracker.consume(world.recent_events_for(FULL), world)
+        tracker.consume(world.recent_events_for(FULL, authorization=AUTH), world)
         # Só a descoberta conhecida pontua; o tipo desconhecido é ignorado
         # (não pontua, não quebra) — e não autoriza nada por si só.
         assert tracker.score == 2
@@ -809,7 +813,7 @@ class RecoveryTests(unittest.TestCase):
             calls.append(event)
             raise RuntimeError("boom")
 
-        bus.subscribe("custom.event", failing, allowed_access=FULL)
+        bus.subscribe("custom.event", failing, allowed_access=FULL, authorization=AUTH)
         bus.publish(
             1, "custom.event",
             {"entity_id": "goal", "goal_distance": SECRET_DISTANCE},
@@ -823,7 +827,7 @@ class RecoveryTests(unittest.TestCase):
         assert snapshot["excluded_secret_failures"] == 1
         _assert_no_secret(json.dumps(snapshot))
         restored = EventBus()
-        restored.subscribe("custom.event", failing, allowed_access=FULL)
+        restored.subscribe("custom.event", failing, allowed_access=FULL, authorization=AUTH)
         restored.restore_failures_snapshot(snapshot)
         assert len(restored.failures) == 0
         assert restored.retry_failed() == ()
@@ -947,8 +951,8 @@ class PublicKnowledgeAndRetryTests(unittest.TestCase):
         def ok(event):
             received.append(event)
 
-        bus.subscribe("custom.event", failing, allowed_access=FULL)
-        bus.subscribe("custom.event", ok, allowed_access=FULL)
+        bus.subscribe("custom.event", failing, allowed_access=FULL, authorization=AUTH)
+        bus.subscribe("custom.event", ok, allowed_access=FULL, authorization=AUTH)
         bus.publish(
             5, "custom.event",
             {"entity_id": "door-1", "goal_distance": SECRET_DISTANCE},
@@ -990,8 +994,8 @@ class PublicKnowledgeAndRetryTests(unittest.TestCase):
             access_class=AccessClass.PUBLIC,
         )
         world.finish_step()
-        full = {e.name: e for e in world.recent_events_for(FULL)}
+        full = {e.name: e for e in world.recent_events_for(FULL, authorization=AUTH)}
         assert full["custom.secret"].payload == {"zone_id": "goal"}
         default = {e.name: e for e in world.recent_events}
         assert default["custom.secret"].payload == {"redacted": True}
-        assert authorized_event_view(full["custom.secret"], FULL) is full["custom.secret"]
+        assert authorized_event_view(full["custom.secret"], FULL, authorization=AUTH) is full["custom.secret"]

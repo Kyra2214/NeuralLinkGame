@@ -29,7 +29,14 @@ de comportamento: a asserção de presença do payload no registro virou
 asserção de ausência (metadados + ``not hasattr(refusal, "event")``).
 """
 
-from neural_link_game.engine.events import AccessClass, EventBus
+from neural_link_game.engine.events import (
+    AccessClass,
+    EventBus,
+    issue_evaluator_authorization,
+)
+
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
 
 ALL = frozenset(AccessClass)
 PUBLIC_ONLY = frozenset({AccessClass.PUBLIC})
@@ -45,7 +52,7 @@ def _bus_with(*allowed_sets):
         def handler(event, index=index):
             received.append((index, event.name))
 
-        bus.subscribe("*", handler, allowed_access=allowed)
+        bus.subscribe("*", handler, allowed_access=allowed, authorization=AUTH)
     return bus, received
 
 
@@ -89,7 +96,7 @@ def test_accounting_scalars_are_not_reclassified_as_secret():
 def test_mission_secret_event_is_not_delivered_to_public_handler():
     bus, received = _bus_with(PUBLIC_ONLY, ALL)
     bus.publish(1, "x", {"entity_id": "a", "zone_id": "z"},
-                access_class=AccessClass.MISSION_SECRET)
+                access_class=AccessClass.MISSION_SECRET, authorization=AUTH)
     bus.dispatch_pending()
     # Recusa pela classe declarada (módulo 06): não é recusa de conteúdo.
     assert received == [(1, "x")]
@@ -179,7 +186,7 @@ def test_content_refusal_is_distinguishable_from_handler_error():
     def public_handler(event):
         calls.append("public")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.subscribe("x", public_handler)  # só PUBLIC
     bus.publish(1, "x", {"goal_distance": 5}, access_class=AccessClass.PUBLIC)
     bus.publish(1, "x", {"count": 1}, access_class=AccessClass.PUBLIC)
@@ -246,7 +253,7 @@ def test_retry_of_a_handler_error_still_respects_the_content_check():
         if state["fail"]:
             raise RuntimeError("first")
 
-    bus.subscribe("x", handler, allowed_access=ALL)
+    bus.subscribe("x", handler, allowed_access=ALL, authorization=AUTH)
     bus.publish(1, "x", {"goal_distance": 5}, access_class=AccessClass.PUBLIC)
     bus.dispatch_pending()
     assert len(bus.failures) == 1

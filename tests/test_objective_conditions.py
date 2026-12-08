@@ -9,8 +9,15 @@ from neural_link_game.domain.objectives import (
 )
 from neural_link_game.domain.scenario_components import ScenarioState, ScenarioStateComponent
 from neural_link_game.engine.entity import WorldEntity
-from neural_link_game.engine.events import AccessClass
+from neural_link_game.engine.events import (
+    AccessClass, issue_evaluator_authorization,
+)
 from neural_link_game.engine.objectives import ObjectiveSystem
+
+# Módulo 23: os testes exercem o ObjectiveSystem como avaliador — o
+# sistema assina eventos MISSION_SECRET (vitória/falha de fase), então
+# apresenta a capability do avaliador.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.world import World
 
 
@@ -34,7 +41,9 @@ def _setup(objective, *extra_entities, goal_at=(0.0, 0.0)):
     world.add_entity(_entity("goal", "goal", *goal_at))
     for entity in extra_entities:
         world.add_entity(entity)
-    system = ObjectiveSystem(ObjectiveGraph(objectives=[objective]), "agent")
+    system = ObjectiveSystem(
+        ObjectiveGraph(objectives=[objective]), "agent", authorization=AUTH
+    )
     return world, system
 
 

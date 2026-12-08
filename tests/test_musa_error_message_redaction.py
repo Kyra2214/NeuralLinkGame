@@ -31,7 +31,14 @@ outros números do envelope.
 import functools
 import json
 
-from neural_link_game.engine.events import AccessClass, EventBus
+from neural_link_game.engine.events import (
+    AccessClass,
+    EventBus,
+    issue_evaluator_authorization,
+)
+
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
 
 ALL = frozenset(AccessClass)
 PUBLIC_ONLY = frozenset({AccessClass.PUBLIC})
@@ -125,7 +132,7 @@ def test_exception_quoting_the_secret_payload_does_not_leak_it():
     def failing(event):
         raise RuntimeError(f"não consegui processar {event.payload!r}")
 
-    bus.subscribe("x", failing, allowed_access=ALL)
+    bus.subscribe("x", failing, allowed_access=ALL, authorization=AUTH)
     bus.publish(
         1, "x",
         {"goal_distance": 307, "cell": {"x": 137, "y": 211}},

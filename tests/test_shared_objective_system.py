@@ -4,7 +4,13 @@ import unittest
 from neural_link_game.cooperation import SharedObjectiveBoard
 from neural_link_game.domain.objectives import ObjectiveDefinition, ObjectiveGraph, ObjectiveKind, ObjectiveStatus
 from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.engine.objectives import ObjectiveSystem
+
+# Módulo 23: os sistemas de objetivos assinam eventos MISSION_SECRET
+# (objective.started / phase.won) — os testes os constroem como
+# avaliador.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.world import World
 
 
@@ -26,9 +32,11 @@ class SharedObjectiveSystemTests(unittest.TestCase):
         second_world = self._world("carrier")
         first = ObjectiveSystem(
             graph, "scout", shared_objective_board=board, member_id="scout",
+            authorization=AUTH,
         )
         second = ObjectiveSystem(
             graph, "carrier", shared_objective_board=board, member_id="carrier",
+            authorization=AUTH,
         )
         first_world.begin_step()
         first.update(first_world, 0.1)
@@ -49,8 +57,8 @@ class SharedObjectiveSystemTests(unittest.TestCase):
         ])
         first_world = self._world("scout")
         second_world = self._world("carrier")
-        first = ObjectiveSystem(graph, "scout", shared_objective_board=board, member_id="scout")
-        second = ObjectiveSystem(graph, "carrier", shared_objective_board=board, member_id="carrier")
+        first = ObjectiveSystem(graph, "scout", shared_objective_board=board, member_id="scout", authorization=AUTH)
+        second = ObjectiveSystem(graph, "carrier", shared_objective_board=board, member_id="carrier", authorization=AUTH)
         first_world.begin_step()
         first.update(first_world, 0.1)
         first_world.finish_step()

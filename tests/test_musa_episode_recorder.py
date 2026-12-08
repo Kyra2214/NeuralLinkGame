@@ -28,7 +28,16 @@ import pytest
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.engine.episode import EpisodeRunner
-from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent, redacted_event
+from neural_link_game.engine.events import (
+    AccessClass,
+    EventBus,
+    WorldEvent,
+    issue_evaluator_authorization,
+    redacted_event,
+)
+# Os testes atuam como avaliador: a capability é emitida aqui (módulo 23).
+AUTH = issue_evaluator_authorization()
+
 from neural_link_game.engine.recording import (
     EpisodeRecorder,
     load_episode_record,
@@ -61,10 +70,13 @@ def _recorded_events(recorder):
 
 
 def _publish(bus, name, payload, tick=2, access_class=AccessClass.PUBLIC, **extra):
+    # O helper publica como avaliador (módulo 23): assinar
+    # DEBUG/MISSION_SECRET no setup exige a capability; para as demais
+    # classes ela é ignorada.
     bus.publish(
         tick, name, payload,
         experiment_id="experiment-1", episode_id="episode-1",
-        access_class=access_class, **extra,
+        access_class=access_class, authorization=AUTH, **extra,
     )
     bus.dispatch_pending()
 
@@ -87,7 +99,7 @@ def _assert_no_secret(text_or_obj):
 def test_declared_public_event_with_secret_payload_is_redacted_on_write():
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(bus, "probe.secret", _secret_payload(), access_class=AccessClass.PUBLIC)
 
     stored = _recorded_events(recorder)[0]
@@ -106,7 +118,7 @@ def test_declared_public_event_with_secret_payload_is_redacted_on_write():
 def test_secret_consequence_is_redacted_but_public_payload_stays():
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(
         bus, "probe.mixed", {"ok": True},
         consequence={"cell": {"x": SECRET_X, "y": SECRET_Y}},
@@ -122,7 +134,7 @@ def test_secret_consequence_is_redacted_but_public_payload_stays():
 def test_public_content_event_stays_in_clear():
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(
         bus, "door.opened", {"door_id": "d1", "opened": True},
         consequence={"opened": True}, access_class=AccessClass.PUBLIC,
@@ -138,7 +150,7 @@ def test_public_content_event_stays_in_clear():
 def test_mission_secret_event_with_secret_content_is_redacted():
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(bus, "goal.reached", _secret_payload(), access_class=AccessClass.MISSION_SECRET)
 
     assert _recorded_events(recorder)[0]["payload"] == {"redacted": True}
@@ -150,7 +162,7 @@ def test_mission_secret_event_with_public_content_stays_in_clear():
     # declarado MISSION_SECRET cujo payload é PUBLIC continua em claro.
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(bus, "phase.won", {"ok": True}, access_class=AccessClass.MISSION_SECRET)
 
     stored = _recorded_events(recorder)[0]
@@ -163,7 +175,7 @@ def test_individual_event_with_public_content_stays_in_clear():
     # declarada INDIVIDUAL — continua gravado integralmente.
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(
         bus, "interaction.result", {"extension": {"kept": True}},
         actor_id="agent-a", target_id="door-1",
@@ -184,7 +196,7 @@ def test_individual_event_with_public_content_stays_in_clear():
 def test_to_dict_events_are_the_redacted_view():
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(bus, "probe.secret", _secret_payload(), access_class=AccessClass.PUBLIC)
 
     assert recorder.to_dict()["events"][0]["payload"] == {"redacted": True}
@@ -262,7 +274,7 @@ def test_import_of_redacted_record_keeps_secret_out(tmp_path):
     # linha do export — como na importação real.
     recorder = _recorder(episode_id="ep-1", phase_id="p1")
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(bus, "probe.secret", _secret_payload(), access_class=AccessClass.PUBLIC)
     _publish(bus, "door.opened", {"door_id": "d1"}, access_class=AccessClass.PUBLIC)
 
@@ -339,7 +351,7 @@ def test_legacy_file_read_is_restricted_and_marked():
 def test_v2_read_has_no_legacy_marker_and_is_idempotent():
     recorder = _recorder()
     bus = EventBus()
-    recorder.attach(bus)
+    recorder.attach(bus, authorization=AUTH)
     _publish(bus, "probe.secret", _secret_payload(), access_class=AccessClass.PUBLIC)
     _publish(bus, "door.opened", {"door_id": "d1"}, access_class=AccessClass.PUBLIC)
 
