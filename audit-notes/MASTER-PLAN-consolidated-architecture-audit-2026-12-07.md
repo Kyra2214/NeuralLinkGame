@@ -532,3 +532,11 @@ O teste de integração executa duas gerações reais, reabre o repositório, co
 **Etapa concluída:** integração episódica do `CoreService` com namespace canônico, inclusive em execução ao vivo e retomada.
 
 **Próxima etapa:** reavaliar os cinco contratos fundamentais no portão integrado da Fase 0, verificando os caminhos reais de produção, persistência, importação/exportação, recuperação, reprodução e restauração. A Fase 0 só será encerrada se os critérios do prompt e do plano mestre estiverem evidenciados; dependências futuras não serão implementadas como módulos 0.x.
+
+### Reavaliação integrada do portão — Fase 0 permanece aberta
+
+No módulo 0.23, os cinco contratos fundamentais foram reavaliados no HEAD `03acdd63309e9844bdf4e6a9e01b68edda75d39d`. A decisão é manter o portão aberto: (1) autorização genérica explícita ainda pode conduzir sensores de direção/distância/proximidade de B à rede; (2) classificação do `World` tem valor padrão PUBLIC e envelopes importados não têm validação interna universal; (3) `WorldKnowledgeMemory` do `CoreService` não recebe `experiment_id`, e exportação episódica vinculada não valida registros; (4) contratos semânticos de interface não são serializados em snapshots individuais, e mensagens cooperativas não têm versão semântica do payload; (5) persistem limites concretos de classificação multi-arquivo, recuperação durável de falhas do `EventBus` e retomada após lifecycle ilegível.
+
+Evidência detalhada e escopo: `audit-notes/module-00-23-integrated-phase0-gate-review.md`. Baterias focadas executadas pelos auditores: **72**, **115**, **109**, **51** e **26 passed** para os cinco contratos, respectivamente. Os testes aprovados não substituem os cenários ausentes indicados no relatório. Nenhum banco ou histórico foi alterado.
+
+**Próxima correção fundamental:** proibir exposição neural de B também nas rotas de autorização genérica e de restauração de snapshot, com regressões para goal vector e proximidade. Fazer uma unidade por vez e voltar a reavaliar o portão quando as lacunas fundamentais estiverem fechadas, sem antecipar dependências da Fase 2.
