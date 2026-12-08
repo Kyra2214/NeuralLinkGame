@@ -70,7 +70,7 @@ Regras de decisão (default-deny para conteúdo sensível):
    identifica nada) e classificado como ``MISSION_SECRET``. Outras
    chaves de conhecimento (``"discovery:..."``, ``"transition:..."``)
    sobrevivem: são identificadores opacos, não coordenadas.
-9. Identificadores de payload (módulo 20): chaves cujo valor é a
+9. Identificadores de payload (módulo 20, estendido no 21): chaves cujo valor é a
    identidade (ou o tipo) de uma entidade/zona do mundo —
    ``entity_id``, ``zone_id``, ``target_id``, ``actor_id``,
    ``actor_entity_id``, ``target_entity_id``, ``agent_id``,
@@ -82,14 +82,44 @@ Regras de decisão (default-deny para conteúdo sensível):
    no mundo (``world.get_entity``) até uma posição — por isso um
    ``zone_id: "goal"`` no payload não pode continuar PUBLIC enquanto
    o mesmo valor no envelope é MISSION_SECRET. Não entram aqui
-   ``discovery_id`` (identidade pública espacial por desenho, módulo
-   16 — a célula-objetivo nunca vira descoberta, módulo 04),
    ``objective_id`` (rótulo da definição da fase, não referência ao
    mundo) nem rótulos de escopo (``episode_id``/``experiment_id``/
    ``map_id``/``context_id``): esses identificam corridas, mapas ou
    registros, não entidades. Um escalar secreto sob chave que NÃO é
    de identidade continua PUBLIC (mesma limitação documentada do
    módulo 01 para escalares isolados sob chaves desconhecidas).
+   Módulo 21: ``discovery_id`` ENTRA nas chaves de identidade — a
+   mesma string ``"spatial-cell:<mapa>:<camada>:<x>:<y>"`` não pode
+   ser MISSION_SECRET no envelope e PUBLIC no payload (frente B1 da
+   auditoria de consolidação). O identificador espacial de uma célula
+   pública continua existindo — mas fora do bus: o produtor validado
+   (``report_discovery``) emite no bus uma referência opaca
+   (``cell-discovery:<digest>``) + o ``discovery_kind``; a identidade
+   espacial completa vive só nas memórias (individual/coletiva), onde
+   já era classificada como segredo (regra 8). Um ``discovery_id``
+   opaco (``"door-opened:porta-1"``, ``"phase-solution:..."``)
+   continua PUBLIC por valor.
+10. Pares repartidos entre campos irmãos (módulo 21, frente B2): dois
+    campos numéricos irmãos cujas chaves denotam, juntas, uma
+    coordenada — pares com o mesmo prefixo e sufixos ``_x``/``_y``
+    (``avg_x``/``avg_y``, ``mean_x``/``mean_y``, ...), ou os pares
+    exatos (``u``, ``v``) e (``col``, ``row``) — classificam o
+    dicionário como MISSION_SECRET e são removidos juntos pelo
+    sanitizador. Cada campo isolado é um escalar "seguro" pelas
+    regras do módulo 01; juntos, são as coordenadas de B. A lista de
+    prefixos/pares é deliberadamente estreita: chaves arbitrárias
+    (``{"a": 137, "b": 211}``) continuam indetectáveis sem declaração
+    semântica dos campos — ver o relatório do módulo 21.
+11. Texto livre e identificadores (módulo 21, frentes B2d/B4): um
+    token ``spatial-cell:...`` é inconfundível com horário e é
+    redigido em qualquer texto livre; um par ``"inteiro:inteiro"``
+    em texto livre é redigido quando NÃO pode ser um horário
+    (hora 0–23, minuto 0–59 — ``"12:30"`` e ``"14:00"`` sobrevivem,
+    ``"137:211"`` e ``"7:200"`` não); em identificadores (envelope,
+    provenance), pares separados por ``/`` ou ``-`` (``"maps/137/211"``,
+    ``"sector-137-211"``) e pares nus (``"137 211"``) também são
+    segredo — ali não há contexto de prosa, e datas (``"2026-12-08"``)
+    são excluídas pelas guardas de cadeia.
 6. Dados sem classificação (registros antigos/legados): aplicam-se as mesmas
    regras 1–5 e 7–9. Chaves do allowlist com escalares seguros sobrevivem por
    garantia; chaves desconhecidas com valores de forma segura também
@@ -118,21 +148,24 @@ Cobre (redação para ``"[coordenadas removidas]"``):
 - par rotulado ``x=3, y=4`` (também ``lon``/``lat``);
 - par numérico precedido, a curta distância, por rótulo de destino/objetivo
   (``destino``, ``objetivo``, ``goal``, ``target``, ``alvo``,
-  ``destination``, ``objective``, ``chegada``, ``meta``): ``"destino 3, 4"``.
+  ``destination``, ``objective``, ``chegada``, ``meta``): ``"destino 3, 4"``;
+- token ``spatial-cell:...`` em qualquer posição (módulo 21: a forma é
+  inconfundível com horário, data ou prosa);
+- par ``"inteiro:inteiro"`` que não pode ser um horário (módulo 21:
+  hora 0–23 e minuto 0–59 — ``"137:211"`` e ``"7:200"`` são redigidos,
+  ``"12:30"`` e ``"14:00"`` sobrevivem).
 
 NÃO cobre (limitação documentada, fora do escopo deste módulo):
 
 - coordenadas soletradas por extenso (``"três, quatro"``);
 - coordenadas sem delimitadores nem rótulo (``"vá para 3 4"``);
-- coordenadas repartidas entre campos distintos ou codificadas em floats de
-  um vetor já tratado pelas regras de forma;
+- coordenadas repartidas entre campos distintos sob chaves arbitrárias
+  (cobertas só para os pares nomeados da regra 10) ou codificadas em
+  floats de um vetor já tratado pelas regras de forma;
 - um único número escalar sob chave desconhecida (não é, por si só, uma
   coordenada inequívoca);
-- pares "inteiro:inteiro" em texto livre genérico (módulo 11): "12:30" é
-  um horário e "7:200" é uma coordenada, e em texto livre não há como
-  distinguir — por isso o par com dois-pontos só é tratado como coordenada
-  sob uma chave/estrutura que denota espaço (regras 7–8 acima), nunca por
-  varredura de texto livre.
+- pares "inteiro:inteiro" em texto livre que podem ser horários
+  (módulo 21: a desambiguação é por faixa — hora ≤ 23, minuto ≤ 59).
 
 Âmbito
 ------
@@ -157,6 +190,7 @@ __all__ = [
     "classify_field",
     "classify_payload",
     "classify_identifier",
+    "event_name_carries_coordinates",
     "is_deliverable",
     "sanitize_for_agent",
 ]
@@ -299,6 +333,12 @@ _IDENTITY_KEYS = frozenset({
     "entity_id", "zone_id", "target_id", "actor_id", "actor_entity_id",
     "target_entity_id", "agent_id", "individual_id", "item_id", "key_id",
     "entity_type", "zone_kind",
+    # Módulo 21: "discovery_id" é classificado POR VALOR, como os
+    # identificadores do envelope — a mesma string "spatial-cell:..."
+    # não pode ser MISSION_SECRET no envelope e PUBLIC no payload
+    # (frente B1). Valores opacos ("door-opened:porta-1",
+    # "phase-solution:...") continuam PUBLIC por valor.
+    "discovery_id",
 })
 
 
@@ -337,6 +377,139 @@ def _parse_colon_pair(text: str) -> tuple[int, int] | None:
     if parts[0].lstrip("+-").isdigit() and parts[1].lstrip("+-").isdigit():
         return (int(parts[0]), int(parts[1]))
     return None
+
+
+# Módulo 21 — detecção de coordenadas em texto livre e identificadores.
+#
+# Um token "spatial-cell:..." é inconfundível com horário, data ou prosa:
+# é sempre uma coordenada, em qualquer contexto. Um par "inteiro:inteiro"
+# em texto livre é ambíguo com horário — a desambiguação é por faixa:
+# um horário tem hora 0–23 e minuto 0–59; "137:211" e "7:200" não podem
+# ser horários; "12:30" e "14:00" podem, e sobrevivem em texto livre.
+# Em identificadores (sem prosa) não há exceção de horário: o par é
+# coordenada, e pares separados por "/" ou "-" e pares nus também são
+# ("maps/137/211", "sector-137-211", "137 211") — com guardas de cadeia
+# para não confundir datas ("2026-12-08") nem frações ("1/2/3").
+_SPATIAL_CELL_TOKEN_RE = re.compile(
+    r"spatial-cell(?::[^\s,;\)\]\}]+)+", re.IGNORECASE
+)
+_COLON_PAIR_RE = re.compile(r"(?<!\d)(\d+)\s*:\s*(\d+)(?!\d)")
+_DOT_PAIR_RE = re.compile(r"(?<!\d)\d+\.\d+(?!\d)")
+_SLASH_PAIR_RE = re.compile(r"(?<!\d)(\d+)\s*/\s*(\d+)(?!\d)")
+_DASH_PAIR_RE = re.compile(r"(?<!\d)(\d+)\s*-\s*(\d+)(?!\d)")
+_BARE_PAIR_RE = re.compile(r"(?<![\dA-Za-z])(\d+)\s+(\d+)(?![\dA-Za-z])")
+
+
+def _is_clock_time(first: int, second: int) -> bool:
+    """True se o par pode ser um horário (hora 0–23, minuto 0–59)."""
+    return 0 <= first <= 23 and 0 <= second <= 59
+
+
+def _contains_non_clock_colon_pair(text: str) -> bool:
+    """True se o texto tem um par "inteiro:inteiro" que não é horário."""
+    for match in _COLON_PAIR_RE.finditer(text):
+        if not _is_clock_time(int(match.group(1)), int(match.group(2))):
+            return True
+    return False
+
+
+def _scrub_colon_pairs(text: str) -> str:
+    """Redige pares "inteiro:inteiro" não-horário em texto livre."""
+
+    def _replace(match: re.Match[str]) -> str:
+        if _is_clock_time(int(match.group(1)), int(match.group(2))):
+            return match.group(0)
+        return _COORDINATE_REDACTION
+
+    return _COLON_PAIR_RE.sub(_replace, text)
+
+
+def _parse_separated_pair(text: str) -> tuple[int, int] | None:
+    """Coordenada de um par separado por "/", "-" ou espaço, ou None.
+
+    Só para identificadores (provenance, envelope): ali não há prosa,
+    então um par nu é coordenada. Cadeias mais longas não casam: uma
+    data ("2026-12-08") tem três grupos ligados por "-" e uma fração
+    ("1/2/3") tem três grupos ligados por "/" — em ambos os casos cada
+    par candidato pertence a uma cadeia maior e é descartado.
+    """
+    for pattern, separator in ((_SLASH_PAIR_RE, "/"), (_DASH_PAIR_RE, "-")):
+        for match in pattern.finditer(text):
+            before = text[: match.start()]
+            after = text[match.end():]
+            if re.search(rf"\d{re.escape(separator)}$", before):
+                continue
+            if re.match(rf"{re.escape(separator)}\d", after):
+                continue
+            return (int(match.group(1)), int(match.group(2)))
+    bare = _BARE_PAIR_RE.search(text.strip())
+    if bare is not None and text.strip() == bare.group(0):
+        return (int(bare.group(1)), int(bare.group(2)))
+    return None
+
+
+def event_name_carries_coordinates(name: str) -> bool:
+    """True se um nome de evento codifica coordenadas (módulo 21, B3).
+
+    Nomes de evento não têm contexto de prosa nem de horário: qualquer
+    par "inteiro:inteiro", token "spatial-cell:...", par entre
+    parênteses/colchetes, par rotulado ``x=.., y=..`` ou dois segmentos
+    numéricos seguidos separados por ponto (``"cell.137.211.entered"``)
+    é coordenada. Nomes legítimos do sistema não usam essas formas.
+    """
+    if not isinstance(name, str):
+        return False
+    if _SPATIAL_CELL_TOKEN_RE.search(name) is not None:
+        return True
+    if _COLON_PAIR_RE.search(name) is not None:
+        return True
+    if _DOT_PAIR_RE.search(name) is not None:
+        return True
+    return _contains_coordinate_text(name)
+
+
+# Pares repartidos entre campos irmãos (módulo 21, regra 10 / frente B2):
+# dois campos numéricos irmãos cujas chaves denotam, juntas, uma
+# coordenada. Prefixos de agregado/centro com sufixos "_x"/"_y" e os
+# pares exatos ("u", "v") e ("col", "row"). Lista deliberadamente
+# estreita — chaves arbitrárias continuam indetectáveis sem declaração
+# semântica (ver o relatório do módulo 21).
+_SPLIT_COORDINATE_PREFIXES = frozenset({
+    "avg", "average", "mean", "center", "centre", "centroid", "mid",
+    "median",
+})
+_SPLIT_COORDINATE_EXACT_PAIRS = (
+    frozenset({"u", "v"}),
+    frozenset({"col", "row"}),
+    frozenset({"column", "row"}),
+)
+
+
+def _split_coordinate_keys(value: dict[str, Any]) -> frozenset[str]:
+    """Chaves de um dicionário que formam pares repartidos de coordenada.
+
+    Devolve o conjunto das chaves envolvidas (vazio quando não há par):
+    cada par contribui com as suas duas chaves, para que o sanitizador
+    remova as duas juntas — uma metade sozinha não é coordenada, mas
+    também não é conhecimento que se preserve sem a outra.
+    """
+    numeric = {
+        _normalize_key(key)
+        for key, item in value.items()
+        if _is_number(item)
+    }
+    involved: set[str] = set()
+    for pair in _SPLIT_COORDINATE_EXACT_PAIRS:
+        if pair.issubset(numeric):
+            involved.update(pair)
+    by_suffix: dict[str, set[str]] = {}
+    for key in numeric:
+        if key.endswith("_x") or key.endswith("_y"):
+            by_suffix.setdefault(key[:-2], set()).add(key[-1])
+    for prefix, suffixes in by_suffix.items():
+        if prefix in _SPLIT_COORDINATE_PREFIXES and suffixes == {"x", "y"}:
+            involved.update({f"{prefix}_x", f"{prefix}_y"})
+    return frozenset(involved)
 
 _PARENTHESIZED_PAIR_RE = re.compile(
     r"\(\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*\)"
@@ -458,16 +631,22 @@ def _contains_coordinate_text(value: str) -> bool:
         or _BRACKETED_PAIR_RE.search(value) is not None
         or _LABELLED_XY_RE.search(value) is not None
         or _LABELLED_PAIR_RE.search(value) is not None
+        # Módulo 21: token spatial-cell (inconfundível) e par
+        # "inteiro:inteiro" não-horário em qualquer texto livre.
+        or _SPATIAL_CELL_TOKEN_RE.search(value) is not None
+        or _contains_non_clock_colon_pair(value)
     )
 
 
 def _scrub_free_text(value: str) -> str:
     """Redige pares de coordenadas inequívocos em texto livre.
 
-    Cobre pares entre parênteses/colchetes, pares rotulados ``x=.., y=..`` e
-    pares precedidos por rótulo de destino/objetivo. Não cobre coordenadas por
-    extenso nem coordenadas sem delimitadores ou rótulo (ver docstring do
-    módulo).
+    Cobre pares entre parênteses/colchetes, pares rotulados ``x=.., y=..``,
+    pares precedidos por rótulo de destino/objetivo, tokens
+    ``spatial-cell:...`` e pares ``"inteiro:inteiro"`` que não podem ser
+    horários (módulo 21). Horários (``"12:30"``, ``"14:00"``) sobrevivem;
+    coordenadas por extenso e sem delimitadores nem rótulo continuam fora
+    do escopo (ver docstring do módulo).
     """
     scrubbed = _PARENTHESIZED_PAIR_RE.sub(_COORDINATE_REDACTION, value)
     scrubbed = _BRACKETED_PAIR_RE.sub(_COORDINATE_REDACTION, scrubbed)
@@ -475,6 +654,8 @@ def _scrub_free_text(value: str) -> str:
     scrubbed = _LABELLED_PAIR_RE.sub(
         lambda match: f"{match.group(1)} {_COORDINATE_REDACTION}", scrubbed
     )
+    scrubbed = _SPATIAL_CELL_TOKEN_RE.sub(_COORDINATE_REDACTION, scrubbed)
+    scrubbed = _scrub_colon_pairs(scrubbed)
     return scrubbed
 
 
@@ -607,6 +788,10 @@ def classify_payload(value: Any) -> AccessClass:
         marker = _access_marker_class(value)
         if marker is _INVALID_ACCESS_MARKER:
             return AccessClass.MISSION_SECRET
+        # Módulo 21 (regra 10): pares repartidos entre campos irmãos
+        # (avg_x/avg_y, u/v, ...) são, juntos, a coordenada de B.
+        if _split_coordinate_keys(value):
+            return AccessClass.MISSION_SECRET
         classes = [marker] if marker is not None else []
         classes.extend(
             classify_field(key, item)
@@ -669,6 +854,12 @@ def classify_identifier(value: Any) -> AccessClass:
             return AccessClass.MISSION_SECRET
         if _contains_coordinate_text(value):
             return AccessClass.MISSION_SECRET
+        # Módulo 21 (B4): pares separados por "/" ou "-" e pares nus
+        # ("maps/137/211", "sector-137-211", "137 211") — em
+        # identificador não há contexto de prosa; datas e frações são
+        # excluídas pelas guardas de cadeia de _parse_separated_pair.
+        if _parse_separated_pair(value) is not None:
+            return AccessClass.MISSION_SECRET
         if label_denotes_secret(value):
             return AccessClass.MISSION_SECRET
         return AccessClass.PUBLIC
@@ -701,10 +892,17 @@ def sanitize_for_agent(
     if isinstance(value, dict):
         if not _marker_deliverable(value, owner_id=owner_id, recipient_id=recipient_id):
             return {}
+        # Módulo 21 (regra 10): pares repartidos de coordenada entre
+        # campos irmãos são removidos juntos — uma metade sozinha não é
+        # coordenada, mas também não é conhecimento que se preserve sem
+        # a outra.
+        split_keys = _split_coordinate_keys(value)
         result: dict[str, Any] = {}
         for key, item in value.items():
             normalized = _normalize_key(key)
             if normalized == "access_class":
+                continue
+            if normalized in split_keys:
                 continue
             if normalized in PRIVATE_KEYS:
                 continue

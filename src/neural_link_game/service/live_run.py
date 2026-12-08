@@ -177,7 +177,12 @@ class LiveRun:
                 continue
             if event.name == "discovery.new" and payload.get("individual_id") == member_id:
                 discovery_id = str(payload.get("discovery_id", ""))
-                kind, _, rest = discovery_id.partition(":")
+                # Módulo 21: o bus carrega a identidade espacial como
+                # referência opaca ("cell-discovery:<digest>") — o tipo
+                # vem no campo explícito "discovery_kind" (com fallback
+                # ao particionamento do id, para eventos legados).
+                kind = str(payload.get("discovery_kind") or "") or discovery_id.partition(":")[0]
+                _, _, rest = discovery_id.partition(":")
                 if kind == "spatial-cell":
                     count = self._new_cells[member_id] = self._new_cells[member_id] + 1
                     if count in _CELL_MILESTONES or count % 10 == 0:

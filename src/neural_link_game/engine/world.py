@@ -379,4 +379,8 @@ class World:
         self._tick = snapshot.tick
         self.events.clear_pending()
         self.events.restore_sequence(snapshot.event_sequence)
+        # Módulo 21 (B5): o restore rebobina o tempo — a linha de base do
+        # tick monótono do barramento volta ao tick do snapshot, senão a
+        # primeira publicação após o restart seria recusada.
+        self.events._reset_tick_baseline(snapshot.tick)
         self._recent_events = ()

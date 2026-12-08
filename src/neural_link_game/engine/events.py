@@ -891,6 +891,11 @@ class EventBus:
         self._dropped_secret_failures: list[SecretFailureDrop] = []
         self._sequence = 0
         self.require_context = require_context
+        # Módulo 21 (B5): o tick do mundo é monótono — um evento com tick
+        # anterior ao último publicado é um canal temporal arbitrário
+        # (o produtor escolhe o tick para codificar B) ou um evento
+        # histórico fora de ordem. Publicar fora de ordem é recusado.
+        self._last_tick: int | None = None
 
     def subscribe(
         self,
@@ -947,6 +952,34 @@ class EventBus:
             raise ValueError("tick não pode ser negativo.")
         if not event_name:
             raise ValueError("event_name não pode ser vazio.")
+        # Módulo 21 (B3): o nome do evento é PUBLIC por desenho e viaja
+        # intacto em todas as visões — por isso ele não pode codificar
+        # coordenadas. Um nome com par coordenado, token spatial-cell ou
+        # segmentos numéricos seguidos é recusado na publicação; o fluxo
+        # de controle decide pelo nome, e nenhum nome legítimo do sistema
+        # usa essas formas. A validação vive aqui, na criação — não em
+        # WorldEvent.__post_init__: snapshots e journals legados precisam
+        # continuar restauráveis (a restauração redige o que for secreto).
+        from neural_link_game.memory.access_policy import (
+            event_name_carries_coordinates,
+        )
+
+        if event_name_carries_coordinates(event_name):
+            raise ValueError(
+                "Nome de evento não pode codificar coordenadas: "
+                f"{event_name!r}."
+            )
+        # Módulo 21 (B5): tick monótono por barramento. O caminho mediado
+        # (World.emit_event) já usa o tick do mundo, que só avança; um
+        # tick arbitrário menor que o último publicado só existe por
+        # publicação direta no bus — e é um canal temporal (1 bit por
+        # tick pela presença/ausência do marcador, ou o próprio valor).
+        if self._last_tick is not None and tick < self._last_tick:
+            raise ValueError(
+                "tick do evento não pode retroceder: "
+                f"{tick} < {self._last_tick}."
+            )
+        self._last_tick = tick
         allowed = {
             "experiment_id", "episode_id", "actor_id", "target_id", "decision_id",
             "action_id", "consequence", "access_class", "schema_version", "provenance",
@@ -1462,6 +1495,20 @@ class EventBus:
         if sequence < 0 or self._queue:
             raise ValueError("Não é possível restaurar a sequência com fila pendente.")
         self._sequence = sequence
+
+    def _reset_tick_baseline(self, tick: int) -> None:
+        """Rebobina a linha de base do tick monótono (módulo 21, B5).
+
+        Só o restore do mundo pode rebobinar o tempo: o snapshot repõe o
+        tick e a sequência de eventos, e a fila é esvaziada — o barramento
+        volta ao "agora" do snapshot. Não é um ponto de acesso do
+        indivíduo: só ``World.restore`` o chama, como já fazia com
+        ``restore_sequence``. Publicar fora de ordem fora de um restore
+        continua recusado por :meth:`publish`.
+        """
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick de restore inválido.")
+        self._last_tick = tick
 
     @property
     def pending_count(self) -> int:

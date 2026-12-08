@@ -166,6 +166,12 @@ def _cell_from_discovery_id(discovery_id: str) -> tuple[int, int] | None:
     da descoberta (módulo 06 projeta só campos de contabilidade), então a
     célula — que é a identidade da descoberta espacial — é lida do próprio
     identificador, não do conteúdo. IDs de outro formato devolvem None.
+
+    Módulo 21: o identificador espacial só existe assim nos REGISTROS de
+    memória (lado do operador/avaliador). O bus carrega a identidade como
+    referência opaca ("cell-discovery:<digest>"), então esta função NÃO
+    pode mais ser usada para extrair células de eventos de score — o
+    exemplo lê as células visitadas no mapa individual do episódio.
     """
     kind, sep, rest = str(discovery_id).partition(":")
     if kind != "spatial-cell" or not sep:
@@ -599,7 +605,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     last_discovery_round = 0
     winner: EpisodeRunner | None = None
     individual_passages: dict[str, set[tuple[int, int]]] = {}
-    event_cursors: dict[str, int] = {}
     lineage_parent_by_id: dict[str, str | None] = {item.agent_id: None for item in active}
     lineage_records: dict[str, dict[str, Any]] = {
         item.agent_id: {
@@ -709,21 +714,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 position = episode.agent.transform.position
                 current_cell = (floor(position.x), floor(position.y))
                 individual_passages.setdefault(episode.agent_id, set()).add(current_cell)
-                cursor = event_cursors.get(episode.agent_id, 0)
-                new_events = episode.score_tracker.events[cursor:]
-                event_cursors[episode.agent_id] = len(episode.score_tracker.events)
-                for score_event in new_events:
-                    if score_event.kind in {"discovery.new", "discovery.known"}:
-                        discovered_cell = _cell_from_discovery_id(
-                            str(score_event.details.get("discovery_id", "")))
-                        if discovered_cell is not None:
-                            if score_event.kind == "discovery.new":
-                                individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
-                            if (
-                                score_event.kind == "discovery.new"
-                                or score_event.details.get("globally_validated", False)
-                            ):
-                                last_discovery_round = population_steps
+                # Módulo 21: as células descobertas são lidas no mapa
+                # individual do episódio (lado do operador/avaliador) —
+                # não mais extraídas do discovery_id do evento de score:
+                # o bus carrega a identidade espacial como referência
+                # opaca ("cell-discovery:<digest>"). O conjunto cresce
+                # quando o indivíduo entra numa célula nova nesta vida;
+                # a rodada da última descoberta é a da última expansão.
+                visited = set(episode.individual_map.visited_cell_set())
+                previous_discovered = individual_discoveries.get(episode.agent_id, set())
+                if visited - previous_discovered:
+                    last_discovery_round = population_steps
+                individual_discoveries[episode.agent_id] = visited
 
                 if episode.status == "success":
                     winner = episode

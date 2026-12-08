@@ -356,10 +356,13 @@ class PayloadIdentifierPolicyTests(unittest.TestCase):
     def test_scope_and_definition_ids_are_not_identity_keys(self) -> None:
         # Fronteira documentada: estes identificam corridas, registros e
         # definições de fase — não entidades do mundo — e não são cobertos
-        # pela regra 9. O discovery_id espacial é público por desenho
-        # (módulo 16); a célula-objetivo nunca vira descoberta (módulo 04).
+        # pela regra 9. Módulo 21: "discovery_id" ENTROU nas chaves de
+        # identidade — a mesma string "spatial-cell:..." não pode ser
+        # MISSION_SECRET no envelope e PUBLIC no payload (frente B1); o
+        # valor opaco continua PUBLIC, e o bus carrega a referência opaca.
         assert classify_payload({"objective_id": "reach-goal"}) is AccessClass.PUBLIC
-        assert classify_payload({"discovery_id": "spatial-cell:7:200"}) is AccessClass.PUBLIC
+        assert classify_payload({"discovery_id": "door-opened:porta-1"}) is AccessClass.PUBLIC
+        assert classify_payload({"discovery_id": "spatial-cell:7:200"}) is AccessClass.MISSION_SECRET
         assert classify_payload({"episode_id": "ep-1"}) is AccessClass.PUBLIC
         assert classify_payload({"map_id": "map-1"}) is AccessClass.PUBLIC
         # Um escalar secreto sob chave que não é de identidade continua

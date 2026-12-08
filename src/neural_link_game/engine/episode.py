@@ -2651,9 +2651,28 @@ class EpisodeRunner:
         # ``metadata`` e evidência) e na memória coletiva (o classificador
         # recebeu ``details``). O arquivo de episódio registra o evento
         # projetado — ver o relatório do módulo 11.
+        # Módulo 21 (B1): a identidade espacial "spatial-cell:<x>:<y>" é
+        # MISSION_SECRET como valor de payload (a mesma string é segredo
+        # no envelope) — por isso o bus NÃO a carrega mais. A identidade
+        # que viaja no bus é opaca e estável por descoberta
+        # ("cell-discovery:<digest>"): o score continua deduzindo por
+        # identidade, o coletor continua contando marcos por
+        # ``discovery_kind``, e a célula exata vive só nas memórias, onde
+        # já era classificada como segredo. O digest é só da identidade
+        # espacial — não há outro conteúdo nele.
+        bus_discovery_id = discovery_id
+        bus_discovery_kind = discovery_id.partition(":")[0]
+        if discovery_id.startswith("spatial-cell:"):
+            digest = hashlib.sha256(discovery_id.encode("utf-8")).hexdigest()[:16]
+            # O prefixo é neutro por desenho: "cell-discovery" denotaria
+            # segredo pelo token "cell" (módulo 08) e classificaria o
+            # evento inteiro como MISSION_SECRET — o coletor do operador
+            # deixaria de recebê-lo. "discovery-ref" é opaco.
+            bus_discovery_id = f"discovery-ref:{digest}"
         bus_payload: dict[str, Any] = {
             "individual_id": self.agent_id,
-            "discovery_id": discovery_id,
+            "discovery_id": bus_discovery_id,
+            "discovery_kind": bus_discovery_kind,
             "context_id": context_id,
             "globally_validated": became_globally_validated,
         }

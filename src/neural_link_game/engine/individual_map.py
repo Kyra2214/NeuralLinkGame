@@ -89,6 +89,17 @@ class IndividualSpatialMap:
     def visited_cells(self) -> int:
         return len(self._visits)
 
+    def visited_cell_set(self) -> frozenset[Cell]:
+        """Células que este indivíduo entrou nesta vida (origem OWN).
+
+        É o conjunto de descobertas espaciais próprias, sem passar pelo
+        identificador "spatial-cell:<x>:<y>": o lado do operador/
+        avaliador lê as células visitadas aqui, em vez de extraí-las do
+        discovery_id do evento de score (módulo 21 — o bus carrega a
+        identidade espacial como referência opaca).
+        """
+        return frozenset(self._visits)
+
     def record_visit(self, cell: Cell) -> None:
         """Registra uma entrada própria na célula (a célula passa a ser conhecida)."""
         if cell not in self._known:

@@ -31,6 +31,7 @@ Ver o relatório do módulo 11.
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -387,9 +388,16 @@ def test_report_discovery_publishes_identity_only_on_the_bus(tmp_path):
     )
     discoveries = [event for event in seen if event.name == "discovery.new"]
     assert len(discoveries) == 1
+    # Módulo 21: o bus carrega a identidade espacial como referência opaca
+    # ("discovery-ref:<digest>") + o tipo explícito — nunca a coordenada
+    # em claro. O digest é estável por descoberta (sha256 do discovery_id).
+    expected_ref = "discovery-ref:" + hashlib.sha256(
+        b"spatial-cell:7:200"
+    ).hexdigest()[:16]
     assert discoveries[0].payload == {
         "individual_id": life.agent_id,
-        "discovery_id": "spatial-cell:7:200",
+        "discovery_id": expected_ref,
+        "discovery_kind": "spatial-cell",
         "context_id": "module-11-context",
         "globally_validated": False,
     }

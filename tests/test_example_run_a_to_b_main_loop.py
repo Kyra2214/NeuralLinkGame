@@ -17,7 +17,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from neural_link_game.engine.individual_map import IndividualSpatialMap
 from neural_link_game.examples import run_a_to_b_population as mod
+from neural_link_game.examples.run_a_to_b_population import _cell_from_discovery_id
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
@@ -44,6 +46,13 @@ class FakeEpisode:
             transform=SimpleNamespace(position=SimpleNamespace(x=10.0, y=200.0)),
         )
         self.experience = SimpleNamespace(steps=[])
+        # Módulo 21: o exemplo lê as células descobertas no mapa individual
+        # do episódio (o bus carrega a identidade espacial como referência
+        # opaca). O fake espelha um episódio real: entrar numa célula nova
+        # registra a visita no mapa — a sincronização abaixo, em step(),
+        # traduz os eventos discovery.new do roteiro em visitas.
+        self.individual_map = IndividualSpatialMap(400.0, 400.0)
+        self._discovery_cursor = 0
         self.semantic_memory_base_size = env.base_size
         self.planning_summary = {"plan": serial}
         self.penalty_regime = kwargs.get("penalty_regime")
@@ -79,6 +88,21 @@ class FakeEpisode:
         script = self.env.plan.get(self.serial, self.env.default_script)
         if script is not None:
             script(self)
+        # Módulo 21: espelho do episódio real — um evento discovery.new do
+        # roteiro corresponde a entrar numa célula nova: a visita vai para
+        # o mapa individual, de onde o exemplo lê as descobertas. Só
+        # discovery.new conta (como antes); outros eventos com discovery_id
+        # não são descobertas.
+        new_events = self.score_tracker.events[self._discovery_cursor:]
+        self._discovery_cursor = len(self.score_tracker.events)
+        for score_event in new_events:
+            if getattr(score_event, "kind", None) != "discovery.new":
+                continue
+            cell = _cell_from_discovery_id(
+                str(getattr(score_event, "details", {}).get("discovery_id", ""))
+            )
+            if cell is not None:
+                self.individual_map.record_visit(cell)
 
     def individual_diagnostics(self):
         return {"serial": self.serial}
