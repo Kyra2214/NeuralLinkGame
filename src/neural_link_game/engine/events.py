@@ -816,7 +816,63 @@ class EventBus:
         self._queue.append(event)
         return event
 
-    def dispatch_pending(self) -> tuple[WorldEvent, ...]:
+    def dispatch_pending(
+        self,
+        *,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> tuple[WorldEvent, ...]:
+        """Despacha os eventos pendentes e devolve a visão autorizada do chamador.
+
+        A entrega aos handlers não muda: continua pela regra de
+        :meth:`_deliver` (módulos 06/10) — cada handler recebe o evento
+        inteiro somente se estiver autorizado para a classe declarada e
+        para a classe do conteúdo. O que muda neste módulo (18) é o
+        RETORNO: antes, o método devolvia os ``WorldEvent`` inteiros a
+        qualquer chamador que segurasse o barramento — um evento
+        declarado PUBLIC com ``goal_distance`` ou a célula de B no
+        payload chegava em claro ao chamador mesmo que nenhum handler
+        estivesse autorizado a recebê-lo. Era um bypass em processo da
+        regra de entrega, a mesma fronteira que o módulo 17 fechou em
+        ``World.recent_events`` pelo lado do mundo.
+
+        Agora o padrão é fechado, como em ``recent_events``: sem
+        declaração explícita, o chamador só recebe conteúdo PUBLIC — o
+        retorno é a visão autorizada de cada evento
+        (:func:`authorized_event_view`, módulo 17, reutilizada — não há
+        segunda classificação nem segunda redação). Cada metade
+        (payload, consequence) cujo conteúdo não é PUBLIC vira o
+        marcador ``{"redacted": True}``; nome, sequência, tick, ids e
+        classe declarada continuam visíveis — o evento nunca some do
+        retorno, só o conteúdo secreto. Quem precisa do evento inteiro
+        declara a autorização no ponto de chamada, via
+        ``allowed_access=`` ou :meth:`dispatch_pending_for`.
+        """
+        allowed = normalize_allowed_access(allowed_access)
+        dispatched = self._dispatch_pending_full()
+        return tuple(authorized_event_view(event, allowed) for event in dispatched)
+
+    def dispatch_pending_for(
+        self,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> tuple[WorldEvent, ...]:
+        """Despacha os eventos pendentes para um chamador com autorização declarada.
+
+        Espelho de ``World.recent_events_for`` (módulo 17): a autorização
+        é declarada no ponto de chamada, nunca implícita. ``None`` é o
+        padrão fechado (só conteúdo PUBLIC).
+        """
+        return self.dispatch_pending(allowed_access=allowed_access)
+
+    def _dispatch_pending_full(self) -> tuple[WorldEvent, ...]:
+        """Despacho interno: esvazia a fila, entrega aos handlers, devolve os eventos inteiros.
+
+        Uso exclusivamente interno de :mod:`neural_link_game.engine.world`:
+        ``finish_step``/``dispatch_reported_events`` guardam os eventos
+        inteiros no tuplo interno ``World._recent_events`` — fronteira do
+        processo (módulos 13–15/17), nunca superfície legível. Nada fora
+        de ``engine/world.py`` deve chamá-lo: o ponto de acesso público
+        é :meth:`dispatch_pending`, que devolve a visão autorizada.
+        """
         dispatched: list[WorldEvent] = []
         while self._queue:
             event = self._queue.popleft()

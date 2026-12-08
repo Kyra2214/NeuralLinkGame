@@ -1209,7 +1209,14 @@ class EpisodeRunner:
                 },
                 access_class=AccessClass.RESTRICTED,
             )
-            timeout_events = self.world.events.dispatch_pending()
+            # Autorização do avaliador declarada no ponto de chamada
+            # (módulo 18): o retorno de ``dispatch_pending()`` sem
+            # declaração é a visão redigida — o ``ScoreTracker`` precisa
+            # do evento inteiro (``collision.resolved`` com o vetor
+            # ``"normal"``, ``discovery.new``), como no ramo
+            # ``time_limit`` acima, que já usava
+            # ``dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS)``.
+            timeout_events = self.world.events.dispatch_pending(allowed_access=_EVALUATOR_ACCESS)
             self.score_tracker.consume(timeout_events, self.world)
 
         reward = self.score_tracker.score - previous_score

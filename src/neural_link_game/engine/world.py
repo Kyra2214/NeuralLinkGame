@@ -178,7 +178,13 @@ class World:
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
     ) -> tuple[WorldEvent, ...]:
         self.emit_event("world.step", {"tick": self._tick}, access_class=AccessClass.DEBUG)
-        self._recent_events = self.events.dispatch_pending()
+        # Despacho interno completo (módulo 18): o tuplo interno
+        # ``_recent_events`` continua guardando os eventos inteiros —
+        # fronteira do processo (módulos 13–15/17). O que sai pelo ponto
+        # de acesso público é a visão autorizada (``recent_events_for``,
+        # abaixo); o retorno de ``dispatch_pending()`` sem autorização
+        # seria a visão redigida e quebraria os leitores avaliadores.
+        self._recent_events = self.events.dispatch_pending_for(frozenset(AccessClass))
         return self.recent_events_for(allowed_access)
 
     def dispatch_reported_events(
@@ -196,7 +202,10 @@ class World:
         sai por aqui é a visão do chamador.
         """
         allowed = normalize_allowed_access(allowed_access)
-        events = self.events.dispatch_pending()
+        # Despacho interno completo (módulo 18): ver ``finish_step`` —
+        # os eventos inteiros vão para o tuplo interno; o retorno é a
+        # visão autorizada do chamador.
+        events = self.events.dispatch_pending_for(frozenset(AccessClass))
         if events:
             self._recent_events += events
         return tuple(authorized_event_view(event, allowed) for event in events)
