@@ -136,6 +136,7 @@ __all__ = [
     "PRIVATE_KEYS",
     "classify_field",
     "classify_payload",
+    "classify_identifier",
     "is_deliverable",
     "sanitize_for_agent",
 ]
@@ -556,6 +557,53 @@ def classify_payload(value: Any) -> AccessClass:
             else AccessClass.PUBLIC
         )
     return AccessClass.PUBLIC
+
+
+def classify_identifier(value: Any) -> AccessClass:
+    """Classifica o VALOR de um identificador de envelope (módulo 19).
+
+    Um identificador é PUBLIC somente quando é opaco — um rótulo que
+    permite correlacionar e auditar eventos sem codificar conteúdo: um
+    identificador que codifica a posição (par de coordenadas em qualquer
+    forma — ``"137:211"``, ``"spatial-cell:<mapa>:<camada>:137:211"``,
+    ``"(137, 211)"``, ``"x=137, y=211"``) ou que denota o segredo da
+    missão (rótulo com token de :data:`MISSION_SECRET_KEYS` — ``"goal"``,
+    ``"GoalVectorSensor"``, ``"cell-7"``) é ``MISSION_SECRET`` e não viaja
+    em visões não autorizadas. A classificação é por VALOR, não por
+    campo: o campo ``target_id`` com ``"door-1"`` é público, com
+    ``"cell:137:211"`` é segredo — o campo em si não decide nada.
+
+    Regras (reuso, sem segunda denylist):
+
+    - ``None`` (ausente) é PUBLIC;
+    - texto com par ``"inteiro:inteiro"`` ou chave ``spatial-cell`` é
+      segredo (mesmos parsers do módulo 11, :func:`_parse_colon_pair`);
+    - texto com coordenadas inequívocas é segredo (mesma varredura de
+      :func:`_contains_coordinate_text`, módulo 01);
+    - texto cujo rótulo denota segredo é segredo
+      (:func:`label_denotes_secret`, módulo 08 — quebra em tokens e
+      confere contra :data:`MISSION_SECRET_KEYS`);
+    - qualquer outro valor é classificado como conteúdo
+      (:func:`classify_payload`): um número isolado é PUBLIC, um
+      dicionário/lista é classificado pelo que contém (falha fechada
+      para formas espaciais).
+
+    O sanitizador não sabe dizer se uma coordenada é a célula de B ou
+    uma célula pública — por isso remove sempre, como o módulo 11 já
+    fazia para ``block_id``: um identificador que codifica *qualquer*
+    coordenada é tratado como segredo em visões não autorizadas.
+    """
+    if value is None:
+        return AccessClass.PUBLIC
+    if isinstance(value, str):
+        if _parse_colon_pair(value) is not None:
+            return AccessClass.MISSION_SECRET
+        if _contains_coordinate_text(value):
+            return AccessClass.MISSION_SECRET
+        if label_denotes_secret(value):
+            return AccessClass.MISSION_SECRET
+        return AccessClass.PUBLIC
+    return classify_payload(value)
 
 
 def sanitize_for_agent(

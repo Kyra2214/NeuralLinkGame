@@ -5,9 +5,10 @@ auditoria do operador — nunca entregue a agentes — mas é persistido,
 copiado, exportado e renderizado em HTML, então o conteúdo secreto não
 pode viajar nele em claro. Os eventos são gravados pela visão redigida
 (:func:`neural_link_game.engine.events.redacted_event`): envelope e
-metadados de correlação em claro, cada metade (payload, consequence)
+metadados de correlação opacos em claro, cada metade (payload, consequence)
 cuja classe de CONTEÚDO não é PUBLIC substituída pelo marcador
-``{"redacted": True}``. A fronteira é a classe do conteúdo, não a
+``{"redacted": True}`` e cada identificador que codifica o segredo
+redigido por valor (módulo 19). A fronteira é a classe do conteúdo, não a
 declarada — a mesma política do journal do EventBus (módulos 13/15), sem
 segunda classificação.
 
@@ -23,11 +24,13 @@ from typing import Any, Mapping
 
 from neural_link_game.engine.events import (
     AccessClass,
+    ENVELOPE_IDENTIFIER_FIELDS,
+    REDACTED_IDENTIFIER,
     EventBus,
     WorldEvent,
     redacted_event,
 )
-from neural_link_game.memory.access_policy import classify_payload
+from neural_link_game.memory.access_policy import classify_identifier, classify_payload
 from neural_link_game.persistence.json_document import encode_document
 
 
@@ -39,8 +42,12 @@ def redact_recorded_event(event: Mapping[str, Any]) -> dict[str, Any]:
     (payload, consequence) é classificada pelo CONTEÚDO com a política
     unificada do módulo 01 (:func:`classify_payload`) e a metade cuja
     classe não é PUBLIC vira o marcador ``{"redacted": True}``.
-    Identidade (sequence, tick, nome, ids, classe declarada, provenance)
-    é preservada: é metadado, não conteúdo.
+    Identidade opaca (sequence, tick, nome, ids opacos, classe declarada)
+    é preservada: é metadado, não conteúdo. Identificadores que codificam
+    o segredo são redigidos por valor (módulo 19,
+    :func:`classify_identifier`): campos escalares viram ``None`` e
+    entradas secretas de provenance viram o marcador — a mesma política
+    da visão redigida de :class:`WorldEvent`, sem segunda classificação.
 
     Idempotente: o marcador classifica como PUBLIC, então reaplicar a
     redação a um evento já redigido não muda nada — um arquivo gravado
@@ -55,6 +62,18 @@ def redact_recorded_event(event: Mapping[str, Any]) -> dict[str, Any]:
     consequence = view.get("consequence")
     if isinstance(consequence, Mapping) and classify_payload(dict(consequence)) is not AccessClass.PUBLIC:
         view["consequence"] = {"redacted": True}
+    for field in ENVELOPE_IDENTIFIER_FIELDS:
+        value = view.get(field)
+        if value is not None and classify_identifier(value) is not AccessClass.PUBLIC:
+            view[field] = None
+    provenance = view.get("provenance")
+    if isinstance(provenance, (list, tuple)):
+        view["provenance"] = [
+            REDACTED_IDENTIFIER
+            if classify_identifier(entry) is not AccessClass.PUBLIC
+            else entry
+            for entry in provenance
+        ]
     return view
 
 
@@ -317,11 +336,13 @@ class EpisodeRecorder:
     def _record_event(self, event: WorldEvent) -> None:
         # O envelope é persistido aditivamente. Registros antigos continuam válidos
         # porque consumidores devem tratar os metadados ausentes como legado.
-        # Redação na escrita (módulo 16): só a visão redigida é persistida —
-        # envelope e metadados de correlação em claro, cada metade de
-        # conteúdo não-PUBLIC substituída pelo marcador {"redacted": True}
-        # (mesma política do journal do EventBus, módulos 13/15; a classe
-        # que decide é a do CONTEÚDO, não a declarada). Um evento declarado
-        # PUBLIC com goal_distance no payload é gravado redigido; um evento
-        # declarado MISSION_SECRET com payload PUBLIC continua em claro.
+        # Redação na escrita (módulo 16, estendida no 19): só a visão redigida é
+        # persistida — envelope e metadados de correlação opacos em claro, cada
+        # metade de conteúdo não-PUBLIC substituída pelo marcador
+        # {"redacted": True} (mesma política do journal do EventBus, módulos
+        # 13/15; a classe que decide é a do CONTEÚDO, não a declarada) e cada
+        # identificador que codifica o segredo redigido por valor (módulo 19).
+        # Um evento declarado PUBLIC com goal_distance no payload é gravado
+        # redigido; um evento declarado MISSION_SECRET com payload PUBLIC
+        # continua em claro.
         self._events.append(redacted_event(event).to_dict())

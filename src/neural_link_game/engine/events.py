@@ -32,6 +32,33 @@ _CLASS_RANK = {
 }
 
 
+# Campos identificadores do envelope (módulo 19): os campos de
+# :class:`WorldEvent` que identificam o experimento, o episódio, os
+# participantes e a cadeia de decisão/ação — e que, por isso, precisam de
+# classificação explícita por VALOR (ver
+# :func:`neural_link_game.memory.access_policy.classify_identifier`).
+# ``sequence``/``tick``/``name``/``access_class``/``schema_version`` não
+# estão aqui: são metadados ordinais ou de controle, PUBLIC por desenho
+# (ver :func:`_redacted_event`). ``provenance`` é classificada entrada a
+# entrada, não como campo único.
+ENVELOPE_IDENTIFIER_FIELDS = (
+    "experiment_id",
+    "episode_id",
+    "actor_id",
+    "target_id",
+    "decision_id",
+    "action_id",
+)
+
+# Marcador de uma entrada de provenance redigida (módulo 19): a entrada
+# continua presente — a posição e a existência do produtor ficam visíveis
+# para correlação — mas o nome do produtor secreto é substituído. O
+# marcador classifica como PUBLIC (:func:`classify_identifier`), então a
+# redação é idempotente. Identificadores escalares redigidos viram
+# ``None`` (o valor de "ausente" que os campos já admitem).
+REDACTED_IDENTIFIER = "[redacted]"
+
+
 # Retenção da fila de retry (módulo 15): um evento de conteúdo não-PUBLIC
 # não pode ficar retido indefinidamente na fila interna — o segredo só
 # permanece em memória enquanto houver uma entrega autorizada plausível.
@@ -176,6 +203,79 @@ def _content_class(event: WorldEvent) -> AccessClass:
     return content
 
 
+# Classificador de identificadores (módulo 19): a importação é preguiçosa
+# pelo mesmo motivo de ``_classify_payload`` acima (circularidade com
+# ``memory.access_policy``). A função é resolvida uma vez e reutilizada.
+_classify_identifier: Callable[[Any], AccessClass] | None = None
+
+
+def _identifier_class(value: Any) -> AccessClass:
+    """Classe de um valor de identificador de envelope (módulo 19).
+
+    Reutiliza :func:`neural_link_game.memory.access_policy.classify_identifier`:
+    opaco é PUBLIC; valor que codifica coordenadas ou denota o segredo da
+    missão é MISSION_SECRET. Não existe segunda classificação aqui.
+    """
+    global _classify_identifier
+    if _classify_identifier is None:
+        from neural_link_game.memory.access_policy import classify_identifier
+
+        _classify_identifier = classify_identifier
+    return _classify_identifier(value)
+
+
+def _envelope_class(event: WorldEvent) -> AccessClass:
+    """Classe mais restritiva dos identificadores do envelope (módulo 19).
+
+    É o máximo da classe de cada identificador (``experiment_id``,
+    ``episode_id``, ``actor_id``, ``target_id``, ``decision_id``,
+    ``action_id`` — ver :data:`ENVELOPE_IDENTIFIER_FIELDS`) e de cada
+    entrada de ``provenance``: um único identificador que codifique o
+    segredo classifica o envelope inteiro. Identificador ausente (``None``)
+    é PUBLIC. O nome do evento, a sequência e o tick NÃO entram aqui: são
+    PUBLIC por desenho (ver :func:`_redacted_event`).
+    """
+    classes = [
+        _identifier_class(getattr(event, field))
+        for field in ENVELOPE_IDENTIFIER_FIELDS
+    ]
+    classes.extend(_identifier_class(entry) for entry in event.provenance)
+    return max(classes, key=_CLASS_RANK.__getitem__)
+
+
+def envelope_class(event: WorldEvent) -> AccessClass:
+    """Classe mais restritiva dos identificadores do envelope (módulo 19).
+
+    Versão pública de :func:`_envelope_class`, para diagnóstico e
+    auditoria: a classe do envelope é a que decide, junto com a classe do
+    conteúdo, o que um leitor não autorizado pode ver (ver
+    :func:`authorized_event_view`).
+    """
+    return _envelope_class(event)
+
+
+def _effective_class(event: WorldEvent) -> AccessClass:
+    """Classe efetiva de um evento para decisões de entrega e retenção (módulo 19).
+
+    É o máximo entre a classe do CONTEÚDO (payload + consequence, módulos
+    01/10) e a classe do ENVELOPE (identificadores + provenance): o
+    identificador viaja no mesmo envelope que o conteúdo, então um handler
+    — ou um leitor direto — só recebe o evento inteiro quando está
+    autorizado para os dois. Antes deste módulo só o conteúdo decidia:
+    um evento PUBLIC com ``target_id="cell:137:211"`` era entregue inteiro
+    a qualquer handler PUBLIC e aparecia em claro em todas as visões
+    redigidas, no journal e na gravação. A classe efetiva é também a
+    classe registrada nas recusas de conteúdo e nas mensagens de erro
+    estruturadas quando o bloqueio vem do envelope — é a classe que
+    excedeu o teto, não um rótulo de onde o segredo mora.
+    """
+    content = _content_class(event)
+    envelope = _envelope_class(event)
+    if _CLASS_RANK[content] >= _CLASS_RANK[envelope]:
+        return content
+    return envelope
+
+
 # ---------------------------------------------------------------------------
 # Identificação segura de handlers e mensagens de erro (módulo 14)
 # ---------------------------------------------------------------------------
@@ -228,9 +328,11 @@ def _structured_error_message(
     conteúdo com um classificador que não cobre o caso — por isso o texto
     é descartado, não redigido. O que é preservado (diagnóstico
     suficiente para localizar a falha): tipo da exceção, handler, nome do
-    evento, sequência, tick, classe declarada e classe do conteúdo. O
-    texto completo da exceção não é guardado em nenhum canal do
-    barramento: não existe canal restrito seguro para ele (toda
+    evento, sequência, tick, classe declarada e classe efetiva — o máximo
+    entre a classe do conteúdo e a classe do envelope (módulo 19): a
+    classe registrada é a que governa a entrega, não um rótulo de onde o
+    segredo mora. O texto completo da exceção não é guardado em nenhum
+    canal do barramento: não existe canal restrito seguro para ele (toda
     superfície que poderia guardá-lo — propriedade, snapshot, retorno de
     retry — é legível sem autorização), então nenhum é inventado; quem
     depura a falha do handler a reproduz no barramento vivo, onde a
@@ -541,13 +643,43 @@ class SecretFailureDrop:
 
 
 def _redacted_event(event: WorldEvent) -> WorldEvent:
-    """Visão legível de um evento sem expor conteúdo não-PUBLIC.
+    """Visão legível de um evento sem expor conteúdo nem identidade secreta.
 
     Cada metade (payload, consequence) é redigida **independentemente**:
     só a metade cuja classe própria não é PUBLIC vira o marcador
     ``{"redacted": True}`` — uma metade PUBLIC legítima continua visível.
-    Identidade (sequence, tick, nome, ids, classe declarada, provenance)
-    é preservada: é metadado, não conteúdo.
+    Os identificadores do envelope são redigidos **por valor**
+    (módulo 19): um identificador opaco continua visível; um
+    identificador que codifica o segredo (coordenadas ou rótulo que
+    denota B) vira ``None`` (campos escalares) ou o marcador
+    :data:`REDACTED_IDENTIFIER` (entradas de provenance).
+
+    Classificação explícita de cada campo do envelope (módulo 19):
+
+    - ``sequence``, ``tick``: PUBLIC — ordinais de ordem e tempo,
+      necessários à correlação e ao diagnóstico; sozinhos não codificam
+      posição. Residual documentado: ordem e tempo dos eventos ficam
+      visíveis; o *onde* é redigido.
+    - ``name``: PUBLIC por desenho — o fluxo de controle decide pelo
+      nome (``entity.died`` falha a fase, ``collision.resolved`` conta
+      contato); revela *que* algo aconteceu, não *onde* (residual
+      aceito desde os módulos 17/18, como o escalar +2 de vitória).
+    - ``experiment_id``, ``episode_id``: PUBLIC quando opacos — são os
+      rótulos de escopo que permitem verificar o isolamento entre
+      experimentos; um valor que codifique o segredo é redigido.
+    - ``actor_id``, ``target_id``, ``decision_id``, ``action_id``:
+      PUBLIC quando opacos (identidade do indivíduo, do alvo e da
+      cadeia decisão→ação, necessárias à correlação e à auditoria);
+      MISSION_SECRET quando o valor codifica coordenadas ou denota B.
+    - ``provenance``: cada entrada é classificada separadamente — uma
+      origem opaca (``"world"``, ``"neural-output"``) fica visível; uma
+      origem que denota o segredo (``"GoalVectorSensor"``) é substituída
+      pelo marcador, sem apagar as demais.
+    - ``access_class``, ``schema_version``: PUBLIC — o rótulo declarado
+      e a versão do esquema são metadados da política, não conteúdo.
+
+    A redação é avaliada no momento da chamada, então um evento
+    reclassificado depois tem a visão coerente com a classe atual.
     """
     payload = event.payload
     if _content_class(WorldEvent(
@@ -561,16 +693,35 @@ def _redacted_event(event: WorldEvent) -> WorldEvent:
         access_class=event.access_class,
     )) is not AccessClass.PUBLIC:
         consequence = {"redacted": True}
-    if payload is event.payload and consequence is event.consequence:
+    redacted_ids: dict[str, Any] = {}
+    for field in ENVELOPE_IDENTIFIER_FIELDS:
+        value = getattr(event, field)
+        if value is not None and _identifier_class(value) is not AccessClass.PUBLIC:
+            redacted_ids[field] = None
+    provenance = tuple(
+        REDACTED_IDENTIFIER
+        if _identifier_class(entry) is not AccessClass.PUBLIC
+        else entry
+        for entry in event.provenance
+    )
+    if (
+        payload is event.payload
+        and consequence is event.consequence
+        and not redacted_ids
+        and provenance == event.provenance
+    ):
         return event
     return WorldEvent(
         event.sequence, event.tick, event.name, dict(payload),
-        experiment_id=event.experiment_id, episode_id=event.episode_id,
-        actor_id=event.actor_id, target_id=event.target_id,
-        decision_id=event.decision_id, action_id=event.action_id,
+        experiment_id=redacted_ids.get("experiment_id", event.experiment_id),
+        episode_id=redacted_ids.get("episode_id", event.episode_id),
+        actor_id=redacted_ids.get("actor_id", event.actor_id),
+        target_id=redacted_ids.get("target_id", event.target_id),
+        decision_id=redacted_ids.get("decision_id", event.decision_id),
+        action_id=redacted_ids.get("action_id", event.action_id),
         consequence=None if consequence is None else dict(consequence),
         access_class=event.access_class, schema_version=event.schema_version,
-        provenance=event.provenance,
+        provenance=provenance,
     )
 
 
@@ -581,10 +732,13 @@ def redacted_event(event: WorldEvent) -> WorldEvent:
     ``failures``, ao ``to_dict``/``__repr__`` de ``DispatchFailure`` e ao
     ``__repr__`` de ``WorldEvent`` (módulos 13/15): cada metade (payload,
     consequence) cuja classe de CONTEÚDO não é PUBLIC vira o marcador
-    ``{"redacted": True}``; identidade e classe declarada são preservadas.
-    Exposta publicamente para que a gravação de episódios
-    (:mod:`neural_link_game.engine.recording`) persista a mesma visão que
-    o journal já devolvia — uma só política, sem segunda classificação.
+    ``{"redacted": True}``; identidade opaca e classe declarada são
+    preservadas — e, desde o módulo 19, identificadores que codificam o
+    segredo são redigidos (``None`` nos campos escalares, marcador nas
+    entradas de provenance). Exposta publicamente para que a gravação de
+    episódios (:mod:`neural_link_game.engine.recording`) persista a mesma
+    visão que o journal já devolvia — uma só política, sem segunda
+    classificação.
     """
     return _redacted_event(event)
 
@@ -625,12 +779,15 @@ def authorized_event_view(
     - sem declaração explícita, o leitor só recebe conteúdo PUBLIC
       (padrão fechado, como ``subscribe`` sem ``allowed_access``);
     - o evento é devolvido inteiro somente quando a classe DECLARADA
-      está no conjunto permitido **e** a classe do CONTEÚDO não excede
-      o teto do conjunto (a classe mais permissiva do conjunto);
+      está no conjunto permitido **e** a classe EFETIVA — o máximo
+      entre a classe do CONTEÚDO e a classe do ENVELOPE (módulo 19:
+      identificadores e provenance) — não excede o teto do conjunto;
     - fora disso, o leitor recebe a visão redigida por metade
       (:func:`redacted_event`): o evento continua visível — nome,
-      sequência, tick, ids e classe declarada — mas cada metade cujo
-      conteúdo não é PUBLIC vira o marcador ``{"redacted": True}``.
+      sequência, tick, ids opacos e classe declarada — mas cada metade
+      cujo conteúdo não é PUBLIC vira o marcador ``{"redacted": True}``
+      e cada identificador que codifica o segredo vira ``None`` (ou o
+      marcador, na provenance).
 
     A redação é por CONTEÚDO, não por rótulo: um evento declarado
     MISSION_SECRET com conteúdo PUBLIC continua visível (o conteúdo é
@@ -649,7 +806,7 @@ def authorized_event_view(
     max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
     if (
         event.access_class in allowed
-        and _CLASS_RANK[_content_class(event)] <= _CLASS_RANK[max_allowed]
+        and _CLASS_RANK[_effective_class(event)] <= _CLASS_RANK[max_allowed]
     ):
         return event
     return _redacted_event(event)
@@ -686,7 +843,9 @@ def _failure_from_dict(item: Any) -> DispatchFailure:
         handler_name=handler_name, error_type=error_type,
         error_message=_structured_error_message(
             error_type=error_type, handler_name=handler_name, event=event,
-            content_class=_content_class(event),
+            # Classe efetiva (módulo 19): a mensagem registra a classe que
+            # governa a entrega — conteúdo ou envelope, a mais restritiva.
+            content_class=_effective_class(event),
         ),
         # Contador de tentativas (módulo 15): registros legados, sem a
         # chave, voltam com 0 — o teto de retenção passa a contar do
@@ -877,14 +1036,22 @@ class EventBus:
         while self._queue:
             event = self._queue.popleft()
             dispatched.append(event)
-            # A classe do conteúdo é calculada uma vez por evento (não por
-            # handler): a verificação por entrega compara essa classe com o
-            # conjunto permitido de cada handler.
+            # A classe do conteúdo e a classe do envelope são calculadas uma
+            # vez por evento (não por handler): a verificação por entrega
+            # compara a classe EFETIVA — o máximo das duas (módulo 19) —
+            # com o conjunto permitido de cada handler.
             content_class = _content_class(event)
+            envelope = _envelope_class(event)
             for handler, allowed in tuple(self._handlers.get(event.name, ())):
-                self._deliver(event, handler, allowed, content_class=content_class)
+                self._deliver(
+                    event, handler, allowed,
+                    content_class=content_class, envelope_class=envelope,
+                )
             for handler, allowed in tuple(self._handlers.get("*", ())):
-                self._deliver(event, handler, allowed, content_class=content_class)
+                self._deliver(
+                    event, handler, allowed,
+                    content_class=content_class, envelope_class=envelope,
+                )
         return tuple(dispatched)
 
     def _deliver(
@@ -894,6 +1061,7 @@ class EventBus:
         allowed: frozenset[AccessClass],
         *,
         content_class: AccessClass | None = None,
+        envelope_class: AccessClass | None = None,
         attempts: int = 0,
     ) -> str:
         """Entrega um evento a um handler; devolve o desfecho.
@@ -919,28 +1087,41 @@ class EventBus:
         # pelo handler não é entregue — e não é falha, é recusa silenciosa.
         if event.access_class not in allowed:
             return "refused_declared"
-        # Verificação de conteúdo (módulo 10): a classe declarada nunca era
-        # confrontada com o conteúdo — um produtor que publica
-        # access_class=PUBLIC com goal_distance no payload entregaria o
-        # segredo a qualquer handler PUBLIC. A entrega exige que o handler
-        # esteja autorizado também para a classe do conteúdo — e a
-        # autorização aqui é um teto, não um conjunto exato: quem pode
+        # Verificação de conteúdo (módulo 10) e de envelope (módulo 19): a
+        # classe declarada nunca era confrontada com o conteúdo — um produtor
+        # que publica access_class=PUBLIC com goal_distance no payload
+        # entregaria o segredo a qualquer handler PUBLIC. A entrega exige
+        # que o handler esteja autorizado também para a classe do conteúdo
+        # — e a autorização aqui é um teto, não um conjunto exato: quem pode
         # receber RESTRICTED pode receber conteúdo PUBLIC ou INDIVIDUAL,
         # mas não MISSION_SECRET (um handler só RESTRICTED continua
         # recebendo eventos RESTRICTED de conteúdo PUBLIC, como exige o
         # journal de falhas). A classe declarada, acima, continua sendo
-        # filtro por conjunto, como no módulo 06. A recusa é silenciosa
-        # como a de autorização, mas é registrada no journal de recusas de
-        # conteúdo (distinguível de erro de handler) e nunca vira exceção
-        # nem entrada de retry. A autorização é reavaliada A CADA
-        # tentativa: o conjunto ``allowed`` aqui é o da assinatura vigente
-        # no momento da chamada — um handler re-assinado com um conjunto
-        # menor, ou removido e recriado com o mesmo qualname e menor
-        # autorização, é recusado no retry (módulo 15).
+        # filtro por conjunto, como no módulo 06. O módulo 19 estende a
+        # mesma verificação ao ENVELOPE: um identificador que codifica o
+        # segredo (``target_id="cell:137:211"``, provenance com
+        # ``"GoalVectorSensor"``) viaja no mesmo envelope que o conteúdo,
+        # então a entrega exige autorização também para a classe do
+        # envelope — a classe EFETIVA é o máximo das duas, e é ela que é
+        # comparada com o teto e registrada na recusa. A recusa é
+        # silenciosa como a de autorização, mas é registrada no journal de
+        # recusas de conteúdo (distinguível de erro de handler) e nunca
+        # vira exceção nem entrada de retry. A autorização é reavaliada A
+        # CADA tentativa: o conjunto ``allowed`` aqui é o da assinatura
+        # vigente no momento da chamada — um handler re-assinado com um
+        # conjunto menor, ou removido e recriado com o mesmo qualname e
+        # menor autorização, é recusado no retry (módulo 15).
         if content_class is None:
             content_class = _content_class(event)
+        if envelope_class is None:
+            envelope_class = _envelope_class(event)
+        effective_class = (
+            content_class
+            if _CLASS_RANK[content_class] >= _CLASS_RANK[envelope_class]
+            else envelope_class
+        )
         max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
-        if _CLASS_RANK[content_class] > _CLASS_RANK[max_allowed]:
+        if _CLASS_RANK[effective_class] > _CLASS_RANK[max_allowed]:
             # Registro de recusa SÓ METADADOS (módulo 13): nome, sequência,
             # tick, handler, classe declarada, classe do conteúdo, conjunto
             # permitido e motivo — nunca o payload nem a consequence. O
@@ -955,11 +1136,11 @@ class EventBus:
                 error_type="ContentRefused",
                 error_message=_refusal_message(
                     declared_class=event.access_class.value,
-                    content_class=content_class.value,
+                    content_class=effective_class.value,
                     allowed_classes=tuple(sorted(item.value for item in allowed)),
                 ),
                 declared_class=event.access_class.value,
-                content_class=content_class.value,
+                content_class=effective_class.value,
                 allowed_classes=tuple(sorted(item.value for item in allowed)),
             ))
             return "refused_content"
@@ -972,7 +1153,7 @@ class EventBus:
             handler_name = _handler_name(handler)
             new_attempts = attempts + 1
             if (
-                _CLASS_RANK[content_class] > _CLASS_RANK[AccessClass.PUBLIC]
+                _CLASS_RANK[effective_class] > _CLASS_RANK[AccessClass.PUBLIC]
                 and new_attempts >= _MAX_SECRET_FAILURE_ATTEMPTS
             ):
                 # Teto de retenção (módulo 15): a falha de conteúdo
@@ -980,10 +1161,13 @@ class EventBus:
                 # descartada com registro SÓ METADADOS em vez de voltar
                 # à fila. A contrapartida diagnóstica é o registro de
                 # descarte (o que, quando, quem, quantas tentativas).
+                # A classe que conta para o teto é a efetiva (módulo 19):
+                # uma falha de conteúdo PUBLIC com identificador secreto
+                # também retém segredo em memória.
                 self._record_secret_drop(
                     event_name=event.name, sequence=event.sequence,
                     tick=event.tick, handler_name=handler_name,
-                    content_class=content_class,
+                    content_class=effective_class,
                     reason=_DROP_ATTEMPTS_EXHAUSTED, attempts=new_attempts,
                 )
                 return "failed_dropped"
@@ -996,7 +1180,7 @@ class EventBus:
                     error_type=type(exc).__name__,
                     handler_name=handler_name,
                     event=event,
-                    content_class=content_class,
+                    content_class=effective_class,
                 ),
                 attempts=new_attempts,
             ))
@@ -1065,7 +1249,8 @@ class EventBus:
 
         Cada registro é um :class:`ContentRefusal` — SÓ METADADOS, sem
         campo de evento: ``error_type == "ContentRefused"``, com nome,
-        sequência, tick, handler, classe declarada, classe do conteúdo e
+        sequência, tick, handler, classe declarada, classe efetiva
+        (conteúdo ∪ envelope, módulo 19 — a classe que excedeu o teto) e
         conjunto permitido. Não é erro de handler, não gera retry e nunca
         vira exceção — é o journal de auditoria da verificação de
         conteúdo. O módulo 10 registrava aqui o WorldEvent inteiro; o
@@ -1078,12 +1263,15 @@ class EventBus:
 
         A autorização é reavaliada em CADA tentativa (módulo 15): o
         handler é localizado pelo nome na assinatura vigente e a entrega
-        passa de novo pela checagem de classe declarada e de conteúdo
-        (:meth:`_deliver`) com a classe do conteúdo recalculada no
+        passa de novo pela checagem de classe declarada, de conteúdo e de
+        envelope (:meth:`_deliver`) com as classes recalculadas no
         momento do retry — um handler re-assinado com um conjunto menor,
         ou removido e recriado com o mesmo qualname e menor autorização,
         NÃO recebe o evento (a entrega vira recusa de conteúdo, ou
-        descarte registrado quando a classe declarada se perdeu).
+        descarte registrado quando a classe declarada se perdeu). A
+        classe que decide é a efetiva (módulo 19): uma falha de conteúdo
+        PUBLIC com identificador secreto também é tratada como secreta
+        aqui — retida só enquanto houver entrega autorizada plausível.
 
         Retenção (módulo 15): a fila interna não retém conteúdo
         não-PUBLIC indefinidamente. Uma falha secreta é descartada —
@@ -1107,7 +1295,7 @@ class EventBus:
             entry = next((item for item in handlers
                           if _handler_name(item[0]) == failure.handler_name), None)
             if entry is None:
-                if _content_class(failure.event) is AccessClass.PUBLIC:
+                if _effective_class(failure.event) is AccessClass.PUBLIC:
                     # Sem segredo: a falha fica retida e continua
                     # retryável quando o handler voltar.
                     kept.append(failure)
@@ -1120,17 +1308,24 @@ class EventBus:
                         sequence=failure.event.sequence,
                         tick=failure.event.tick,
                         handler_name=failure.handler_name,
-                        content_class=_content_class(failure.event),
+                        content_class=_effective_class(failure.event),
                         reason=_DROP_HANDLER_MISSING,
                         attempts=failure.attempts,
                     )
                 continue
             handler, allowed = entry
             content_class = _content_class(failure.event)
+            envelope = _envelope_class(failure.event)
+            effective_class = (
+                content_class
+                if _CLASS_RANK[content_class] >= _CLASS_RANK[envelope]
+                else envelope
+            )
             before = len(self._failures)
             outcome = self._deliver(
                 failure.event, handler, allowed,
-                content_class=content_class, attempts=failure.attempts,
+                content_class=content_class, envelope_class=envelope,
+                attempts=failure.attempts,
             )
             if len(self._failures) > before:
                 # O handler falhou de novo: _deliver registrou a nova
@@ -1139,7 +1334,7 @@ class EventBus:
                 kept.append(self._failures.pop())
             elif (
                 outcome == "refused_declared"
-                and content_class is not AccessClass.PUBLIC
+                and effective_class is not AccessClass.PUBLIC
             ):
                 # O handler perdeu a autorização para a classe declarada
                 # entre a falha e o retry: a falha some da fila — mas não
@@ -1149,7 +1344,7 @@ class EventBus:
                     sequence=failure.event.sequence,
                     tick=failure.event.tick,
                     handler_name=failure.handler_name,
-                    content_class=content_class,
+                    content_class=effective_class,
                     reason=_DROP_AUTHORIZATION_LOST,
                     attempts=failure.attempts,
                 )
@@ -1174,7 +1369,16 @@ class EventBus:
         ``excluded_secret_failures``: o retry dessas exige o barramento
         vivo (a fila interna de retry, transitória em memória); um
         snapshot nunca é um canal de retry para conteúdo secreto, e a
-        restauração nunca ressuscita um payload secreto.
+        restauração nunca ressuscita um payload secreto. As falhas de
+        conteúdo PUBLIC incluídas passam pela visão redigida
+        (:func:`_redacted_event` via :meth:`DispatchFailure.to_dict`),
+        que desde o módulo 19 também redige identificadores do envelope
+        que codificam o segredo — o snapshot nunca carrega um
+        identificador secreto em claro, mesmo quando o conteúdo é PUBLIC.
+        A restauração de um snapshot legado com identificador secreto
+        guarda o identificador internamente, mas toda superfície legível
+        o redige de novo; o retry só o reentrega a handler autorizado
+        para a classe efetiva (ver :meth:`retry_failed`).
 
         Inclui também os descartes de falhas secretas (módulo 15), sob a
         chave ``dropped_secret_failures`` — registros SÓ METADADOS, sem
