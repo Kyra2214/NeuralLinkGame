@@ -583,3 +583,16 @@ Evidência: `audit-notes/module-00-27-episode-export-identity-validation.md`; te
 **Etapa concluída:** a identidade de cada registro selecionado é validada antes de sair pela API de exportação episódica. A Fase 0 permanece aberta; inspeção do `record_json` interno e validação universal de envelopes permanecem pendentes e não foram misturados nesta unidade.
 
 **Próxima unidade:** auditar estruturalmente os envelopes internos de `record_json` nos caminhos de importação/exportação, preservando legados de forma explicitamente distinguida e sem antecipar os ciclos de aceitação/aprendizagem da Fase 2.
+
+
+### Implementação incremental — validação estrutural do `record_json` episódico
+
+O módulo 0.28 confirmou que `import_json()` copiava `record_json` sem validação e que `export_json()` o mantinha opaco. O repositório agora exige JSON estrito com raiz objeto nas duas fronteiras. Registros legados sem `kind` permanecem opacos e preservados; envelopes marcados como `episode_record` precisam usar schema version 1 suportado, payload objeto e tipos estruturais válidos nos contêineres conhecidos. Quando presentes, `episode_id`, `individual_id`, `phase_id` e `phase_version` em `payload.metadata` devem coincidir com a linha externa. Campos ausentes em metadata legada continuam aceitos; conflito é erro observável. Importação permanece atômica e campos adicionais continuam preservados.
+
+Evidência: `audit-notes/module-00-28-episode-record-json-envelope-validation.md`; testes focados: **85 passed**; suíte completa: **2.331 passed, 33 subtests passed**; `py_compile` dos arquivos alterados e `git diff --check` aprovados. Regressões incluem JSON inválido/não estrito, versão/tipo/payload incompatíveis, estrutura inválida, conflito de identidades, rollback de importação, validação na exportação e compatibilidade com objetos/envelopes legados. Nenhum banco/histórico experimental foi alterado.
+
+A unidade não valida semanticamente cada evento/ação, não altera `save_episode()` ou ajustes tardios e não transforma a compatibilidade opaca de legados em conformidade universal. A Fase 0 permanece aberta; não foram implementadas responsabilidades de aceitação ou aprendizagem da Fase 2.
+
+**Etapa concluída:** as APIs episódicas de importação e exportação detectam `record_json` inválido e envelopes marcados incompatíveis, verificam conflitos de identidade disponíveis e mantêm os registros legados preservados.
+
+**Próxima unidade:** após commit, push e verificação do SHA remoto/árvore limpa, retomar a próxima lacuna comprovada do portão integrado 0.23, sem ampliar artificialmente o escopo da Fase 0.

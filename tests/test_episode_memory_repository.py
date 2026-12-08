@@ -330,3 +330,118 @@ def test_import_is_atomic_when_a_record_is_incomplete(tmp_path):
     with pytest.raises(ValueError, match="incompleto"):
         target.import_json(json.dumps(document))
     assert target.search() == ()  # o primeiro registro válido também foi revertido
+
+
+def _export_with_record_json(record_json):
+    return json.dumps({
+        "kind": "individual_episodic_memory",
+        "schema_version": 2,
+        "episodes": [{
+            "episode_id": "ep-1",
+            "individual_id": "ind-1",
+            "generation": 0,
+            "phase_id": "p1",
+            "phase_revision": "1",
+            "outcome": "completed",
+            "score": 5,
+            "final_tick": 10,
+            "metrics": {},
+            "experience": {},
+            "record_json": record_json,
+            "initial_state": {},
+            "final_state": {},
+            "recorded_at": 1.0,
+        }],
+    })
+
+
+@pytest.mark.parametrize(
+    "record_json",
+    [
+        "não é JSON",
+        "[]",
+        '{"value": NaN}',
+        json.dumps({"kind": "other_record", "schema_version": 1, "payload": {}}),
+        json.dumps({"kind": "episode_record", "schema_version": True, "payload": {}}),
+        json.dumps({"kind": "episode_record", "schema_version": 2, "payload": {}}),
+        json.dumps({"kind": "episode_record", "schema_version": 1, "payload": []}),
+        json.dumps({
+            "kind": "episode_record", "schema_version": 1,
+            "payload": {"actions": {}},
+        }),
+    ],
+)
+def test_import_rejects_invalid_internal_episode_envelopes_atomically(tmp_path, record_json):
+    source = EpisodeMemoryRepository(tmp_path / "source.sqlite3")
+    _save(source, "prior")
+    document = json.loads(source.export_json())
+    incoming = json.loads(_export_with_record_json(record_json))["episodes"][0]
+    document["episodes"].append(incoming)
+    target = EpisodeMemoryRepository(tmp_path / "target.sqlite3")
+    with pytest.raises(ValueError):
+        target.import_json(json.dumps(document))
+    assert target.search() == ()
+
+
+@pytest.mark.parametrize(
+    ("identity_key", "identity_value"),
+    [
+        ("episode_id", "different-episode"),
+        ("individual_id", "different-individual"),
+        ("phase_id", "different-phase"),
+        ("phase_version", "different-revision"),
+    ],
+)
+def test_import_rejects_conflicting_identity_in_internal_episode_envelope(
+    tmp_path, identity_key, identity_value
+):
+    payload = {"metadata": {identity_key: identity_value}}
+    record_json = json.dumps({
+        "kind": "episode_record", "schema_version": 1, "payload": payload,
+    })
+    repository = EpisodeMemoryRepository(tmp_path / "episodes.sqlite3")
+    with pytest.raises(ValueError, match="diverge"):
+        repository.import_json(_export_with_record_json(record_json))
+    assert repository.search() == ()
+
+
+def test_import_preserves_legacy_episode_envelope_without_identity_metadata(tmp_path):
+    record_json = json.dumps({
+        "kind": "episode_record", "schema_version": 1,
+        "payload": {"events": [{"name": "legacy.event"}]},
+    })
+    repository = EpisodeMemoryRepository(tmp_path / "episodes.sqlite3")
+    assert repository.import_json(_export_with_record_json(record_json)) == 1
+    assert repository.search()[0]["record_json"] == record_json
+
+
+def test_export_rejects_internal_episode_identity_conflict(tmp_path):
+    path = tmp_path / "episodes.sqlite3"
+    repository = EpisodeMemoryRepository(path)
+    record_json = json.dumps({
+        "kind": "episode_record", "schema_version": 1,
+        "payload": {"metadata": {"individual_id": "wrong-individual"}},
+    })
+    _save(repository, result=_result(record_json=record_json))
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "UPDATE individual_episodes SET record_json=? WHERE episode_id='ep-1'",
+            (record_json,),
+        )
+    with pytest.raises(ValueError, match="diverge"):
+        repository.export_json()
+
+
+@pytest.mark.parametrize(
+    "record_json",
+    [
+        "não é JSON",
+        json.dumps({"kind": "episode_record", "schema_version": 9, "payload": {}}),
+        json.dumps({"kind": "episode_record", "schema_version": 1, "payload": []}),
+    ],
+)
+def test_export_rejects_malformed_internal_episode_envelope(tmp_path, record_json):
+    repository = EpisodeMemoryRepository(tmp_path / "episodes.sqlite3")
+    _save(repository, result=_result(record_json=record_json))
+    with pytest.raises(ValueError):
+        repository.export_json()

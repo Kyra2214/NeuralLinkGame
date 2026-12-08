@@ -9,6 +9,67 @@ from typing import Any
 
 
 _SCHEMA_VERSION = 2
+_EPISODE_RECORD_SCHEMA_VERSIONS = {1}
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Constante JSON não padronizada: {value}.")
+
+
+def _validate_record_json(record_json: Any, row: dict[str, Any]) -> None:
+    """Validate recognized episode envelopes while preserving opaque legacy objects."""
+    if not isinstance(record_json, str):
+        raise ValueError("record_json deve ser texto JSON.")
+    try:
+        document = json.loads(record_json, parse_constant=_reject_json_constant)
+    except (json.JSONDecodeError, TypeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"record_json contém JSON inválido: {exc}") from exc
+    if not isinstance(document, dict):
+        raise ValueError("record_json deve conter um objeto JSON.")
+    if "kind" not in document:
+        # Pre-envelope/standalone records remain opaque, but must be valid JSON objects.
+        return
+    if document.get("kind") != "episode_record":
+        raise ValueError("record_json possui tipo incompatível com episode_record.")
+    version = document.get("schema_version")
+    if isinstance(version, bool) or not isinstance(version, int):
+        raise ValueError("schema_version do record_json ausente ou inválido.")
+    if version not in _EPISODE_RECORD_SCHEMA_VERSIONS:
+        raise ValueError(f"Versão {version} do record_json não suportada.")
+    payload = document.get("payload")
+    if not isinstance(payload, dict):
+        raise ValueError("payload do record_json ausente ou inválido.")
+
+    metadata = payload.get("metadata")
+    if metadata is not None and not isinstance(metadata, dict):
+        raise ValueError("metadata do record_json deve ser um objeto.")
+    for key in ("events", "observations", "actions", "network_traces", "trajectory"):
+        values = payload.get(key)
+        if values is not None and (
+            not isinstance(values, list)
+            or any(not isinstance(value, dict) for value in values)
+        ):
+            raise ValueError(f"{key} do record_json deve ser uma lista de objetos.")
+    individual_state = payload.get("individual_state")
+    if individual_state is not None and not isinstance(individual_state, dict):
+        raise ValueError("individual_state do record_json deve ser um objeto.")
+
+    if metadata is None:
+        return
+    expected = {
+        "episode_id": row.get("episode_id"),
+        "individual_id": row.get("individual_id"),
+        "phase_id": row.get("phase_id"),
+        "phase_version": row.get("phase_revision"),
+    }
+    for key, outer_value in expected.items():
+        if key not in metadata or metadata[key] is None:
+            continue  # Older episode envelopes may omit these identity fields.
+        value = metadata[key]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{key} do record_json deve ser texto não vazio.")
+        if str(outer_value) != value:
+            raise ValueError(f"Identidade {key} do record_json diverge da linha episódica.")
 
 
 def _encode(value: Any) -> str:
@@ -287,6 +348,7 @@ class EpisodeMemoryRepository:
         for row in rows:
             item = dict(row)
             self._validate_loaded_experiment(item.get("experiment_id"))
+            _validate_record_json(item.get("record_json"), item)
             for column in (
                 "metrics_json", "experience_json", "initial_state_json", "final_state_json"
             ):
@@ -324,6 +386,7 @@ class EpisodeMemoryRepository:
                 }
                 if not required.issubset(item):
                     raise ValueError("Registro episódico exportado incompleto.")
+                _validate_record_json(item["record_json"], item)
                 imported_experiment_id = item.get("experiment_id")
                 if imported_experiment_id is None and self.experiment_id is not None and not self.allow_legacy:
                     raise ValueError(
