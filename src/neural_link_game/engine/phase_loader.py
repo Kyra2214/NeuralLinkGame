@@ -46,11 +46,13 @@ class LoadedPhase:
 
 
 def _goal_guidance_authorization(metadata: dict) -> bool:
-    """Retorna autorização somente quando o metadata contém bool explícito."""
+    """Mantém compatibilidade tipada, mas nunca autoriza expor B à rede."""
     value = metadata.get("allow_goal_guidance", False)
     if type(value) is not bool:
         raise ValueError("allow_goal_guidance deve ser booleano explícito.")
-    return value
+    if value:
+        raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
+    return False
 
 
 class PhaseLoader:

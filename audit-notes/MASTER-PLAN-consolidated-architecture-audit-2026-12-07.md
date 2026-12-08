@@ -540,3 +540,11 @@ No módulo 0.23, os cinco contratos fundamentais foram reavaliados no HEAD `03ac
 Evidência detalhada e escopo: `audit-notes/module-00-23-integrated-phase0-gate-review.md`. Baterias focadas executadas pelos auditores: **72**, **115**, **109**, **51** e **26 passed** para os cinco contratos, respectivamente. Os testes aprovados não substituem os cenários ausentes indicados no relatório. Nenhum banco ou histórico foi alterado.
 
 **Próxima correção fundamental:** proibir exposição neural de B também nas rotas de autorização genérica e de restauração de snapshot, com regressões para goal vector e proximidade. Fazer uma unidade por vez e voltar a reavaliar o portão quando as lacunas fundamentais estiverem fechadas, sem antecipar dependências da Fase 2.
+
+### Implementação incremental — barreira vinculante de segredo de B
+
+O módulo 0.24 fechou a rota confirmada de `GoalVectorSensor`: `allow_goal_guidance=true` agora é rejeitado no `PhaseLoader`, na fábrica de sensores e na restauração de snapshots. `goal_vector` e `proximity(goal)` não podem ser configurados; leitura e consulta direta de `GoalVectorSensor` também falham explicitamente. As proteções runtime já existentes de `RaySensor` e `ProximitySensor` para entidades GOAL foram preservadas.
+
+Evidência: `audit-notes/module-00-24-binding-secret-b-sensor-barrier.md`; regressões focadas: **75 passed**; suíte completa: **2.307 passed, 33 subtests passed**; compilação e `git diff --check` aprovados. Configurações/snapshots legados que solicitam orientação de goal agora falham de forma visível em vez de ativarem dados proibidos. Nenhum banco ou histórico foi alterado.
+
+**Etapa concluída:** a rota genérica de vetor/proximidade de B constatada na reavaliação está fechada nos caminhos testados. A Fase 0 permanece aberta; próxima lacuna a tratar: classificação explícita de acesso no envelope produzido por `World` em modo gerenciado, sem presumir PUBLIC quando o chamador não classificou o evento.

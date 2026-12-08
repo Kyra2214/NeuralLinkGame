@@ -29,13 +29,13 @@ class WorldBoundarySensorTests(unittest.TestCase):
         agent = loaded.world.get_entity(loaded.agent_entity_id)
         self.assertEqual(agent.get_component(SensorSuite).input_size, 23)
 
-    def test_goal_guidance_requires_explicit_phase_authorization(self):
+    def test_goal_guidance_is_rejected_even_with_explicit_authorization(self):
         with self.assertRaises(ValueError):
             build_sensors_from_config([{"type": "goal_vector"}])
-        sensors = build_sensors_from_config(
-            [{"type": "goal_vector"}], allow_goal_guidance=True
-        )
-        self.assertEqual(sensors[0].descriptor.name, "goal_vector")
+        with self.assertRaisesRegex(ValueError, "proibido"):
+            build_sensors_from_config(
+                [{"type": "goal_vector"}], allow_goal_guidance=True
+            )
 
     def test_configured_rays_ignore_goal_by_default(self):
         sensors = build_sensors_from_config([{"type": "rays"}])

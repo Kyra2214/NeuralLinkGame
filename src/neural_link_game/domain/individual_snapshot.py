@@ -145,6 +145,8 @@ class IndividualSnapshot:
             raise ValueError("Snapshot de indivíduo incompatível.")
         if type(allow_goal_guidance) is not bool:
             raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+        if allow_goal_guidance:
+            raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
         transform, body = data["transform"], data["body"]
         sensors = tuple(dict(item) for item in data["sensors"])
         for sensor in sensors:
@@ -184,6 +186,8 @@ class IndividualSnapshot:
     ) -> ModularIndividual:
         if type(allow_goal_guidance) is not bool:
             raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+        if allow_goal_guidance:
+            raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
         transform = Transform2D(position=Vector2(self.position_x, self.position_y),
                                 rotation_radians=self.rotation_radians,
                                 scale=Vector2(self.scale_x, self.scale_y))
@@ -259,6 +263,8 @@ def _sensor_from_dict(
 ) -> Sensor:
     if type(allow_goal_guidance) is not bool:
         raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+    if allow_goal_guidance:
+        raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
     sensor_type = data["type"]
     if sensor_type in {"semantic_memory_features", "learned_skill_features", "collective_semantic_features"}:
         return _SnapshotMemoryFeatureSensor(sensor_type, int(data.get("feature_count", 3)))
@@ -267,8 +273,10 @@ def _sensor_from_dict(
     if sensor_type == "contact": return ContactSensor()
     if sensor_type == "body_dimensions": return BodyDimensionsSensor(data.get("maximum_dimension", 4.0))
     if sensor_type == "goal_vector":
-        if not allow_goal_guidance:
-            raise ValueError("GoalVectorSensor exige autorização contextual explícita.")
-        return GoalVectorSensor(data.get("max_distance", 8.0))
-    if sensor_type == "proximity": return ProximitySensor(tuple(data.get("target_types", ())), data.get("max_distance", 8.0))
+        raise ValueError("GoalVectorSensor é proibido: autorização não pode expor B.")
+    if sensor_type == "proximity":
+        target_types = tuple(data.get("target_types", ()))
+        if "goal" in target_types:
+            raise ValueError("proximity para goal é proibido: B não pode orientar a entrada neural.")
+        return ProximitySensor(target_types, data.get("max_distance", 8.0))
     raise ValueError(f"Tipo de sensor desconhecido: {sensor_type}")

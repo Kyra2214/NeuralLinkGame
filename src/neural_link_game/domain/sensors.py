@@ -233,37 +233,11 @@ class GoalVectorSensor:
         return SensorDescriptor("goal_vector", 3, "Direção relativa da chegada somente dentro do alcance.")
 
     def nearest_target(self, world: WorldPort, observer_id: EntityId):
-        """Chegada mais próxima, independentemente do alcance; ``None`` se não houver."""
-        observer = world.get_entity(observer_id)
-        goals = [
-            entity for entity in world.entities
-            if entity.enabled and _is_goal_entity(entity)
-        ]
-        if not goals:
-            return None
-        return min(
-            goals,
-            key=lambda entity: hypot(
-                entity.transform.position.x - observer.transform.position.x,
-                entity.transform.position.y - observer.transform.position.y,
-            ),
-        )
+        """Desativado: uma consulta direta também não pode revelar a localização de B."""
+        raise ValueError("GoalVectorSensor é proibido: B não pode orientar a exploração.")
 
     def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
-        observer = world.get_entity(observer_id)
-        nearest = self.nearest_target(world, observer_id)
-        if nearest is None:
-            return (0.0, 0.0, 1.0)
-        delta = nearest.transform.position - observer.transform.position
-        distance = hypot(delta.x, delta.y)
-        if distance > self.max_distance:
-            return (0.0, 0.0, 1.0)
-        scale = max(self.max_distance, 1e-9)
-        return (
-            max(-1.0, min(1.0, delta.x / scale)),
-            max(-1.0, min(1.0, delta.y / scale)),
-            max(0.0, min(1.0, distance / scale)),
-        )
+        raise ValueError("GoalVectorSensor é proibido: B não pode orientar a exploração.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -633,6 +607,10 @@ def build_sensors_from_config(
     allow_goal_guidance: bool = False,
 ) -> tuple[Sensor, ...]:
     """Constrói sensores configuráveis a partir de metadata versionada da fase."""
+    if type(allow_goal_guidance) is not bool:
+        raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+    if allow_goal_guidance:
+        raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
     if config is None:
         return default_agent_sensors()
     if not isinstance(config, list) or not config:
@@ -685,23 +663,15 @@ def build_sensors_from_config(
                 raise ValueError("maximum_dimension deve ser positivo e finito.")
             sensors.append(BodyDimensionsSensor(float(maximum_dimension)))
         elif sensor_type == "goal_vector":
-            if not allow_goal_guidance:
-                raise ValueError(
-                    "goal_vector exige autorização explícita da fase; "
-                    "B não pode orientar a exploração por padrão."
-                )
-            max_distance = item.get("max_distance", 8.0)
-            if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
-                raise ValueError("max_distance do goal_vector deve ser positivo e finito.")
-            sensors.append(GoalVectorSensor(max_distance=float(max_distance)))
+            raise ValueError("goal_vector é proibido: B não pode orientar a entrada neural.")
         elif sensor_type == "proximity":
             target_types = item.get("target_types", [])
             if not isinstance(target_types, list) or not target_types or any(
                 not isinstance(value, str) or not value for value in target_types
             ):
                 raise ValueError("O sensor proximity exige target_types não vazio.")
-            if "goal" in target_types and not allow_goal_guidance:
-                raise ValueError("proximity para goal exige autorização explícita da fase.")
+            if "goal" in target_types:
+                raise ValueError("proximity para goal é proibido: B não pode orientar a entrada neural.")
             max_distance = item.get("max_distance", 8.0)
             if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
                 raise ValueError("max_distance do proximity deve ser positivo e finito.")
