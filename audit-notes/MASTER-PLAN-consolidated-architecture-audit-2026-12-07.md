@@ -464,3 +464,11 @@ Durante a auditoria, foi confirmada uma dependência separada da Fase 2: em cert
 **Etapa concluída:** tipos de mensagem desconhecidos não desaparecem silenciosamente no recebimento do executor e permanecem distinguíveis de conhecimento aceito.
 
 **Próxima unidade prevista:** revalidar o portão integrado da Fase 0 e encerrá-la formalmente se os cinco contratos fundamentais estiverem demonstrados nos fluxos reais; caso contrário, implementar somente a próxima lacuna da Fase 0.
+
+### Revalidação do portão integrado — Fase 0 permanece aberta
+
+O módulo 0.17 revalidou os cinco contratos fundamentais nos caminhos reais e não encerrou a Fase 0. A evidência atual ainda não basta para afirmar que snapshots individuais preservam namespace/proveniência vinculantes, que todos os produtores genéricos exigem contexto universal antes de persistência/entrega, que a autorização de orientação de B é uma política vinculante do experimento ou que registros persistentes heterogêneos compartilham identidade, classificação e versão por registro.
+
+Evidência e limites: `audit-notes/module-00-17-phase0-gate-review.md`. Nenhum código, teste, configuração ou banco foi alterado nesta revalidação; a suíte publicada após o módulo 0.16 permanece em **2.295 passed, 33 subtests passed**.
+
+**Próxima unidade de implementação:** definir e implementar identidade/proveniência para snapshots e checkpoints, incluindo contexto obrigatório de produtores genéricos e compatibilidade explícita de legados. Depois, reforçar a política de acesso para sensores orientados a B. O ciclo individual de aceitação e uso continua reservado à Fase 2.
