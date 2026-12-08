@@ -42,7 +42,8 @@ def test_creates_parent_directory_and_schema(tmp_path):
         version = connection.execute(
             "SELECT value FROM experience_metadata WHERE key = 'schema_version'"
         ).fetchone()
-    assert version == ("2",)
+    # Módulo 28 (G-1): o banco passou a v3 (coluna interface_signature).
+    assert version == ("3",)
     EpisodeMemoryRepository(path)  # reabrir mantém a mesma versão
 
 
@@ -220,7 +221,8 @@ def test_export_import_round_trip_and_filter(tmp_path):
     _save(source, "e1", "a")
     _save(source, "e2", "b")
     full = json.loads(source.export_json())
-    assert full["kind"] == "individual_episodic_memory" and full["schema_version"] == 2
+    # Módulo 28 (G-1): o export passou a v3 (episódios com interface_signature).
+    assert full["kind"] == "individual_episodic_memory" and full["schema_version"] == 3
     assert [e["episode_id"] for e in full["episodes"]] == ["e1", "e2"]
     only_a = json.loads(source.export_json(individual_id="a"))
     assert [e["episode_id"] for e in only_a["episodes"]] == ["e1"]
@@ -309,7 +311,8 @@ def test_import_keeps_existing_episode_instead_of_overwriting(tmp_path):
         "não é json",
         "[]",
         json.dumps({"kind": "outro", "schema_version": 1, "episodes": []}),
-        json.dumps({"kind": "individual_episodic_memory", "schema_version": 3, "episodes": []}),
+        # Módulo 28 (G-1): 3 passou a ser aceite (com interface_signature).
+        json.dumps({"kind": "individual_episodic_memory", "schema_version": 4, "episodes": []}),
         json.dumps({"kind": "individual_episodic_memory", "schema_version": 1, "episodes": {}}),
     ],
 )

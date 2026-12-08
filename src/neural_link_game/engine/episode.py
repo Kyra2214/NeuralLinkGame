@@ -321,6 +321,10 @@ class EpisodeResult:
     initial_state: dict[str, Any]
     final_state: dict[str, Any]
     network_traces: tuple[dict[str, Any], ...] = ()
+    # Módulo 28 (G-1): assinatura da interface de observação sob a qual o
+    # episódio foi vivido (None = sem carimbo, legado). Último campo por
+    # compatibilidade: construções posicionais existentes não mudam.
+    interface_signature: str | None = None
 
 
 class EpisodeRunner:
@@ -1588,11 +1592,18 @@ class EpisodeRunner:
             if self._episodic_replay_cache is None:
                 self._episodic_replay_cache = self.query_episodic_memory()
             episodes = self._episodic_replay_cache
+            # Módulo 28 (G-1): o portão de interface do módulo 07 não
+            # estava fiado aqui — a chamada episódica não passava a
+            # assinatura, então o parâmetro caía no default None e
+            # episódios sem carimbo (None == None) passavam sempre. O
+            # episódio fornece sempre a sua assinatura; episódios legados
+            # sem carimbo nunca são reutilizados por ele.
             decision = self.episodic_replay_policy.select_action(
                 observation,
                 neural_action,
                 episodes,
                 context_id=context_id,
+                interface_signature=self.observation_interface_signature(),
             )
             if decision is not None:
                 self.last_memory_decision = {
@@ -2966,6 +2977,7 @@ class EpisodeRunner:
                 extra_inputs=self.observation_extra_layout(),
             ).to_dict(),
             network_traces=tuple(data.get("network_traces", ())),
+            interface_signature=self.observation_interface_signature(),
         )
 
     def _finish(self) -> None:
@@ -2983,7 +2995,14 @@ class EpisodeRunner:
             self.recorder.set_metadata("contextual_planning", self.planning_summary)
         self.recorder.set_metadata("individual_diagnostics", self.individual_diagnostics())
         self.recorder.set_metadata("sensor_layout", self.sensor_layout())
-        self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
+        # Módulo 28 (G-1): o episódio é carimbado com a interface sob a
+        # qual foi vivido — a interface não muda no meio do episódio
+        # (sensores + contrato de ação + blocos extras são fixos), então o
+        # carimbo do fim vale para o episódio inteiro.
+        self.recorder.finish(
+            outcome=self.status, final_tick=self.world.tick,
+            interface_signature=self.observation_interface_signature(),
+        )
         self._finished = True
         if self.completion_handler is not None:
             self.completion_handler()

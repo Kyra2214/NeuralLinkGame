@@ -308,6 +308,11 @@ class EpisodeRecorder:
         self._trajectory: list[dict[str, Any]] = []
         self._outcome: str | None = None
         self._final_tick: int | None = None
+        # Módulo 28 (G-1): a assinatura da interface de observação sob a
+        # qual o episódio foi vivido — carimbada no envelope em finish()
+        # e devolvida em to_dict(). None = episódio sem carimbo (legado ou
+        # ainda sem resultado).
+        self._interface_signature: str | None = None
         self._initial_individual_state: dict[str, Any] | None = None
         self._final_individual_state: dict[str, Any] | None = None
         self._attached_bus: EventBus | None = None
@@ -435,15 +440,26 @@ class EpisodeRecorder:
         if final is not None:
             self._final_individual_state = dict(final)
 
-    def finish(self, *, outcome: str, final_tick: int) -> None:
+    def finish(
+        self, *, outcome: str, final_tick: int,
+        interface_signature: str | None = None,
+    ) -> None:
         if self._outcome is not None:
             raise RuntimeError("O episódio já foi finalizado.")
         if not outcome:
             raise ValueError("outcome não pode ser vazio.")
         if final_tick < 0:
             raise ValueError("final_tick não pode ser negativo.")
+        if interface_signature is not None and (
+            not isinstance(interface_signature, str) or not interface_signature.strip()
+        ):
+            raise ValueError("interface_signature deve ser texto não vazio ou None.")
         self._outcome = outcome
         self._final_tick = final_tick
+        # Módulo 28 (G-1): o carimbo da interface vive no envelope — é a
+        # prova durável de sob qual interface o episódio foi vivido, e a
+        # fonte da coluna interface_signature do repositório.
+        self._interface_signature = interface_signature
         self.detach()
 
     def to_dict(self) -> dict[str, Any]:
@@ -464,6 +480,8 @@ class EpisodeRecorder:
             "trajectory": list(self._trajectory),
             "outcome": self._outcome,
             "final_tick": self._final_tick,
+            # Módulo 28 (G-1): carimbo de interface no envelope.
+            "interface_signature": self._interface_signature,
             "individual_state": {
                 "initial": (
                     dict(self._initial_individual_state)

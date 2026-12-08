@@ -56,7 +56,13 @@ def _redacted_final_state(state: Any, outcome: Any) -> Any:
     return state
 
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3  # Módulo 28 (G-1): + coluna interface_signature
+# Versões do formato de exportação aceites no import: 1 = legado, 2 = com
+# experiment_id, 3 = com interface_signature (módulo 28). A versão do
+# formato de exportação acompanha a do banco, mas a aceitação é explícita
+# — um export v2 (sem assinatura) continua importável; os episódios
+# importados ficam com interface_signature NULL (legado sem carimbo).
+_EXPORT_SCHEMA_VERSIONS = frozenset({1, 2, 3})
 # Versões de envelope episode_record aceitas na importação/exportação:
 # 1 é o formato legado (eventos completos, sem redação); 2 (módulo 16)
 # grava os eventos pela visão redigida. Ambas continuam válidas — a
@@ -192,6 +198,7 @@ class EpisodeMemoryRepository:
                     phase_id TEXT NOT NULL,
                     phase_revision TEXT NOT NULL,
                     outcome TEXT NOT NULL,
+                    interface_signature TEXT,
                     score INTEGER NOT NULL,
                     final_tick INTEGER NOT NULL,
                     metrics_json TEXT NOT NULL,
@@ -213,7 +220,12 @@ class EpisodeMemoryRepository:
                     "INSERT INTO experience_metadata(key, value) VALUES('schema_version', ?)",
                     (str(_SCHEMA_VERSION),),
                 )
-            elif int(row["value"]) == 1:
+            elif int(row["value"]) in (1, 2):
+                # Migração v1/v2 → v3 (módulo 28, G-1): a v1 também não
+                # tinha experiment_id; nenhuma versão anterior tinha
+                # interface_signature. Linhas antigas ficam com NULL —
+                # episódios legados sem carimbo, que o portão do módulo
+                # 07 nunca reutiliza para um episódio com assinatura.
                 columns = {
                     item[1] for item in connection.execute(
                         "PRAGMA table_info(individual_episodes)"
@@ -222,6 +234,10 @@ class EpisodeMemoryRepository:
                 if "experiment_id" not in columns:
                     connection.execute(
                         "ALTER TABLE individual_episodes ADD COLUMN experiment_id TEXT"
+                    )
+                if "interface_signature" not in columns:
+                    connection.execute(
+                        "ALTER TABLE individual_episodes ADD COLUMN interface_signature TEXT"
                     )
                 connection.execute(
                     "UPDATE experience_metadata SET value = ? WHERE key = 'schema_version'",
@@ -249,15 +265,24 @@ class EpisodeMemoryRepository:
             raise ValueError("generation deve ser inteiro não negativo.")
         if result.status == "running":
             raise ValueError("Não é possível persistir um episódio ainda em execução.")
+        # Módulo 28 (G-1): a assinatura da interface vive na coluna — é
+        # ela que search() devolve no nível superior, onde
+        # EpisodicReplayPolicy.select_action a lê. Resultados antigos sem
+        # o campo gravam NULL (legado sem carimbo).
+        interface_signature = getattr(result, "interface_signature", None)
+        if interface_signature is not None and (
+            not isinstance(interface_signature, str) or not interface_signature.strip()
+        ):
+            raise ValueError("interface_signature deve ser texto não vazio ou None.")
         now = time.time()
         with self._connection() as connection:
             connection.execute(
                 """
                 INSERT INTO individual_episodes(
                     episode_id, experiment_id, individual_id, generation, phase_id, phase_revision,
-                    outcome, score, final_tick, metrics_json, experience_json,
+                    outcome, interface_signature, score, final_tick, metrics_json, experience_json,
                     record_json, initial_state_json, final_state_json, recorded_at
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     episode_id,
@@ -267,6 +292,7 @@ class EpisodeMemoryRepository:
                     phase_id,
                     str(phase_revision),
                     result.status,
+                    interface_signature,
                     int(result.score),
                     int(result.final_tick),
                     _encode(result.metrics),
@@ -449,7 +475,7 @@ class EpisodeMemoryRepository:
         if (
             not isinstance(document, dict)
             or document.get("kind") != "individual_episodic_memory"
-            or document.get("schema_version") not in {1, _SCHEMA_VERSION}
+            or document.get("schema_version") not in _EXPORT_SCHEMA_VERSIONS
             or not isinstance(document.get("episodes"), list)
         ):
             raise ValueError("Formato de exportação episódica incompatível.")
@@ -480,13 +506,17 @@ class EpisodeMemoryRepository:
                     """
                     INSERT OR IGNORE INTO individual_episodes(
                         episode_id, experiment_id, individual_id, generation, phase_id, phase_revision,
-                        outcome, score, final_tick, metrics_json, experience_json,
+                        outcome, interface_signature, score, final_tick, metrics_json, experience_json,
                         record_json, initial_state_json, final_state_json, recorded_at
-                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         item["episode_id"], imported_experiment_id, item["individual_id"], int(item["generation"]),
                         item["phase_id"], str(item["phase_revision"]), item["outcome"],
+                        # Módulo 28 (G-1): o carimbo viaja no import; um
+                        # export v2 (sem a chave) importa como NULL
+                        # (legado sem carimbo).
+                        item.get("interface_signature"),
                         int(item["score"]), int(item["final_tick"]), _encode(item["metrics"]),
                         _encode(item["experience"]), item["record_json"],
                         _encode(item["initial_state"]), _encode(item["final_state"]),
