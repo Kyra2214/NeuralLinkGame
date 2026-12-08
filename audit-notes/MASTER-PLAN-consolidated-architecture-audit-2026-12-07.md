@@ -434,3 +434,11 @@ O módulo 0.13 adicionou a tabela aditiva `world_knowledge_operations` aos banco
 Evidência: `audit-notes/module-00-13-operation-journal-recovery-idempotency.md`; regressão em `tests/test_world_knowledge_failure_recovery.py`; testes focados: **38 passed**; suíte completa: **2.292 passed, 33 subtests passed** em 75,07 s; compilação, serialização JSON do diagnóstico e `git diff --check` aprovados. A unidade não implementa atomicidade distribuída nem retry automático de uma operação ambígua.
 
 **Próxima unidade prevista:** auditar os efeitos de arquivamento entre chat e `CollectiveExperienceDeposit` em arquivos separados, incluindo cursor, lote, reinício e prevenção de duplicação/perda.
+
+### Unidade incremental — recuperação do arquivamento em depósito separado
+
+O módulo 0.14 corrigiu a integração do ciclo TTL quando `CollectiveExperienceDeposit` usa arquivo distinto do chat. `WorldKnowledgeMemory` agora escolhe `archive_in_transaction()` apenas quando os caminhos coincidem; em arquivos separados, usa o cursor persistente e a transação própria do depósito. Após reinício, `configure_message_lifecycle()` reconstrói os mapas existentes no chat, permitindo retomar a expiração.
+
+Evidência: `audit-notes/module-00-14-separate-deposit-recovery.md`; regressão em `tests/test_world_knowledge_failure_recovery.py`; testes focados: **53 passed**; suíte completa: **2.293 passed, 33 subtests passed** em 72,52 s; compilação e `git diff --check` aprovados. A unidade preserva a transação conjunta quando os arquivos são o mesmo e não declara atomicidade distribuída.
+
+**Próxima unidade prevista:** auditar a correlação explícita entre o journal de `WorldKnowledgeMemory` e o cursor do depósito, sem misturar aceitação individual, snapshots ou tick cooperativo.

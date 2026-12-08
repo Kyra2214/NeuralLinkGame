@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import pytest
 
 from neural_link_game.engine.events import AccessClass
+from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.memory.world_knowledge import PartialCommitError, WorldKnowledgeMemory
 
 
@@ -91,6 +92,21 @@ class _FailCommitConnection:
         return self._connection.close()
 
 
+class _FailDeleteConnection:
+    def __init__(self, connection):
+        self._connection = connection
+        self._failed = False
+
+    def execute(self, sql, *parameters):
+        if sql.startswith("DELETE FROM collective_messages") and not self._failed:
+            self._failed = True
+            raise sqlite3.OperationalError("chat delete interrupted")
+        return self._connection.execute(sql, *parameters)
+
+    def close(self):
+        return self._connection.close()
+
+
 def test_second_file_commit_failure_reports_partial_state(tmp_path):
     knowledge = tmp_path / "world.sqlite3"
     chat = tmp_path / "chat.sqlite3"
@@ -157,3 +173,37 @@ def test_operation_journal_marks_both_files_after_success(tmp_path):
         with memory.round(operation_id=operation_id):
             pass
     memory.close()
+
+
+def test_separate_deposit_cursor_recovers_after_chat_delete_failure_and_restart(tmp_path):
+    chat = tmp_path / "chat.sqlite3"
+    heritage = tmp_path / "heritage.sqlite3"
+    deposit_path = tmp_path / "deposit.sqlite3"
+    deposit = CollectiveExperienceDeposit(deposit_path)
+    memory = WorldKnowledgeMemory(heritage, chat_database_path=chat)
+    memory.configure_message_lifecycle(ttl_rounds=1, archiver=deposit.archive)
+    with memory.round():
+        message_id = memory.publish_message(
+            map_id="map", sender_id="agent", generation=0, episode_id="ep", tick=1,
+            message_type="interaction-result", payload={"result": "success"},
+        )
+    memory._handles.connections["chat"] = _FailDeleteConnection(
+        memory._handles.connections["chat"]
+    )
+    with pytest.raises(sqlite3.OperationalError, match="chat delete interrupted"):
+        with memory.round():
+            pass
+    assert memory.read_all_messages(map_id="map")[0]["message_id"] == message_id
+    assert deposit.last_archived_id("map") == message_id
+    memory.close()
+
+    reopened = WorldKnowledgeMemory(heritage, chat_database_path=chat)
+    reopened.configure_message_lifecycle(ttl_rounds=1, archiver=deposit.archive)
+    with reopened.round():
+        pass
+    with reopened.round():
+        pass
+    assert reopened.read_all_messages(map_id="map") == ()
+    assert deposit.last_archived_id("map") == message_id
+    assert len(deposit.baseline("map")["events"]) == 1
+    reopened.close()

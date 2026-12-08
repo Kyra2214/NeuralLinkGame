@@ -670,9 +670,14 @@ class WorldKnowledgeMemory:
             # que já tinham mensagens. Assim, a primeira rodada após a
             # configuração também marca o histórico existente e o TTL não fica
             # silenciosamente desabilitado até uma nova publicação.
-            self._round_marks = {
-                map_id: deque() for map_id in self._round_marks
-            } if ttl_rounds is not None else {}
+            if ttl_rounds is None:
+                self._round_marks = {}
+            else:
+                with self._read("chat") as connection:
+                    maps = connection.execute(
+                        "SELECT DISTINCT map_id FROM collective_messages"
+                    ).fetchall()
+                self._round_marks = {str(row[0]): deque() for row in maps}
 
     @property
     def message_ttl_rounds(self) -> int | None:
@@ -701,6 +706,9 @@ class WorldKnowledgeMemory:
             if self._message_archiver is not None:
                 owner = getattr(self._message_archiver, "__self__", None)
                 archive_in_transaction = getattr(owner, "archive_in_transaction", None)
+                deposit_path = getattr(owner, "path", None)
+                if deposit_path is not None and Path(deposit_path).resolve() != self.chat_database_path:
+                    archive_in_transaction = None
             else:
                 archive_in_transaction = None
             with self._write("chat") as connection:
