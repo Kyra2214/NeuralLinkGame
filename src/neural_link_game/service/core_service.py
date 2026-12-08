@@ -589,6 +589,7 @@ class CoreService:
             phase,
             population_size=population_size,
             seed=seed,
+            experiment_id=experiment_id,
             simulation_config=SimulationConfig(seed=seed, max_steps_per_episode=max_steps),
             spatial_chat_decision=_optional_bool(params, "chat_decision", False),
         )

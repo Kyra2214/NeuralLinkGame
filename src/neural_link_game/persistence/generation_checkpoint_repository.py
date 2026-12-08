@@ -203,6 +203,7 @@ class FileGenerationCheckpointRepository:
                 population_size=len(members_data),
                 seed=int(metadata["seed"]),
                 population_id=str(document["population_id"]),
+                experiment_id=document.get("experiment_id"),
                 simulation_config=simulation_config,
                 brain_config=first_brain.config,
                 generation=int(document["generation"]),

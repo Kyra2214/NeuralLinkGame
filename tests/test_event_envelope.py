@@ -121,6 +121,16 @@ def test_episode_runner_runtime_events_carry_episode_identity():
     assert event.episode_id == runner.episode_id
 
 
+def test_managed_episode_propagates_experiment_identity_and_enforces_context():
+    runner = EpisodeRunner(
+        create_simple_route_phase(), individual_id="managed-agent", experiment_id="experiment-a"
+    )
+    assert runner.world.events.require_context is True
+    event = runner.world.emit_event("runtime.marker", {"ok": True})
+    assert event.experiment_id == "experiment-a"
+    assert event.episode_id == runner.episode_id
+
+
 def test_episode_recorder_persists_the_full_event_envelope():
     recorder = EpisodeRecorder(
         phase_id="phase", phase_version="1", seed=1, code_version="test",

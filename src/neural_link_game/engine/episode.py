@@ -89,12 +89,16 @@ class EpisodeRunner:
         config: SimulationConfig | None = None,
         *,
         individual_id: str = "manual-agent",
+        experiment_id: str | None = None,
         shared_objective_board: SharedObjectiveBoard | None = None,
         observation_mask: ObservationMask | None = None,
     ) -> None:
         self.phase = phase
         self.config = config or SimulationConfig()
         self.shared_objective_board = shared_objective_board
+        if experiment_id is not None and (not isinstance(experiment_id, str) or not experiment_id.strip()):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
+        self.experiment_id = experiment_id
         self.observation_mask = observation_mask
         self.cooperative_codec: CooperativeDecisionCodec | None = None
         # Entradas e saídas neurais da interface cooperativa (mensagens e papéis), declaradas pela
@@ -144,7 +148,11 @@ class EpisodeRunner:
         )
         self.scenario = ScenarioSystem()
         self.episode_id = uuid4().hex
-        self.world.configure_event_context(episode_id=self.episode_id)
+        self.world.configure_event_context(
+            experiment_id=self.experiment_id, episode_id=self.episode_id
+        )
+        if self.experiment_id is not None:
+            self.world.events.require_context = True
         self.recorder = EpisodeRecorder(
             phase_id=phase.phase_id,
             phase_version=str(phase.revision),
@@ -2393,6 +2401,7 @@ class EpisodeRunner:
             self.phase,
             self.config,
             individual_id=self.agent_id,
+            experiment_id=self.experiment_id,
             shared_objective_board=self.shared_objective_board,
             observation_mask=self.observation_mask,
         )

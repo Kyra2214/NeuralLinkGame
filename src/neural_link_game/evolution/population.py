@@ -151,6 +151,7 @@ class PopulationFactory:
         population_size: int = REFERENCE_SIZE,
         seed: int = 0,
         population_id: str | None = None,
+        experiment_id: str | None = None,
         simulation_config: SimulationConfig | None = None,
         brain_config: NeuralNetworkConfig | None = None,
         generation: int = 0,
@@ -163,6 +164,8 @@ class PopulationFactory:
     ) -> Population:
         if not isinstance(spatial_chat_decision, bool):
             raise ValueError("spatial_chat_decision deve ser booleano.")
+        if experiment_id is not None and (not isinstance(experiment_id, str) or not experiment_id.strip()):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
         if spatial_chat_decision and (cooperative_message_payload_size or cooperative_role_vocabulary):
             raise ValueError(
                 "A decisão por chat espacial ainda não é compatível com a interface cooperativa."
@@ -214,6 +217,7 @@ class PopulationFactory:
                 phase,
                 config,
                 individual_id=member_id,
+                experiment_id=experiment_id,
                 shared_objective_board=shared_objective_board,
             )
             if episode.agent_id != member_id:
@@ -284,6 +288,7 @@ class PopulationFactory:
             generation=generation,
             metadata={
                 "seed": seed,
+                "experiment_id": experiment_id,
                 "phase_id": phase.phase_id,
                 "phase_revision": phase.revision,
                 "simulation_seed": config.seed,

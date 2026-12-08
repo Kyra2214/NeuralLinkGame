@@ -496,3 +496,15 @@ O modo estrito ainda não foi ativado globalmente: o fluxo real de `EpisodeRunne
 **Etapa concluída:** existe uma barreira genérica verificável para contexto e classificação obrigatórios, com compatibilidade legada explícita.
 
 **Próxima unidade prevista:** propagar o `experiment_id` canônico do experimento/coordenador aos episódios e ativar o modo normativo nos fluxos reais, mantendo bootstrap e legados distinguíveis.
+
+### Implementação incremental — propagação do contexto canônico aos episódios gerenciados
+
+O módulo 0.20 propagou o `experiment_id` do `CoreService` através de `PopulationFactory` até `EpisodeRunner`, `World` e `EventBus`. Episódios gerenciados agora configuram identidade de experimento e episódio e ativam `require_context=True`; eventos runtime carregam classificação explícita. A reprodução preserva o identificador na geração seguinte e a restauração de checkpoints novos o injeta novamente na população reconstruída. Execuções standalone sem identidade continuam compatíveis, mas não são classificadas como fluxo normativo de experimento.
+
+Evidência: `audit-notes/module-00-20-experiment-context-propagation.md`; testes focados: **42 passed**; suíte completa: **2.300 passed, 33 subtests passed**; compilação e `git diff --check` aprovados.
+
+O módulo não encerra a Fase 0: produtores/tabelas heterogêneos ainda podem depender de envelopes próprios, e a política de acesso contra orientação de B permanece pendente. O ciclo de aceitação individual continua reservado à Fase 2.
+
+**Etapa concluída:** o fluxo gerenciado principal preserva e valida `experiment_id` até episódios, eventos, reprodução e restauração.
+
+**Próxima unidade prevista:** auditar registros persistentes heterogêneos restantes e aplicar envelope de identidade/classificação/versão onde o contrato ainda não é universal, sem misturar a política de sensores orientados a B.
