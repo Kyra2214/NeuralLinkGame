@@ -572,3 +572,14 @@ Evidência: `audit-notes/module-00-26-managed-world-knowledge-experiment-namespa
 **Etapa concluída:** `WorldKnowledgeMemory` do fluxo gerenciado agora valida o namespace canônico sem sacrificar os dados de serviço legados isolados por pasta. A Fase 0 permanece aberta.
 
 **Próxima unidade:** auditar `EpisodeMemoryRepository.export_json()` contra registros carregados com identidade ausente ou divergente; corrigir somente a validação/exportação vinculada, preservando caminhos legacy/standalone explicitamente autorizados.
+
+
+### Implementação incremental — validação de identidade na exportação episódica
+
+O módulo 0.27 corrigiu a lacuna em `EpisodeMemoryRepository.export_json()`: cada linha selecionada agora passa por `_validate_loaded_experiment()` antes de ser serializada. Exportação vinculada rejeita identidade de outro experimento em qualquer caso e rejeita identidade ausente, salvo quando `allow_legacy=True`; neste último caso, o campo legado permanece ausente. Repositórios standalone mantêm compatibilidade. A exportação continua somente leitura.
+
+Evidência: `audit-notes/module-00-27-episode-export-identity-validation.md`; testes focados: **89 passed**; suíte completa: **2.314 passed, 33 subtests passed**; `compileall` e `git diff --check` aprovados. As regressões exercitam registros corrompidos/mismatched e sem identidade em bancos temporários, além de permissões explícitas de legado e compatibilidade standalone. Nenhum histórico do projeto foi alterado.
+
+**Etapa concluída:** a identidade de cada registro selecionado é validada antes de sair pela API de exportação episódica. A Fase 0 permanece aberta; inspeção do `record_json` interno e validação universal de envelopes permanecem pendentes e não foram misturados nesta unidade.
+
+**Próxima unidade:** auditar estruturalmente os envelopes internos de `record_json` nos caminhos de importação/exportação, preservando legados de forma explicitamente distinguida e sem antecipar os ciclos de aceitação/aprendizagem da Fase 2.

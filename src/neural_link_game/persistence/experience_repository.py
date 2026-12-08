@@ -286,6 +286,7 @@ class EpisodeMemoryRepository:
         records: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
+            self._validate_loaded_experiment(item.get("experiment_id"))
             for column in (
                 "metrics_json", "experience_json", "initial_state_json", "final_state_json"
             ):

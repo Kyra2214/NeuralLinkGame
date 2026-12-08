@@ -250,6 +250,44 @@ def test_bound_import_preserves_identity_and_rejects_other_experiment(tmp_path):
     assert other.search() == ()
 
 
+def test_bound_export_rejects_records_without_matching_experiment_identity(tmp_path):
+    path = tmp_path / "bound.sqlite3"
+    repository = EpisodeMemoryRepository(path, experiment_id="exp-a")
+    _save(repository, "ep-a")
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "UPDATE individual_episodes SET experiment_id='exp-b' WHERE episode_id='ep-a'"
+        )
+    with pytest.raises(ValueError, match="outro experiment_id"):
+        repository.export_json()
+
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "UPDATE individual_episodes SET experiment_id=NULL WHERE episode_id='ep-a'"
+        )
+    with pytest.raises(ValueError, match="Registro episódico legado"):
+        repository.export_json()
+
+    compatible = EpisodeMemoryRepository(
+        path, experiment_id="exp-a", allow_legacy=True
+    )
+    exported = json.loads(compatible.export_json())
+    assert exported["episodes"][0]["experiment_id"] is None
+
+
+def test_bound_export_rejects_mismatched_record_even_with_legacy_permission(tmp_path):
+    path = tmp_path / "mixed.sqlite3"
+    repository = EpisodeMemoryRepository(path, experiment_id="exp-a", allow_legacy=True)
+    _save(repository, "exp-a-record")
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "UPDATE individual_episodes SET experiment_id='exp-b' "
+            "WHERE episode_id='exp-a-record'"
+        )
+    with pytest.raises(ValueError, match="outro experiment_id"):
+        repository.export_json()
+
+
 def test_export_is_deterministic(tmp_path):
     repo = EpisodeMemoryRepository(tmp_path / "ep.sqlite3")
     _save(repo, "e1")
