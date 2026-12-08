@@ -596,3 +596,14 @@ A unidade não valida semanticamente cada evento/ação, não altera `save_episo
 **Etapa concluída:** as APIs episódicas de importação e exportação detectam `record_json` inválido e envelopes marcados incompatíveis, verificam conflitos de identidade disponíveis e mantêm os registros legados preservados.
 
 **Próxima unidade:** após commit, push e verificação do SHA remoto/árvore limpa, retomar a próxima lacuna comprovada do portão integrado 0.23, sem ampliar artificialmente o escopo da Fase 0.
+
+
+### Implementação incremental — contratos semânticos em snapshots individuais (módulo 0.29)
+
+O módulo 0.29 fechou a lacuna confirmada no portão integrado: `IndividualSnapshot` agora persiste os `InterfaceContract`s completos dos sensores e da ação do corpo. Na restauração, os contratos são reconstruídos e comparados por assinatura canônica, incluindo identidade, versão, largura, semântica, unidade, normalização, parâmetros e classificação de acesso. Uma alteração de significado com a mesma dimensão é rejeitada antes da restauração; a ação também é vinculada ao contrato esperado do corpo circular ou retangular.
+
+Snapshots sem `interface_contracts` continuam aceitos apenas como compatibilidade legada explícita e não são promovidos a prova de conformidade semântica. A alteração não modifica bancos ou históricos de experimentos e não introduz qualquer orientação de B.
+
+Evidência: `audit-notes/module-00-29-snapshot-interface-contracts.md`; testes focados: **12 passed**; regressão ampliada: **68 passed**; suíte completa: **2.335 passed, 33 subtests passed** em 76,29 s; `py_compile` e `git diff --check` aprovados.
+
+A Fase 0 permanece aberta. Esta unidade não implementa envelope semântico universal de mensagens cooperativas, recuperação durável de falhas do `EventBus`, validação universal de registros heterogêneos ou estados de aceitação da Fase 2. **Próxima unidade:** revalidar o portão integrado e selecionar somente a próxima lacuna comprovada entre registros heterogêneos e recuperação durável, sem ampliar o escopo.

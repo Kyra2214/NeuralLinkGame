@@ -16,6 +16,7 @@ from neural_link_game.domain.sensors import (
     RaySensor, SelfStateSensor, Sensor, SensorSuite, SensorDescriptor,
     SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSensor,
 )
+from neural_link_game.domain.interface_contract import InterfaceContract, action_contract
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +59,7 @@ class IndividualSnapshot:
     experiment_id: str | None = None
     namespace: str | None = None
     provenance: dict[str, Any] | None = None
+    interface_contracts: dict[str, Any] | None = None
 
     @classmethod
     def capture(cls, individual: ModularIndividual, *, brain_id: str | None = None,
@@ -110,6 +112,10 @@ class IndividualSnapshot:
             right_command=direction_y if body_kind == "rectangle" else 0.0,
             experiment_id=experiment_id, namespace=namespace,
             provenance=dict(provenance) if provenance is not None else None,
+            interface_contracts={
+                "sensor_contracts": [contract.to_dict() for contract in suite.contracts],
+                "action_contract": individual.body_profile.resolved_action_contract.to_dict(),
+            },
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -134,6 +140,13 @@ class IndividualSnapshot:
             "generation": self.generation, "score": self.score,
             "experiment_id": self.experiment_id, "namespace": self.namespace,
             "provenance": dict(self.provenance) if self.provenance is not None else None,
+            "interface_contracts": (
+                {
+                    "sensor_contracts": [dict(item) for item in self.interface_contracts.get("sensor_contracts", [])],
+                    "action_contract": dict(self.interface_contracts["action_contract"]),
+                }
+                if self.interface_contracts is not None else None
+            ),
         }
 
     @classmethod
@@ -151,6 +164,9 @@ class IndividualSnapshot:
         sensors = tuple(dict(item) for item in data["sensors"])
         for sensor in sensors:
             _sensor_from_dict(sensor, allow_goal_guidance=allow_goal_guidance)
+        interface_contracts = _parse_interface_contracts(data.get("interface_contracts"))
+        if interface_contracts is not None:
+            _validate_interface_contracts(interface_contracts, sensors, str(body.get("type", "circle")))
         return cls(
             entity_id=data["entity_id"], position_x=float(transform["position"]["x"]),
             position_y=float(transform["position"]["y"]),
@@ -179,6 +195,7 @@ class IndividualSnapshot:
             experiment_id=data.get("experiment_id"),
             namespace=data.get("namespace"),
             provenance=(dict(data["provenance"]) if data.get("provenance") is not None else None),
+            interface_contracts=interface_contracts,
         )
 
     def instantiate(
@@ -195,6 +212,8 @@ class IndividualSnapshot:
             _sensor_from_dict(item, allow_goal_guidance=allow_goal_guidance)
             for item in self.sensors
         )
+        if self.interface_contracts is not None:
+            _validate_interface_contracts(self.interface_contracts, self.sensors, self.body_kind)
         if self.body_kind == "rectangle":
             individual = ModularIndividual.create_rectangle(
                 self.entity_id, transform=transform, width=self.visual_width,
@@ -223,6 +242,49 @@ class IndividualSnapshot:
         if self.brain_id is not None and brain_repository is not None:
             individual.attach_brain(brain_repository.load(self.brain_id))
         return individual
+
+
+def _parse_interface_contracts(data: Any) -> dict[str, Any] | None:
+    """Lê contratos persistidos; ausência mantém compatibilidade legada explícita."""
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ValueError("interface_contracts do snapshot deve ser um objeto.")
+    sensor_data = data.get("sensor_contracts")
+    action_data = data.get("action_contract")
+    if not isinstance(sensor_data, list) or not isinstance(action_data, dict):
+        raise ValueError("interface_contracts deve conter contratos de sensores e ação.")
+    sensors = [InterfaceContract.from_dict(item) for item in sensor_data]
+    action = InterfaceContract.from_dict(action_data)
+    if any(contract.kind != "sensor" for contract in sensors) or action.kind != "action":
+        raise ValueError("interface_contracts contém kind incompatível.")
+    return {
+        "sensor_contracts": [contract.to_dict() for contract in sensors],
+        "action_contract": action.to_dict(),
+    }
+
+
+def _validate_interface_contracts(
+    contracts: dict[str, Any], sensors: tuple[dict[str, Any], ...], body_kind: str
+) -> None:
+    """Compara o significado completo, e não apenas dimensão/nome, antes de restaurar."""
+    restored_sensors = tuple(_sensor_from_dict(item) for item in sensors)
+    actual_sensor_contracts = [sensor.descriptor.contract for sensor in restored_sensors]
+    stored_sensor_contracts = [InterfaceContract.from_dict(item) for item in contracts["sensor_contracts"]]
+    if [contract.signature() for contract in stored_sensor_contracts] != [
+        contract.signature() for contract in actual_sensor_contracts
+    ]:
+        raise ValueError("Contratos semânticos dos sensores incompatíveis com o snapshot.")
+    action_schema = {
+        "circle": "direction_xy_v1",
+        "rectangle": "differential_drive_v1",
+    }.get(body_kind)
+    if action_schema is None:
+        raise ValueError(f"Tipo de corpo desconhecido para contrato de ação: {body_kind!r}.")
+    stored_action = InterfaceContract.from_dict(contracts["action_contract"])
+    actual_action = action_contract(action_schema, 2, semantics="saídas de ação do corpo")
+    if stored_action.signature() != actual_action.signature():
+        raise ValueError("Contrato semântico da ação incompatível com o snapshot.")
 
 
 @dataclass(frozen=True, slots=True)
