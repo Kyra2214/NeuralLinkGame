@@ -363,7 +363,9 @@ def _export_with_record_json(record_json):
         '{"value": NaN}',
         json.dumps({"kind": "other_record", "schema_version": 1, "payload": {}}),
         json.dumps({"kind": "episode_record", "schema_version": True, "payload": {}}),
-        json.dumps({"kind": "episode_record", "schema_version": 2, "payload": {}}),
+        # Versão 2 é suportada desde o módulo 16 (eventos redigidos na
+        # escrita); a versão rejeitada aqui passa a ser a 3.
+        json.dumps({"kind": "episode_record", "schema_version": 3, "payload": {}}),
         json.dumps({"kind": "episode_record", "schema_version": 1, "payload": []}),
         json.dumps({
             "kind": "episode_record", "schema_version": 1,

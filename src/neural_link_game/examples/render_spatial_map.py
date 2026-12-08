@@ -11,6 +11,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from neural_link_game.engine.recording import load_episode_record
+
 
 def load_map(database: Path, map_id: str | None) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
     uri = f"file:{database.resolve().as_posix()}?mode=ro"
@@ -127,14 +129,13 @@ def load_life_history(database: Path) -> list[dict[str, Any]]:
         lives: list[dict[str, Any]] = []
         for row in rows:
             try:
-                document = json.loads(row["record_json"])
-                if (
-                    not isinstance(document, dict)
-                    or document.get("kind") != "episode_record"
-                    or not isinstance(document.get("payload"), dict)
-                ):
-                    raise ValueError("envelope episode_record inválido")
-                record = document["payload"]
+                # Leitura com a política do módulo 16: o registro é lido
+                # pela visão redigida — arquivos legados (versão 1, sem
+                # redação na origem) têm os eventos redigidos aqui e o
+                # payload marcado como legado, então o HTML do observatório
+                # nunca publica o segredo de um arquivo antigo. O banco
+                # continua somente leitura e não é alterado.
+                record = load_episode_record(row["record_json"])
                 metadata = record.get("metadata") or {}
                 lives.append({
                     "episode_id": row["episode_id"],

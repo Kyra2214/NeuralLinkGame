@@ -574,6 +574,21 @@ def _redacted_event(event: WorldEvent) -> WorldEvent:
     )
 
 
+def redacted_event(event: WorldEvent) -> WorldEvent:
+    """Visão legível de um evento — redação por metade (módulo 16).
+
+    É a mesma visão que :func:`_redacted_event` já aplicava à propriedade
+    ``failures``, ao ``to_dict``/``__repr__`` de ``DispatchFailure`` e ao
+    ``__repr__`` de ``WorldEvent`` (módulos 13/15): cada metade (payload,
+    consequence) cuja classe de CONTEÚDO não é PUBLIC vira o marcador
+    ``{"redacted": True}``; identidade e classe declarada são preservadas.
+    Exposta publicamente para que a gravação de episódios
+    (:mod:`neural_link_game.engine.recording`) persista a mesma visão que
+    o journal já devolvia — uma só política, sem segunda classificação.
+    """
+    return _redacted_event(event)
+
+
 def _failure_view(failure: DispatchFailure) -> DispatchFailure:
     """Visão legível de uma falha: mesmo registro, evento redigido."""
     return DispatchFailure(

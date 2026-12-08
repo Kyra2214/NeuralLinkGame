@@ -9,7 +9,12 @@ from typing import Any
 
 
 _SCHEMA_VERSION = 2
-_EPISODE_RECORD_SCHEMA_VERSIONS = {1}
+# Versões de envelope episode_record aceitas na importação/exportação:
+# 1 é o formato legado (eventos completos, sem redação); 2 (módulo 16)
+# grava os eventos pela visão redigida. Ambas continuam válidas — a
+# importação preserva os bytes (append-only, sem reescrever história) e
+# a leitura redige os eventos legados (ver recording.load_episode_record).
+_EPISODE_RECORD_SCHEMA_VERSIONS = {1, 2}
 
 
 def _reject_json_constant(value: str) -> None:

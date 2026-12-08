@@ -1,14 +1,142 @@
-"""Registro serializável de episódios reproduzíveis."""
+"""Registro serializável de episódios reproduzíveis.
 
-from typing import Any
+Política de registro (módulo 16): o arquivo de episódio é um arquivo de
+auditoria do operador — nunca entregue a agentes — mas é persistido,
+copiado, exportado e renderizado em HTML, então o conteúdo secreto não
+pode viajar nele em claro. Os eventos são gravados pela visão redigida
+(:func:`neural_link_game.engine.events.redacted_event`): envelope e
+metadados de correlação em claro, cada metade (payload, consequence)
+cuja classe de CONTEÚDO não é PUBLIC substituída pelo marcador
+``{"redacted": True}``. A fronteira é a classe do conteúdo, não a
+declarada — a mesma política do journal do EventBus (módulos 13/15), sem
+segunda classificação.
+
+Versão 2 do esquema: eventos redigidos na escrita. A versão 1 é o
+formato legado (eventos completos, sem redação): arquivos antigos não
+são reescritos, mas a leitura os trata como restritos — ver
+:func:`load_episode_record` e :func:`redacted_episode_document`.
+"""
+
+import json
 from math import isfinite
+from typing import Any, Mapping
 
-from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
+from neural_link_game.engine.events import (
+    AccessClass,
+    EventBus,
+    WorldEvent,
+    redacted_event,
+)
+from neural_link_game.memory.access_policy import classify_payload
 from neural_link_game.persistence.json_document import encode_document
 
 
+def redact_recorded_event(event: Mapping[str, Any]) -> dict[str, Any]:
+    """Visão legível de um evento gravado (dicionário) — redação por metade.
+
+    Versão em dicionário da mesma política da escrita
+    (:func:`neural_link_game.engine.events.redacted_event`): cada metade
+    (payload, consequence) é classificada pelo CONTEÚDO com a política
+    unificada do módulo 01 (:func:`classify_payload`) e a metade cuja
+    classe não é PUBLIC vira o marcador ``{"redacted": True}``.
+    Identidade (sequence, tick, nome, ids, classe declarada, provenance)
+    é preservada: é metadado, não conteúdo.
+
+    Idempotente: o marcador classifica como PUBLIC, então reaplicar a
+    redação a um evento já redigido não muda nada — um arquivo gravado
+    com redação não pode ser "des-redigido" na leitura. Serve à leitura
+    de arquivos legados (versão 1), cujos eventos chegam como dicionários
+    e podem ser parciais.
+    """
+    view = dict(event)
+    payload = view.get("payload")
+    if isinstance(payload, Mapping) and classify_payload(dict(payload)) is not AccessClass.PUBLIC:
+        view["payload"] = {"redacted": True}
+    consequence = view.get("consequence")
+    if isinstance(consequence, Mapping) and classify_payload(dict(consequence)) is not AccessClass.PUBLIC:
+        view["consequence"] = {"redacted": True}
+    return view
+
+
+def redacted_episode_document(document: Mapping[str, Any]) -> dict[str, Any]:
+    """Visão legível de um documento de episódio já decodificado.
+
+    Documentos que não são envelopes ``episode_record`` (registros
+    pré-envelope, opacos) voltam como estão: não há eventos conhecidos
+    para redigir. Para envelopes, os eventos passam por
+    :func:`redact_recorded_event` — idempotente para arquivos da versão 2
+    (já redigidos na escrita) e restritivo para arquivos legados.
+
+    Um envelope legado (``schema_version`` diferente de 2, ou ausente) é
+    marcado no payload com ``"redaction"``: ``legacy_unredacted`` indica
+    que o arquivo nasceu sem redação e ``events_redacted_on_read`` que os
+    eventos foram redigidos nesta leitura. O documento armazenado nunca é
+    alterado — a marca vive só na visão de leitura.
+    """
+    if not isinstance(document, dict) or document.get("kind") != "episode_record":
+        return dict(document) if isinstance(document, dict) else document
+    payload = document.get("payload")
+    if not isinstance(payload, dict):
+        return dict(document)
+    view = dict(document)
+    payload_view = dict(payload)
+    events = payload.get("events")
+    if isinstance(events, list):
+        payload_view["events"] = [
+            redact_recorded_event(item) if isinstance(item, Mapping) else item
+            for item in events
+        ]
+    version = document.get("schema_version")
+    if version != EpisodeRecorder.SCHEMA_VERSION:
+        payload_view["redaction"] = {
+            "schema_version": (
+                version if isinstance(version, int) and not isinstance(version, bool)
+                else None
+            ),
+            "legacy_unredacted": True,
+            "events_redacted_on_read": True,
+        }
+    view["payload"] = payload_view
+    return view
+
+
+def load_episode_record(record_json: str) -> dict[str, Any]:
+    """Lê um registro de episódio (JSON) como visão legível — ponto de leitura canônico.
+
+    Decodifica o envelope ``episode_record`` e devolve o payload com os
+    eventos redigidos por :func:`redacted_episode_document`: arquivos da
+    versão 2 já nascem redigidos e a releitura é idempotente; arquivos
+    legados (versão 1, sem redação) têm os eventos redigidos aqui e o
+    payload marcado com ``"redaction"`` (``legacy_unredacted: True``) —
+    o segredo não vaza para o leitor e o caráter legado fica explícito.
+    O arquivo em disco nunca é reescrito por esta leitura.
+
+    Levanta ``ValueError`` para JSON inválido, raiz não-objeto, tipo
+    diferente de ``episode_record`` ou payload ausente/inválido.
+    """
+    try:
+        document = json.loads(record_json)
+    except (json.JSONDecodeError, TypeError, UnicodeDecodeError) as exc:
+        raise ValueError("Registro de episódio inválido: JSON inválido.") from exc
+    if not isinstance(document, dict):
+        raise ValueError("Registro de episódio inválido: a raiz deve ser um objeto.")
+    if document.get("kind") != "episode_record":
+        raise ValueError(
+            "Registro de episódio inválido: esperado envelope episode_record."
+        )
+    payload = document.get("payload")
+    if not isinstance(payload, dict):
+        raise ValueError("Registro de episódio inválido: payload ausente ou inválido.")
+    return redacted_episode_document(document)["payload"]
+
+
 class EpisodeRecorder:
-    SCHEMA_VERSION = 1
+    # Versão 2 (módulo 16): os eventos são gravados pela visão redigida
+    # (metadados em claro, metades de conteúdo não-PUBLIC marcadas). A
+    # versão 1 é o formato legado — eventos completos, sem redação — e
+    # continua legível: a leitura a trata como restrita (ver
+    # :func:`load_episode_record`).
+    SCHEMA_VERSION = 2
 
     def __init__(
         self,
@@ -47,7 +175,10 @@ class EpisodeRecorder:
         # Papel de auditoria, declarado explicitamente: a gravação é um
         # arquivo de auditoria, nunca entregue a agentes. Por isso recebe
         # todas as classes — a autorização de leitura da gravação é do
-        # operador, não do cérebro.
+        # operador, não do cérebro. O que muda no módulo 16 é o que é
+        # PERSISTIDO: o assinante vê tudo (para auditar), mas
+        # ``_record_event`` só guarda a visão redigida — o arquivo pode
+        # ser copiado, exportado e renderizado sem carregar o segredo.
         event_bus.subscribe("*", self._record_event, allowed_access=frozenset(AccessClass))
 
     def detach(self) -> None:
@@ -186,4 +317,11 @@ class EpisodeRecorder:
     def _record_event(self, event: WorldEvent) -> None:
         # O envelope é persistido aditivamente. Registros antigos continuam válidos
         # porque consumidores devem tratar os metadados ausentes como legado.
-        self._events.append(event.to_dict())
+        # Redação na escrita (módulo 16): só a visão redigida é persistida —
+        # envelope e metadados de correlação em claro, cada metade de
+        # conteúdo não-PUBLIC substituída pelo marcador {"redacted": True}
+        # (mesma política do journal do EventBus, módulos 13/15; a classe
+        # que decide é a do CONTEÚDO, não a declarada). Um evento declarado
+        # PUBLIC com goal_distance no payload é gravado redigido; um evento
+        # declarado MISSION_SECRET com payload PUBLIC continua em claro.
+        self._events.append(redacted_event(event).to_dict())

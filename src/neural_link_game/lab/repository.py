@@ -12,6 +12,7 @@ import shutil
 import tempfile
 from typing import Any
 
+from neural_link_game.engine.recording import redacted_episode_document
 from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
 
@@ -294,7 +295,13 @@ class ExperimentRepository:
         self._validate_id(experiment_id)
         self._validate_id(episode_id)
         path = self.root / experiment_id / "episodes" / f"{episode_id}.json"
-        return json.loads(path.read_text(encoding="utf-8"))
+        # Leitura com a política do módulo 16: envelopes episode_record
+        # voltam pela visão redigida — arquivos da versão 2 já nascem
+        # redigidos (releitura idempotente) e arquivos legados (versão 1)
+        # têm os eventos redigidos aqui e o payload marcado como legado.
+        # Documentos sem envelope voltam como estão. O arquivo em disco
+        # nunca é alterado por esta leitura.
+        return redacted_episode_document(json.loads(path.read_text(encoding="utf-8")))
 
     def history(self, experiment_id: str) -> dict[str, list[Any]]:
         manifest = self._read_manifest(experiment_id)
