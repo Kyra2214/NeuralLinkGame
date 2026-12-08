@@ -520,3 +520,15 @@ O repositório ainda pode ser usado standalone sem identidade e nem toda integra
 **Etapa concluída:** registros episódicos suportam identidade de experimento por linha, mismatch observável e legado explicitamente autorizado.
 
 **Próxima unidade prevista:** ligar o repositório episódico ao contexto do coordenador/serviço nos pontos de criação existentes e auditar o próximo registro persistente heterogêneo, sem misturar a política de sensores orientados a B.
+
+### Implementação incremental — repositório episódico no fluxo gerenciado
+
+O módulo 0.22 confirmou que `CoreService._build_coordinator()` não injetava `EpisodeMemoryRepository`; por isso, apesar da identidade por registro adicionada no módulo 0.21, a execução real gerenciada não persistia episódios nesse repositório. O serviço agora cria `runs/<experiment_id>/episode-memory.sqlite3` vinculado ao identificador canônico e o entrega ao coordenador junto do repositório de experimentos e do mesmo `experiment_id`. Construção e início de execução gerenciada rejeitam repositório ausente ou vinculado a outro namespace. Retomada recria a ligação com a identidade canônica; gravação tardia, consulta e importação mantêm as validações existentes.
+
+Ao percorrer a rota de execução ao vivo, a suíte completa revelou que um callback local (`lambda`) tornava a população não serializável para recuperação temporal. O callback foi substituído por objeto chamável serializável, e as regressões de sessão ao vivo passaram. Evidência: `audit-notes/module-00-22-managed-episodic-repository-integration.md`; testes focados: **74 passed**; suíte completa: **2.304 passed, 33 subtests passed**; `compileall` e `git diff --check` aprovados.
+
+O teste de integração executa duas gerações reais, reabre o repositório, confirma os registros sob o experimento A, rejeita consulta como experimento B e verifica a identidade depois de restauração/reprodução. Importação vinculada ao mesmo experimento preserva a identidade; outro experimento é rejeitado. Caminhos standalone e legados continuam explicitamente separados. Nenhum histórico experimental existente foi alterado.
+
+**Etapa concluída:** integração episódica do `CoreService` com namespace canônico, inclusive em execução ao vivo e retomada.
+
+**Próxima etapa:** reavaliar os cinco contratos fundamentais no portão integrado da Fase 0, verificando os caminhos reais de produção, persistência, importação/exportação, recuperação, reprodução e restauração. A Fase 0 só será encerrada se os critérios do prompt e do plano mestre estiverem evidenciados; dependências futuras não serão implementadas como módulos 0.x.

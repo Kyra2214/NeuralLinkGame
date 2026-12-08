@@ -106,6 +106,10 @@ def test_repository_binds_episode_records_to_experiment(tmp_path):
     assert bound.search()[0]["experiment_id"] == "exp-a"
     with pytest.raises(ValueError, match="outro experiment_id"):
         EpisodeMemoryRepository(tmp_path / "ep.sqlite3", experiment_id="exp-b").search()
+    with pytest.raises(ValueError, match="outro experiment_id"):
+        EpisodeMemoryRepository(tmp_path / "ep.sqlite3", experiment_id="exp-b").apply_discovery_reward(
+            episode_id="ep-1", record_id="late-r", delta=1, tick=3
+        )
 
     legacy = EpisodeMemoryRepository(tmp_path / "legacy.sqlite3")
     _save(legacy)
@@ -229,6 +233,21 @@ def test_export_import_round_trip_and_filter(tmp_path):
     originals = {r["episode_id"]: r for r in source.search()}
     for row in target.search():
         assert row == originals[row["episode_id"]]  # preserva recorded_at e conteúdo
+
+
+def test_bound_import_preserves_identity_and_rejects_other_experiment(tmp_path):
+    source = EpisodeMemoryRepository(tmp_path / "source.sqlite3", experiment_id="exp-a")
+    _save(source, "e-a")
+    document = source.export_json()
+
+    matching = EpisodeMemoryRepository(tmp_path / "matching.sqlite3", experiment_id="exp-a")
+    assert matching.import_json(document) == 1
+    assert matching.search()[0]["experiment_id"] == "exp-a"
+
+    other = EpisodeMemoryRepository(tmp_path / "other.sqlite3", experiment_id="exp-b")
+    with pytest.raises(ValueError, match="outro experiment_id"):
+        other.import_json(document)
+    assert other.search() == ()
 
 
 def test_export_is_deterministic(tmp_path):

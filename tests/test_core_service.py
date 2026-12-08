@@ -6,7 +6,9 @@ import unittest
 from pathlib import Path
 
 from neural_link_game.examples.reference_maps import create_simple_route_phase
+from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.service import API_VERSION, CoreService
 
 
@@ -158,6 +160,75 @@ class CoreServiceTests(unittest.TestCase):
         again = restarted.handle("experiments.run_generation", {"experiment_id": "exp-resume"})
         self.assertTrue(again["ok"], again)
         self.assertEqual(again["result"]["generation"], 2)
+
+    def test_managed_episode_memory_preserves_experiment_through_run_and_resume(self):
+        experiment_id = "episodic-exp-a"
+        created = self.service.handle("experiments.create", {
+            "experiment_id": experiment_id,
+            "phase_id": self.phase.phase_id,
+            "population_size": 2,
+            "seed": 17,
+            "max_steps_per_episode": 10,
+        })
+        self.assertTrue(created["ok"], created)
+        coordinator = self.service._sessions[experiment_id].coordinator
+        repository = coordinator.episode_memory
+        self.assertIsNotNone(repository)
+        self.assertEqual(repository.experiment_id, experiment_id)
+        self.assertIs(repository, self.service._sessions[experiment_id].coordinator.episode_memory)
+
+        first = self.service.handle("experiments.run_generation", {"experiment_id": experiment_id})
+        self.assertTrue(first["ok"], first)
+        path = self.root / "runs" / experiment_id / "episode-memory.sqlite3"
+        reopened = EpisodeMemoryRepository(path, experiment_id=experiment_id)
+        initial_records = reopened.search()
+        self.assertEqual(len(initial_records), 2)
+        self.assertEqual({item["experiment_id"] for item in initial_records}, {experiment_id})
+        with self.assertRaisesRegex(ValueError, "outro experiment_id"):
+            EpisodeMemoryRepository(path, experiment_id="episodic-exp-b").search()
+
+        restarted = CoreService(self.root)
+        resumed = restarted.handle("experiments.resume", {
+            "experiment_id": experiment_id,
+            "phase_id": self.phase.phase_id,
+            "seed": 17,
+        })
+        self.assertTrue(resumed["ok"], resumed)
+        restored_coordinator = restarted._sessions[experiment_id].coordinator
+        self.assertEqual(restored_coordinator.episode_memory.experiment_id, experiment_id)
+        restored_population = restarted._sessions[experiment_id].population
+        self.assertEqual(restored_population.metadata["experiment_id"], experiment_id)
+        self.assertTrue(all(member.episode.experiment_id == experiment_id for member in restored_population.members))
+
+        second = restarted.handle("experiments.run_generation", {"experiment_id": experiment_id})
+        self.assertTrue(second["ok"], second)
+        reopened_after_reproduction = EpisodeMemoryRepository(path, experiment_id=experiment_id)
+        all_records = reopened_after_reproduction.search()
+        self.assertEqual(len(all_records), 4)
+        self.assertEqual({item["experiment_id"] for item in all_records}, {experiment_id})
+
+    def test_managed_coordinator_rejects_missing_or_mismatched_episode_repository(self):
+        with self.assertRaisesRegex(ValueError, "EpisodeMemoryRepository"):
+            EvolutionCoordinator(
+                experiment_repository=self.service._experiments,
+                experiment_id="exp-a",
+            )
+        wrong_repository = EpisodeMemoryRepository(
+            self.root / "wrong.sqlite3", experiment_id="exp-b"
+        )
+        with self.assertRaisesRegex(ValueError, "EpisodeMemoryRepository"):
+            EvolutionCoordinator(
+                experiment_repository=self.service._experiments,
+                experiment_id="exp-a",
+                episode_memory_repository=wrong_repository,
+            )
+
+        standalone = EvolutionCoordinator()
+        with self.assertRaisesRegex(ValueError, "EpisodeMemoryRepository"):
+            standalone.start_experiment(
+                self.service._experiments, "exp-a", "Teste",  # type: ignore[arg-type]
+                self.service._sessions.get("exp-a"),  # type: ignore[arg-type]
+            )
 
     def test_run_generation_requires_active_session(self):
         reply = self.service.handle("experiments.run_generation", {"experiment_id": "nenhum"})

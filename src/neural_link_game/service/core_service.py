@@ -58,6 +58,7 @@ from neural_link_game.memory.world_knowledge import (
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.persistence.phase_codec import decode_phase, encode_phase
 from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
@@ -864,8 +865,6 @@ class CoreService:
             experiment_id, budget_data, retention_data,
             _life_policy_from_dict(metadata.get("life_policy")),
         )
-        coordinator.experiment_repository = self._experiments
-        coordinator.experiment_id = experiment_id
         lifecycle_path = self.project_root / "runs" / experiment_id / "lifecycle-state.json"
         lifecycle_state = LifecycleStateRepository(lifecycle_path).load()
         population = None
@@ -938,8 +937,13 @@ class CoreService:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
         return EvolutionCoordinator(
+            experiment_repository=self._experiments,
+            experiment_id=experiment_id,
             checkpoint_repository=FileGenerationCheckpointRepository(
                 run_root, experiment_id=experiment_id, allow_legacy=True
+            ),
+            episode_memory_repository=EpisodeMemoryRepository(
+                run_root / "episode-memory.sqlite3", experiment_id=experiment_id
             ),
             recovery_journal=RunRecoveryJournal(run_root, run_id=experiment_id),
             execution_budget=_budget_from_dict(budget_data),
