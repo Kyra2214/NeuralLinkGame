@@ -23,6 +23,7 @@ from neural_link_game.domain.objectives import (
     ObjectiveKind,
 )
 from neural_link_game.contracts import BrainPort
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
@@ -851,6 +852,7 @@ class EpisodeRunner:
                     "max_duration_seconds": self.config.max_duration_seconds,
                     "max_steps_per_episode": self.config.max_steps_per_episode,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
             timeout_events = self.world.dispatch_reported_events()
             self.score_tracker.consume(timeout_events, self.world)
@@ -866,6 +868,7 @@ class EpisodeRunner:
                     "max_duration_seconds": self.config.max_duration_seconds,
                     "max_steps_per_episode": self.config.max_steps_per_episode,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
             timeout_events = self.world.events.dispatch_pending()
             self.score_tracker.consume(timeout_events, self.world)
@@ -1204,6 +1207,7 @@ class EpisodeRunner:
                     actor_id=self.agent_id,
                     action_id=action_id,
                     provenance=("memory-policy", "collective"),
+                    access_class=AccessClass.INDIVIDUAL,
                 )
                 self._dispatch_reported_events()
                 return decision.action
@@ -1241,6 +1245,7 @@ class EpisodeRunner:
                     actor_id=self.agent_id,
                     action_id=action_id,
                     provenance=("memory-policy", "episodic"),
+                    access_class=AccessClass.INDIVIDUAL,
                 )
                 self._dispatch_reported_events()
                 return decision.action
@@ -1548,6 +1553,7 @@ class EpisodeRunner:
                 action_id=action_id,
                 consequence={"message_status": outcome, "message_id": message_id},
                 provenance=("neural-output",) if decision_id is not None else (),
+                access_class=AccessClass.INDIVIDUAL,
             )
 
     def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
@@ -1975,6 +1981,7 @@ class EpisodeRunner:
                     "message_type": item["message_type"],
                     "age_ticks": now - int(item.get("queued_tick", now)),
                 },
+                access_class=AccessClass.INDIVIDUAL,
             )
         self._touch_observation()
         return len(expired)
@@ -2038,6 +2045,7 @@ class EpisodeRunner:
             action_id=action_id,
             consequence={"publication_status": decision},
             provenance=("neural-output",) if decision_id is not None else (),
+            access_class=AccessClass.INDIVIDUAL,
         )
         self._touch_observation()
 
@@ -2215,6 +2223,7 @@ class EpisodeRunner:
         self.world.emit_event(
             "discovery.new" if is_new else "discovery.known",
             payload,
+            access_class=AccessClass.INDIVIDUAL,
         )
         self._dispatch_reported_events()
         if discovery_id.startswith("spatial-cell:"):
@@ -2289,6 +2298,7 @@ class EpisodeRunner:
                 "context_id": context_id,
                 "details": dict(details or {}),
             },
+            access_class=AccessClass.RESTRICTED,
         )
         self._dispatch_reported_events()
 

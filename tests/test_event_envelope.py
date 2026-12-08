@@ -89,6 +89,23 @@ def test_world_propagates_event_context_without_rewriting_bootstrap_history():
     current = world.emit_event("runtime", {})
     assert bootstrap.episode_id is None
     assert current.episode_id == "episode-1"
+    assert bootstrap.access_class is AccessClass.PUBLIC
+    assert current.access_class is AccessClass.PUBLIC
+
+
+def test_managed_world_rejects_omitted_access_class_without_advancing_sequence():
+    world = World(EventBus(require_context=True))
+    world.configure_event_context(experiment_id="exp-a", episode_id="ep-a")
+
+    with pytest.raises(ValueError, match="access_class explícita"):
+        world.emit_event("runtime.marker", {"ok": True})
+    assert world.events.sequence == 0
+
+    event = world.emit_event(
+        "runtime.marker", {"ok": True}, access_class=AccessClass.INDIVIDUAL
+    )
+    assert event.sequence == 1
+    assert event.access_class is AccessClass.INDIVIDUAL
 
 
 def test_world_forwards_explicit_identity_and_observed_consequence():
@@ -126,7 +143,9 @@ def test_managed_episode_propagates_experiment_identity_and_enforces_context():
         create_simple_route_phase(), individual_id="managed-agent", experiment_id="experiment-a"
     )
     assert runner.world.events.require_context is True
-    event = runner.world.emit_event("runtime.marker", {"ok": True})
+    event = runner.world.emit_event(
+        "runtime.marker", {"ok": True}, access_class=AccessClass.PUBLIC
+    )
     assert event.experiment_id == "experiment-a"
     assert event.episode_id == runner.episode_id
 

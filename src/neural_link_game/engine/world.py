@@ -58,14 +58,22 @@ class World:
         if entity.entity_id in self._entities:
             raise ValueError(f"ID de entidade duplicado: {entity.entity_id}")
         self._entities[entity.entity_id] = entity
-        self.emit_event("entity.created", {"entity_id": entity.entity_id, "entity_type": entity.entity_type})
+        self.emit_event(
+            "entity.created",
+            {"entity_id": entity.entity_id, "entity_type": entity.entity_type},
+            access_class=AccessClass.RESTRICTED,
+        )
 
     def remove_entity(self, entity_id: str) -> WorldEntity:
         try:
             entity = self._entities.pop(entity_id)
         except KeyError as exc:
             raise KeyError(f"Entidade inexistente: {entity_id}") from exc
-        self.emit_event("entity.removed", {"entity_id": entity_id, "entity_type": entity.entity_type})
+        self.emit_event(
+            "entity.removed",
+            {"entity_id": entity_id, "entity_type": entity.entity_type},
+            access_class=AccessClass.RESTRICTED,
+        )
         return entity
 
     def get_entity(self, entity_id: str) -> WorldEntity:
@@ -79,7 +87,10 @@ class World:
 
     def set_transform(self, entity_id: str, transform: Transform2D) -> None:
         self.get_entity(entity_id).transform = transform
-        self.emit_event("entity.transformed", {"entity_id": entity_id})
+        self.emit_event(
+            "entity.transformed", {"entity_id": entity_id},
+            access_class=AccessClass.RESTRICTED,
+        )
 
     def emit_event(
         self,
@@ -91,10 +102,17 @@ class World:
         decision_id: str | None = None,
         action_id: str | None = None,
         consequence: Mapping[str, Any] | None = None,
-        access_class: AccessClass = AccessClass.PUBLIC,
+        access_class: AccessClass | None = None,
         schema_version: int = 1,
         provenance: tuple[str, ...] = (),
     ) -> WorldEvent:
+        if access_class is None:
+            if self.events.require_context:
+                raise ValueError(
+                    "Publicação normativa por World exige access_class explícita."
+                )
+            # Compatibilidade explicitamente limitada a mundos standalone/legados.
+            access_class = AccessClass.PUBLIC
         return self.events.publish(
             self._tick, event_name, payload,
             experiment_id=self._experiment_id,
@@ -113,7 +131,7 @@ class World:
         self._tick += 1
 
     def finish_step(self) -> tuple[WorldEvent, ...]:
-        self.emit_event("world.step", {"tick": self._tick})
+        self.emit_event("world.step", {"tick": self._tick}, access_class=AccessClass.DEBUG)
         self._recent_events = self.events.dispatch_pending()
         return self._recent_events
 

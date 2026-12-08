@@ -9,6 +9,7 @@ from neural_link_game.domain.objectives import (
 )
 from neural_link_game.domain.scenario_components import ScenarioState, ScenarioStateComponent
 from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.world import World
 
@@ -143,6 +144,8 @@ class PhaseFailureTests(unittest.TestCase):
         world.finish_step()
         causes = [e.payload["cause"] for e in world.recent_events if e.name == "phase.failed"]
         self.assertEqual(causes, ["agent_died"])
+        failed_event = next(e for e in world.recent_events if e.name == "phase.failed")
+        self.assertIs(failed_event.access_class, AccessClass.MISSION_SECRET)
 
     def test_missing_agent_fails_phase(self) -> None:
         world, system = _setup(_reach(), goal_at=(9.0, 9.0))

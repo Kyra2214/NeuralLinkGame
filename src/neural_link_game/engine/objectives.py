@@ -20,6 +20,7 @@ from neural_link_game.cooperation.team import SharedObjectiveBoard
 from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
 
 
@@ -113,6 +114,7 @@ class ObjectiveSystem:
                 world.emit_event(
                     "objective.started",
                     {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
+                    access_class=AccessClass.MISSION_SECRET,
                 )
 
             result = self._evaluate_objective(world, agent, objective, delta_seconds)
@@ -123,12 +125,14 @@ class ObjectiveSystem:
                     world.emit_event(
                         "objective.attempt_failed",
                         {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
                     )
                 else:
                     self.statuses[objective_id] = ObjectiveStatus.FAILED
                     world.emit_event(
                         "objective.failed",
                         {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
                     )
             elif result is True and self._conditions_match(
                 world, agent, objective.postconditions, objective.postcondition_mode
@@ -143,6 +147,7 @@ class ObjectiveSystem:
                     world.emit_event(
                         "objective.completed",
                         {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
                     )
                 elif self.shared_objective_board.is_completed(objective_id):
                     self.statuses[objective_id] = ObjectiveStatus.COMPLETED
@@ -154,6 +159,7 @@ class ObjectiveSystem:
             world.emit_event(
                 "phase.won",
                 {"agent_id": self.agent_entity_id, "elapsed_seconds": self.total_elapsed},
+                access_class=AccessClass.MISSION_SECRET,
             )
         elif self._graph_impossible():
             self._fail(world, "objectives_unreachable")
@@ -179,7 +185,10 @@ class ObjectiveSystem:
         self.phase_state = "running"
         self.total_elapsed = 0.0
         if world is not None:
-            world.emit_event("phase.restarted", {"agent_id": self.agent_entity_id})
+            world.emit_event(
+                "phase.restarted", {"agent_id": self.agent_entity_id},
+                access_class=AccessClass.MISSION_SECRET,
+            )
 
     def inspect(self) -> dict[str, Any]:
         return {
@@ -225,6 +234,7 @@ class ObjectiveSystem:
                 world.emit_event(
                     "item.collected",
                     {"agent_id": agent.entity_id, "item_id": target.entity_id, "key_id": collectible.item_id},
+                    access_class=AccessClass.MISSION_SECRET,
                 )
                 return True
             return None
@@ -424,6 +434,7 @@ class ObjectiveSystem:
         world.emit_event(
             "phase.failed",
             {"agent_id": self.agent_entity_id, "cause": cause},
+            access_class=AccessClass.MISSION_SECRET,
         )
 
 

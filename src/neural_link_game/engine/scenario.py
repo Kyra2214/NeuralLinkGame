@@ -19,6 +19,7 @@ from neural_link_game.domain.scenario_components import (
 )
 from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
 
 
@@ -276,7 +277,7 @@ class EmitScenarioEventAction:
     def execute(self, world: World, entity: WorldEntity) -> None:
         data = dict(self.payload)
         data.setdefault("entity_id", entity.entity_id)
-        world.emit_event(self.event_name, data)
+        world.emit_event(self.event_name, data, access_class=AccessClass.RESTRICTED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -308,6 +309,7 @@ class OpenDoorAction:
                         "entity_id": door.entity_id,
                         "actor_entity_id": entity.entity_id,
                     },
+                    access_class=AccessClass.RESTRICTED,
                 )
 
 
@@ -330,6 +332,7 @@ class ActivateEntityAction:
                     "entity_id": target.entity_id,
                     "actor_entity_id": entity.entity_id,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
 
 
@@ -398,6 +401,7 @@ class NeutralizeEntityAction:
                 "entity_id": target.entity_id,
                 "actor_entity_id": actor.entity_id if actor is not None else entity.entity_id,
             },
+            access_class=AccessClass.RESTRICTED,
         )
 
 
@@ -489,6 +493,7 @@ class ScenarioSystem:
                     "damage": trap.damage,
                     "health_remaining": remaining,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
             if defeated:
                 world.emit_event(
@@ -498,6 +503,7 @@ class ScenarioSystem:
                         "cause": "trap",
                         "trap_id": trap_entity.entity_id,
                     },
+                    access_class=AccessClass.RESTRICTED,
                 )
             if trap.trigger_mode == "timed":
                 trap.elapsed_seconds = 0.0
@@ -571,6 +577,7 @@ class ScenarioSystem:
                         "destination_entity_id": destination.entity_id,
                         "dangerous": bool(destination_link and destination_link.dangerous),
                     },
+                    access_class=AccessClass.RESTRICTED,
                 )
                 if destination_link is not None and destination_link.dangerous:
                     world.emit_event(
@@ -581,6 +588,7 @@ class ScenarioSystem:
                             "source_entity_id": source.entity_id,
                             "destination_entity_id": destination.entity_id,
                         },
+                        access_class=AccessClass.RESTRICTED,
                     )
                 break
 

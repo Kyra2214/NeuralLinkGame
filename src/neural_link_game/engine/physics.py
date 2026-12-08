@@ -11,6 +11,7 @@ from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
 
 
@@ -174,6 +175,7 @@ class PhysicsSystem:
                     "penetration": contact.penetration,
                     "cause": contact.cause,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
 
     def reset(self) -> None:
@@ -554,15 +556,22 @@ class PhysicsSystem:
                         "zone_id": zone_entity.entity_id,
                         "zone_kind": zone.kind.value,
                     },
+                    access_class=(
+                        AccessClass.MISSION_SECRET
+                        if zone.kind == ZoneKind.GOAL
+                        else AccessClass.RESTRICTED
+                    ),
                 )
                 if zone.kind == ZoneKind.DANGER and zone_entity.components.try_get(TrapState) is None:
                     world.emit_event(
                         "entity.died",
                         {"entity_id": individual.entity_id, "cause": "danger_zone", "zone_id": zone_entity.entity_id},
+                        access_class=AccessClass.RESTRICTED,
                     )
                 elif zone.kind == ZoneKind.GOAL:
                     world.emit_event(
                         "goal.reached",
                         {"entity_id": individual.entity_id, "zone_id": zone_entity.entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
                     )
         self._active_zone_contacts = current_contacts

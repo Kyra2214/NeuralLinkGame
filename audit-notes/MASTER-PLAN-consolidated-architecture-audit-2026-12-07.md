@@ -548,3 +548,16 @@ O módulo 0.24 fechou a rota confirmada de `GoalVectorSensor`: `allow_goal_guida
 Evidência: `audit-notes/module-00-24-binding-secret-b-sensor-barrier.md`; regressões focadas: **75 passed**; suíte completa: **2.307 passed, 33 subtests passed**; compilação e `git diff --check` aprovados. Configurações/snapshots legados que solicitam orientação de goal agora falham de forma visível em vez de ativarem dados proibidos. Nenhum banco ou histórico foi alterado.
 
 **Etapa concluída:** a rota genérica de vetor/proximidade de B constatada na reavaliação está fechada nos caminhos testados. A Fase 0 permanece aberta; próxima lacuna a tratar: classificação explícita de acesso no envelope produzido por `World` em modo gerenciado, sem presumir PUBLIC quando o chamador não classificou o evento.
+
+
+### Implementação incremental — classificação explícita nos eventos produzidos por `World`
+
+O módulo 0.25 removeu o default `PUBLIC` silencioso de `World.emit_event()`. Em modo gerenciado (`EventBus.require_context=True`), a omissão de `access_class` agora falha antes da publicação e sem avançar a sequência; em `World()` standalone/legado, `None` mantém o fallback compatível para `PUBLIC`. As 36 chamadas internas auditadas em `carry`, `episode`, `objectives`, `physics`, `scenario` e `world` passam classificações explícitas. Objetivos/fases e zonas GOAL são protegidos como `MISSION_SECRET`; eventos ligados ao indivíduo são `INDIVIDUAL`; eventos operacionais do ambiente são `RESTRICTED` ou `DEBUG` conforme a finalidade.
+
+Evidência: `audit-notes/module-00-25-explicit-world-event-access-classification.md`; testes focados: **88 passed**; suíte completa: **2.309 passed, 33 subtests passed**; `compileall` e `git diff --check` aprovados. Testes exercitam falha sem incremento da sequência, caminho standalone legado, evento de falha de fase e classificação runtime da zona GOAL. Auditoria AST encontrou classificação explícita em **36/36** chamadas internas a `emit_event()`.
+
+Eventos de bootstrap anteriores à configuração de contexto continuam sem reescrita retroativa e podem não ter identidade de episódio/experimento; o módulo não declara envelope universal nem aplicação uniforme de classes pelos consumidores downstream. Nenhum banco/histórico experimental foi modificado. **A Fase 0 permanece aberta.**
+
+**Etapa concluída:** omissão de classificação não pode mais herdar silenciosamente `PUBLIC` pelo produtor `World` em contexto gerenciado.
+
+**Próxima unidade:** auditar e vincular `WorldKnowledgeMemory` criado por `CoreService._new_session()` ao `experiment_id` canônico, cobrindo abertura/reabertura e rejeição de namespace divergente. Separar essa dependência do restante do relatório 0.23 e não antecipar aceitação individual ou outras responsabilidades de fases posteriores.
