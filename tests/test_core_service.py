@@ -7,6 +7,7 @@ from pathlib import Path
 
 from neural_link_game.examples.reference_maps import create_simple_route_phase
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
+from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.service import API_VERSION, CoreService
@@ -206,6 +207,65 @@ class CoreServiceTests(unittest.TestCase):
         all_records = reopened_after_reproduction.search()
         self.assertEqual(len(all_records), 4)
         self.assertEqual({item["experiment_id"] for item in all_records}, {experiment_id})
+
+    def test_managed_world_knowledge_adopts_legacy_history_and_reopens_in_namespace(self):
+        experiment_id = "world-knowledge-exp-a"
+        database_path = self.root / "runs" / experiment_id / "world-knowledge.sqlite3"
+        database_path.parent.mkdir(parents=True)
+        legacy = WorldKnowledgeMemory(database_path)
+        message_id = legacy.publish_message(
+            map_id="legacy-map", sender_id="legacy-agent", generation=0,
+            episode_id="legacy-episode", tick=3, message_type="observation",
+            payload={"finding": "must survive"},
+        )
+        legacy.close()
+
+        created = self.service.handle("experiments.create", {
+            "experiment_id": experiment_id,
+            "phase_id": self.phase.phase_id,
+            "population_size": 2,
+            "seed": 19,
+            "max_steps_per_episode": 10,
+        })
+        self.assertTrue(created["ok"], created)
+        memory = self.service._sessions[experiment_id].world_knowledge
+        self.assertIsNotNone(memory)
+        self.assertEqual(memory.experiment_id, experiment_id)
+        self.assertEqual(
+            [message["message_id"] for message in memory.read_messages(
+                map_id="legacy-map", reader_id="reader"
+            )],
+            [message_id],
+        )
+        with sqlite3.connect(database_path) as connection:
+            self.assertEqual(
+                connection.execute(
+                    "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+                ).fetchone(),
+                (experiment_id,),
+            )
+
+        ran = self.service.handle("experiments.run_generation", {
+            "experiment_id": experiment_id,
+        })
+        self.assertTrue(ran["ok"], ran)
+        memory.close()
+
+        restarted = CoreService(self.root)
+        resumed = restarted.handle("experiments.resume", {
+            "experiment_id": experiment_id,
+            "phase_id": self.phase.phase_id,
+            "seed": 19,
+        })
+        self.assertTrue(resumed["ok"], resumed)
+        restored = restarted._sessions[experiment_id].world_knowledge
+        self.assertEqual(restored.experiment_id, experiment_id)
+        self.assertEqual(
+            [message["message_id"] for message in restored.read_messages(
+                map_id="legacy-map", reader_id="reader"
+            )],
+            [message_id],
+        )
 
     def test_managed_coordinator_rejects_missing_or_mismatched_episode_repository(self):
         with self.assertRaisesRegex(ValueError, "EpisodeMemoryRepository"):

@@ -307,3 +307,50 @@ def test_world_knowledge_namespace_is_enforced_on_reopen(tmp_path):
         WorldKnowledgeMemory(path, experiment_id="exp-b")
     with pytest.raises(ValueError, match="outro experimento"):
         WorldKnowledgeMemory(path)
+
+
+def test_legacy_world_knowledge_history_requires_explicit_adoption(tmp_path):
+    path = tmp_path / "legacy-world.sqlite3"
+    legacy = WorldKnowledgeMemory(path)
+    message_id = legacy.publish_message(
+        map_id=MAP_ID, sender_id="legacy-agent", generation=0,
+        episode_id="legacy-episode", tick=3, message_type="observation",
+        payload={"finding": "kept"},
+    )
+    legacy.close()
+
+    with pytest.raises(ValueError, match="não pode receber experiment_id retroativamente"):
+        WorldKnowledgeMemory(path, experiment_id="exp-a")
+
+    adopted = WorldKnowledgeMemory(
+        path, experiment_id="exp-a", allow_legacy_namespace_adoption=True
+    )
+    messages = adopted.read_messages(map_id=MAP_ID, reader_id="reader")
+    assert [message["message_id"] for message in messages] == [message_id]
+    assert messages[0]["payload"] == {"finding": "kept"}
+    adopted.close()
+
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+        ).fetchone() == ("exp-a",)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM collective_messages"
+        ).fetchone() == (1,)
+
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path, experiment_id="exp-b")
+
+
+def test_legacy_namespace_adoption_requires_explicit_single_database_context(tmp_path):
+    with pytest.raises(ValueError, match="experiment_id explícito"):
+        WorldKnowledgeMemory(
+            tmp_path / "world.sqlite3", allow_legacy_namespace_adoption=True
+        )
+    with pytest.raises(ValueError, match="um único arquivo"):
+        WorldKnowledgeMemory(
+            tmp_path / "world.sqlite3",
+            chat_database_path=tmp_path / "chat.sqlite3",
+            experiment_id="exp-a",
+            allow_legacy_namespace_adoption=True,
+        )

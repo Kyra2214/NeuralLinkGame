@@ -965,7 +965,11 @@ class CoreService:
     ) -> _Session:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
-        world_knowledge = WorldKnowledgeMemory(run_root / "world-knowledge.sqlite3")
+        world_knowledge = WorldKnowledgeMemory(
+            run_root / "world-knowledge.sqlite3",
+            experiment_id=experiment_id,
+            allow_legacy_namespace_adoption=True,
+        )
         # Regra do chat: a mensagem dura poucas rodadas e é arquivada no depósito durável do
         # experimento antes de ser apagada. Assim a informação de quem a publicou chega ao
         # banco geral mesmo que nenhum outro indivíduo a tenha lido.

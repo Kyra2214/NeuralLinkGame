@@ -561,3 +561,14 @@ Eventos de bootstrap anteriores à configuração de contexto continuam sem rees
 **Etapa concluída:** omissão de classificação não pode mais herdar silenciosamente `PUBLIC` pelo produtor `World` em contexto gerenciado.
 
 **Próxima unidade:** auditar e vincular `WorldKnowledgeMemory` criado por `CoreService._new_session()` ao `experiment_id` canônico, cobrindo abertura/reabertura e rejeição de namespace divergente. Separar essa dependência do restante do relatório 0.23 e não antecipar aceitação individual ou outras responsabilidades de fases posteriores.
+
+
+### Implementação incremental — namespace experimental da memória coletiva gerenciada
+
+O módulo 0.26 conectou `CoreService._new_session()` à identidade canônica: `WorldKnowledgeMemory` recebe `experiment_id` na criação e na retomada. Para não bloquear bancos gerenciados anteriormente sem marcador nem descartar seus dados, o serviço usa um opt-in restrito de adoção do legado no arquivo único `runs/<experiment_id>/world-knowledge.sqlite3`. O opt-in exige identidade explícita, não permite banco de chat separado e apenas acrescenta o marcador; o modo padrão continua rejeitando associação retroativa de banco com histórico, e namespaces existentes incompatíveis continuam falhando. A gravação do marcador não substitui namespace concorrente.
+
+Evidência: `audit-notes/module-00-26-managed-world-knowledge-experiment-namespace.md`; testes focados: **39 passed**; suíte completa: **2.312 passed, 33 subtests passed**; `compileall` e `git diff --check` aprovados. A integração cria sessão sobre banco legado temporário com mensagem, executa geração, retoma com nova instância do serviço e confirma identidade e mensagem preservadas. Nenhum histórico preexistente do projeto foi alterado.
+
+**Etapa concluída:** `WorldKnowledgeMemory` do fluxo gerenciado agora valida o namespace canônico sem sacrificar os dados de serviço legados isolados por pasta. A Fase 0 permanece aberta.
+
+**Próxima unidade:** auditar `EpisodeMemoryRepository.export_json()` contra registros carregados com identidade ausente ou divergente; corrigir somente a validação/exportação vinculada, preservando caminhos legacy/standalone explicitamente autorizados.
