@@ -257,6 +257,9 @@ class EpisodeRunner:
         self._collective_chat_knowledge: list[dict[str, Any]] = []
         self._collective_chat_message_ids: set[int] = set()
         self._collective_chat_messages: dict[int, dict[str, Any]] = {}
+        # Tipos desconhecidos são preservados como recebidos e ficam observáveis; não
+        # podem desaparecer silenciosamente nem ser tratados como conhecimento aceito.
+        self._unhandled_collective_messages: list[dict[str, Any]] = []
         self._accepted_collective_semantic_message_ids: set[int] = set()
         self._interpreted_collective_message_ids: set[int] = set()
         # Descobertas recebidas pelo chat ficam pendentes: cada cérebro decide incorporá-las ou ignorá-las.
@@ -286,7 +289,8 @@ class EpisodeRunner:
         self.semantic_knowledge_memory: Any | None = None
         self._interpreted_collective_knowledge: list[dict[str, Any]] = []
         self.collective_communication_stats = {
-            "messages_sent": 0, "messages_received": 0, "actions_reused": 0
+            "messages_sent": 0, "messages_received": 0, "unknown_messages": 0,
+            "actions_reused": 0
         }
 
     def _normalize_spawn_inside_world(self) -> None:
@@ -1684,6 +1688,15 @@ class EpisodeRunner:
         """Conhecimento recebido pelo chat; não contém ações para executar."""
         return tuple(dict(item) for item in self._collective_chat_knowledge)
 
+    @property
+    def unhandled_collective_messages(self) -> tuple[dict[str, Any], ...]:
+        """Mensagens recebidas cujo tipo ainda não possui consumidor conhecido.
+
+        A mensagem permanece disponível para diagnóstico, mas não é interpretada,
+        aceita ou incorporada automaticamente em nenhuma memória individual.
+        """
+        return tuple(dict(item) for item in self._unhandled_collective_messages)
+
     def accept_collective_semantic_message(self, message_id: int) -> bool:
         """Aceita explicitamente uma mensagem recebida para interpretação semântica."""
         if isinstance(message_id, bool) or not isinstance(message_id, int):
@@ -1777,6 +1790,10 @@ class EpisodeRunner:
                     self.collective_communication_stats["messages_received"] += 1
                 continue
             if message["message_type"] != "transition-evidence":
+                if message["sender_id"] != self.agent_id:
+                    self._unhandled_collective_messages.append(dict(message))
+                    self.collective_communication_stats["unknown_messages"] += 1
+                    self.collective_communication_stats["messages_received"] += 1
                 continue
             context_signature = payload.get("context_signature")
             reward = payload.get("reward")
@@ -2354,6 +2371,7 @@ class EpisodeRunner:
         collective_chat_knowledge = self._collective_chat_knowledge
         collective_chat_message_ids = self._collective_chat_message_ids
         collective_chat_messages = self._collective_chat_messages
+        unhandled_collective_messages = self._unhandled_collective_messages
         accepted_collective_semantic_message_ids = self._accepted_collective_semantic_message_ids
         interpreted_collective_message_ids = self._interpreted_collective_message_ids
         pending_collective_map_messages = self._pending_collective_map_messages
@@ -2423,6 +2441,7 @@ class EpisodeRunner:
         fresh._collective_chat_knowledge = collective_chat_knowledge
         fresh._collective_chat_message_ids = collective_chat_message_ids
         fresh._collective_chat_messages = collective_chat_messages
+        fresh._unhandled_collective_messages = unhandled_collective_messages
         fresh._accepted_collective_semantic_message_ids = accepted_collective_semantic_message_ids
         fresh._interpreted_collective_message_ids = interpreted_collective_message_ids
         fresh._pending_collective_map_messages = pending_collective_map_messages

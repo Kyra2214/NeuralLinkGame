@@ -105,3 +105,23 @@ def test_collective_chat_rejects_unknown_message_types(tmp_path):
         pass
     else:
         raise AssertionError("Comandos de movimento não podem ser mensagens de chat.")
+
+
+def test_unknown_received_message_type_is_observable_without_auto_acceptance(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    sender = _episode(memory, "sender")
+    recipient = _episode(memory, "recipient")
+
+    sender.publish_collective_message(
+        "future-experience-v9",
+        {"opaque_fact": {"value": 42}},
+    )
+    recipient._ingest_collective_messages()
+
+    assert recipient.collective_chat_knowledge == ()
+    assert len(recipient.unhandled_collective_messages) == 1
+    message = recipient.unhandled_collective_messages[0]
+    assert message["message_type"] == "future-experience-v9"
+    assert message["payload"] == {"opaque_fact": {"value": 42}}
+    assert recipient.collective_communication_stats["unknown_messages"] == 1
+    assert recipient.collective_communication_stats["messages_received"] == 1

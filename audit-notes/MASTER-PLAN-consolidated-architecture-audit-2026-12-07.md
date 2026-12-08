@@ -452,3 +452,15 @@ Evidência: `audit-notes/module-00-15-operation-cursor-correlation.md`; regress�
 **Etapa concluída:** a identidade comum entre journal de rodada e cursor/lote do depósito está persistida e consultável, com retry local idempotente.
 
 **Próxima unidade prevista:** auditar a unidade seguinte do plano mestre, preservando a separação entre recebimento, arquivamento coletivo, aceitação individual e utilização de conhecimento.
+
+### Unidade incremental — observabilidade de tipos de mensagem desconhecidos
+
+O módulo 0.16 revalidou a separação entre recebimento e uso no executor real. O arquivamento coletivo já preservava tipos não agregados, mas `_ingest_collective_messages()` descartava silenciosamente qualquer tipo que não tivesse consumidor conhecido. Isso contrariava o portão da Fase 0 para tipos desconhecidos e impedia diagnóstico da fronteira de recebimento.
+
+`EpisodeRunner` agora preserva mensagens desconhecidas em `unhandled_collective_messages`, contabiliza `unknown_messages` e `messages_received`, e não as interpreta nem grava automaticamente na memória individual. Mensagens próprias não são contadas como recebidas. Evidência: `audit-notes/module-00-16-unknown-message-observability.md`; regressão focada: **58 passed**, além de compilação e `git diff --check` aprovados.
+
+Durante a auditoria, foi confirmada uma dependência separada da Fase 2: em certos modos, `transition-evidence` recebido ainda é convertido diretamente em memória individual sem um ciclo durável universal de exame, aceitação, rejeição, adiamento, incorporação, recuperação e uso. Essa lacuna foi documentada, mas não implementada neste módulo para não antecipar escopo da Fase 2.
+
+**Etapa concluída:** tipos de mensagem desconhecidos não desaparecem silenciosamente no recebimento do executor e permanecem distinguíveis de conhecimento aceito.
+
+**Próxima unidade prevista:** revalidar o portão integrado da Fase 0 e encerrá-la formalmente se os cinco contratos fundamentais estiverem demonstrados nos fluxos reais; caso contrário, implementar somente a próxima lacuna da Fase 0.
