@@ -3,7 +3,7 @@
 from typing import Any
 from math import isfinite
 
-from neural_link_game.engine.events import EventBus, WorldEvent
+from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
 from neural_link_game.persistence.json_document import encode_document
 
 
@@ -44,7 +44,11 @@ class EpisodeRecorder:
             return
         self.detach()
         self._attached_bus = event_bus
-        event_bus.subscribe("*", self._record_event)
+        # Papel de auditoria, declarado explicitamente: a gravação é um
+        # arquivo de auditoria, nunca entregue a agentes. Por isso recebe
+        # todas as classes — a autorização de leitura da gravação é do
+        # operador, não do cérebro.
+        event_bus.subscribe("*", self._record_event, allowed_access=frozenset(AccessClass))
 
     def detach(self) -> None:
         if self._attached_bus is not None:

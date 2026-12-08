@@ -3,7 +3,7 @@
 **Data:** 2026-12-08
 **Branch de trabalho:** `fix/key-door-chat-stall-audit-2026-12-07` (HEAD destacado `004c4e9a`)
 **Base:** auditoria comparativa de 2026-12-08, §3.1/§6/§11 itens 4–6; frente 01 (F4, F5, F6, F7, F11)
-**Commit correspondente:** a preencher pelo coordenador no push
+**Commit correspondente:** `2746e354378a81285de04bb6f7c41196441d5ea2` (push do módulo 01, 2026-12-08; módulos 02–08 no push único final)
 
 ## Problema original
 

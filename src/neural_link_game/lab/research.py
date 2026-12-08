@@ -311,6 +311,9 @@ class ResearchMatrixRunner:
                                 output_activation=previous.output_activation,
                             ),
                             seed=seed + index,
+                            # Mesmas entradas/saídas do cérebro anterior: a
+                            # interface é herdada, só a topologia oculta muda.
+                            interface=getattr(member.brain, "interface", None),
                         )
                         member.episode.attach_brain(
                             brain, brain_id=member.brain_id, generation=member.generation

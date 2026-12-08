@@ -112,22 +112,49 @@ class EventBus:
         if type(require_context) is not bool:
             raise ValueError("require_context deve ser booleano.")
         self._queue: deque[WorldEvent] = deque()
-        self._handlers: dict[str, list[EventHandler]] = {}
+        # Por evento: (handler, classes de acesso que o handler pode receber).
+        # A autorização é decidida no ponto de acesso: um handler só recebe
+        # eventos cuja classe declarou explicitamente (módulo 06, 2026-12-08).
+        self._handlers: dict[str, list[tuple[EventHandler, frozenset[AccessClass]]]] = {}
         self._failures: list[DispatchFailure] = []
         self._sequence = 0
         self.require_context = require_context
 
-    def subscribe(self, event_name: str, handler: EventHandler) -> None:
+    def subscribe(
+        self,
+        event_name: str,
+        handler: EventHandler,
+        *,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> None:
+        """Assina eventos declarando as classes de acesso autorizadas.
+
+        Sem declaração explícita, o handler recebe apenas eventos PUBLIC
+        (padrão fechado): nenhum consumidor recebe dado INDIVIDUAL,
+        RESTRICTED, MISSION_SECRET ou DEBUG por acidente. Quem precisa de
+        mais — gravação de auditoria, visão do operador — declara o conjunto
+        completo no ponto de assinatura.
+        """
         if not event_name:
             raise ValueError("event_name não pode ser vazio.")
+        if allowed_access is None:
+            allowed = frozenset({AccessClass.PUBLIC})
+        else:
+            allowed = frozenset(allowed_access)
+            if not allowed or any(not isinstance(item, AccessClass) for item in allowed):
+                raise ValueError("allowed_access deve ser um conjunto não vazio de AccessClass.")
         handlers = self._handlers.setdefault(event_name, [])
-        if handler not in handlers:
-            handlers.append(handler)
+        if not any(registered == handler for registered, _ in handlers):
+            handlers.append((handler, allowed))
 
     def unsubscribe(self, event_name: str, handler: EventHandler) -> None:
         handlers = self._handlers.get(event_name)
-        if handlers and handler in handlers:
-            handlers.remove(handler)
+        if handlers:
+            self._handlers[event_name] = [
+                (registered, allowed)
+                for registered, allowed in handlers
+                if registered != handler
+            ]
 
     def publish(
         self, tick: int, event_name: str, payload: Mapping[str, Any], **metadata: Any
@@ -169,13 +196,19 @@ class EventBus:
         while self._queue:
             event = self._queue.popleft()
             dispatched.append(event)
-            for handler in tuple(self._handlers.get(event.name, ())):
-                self._deliver(event, handler)
-            for handler in tuple(self._handlers.get("*", ())):
-                self._deliver(event, handler)
+            for handler, allowed in tuple(self._handlers.get(event.name, ())):
+                self._deliver(event, handler, allowed)
+            for handler, allowed in tuple(self._handlers.get("*", ())):
+                self._deliver(event, handler, allowed)
         return tuple(dispatched)
 
-    def _deliver(self, event: WorldEvent, handler: EventHandler) -> None:
+    def _deliver(
+        self, event: WorldEvent, handler: EventHandler, allowed: frozenset[AccessClass]
+    ) -> None:
+        # Autorização no ponto de acesso: evento fora das classes declaradas
+        # pelo handler não é entregue — e não é falha, é recusa silenciosa.
+        if event.access_class not in allowed:
+            return
         try:
             handler(event)
         except Exception as exc:  # noqa: BLE001 - falha é registrada para retry explícito
@@ -198,12 +231,13 @@ class EventBus:
         remaining: list[DispatchFailure] = []
         for failure in pending:
             handlers = tuple(self._handlers.get(failure.event_name, ())) + tuple(self._handlers.get("*", ()))
-            handler = next((item for item in handlers
-                            if getattr(item, "__qualname__", repr(item)) == failure.handler_name), None)
-            if handler is None:
+            entry = next((item for item in handlers
+                          if getattr(item[0], "__qualname__", repr(item[0])) == failure.handler_name), None)
+            if entry is None:
                 remaining.append(failure)
                 continue
-            self._deliver(failure.event, handler)
+            handler, allowed = entry
+            self._deliver(failure.event, handler, allowed)
         return tuple(remaining) + tuple(self._failures)
 
     def failures_snapshot(self) -> dict[str, Any]:

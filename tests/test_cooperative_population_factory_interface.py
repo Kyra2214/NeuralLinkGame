@@ -127,7 +127,10 @@ def test_reattaching_a_brain_with_cooperative_size_works(phase):
     member = population.members[0]
     config = member.brain.config
 
-    member.episode.attach_brain(NeuralNetwork(config, seed=9), brain_id="novo", generation=2)
+    member.episode.attach_brain(
+        NeuralNetwork(config, seed=9, interface=member.episode.observation_interface()),
+        brain_id="novo", generation=2,
+    )
 
     assert member.episode.brain_id == "novo" and member.episode.generation == 2
     assert member.brain.seed == 9

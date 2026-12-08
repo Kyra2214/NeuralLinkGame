@@ -41,7 +41,7 @@ def _runner(script, *, contextual=True, chat=False):
     brain = _ScriptedBrain(
         len(runner.observe()), runner.agent.action_size + runner.extra_output_size, script
     )
-    runner.attach_brain(brain)
+    runner.attach_brain(brain, allow_legacy_interface=True)
     return runner
 
 

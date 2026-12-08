@@ -6,25 +6,34 @@ from neural_link_game.cooperation.team import (
 )
 
 
+def _contract(payload):
+    """Contrato válido de teste (módulo 08: contrato é obrigatório)."""
+    return {
+        "id": "test.cooperative_payload", "version": 1, "width": len(payload),
+        "semantics": "sinal de teste ordenado por dimensão",
+        "dimensions": [f"test_signal_{index}" for index in range(len(payload))],
+    }
+
+
 class TeamCommunicationTests(unittest.TestCase):
     def test_messages_are_ordered_scoped_and_expire(self):
         bus = TeamCommunicationBus(capacity=3, default_ttl_ticks=1)
-        bus.publish(sender_id="scout", recipient_id="carrier", tick=4, payload=(1, 0))
-        bus.publish(sender_id="guard", tick=4, payload=(0, 1))
+        bus.publish(sender_id="scout", recipient_id="carrier", tick=4, payload=(1, 0), payload_contract=_contract((1, 0)))
+        bus.publish(sender_id="guard", tick=4, payload=(0, 1), payload_contract=_contract((0, 1)))
         received = bus.read(recipient_id="carrier", tick=4)
         self.assertEqual([item.sender_id for item in received], ["scout", "guard"])
         self.assertEqual(bus.read(recipient_id="carrier", tick=6), ())
 
     def test_capacity_is_bounded_and_metrics_report_drops(self):
         bus = TeamCommunicationBus(capacity=1)
-        bus.publish(sender_id="a", tick=0, payload=(1,))
-        bus.publish(sender_id="b", tick=0, payload=(2,))
+        bus.publish(sender_id="a", tick=0, payload=(1,), payload_contract=_contract((1,)))
+        bus.publish(sender_id="b", tick=0, payload=(2,), payload_contract=_contract((2,)))
         self.assertEqual(bus.metrics["queued_messages"], 1)
         self.assertEqual(bus.metrics["dropped_capacity"], 1)
 
     def test_bus_snapshot_round_trip_preserves_sequence(self):
         bus = TeamCommunicationBus()
-        bus.publish(sender_id="scout", tick=3, payload=(0.25, -0.5))
+        bus.publish(sender_id="scout", tick=3, payload=(0.25, -0.5), payload_contract=_contract((0.25, -0.5)))
         restored = TeamCommunicationBus.from_snapshot(bus.snapshot())
         self.assertEqual(restored.read(recipient_id="carrier", tick=3)[0].payload, (0.25, -0.5))
 

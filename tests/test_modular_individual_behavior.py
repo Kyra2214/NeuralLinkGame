@@ -70,13 +70,18 @@ def test_components_are_bound_and_default_set():
 def test_attach_brain_validates_dimensions_and_detaches():
     individual = ModularIndividual.create_circle("c")
     inputs = individual.get_component(SensorSuite).input_size
+    # FakeBrain não carrega interface: é legado explicitamente identificado
+    # nestes testes de unidade, cujo assunto é a validação de dimensões.
     with pytest.raises(ValueError, match="entradas"):
-        individual.attach_brain(FakeBrain(inputs + 1, 2))
+        individual.attach_brain(FakeBrain(inputs + 1, 2), allow_legacy_interface=True)
     with pytest.raises(ValueError, match="saídas"):
-        individual.attach_brain(FakeBrain(inputs, 3))
+        individual.attach_brain(FakeBrain(inputs, 3), allow_legacy_interface=True)
     assert individual.brain is None
     brain = FakeBrain(inputs + 2, 5)
-    individual.attach_brain(brain, additional_input_size=2, additional_output_size=3)
+    individual.attach_brain(
+        brain, additional_input_size=2, additional_output_size=3,
+        allow_legacy_interface=True,
+    )
     assert individual.brain is brain
     individual.detach_brain()
     assert individual.brain is None
@@ -90,7 +95,7 @@ def test_decide_requires_brain_and_passes_observation():
     with pytest.raises(RuntimeError, match="cérebro"):
         individual.think_and_act(world, 1 / 60)
     brain = FakeBrain(individual.get_component(SensorSuite).input_size, 2, action=(0.0, 1.0))
-    individual.attach_brain(brain)
+    individual.attach_brain(brain, allow_legacy_interface=True)
     observation = individual.observe(world)
     assert individual.decide(world) == (0.0, 1.0)
     assert brain.seen[-1] == observation
@@ -134,7 +139,7 @@ def test_think_and_act_returns_observation_and_action():
     individual = ModularIndividual.create_circle("c", max_speed=2.0)
     world = _world_with(individual)
     brain = FakeBrain(individual.get_component(SensorSuite).input_size, 2, action=(1.0, 0.0))
-    individual.attach_brain(brain)
+    individual.attach_brain(brain, allow_legacy_interface=True)
     observation, action = individual.think_and_act(world, 1 / 60)
     assert action == (1.0, 0.0) and len(observation) == brain.input_size
     assert individual.get_component(PhysicsBody).velocity == Vector2(2.0, 0.0)

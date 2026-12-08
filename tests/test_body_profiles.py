@@ -34,6 +34,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
                 output_size=individual.action_size,
             ),
             seed=17,
+            interface=individual.observation_interface(),
         )
         individual.attach_brain(brain)
         self.assertEqual(individual.brain.input_size, 25)

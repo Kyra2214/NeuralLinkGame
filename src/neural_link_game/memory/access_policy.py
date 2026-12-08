@@ -111,6 +111,7 @@ PUBLIC_SCALAR_KEYS = frozenset({
     "value", "values", "kind", "type", "penalty", "stationary_steps",
     "discovery_tick", "globally_validated", "individual_id", "discovery_id",
     "context_id", "sender_id", "origin", "observation_count", "attempts",
+    "interface_signature",
     "duration", "score", "reward", "amount", "generation", "tick",
     "episode_id", "map_id", "message_type", "created_at",
 })
@@ -154,6 +155,36 @@ _MISSION_SECRET_KEYS = frozenset({
     "entry_direction", "direction", "heading", "velocity", "route", "path",
     "waypoints",
 })
+
+
+# Alias público do conjunto de chaves que denotam segredo da missão (B).
+# Módulo 08: contratos cooperativos recusam rótulos de dimensão que denotem
+# segredo; o conjunto vive aqui para não haver uma segunda denylist.
+MISSION_SECRET_KEYS = _MISSION_SECRET_KEYS
+
+
+def label_denotes_secret(label: Any) -> bool:
+    """True se um rótulo declarado denota segredo da missão (B).
+
+    O rótulo é quebrado em tokens (separadores não alfanuméricos, ``_`` e
+    fronteiras camelCase) e cada token é conferido contra
+    :data:`MISSION_SECRET_KEYS`; o rótulo inteiro normalizado também é
+    conferido. Um rótulo como ``"goal_direction"`` ou ``"goalDirection"``
+    denota segredo; ``"cooperative_signal_0"`` não.
+    """
+    if not isinstance(label, str):
+        return True
+    text = label.strip()
+    if not text:
+        return True
+    normalized = text.casefold().replace("-", "_").replace(" ", "_")
+    if normalized in MISSION_SECRET_KEYS:
+        return True
+    # Quebra camelCase antes de tokenizar: "goalDirection" -> "goal_Direction".
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", text)
+    spaced = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", "_", spaced)
+    tokens = re.split(r"[^0-9a-z]+", spaced.casefold())
+    return any(token in MISSION_SECRET_KEYS for token in tokens if token)
 
 
 # Componentes de coordenada; um dicionário composto só deles, com um par

@@ -95,3 +95,29 @@ def action_contract(action_schema: str, width: int, *, semantics: str = "motor a
     if match is None:
         raise ValueError(f"action_schema sem versão semântica explícita: {action_schema!r}.")
     return InterfaceContract("action", match.group("name"), int(match.group("version")), width, semantics)
+
+
+def build_interface(
+    sensor_contracts: tuple[InterfaceContract, ...] | list[InterfaceContract],
+    action_contract_: InterfaceContract,
+    extra_inputs: tuple[dict[str, Any], ...] | list[dict[str, Any]] = (),
+) -> dict[str, Any]:
+    """Monta a interface observável de um indivíduo: sensores + ação + extras.
+
+    Os blocos extras (mapa individual, decisão de chat, codec cooperativo)
+    entram na ordem em que aparecem na observação; entradas novas ficam
+    sempre ao final, para que a expansão preserve o significado das antigas.
+    """
+    return {
+        "sensor_contracts": [contract.to_dict() for contract in sensor_contracts],
+        "action_contract": action_contract_.to_dict(),
+        "extra_inputs": [dict(block) for block in extra_inputs],
+    }
+
+
+def interface_signature(interface: Mapping[str, Any]) -> str:
+    """Assinatura canônica de uma interface: igualdade aqui é igualdade
+    semântica completa — nome, versão, significado, largura, normalização
+    e classe de acesso. Dimensão igual não prova equivalência."""
+    canonical = json.dumps(dict(interface), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

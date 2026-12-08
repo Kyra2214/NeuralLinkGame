@@ -23,7 +23,7 @@ import pickle
 from time import monotonic
 from typing import Any
 
-from neural_link_game.engine.events import WorldEvent
+from neural_link_game.engine.events import AccessClass, WorldEvent
 from neural_link_game.core.hard_memory_limit import apply_hard_memory_limit, release_hard_memory_limit
 from neural_link_game.core.memory_usage import process_resident_memory_bytes
 from neural_link_game.domain.movement import DirectionalMovement
@@ -140,7 +140,13 @@ class LiveRun:
                 self._pending.append((member_id, event))
 
             bus = member.episode.world.events
-            bus.subscribe("*", collect)
+            # Visão do operador: digere discovery.* (INDIVIDUAL) e
+            # entity.died (RESTRICTED) do próprio membro. Eventos
+            # MISSION_SECRET (objetivos, goal.reached, phase.won) e DEBUG
+            # não são digeridos e não são recebidos.
+            bus.subscribe("*", collect, allowed_access={
+                AccessClass.PUBLIC, AccessClass.INDIVIDUAL, AccessClass.RESTRICTED,
+            })
             self._handlers.append((bus, collect))
 
     def _detach_collectors(self) -> None:

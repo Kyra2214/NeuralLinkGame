@@ -390,6 +390,13 @@ class CollectiveMemory:
             "consequence": details.get("consequence"),
             "metadata": details,
         }
+        # Carimbo de interface (módulo 07): sob qual interface de
+        # observação/ação a evidência foi produzida. O replay só reutiliza
+        # registros com a mesma assinatura; registros antigos sem carimbo
+        # são legados não identificados.
+        interface_signature = details.get("interface_signature")
+        if isinstance(interface_signature, str) and interface_signature:
+            payload["interface_signature"] = interface_signature
 
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -710,7 +717,15 @@ class CollectiveMemory:
         rewards = []
         for row in rows:
             reward = dict(row)
-            reward["payload"] = json.loads(reward.pop("payload_json"))
+            # A recompensa é contabilidade do avaliador: o consumidor só usa
+            # record_id/individual_id/episode_id/tick/amount/discovery_id.
+            # O payload de evidência completo fica no banco (acervo de
+            # auditoria); o que é entregue aqui é a visão sanitizada do
+            # módulo 01 — sem state/action, sem célula/coordenadas, sem
+            # goal_distance/bearing e sem next_observation — para que a
+            # recompensa de vitória não transforme informação secreta do
+            # avaliador em conhecimento transmissível/herdável.
+            reward["payload"] = sanitize_for_agent(json.loads(reward.pop("payload_json")))
             rewards.append(reward)
         return tuple(rewards)
 

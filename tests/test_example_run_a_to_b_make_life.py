@@ -424,8 +424,13 @@ def test_mutation_configuration_and_seeds_are_passed_through(tmp_path, monkeypat
     assert calls["config"][0]["parameter_probability"] == 0.08
     assert calls["config"][0]["ensure_at_least_one"] is True
     size, kw = calls["expand"][0]
-    assert size == parent.config.input_size and kw == {
-        "target_output_size": parent.config.output_size, "seed": 7 + serial}
+    assert size == parent.config.input_size
+    assert kw["target_output_size"] == parent.config.output_size
+    assert kw["seed"] == 7 + serial
+    # Módulo 07: a expansão recebe as interfaces de origem e destino. O pai
+    # do teste é legado (sem interface), então a origem é identificada pela
+    # interface do episódio — igual à de destino aqui.
+    assert kw["source_interface"] == kw["target_interface"] == child.observation_interface()
     assert calls["mutate"][0][1] == 7 + serial
     (network, topology_seed), = calls["topology_input"]
     assert network is calls["mutate"][0][2].network

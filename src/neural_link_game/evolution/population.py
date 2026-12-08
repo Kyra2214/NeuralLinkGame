@@ -126,13 +126,20 @@ def enable_spatial_chat_decision(population: Population, *, seed: int = 0) -> bo
     for index, member in enumerate(population.members):
         episode = member.episode
         old_brain = member.brain
+        # A interface de origem é a atual (sem a decisão de chat); a de
+        # destino é a mesma mais o bloco de 3 entradas ao final. A origem é
+        # identificada pelo episódio — não pelo cérebro, que pode ser legado.
+        source_interface = episode.observation_interface()
         episode.spatial_chat_decision_enabled = True
+        target_interface = episode.observation_interface()
         sensors = episode.agent.get_component(SensorSuite)
         upgraded = expand_brain(
             old_brain,
             sensors.input_size + episode.extra_input_size,
             target_output_size=episode.agent.action_size + episode.extra_output_size,
             seed=seed + index + 1,
+            source_interface=source_interface,
+            target_interface=target_interface,
         )
         episode.attach_brain(upgraded, brain_id=member.brain_id, generation=member.generation)
     interface = dict(population.metadata.get("neural_interface") or {})
@@ -263,7 +270,10 @@ class PopulationFactory:
                     f"A interface {episode.agent.action_schema} exige "
                     f"{expected_output_size} saídas (ação + comunicação)."
                 )
-            brain = NeuralNetwork(resolved_brain_config, seed=seed + index)
+            brain = NeuralNetwork(
+                resolved_brain_config, seed=seed + index,
+                interface=episode.observation_interface(),
+            )
             episode.attach_brain(
                 brain,
                 brain_id=brain_id,

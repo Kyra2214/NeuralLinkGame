@@ -24,6 +24,12 @@ class CooperativeDecisionCodec:
     channel: str = "default"
     role_id: str | None = None
     role_vocabulary: tuple[str, ...] = ()
+    # Rótulos declarados por dimensão do payload. Módulo 08: o protocolo
+    # cooperativo é aprendido — o cérebro decide o que emitir — por isso o
+    # padrão honesto é "sinal cooperativo aprendido, dimensão i", e não um
+    # significado inventado. Quem declara outro significado passa pela
+    # validação do módulo 08 (comprimento, rótulos não vazios, sem segredo).
+    payload_dimensions: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if not self.member_ids or len(self.member_ids) != len(set(self.member_ids)):
@@ -60,6 +66,22 @@ class CooperativeDecisionCodec:
             raise ValueError("role_vocabulary contém papel vazio.")
         if not self.channel.strip():
             raise ValueError("channel obrigatório.")
+        # Módulo 08: dimensões declaradas do payload. O padrão é o rótulo
+        # honesto de protocolo aprendido; dimensões declaradas passam pela
+        # mesma validação do contrato (ver team._validate_payload_contract).
+        if self.payload_dimensions is None:
+            object.__setattr__(
+                self, "payload_dimensions",
+                tuple(f"cooperative_signal_{index}" for index in range(self.message_payload_size)),
+            )
+        elif len(self.payload_dimensions) != self.message_payload_size:
+            raise ValueError("payload_dimensions precisa ter uma dimensão por float do payload.")
+        elif any(not isinstance(item, str) or not item.strip() for item in self.payload_dimensions):
+            raise ValueError("payload_dimensions precisa de um rótulo não vazio por dimensão.")
+        else:
+            from neural_link_game.memory.access_policy import label_denotes_secret
+            if any(label_denotes_secret(item) for item in self.payload_dimensions):
+                raise ValueError("payload_dimensions declara dimensão que denota segredo da missão.")
 
     @property
     def input_size(self) -> int:
@@ -75,12 +97,18 @@ class CooperativeDecisionCodec:
 
     @property
     def payload_contract(self) -> dict[str, object]:
-        """Contrato semântico do vetor transmitido pela saída cooperativa."""
+        """Contrato semântico do vetor transmitido pela saída cooperativa.
+
+        Módulo 08: além de versão/largura/texto livre, o contrato declara
+        uma dimensão por float. A igualdade exata no ``encode_observation``
+        vincula emissor e receptor ao mesmo contrato declarado.
+        """
         return {
             "id": f"{self.channel}.cooperative_payload",
             "version": 1,
             "width": self.message_payload_size,
             "semantics": "saída cooperativa numérica ordenada por dimensão",
+            "dimensions": list(self.payload_dimensions or ()),
         }
 
     def encode_observation(self, local_values: tuple[float, ...], *, tick: int) -> tuple[float, ...]:
@@ -105,7 +133,10 @@ class CooperativeDecisionCodec:
             if message.sender_id not in roster:
                 continue
             message_contract = getattr(message, "payload_contract", None)
-            if message_contract is not None and message_contract != self.payload_contract:
+            # Módulo 08: o contrato é obrigatório (TeamMessage o impõe) e a
+            # igualdade é exata — inclui as dimensões declaradas. Mensagem
+            # sem contrato ou com contrato diferente é recusada, não decodificada.
+            if message_contract != self.payload_contract:
                 raise ValueError("Contrato semântico do payload cooperativo incompatível.")
             sender_code = (
                 roster[message.sender_id] / max(1, len(self.member_ids) - 1)

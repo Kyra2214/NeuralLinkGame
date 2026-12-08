@@ -119,38 +119,14 @@ def test_query_collective_memory_applies_retention_policy(tmp_path):
     assert len(runner.query_collective_memory("ctx-a")) == 1
 
 
-# ----------------------------------------------------------- erro semântico
-def test_report_wrong_path_scores_and_counts():
-    runner = _runner()
-    before = runner.score_tracker.score
-    runner.report_wrong_path("porta errada", context_id="ctx", details={"porta": 3})
-    assert runner.score_tracker.metrics.wrong_paths == 1
-    assert runner.score_tracker.score == before + runner.score_tracker.policy.wrong_path
-    runner.report_wrong_path("de novo")
-    assert runner.score_tracker.metrics.wrong_paths == 2
-
-
-@pytest.mark.parametrize("reason", ["", "  ", None, 5])
-def test_report_wrong_path_rejects_invalid_reason(reason):
-    runner = _runner()
-    with pytest.raises(ValueError):
-        runner.report_wrong_path(reason)
-    assert runner.score_tracker.metrics.wrong_paths == 0
-
-
-def test_report_wrong_path_after_finish_is_rejected():
-    runner = _runner(max_steps_per_episode=1)
-    runner.step((0.0, 0.0))
-    assert runner.status != "running"
-    with pytest.raises(RuntimeError):
-        runner.report_wrong_path("tarde")
-
-
 # --------------------------------------------------------------- run_brain
 def _network(runner, seed=3):
+    # Módulo 07: o cérebro é carimbado com a interface de observação do
+    # runner no momento da criação.
     return NeuralNetwork(
         NeuralNetworkConfig(input_size=len(runner.observe()), hidden_layers=(4,),
-                            output_size=runner.agent.action_size), seed=seed)
+                            output_size=runner.agent.action_size), seed=seed,
+        interface=runner.observation_interface())
 
 
 def test_run_brain_requires_brain():
@@ -194,6 +170,7 @@ def test_trace_observation_and_experience_share_decision_input_after_publication
                 output_size=runner.agent.action_size + 1,
             ),
             seed=17,
+            interface=runner.observation_interface(),
         ),
         brain_id="trace-input",
     )
@@ -242,7 +219,8 @@ def test_collective_memory_replay_is_not_misattributed_to_neural_decision():
                     "distance": self.distance}
 
     class _ReplayPolicy:
-        def select_action(self, _observation, _neural_action, memories):
+        def select_action(self, _observation, _neural_action, memories,
+                          interface_signature=None):
             assert memories
             return _ReplayDecision()
 

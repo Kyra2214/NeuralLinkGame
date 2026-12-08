@@ -153,7 +153,16 @@ def test_late_independent_validation_resets_pressure_without_duplicate_bonus(tmp
     rewards = env.collective_memory.pending_rewards()
     assert len(rewards) == 1
     assert rewards[0]["individual_id"] == first.agent_id
-    assert rewards[0]["payload"]["consequence"]["cell"] == {"x": 7, "y": 200}
+    # Módulo 02 (musa): a recompensa é contabilidade do avaliador; o payload
+    # entregue é a visão sanitizada — a célula da descoberta (coordenada
+    # privilegiada) NÃO pode atravessar pending_rewards(), nem state/action.
+    # Antes deste módulo o teste afirmava o contrário
+    # (payload["consequence"]["cell"] == {"x": 7, "y": 200}); essa exposição
+    # era o achado F6 da auditoria comparativa e foi corrigida aqui.
+    payload = rewards[0]["payload"]
+    assert "state" not in payload and "action" not in payload
+    assert "cell" not in json.dumps(payload)
+    assert rewards[0]["amount"] == 2
 
 
 # 4 ----------------------------------------------------------------------------------------------
@@ -281,6 +290,7 @@ def _scripted_life(env, serial, script):
     life.attach_brain(
         _ScriptedBrain(len(life.observe()), life.agent.action_size + life.extra_output_size, script),
         brain_id=life.brain_id, generation=life.generation,
+        allow_legacy_interface=True,
     )
     return life
 

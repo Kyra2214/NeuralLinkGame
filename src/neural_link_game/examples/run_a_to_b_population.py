@@ -101,11 +101,14 @@ SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 
 def _expand_brain_inputs(
     brain: NeuralNetwork, target_size: int, *, target_output_size: int | None = None,
-    seed: int = 0,
+    seed: int = 0, source_interface=None, target_interface=None,
+    allow_legacy_interface: bool = False,
 ) -> NeuralNetwork:
     """Amplia entradas/saídas preservando os parâmetros herdados existentes."""
     return expand_brain(
-        brain, target_size, target_output_size=target_output_size, seed=seed
+        brain, target_size, target_output_size=target_output_size, seed=seed,
+        source_interface=source_interface, target_interface=target_interface,
+        allow_legacy_interface=allow_legacy_interface,
     )
 
 
@@ -156,6 +159,24 @@ def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     }
 
 
+def _cell_from_discovery_id(discovery_id: str) -> tuple[int, int] | None:
+    """Extrai a célula de um discovery_id "spatial-cell:{x}:{y}".
+
+    Módulo 06 (2026-12-08): o score não guarda mais o "metadata" completo
+    da descoberta (módulo 06 projeta só campos de contabilidade), então a
+    célula — que é a identidade da descoberta espacial — é lida do próprio
+    identificador, não do conteúdo. IDs de outro formato devolvem None.
+    """
+    kind, sep, rest = str(discovery_id).partition(":")
+    if kind != "spatial-cell" or not sep:
+        return None
+    try:
+        x_text, y_text = rest.split(":")
+        return int(x_text), int(y_text)
+    except ValueError:
+        return None
+
+
 def _apply_pending_discovery_rewards(
     collective_memory: CollectiveMemory,
     active: list[EpisodeRunner],
@@ -193,8 +214,11 @@ def _apply_pending_discovery_rewards(
             # O log append-only preserva o ajuste mesmo se o resumo limitado já descartou a vida.
             applied = True
         if applied:
-            consequence = reward.get("payload", {}).get("consequence", {})
-            cell = consequence.get("cell", {}) if isinstance(consequence, dict) else {}
+            # O log append-only registra só a contabilidade da recompensa
+            # (record_id/episódio/tick/valor). A célula da descoberta é
+            # coordenada privilegiada do avaliador e não pode ser persistida
+            # aqui: o log não é entrega ao cérebro, mas é um artefato que
+            # sobrevive ao episódio e poderia realimentar gerações futuras.
             with log_path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({
                     "event": "late_discovery_reward",
@@ -204,7 +228,6 @@ def _apply_pending_discovery_rewards(
                     "tick": tick,
                     "delta": amount,
                     "discovery_id": reward.get("discovery_id"),
-                    "cell": cell if isinstance(cell, dict) else {},
                 }, ensure_ascii=False) + "\n")
             collective_memory.mark_reward_applied(record_id)
             applied_records.append(record_id)
@@ -298,9 +321,17 @@ def _make_life(
     topology_operation = None
     mutated_parameters = 0
     if inherited_brain is not None:
+        # A interface de destino é a deste episódio (sensores já sanitizados
+        # + blocos extras); a de origem é a do cérebro herdado, quando ele a
+        # carrega, ou a mesma interface sem os blocos que o pai não tinha.
+        # Sem identificação, a expansão é recusada — o pai legado precisa ser
+        # identificado explicitamente pela interface do episódio.
         compatible_parent = _expand_brain_inputs(
             inherited_brain, neural_input_size,
             target_output_size=neural_output_size, seed=seed + serial,
+            source_interface=getattr(inherited_brain, "interface", None)
+            or episode.observation_interface(),
+            target_interface=episode.observation_interface(),
         )
         parameter_result = ParameterMutation(
             MutationConfig(
@@ -333,7 +364,11 @@ def _make_life(
                 output_size=neural_output_size,
             ),
             seed=seed + serial,
+            interface=episode.observation_interface(),
         )
+    # O cérebro chega aqui com a interface de destino já carimbada:
+    # expansão a carimba, mutação de parâmetros e topológica a preservam
+    # (clone/_build), e o cérebro novo a recebe na construção.
     episode.attach_brain(brain, brain_id=brain_id, generation=generation)
     episode.recorder.set_metadata("alpha_parent_id", alpha_parent_id)
     episode.recorder.set_metadata("lineage_inheritance", "mutated_brain" if alpha_parent_id else "new_random_lineage")
@@ -679,11 +714,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 event_cursors[episode.agent_id] = len(episode.score_tracker.events)
                 for score_event in new_events:
                     if score_event.kind in {"discovery.new", "discovery.known"}:
-                        metadata = score_event.details.get("metadata", {})
-                        consequence = metadata.get("consequence", {})
-                        cell = consequence.get("cell", {})
-                        if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
-                            discovered_cell = (cell["x"], cell["y"])
+                        discovered_cell = _cell_from_discovery_id(
+                            str(score_event.details.get("discovery_id", "")))
+                        if discovered_cell is not None:
                             if score_event.kind == "discovery.new":
                                 individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
                             if (

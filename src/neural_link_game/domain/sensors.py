@@ -83,9 +83,14 @@ class SensorSuite:
         values: list[float] = []
         for sensor in self.sensors:
             output = sensor.read(world, observer_id)
-            if len(output) != sensor.descriptor.output_size:
+            # A largura é consultada no contrato do sensor, não na dimensão
+            # declarada isoladamente: o contrato é a identidade semântica
+            # do canal (nome, versão, significado, unidade, normalização).
+            if len(output) != sensor.descriptor.contract.width:
                 raise ValueError(
-                    f"Sensor {sensor.descriptor.name} retornou dimensão inesperada."
+                    f"Sensor {sensor.descriptor.name} retornou dimensão inesperada "
+                    f"para o contrato {sensor.descriptor.contract.contract_id} "
+                    f"v{sensor.descriptor.contract.version}."
                 )
             for value in output:
                 if not isfinite(value):

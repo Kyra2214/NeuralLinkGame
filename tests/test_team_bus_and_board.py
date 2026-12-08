@@ -5,11 +5,20 @@ import unittest
 from neural_link_game.cooperation.team import SharedObjectiveBoard, TeamCommunicationBus
 
 
+def _contract(payload):
+    """Contrato válido de teste (módulo 08: contrato é obrigatório)."""
+    return {
+        "id": "test.cooperative_payload", "version": 1, "width": len(payload),
+        "semantics": "sinal de teste ordenado por dimensão",
+        "dimensions": [f"test_signal_{index}" for index in range(len(payload))],
+    }
+
+
 class BusTests(unittest.TestCase):
     def test_read_filters_sender_recipient_channel_and_ttl(self) -> None:
         bus = TeamCommunicationBus(default_ttl_ticks=2)
-        bus.publish(sender_id="a", tick=1, payload=[1.0])
-        bus.publish(sender_id="a", tick=1, payload=[2.0], recipient_id="c", channel="x")
+        bus.publish(sender_id="a", tick=1, payload=[1.0], payload_contract=_contract([1.0]))
+        bus.publish(sender_id="a", tick=1, payload=[2.0], recipient_id="c", channel="x", payload_contract=_contract([2.0]))
         self.assertEqual(bus.read(recipient_id="a", tick=1), ())          # não lê as próprias
         self.assertEqual(len(bus.read(recipient_id="b", tick=1)), 1)      # a mensagem para "c" não é de "b"
         self.assertEqual(len(bus.read(recipient_id="c", tick=1)), 2)
@@ -20,7 +29,7 @@ class BusTests(unittest.TestCase):
     def test_prune_clear_and_metrics(self) -> None:
         bus = TeamCommunicationBus(default_ttl_ticks=1)
         for tick in (0, 5):
-            bus.publish(sender_id="a", tick=tick, payload=[0.0])
+            bus.publish(sender_id="a", tick=tick, payload=[0.0], payload_contract=_contract([0.0]))
         self.assertEqual(bus.prune(3), 1)
         self.assertEqual(bus.metrics, {"queued_messages": 1, "dropped_capacity": 0, "last_sequence": 2})
         self.assertEqual(bus.clear(), 1)
@@ -31,16 +40,16 @@ class BusTests(unittest.TestCase):
     def test_capacity_drops_oldest(self) -> None:
         bus = TeamCommunicationBus(capacity=2, default_ttl_ticks=10)
         for value in (1.0, 2.0, 3.0):
-            bus.publish(sender_id="a", tick=0, payload=[value])
+            bus.publish(sender_id="a", tick=0, payload=[value], payload_contract=_contract([value]))
         self.assertEqual([m.payload for m in bus.read(recipient_id="b", tick=0)], [(2.0,), (3.0,)])
         self.assertEqual(bus.metrics["dropped_capacity"], 1)
 
     def test_snapshot_round_trip_and_rejections(self) -> None:
         bus = TeamCommunicationBus(capacity=8, default_ttl_ticks=3)
-        bus.publish(sender_id="a", tick=1, payload=[0.5, 1.5], channel="c")
+        bus.publish(sender_id="a", tick=1, payload=[0.5, 1.5], channel="c", payload_contract=_contract([0.5, 1.5]))
         restored = TeamCommunicationBus.from_snapshot(bus.snapshot())
         self.assertEqual(restored.snapshot(), bus.snapshot())
-        again = restored.publish(sender_id="a", tick=2, payload=[1.0])
+        again = restored.publish(sender_id="a", tick=2, payload=[1.0], payload_contract=_contract([1.0]))
         self.assertEqual(again.sequence, 2)
         bad = bus.snapshot(); bad["schema_version"] = 2
         with self.assertRaises(ValueError):
@@ -55,11 +64,11 @@ class BusTests(unittest.TestCase):
     def test_publish_validation(self) -> None:
         bus = TeamCommunicationBus()
         for kwargs in (
-            {"sender_id": " ", "tick": 0, "payload": [1.0]},
-            {"sender_id": "a", "tick": -1, "payload": [1.0]},
-            {"sender_id": "a", "tick": 0, "payload": [float("nan")]},
-            {"sender_id": "a", "tick": 0, "payload": [1.0], "ttl_ticks": -1},
-            {"sender_id": "a", "tick": 0, "payload": [1.0], "channel": ""},
+            {"sender_id": " ", "tick": 0, "payload": [1.0], "payload_contract": _contract([1.0])},
+            {"sender_id": "a", "tick": -1, "payload": [1.0], "payload_contract": _contract([1.0])},
+            {"sender_id": "a", "tick": 0, "payload": [float("nan")], "payload_contract": _contract([1.0])},
+            {"sender_id": "a", "tick": 0, "payload": [1.0], "ttl_ticks": -1, "payload_contract": _contract([1.0])},
+            {"sender_id": "a", "tick": 0, "payload": [1.0], "channel": "", "payload_contract": _contract([1.0])},
         ):
             with self.assertRaises(ValueError):
                 bus.publish(**kwargs)

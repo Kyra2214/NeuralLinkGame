@@ -65,7 +65,8 @@ class IndividualSnapshot:
     def capture(cls, individual: ModularIndividual, *, brain_id: str | None = None,
                 generation: int = 0, score: int = 0,
                 experiment_id: str | None = None, namespace: str | None = None,
-                provenance: dict[str, Any] | None = None) -> "IndividualSnapshot":
+                provenance: dict[str, Any] | None = None,
+                extra_inputs: tuple[dict[str, Any], ...] = ()) -> "IndividualSnapshot":
         circle_visual = individual.components.try_get(CircleVisual)
         rectangle_visual = individual.components.try_get(RectangleVisual)
         circle_collider = individual.components.try_get(CircleCollider)
@@ -115,6 +116,9 @@ class IndividualSnapshot:
             interface_contracts={
                 "sensor_contracts": [contract.to_dict() for contract in suite.contracts],
                 "action_contract": individual.body_profile.resolved_action_contract.to_dict(),
+                # Blocos extras da observação (mapa, chat, codec): sem eles o
+                # snapshot não identificaria a interface completa do cérebro.
+                "extra_inputs": [dict(block) for block in extra_inputs],
             },
         )
 
@@ -144,6 +148,7 @@ class IndividualSnapshot:
                 {
                     "sensor_contracts": [dict(item) for item in self.interface_contracts.get("sensor_contracts", [])],
                     "action_contract": dict(self.interface_contracts["action_contract"]),
+                    "extra_inputs": [dict(item) for item in self.interface_contracts.get("extra_inputs", [])],
                 }
                 if self.interface_contracts is not None else None
             ),
@@ -240,7 +245,39 @@ class IndividualSnapshot:
         if differential is not None:
             differential.left_command, differential.right_command = self.left_command, self.right_command
         if self.brain_id is not None and brain_repository is not None:
-            individual.attach_brain(brain_repository.load(self.brain_id))
+            brain = brain_repository.load(self.brain_id)
+            brain_interface = getattr(brain, "interface", None)
+            if brain_interface is not None and self.interface_contracts is not None:
+                # O cérebro declara uma interface: ela precisa ser a mesma
+                # que o snapshot registrou para este indivíduo.
+                from neural_link_game.domain.interface_contract import (
+                    build_interface,
+                    interface_signature,
+                )
+                snapshot_interface = build_interface(
+                    [InterfaceContract.from_dict(item) for item in
+                     self.interface_contracts["sensor_contracts"]],
+                    InterfaceContract.from_dict(self.interface_contracts["action_contract"]),
+                    self.interface_contracts.get("extra_inputs", ()),
+                )
+                if interface_signature(brain_interface) != interface_signature(snapshot_interface):
+                    raise ValueError(
+                        "Contratos semânticos do cérebro incompatíveis com o snapshot."
+                    )
+            # Cérebro legado sem interface: só é aceito porque o snapshot o
+            # identifica explicitamente (indivíduo, experimento, namespace e
+            # contratos validados contra os sensores restaurados acima).
+            # Sem snapshot com contratos, a restauração não identifica a
+            # interface e o attach recusa.
+            individual.attach_brain(
+                brain,
+                extra_inputs=tuple(
+                    dict(item) for item in
+                    (self.interface_contracts or {}).get("extra_inputs", [])
+                ),
+                allow_legacy_interface=brain_interface is None
+                and self.interface_contracts is not None,
+            )
         return individual
 
 
@@ -258,9 +295,17 @@ def _parse_interface_contracts(data: Any) -> dict[str, Any] | None:
     action = InterfaceContract.from_dict(action_data)
     if any(contract.kind != "sensor" for contract in sensors) or action.kind != "action":
         raise ValueError("interface_contracts contém kind incompatível.")
+    extra_inputs = data.get("extra_inputs", [])
+    if not isinstance(extra_inputs, list) or any(
+        not isinstance(item, dict) or not isinstance(item.get("name"), str)
+        or not isinstance(item.get("width"), int) or item["width"] < 1
+        for item in extra_inputs
+    ):
+        raise ValueError("extra_inputs do snapshot deve ser uma lista de blocos nomeados.")
     return {
         "sensor_contracts": [contract.to_dict() for contract in sensors],
         "action_contract": action.to_dict(),
+        "extra_inputs": [dict(item) for item in extra_inputs],
     }
 
 

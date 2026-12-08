@@ -55,6 +55,7 @@ def main() -> int:
             output_size=runner.agent.action_size,
         ),
         seed=args.seed,
+        interface=runner.observation_interface(),
     )
     runner.attach_brain(network, brain_id=f"single-agent-brain-seed-{args.seed}")
     result = runner.run_brain()

@@ -192,4 +192,5 @@ class EvolvableTopologyMutator:
         )
         return NeuralNetwork(
             config, seed=network.seed, weights=weights, biases=biases,
+            interface=getattr(network, "interface", None),
         )

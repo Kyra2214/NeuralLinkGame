@@ -34,22 +34,27 @@ def test_codec_rejects_a_different_payload_contract_before_decoding():
     bus = TeamCommunicationBus()
     bus.publish(
         sender_id="carrier", recipient_id="scout", tick=2, payload=(0.3, 0.4),
-        payload_contract={"id": "other", "version": 1, "width": 2, "semantics": "outro significado"},
+        payload_contract={
+            "id": "other", "version": 1, "width": 2,
+            "semantics": "outro significado",
+            "dimensions": ["other_signal_0", "other_signal_1"],
+        },
     )
 
     with pytest.raises(ValueError, match="Contrato semântico"):
         _codec(bus).encode_observation((0.0, 0.0), tick=2)
 
 
-def test_legacy_message_without_contract_remains_explicitly_decodable():
+def test_message_without_contract_is_refused_at_publish():
+    # Módulo 08: o caminho legado (mensagem sem contrato, decodificada
+    # silenciosamente) foi fechado. Publicar sem contrato é recusado no bus.
     bus = TeamCommunicationBus()
-    bus.publish(sender_id="carrier", recipient_id="scout", tick=2, payload=(0.3, 0.4))
-
-    values = _codec(bus).encode_observation((0.0, 0.0), tick=2)
-    assert values[-2:] == (0.3, 0.4)
+    with pytest.raises(ValueError, match="payload_contract é obrigatório"):
+        bus.publish(sender_id="carrier", recipient_id="scout", tick=2, payload=(0.3, 0.4))
 
 
-def test_v1_bus_snapshot_loads_messages_as_legacy():
+def test_v1_bus_snapshot_with_legacy_message_is_refused():
+    # Módulo 08: snapshots v1 com mensagem sem contrato não carregam mais.
     snapshot = {
         "schema_version": 1, "capacity": 8, "default_ttl_ticks": 1,
         "sequence": 1, "dropped_capacity": 0,
@@ -59,5 +64,5 @@ def test_v1_bus_snapshot_loads_messages_as_legacy():
             "created_tick": 2, "expires_tick": 3,
         }],
     }
-    bus = TeamCommunicationBus.from_snapshot(snapshot)
-    assert bus.read(recipient_id="scout", tick=2)[0].payload_contract is None
+    with pytest.raises(ValueError, match="payload_contract é obrigatório"):
+        TeamCommunicationBus.from_snapshot(snapshot)

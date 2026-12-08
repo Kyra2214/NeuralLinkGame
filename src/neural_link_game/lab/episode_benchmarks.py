@@ -161,6 +161,7 @@ def _build(
                 output_size=runner.agent.action_size,
             ),
             seed=seed + index,
+            interface=runner.observation_interface(),
         )
         runner.attach_brain(network, brain_id=f"bench-brain-{index:04d}")
         runners.append(runner)

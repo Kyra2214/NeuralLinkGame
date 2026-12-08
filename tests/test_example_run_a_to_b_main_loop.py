@@ -235,12 +235,14 @@ def raises_at(tick, exc):
 
 
 def discovers_at(tick, cells):
+    # Módulo 06: o score não guarda mais o "metadata" da descoberta; a
+    # célula é lida do discovery_id (identidade, não conteúdo).
     def script(ep):
         if ep.world.tick == tick:
             for cell in cells:
                 ep.score_tracker.events.append(SimpleNamespace(
                     kind="discovery.new",
-                    details={"metadata": {"consequence": {"cell": cell}}},
+                    details={"discovery_id": f"spatial-cell:{cell['x']}:{cell['y']}"},
                 ))
     return script
 
@@ -408,7 +410,7 @@ def test_other_score_events_are_not_discoveries(tmp_path, env):
         if ep.world.tick == 1:
             ep.score_tracker.events.append(SimpleNamespace(
                 kind="repeat.penalty",
-                details={"metadata": {"consequence": {"cell": {"x": 1, "y": 1}}}},
+                details={"discovery_id": "spatial-cell:1:1"},
             ))
 
     env.plan = {0: combine(other_event, dies_at(2, reason="timeout", status="timeout"))}

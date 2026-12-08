@@ -6,6 +6,39 @@ from threading import RLock
 from typing import Any
 
 
+def _validate_payload_contract(contract: dict[str, Any] | None, width: int) -> dict[str, Any]:
+    """Valida e normaliza o contrato semântico de um payload cooperativo.
+
+    Módulo 08: o contrato é obrigatório e declara, por dimensão, o que cada
+    float significa. Recusa: contrato ausente, versão diferente de 1, largura
+    divergente, semântica vazia, dimensões ausentes/divergentes/vazias, e
+    qualquer rótulo (dimensão ou semântica) que denote segredo da missão (B).
+    """
+    if contract is None:
+        raise ValueError("payload_contract é obrigatório: mensagem cooperativa sem semântica declarada é recusada.")
+    if not isinstance(contract, dict):
+        raise ValueError("payload_contract deve ser um objeto.")
+    if contract.get("version") != 1:
+        raise ValueError("Versão do payload_contract incompatível.")
+    if contract.get("width") != width:
+        raise ValueError("Largura do payload diverge do payload_contract.")
+    semantics = contract.get("semantics")
+    if not isinstance(semantics, str) or not semantics.strip():
+        raise ValueError("payload_contract precisa declarar semântica.")
+    dimensions = contract.get("dimensions")
+    if not isinstance(dimensions, (list, tuple)) or len(dimensions) != width:
+        raise ValueError("payload_contract precisa declarar uma dimensão por float do payload.")
+    dimensions = [str(dimension) for dimension in dimensions]
+    if any(not dimension.strip() for dimension in dimensions):
+        raise ValueError("payload_contract precisa declarar um rótulo não vazio por dimensão.")
+    # Rótulos que denotam segredo da missão são recusados — a declaração é o
+    # ponto de controle: um canal não pode declarar que carrega B.
+    from neural_link_game.memory.access_policy import label_denotes_secret
+    if label_denotes_secret(semantics) or any(label_denotes_secret(dimension) for dimension in dimensions):
+        raise ValueError("payload_contract declara dimensão ou semântica que denota segredo da missão.")
+    return {**contract, "dimensions": list(dimensions)}
+
+
 @dataclass(frozen=True, slots=True)
 class TeamMessage:
     sequence: int
@@ -24,15 +57,10 @@ class TeamMessage:
             raise ValueError("Janela temporal da mensagem inválida.")
         if any(not isfinite(value) for value in self.payload):
             raise ValueError("Payload contém valor não finito.")
-        if self.payload_contract is not None:
-            if not isinstance(self.payload_contract, dict):
-                raise ValueError("payload_contract deve ser um objeto.")
-            if self.payload_contract.get("version") != 1:
-                raise ValueError("Versão do payload_contract incompatível.")
-            if self.payload_contract.get("width") != len(self.payload):
-                raise ValueError("Largura do payload diverge do payload_contract.")
-            if not isinstance(self.payload_contract.get("semantics"), str) or not self.payload_contract["semantics"].strip():
-                raise ValueError("payload_contract precisa declarar semântica.")
+        # Módulo 08: o contrato é obrigatório — não existe mensagem cooperativa
+        # sem semântica declarada. Um canal sem contrato é um canal opaco, e
+        # um payload opaco pode codificar B sem que ninguém o declare.
+        object.__setattr__(self, "payload_contract", _validate_payload_contract(self.payload_contract, len(self.payload)))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -61,9 +89,12 @@ class TeamCommunicationBus:
 
     def publish(
         self, *, sender_id: str, tick: int, payload: tuple[float, ...] | list[float],
+        payload_contract: dict[str, Any] | None = None,
         recipient_id: str | None = None, channel: str = "default",
-        ttl_ticks: int | None = None, payload_contract: dict[str, Any] | None = None,
+        ttl_ticks: int | None = None,
     ) -> TeamMessage:
+        # Módulo 08: payload_contract é obrigatório — None é recusado na
+        # construção da TeamMessage (não existe mensagem sem contrato).
         if not isinstance(sender_id, str) or not sender_id.strip():
             raise ValueError("sender_id obrigatório.")
         if recipient_id is not None and (not isinstance(recipient_id, str) or not recipient_id.strip()):
