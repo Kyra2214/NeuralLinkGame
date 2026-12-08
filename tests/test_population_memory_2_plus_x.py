@@ -48,10 +48,12 @@ def test_chat_expiration_archives_in_the_same_shared_database_transaction(tmp_pa
         )
     with world.round():
         assert [item["message_id"] for item in world.read_all_messages(
-            map_id="phase-a:revision:1"
+            map_id="phase-a:revision:1", reader_id="operator"
         )] == [message_id]
     with world.round():
-        assert world.read_all_messages(map_id="phase-a:revision:1") == ()
+        assert world.read_all_messages(
+            map_id="phase-a:revision:1", reader_id="operator"
+        ) == ()
 
     baseline = deposit.baseline("phase-a:revision:1")
     assert len(baseline["events"]) == 1

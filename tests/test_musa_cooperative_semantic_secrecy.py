@@ -150,7 +150,8 @@ def test_quantized_snapshot_round_trip_preserves_grid_and_contract():
     bus = TeamCommunicationBus()
     codec = _codec(bus)
     codec.publish_outputs((0.1, 0.2, 0.123, -0.678), tick=2)
-    restored = TeamCommunicationBus.from_snapshot(bus.snapshot())
+    # Módulo 24: o round-trip de persistência usa o snapshot interno.
+    restored = TeamCommunicationBus.from_snapshot(bus._snapshot_unfiltered())
     message = restored.read(recipient_id="carrier", tick=2)[0]
     assert message.payload == (0.1, -0.7)
     assert message.payload_contract["grid_step"] == DEFAULT_COOPERATIVE_GRID_STEP

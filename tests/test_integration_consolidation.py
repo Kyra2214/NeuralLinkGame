@@ -58,7 +58,10 @@ class _Env:
         return _make_life(**options)
 
     def messages(self):
-        return self.world_knowledge.read_all_messages(map_id=MAP_ID)
+        # Módulo 24: o teste lê o chat como operador (só o transmitido PUBLIC).
+        return self.world_knowledge.read_all_messages(
+            map_id=MAP_ID, reader_id="operator"
+        )
 
 
 def _discovery(life, x, y):

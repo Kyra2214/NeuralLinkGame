@@ -117,8 +117,14 @@ def _archive_collective_chat(
 ) -> int:
     """Arquiva no depósito durável tudo o que o chat tem e ainda não foi arquivado (idempotente)."""
     after = deposit.last_archived_id(map_id)
+    # Módulo 24: o arquivador durável é um dos dois chamadores
+    # legítimos da variante interna sem filtro (o outro é
+    # _expire_messages) — o arquivo precisa das linhas dirigidas.
     return deposit.archive(
-        map_id, world_knowledge.read_all_messages(map_id=map_id, after_message_id=after)
+        map_id,
+        world_knowledge._read_all_messages_unfiltered(
+            map_id=map_id, after_message_id=after
+        ),
     )
 
 

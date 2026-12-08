@@ -25,7 +25,8 @@ def test_bus_snapshot_round_trip_preserves_payload_contract():
     codec = _codec(bus)
     codec.publish_outputs((0.1, 0.2, 0.3, 0.4), tick=2)
 
-    restored = TeamCommunicationBus.from_snapshot(bus.snapshot())
+    # Módulo 24: o round-trip de persistência usa o snapshot interno.
+    restored = TeamCommunicationBus.from_snapshot(bus._snapshot_unfiltered())
     message = restored.read(recipient_id="carrier", tick=2)[0]
     assert message.payload_contract == codec.payload_contract
 

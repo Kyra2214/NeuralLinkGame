@@ -193,7 +193,7 @@ def test_separate_deposit_cursor_recovers_after_chat_delete_failure_and_restart(
     with pytest.raises(sqlite3.OperationalError, match="chat delete interrupted"):
         with memory.round():
             pass
-    assert memory.read_all_messages(map_id="map")[0]["message_id"] == message_id
+    assert memory.read_all_messages(map_id="map", reader_id="operator")[0]["message_id"] == message_id
     assert deposit.last_archived_id("map") == message_id
     memory.close()
 
@@ -203,7 +203,7 @@ def test_separate_deposit_cursor_recovers_after_chat_delete_failure_and_restart(
         pass
     with reopened.round():
         pass
-    assert reopened.read_all_messages(map_id="map") == ()
+    assert reopened.read_all_messages(map_id="map", reader_id="operator") == ()
     assert deposit.last_archived_id("map") == message_id
     assert len(deposit.baseline("map")["events"]) == 1
     reopened.close()
@@ -231,6 +231,7 @@ def test_separate_deposit_records_shared_operation_identity_and_retry_is_idempot
     assert marker["status"] == "committed"
     assert marker["map_id"] == "map"
     assert marker["cursor_after"] == message_id
-    assert deposit.archive("map", memory.read_all_messages(map_id="map"), operation_id="archive-op") == 1
+    # Módulo 24: este é o arquivador — usa a variante interna sem filtro.
+    assert deposit.archive("map", memory._read_all_messages_unfiltered(map_id="map"), operation_id="archive-op") == 1
     assert deposit.archive_operation_status("archive-op")["cursor_after"] == message_id
     memory.close()

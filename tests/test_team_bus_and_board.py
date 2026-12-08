@@ -52,17 +52,17 @@ class BusTests(unittest.TestCase):
     def test_snapshot_round_trip_and_rejections(self) -> None:
         bus = TeamCommunicationBus(capacity=8, default_ttl_ticks=3)
         bus.publish(sender_id="a", tick=1, payload=[0.5, 1.5], channel="c", payload_contract=_contract([0.5, 1.5]))
-        restored = TeamCommunicationBus.from_snapshot(bus.snapshot())
-        self.assertEqual(restored.snapshot(), bus.snapshot())
+        restored = TeamCommunicationBus.from_snapshot(bus._snapshot_unfiltered())
+        self.assertEqual(restored._snapshot_unfiltered(), bus._snapshot_unfiltered())
         again = restored.publish(sender_id="a", tick=2, payload=[1.0], payload_contract=_contract([1.0]))
         self.assertEqual(again.sequence, 2)
-        bad = bus.snapshot(); bad["schema_version"] = 2
+        bad = bus._snapshot_unfiltered(); bad["schema_version"] = 2
         with self.assertRaises(ValueError):
             TeamCommunicationBus.from_snapshot(bad)
-        bad = bus.snapshot(); bad["capacity"] = 0
+        bad = bus._snapshot_unfiltered(); bad["capacity"] = 0
         with self.assertRaises(ValueError):
             TeamCommunicationBus.from_snapshot(bad)
-        bad = bus.snapshot(); bad["messages"] = bad["messages"] * 2
+        bad = bus._snapshot_unfiltered(); bad["messages"] = bad["messages"] * 2
         with self.assertRaises(ValueError):
             TeamCommunicationBus.from_snapshot(bad)
 

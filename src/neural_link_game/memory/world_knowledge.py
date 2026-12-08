@@ -650,9 +650,69 @@ class WorldKnowledgeMemory:
         return int(row[0])
 
     def read_all_messages(
+        self, *, map_id: str, reader_id: str, after_message_id: int = 0,
+        limit: int = 100_000,
+    ) -> tuple[dict[str, Any], ...]:
+        """Lê as mensagens do mapa VISÍVEIS a um leitor (módulo 24).
+
+        Não existe mais leitura coletiva anónima: quem lê declara QUEM lê
+        (``reader_id`` obrigatório) e cada linha passa pela mesma decisão
+        única de entrega do módulo 09 (:func:`_envelope_visible_to_reader`,
+        que reutiliza :func:`is_deliverable`) — a mesma que
+        :meth:`read_messages` já aplicava. Um terceiro não vê mensagens
+        INDIVIDUAL alheias (nem o envelope: destinatário, classe, tick e
+        remetente), nem linhas legadas MISSION_SECRET/DEBUG ou de classe
+        desconhecida (falha fechada). O operador passa
+        ``reader_id="operator"`` e vê só o que é transmitido PUBLIC — os
+        alertas do canal coletivo. O arquivo integral (antes de apagar, para
+        o depósito) usa a variante interna
+        :meth:`_read_all_messages_unfiltered`, só para ``_expire_messages`` e
+        para o arquivador documentado — nunca como entrada do indivíduo.
+        """
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        if not isinstance(reader_id, str) or not reader_id.strip():
+            raise ValueError("reader_id deve ser texto não vazio.")
+        with self._read("chat") as connection:
+            rows = connection.execute(
+                "SELECT * FROM collective_messages WHERE map_id=? AND message_id>? "
+                "ORDER BY message_id ASC LIMIT ?",
+                (map_id, int(after_message_id), int(limit)),
+            ).fetchall()
+        # O SQL não pré-filtra o endereçamento: a visibilidade é decidida
+        # linha a linha pela mesma regra do sanitizador (módulo 09).
+        visible = [
+            row for row in rows
+            if _envelope_visible_to_reader(
+                row["access_class"], row["recipient_id"], reader_id
+            )
+        ]
+        return tuple({
+            "message_id": row["message_id"], "map_id": row["map_id"],
+            "sender_id": row["sender_id"], "generation": row["generation"],
+            "episode_id": row["episode_id"], "tick": row["tick"],
+            "message_type": row["message_type"],
+            "payload": _sanitize_collective_payload(
+                json.loads(row["payload_json"]),
+                recipient_id=reader_id, owner_id=row["recipient_id"],
+            ),
+            "recipient_id": row["recipient_id"], "created_at": row["created_at"],
+            "access_class": row["access_class"],
+        } for row in visible)
+
+    def _read_all_messages_unfiltered(
         self, *, map_id: str, after_message_id: int = 0, limit: int = 100_000
     ) -> tuple[dict[str, Any], ...]:
-        """Lê todas as mensagens do mapa (inclusive dirigidas), para arquivamento antes da limpeza."""
+        """Arquivo integral do chat (módulo 24) — USO INTERNO.
+
+        Devolve TODAS as linhas do mapa, sem visibilidade por envelope: só
+        a sanitização por conteúdo (módulo 01) se aplica ao payload. Os
+        únicos chamadores legítimos são ``_expire_messages`` (arquivar antes
+        de apagar, dentro da transação da rodada) e o arquivador durável
+        (``examples/run_a_to_b_population.py::_archive_collective_chat``).
+        Nunca é entrada do indivíduo nem do operador ao vivo: quem precisa
+        de ler o chat usa :meth:`read_all_messages` com ``reader_id``.
+        """
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
         with self._read("chat") as connection:
@@ -725,7 +785,7 @@ class WorldKnowledgeMemory:
             horizon = marks.popleft()  # último id da rodada que acaba de completar o TTL
             if horizon <= 0:
                 continue
-            doomed = self.read_all_messages(map_id=map_id, after_message_id=0, limit=1_000_000)
+            doomed = self._read_all_messages_unfiltered(map_id=map_id, after_message_id=0, limit=1_000_000)
             doomed = tuple(m for m in doomed if int(m["message_id"]) <= horizon)
             if not doomed:
                 continue

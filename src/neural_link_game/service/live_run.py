@@ -245,8 +245,12 @@ class LiveRun:
     def _digest_chat_messages(self) -> list[dict[str, Any]]:
         """Alertas que os indivíduos publicam no canal coletivo (só os que mudam o comportamento)."""
         lines: list[dict[str, Any]] = []
+        # Módulo 24: o digest do operador lê como "operator" — só o que
+        # é transmitido PUBLIC (os alertas do canal coletivo). Mensagens
+        # INDIVIDUAL alheias e linhas legadas não chegam aqui.
         messages = self.memory.read_all_messages(
-            map_id=self.map_id, after_message_id=self._chat_cursor, limit=500
+            map_id=self.map_id, reader_id="operator",
+            after_message_id=self._chat_cursor, limit=500,
         )
         for message in messages:
             self._chat_cursor = max(self._chat_cursor, int(message["message_id"]))

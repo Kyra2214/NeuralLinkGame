@@ -607,9 +607,13 @@ class CollectiveMemoryIndirectTests(unittest.TestCase):
 
     def test_read_all_messages_is_sanitized_but_operator_only(self):
         tmp_path = _tmp_path()
-        # Pinagem do comportamento atual (módulo 01): o arquivo sanitiza
-        # o payload, mas NÃO aplica visibilidade por envelope — é
-        # superfície de operador/arquivo, nunca entrada do indivíduo.
+        # Módulo 24 — mudança intencional: a leitura coletiva pública
+        # agora aplica visibilidade por envelope (a pinagem do módulo 20
+        # documentava a ausência dela). Um terceiro não vê a linha
+        # INDIVIDUAL dirigida — nem o envelope; o operador vê só o que é
+        # transmitido PUBLIC; a própria destinatária continua a ver a sua
+        # linha (com o payload sanitizado por conteúdo: "entity_id" some
+        # porque denota B, mesmo para ela).
         chat = WorldKnowledgeMemory(tmp_path / "chat.sqlite3")
         chat.publish_message(
             map_id="map", sender_id="agent-a", generation=1,
@@ -617,11 +621,16 @@ class CollectiveMemoryIndirectTests(unittest.TestCase):
             payload={"entity_id": "goal", "lesson": "archived"},
             recipient_id="agent-a", access_class=AccessClass.INDIVIDUAL,
         )
-        (row,) = chat.read_all_messages(map_id="map")
+        assert chat.read_all_messages(map_id="map", reader_id="agent-b") == ()
+        assert chat.read_all_messages(map_id="map", reader_id="operator") == ()
+        (row,) = chat.read_all_messages(map_id="map", reader_id="agent-a")
         assert "entity_id" not in row["payload"]
         assert row["payload"]["lesson"] == "archived"
-        # ...mas a linha dirigida está no arquivo (o arquivador precisa dela).
         assert row["recipient_id"] == "agent-a"
+        # ...mas a linha dirigida está no arquivo (o arquivador precisa dela).
+        (archived,) = chat._read_all_messages_unfiltered(map_id="map")
+        assert archived["recipient_id"] == "agent-a"
+        assert archived["payload"]["lesson"] == "archived"
 
 
 # ---------------------------------------------------------------------------

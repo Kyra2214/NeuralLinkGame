@@ -73,8 +73,11 @@ def _run_once(
                         )
                     if member_reads:
                         memory.read_messages(map_id=MAP_ID, reader_id=name, after_message_id=cursor)
+                # Módulo 24: o benchmark lê como "operator" — só o que é
+                # transmitido PUBLIC (as inactivity-warning publicadas).
                 for message in memory.read_all_messages(
-                    map_id=MAP_ID, after_message_id=cursor, limit=500
+                    map_id=MAP_ID, reader_id="operator",
+                    after_message_id=cursor, limit=500,
                 ):
                     cursor = max(cursor, int(message["message_id"]))
         elapsed = perf_counter() - started

@@ -83,7 +83,7 @@ def test_a_round_commits_all_writes_in_one_transaction(tmp_path):
         assert _count(path, "cell_observations") == 0
         assert _count(path, "collective_messages") == 0
         # ...mas quem escreve enxerga as próprias gravações.
-        assert len(memory.read_all_messages(map_id=MAP_ID)) == 5
+        assert len(memory.read_all_messages(map_id=MAP_ID, reader_id="operator")) == 5
         assert memory.get_cell_knowledge(map_id=MAP_ID, cell_x=3, cell_y=0) is not None
         assert memory.stats()["round_open"] is True
     assert _count(path, "cell_observations") == 5
@@ -176,7 +176,7 @@ def test_counters_report_operations_rows_and_time(tmp_path):
     with memory.round():
         _observe(memory, 1)
         _say(memory, 1)
-        memory.read_all_messages(map_id=MAP_ID)
+        memory.read_all_messages(map_id=MAP_ID, reader_id="operator")
     stats = memory.stats()
     json.dumps(stats)
     totals = stats["totals"]

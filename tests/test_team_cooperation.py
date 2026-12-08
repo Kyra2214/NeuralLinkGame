@@ -34,7 +34,7 @@ class TeamCommunicationTests(unittest.TestCase):
     def test_bus_snapshot_round_trip_preserves_sequence(self):
         bus = TeamCommunicationBus()
         bus.publish(sender_id="scout", tick=3, payload=(0.25, -0.5), payload_contract=_contract((0.25, -0.5)))
-        restored = TeamCommunicationBus.from_snapshot(bus.snapshot())
+        restored = TeamCommunicationBus.from_snapshot(bus._snapshot_unfiltered())
         self.assertEqual(restored.read(recipient_id="carrier", tick=3)[0].payload, (0.25, -0.5))
 
     def test_shared_board_uses_leases_and_prevents_conflicting_claims(self):

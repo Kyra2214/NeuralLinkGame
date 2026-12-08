@@ -263,13 +263,55 @@ class TeamCommunicationBus:
             self._messages = [item for item in self._messages if item.expires_tick >= tick]
             return before - len(self._messages)
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, *, recipient_id: str | None = None) -> dict[str, Any]:
+        """Snapshot do bus com visibilidade por destinatário (módulo 24).
+
+        Sem ``recipient_id`` (vista do operador/auditoria), devolve só
+        metadados — contagens e sequência, sem nenhuma mensagem: qualquer
+        detentor do bus ver todas as mensagens de todos os pares era o
+        vazamento C5. Com ``recipient_id``, devolve só as mensagens visíveis
+        a ele — a mesma regra de endereçamento de :meth:`read`
+        (``recipient_id`` nulo ou igual ao leitor, e nunca as próprias) —
+        sem o filtro de tick/canal, que é preocupação da leitura, não do
+        estado. A persistência integral usa :meth:`_snapshot_unfiltered`.
+        """
+        with self._lock:
+            base = {
+                "schema_version": 1, "capacity": self.capacity,
+                "default_ttl_ticks": self.default_ttl_ticks,
+                "sequence": self._sequence,
+                "dropped_capacity": self._dropped_capacity,
+                "queued_messages": len(self._messages),
+            }
+            if recipient_id is None:
+                return {**base, "messages": []}
+            if not isinstance(recipient_id, str) or not recipient_id.strip():
+                raise ValueError("recipient_id deve ser texto não vazio.")
+            return {
+                **base,
+                "messages": [
+                    item.to_dict() for item in self._messages
+                    if item.recipient_id in (None, recipient_id)
+                    and item.sender_id != recipient_id
+                ],
+            }
+
+    def _snapshot_unfiltered(self) -> dict[str, Any]:
+        """Snapshot integral do bus (módulo 24) — USO INTERNO.
+
+        Devolve TODAS as mensagens, sem filtro por destinatário. Os únicos
+        usos legítimos são a persistência/round-trip (``from_snapshot``) e
+        os seus testes. Nunca é a superfície de leitura de um membro: quem
+        precisa de ler o bus usa :meth:`snapshot` com ``recipient_id`` ou
+        :meth:`read`.
+        """
         with self._lock:
             return {
                 "schema_version": 1, "capacity": self.capacity,
                 "default_ttl_ticks": self.default_ttl_ticks,
                 "sequence": self._sequence,
                 "dropped_capacity": self._dropped_capacity,
+                "queued_messages": len(self._messages),
                 "messages": [item.to_dict() for item in self._messages],
             }
 
