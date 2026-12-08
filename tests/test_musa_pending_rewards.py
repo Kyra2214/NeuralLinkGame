@@ -3,7 +3,9 @@
 A recompensa é contabilidade do avaliador: os consumidores de produção
 (``Coordinator.apply_pending_discovery_rewards`` e
 ``_apply_pending_discovery_rewards``) só usam record_id / individual_id /
-episode_id / tick / amount / discovery_id. O payload de evidência completo
+episode_id / tick / amount — o discovery_id NÃO viaja no claim (módulo 26,
+E2): era a identidade legível que ligava o +2 à descoberta de fase. O
+payload de evidência completo
 fica no banco (acervo de auditoria); o que ``pending_rewards()`` entrega é
 a visão sanitizada do módulo 01 — sem state/action, sem célula/coordenadas,
 sem goal_distance/bearing e sem next_observation. A recompensa de vitória
@@ -75,7 +77,8 @@ def test_pending_rewards_never_exposes_privileged_fields(tmp_path):
     assert reward["individual_id"] == "agent-a"
     assert reward["episode_id"] == "life-a"
     assert reward["amount"] == 2
-    assert reward["discovery_id"] == "phase-solution:ph:1"
+    # Módulo 26 (E2): o claim não carrega o discovery_id legível.
+    assert "discovery_id" not in reward
     # Nada privilegiado atravessa (checagem por chave, não por substring).
     forbidden = {"state", "action", "cell", "goal_distance", "goal", "bearing",
                  "destination", "next_observation", "x", "y"}
@@ -157,10 +160,11 @@ def test_reward_log_writer_persists_no_cell(tmp_path):
     # O log carrega só contabilidade: nenhuma chave espacial ou privilegiada.
     assert set(lines[0]) == {
         "event", "record_id", "individual_id", "episode_id", "tick",
-        "delta", "discovery_id",
+        "delta",
     }
     assert lines[0]["delta"] == 2
-    assert lines[0]["discovery_id"] == "phase-solution:ph:1"
+    # Módulo 26 (E2): o log não preserva a ligação com a descoberta.
+    assert "discovery_id" not in lines[0]
     assert memory.pending_rewards() == ()
 
 

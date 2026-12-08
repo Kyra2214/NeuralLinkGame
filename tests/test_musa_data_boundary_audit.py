@@ -555,7 +555,13 @@ class CollectiveMemoryIndirectTests(unittest.TestCase):
         (record,) = memory.query_for_agent(phase_id="phase", phase_revision=1, context_id="ctx")
         assert record["payload"]["consequence"] == {"event": "door.opened"}
         assert record["payload"]["metadata"]["lesson"] == "the key opened this door"
-        _assert_no_secret(json.dumps(record))
+        # Módulo 26 (correção de flake pré-existente, sem relação com a
+        # produção): a asserção cobria o registro inteiro, cujo
+        # last_seen_at é um relógio de parede — os dígitos de "137"/"211"/
+        # "307" aparecem aleatoriamente no timestamp (e o record_id é um
+        # digest hexadecimal, que também pode contê-los). O que não pode
+        # conter o segredo é o conteúdo entregue: o payload.
+        _assert_no_secret(json.dumps(record["payload"]))
 
     def test_discovery_with_opaque_identifier_survives(self):
         tmp_path = _tmp_path()
@@ -580,7 +586,12 @@ class CollectiveMemoryIndirectTests(unittest.TestCase):
         (message,) = chat.read_messages(map_id="map", reader_id="agent-b")
         assert "entity_id" not in message["payload"]
         assert message["payload"]["lesson"] == "door opened"
-        _assert_no_secret(json.dumps(message))
+        # Módulo 26 (correção de flake pré-existente): a asserção cobria a
+        # mensagem inteira, cujo created_at é um relógio de parede —
+        # "307" apareceu em 1796769316.307589 e reprovou o teste sem nenhum
+        # segredo no conteúdo. O que não pode conter o segredo é o payload
+        # entregue.
+        _assert_no_secret(json.dumps(message["payload"]))
 
     def test_chat_opaque_identifier_survives(self):
         tmp_path = _tmp_path()

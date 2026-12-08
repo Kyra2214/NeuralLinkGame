@@ -231,6 +231,9 @@ def _apply_pending_discovery_rewards(
             # coordenada privilegiada do avaliador e não pode ser persistida
             # aqui: o log não é entrega ao cérebro, mas é um artefato que
             # sobrevive ao episódio e poderia realimentar gerações futuras.
+            # O discovery_id também não viaja (módulo 26, E2): o log não
+            # pode preservar a ligação legível entre o +2 e a descoberta
+            # de fase que o claim já não carrega.
             with log_path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({
                     "event": "late_discovery_reward",
@@ -239,7 +242,6 @@ def _apply_pending_discovery_rewards(
                     "episode_id": episode_id,
                     "tick": tick,
                     "delta": amount,
-                    "discovery_id": reward.get("discovery_id"),
                 }, ensure_ascii=False) + "\n")
             collective_memory.mark_reward_applied(record_id)
             applied_records.append(record_id)

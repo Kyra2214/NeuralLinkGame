@@ -931,6 +931,20 @@ def sanitize_for_agent(
                 continue
             if _is_sensitive_shape(item):
                 continue
+            if normalized == "consequence" and isinstance(item, dict):
+                # Módulo 26 (E2): a consequência de uma descoberta diz O QUE
+                # aconteceu, não QUANDO no episódio do relator. O tick é
+                # granularidade temporal do avaliador: combinado com o mapa
+                # herdado, alimenta a correlação temporal da vitória (E3)
+                # sem ensinar estratégia nenhuma. A visão segura do agente
+                # mantém o rótulo do resultado (p.ex. phase_state "won") e
+                # remove o instante — em qualquer consequência, não só na
+                # de fase-solution. A recursão abaixo alcança também a
+                # consequência aninhada em "metadata".
+                item = {
+                    key: value for key, value in item.items()
+                    if _normalize_key(key) != "tick"
+                }
             result[str(key)] = sanitize_for_agent(
                 item, recipient_id=recipient_id, owner_id=owner_id
             )

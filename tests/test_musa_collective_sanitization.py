@@ -217,8 +217,10 @@ def test_phase_solution_next_observation_does_not_cross_collective_path(tmp_path
     assert "state" not in payload
     assert "action" not in payload
     assert "next_observation" not in payload["consequence"]
-    # O rótulo de resultado e o instante são conhecimento público e sobrevivem.
-    assert payload["consequence"] == {"phase_state": "won", "tick": 7}
+    # O rótulo de resultado é conhecimento público e sobrevive; o instante
+    # não (módulo 26, E2): o tick da vitória é granularidade temporal do
+    # avaliador e alimenta a correlação temporal.
+    assert payload["consequence"] == {"phase_state": "won"}
 
 
 # ---------------------------------------------------------------------------

@@ -44,7 +44,8 @@ def test_defaults_use_one_persistent_connection_with_normal_synchronous(tmp_path
     assert memory.persistent_connection is True and memory.synchronous == "NORMAL"
     _observe(memory, 1)
     _observe(memory, 2)
-    memory.get_known_cells(map_id=MAP_ID)
+    # Módulo 26 (E3): leitura com identidade (as observações são de "a").
+    memory.get_known_cells(map_id=MAP_ID, reader_id="a")
     with memory._raw() as connection:
         assert connection.execute("PRAGMA synchronous").fetchone()[0] == 1  # NORMAL
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
@@ -220,7 +221,7 @@ def test_close_commits_and_the_memory_reopens_on_demand(tmp_path):
     _observe(memory, 2, cell_x=2)  # reabre sozinha
     memory.close()
     reopened = WorldKnowledgeMemory(path)
-    assert len(reopened.get_known_cells(map_id=MAP_ID)) == 2
+    assert len(reopened.get_known_cells(map_id=MAP_ID, reader_id="a")) == 2
     reopened.close()
 
 

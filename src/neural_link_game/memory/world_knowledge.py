@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from neural_link_game.engine.events import AccessClass
+from neural_link_game.engine.events import AccessClass, is_evaluator_authorization
 from neural_link_game.memory.access_policy import is_deliverable, sanitize_for_agent
 
 
@@ -1384,17 +1384,38 @@ class WorldKnowledgeMemory:
         } for row in reversed(visible))
 
     def get_known_cells(
-        self, *, map_id: str, layer_id: str = "default"
+        self, *, map_id: str, layer_id: str = "default",
+        reader_id: str, authorization: Any = None,
     ) -> tuple[dict[str, Any], ...]:
-        """Lista células conhecidas com sua visão atual derivada do histórico."""
-        with self._read() as connection:
-            coordinates = connection.execute(
-                """
+        """Lista células conhecidas com sua visão atual derivada do histórico.
+
+        Módulo 26 (E3): a enumeração do conjunto conhecido é o que permite
+        a triangulação por eliminação num mapa pequeno (8 visitadas ⇒ B é
+        a 9ª). A leitura exige identidade — ``reader_id`` é obrigatório e
+        sem default (quem esquece recebe TypeError, não uma visão
+        degradada) — e devolve só as células que o próprio leitor observou;
+        o conjunto integral é só do avaliador, com a capacidade do módulo
+        23. O detalhe por célula continua a vir de ``get_cell_knowledge``
+        (atributos de ambiente; células secretas já são excluídas da visão
+        espacial pelo módulo 04).
+        """
+        if not isinstance(reader_id, str) or not reader_id.strip():
+            raise ValueError("reader_id deve ser texto não vazio.")
+        if is_evaluator_authorization(authorization):
+            query = """
                 SELECT DISTINCT cell_x, cell_y FROM cell_observations
                 WHERE map_id=? AND layer_id=? ORDER BY cell_y, cell_x
-                """,
-                (map_id, layer_id),
-            ).fetchall()
+                """
+            parameters: tuple[Any, ...] = (map_id, layer_id)
+        else:
+            query = """
+                SELECT DISTINCT cell_x, cell_y FROM cell_observations
+                WHERE map_id=? AND layer_id=? AND individual_id=?
+                ORDER BY cell_y, cell_x
+                """
+            parameters = (map_id, layer_id, reader_id)
+        with self._read() as connection:
+            coordinates = connection.execute(query, parameters).fetchall()
         cells = []
         for coordinate in coordinates:
             cell = self.get_cell_knowledge(

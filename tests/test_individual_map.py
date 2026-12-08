@@ -21,7 +21,10 @@ def test_extent_counts_contiguous_known_cells_per_direction():
     spatial.add_known_many([(6, 5), (7, 5), (8, 5), (5, 7)])
     values = spatial.features(5.5, 5.5)
     east, north = values[2], values[4]
-    assert east == pytest.approx(3 / 8)
+    # Módulo 26 (E3): as extensões chegam ao cérebro quantizadas em 4
+    # níveis — 3/8 (0,375) lê-se 1/3; a contagem bruta continua em
+    # _direction_extents.
+    assert east == pytest.approx(1 / 3)
     assert north == 0.0  # (5, 6) é desconhecida; (5, 7) não é contígua
 
 

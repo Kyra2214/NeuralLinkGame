@@ -707,7 +707,7 @@ class CollectiveMemory:
                 """
                 SELECT claims.record_id, claims.individual_id, claims.episode_id,
                        claims.tick, claims.amount, claims.created_at,
-                       discoveries.discovery_id, discoveries.payload_json
+                       discoveries.payload_json
                 FROM discovery_reward_claims AS claims
                 JOIN discoveries ON discoveries.record_id = claims.record_id
                 WHERE claims.applied = 0
@@ -718,13 +718,17 @@ class CollectiveMemory:
         for row in rows:
             reward = dict(row)
             # A recompensa é contabilidade do avaliador: o consumidor só usa
-            # record_id/individual_id/episode_id/tick/amount/discovery_id.
-            # O payload de evidência completo fica no banco (acervo de
-            # auditoria); o que é entregue aqui é a visão sanitizada do
-            # módulo 01 — sem state/action, sem célula/coordenadas, sem
-            # goal_distance/bearing e sem next_observation — para que a
-            # recompensa de vitória não transforme informação secreta do
-            # avaliador em conhecimento transmissível/herdável.
+            # record_id/individual_id/episode_id/tick/amount. O payload de
+            # evidência completo fica no banco (acervo de auditoria); o que
+            # é entregue aqui é a visão sanitizada do módulo 01 — sem
+            # state/action, sem célula/coordenadas, sem goal_distance/bearing
+            # e sem next_observation — para que a recompensa de vitória não
+            # transforme informação secreta do avaliador em conhecimento
+            # transmissível/herdável. O discovery_id NÃO viaja no claim
+            # (módulo 26, E2): era a identidade legível que ligava o +2 à
+            # descoberta de fase que o herdeiro vê em query_for_agent; sem
+            # ele, o claim é só um escalar com a contabilidade (record_id)
+            # que o coordenador precisa para deduzir e marcar como aplicado.
             reward["payload"] = sanitize_for_agent(json.loads(reward.pop("payload_json")))
             rewards.append(reward)
         return tuple(rewards)

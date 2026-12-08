@@ -19,6 +19,25 @@ MAP_FEATURE_COUNT = 20
 DEFAULT_EXTENT_LIMIT = 16
 DEFAULT_DENSITY_RADIUS = 5
 
+# Módulo 26 (E3): as 16 features de forma do mapa (8 extensões + 8
+# densidades) chegam ao cérebro quantizadas em 4 níveis (0, 1/3, 2/3, 1).
+# A forma exata do conjunto conhecido é o que permite a triangulação por
+# eliminação num mapa pequeno (as 20 features brutas distinguem qual das
+# 9 células falta num 3×3); quantizadas, as 9 configurações produzem o
+# mesmo vetor. A orientação grossa sobrevive — "há território conhecido
+# nessa direção" — mas não a forma exata. Posição própria, visitas à
+# célula atual e fração conhecido/total não são forma do conjunto e ficam
+# precisas (a fração, sozinha, não localiza B: diz quantas faltam, não
+# qual falta).
+FEATURE_QUANTIZATION_LEVELS = 4
+
+
+def _quantize_feature(value: float, *, levels: int = FEATURE_QUANTIZATION_LEVELS) -> float:
+    """Arredonda para baixo para um dos ``levels`` níveis em [0, 1]."""
+    if levels <= 1:
+        return 0.0
+    return min(int(value * levels), levels - 1) / (levels - 1)
+
 # Origem da primeira informação sobre uma célula (diagnóstico individual).
 ORIGIN_MEMORY = "memory"  # herança e memória própria de vidas anteriores
 ORIGIN_CHAT = "chat"  # oferta coletiva aceita pelo cérebro
@@ -115,14 +134,23 @@ class IndividualSpatialMap:
     # ------------------------------------------------------------------ sensor
     def features(self, x: float, y: float) -> tuple[float, ...]:
         """20 valores em [0, 1]: posição (2), extensão em 8 direções, densidade em 8 setores,
-        visitas à célula atual e tamanho do mapa."""
+        visitas à célula atual e tamanho do mapa.
+
+        As 16 features de forma (extensões e densidades) são quantizadas em
+        4 níveis (módulo 26, E3): o cérebro recebe a orientação grossa do
+        território conhecido, não a sua forma exata.
+        """
         cell = (floor(x + 1e-9), floor(y + 1e-9))
         values: list[float] = [
             min(max(x / self.world_width, 0.0), 1.0),
             min(max(y / self.world_height, 0.0), 1.0),
         ]
-        values.extend(self._direction_extents(cell))
-        values.extend(self._sector_densities(cell))
+        values.extend(
+            _quantize_feature(value) for value in self._direction_extents(cell)
+        )
+        values.extend(
+            _quantize_feature(value) for value in self._sector_densities(cell)
+        )
         values.append(min(self.visits(cell), VISIT_SATURATION) / VISIT_SATURATION)
         total_cells = max(self.world_width * self.world_height, 1.0)
         values.append(min(len(self._known) / total_cells, 1.0))

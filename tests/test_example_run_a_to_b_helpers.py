@@ -223,10 +223,10 @@ def test_reward_goes_to_the_active_author_and_is_logged_and_marked(tmp_path):
     assert event.details == {"record_id": reward["record_id"], "late_validation": True}
     assert event.tick == 10 and event.delta == 2
     lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    # Módulo 26 (E2): o log não preserva a ligação com a descoberta.
     assert lines == [{
         "event": "late_discovery_reward", "record_id": reward["record_id"],
         "individual_id": "agent-a", "episode_id": "life-a", "tick": 10, "delta": 2,
-        "discovery_id": "route-1",
     }]
     assert memory.pending_rewards() == ()
 
