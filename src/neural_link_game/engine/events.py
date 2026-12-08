@@ -16,6 +16,20 @@ class AccessClass(str, Enum):
     DEBUG = "debug"
 
 
+# Ordem de restrição das classes (módulo 10): espelha
+# ``neural_link_game.memory.access_policy._CLASS_RANK`` — a classe mais
+# restritiva vence quando payload e consequence de um evento divergem.
+# É só a ordem, não uma classificação: o conteúdo continua sendo
+# classificado pela política unificada do módulo 01.
+_CLASS_RANK = {
+    AccessClass.PUBLIC: 0,
+    AccessClass.INDIVIDUAL: 1,
+    AccessClass.RESTRICTED: 2,
+    AccessClass.DEBUG: 3,
+    AccessClass.MISSION_SECRET: 4,
+}
+
+
 @dataclass(frozen=True, slots=True)
 class WorldEvent:
     sequence: int
@@ -87,6 +101,35 @@ class WorldEvent:
 EventHandler = Callable[[WorldEvent], None]
 
 
+# Classificador de conteúdo (módulo 10): a importação é preguiçosa porque
+# ``memory.access_policy`` importa ``AccessClass`` deste módulo — um import
+# no topo seria circular. A função é resolvida uma vez e reutilizada.
+_classify_payload: Callable[[Any], AccessClass] | None = None
+
+
+def _content_class(event: WorldEvent) -> AccessClass:
+    """Classe mais restritiva do conteúdo do evento (payload + consequence).
+
+    Reutiliza a política unificada do módulo 01
+    (:func:`neural_link_game.memory.access_policy.classify_payload`): não
+    existe segunda classificação aqui. Um marcador ``access_class`` inválido
+    no conteúdo classifica como MISSION_SECRET (módulo 09, falha fechada),
+    nunca como PUBLIC. Escalares seguros (contagens, identificadores,
+    status) continuam PUBLIC pelas mesmas regras do módulo 01.
+    """
+    global _classify_payload
+    if _classify_payload is None:
+        from neural_link_game.memory.access_policy import classify_payload
+
+        _classify_payload = classify_payload
+    content = _classify_payload(event.payload)
+    if event.consequence is not None:
+        consequence_class = _classify_payload(event.consequence)
+        if _CLASS_RANK[consequence_class] > _CLASS_RANK[content]:
+            content = consequence_class
+    return content
+
+
 @dataclass(frozen=True, slots=True)
 class DispatchFailure:
     """Falha recuperável de um destinatário específico de um evento."""
@@ -105,6 +148,18 @@ class DispatchFailure:
         }
 
 
+def _failure_from_dict(item: Any) -> DispatchFailure:
+    """Reconstrói um :class:`DispatchFailure` de um registro de journal."""
+    if not isinstance(item, Mapping):
+        raise ValueError("Registro de falha inválido.")
+    event = WorldEvent.from_dict(item.get("event", {}))
+    return DispatchFailure(
+        event=event, event_name=str(item["event_name"]),
+        handler_name=str(item["handler_name"]), error_type=str(item["error_type"]),
+        error_message=str(item["error_message"]),
+    )
+
+
 class EventBus:
     """Fila FIFO de eventos com ordem de publicação estável."""
 
@@ -117,6 +172,11 @@ class EventBus:
         # eventos cuja classe declarou explicitamente (módulo 06, 2026-12-08).
         self._handlers: dict[str, list[tuple[EventHandler, frozenset[AccessClass]]]] = {}
         self._failures: list[DispatchFailure] = []
+        # Recusas de conteúdo (módulo 10): entregas bloqueadas porque a
+        # classe do conteúdo excede o conjunto permitido do handler. Não
+        # são falhas de handler e nunca entram no journal de retry — ficam
+        # num journal próprio, distinguível por coleção e por error_type.
+        self._content_refusals: list[DispatchFailure] = []
         self._sequence = 0
         self.require_context = require_context
 
@@ -196,18 +256,57 @@ class EventBus:
         while self._queue:
             event = self._queue.popleft()
             dispatched.append(event)
+            # A classe do conteúdo é calculada uma vez por evento (não por
+            # handler): a verificação por entrega compara essa classe com o
+            # conjunto permitido de cada handler.
+            content_class = _content_class(event)
             for handler, allowed in tuple(self._handlers.get(event.name, ())):
-                self._deliver(event, handler, allowed)
+                self._deliver(event, handler, allowed, content_class=content_class)
             for handler, allowed in tuple(self._handlers.get("*", ())):
-                self._deliver(event, handler, allowed)
+                self._deliver(event, handler, allowed, content_class=content_class)
         return tuple(dispatched)
 
     def _deliver(
-        self, event: WorldEvent, handler: EventHandler, allowed: frozenset[AccessClass]
+        self,
+        event: WorldEvent,
+        handler: EventHandler,
+        allowed: frozenset[AccessClass],
+        *,
+        content_class: AccessClass | None = None,
     ) -> None:
         # Autorização no ponto de acesso: evento fora das classes declaradas
         # pelo handler não é entregue — e não é falha, é recusa silenciosa.
         if event.access_class not in allowed:
+            return
+        # Verificação de conteúdo (módulo 10): a classe declarada nunca era
+        # confrontada com o conteúdo — um produtor que publica
+        # access_class=PUBLIC com goal_distance no payload entregaria o
+        # segredo a qualquer handler PUBLIC. A entrega exige que o handler
+        # esteja autorizado também para a classe do conteúdo — e a
+        # autorização aqui é um teto, não um conjunto exato: quem pode
+        # receber RESTRICTED pode receber conteúdo PUBLIC ou INDIVIDUAL,
+        # mas não MISSION_SECRET (um handler só RESTRICTED continua
+        # recebendo eventos RESTRICTED de conteúdo PUBLIC, como exige o
+        # journal de falhas). A classe declarada, acima, continua sendo
+        # filtro por conjunto, como no módulo 06. A recusa é silenciosa
+        # como a de autorização, mas é registrada no journal de recusas de
+        # conteúdo (distinguível de erro de handler) e nunca vira exceção
+        # nem entrada de retry.
+        if content_class is None:
+            content_class = _content_class(event)
+        max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
+        if _CLASS_RANK[content_class] > _CLASS_RANK[max_allowed]:
+            self._content_refusals.append(DispatchFailure(
+                event=event,
+                event_name=event.name,
+                handler_name=getattr(handler, "__qualname__", repr(handler)),
+                error_type="ContentRefused",
+                error_message=(
+                    f"conteúdo {content_class.value} excede a autorização do handler: "
+                    f"classe declarada {event.access_class.value}; "
+                    f"handler permite {', '.join(sorted(item.value for item in allowed))}"
+                ),
+            ))
             return
         try:
             handler(event)
@@ -224,6 +323,18 @@ class EventBus:
     def failures(self) -> tuple[DispatchFailure, ...]:
         return tuple(self._failures)
 
+    @property
+    def content_refusals(self) -> tuple[DispatchFailure, ...]:
+        """Recusas de entrega por conteúdo (módulo 10).
+
+        Cada registro é um :class:`DispatchFailure` com
+        ``error_type == "ContentRefused"``: o evento foi bloqueado porque a
+        classe do seu conteúdo excede a autorização máxima do handler. Não
+        é erro de handler, não gera retry e nunca vira exceção — é o
+        journal de auditoria da verificação de conteúdo.
+        """
+        return tuple(self._content_refusals)
+
     def retry_failed(self) -> tuple[DispatchFailure, ...]:
         """Retrya apenas entregas que falharam; sucessos não são repetidos."""
         pending = tuple(self._failures)
@@ -237,28 +348,43 @@ class EventBus:
                 remaining.append(failure)
                 continue
             handler, allowed = entry
-            self._deliver(failure.event, handler, allowed)
+            # O retry respeita a verificação de conteúdo com a classe do
+            # conteúdo calculada no momento do retry: se o handler já não
+            # está autorizado para o conteúdo, a entrega é recusada (e
+            # registrada como recusa de conteúdo) em vez de falhar de novo.
+            self._deliver(failure.event, handler, allowed,
+                          content_class=_content_class(failure.event))
         return tuple(remaining) + tuple(self._failures)
 
     def failures_snapshot(self) -> dict[str, Any]:
-        """Exporta falhas pendentes para um journal externo e recuperável."""
-        return {"schema_version": 1, "failures": [item.to_dict() for item in self._failures]}
+        """Exporta falhas pendentes para um journal externo e recuperável.
+
+        Inclui também as recusas de conteúdo (módulo 10), sob a chave
+        ``content_refusals`` — são registros de auditoria, não entradas de
+        retry, e por isso ficam separados de ``failures``.
+        """
+        return {
+            "schema_version": 1,
+            "failures": [item.to_dict() for item in self._failures],
+            "content_refusals": [item.to_dict() for item in self._content_refusals],
+        }
 
     def restore_failures_snapshot(self, data: Mapping[str, Any]) -> None:
-        """Restaura falhas sem apagá-las; handlers são resolvidos apenas no retry."""
+        """Restaura falhas sem apagá-las; handlers são resolvidos apenas no retry.
+
+        Restaura também as recusas de conteúdo (módulo 10) quando o snapshot
+        as traz; snapshots antigos, sem a chave, continuam válidos.
+        """
         if not isinstance(data, Mapping) or data.get("schema_version") != 1:
             raise ValueError("Journal de falhas do EventBus incompatível.")
         restored: list[DispatchFailure] = []
         for item in data.get("failures", ()):
-            if not isinstance(item, Mapping):
-                raise ValueError("Registro de falha inválido.")
-            event = WorldEvent.from_dict(item.get("event", {}))
-            restored.append(DispatchFailure(
-                event=event, event_name=str(item["event_name"]),
-                handler_name=str(item["handler_name"]), error_type=str(item["error_type"]),
-                error_message=str(item["error_message"]),
-            ))
+            restored.append(_failure_from_dict(item))
         self._failures.extend(restored)
+        restored_refusals: list[DispatchFailure] = []
+        for item in data.get("content_refusals", ()):
+            restored_refusals.append(_failure_from_dict(item))
+        self._content_refusals.extend(restored_refusals)
 
     def clear_pending(self) -> None:
         self._queue.clear()

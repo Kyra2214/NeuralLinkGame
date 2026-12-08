@@ -36,11 +36,42 @@ Regras de decisão (default-deny para conteúdo sensível):
    de um único número não é vetor e sobrevive como escalar (ver
    :func:`_is_numeric_vector`).
 3. Texto livre com coordenadas é redigido (ver :func:`_scrub_free_text`).
-4. Um dicionário que carregue o marcador ``access_class`` com valor
-   ``restricted``/``mission_secret``/``debug`` é descartado inteiro; o
-   marcador em si nunca é entregue como conteúdo (é metadado de envelope).
-5. Dados sem classificação (registros antigos/legados): aplicam-se as mesmas
-   regras 1–4. Chaves do allowlist com escalares seguros sobrevivem por
+4. Um dicionário que carregue o marcador ``access_class`` é decidido por
+   :func:`is_deliverable` (módulo 09): ``restricted``/``mission_secret``/
+   ``debug`` nunca são entregues a um agente e o dicionário é descartado
+   inteiro; ``individual`` só é entregue ao próprio indivíduo — o
+   sanitizador recebe o contexto de entrega (``recipient_id``/``owner_id``)
+   e, sem prova de propriedade, bloqueia; ``public`` entrega o conteúdo
+   (o marcador em si nunca é entregue como conteúdo: é metadado de envelope).
+5. Um marcador ``access_class`` presente mas inválido — erro de digitação
+   (``"misson_secret"``), tipo não textual, ou classe futura não reconhecida
+   (``"top_secret_2077"``) — nunca é tratado como "sem marcador": o
+   dicionário que o carrega é descartado inteiro (fail-closed) e
+   :func:`classify_field`/:func:`classify_payload` devolvem
+   ``MISSION_SECRET`` para ele, nunca ``PUBLIC``.
+7. Valores "x:y" sob chaves de identidade espacial (módulo 11): quando a
+   chave normalizada denota identidade espacial — ``block_id``, ``cell_id``,
+   ``tile_id``, ``block``, ``tile``, ``cell_key``, ``block_key`` (as chaves
+   ``cell``/``coordinates``/``coordinate``/``position`` já estão na
+   denylist e caem pela regra 1) — e o valor é uma string no formato
+   inteiro:inteiro, o campo é removido e classificado como
+   ``MISSION_SECRET``. O sanitizador não sabe se a coordenada é secreta ou
+   pública, então remove sempre: um ``block_id`` de célula pública também
+   é removido (decisão documentada no relatório do módulo 11). Um valor
+   não coordenado sob essas chaves (``"abc"``) sobrevive: não é coordenada.
+   A regra vale só sob a chave/estrutura que denota espaço: um par
+   "inteiro:inteiro" em texto livre genérico NÃO é redigido — horários
+   como "12:30" passam intactos (ver :func:`_scrub_free_text`).
+8. Chave ``knowledge_key`` com coordenadas (módulo 11): chaves de
+   dicionário não passam pela redação de texto, mas um valor
+   ``"spatial-cell:<mapa>:<camada>:<x>:<y>"`` (e variantes) codifica a
+   célula no próprio identificador. Decisão: o campo é descartado
+   inteiro (não redigido — o identificador sem a coordenada não
+   identifica nada) e classificado como ``MISSION_SECRET``. Outras
+   chaves de conhecimento (``"discovery:..."``, ``"transition:..."``)
+   sobrevivem: são identificadores opacos, não coordenadas.
+6. Dados sem classificação (registros antigos/legados): aplicam-se as mesmas
+   regras 1–5. Chaves do allowlist com escalares seguros sobrevivem por
    garantia; chaves desconhecidas com valores de forma segura também
    sobrevivem — um escalar isolado não codifica coordenada, vetor ou
    observação. Essa é uma divergência deliberada da leitura estrita de
@@ -52,6 +83,12 @@ Regras de decisão (default-deny para conteúdo sensível):
    (garantia de preservação de escalares seguros); o lado de negação é
    dado pela denylist + regras de forma. Ver
    ``audit-notes/musa-comparative-findings-2026-12-08/module-01-collective-sanitization.md``.
+
+Semântica do descarte de um dicionário marcado (regras 4–5): o dicionário
+é sanitizado para ``{}``; quando ele é o valor de um campo de outro
+dicionário, o campo é removido por inteiro; quando é elemento de uma
+lista, vira ``{}`` no lugar (a forma da lista é preservada). O marcador
+``access_class`` nunca sobrevive na saída, seja qual for a classe.
 
 O que o sanitizador de texto cobre e o que NÃO cobre
 ----------------------------------------------------
@@ -70,7 +107,12 @@ NÃO cobre (limitação documentada, fora do escopo deste módulo):
 - coordenadas repartidas entre campos distintos ou codificadas em floats de
   um vetor já tratado pelas regras de forma;
 - um único número escalar sob chave desconhecida (não é, por si só, uma
-  coordenada inequívoca).
+  coordenada inequívoca);
+- pares "inteiro:inteiro" em texto livre genérico (módulo 11): "12:30" é
+  um horário e "7:200" é uma coordenada, e em texto livre não há como
+  distinguir — por isso o par com dois-pontos só é tratado como coordenada
+  sob uma chave/estrutura que denota espaço (regras 7–8 acima), nunca por
+  varredura de texto livre.
 
 Âmbito
 ------
@@ -94,6 +136,7 @@ __all__ = [
     "PRIVATE_KEYS",
     "classify_field",
     "classify_payload",
+    "is_deliverable",
     "sanitize_for_agent",
 ]
 
@@ -205,6 +248,54 @@ _COORDINATE_PAIRS = (
 
 _COORDINATE_REDACTION = "[coordenadas removidas]"
 
+# Chaves que denotam identidade espacial (módulo 11) e ainda não estão na
+# denylist — "cell"/"coordinates"/"coordinate"/"position" já são removidas
+# pela regra 1 qualquer que seja o valor. Sob uma destas chaves, uma string
+# "inteiro:inteiro" é uma coordenada e o campo é removido (regra 7). A lista
+# é a mesma usada pela extração de coordenadas do filtro de herança em
+# engine/episode.py (lá com "cell"/"area"/"coordinates" incluídos, porque o
+# filtro lê representações, não remove campos).
+_SPATIAL_ID_KEYS = frozenset({
+    "block_id", "cell_id", "tile_id", "block", "tile", "cell_key", "block_key",
+})
+
+
+def _parse_spatial_cell_key(text: str) -> tuple[int, int] | None:
+    """Coordenada de uma chave "spatial-cell:..." ou None.
+
+    Mesma semântica do parser de ``engine/episode.py`` (os dois precisam
+    concordar: o filtro de herança e o sanitizador leem o mesmo formato):
+    procura o segmento "spatial-cell" e lê os dois últimos segmentos como
+    inteiros — cobre "spatial-cell:7:200",
+    "spatial-cell:<mapa>:<camada>:7:200" e a forma embutida
+    ("discovery:<fase>:spatial-cell:7:200").
+    """
+    parts = [part.strip() for part in text.split(":")]
+    for index, part in enumerate(parts):
+        if part.casefold() != "spatial-cell":
+            continue
+        if len(parts) - index < 3:
+            return None
+        x_text, y_text = parts[-2], parts[-1]
+        if x_text.lstrip("+-").isdigit() and y_text.lstrip("+-").isdigit():
+            return (int(x_text), int(y_text))
+        return None
+    return None
+
+
+def _parse_colon_pair(text: str) -> tuple[int, int] | None:
+    """Coordenada de uma string "inteiro:inteiro" (ou chave spatial-cell) ou None."""
+    cleaned = text.strip()
+    spatial = _parse_spatial_cell_key(cleaned)
+    if spatial is not None:
+        return spatial
+    parts = [part.strip() for part in cleaned.split(":")]
+    if len(parts) != 2:
+        return None
+    if parts[0].lstrip("+-").isdigit() and parts[1].lstrip("+-").isdigit():
+        return (int(parts[0]), int(parts[1]))
+    return None
+
 _PARENTHESIZED_PAIR_RE = re.compile(
     r"\(\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*\)"
 )
@@ -227,9 +318,45 @@ _CLASS_RANK = {
     AccessClass.DEBUG: 3,
     AccessClass.MISSION_SECRET: 4,
 }
-_RESTRICTED_CLASSES = frozenset({
-    AccessClass.RESTRICTED, AccessClass.MISSION_SECRET, AccessClass.DEBUG,
-})
+
+
+# Sentinela devolvida por :func:`_access_marker_class` quando o dicionário
+# carrega um marcador ``access_class`` presente mas inválido (erro de
+# digitação, tipo não textual ou classe desconhecida). É distinta de ``None``
+# ("sem marcador") de propósito: um marcador inválido nunca pode ser tratado
+# como ausência de classificação (módulo 09, falha fechada).
+_INVALID_ACCESS_MARKER = object()
+
+
+def is_deliverable(
+    access_class: AccessClass,
+    *,
+    owner_id: str | None = None,
+    recipient_id: str | None = None,
+) -> bool:
+    """Decisão única de entrega por classe + dono (módulo 09).
+
+    É a mesma regra usada pelo sanitizador (:func:`sanitize_for_agent`) e
+    pelos caminhos de leitura do chat (``WorldKnowledgeMemory``), para não
+    haver duas lógicas divergentes de "quem pode ver o quê":
+
+    - ``PUBLIC``: entregável a qualquer destinatário.
+    - ``INDIVIDUAL``: entregável só ao próprio indivíduo — ``owner_id`` e
+      ``recipient_id`` precisam ser ambos conhecidos e iguais. Sem prova de
+      propriedade (qualquer um dos dois ausente, ou diferentes), NÃO é
+      entregável: o padrão é bloquear.
+    - ``RESTRICTED``/``MISSION_SECRET``/``DEBUG``: nunca entregáveis a um
+      agente por este caminho.
+    """
+    if access_class is AccessClass.PUBLIC:
+        return True
+    if access_class is AccessClass.INDIVIDUAL:
+        return (
+            owner_id is not None
+            and recipient_id is not None
+            and owner_id == recipient_id
+        )
+    return False
 
 
 def _normalize_key(key: Any) -> str:
@@ -309,19 +436,48 @@ def _scrub_free_text(value: str) -> str:
     return scrubbed
 
 
-def _access_marker_class(value: dict[str, Any]) -> AccessClass | None:
-    """Classe explícita de um dicionário com marcador ``access_class``."""
-    if "access_class" not in value:
-        return None
-    raw = value["access_class"]
-    if isinstance(raw, AccessClass):
-        return raw
-    if isinstance(raw, str):
-        try:
-            return AccessClass(raw.strip().casefold())
-        except ValueError:
-            return None
+def _access_marker_class(value: dict[str, Any]) -> Any:
+    """Classe explícita de um dicionário com marcador ``access_class``.
+
+    Devolve ``None`` quando não há marcador, a classe quando o marcador é
+    válido, e :data:`_INVALID_ACCESS_MARKER` quando há marcador mas o valor
+    não corresponde a nenhuma classe conhecida — erro de digitação
+    (``"misson_secret"``), tipo não textual ou classe futura não
+    reconhecida. Um marcador inválido nunca é tratado como "sem marcador".
+    A chave do marcador é comparada normalizada (``Access_Class`` vale).
+    """
+    for key, raw in value.items():
+        if _normalize_key(key) != "access_class":
+            continue
+        if isinstance(raw, AccessClass):
+            return raw
+        if isinstance(raw, str):
+            try:
+                return AccessClass(raw.strip().casefold())
+            except ValueError:
+                return _INVALID_ACCESS_MARKER
+        return _INVALID_ACCESS_MARKER
     return None
+
+
+def _marker_deliverable(
+    value: dict[str, Any],
+    *,
+    owner_id: str | None,
+    recipient_id: str | None,
+) -> bool:
+    """True se um dicionário marcado pode ser entregue neste contexto.
+
+    Sem marcador, ou com marcador ``PUBLIC``, é entregável. Marcador
+    inválido nunca é entregável; ``INDIVIDUAL`` só com prova de propriedade
+    (:func:`is_deliverable`); demais classes restritas, nunca.
+    """
+    marker = _access_marker_class(value)
+    if marker is _INVALID_ACCESS_MARKER:
+        return False
+    if marker is None:
+        return True
+    return is_deliverable(marker, owner_id=owner_id, recipient_id=recipient_id)
 
 
 def _most_restrictive(*classes: AccessClass) -> AccessClass:
@@ -340,8 +496,19 @@ def classify_field(key: Any, value: Any) -> AccessClass:
         if normalized in _MISSION_SECRET_KEYS:
             return AccessClass.MISSION_SECRET
         return AccessClass.RESTRICTED
+    if isinstance(value, str):
+        # Módulo 11: valor "x:y" sob chave de identidade espacial, ou
+        # chave de conhecimento com coordenadas, é a célula em si.
+        if normalized in _SPATIAL_ID_KEYS and _parse_colon_pair(value) is not None:
+            return AccessClass.MISSION_SECRET
+        if normalized == "knowledge_key" and _parse_spatial_cell_key(value) is not None:
+            return AccessClass.MISSION_SECRET
     if isinstance(value, dict):
         marker = _access_marker_class(value)
+        if marker is _INVALID_ACCESS_MARKER:
+            # Marcador inválido: falha fechada — a classe mais restritiva,
+            # nunca PUBLIC (módulo 09).
+            return AccessClass.MISSION_SECRET
         if marker is not None:
             return marker
         if _is_coordinate_dict(value):
@@ -361,9 +528,15 @@ def classify_field(key: Any, value: Any) -> AccessClass:
 
 
 def classify_payload(value: Any) -> AccessClass:
-    """Classe mais restritiva encontrada num valor (dicionário, lista ou escalar)."""
+    """Classe mais restritiva encontrada num valor (dicionário, lista ou escalar).
+
+    Um marcador ``access_class`` inválido classifica o valor como
+    ``MISSION_SECRET`` (falha fechada, módulo 09), nunca como ``PUBLIC``.
+    """
     if isinstance(value, dict):
         marker = _access_marker_class(value)
+        if marker is _INVALID_ACCESS_MARKER:
+            return AccessClass.MISSION_SECRET
         classes = [marker] if marker is not None else []
         classes.extend(
             classify_field(key, item)
@@ -385,18 +558,31 @@ def classify_payload(value: Any) -> AccessClass:
     return AccessClass.PUBLIC
 
 
-def sanitize_for_agent(value: Any) -> Any:
+def sanitize_for_agent(
+    value: Any,
+    *,
+    recipient_id: str | None = None,
+    owner_id: str | None = None,
+) -> Any:
     """Ponto único de sanitização de payloads coletivos antes da entrega a um agente.
 
     Remove recursivamente chaves da denylist, dicionários só de coordenadas e
     vetores numéricos sob qualquer chave, descarta subárvores com marcador de
-    classe restrita e redige coordenadas inequívocas em texto livre. Preserva
-    escalares seguros (inclusive contagens numéricas) e estruturas sem conteúdo
-    sensível. A mesma função serve ao chat coletivo, à memória coletiva
-    (``query_for_agent``) e ao depósito de experiências.
+    classe restrita ou inválido e redige coordenadas inequívocas em texto
+    livre. Preserva escalares seguros (inclusive contagens numéricas) e
+    estruturas sem conteúdo sensível. A mesma função serve ao chat coletivo,
+    à memória coletiva (``query_for_agent``) e ao depósito de experiências.
+
+    Contexto de entrega (módulo 09): ``recipient_id`` é quem vai receber o
+    conteúdo e ``owner_id`` é o indivíduo a quem pertence o conteúdo marcado
+    ``INDIVIDUAL``. Conteúdo ``INDIVIDUAL`` só é entregue quando os dois
+    são conhecidos e iguais (:func:`is_deliverable`); sem contexto — o
+    padrão — ele é bloqueado, assim como qualquer marcador inválido. Os
+    chamadores que conhecem o destinatário (leitura do chat, validação de
+    publicação) passam o contexto; os demais ficam no comportamento seguro.
     """
     if isinstance(value, dict):
-        if _access_marker_class(value) in _RESTRICTED_CLASSES:
+        if not _marker_deliverable(value, owner_id=owner_id, recipient_id=recipient_id):
             return {}
         result: dict[str, Any] = {}
         for key, item in value.items():
@@ -405,20 +591,42 @@ def sanitize_for_agent(value: Any) -> Any:
                 continue
             if normalized in PRIVATE_KEYS:
                 continue
-            if isinstance(item, dict) and _access_marker_class(item) in _RESTRICTED_CLASSES:
+            # Módulo 11: valor "x:y" sob chave de identidade espacial é
+            # uma coordenada — o campo é removido (o sanitizador não sabe
+            # se a célula é secreta ou pública). Idem para uma chave de
+            # conhecimento com coordenadas (o campo é descartado inteiro,
+            # não redigido). Valores não coordenados sob essas chaves
+            # sobrevivem; horários em texto livre não são tocados.
+            if normalized in _SPATIAL_ID_KEYS and isinstance(item, str):
+                if _parse_colon_pair(item) is not None:
+                    continue
+            if normalized == "knowledge_key" and isinstance(item, str):
+                if _parse_spatial_cell_key(item) is not None:
+                    continue
+            if isinstance(item, dict) and not _marker_deliverable(
+                item, owner_id=owner_id, recipient_id=recipient_id
+            ):
                 continue
             if _is_sensitive_shape(item):
                 continue
-            result[str(key)] = sanitize_for_agent(item)
+            result[str(key)] = sanitize_for_agent(
+                item, recipient_id=recipient_id, owner_id=owner_id
+            )
         return result
     if isinstance(value, list):
         if _is_numeric_vector(value):
             return []
-        return [sanitize_for_agent(item) for item in value]
+        return [
+            sanitize_for_agent(item, recipient_id=recipient_id, owner_id=owner_id)
+            for item in value
+        ]
     if isinstance(value, tuple):
         if _is_numeric_vector(value):
             return []
-        return [sanitize_for_agent(item) for item in value]
+        return [
+            sanitize_for_agent(item, recipient_id=recipient_id, owner_id=owner_id)
+            for item in value
+        ]
     if isinstance(value, str):
         return _scrub_free_text(value)
     return value

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from neural_link_game.engine.events import AccessClass
-from neural_link_game.memory.access_policy import sanitize_for_agent
+from neural_link_game.memory.access_policy import is_deliverable, sanitize_for_agent
 
 
 _SCHEMA_VERSION = 3
@@ -41,6 +41,30 @@ def _encode(value: Any) -> str:
 # este nome é só um alias para ela, de modo que o chat, a memória coletiva e o
 # depósito de experiências compartilhem a mesma lista e o mesmo comportamento.
 _sanitize_collective_payload = sanitize_for_agent
+
+
+def _envelope_visible_to_reader(
+    access_class_value: Any, recipient_id: str | None, reader_id: str
+) -> bool:
+    """Visibilidade de uma linha do chat para um leitor (módulo 09).
+
+    Endereçamento + classe do envelope, decididos pela mesma função usada
+    pelo sanitizador (:func:`is_deliverable`), para não haver duas lógicas
+    divergentes: a linha precisa ser dirigida ao leitor (ou transmitida) E
+    a classe do envelope precisa permitir a entrega a ele. Uma classe de
+    envelope desconhecida (linha legada com valor inválido) é falha fechada:
+    a linha fica invisível. ``PUBLIC`` transmitido é visível a todos;
+    ``INDIVIDUAL`` transmitido (sem destinatário) não é visível a ninguém.
+    """
+    if recipient_id is not None and recipient_id != reader_id:
+        return False
+    try:
+        access_class = AccessClass(str(access_class_value).strip().casefold())
+    except ValueError:
+        return False
+    return is_deliverable(
+        access_class, owner_id=recipient_id, recipient_id=reader_id
+    )
 
 
 _SYNCHRONOUS_MODES = ("OFF", "NORMAL", "FULL", "EXTRA")
@@ -1037,7 +1061,13 @@ class WorldKnowledgeMemory:
             )
         if not isinstance(payload, dict) or not payload:
             raise ValueError("payload deve conter a informação da mensagem.")
-        sanitized = _sanitize_collective_payload(payload)
+        # Validação no contexto de entrega do envelope: o destinatário é o
+        # dono do conteúdo INDIVIDUAL que a mensagem carrega (módulo 09).
+        # Sem destinatário (transmissão), conteúdo INDIVIDUAL é bloqueado e
+        # a mensagem pode ficar vazia — falha fechada.
+        sanitized = _sanitize_collective_payload(
+            payload, recipient_id=recipient_id, owner_id=recipient_id
+        )
         if not sanitized:
             raise ValueError(
                 "A mensagem ficou vazia após remover coordenadas, vetores e comandos."
@@ -1149,11 +1179,19 @@ class WorldKnowledgeMemory:
             self._chat_stats["flushed"] += len(pending)
 
     @staticmethod
-    def _message_from_tuple(row: tuple[Any, ...]) -> dict[str, Any]:
+    def _message_from_tuple(
+        row: tuple[Any, ...], *, reader_id: str | None = None
+    ) -> dict[str, Any]:
+        # O leitor é o destinatário e o destinatário do envelope é o dono do
+        # conteúdo INDIVIDUAL (módulo 09): sem leitor conhecido, o padrão
+        # seguro bloqueia conteúdo INDIVIDUAL.
         return {
             "message_id": row[0], "map_id": row[1], "sender_id": row[2],
             "generation": row[3], "episode_id": row[4], "tick": row[5],
-            "message_type": row[6], "payload": _sanitize_collective_payload(json.loads(row[7])),
+            "message_type": row[6],
+            "payload": _sanitize_collective_payload(
+                json.loads(row[7]), recipient_id=reader_id, owner_id=row[8]
+            ),
             "recipient_id": row[8], "created_at": row[9], "access_class": row[10],
         }
 
@@ -1181,8 +1219,8 @@ class WorldKnowledgeMemory:
             start = bisect.bisect_right(entry["ids"], after_message_id)
             selected: list[dict[str, Any]] = []
             for row in entry["rows"][start:]:
-                if row[8] is None or row[8] == reader_id:
-                    selected.append(self._message_from_tuple(row))
+                if _envelope_visible_to_reader(row[10], row[8], reader_id):
+                    selected.append(self._message_from_tuple(row, reader_id=reader_id))
                     if len(selected) >= limit:
                         break
             return tuple(selected)
@@ -1220,6 +1258,14 @@ class WorldKnowledgeMemory:
                 """,
                 (map_id, after_message_id, reader_id, limit),
             ).fetchall()
+        # O SQL pré-filtra o endereçamento; a classe do envelope é decidida
+        # aqui pela mesma regra do sanitizador (módulo 09).
+        visible = [
+            row for row in rows
+            if _envelope_visible_to_reader(
+                row["access_class"], row["recipient_id"], reader_id
+            )
+        ]
         return tuple({
             "message_id": row["message_id"],
             "map_id": row["map_id"],
@@ -1228,11 +1274,14 @@ class WorldKnowledgeMemory:
             "episode_id": row["episode_id"],
             "tick": row["tick"],
             "message_type": row["message_type"],
-            "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
+            "payload": _sanitize_collective_payload(
+                json.loads(row["payload_json"]),
+                recipient_id=reader_id, owner_id=row["recipient_id"],
+            ),
             "recipient_id": row["recipient_id"],
             "created_at": row["created_at"],
             "access_class": row["access_class"],
-        } for row in rows)
+        } for row in visible)
 
     def read_recent_messages(
         self, *, map_id: str, reader_id: str, limit: int = 100
@@ -1253,14 +1302,26 @@ class WorldKnowledgeMemory:
                 """,
                 (map_id, reader_id, limit),
             ).fetchall()
+        # O SQL pré-filtra o endereçamento; a classe do envelope é decidida
+        # aqui pela mesma regra do sanitizador (módulo 09).
+        visible = [
+            row for row in rows
+            if _envelope_visible_to_reader(
+                row["access_class"], row["recipient_id"], reader_id
+            )
+        ]
         return tuple({
             "message_id": row["message_id"], "map_id": row["map_id"],
             "sender_id": row["sender_id"], "generation": row["generation"],
             "episode_id": row["episode_id"], "tick": row["tick"],
-            "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
+            "message_type": row["message_type"],
+            "payload": _sanitize_collective_payload(
+                json.loads(row["payload_json"]),
+                recipient_id=reader_id, owner_id=row["recipient_id"],
+            ),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
             "access_class": row["access_class"],
-        } for row in reversed(rows))
+        } for row in reversed(visible))
 
     def get_known_cells(
         self, *, map_id: str, layer_id: str = "default"

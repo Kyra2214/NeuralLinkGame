@@ -70,26 +70,225 @@ OFFER_PENDING_SATURATION = 5
 PENALTY_REGIMES = ("legacy", "contextual")
 
 
+# Chaves que denotam a identidade espacial de um registro — a célula de que
+# o registro trata — nos formatos que o código produz (``cell`` como
+# dicionário, ``block_id`` como "x:y", ``knowledge_key`` como
+# "spatial-cell:<mapa>:<camada>:<x>:<y>") e em variantes plausíveis de
+# registros antigos/importados (os mesmos campos, em formatos alternativos:
+# ``cell`` como lista/tupla ou string, ``cell_id``/``tile_id`` e similares).
+# "cell", "coordinates", "coordinate" e "position" já estão na denylist do
+# sanitizador e são tratados pela mesma regra aqui; as demais chaves são as
+# que o sanitizador ainda não cobria (módulo 11).
+_SPATIAL_ID_KEYS = frozenset({
+    "cell", "area", "block_id", "cell_id", "tile_id", "block", "tile",
+    "cell_key", "block_key", "coordinates", "coordinate", "position",
+})
+
+# Chaves que denotam de onde o indivíduo veio, não a célula do registro.
+# Um par de coordenadas sob uma dessas chaves (ex.: ``previous_cell`` igual
+# à célula secreta num registro cuja célula é legítima) não identifica o
+# registro como secreto: a visita à célula secreta nunca é registrada
+# (módulo 04), então um registro antigo pode legitimamente ter vindo de lá.
+# A extração não desce nessas subárvores.
+_PREVIOUS_CELL_KEYS = frozenset({
+    "previous_cell", "last_entry_from", "entry_from", "from_cell",
+    "previous", "origin", "entry_direction",
+})
+
+# Pares de componentes que, juntos, formam uma coordenada (chave de x,
+# chave de y, nesta ordem). "dx"/"dy" não entram: um par (dx, dy) é um
+# deslocamento/direção, não uma posição.
+_COORDINATE_PAIRS = (
+    ("x", "y"),
+    ("target_x", "target_y"),
+    ("longitude", "latitude"),
+    ("lon", "lat"),
+    ("lng", "lat"),
+)
+
+
+def _as_int(value: Any) -> int | None:
+    """Inteiro de um valor de coordenada, ou None se não for um inteiro.
+
+    Aceita int, float integral (7.0, comum em importações JSON) e string
+    de dígitos ("7"); booleanos nunca são coordenadas.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    if isinstance(value, str):
+        text = value.strip()
+        if text.lstrip("+-").isdigit():
+            try:
+                return int(text)
+            except ValueError:
+                return None
+    return None
+
+
+def _parse_spatial_cell_key(text: str) -> tuple[int, int] | None:
+    """Coordenada de uma chave "spatial-cell:..." ou None.
+
+    Cobre "spatial-cell:7:200", "spatial-cell:<mapa>:<camada>:7:200" e a
+    forma embutida em outra chave ("discovery:<fase>:spatial-cell:7:200"):
+    procura o segmento "spatial-cell" e lê os dois últimos segmentos como
+    inteiros. Qualquer outra chave terminada em ":<int>:<int>" não casa.
+    """
+    parts = [part.strip() for part in text.split(":")]
+    for index, part in enumerate(parts):
+        if part.casefold() != "spatial-cell":
+            continue
+        if len(parts) - index < 3:
+            return None
+        x = _as_int(parts[-2])
+        y = _as_int(parts[-1])
+        if x is None or y is None:
+            return None
+        return (x, y)
+    return None
+
+
+def _parse_colon_pair(text: str) -> tuple[int, int] | None:
+    """Coordenada de uma string "x:y" (ou de uma chave spatial-cell) ou None.
+
+    Só casa quando a string inteira é um par "inteiro:inteiro" — com
+    espaços tolerados — ou quando carrega o prefixo "spatial-cell". Um
+    horário ("12:30") sob uma chave espacial casa por formato e é tratado
+    como coordenada: sob uma chave que denota espaço não há como distinguir,
+    e a regra do módulo 11 é que a chave decide.
+    """
+    cleaned = text.strip()
+    spatial = _parse_spatial_cell_key(cleaned)
+    if spatial is not None:
+        return spatial
+    parts = [part.strip() for part in cleaned.split(":")]
+    if len(parts) != 2:
+        return None
+    x = _as_int(parts[0])
+    y = _as_int(parts[1])
+    if x is None or y is None:
+        return None
+    return (x, y)
+
+
+def _extract_cell_coordinates(value: Any) -> frozenset[tuple[int, int]]:
+    """Todas as coordenadas de célula codificadas num valor, em qualquer
+    representação que o código produz ou que registros antigos/importados
+    podem trazer.
+
+    Reconhece, em qualquer profundidade (exceto sob chaves de origem, ver
+    ``_PREVIOUS_CELL_KEYS``):
+
+    - dicionário só de componentes de coordenada: ``{"x": 7, "y": 200}``;
+    - valor sob chave de identidade espacial (``cell``, ``block_id``,
+      ``cell_id``, ``tile_id`` e similares): dicionário ``{"x", "y"}``,
+      lista/tupla ``[x, y]`` ou string ``"x:y"``;
+    - chave ``knowledge_key`` com coordenadas: ``"spatial-cell:<mapa>:
+      <camada>:<x>:<y>"`` e variantes (ver ``_parse_spatial_cell_key``).
+
+    Strings arbitrárias nunca são varridas à procura de "x:y": só valores
+    sob chaves que denotam espaço (ou chaves ``knowledge_key`` com o
+    prefixo spatial-cell) são interpretados como coordenadas. Um horário
+    "12:30" em texto livre não casa com nenhuma regra aqui.
+    """
+    found: set[tuple[int, int]] = set()
+    _collect_cell_coordinates(value, found)
+    return frozenset(found)
+
+
+def _collect_cell_coordinates(value: Any, found: set[tuple[int, int]]) -> None:
+    if isinstance(value, dict):
+        by_key = {_normalize_cell_key(key): item for key, item in value.items()}
+        coordinate = _coordinate_dict_pair(by_key)
+        if coordinate is not None:
+            found.add(coordinate)
+        for key, item in by_key.items():
+            if key in _PREVIOUS_CELL_KEYS:
+                continue
+            if key == "knowledge_key" and isinstance(item, str):
+                parsed = _parse_spatial_cell_key(item)
+                if parsed is not None:
+                    found.add(parsed)
+                continue
+            if key in _SPATIAL_ID_KEYS:
+                parsed = _parse_spatial_value(item)
+                if parsed is not None:
+                    found.add(parsed)
+                else:
+                    _collect_cell_coordinates(item, found)
+                continue
+            _collect_cell_coordinates(item, found)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _collect_cell_coordinates(item, found)
+
+
+def _normalize_cell_key(key: Any) -> str:
+    return str(key).strip().casefold().replace("-", "_").replace(" ", "_")
+
+
+def _coordinate_dict_pair(by_key: dict[str, Any]) -> tuple[int, int] | None:
+    """Par de coordenadas de um dicionário só de componentes, ou None."""
+    if not by_key or not set(by_key).issubset(
+        {"x", "y", "target_x", "target_y", "latitude", "longitude", "lat", "lon", "lng"}
+    ):
+        return None
+    for x_key, y_key in _COORDINATE_PAIRS:
+        if x_key in by_key and y_key in by_key:
+            x = _as_int(by_key[x_key])
+            y = _as_int(by_key[y_key])
+            if x is not None and y is not None:
+                return (x, y)
+    return None
+
+
+def _parse_spatial_value(value: Any) -> tuple[int, int] | None:
+    """Coordenada de um valor sob chave de identidade espacial, ou None."""
+    if isinstance(value, dict):
+        by_key = {_normalize_cell_key(key): item for key, item in value.items()}
+        return _coordinate_dict_pair(by_key)
+    if isinstance(value, (list, tuple)):
+        if len(value) != 2:
+            return None
+        x = _as_int(value[0])
+        y = _as_int(value[1])
+        if x is None or y is None:
+            return None
+        return (x, y)
+    if isinstance(value, str):
+        return _parse_colon_pair(value)
+    return None
+
+
 def _payload_cell_is_secret(
     payload: dict[str, Any] | None,
     secret_cells: frozenset[tuple[int, int]],
+    *,
+    knowledge_key: str | None = None,
 ) -> bool:
     """Diz se o payload de um registro espacial aponta para uma célula secreta.
 
     Usado pela visão espacial do runner para filtrar registros herdados ou
     importados de antes do módulo 04. Uma célula só é secreta se estiver no
     conjunto calculado a partir dos objetivos da fase; qualquer outro
-    registro passa intacto.
+    registro passa intacto. As coordenadas são extraídas por
+    :func:`_extract_cell_coordinates`, que reconhece todas as representações
+    que o código produz (``cell`` como dicionário, ``block_id`` "x:y",
+    ``knowledge_key`` "spatial-cell:...") e variantes plausíveis de
+    registros importados (``cell`` como lista/tupla ou string "x:y",
+    coordenadas em subdicionário). ``knowledge_key`` é a chave do próprio
+    registro na visão espacial — que nem sempre está dentro do payload — e
+    é conferida junto quando fornecida.
     """
-    if not isinstance(payload, dict) or not secret_cells:
+    if not secret_cells:
         return False
-    cell = payload.get("cell")
-    if not isinstance(cell, dict):
-        return False
-    x, y = cell.get("x"), cell.get("y")
-    if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
-        return False
-    return (x, y) in secret_cells
+    coordinates = _extract_cell_coordinates(payload)
+    if knowledge_key is not None:
+        coordinates = coordinates | _extract_cell_coordinates(knowledge_key)
+    return bool(coordinates & secret_cells)
 
 
 @dataclass(frozen=True, slots=True)
@@ -595,13 +794,13 @@ class EpisodeRunner:
                 continue
             if map_id is not None and payload.get("map_id") not in (None, map_id):
                 continue
-            cell = payload.get("cell")
-            if not isinstance(cell, dict):
-                continue
-            x, y = cell.get("x"), cell.get("y")
-            if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
-                continue
-            self._individual_map.add_known((x, y))
+            # A visão já foi filtrada (módulo 04): nenhuma coordenada aqui
+            # é secreta. A extração única (módulo 11) semeia também células
+            # herdadas em formatos alternativos (block_id "x:y", cell como
+            # lista/string, knowledge_key) — antes só o dicionário
+            # {"x", "y"} semeava, e o conhecimento legítimo se perdia.
+            for cell in _extract_cell_coordinates(payload):
+                self._individual_map.add_known(cell)
 
     def _individual_map_features(self) -> tuple[float, ...]:
         self._ensure_individual_map_seeded()
@@ -1547,11 +1746,15 @@ class EpisodeRunner:
         # importados de antes desta correção podem conter a célula-objetivo.
         # A visão espacial desta vida nunca inclui uma célula secreta —
         # nem para semear o mapa individual, nem para responder consultas.
+        # A chave do próprio registro também é conferida (módulo 11): nem
+        # todo registro antigo traz a coordenada dentro do payload.
         secret = self._secret_cells()
         visible = []
         for key in sorted(records):
             record = records[key]
-            if not _payload_cell_is_secret(record.get("payload"), secret):
+            if not _payload_cell_is_secret(
+                record.get("payload"), secret, knowledge_key=key
+            ):
                 visible.append(record)
         return tuple(visible)
 
@@ -2414,16 +2617,27 @@ class EpisodeRunner:
                     "metadata": details,
                 },
             )
-        payload: dict[str, Any] = {
+        # O evento no bus carrega só identidade e validação (módulo 11,
+        # reparo do efeito colateral do módulo 10). O ``metadata`` completo
+        # — state/action/consequence, com a célula — é conteúdo
+        # MISSION_SECRET/RESTRICTED e fazia o barramento recusar o evento
+        # ao coletor do LiveRunService (PUBLIC+INDIVIDUAL+RESTRICTED), de
+        # modo que a geração ao vivo perdia todas as linhas de descoberta.
+        # O score projeta só estes quatro campos (módulo 06) e o coletor só
+        # usa discovery_id/individual_id; o conteúdo completo permanece no
+        # banco de memória individual (record_knowledge acima, com
+        # ``metadata`` e evidência) e na memória coletiva (o classificador
+        # recebeu ``details``). O arquivo de episódio registra o evento
+        # projetado — ver o relatório do módulo 11.
+        bus_payload: dict[str, Any] = {
             "individual_id": self.agent_id,
             "discovery_id": discovery_id,
             "context_id": context_id,
-            "metadata": details,
             "globally_validated": became_globally_validated,
         }
         self.world.emit_event(
             "discovery.new" if is_new else "discovery.known",
-            payload,
+            bus_payload,
             access_class=AccessClass.INDIVIDUAL,
         )
         self._dispatch_reported_events()

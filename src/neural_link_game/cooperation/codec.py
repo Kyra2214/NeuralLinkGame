@@ -2,7 +2,11 @@
 from dataclasses import dataclass
 from math import isfinite
 
-from neural_link_game.cooperation.team import TeamCommunicationBus
+from neural_link_game.cooperation.team import (
+    DEFAULT_COOPERATIVE_GRID_STEP,
+    TeamCommunicationBus,
+    with_default_grid_step,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +34,11 @@ class CooperativeDecisionCodec:
     # significado inventado. Quem declara outro significado passa pela
     # validação do módulo 08 (comprimento, rótulos não vazios, sem segredo).
     payload_dimensions: tuple[str, ...] | None = None
+    # Módulo 12: resolução da grade de quantização aplicada na transmissão
+    # (ver team.DEFAULT_COOPERATIVE_GRID_STEP). O padrão é o piso seguro;
+    # valores mais grossos são permitidos e entram no contrato, vinculando
+    # emissor e receptor à mesma resolução. Abaixo do piso é recusado.
+    payload_grid_step: float = DEFAULT_COOPERATIVE_GRID_STEP
 
     def __post_init__(self) -> None:
         if not self.member_ids or len(self.member_ids) != len(set(self.member_ids)):
@@ -82,6 +91,18 @@ class CooperativeDecisionCodec:
             from neural_link_game.memory.access_policy import label_denotes_secret
             if any(label_denotes_secret(item) for item in self.payload_dimensions):
                 raise ValueError("payload_dimensions declara dimensão que denota segredo da missão.")
+        # Módulo 12: a resolução é parâmetro do contrato, com piso seguro.
+        if (
+            isinstance(self.payload_grid_step, bool)
+            or not isinstance(self.payload_grid_step, (int, float))
+            or not isfinite(self.payload_grid_step)
+        ):
+            raise ValueError("payload_grid_step deve ser um número finito.")
+        if self.payload_grid_step < DEFAULT_COOPERATIVE_GRID_STEP:
+            raise ValueError(
+                "payload_grid_step abaixo do mínimo do canal cooperativo "
+                f"({DEFAULT_COOPERATIVE_GRID_STEP})."
+            )
 
     @property
     def input_size(self) -> int:
@@ -102,6 +123,9 @@ class CooperativeDecisionCodec:
         Módulo 08: além de versão/largura/texto livre, o contrato declara
         uma dimensão por float. A igualdade exata no ``encode_observation``
         vincula emissor e receptor ao mesmo contrato declarado.
+        Módulo 12: o contrato também declara ``grid_step``, a resolução da
+        quantização na transmissão — emissor e receptor ficam vinculados à
+        mesma grade.
         """
         return {
             "id": f"{self.channel}.cooperative_payload",
@@ -109,6 +133,7 @@ class CooperativeDecisionCodec:
             "width": self.message_payload_size,
             "semantics": "saída cooperativa numérica ordenada por dimensão",
             "dimensions": list(self.payload_dimensions or ()),
+            "grid_step": float(self.payload_grid_step),
         }
 
     def encode_observation(self, local_values: tuple[float, ...], *, tick: int) -> tuple[float, ...]:
@@ -136,7 +161,11 @@ class CooperativeDecisionCodec:
             # Módulo 08: o contrato é obrigatório (TeamMessage o impõe) e a
             # igualdade é exata — inclui as dimensões declaradas. Mensagem
             # sem contrato ou com contrato diferente é recusada, não decodificada.
-            if message_contract != self.payload_contract:
+            # Módulo 12: a comparação preenche o grid_step ausente com o
+            # padrão seguro (ver team.with_default_grid_step), para que
+            # contratos construídos antes do módulo 12 — que não declaram
+            # resolução — continuem comparáveis semanticamente.
+            if with_default_grid_step(message_contract) != with_default_grid_step(self.payload_contract):
                 raise ValueError("Contrato semântico do payload cooperativo incompatível.")
             sender_code = (
                 roster[message.sender_id] / max(1, len(self.member_ids) - 1)

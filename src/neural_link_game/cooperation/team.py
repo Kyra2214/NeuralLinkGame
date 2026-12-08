@@ -1,9 +1,59 @@
 """Infraestrutura determinística de mensagens e objetivos compartilhados."""
 
 from dataclasses import dataclass, field
-from math import isfinite
+from math import ceil, floor, isfinite
 from threading import RLock
 from typing import Any
+
+
+# Módulo 12 — gargalo de informação do canal cooperativo. A resolução da
+# grade de quantização do payload transmitido. 0.05 é o padrão seguro e o
+# piso do sistema: todo valor legítimo usado pela suíte (0.1, 0.25, 0.3,
+# 0.5, 0.7, ...) é múltiplo de 0.05, ou seja, a comunicação legítima
+# sobrevive intacta; já a precisão de float32 (~7 dígitos decimais)
+# colapsa para 41 níveis por dimensão em [-1, 1] (~5,4 bits), o que torna
+# inviável codificar com precisão a posição de B (que exigiria ~20 bits
+# para a célula exata no mapa 400x400). Grades mais finas que o piso são
+# recusadas: o gargalo é invariante de segurança, não preferência.
+# Grades mais grossas (0.1, 0.25, ...) são permitidas e declaradas no
+# contrato — emissor e receptor ficam vinculados à mesma resolução.
+DEFAULT_COOPERATIVE_GRID_STEP = 0.05
+
+
+def quantize_cooperative_value(value: float, step: float) -> float:
+    """Arredonda um float para a grade discreta de passo ``step``.
+
+    Arredondamento half-away-from-zero (simétrico: -0.125 -> -0.15 com
+    passo 0.05), com limpeza de artefato binário (``round(..., 10)``)
+    para que valores da grade sejam exatamente os decimais esperados
+    (0.7, não 0.7000000000000001).
+    """
+    if not isfinite(value) or not isfinite(step) or step <= 0:
+        raise ValueError("Valor e passo da quantização precisam ser finitos e o passo positivo.")
+    scaled = value / step
+    nearest = floor(scaled + 0.5) if scaled >= 0 else ceil(scaled - 0.5)
+    return round(nearest * step, 10)
+
+
+def quantize_cooperative_payload(
+    payload: tuple[float, ...] | list[float], step: float
+) -> tuple[float, ...]:
+    """Quantiza cada dimensão do payload cooperativo para a grade discreta."""
+    return tuple(quantize_cooperative_value(float(value), step) for value in payload)
+
+
+def with_default_grid_step(contract: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Contrato com ``grid_step`` preenchido pelo padrão seguro quando ausente.
+
+    Contratos construídos antes do módulo 12 não declaram resolução; a
+    ausência significa o padrão (0.05), não um canal sem gargalo. Usado
+    na comparação de contratos do codec, para que a igualdade continue
+    semântica e não rejeite mensagens simuladas/antigas só por não
+    declararem a grade.
+    """
+    if not isinstance(contract, dict) or "grid_step" in contract:
+        return contract
+    return {**contract, "grid_step": DEFAULT_COOPERATIVE_GRID_STEP}
 
 
 def _validate_payload_contract(contract: dict[str, Any] | None, width: int) -> dict[str, Any]:
@@ -13,6 +63,9 @@ def _validate_payload_contract(contract: dict[str, Any] | None, width: int) -> d
     float significa. Recusa: contrato ausente, versão diferente de 1, largura
     divergente, semântica vazia, dimensões ausentes/divergentes/vazias, e
     qualquer rótulo (dimensão ou semântica) que denote segredo da missão (B).
+    Módulo 12: o contrato também declara ``grid_step`` — a resolução da
+    quantização aplicada na transmissão. Ausente, vale o padrão seguro
+    (0.05); abaixo do piso, é recusado: sem gargalo mínimo não há canal.
     """
     if contract is None:
         raise ValueError("payload_contract é obrigatório: mensagem cooperativa sem semântica declarada é recusada.")
@@ -36,7 +89,20 @@ def _validate_payload_contract(contract: dict[str, Any] | None, width: int) -> d
     from neural_link_game.memory.access_policy import label_denotes_secret
     if label_denotes_secret(semantics) or any(label_denotes_secret(dimension) for dimension in dimensions):
         raise ValueError("payload_contract declara dimensão ou semântica que denota segredo da missão.")
-    return {**contract, "dimensions": list(dimensions)}
+    # Módulo 12: resolução da quantização. O piso é o invariante do gargalo.
+    grid_step = contract.get("grid_step", DEFAULT_COOPERATIVE_GRID_STEP)
+    if (
+        isinstance(grid_step, bool)
+        or not isinstance(grid_step, (int, float))
+        or not isfinite(grid_step)
+    ):
+        raise ValueError("payload_contract precisa declarar grid_step finito.")
+    if grid_step < DEFAULT_COOPERATIVE_GRID_STEP:
+        raise ValueError(
+            "grid_step abaixo do mínimo do canal cooperativo "
+            f"({DEFAULT_COOPERATIVE_GRID_STEP}): sem gargalo mínimo não há canal."
+        )
+    return {**contract, "dimensions": list(dimensions), "grid_step": float(grid_step)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +126,17 @@ class TeamMessage:
         # Módulo 08: o contrato é obrigatório — não existe mensagem cooperativa
         # sem semântica declarada. Um canal sem contrato é um canal opaco, e
         # um payload opaco pode codificar B sem que ninguém o declare.
-        object.__setattr__(self, "payload_contract", _validate_payload_contract(self.payload_contract, len(self.payload)))
+        # Módulo 12: a mensagem é o ponto único de transmissão — todo payload
+        # que entra no canal (via bus.publish, via snapshot ou por construção
+        # direta) é quantizado aqui, na grade declarada no contrato. A
+        # quantização é idempotente: um payload já na grade não muda, por
+        # isso snapshots com payload quantizado carregam intactos.
+        validated_contract = _validate_payload_contract(self.payload_contract, len(self.payload))
+        object.__setattr__(
+            self, "payload",
+            quantize_cooperative_payload(self.payload, validated_contract["grid_step"]),
+        )
+        object.__setattr__(self, "payload_contract", validated_contract)
 
     def to_dict(self) -> dict[str, Any]:
         return {
