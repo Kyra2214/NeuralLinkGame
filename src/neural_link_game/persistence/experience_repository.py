@@ -7,6 +7,54 @@ import time
 from pathlib import Path
 from typing import Any
 
+from neural_link_game.engine.recording import (
+    redact_snapshot_position,
+    redacted_episode_document,
+)
+
+
+def _redacted_record_json(raw: Any) -> Any:
+    """Visão legível de um ``record_json`` armazenado (módulo 25, F1).
+
+    A mesma redação da leitura canónica (:func:`recording.load_episode_record`),
+    sem segunda redação: o ``search()``/``export_json()`` devolviam o
+    ``record_json`` v1 cru — bypass do módulo 16. O documento em disco (ou
+    no SQLite) nunca é reescrito; só a visão devolvida é redigida. Um
+    ``record_json`` que não é JSON válido ou não é objeto volta como está
+    (não há o que redigir sem.parse-lo; a validação de armazenamento, quando
+    existe, continua a ser feita sobre os bytes crus).
+    """
+    if not isinstance(raw, str):
+        return raw
+    try:
+        document = json.loads(raw)
+    except (json.JSONDecodeError, TypeError, UnicodeDecodeError):
+        return raw
+    if not isinstance(document, dict):
+        return raw
+    view = redacted_episode_document(document)
+    if view == document:
+        # Nada a redigir (nem marca de legado): o round-trip preserva os
+        # bytes exatamente como armazenados.
+        return raw
+    return _encode(view)
+
+
+def _redacted_final_state(state: Any, outcome: Any) -> Any:
+    """Redige ``transform.position`` do estado final de uma linha episódica.
+
+    A mesma regra da leitura canónica: o episódio venceu (``outcome ==
+    "success"``) ou o resultado é desconhecido (ausente/vazio — falha
+    fechada para legados). Outras formas de estado passam intactas.
+    """
+    if not isinstance(state, dict):
+        return state
+    if outcome == "success" or outcome is None or (
+        isinstance(outcome, str) and not outcome.strip()
+    ):
+        return redact_snapshot_position(state)
+    return state
+
 
 _SCHEMA_VERSION = 2
 # Versões de envelope episode_record aceitas na importação/exportação:
@@ -320,6 +368,13 @@ class EpisodeMemoryRepository:
             ):
                 raw = item.pop(column)
                 item[column.removesuffix("_json")] = json.loads(raw)
+            # Módulo 25 (F1): a leitura devolve a visão redigida — o
+            # record_json cru (v1) e a posição final do estado final não
+            # viajam para o leitor. O documento armazenado não muda.
+            item["record_json"] = _redacted_record_json(item.get("record_json"))
+            item["final_state"] = _redacted_final_state(
+                item.get("final_state"), item.get("outcome")
+            )
             results.append(item)
         return tuple(results)
 
@@ -359,6 +414,12 @@ class EpisodeMemoryRepository:
             ):
                 raw = item.pop(column)
                 item[column.removesuffix("_json")] = json.loads(raw)
+            # Módulo 25 (F1): como em search() — a exportação devolve a
+            # visão redigida, nunca os bytes v1 crus.
+            item["record_json"] = _redacted_record_json(item.get("record_json"))
+            item["final_state"] = _redacted_final_state(
+                item.get("final_state"), item.get("outcome")
+            )
             records.append(item)
         return _encode(
             {

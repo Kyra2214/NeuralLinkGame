@@ -35,6 +35,115 @@ from neural_link_game.memory.access_policy import classify_identifier, classify_
 from neural_link_game.persistence.json_document import encode_document
 
 
+def redact_snapshot_position(state: Any) -> Any:
+    """Cópia de um estado individual com ``transform.position`` redigido.
+
+    Só toca a forma do ``IndividualSnapshot`` (``{"transform": {"position":
+    {...}}}``) — outras formas passam intactas, por identidade. A posição
+    vira o marcador ``{"redacted": True}`` (o resto do estado — rotação,
+    escala, corpo, cérebro, score — fica). Idempotente: uma posição já
+    redigida devolve o próprio estado, sem cópia.
+    """
+    if not isinstance(state, dict):
+        return state
+    transform = state.get("transform")
+    if not isinstance(transform, dict):
+        return state
+    position = transform.get("position")
+    if not isinstance(position, dict) or position == {"redacted": True}:
+        return state
+    view = dict(state)
+    view["transform"] = {**transform, "position": {"redacted": True}}
+    return view
+
+
+def _redact_episode_positions(payload_view: dict[str, Any]) -> dict[str, bool]:
+    """Redige a posição final de um payload de episódio (módulo 25).
+
+    Recebe uma CÓPIA do payload e muta-a (nunca o original):
+
+    - ``trajectory``: remove o último ponto. O ponto final de um episódio
+      vencido É B (só se vence estando sobre B); o resto do caminho é dado
+      de auditoria legítimo e fica. (Residual documentado: o penúltimo
+      ponto fica a um passo de B — a trajetória, por desenho, aponta para
+      onde o agente terminou; o que some é B exato.)
+    - ``individual_state.final``: redige ``transform.position`` (o resto do
+      estado final fica).
+
+    Devolve o que foi redigido (para o marcador de auditoria e para a
+    idempotência — reler uma visão já redigida não remove outro ponto).
+    """
+    redacted: dict[str, bool] = {}
+    trajectory = payload_view.get("trajectory")
+    if isinstance(trajectory, list) and trajectory:
+        payload_view["trajectory"] = list(trajectory[:-1])
+        redacted["trajectory_final_redacted"] = True
+    state = payload_view.get("individual_state")
+    if isinstance(state, dict):
+        final = state.get("final")
+        if isinstance(final, dict):
+            new_final = redact_snapshot_position(final)
+            if new_final is not final:
+                payload_view["individual_state"] = {**state, "final": new_final}
+                redacted["final_position_redacted"] = True
+    return redacted
+
+
+def _episode_final_is_secret(payload: Mapping[str, Any], redaction: Mapping[str, Any]) -> bool:
+    """True quando a posição final do payload deve ser redigida na leitura.
+
+    - ``outcome == "success"``: o ponto final É B.
+    - outcome ausente ou não-texto: documento legado/estrangeiro de
+      resultado desconhecido — falha fechada.
+    - qualquer outro outcome explícito (``"failure"``, ``"timeout"``,
+      ``"completed"``): o agente demonstrably não terminou sobre B — fica.
+    - já marcado (``trajectory_final_redacted``): não re-redigir
+      (idempotência — a releitura não pode remover outro ponto).
+    """
+    if redaction.get("trajectory_final_redacted") is True:
+        return False
+    outcome = payload.get("outcome")
+    if outcome == "success":
+        return True
+    return not isinstance(outcome, str) or not outcome.strip()
+
+
+def _redact_bare_episode_document(document: dict[str, Any]) -> dict[str, Any]:
+    """Visão legível de um documento de episódio sem envelope (módulo 25, F2).
+
+    Documentos pré-envelope (sem ``kind == "episode_record"``) voltavam
+    como estão — sem redação nenhuma. A heurística é conservadora: só é
+    tratado como payload de episódio o dicionário com ``"events"`` no nível
+    superior (a forma de ``EpisodeRecorder.to_dict()`` sem o envelope);
+    qualquer outro documento opaco continua intacto. Nele, os eventos são
+    redigidos por entrada (a mesma :func:`redact_recorded_event` dos
+    envelopes v1) e a posição final segue a mesma regra de
+    :func:`redacted_episode_document` — com a marca ``"redaction"`` a
+    assinalar o que foi redigido nesta leitura. O arquivo em disco nunca é
+    alterado.
+    """
+    if not isinstance(document.get("events"), list):
+        return dict(document)
+    view = dict(document)
+    view["events"] = [
+        redact_recorded_event(item) if isinstance(item, Mapping) else item
+        for item in document["events"]
+    ]
+    redaction: dict[str, Any] = (
+        dict(view["redaction"])
+        if isinstance(view.get("redaction"), dict)
+        else {}
+    )
+    if _episode_final_is_secret(view, redaction):
+        redaction.update(_redact_episode_positions(view))
+    # O documento é legado por definição (sem envelope): a marca é
+    # incondicional quando o documento qualifica como payload de episódio.
+    redaction["legacy_unredacted"] = True
+    redaction["events_redacted_on_read"] = True
+    view["redaction"] = redaction
+    return view
+
+
 def redact_recorded_event(event: Mapping[str, Any]) -> dict[str, Any]:
     """Visão legível de um evento gravado (dicionário) — redação por metade.
 
@@ -82,19 +191,26 @@ def redacted_episode_document(document: Mapping[str, Any]) -> dict[str, Any]:
     """Visão legível de um documento de episódio já decodificado.
 
     Documentos que não são envelopes ``episode_record`` (registros
-    pré-envelope, opacos) voltam como estão: não há eventos conhecidos
-    para redigir. Para envelopes, os eventos passam por
-    :func:`redact_recorded_event` — idempotente para arquivos da versão 2
-    (já redigidos na escrita) e restritivo para arquivos legados.
+    pré-envelope) passam pela heurística de
+    :func:`_redact_bare_episode_document` — eventos e posição final
+    redigidos por entrada (módulo 25, F2); só documentos sem ``"events"``
+    no nível superior voltam como estão. Para envelopes, os eventos passam
+    por :func:`redact_recorded_event` — idempotente para arquivos da versão
+    2 (já redigidos na escrita) e restritivo para arquivos legados.
 
-    Um envelope legado (``schema_version`` diferente de 2, ou ausente) é
-    marcado no payload com ``"redaction"``: ``legacy_unredacted`` indica
-    que o arquivo nasceu sem redação e ``events_redacted_on_read`` que os
-    eventos foram redigidos nesta leitura. O documento armazenado nunca é
-    alterado — a marca vive só na visão de leitura.
+    Posição final (módulo 25, E1): quando o episódio venceu (ou o resultado
+    é desconhecido — falha fechada para legados), o último ponto da
+    trajetória e ``individual_state.final.transform.position`` são redigidos
+    — o ponto final de um episódio vencido É B, e a posição final também.
+    A marca ``"redaction"`` assinala o que foi redigido nesta leitura (e
+    torna a releitura idempotente: uma visão já redigida não perde outro
+    ponto). O documento armazenado nunca é alterado — a marca vive só na
+    visão de leitura.
     """
-    if not isinstance(document, dict) or document.get("kind") != "episode_record":
-        return dict(document) if isinstance(document, dict) else document
+    if not isinstance(document, dict):
+        return document
+    if document.get("kind") != "episode_record":
+        return _redact_bare_episode_document(document)
     payload = document.get("payload")
     if not isinstance(payload, dict):
         return dict(document)
@@ -106,16 +222,25 @@ def redacted_episode_document(document: Mapping[str, Any]) -> dict[str, Any]:
             redact_recorded_event(item) if isinstance(item, Mapping) else item
             for item in events
         ]
+    redaction: dict[str, Any] = (
+        dict(payload_view["redaction"])
+        if isinstance(payload_view.get("redaction"), dict)
+        else {}
+    )
+    if _episode_final_is_secret(payload_view, redaction):
+        redaction.update(_redact_episode_positions(payload_view))
     version = document.get("schema_version")
     if version != EpisodeRecorder.SCHEMA_VERSION:
-        payload_view["redaction"] = {
+        redaction.update({
             "schema_version": (
                 version if isinstance(version, int) and not isinstance(version, bool)
                 else None
             ),
             "legacy_unredacted": True,
             "events_redacted_on_read": True,
-        }
+        })
+    if redaction:
+        payload_view["redaction"] = redaction
     view["payload"] = payload_view
     return view
 
@@ -322,7 +447,15 @@ class EpisodeRecorder:
         self.detach()
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        # Redação na escrita (módulo 25, E1 — a mesma da leitura, sem
+        # segunda redação): quando o episódio venceu, o último ponto da
+        # trajetória e a posição do estado final SÃO B — não viajam no
+        # arquivo. O resultado ao vivo (EpisodeResult.trajectory) não passa
+        # por aqui: é a trajetória do runner, não a do arquivo. Episódios
+        # não vencidos (ou ainda sem resultado) guardam a trajetória
+        # integral — o último ponto não é B. A marca "redaction" torna a
+        # leitura idempotente (o ponto já removido não é removido outra vez).
+        payload: dict[str, Any] = {
             "metadata": dict(self._metadata),
             "events": list(self._events),
             "observations": list(self._observations),
@@ -332,10 +465,23 @@ class EpisodeRecorder:
             "outcome": self._outcome,
             "final_tick": self._final_tick,
             "individual_state": {
-                "initial": self._initial_individual_state,
-                "final": self._final_individual_state,
+                "initial": (
+                    dict(self._initial_individual_state)
+                    if isinstance(self._initial_individual_state, dict)
+                    else self._initial_individual_state
+                ),
+                "final": (
+                    dict(self._final_individual_state)
+                    if isinstance(self._final_individual_state, dict)
+                    else self._final_individual_state
+                ),
             },
         }
+        if self._outcome == "success":
+            flags = _redact_episode_positions(payload)
+            if flags:
+                payload["redaction"] = flags
+        return payload
 
     def to_json(self) -> str:
         return encode_document(

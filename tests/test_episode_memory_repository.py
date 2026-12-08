@@ -414,7 +414,18 @@ def test_import_preserves_legacy_episode_envelope_without_identity_metadata(tmp_
     })
     repository = EpisodeMemoryRepository(tmp_path / "episodes.sqlite3")
     assert repository.import_json(_export_with_record_json(record_json)) == 1
-    assert repository.search()[0]["record_json"] == record_json
+    # Os bytes armazenados são preservados (append-only); a visão de
+    # leitura (módulo 25) marca o envelope legado como restrito.
+    import sqlite3
+    connection = sqlite3.connect(tmp_path / "episodes.sqlite3")
+    stored_bytes = connection.execute(
+        "SELECT record_json FROM individual_episodes"
+    ).fetchone()[0]
+    connection.close()
+    assert stored_bytes == record_json
+    view = json.loads(repository.search()[0]["record_json"])
+    assert view["payload"]["redaction"]["legacy_unredacted"] is True
+    assert view["payload"]["events"] == [{"name": "legacy.event"}]
 
 
 def test_export_rejects_internal_episode_identity_conflict(tmp_path):

@@ -301,9 +301,17 @@ def test_import_of_legacy_record_is_accepted_but_read_as_restricted(tmp_path):
     })
     repository = EpisodeMemoryRepository(tmp_path / "episodes.sqlite3")
     assert repository.import_json(_export_with_record_json(legacy)) == 1
-    # A importação preserva os bytes (append-only, sem reescrever história)...
-    assert repository.search()[0]["record_json"] == legacy
-    # ...mas a leitura trata o arquivo legado como restrito.
+    # A importação preserva os bytes (append-only, sem reescrever história):
+    # a verificação é feita sobre os bytes armazenados, não sobre a visão
+    # de leitura (módulo 25: search() devolve a visão redigida).
+    import sqlite3
+    connection = sqlite3.connect(tmp_path / "episodes.sqlite3")
+    stored_bytes = connection.execute(
+        "SELECT record_json FROM individual_episodes"
+    ).fetchone()[0]
+    connection.close()
+    assert stored_bytes == legacy
+    # ...e a leitura trata o arquivo legado como restrito.
     payload = load_episode_record(repository.search()[0]["record_json"])
     assert payload["events"][0]["payload"] == {"redacted": True}
     assert payload["redaction"]["legacy_unredacted"] is True
