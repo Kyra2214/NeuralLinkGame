@@ -35,6 +35,41 @@ def test_legacy_event_producer_remains_compatible():
     assert event.payload == {"extension": "kept"}
 
 
+def test_normative_event_bus_requires_context_and_explicit_classification():
+    bus = EventBus(require_context=True)
+    with pytest.raises(ValueError, match="contexto e classificação explícitos"):
+        bus.publish(0, "runtime", {})
+    assert bus.sequence == 0
+
+    with pytest.raises(ValueError, match="contexto e classificação explícitos"):
+        bus.publish(0, "runtime", {}, experiment_id="exp-a", episode_id="ep-a")
+    assert bus.sequence == 0
+
+    event = bus.publish(
+        0,
+        "runtime",
+        {"ok": True},
+        experiment_id="exp-a",
+        episode_id="ep-a",
+        access_class=AccessClass.PUBLIC,
+    )
+    assert event.sequence == 1
+    assert event.experiment_id == "exp-a"
+
+
+def test_normative_event_bus_rejects_blank_identity():
+    bus = EventBus(require_context=True)
+    with pytest.raises(ValueError, match="experiment_id"):
+        bus.publish(
+            0,
+            "runtime",
+            {},
+            experiment_id=" ",
+            episode_id="ep-a",
+            access_class=AccessClass.PUBLIC,
+        )
+
+
 def test_unknown_metadata_fails_without_silent_loss():
     with pytest.raises(ValueError, match="Metadados de evento desconhecidos"):
         EventBus().publish(0, "x", {}, private_hint="secret")

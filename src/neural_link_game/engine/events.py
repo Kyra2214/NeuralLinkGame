@@ -82,11 +82,14 @@ class DispatchFailure:
 class EventBus:
     """Fila FIFO de eventos com ordem de publicação estável."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, require_context: bool = False) -> None:
+        if type(require_context) is not bool:
+            raise ValueError("require_context deve ser booleano.")
         self._queue: deque[WorldEvent] = deque()
         self._handlers: dict[str, list[EventHandler]] = {}
         self._failures: list[DispatchFailure] = []
         self._sequence = 0
+        self.require_context = require_context
 
     def subscribe(self, event_name: str, handler: EventHandler) -> None:
         if not event_name:
@@ -107,7 +110,6 @@ class EventBus:
             raise ValueError("tick não pode ser negativo.")
         if not event_name:
             raise ValueError("event_name não pode ser vazio.")
-        self._sequence += 1
         allowed = {
             "experiment_id", "episode_id", "actor_id", "target_id", "decision_id",
             "action_id", "consequence", "access_class", "schema_version", "provenance",
@@ -115,6 +117,23 @@ class EventBus:
         unknown = set(metadata) - allowed
         if unknown:
             raise ValueError(f"Metadados de evento desconhecidos: {sorted(unknown)}")
+        if self.require_context:
+            missing = tuple(
+                name for name in ("experiment_id", "episode_id", "access_class")
+                if name not in metadata or metadata[name] is None
+            )
+            if missing:
+                raise ValueError(
+                    "Publicação normativa exige contexto e classificação explícitos: "
+                    + ", ".join(missing)
+                )
+            for name in ("experiment_id", "episode_id"):
+                value = metadata[name]
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{name} deve ser texto não vazio em publicação normativa.")
+            if not isinstance(metadata["access_class"], AccessClass):
+                raise ValueError("access_class deve ser AccessClass em publicação normativa.")
+        self._sequence += 1
         event = WorldEvent(self._sequence, tick, event_name, dict(payload), **metadata)
         self._queue.append(event)
         return event

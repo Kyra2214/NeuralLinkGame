@@ -484,3 +484,15 @@ Este módulo não implementa o ciclo individual da Fase 2, não fecha a polític
 **Etapa concluída:** snapshots e checkpoints vinculados a um experimento preservam e validam identidade/proveniência, com compatibilidade legada explícita.
 
 **Próxima unidade prevista:** tornar contexto e classificação obrigatórios nos produtores genéricos antes da persistência/entrega, separadamente da política de acesso para sensores orientados a B.
+
+### Implementação incremental — modo normativo de contexto em produtores genéricos
+
+O módulo 0.19 adicionou `EventBus(require_context=True)`. Nesse modo, a publicação exige `experiment_id`, `episode_id` e `access_class` explícitos e válidos; uma publicação rejeitada não avança a sequência. Metadados desconhecidos continuam falhando de forma observável. `EventBus()` sem a opção permanece compatível com produtores legados, sem transformar compatibilidade histórica em evidência de conformidade normativa.
+
+Evidência: `audit-notes/module-00-19-strict-event-context.md`; regressões focadas: **14 passed**; suíte completa: **2.299 passed, 33 subtests passed**; compilação e `git diff --check` aprovados.
+
+O modo estrito ainda não foi ativado globalmente: o fluxo real de `EpisodeRunner` não recebe uniformemente o `experiment_id` da sessão/coordenador. Não se declarou o portão fechado nem se misturou esta dependência com a política de sensores orientados a B.
+
+**Etapa concluída:** existe uma barreira genérica verificável para contexto e classificação obrigatórios, com compatibilidade legada explícita.
+
+**Próxima unidade prevista:** propagar o `experiment_id` canônico do experimento/coordenador aos episódios e ativar o modo normativo nos fluxos reais, mantendo bootstrap e legados distinguíveis.
