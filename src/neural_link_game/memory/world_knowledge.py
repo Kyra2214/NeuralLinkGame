@@ -10,6 +10,7 @@ import math
 import sqlite3
 import threading
 import time
+import uuid
 import weakref
 from collections import deque
 from contextlib import contextmanager
@@ -154,6 +155,7 @@ class WorldKnowledgeMemory:
         self._handles = _Handles()
         self._finalizer = weakref.finalize(self, self._handles.close_all)
         self._round_depth = 0
+        self._round_operation_id: str | None = None
         self._totals: dict[str, float] = {name: 0 for name in _COUNTERS}
         self._totals.update({name: 0.0 for name in _SECONDS})
         self._rounds = {"count": 0, "operations": 0, "transactions": 0,
@@ -306,18 +308,35 @@ class WorldKnowledgeMemory:
 
     # ------------------------------------------------------------------ rodada
     @contextmanager
-    def round(self) -> Iterator["WorldKnowledgeMemory"]:
+    def round(self, *, operation_id: str | None = None) -> Iterator["WorldKnowledgeMemory"]:
         """Agrupa as gravações de uma rodada numa única transação por arquivo.
 
         Reentrante: só a rodada mais externa confirma. Se o bloco levanta exceção, as
         gravações da rodada são desfeitas (a geração interrompida não vale). No modo sem
         conexão persistente a rodada é apenas contada e cada operação confirma na hora.
+        ``operation_id`` identifica a rodada no journal de cada arquivo quando há mais de
+        uma conexão; a presença do marcador após reinício prova o commit daquele arquivo.
         """
+        if operation_id is not None and (
+            not isinstance(operation_id, str) or not operation_id.strip()
+        ):
+            raise ValueError("operation_id deve ser texto não vazio ou None.")
         with self._lock:
+            if self._round_depth > 0:
+                if operation_id is not None and operation_id != self._round_operation_id:
+                    raise ValueError("Rodadas aninhadas devem compartilhar o operation_id.")
+            elif operation_id is not None:
+                previous = self.operation_status(operation_id)
+                if previous["status"] != "not_found":
+                    raise ValueError(
+                        "operation_id já possui marcador persistido; reconcilie a operação "
+                        "antes de tentar outra gravação."
+                    )
             if self._round_depth == 0:
                 self._round_start = {
                     name: float(value) for name, value in self._totals.items()
                 }
+                self._round_operation_id = operation_id or uuid.uuid4().hex
             self._round_depth += 1
         try:
             yield self
@@ -348,6 +367,22 @@ class WorldKnowledgeMemory:
             committed_keys: list[str] = []
             rolled_back_keys: list[str] = []
             failed_key: str | None = None
+            if not failed and self._round_operation_id is not None:
+                for key in sorted(self._handles.begun):
+                    connection = self._handles.connections.get(key)
+                    if connection is None:
+                        continue
+                    try:
+                        connection.execute(
+                            "INSERT OR IGNORE INTO world_knowledge_operations "
+                            "(operation_id, state, recorded_at) VALUES (?, 'committed', ?)",
+                            (self._round_operation_id, time.time()),
+                        )
+                    except sqlite3.Error as exc:
+                        error = exc
+                        failed = True
+                        failed_key = key
+                        break
             for key in sorted(self._handles.begun):
                 connection = self._handles.connections.get(key)
                 if connection is None:
@@ -388,15 +423,59 @@ class WorldKnowledgeMemory:
                 "failed_file": failed_key,
             })
             if flush_error is not None:
+                self._round_operation_id = None
                 raise flush_error
             if error is not None:
                 if failed_key is not None and committed_keys:
+                    self._round_operation_id = None
                     raise PartialCommitError(
                         error, committed=tuple(committed_keys),
                         rolled_back=tuple(rolled_back_keys), failed=failed_key,
                     ) from error
-                if not failed:
-                    raise error
+                self._round_operation_id = None
+                raise error
+            self._round_operation_id = None
+
+    def operation_status(self, operation_id: str) -> dict[str, Any]:
+        """Reconcilia o marcador durável da operação em cada arquivo SQLite.
+
+        A consulta é deliberadamente diagnóstica: ``partial`` significa que um arquivo
+        confirmou a operação e outro não. Não desfaz dados já confirmados nem executa retry
+        automático, pois SQLite não fornece atomicidade global entre os arquivos.
+        """
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise ValueError("operation_id deve ser texto não vazio.")
+        with self._lock:
+            kinds = ["main"]
+            if self.chat_database_path != self.database_path:
+                kinds.append("chat")
+            records: dict[str, dict[str, Any] | None] = {}
+            for kind in kinds:
+                with self._read(kind) as connection:
+                    row = connection.execute(
+                        "SELECT operation_id, state, recorded_at FROM world_knowledge_operations "
+                        "WHERE operation_id=?",
+                        (operation_id,),
+                    ).fetchone()
+                records[kind] = None if row is None else {
+                    "operation_id": row["operation_id"],
+                    "state": row["state"],
+                    "recorded_at": row["recorded_at"],
+                }
+            committed = [kind for kind, record in records.items() if record is not None]
+            pending = [kind for kind, record in records.items() if record is None]
+            status = (
+                "committed" if committed and not pending
+                else "partial" if committed
+                else "not_found"
+            )
+            return {
+                "operation_id": operation_id,
+                "status": status,
+                "committed_files": committed,
+                "pending_files": pending,
+                "records": records,
+            }
 
     def _record_round(self) -> None:
         delta = {
@@ -502,6 +581,11 @@ class WorldKnowledgeMemory:
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS world_knowledge_metadata (
                     key TEXT PRIMARY KEY, value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS world_knowledge_operations (
+                    operation_id TEXT PRIMARY KEY,
+                    state TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS collective_messages (
                     message_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -656,6 +740,11 @@ class WorldKnowledgeMemory:
                 CREATE TABLE IF NOT EXISTS world_knowledge_metadata (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS world_knowledge_operations (
+                    operation_id TEXT PRIMARY KEY,
+                    state TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS cell_observations (
                     observation_id INTEGER PRIMARY KEY AUTOINCREMENT,

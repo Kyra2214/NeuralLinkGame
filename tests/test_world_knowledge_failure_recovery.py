@@ -95,8 +95,9 @@ def test_second_file_commit_failure_reports_partial_state(tmp_path):
     knowledge = tmp_path / "world.sqlite3"
     chat = tmp_path / "chat.sqlite3"
     memory = WorldKnowledgeMemory(knowledge, chat_database_path=chat)
+    operation_id = "round-partial-001"
     with pytest.raises(PartialCommitError) as raised:
-        with memory.round():
+        with memory.round(operation_id=operation_id):
             memory.record_cell_observation(
                 map_id="map", cell_x=1, cell_y=0, attributes={"seen": True},
                 individual_id="agent", generation=0, episode_id="ep", tick=1,
@@ -118,6 +119,41 @@ def test_second_file_commit_failure_reports_partial_state(tmp_path):
     assert stats["last_round"]["committed_files"] == ["chat"]
     assert stats["last_round"]["rolled_back_files"] == ["main"]
     assert stats["last_round"]["failed_file"] == "main"
+    operation = memory.operation_status(operation_id)
+    assert operation["status"] == "partial"
+    assert operation["committed_files"] == ["chat"]
+    assert operation["pending_files"] == ["main"]
     assert _count(knowledge, "cell_observations") == 0
     assert _count(chat, "collective_messages") == 1
+    memory.close()
+    reopened = WorldKnowledgeMemory(knowledge, chat_database_path=chat)
+    assert reopened.operation_status(operation_id)["status"] == "partial"
+    with pytest.raises(ValueError, match="operation_id já possui marcador"):
+        with reopened.round(operation_id=operation_id):
+            pass
+    reopened.close()
+
+
+def test_operation_journal_marks_both_files_after_success(tmp_path):
+    memory = WorldKnowledgeMemory(
+        tmp_path / "world.sqlite3", chat_database_path=tmp_path / "chat.sqlite3"
+    )
+    operation_id = "round-complete-001"
+    with memory.round(operation_id=operation_id):
+        memory.record_cell_observation(
+            map_id="map", cell_x=2, cell_y=0, attributes={"seen": True},
+            individual_id="agent", generation=0, episode_id="ep", tick=2,
+        )
+        memory.queue_message(
+            map_id="map", sender_id="agent", generation=0, episode_id="ep",
+            tick=2, message_type="experience-note", payload={"summary": "complete"},
+            access_class=AccessClass.PUBLIC,
+        )
+    operation = memory.operation_status(operation_id)
+    assert operation["status"] == "committed"
+    assert operation["committed_files"] == ["main", "chat"]
+    assert operation["pending_files"] == []
+    with pytest.raises(ValueError, match="operation_id já possui marcador"):
+        with memory.round(operation_id=operation_id):
+            pass
     memory.close()

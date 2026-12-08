@@ -426,3 +426,11 @@ O módulo 0.12 revalidou a rodada de `WorldKnowledgeMemory` quando o conheciment
 Evidência: `audit-notes/module-00-12-multi-file-commit-observability.md`; regressão em `tests/test_world_knowledge_failure_recovery.py`; testes focados: **37 passed**; suíte completa: **2.291 passed, 33 subtests passed** em 73,52 s; compilação e `git diff --check` aprovados. A unidade não chama commits separados de transação global e não implementa ainda journal/outbox ou reconciliação automática.
 
 **Próxima unidade prevista:** definir protocolo de recuperação e idempotência para estado parcial multi-arquivo, com identidade de operação e registro recuperável, sem misturar tick cooperativo, snapshots ou aceitação individual de mensagens.
+
+### Unidade incremental — journal de operação e recuperação idempotente multi-arquivo
+
+O módulo 0.13 adicionou a tabela aditiva `world_knowledge_operations` aos bancos principal e de chat. `WorldKnowledgeMemory.round()` agora aceita `operation_id` explícito ou gera uma identidade única para a rodada externa, registrando o marcador dentro da transação de cada arquivo. `operation_status()` reconcilia os marcadores após reabertura e distingue `committed`, `partial` e `not_found`; reutilizar uma operação já registrada é recusado para evitar replay silencioso.
+
+Evidência: `audit-notes/module-00-13-operation-journal-recovery-idempotency.md`; regressão em `tests/test_world_knowledge_failure_recovery.py`; testes focados: **38 passed**; suíte completa: **2.292 passed, 33 subtests passed** em 75,07 s; compilação, serialização JSON do diagnóstico e `git diff --check` aprovados. A unidade não implementa atomicidade distribuída nem retry automático de uma operação ambígua.
+
+**Próxima unidade prevista:** auditar os efeitos de arquivamento entre chat e `CollectiveExperienceDeposit` em arquivos separados, incluindo cursor, lote, reinício e prevenção de duplicação/perda.
