@@ -3,7 +3,7 @@
 import functools
 import re
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import Enum
 from typing import Any, Callable, Mapping
 
@@ -30,6 +30,29 @@ _CLASS_RANK = {
     AccessClass.DEBUG: 3,
     AccessClass.MISSION_SECRET: 4,
 }
+
+
+# Retenção da fila de retry (módulo 15): um evento de conteúdo não-PUBLIC
+# não pode ficar retido indefinidamente na fila interna — o segredo só
+# permanece em memória enquanto houver uma entrega autorizada plausível.
+# A falha secreta é descartada (com registro SÓ METADADOS, ver
+# :class:`SecretFailureDrop`) quando o handler some, quando a autorização
+# se perde, ou quando acumula este número de tentativas de entrega
+# falhadas (a falha inicial conta como tentativa 1: o handler recebe 3
+# entregas no total). Falhas de conteúdo PUBLIC não têm teto: não
+# carregam segredo, e o retry após restore/re-assinatura precisa
+# continuar funcionando.
+_MAX_SECRET_FAILURE_ATTEMPTS = 3
+
+# Motivos de descarte de falha secreta (módulo 15): handler ausente no
+# retry, autorização perdida entre a falha e o retry, tentativas
+# esgotadas. "unknown" é o valor sanitizado para registros artesanais.
+_DROP_HANDLER_MISSING = "handler_missing"
+_DROP_AUTHORIZATION_LOST = "authorization_lost"
+_DROP_ATTEMPTS_EXHAUSTED = "attempts_exhausted"
+_DROP_REASONS = frozenset({
+    _DROP_HANDLER_MISSING, _DROP_AUTHORIZATION_LOST, _DROP_ATTEMPTS_EXHAUSTED,
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +83,27 @@ class WorldEvent:
             raise ValueError("access_class deve ser uma classificação explícita.")
         if isinstance(self.schema_version, bool) or self.schema_version < 1:
             raise ValueError("schema_version do evento deve ser positivo.")
+
+    def __repr__(self) -> str:
+        """Representação legível — nunca expõe conteúdo não-PUBLIC.
+
+        O ``__repr__`` gerado pelo dataclass incluía o payload e a
+        consequence completos: qualquer ``repr(event)`` / ``str(event)``
+        — log, depuração, ``print`` da fila interna — expunha o segredo
+        (módulo 15). A representação agora é a visão redigida
+        (:func:`_redacted_event`): cada metade cujo conteúdo não é PUBLIC
+        vira o marcador ``{"redacted": True}``; metade PUBLIC, identidade
+        e classe declarada continuam visíveis. É a mesma redação por
+        metade da propriedade ``failures`` (módulo 13). A redação é
+        avaliada no momento da chamada, então um evento reclassificado
+        depois (a política do módulo 01 é a mesma aqui) tem o repr
+        coerente com a classe atual do conteúdo.
+        """
+        view = _redacted_event(self)
+        parts = ", ".join(
+            f"{field.name}={getattr(view, field.name)!r}" for field in fields(view)
+        )
+        return f"{type(view).__name__}({parts})"
 
     def to_dict(self) -> dict[str, Any]:
         """Serializa o envelope sem descartar campos desconhecidos do payload."""
@@ -273,6 +317,16 @@ class DispatchFailure:
     A mensagem de erro é estruturada (módulo 14): tipo da exceção,
     handler, evento, sequência, tick e classes — nunca o texto livre da
     exceção (``str(exc)``), que pode incorporar segredo.
+
+    A serialização e a representação (módulo 15) também são redigidas:
+    :meth:`to_dict` e :meth:`__repr__` expõem o evento pela visão
+    redigida (:func:`_redacted_event`) — o registro interno era a última
+    superfície serializável com o evento inteiro.
+
+    ``attempts`` (módulo 15) conta as tentativas de entrega falhadas
+    deste registro (1 na falha inicial, +1 a cada retry falhado): é o
+    contador da política de retenção — falhas de conteúdo não-PUBLIC
+    são descartadas ao atingir ``_MAX_SECRET_FAILURE_ATTEMPTS``.
     """
 
     event: WorldEvent
@@ -280,13 +334,42 @@ class DispatchFailure:
     handler_name: str
     error_type: str
     error_message: str
+    attempts: int = 0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialização do registro — o evento é redigido (módulo 15).
+
+        O evento é serializado pela visão redigida
+        (:func:`_redacted_event`), a mesma da propriedade ``failures``:
+        nenhuma serialização do registro expõe conteúdo não-PUBLIC. Para
+        falhas de conteúdo PUBLIC a serialização continua fiel (nada é
+        redigido) — o snapshot e a restauração não mudam. O ``to_dict``
+        do registro interno era a última superfície serializável com o
+        evento inteiro: quem lesse o registro — ou o alimentasse num
+        snapshot artesanal — via o segredo.
+        """
         return {
-            "event": self.event.to_dict(), "event_name": self.event_name,
-            "handler_name": self.handler_name, "error_type": self.error_type,
+            "event": _redacted_event(self.event).to_dict(),
+            "event_name": self.event_name,
+            "handler_name": self.handler_name,
+            "error_type": self.error_type,
             "error_message": self.error_message,
+            "attempts": self.attempts,
         }
+
+    def __repr__(self) -> str:
+        """Representação legível — o evento aparece redigido (módulo 15).
+
+        O ``__repr__`` gerado pelo dataclass incluía o evento inteiro:
+        ``repr(failure)`` expunha o payload secreto. A representação
+        agora é a da visão redigida (:func:`_failure_view`), com o mesmo
+        formato de campos do dataclass.
+        """
+        view = _failure_view(self)
+        parts = ", ".join(
+            f"{field.name}={getattr(view, field.name)!r}" for field in fields(view)
+        )
+        return f"{type(view).__name__}({parts})"
 
 
 @dataclass(frozen=True, slots=True)
@@ -394,6 +477,69 @@ class ContentRefusal:
             raise ValueError("Registro de recusa inválido.") from exc
 
 
+@dataclass(frozen=True, slots=True)
+class SecretFailureDrop:
+    """Descarte de uma falha de conteúdo não-PUBLIC — SÓ METADADOS (módulo 15).
+
+    Contrapartida diagnóstica da política de retenção da fila de retry:
+    quando uma falha secreta é descartada — handler ausente no retry,
+    autorização perdida entre a falha e o retry, ou tentativas esgotadas
+    — o barramento registra SÓ ISTO: nome do evento, sequência, tick,
+    handler, classe do conteúdo, motivo e número de tentativas. O payload
+    nunca entra no registro (como :class:`ContentRefusal`, não há campo
+    de evento): o descarte é observável sem ressuscitar o segredo. Os
+    registros sobrevivem ao snapshot/restauração (chave
+    ``dropped_secret_failures``) e snapshots antigos, sem a chave,
+    continuam válidos.
+    """
+
+    event_name: str
+    sequence: int
+    tick: int
+    handler_name: str
+    content_class: str
+    reason: str
+    attempts: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "event_name": self.event_name,
+            "sequence": self.sequence,
+            "tick": self.tick,
+            "handler_name": self.handler_name,
+            "content_class": self.content_class,
+            "reason": self.reason,
+            "attempts": self.attempts,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "SecretFailureDrop":
+        """Reconstrói um registro de descarte — só metadados, sem payload.
+
+        A restauração não confia no texto livre do snapshot (módulo 14):
+        o nome do handler só é mantido se tiver forma de qualname e um
+        motivo desconhecido vira ``"unknown"`` — o registro é sanitizado,
+        não descartado.
+        """
+        if not isinstance(data, Mapping):
+            raise ValueError("Registro de descarte inválido.")
+        try:
+            reason = str(data.get("reason") or "unknown")
+            if reason not in _DROP_REASONS:
+                reason = "unknown"
+            return cls(
+                event_name=str(data["event_name"]),
+                sequence=int(data["sequence"]),
+                tick=int(data["tick"]),
+                handler_name=_handler_name_from_record(data.get("handler_name", "")),
+                content_class=str(data["content_class"]),
+                reason=reason,
+                attempts=max(0, int(data["attempts"])),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Registro de descarte inválido.") from exc
+
+
 def _redacted_event(event: WorldEvent) -> WorldEvent:
     """Visão legível de um evento sem expor conteúdo não-PUBLIC.
 
@@ -434,6 +580,7 @@ def _failure_view(failure: DispatchFailure) -> DispatchFailure:
         event=_redacted_event(failure.event),
         event_name=failure.event_name, handler_name=failure.handler_name,
         error_type=failure.error_type, error_message=failure.error_message,
+        attempts=failure.attempts,
     )
 
 
@@ -460,6 +607,10 @@ def _failure_from_dict(item: Any) -> DispatchFailure:
             error_type=error_type, handler_name=handler_name, event=event,
             content_class=_content_class(event),
         ),
+        # Contador de tentativas (módulo 15): registros legados, sem a
+        # chave, voltam com 0 — o teto de retenção passa a contar do
+        # restore em diante.
+        attempts=max(0, int(item.get("attempts", 0))),
     )
 
 
@@ -492,6 +643,12 @@ class EventBus:
         # o serializava no snapshot — o segredo ia parar no journal
         # externo e sobrevivia à restauração.
         self._content_refusals: list[ContentRefusal] = []
+        # Descartes de falhas secretas (módulo 15): registros SÓ METADADOS
+        # (:class:`SecretFailureDrop`, sem campo de evento) da política de
+        # retenção da fila de retry — o que foi descartado, por quê e após
+        # quantas tentativas. É a contrapartida diagnóstica do descarte:
+        # o segredo some da fila, mas o descarte fica observável.
+        self._dropped_secret_failures: list[SecretFailureDrop] = []
         self._sequence = 0
         self.require_context = require_context
 
@@ -509,6 +666,14 @@ class EventBus:
         RESTRICTED, MISSION_SECRET ou DEBUG por acidente. Quem precisa de
         mais — gravação de auditoria, visão do operador — declara o conjunto
         completo no ponto de assinatura.
+
+        Re-assinatura (módulo 15): a declaração mais recente é a
+        autorização vigente — re-assinar o mesmo handler com outro
+        conjunto SUBSTITUI o conjunto anterior (na mesma posição da
+        lista, sem mudar a ordem de entrega). Antes, a primeira
+        assinatura vencia em silêncio: re-assinar com um conjunto menor
+        não reduzia a autorização, e o retry continuava entregando o
+        evento secreto com o conjunto antigo.
         """
         if not event_name:
             raise ValueError("event_name não pode ser vazio.")
@@ -519,7 +684,11 @@ class EventBus:
             if not allowed or any(not isinstance(item, AccessClass) for item in allowed):
                 raise ValueError("allowed_access deve ser um conjunto não vazio de AccessClass.")
         handlers = self._handlers.setdefault(event_name, [])
-        if not any(registered == handler for registered, _ in handlers):
+        for index, (registered, _) in enumerate(handlers):
+            if registered == handler:
+                handlers[index] = (registered, allowed)
+                break
+        else:
             handlers.append((handler, allowed))
 
     def unsubscribe(self, event_name: str, handler: EventHandler) -> None:
@@ -588,11 +757,31 @@ class EventBus:
         allowed: frozenset[AccessClass],
         *,
         content_class: AccessClass | None = None,
-    ) -> None:
+        attempts: int = 0,
+    ) -> str:
+        """Entrega um evento a um handler; devolve o desfecho.
+
+        Desfechos: ``"delivered"`` (o handler executou sem exceção),
+        ``"refused_declared"`` (classe declarada fora do conjunto do
+        handler — recusa silenciosa, módulo 06), ``"refused_content"``
+        (classe do conteúdo acima do teto do handler — recusa registrada,
+        módulo 10), ``"failed"`` (o handler lançou exceção — nova falha
+        registrada para retry) ou ``"failed_dropped"`` (o handler lançou
+        exceção sobre conteúdo não-PUBLIC e o teto de tentativas foi
+        atingido — a falha é descartada com registro de descarte em vez
+        de voltar à fila, módulo 15). O desfecho existe para que
+        :meth:`retry_failed` saiba o que aconteceu com cada entrada sem
+        re-ler a fila — em particular, para registrar o descarte quando
+        a autorização se perdeu entre a falha e o retry.
+
+        ``attempts`` é o número de tentativas falhadas já registradas
+        para esta entrada (0 na entrega inicial; o contador do registro
+        no retry): a falha inicial conta como tentativa 1.
+        """
         # Autorização no ponto de acesso: evento fora das classes declaradas
         # pelo handler não é entregue — e não é falha, é recusa silenciosa.
         if event.access_class not in allowed:
-            return
+            return "refused_declared"
         # Verificação de conteúdo (módulo 10): a classe declarada nunca era
         # confrontada com o conteúdo — um produtor que publica
         # access_class=PUBLIC com goal_distance no payload entregaria o
@@ -606,7 +795,11 @@ class EventBus:
         # filtro por conjunto, como no módulo 06. A recusa é silenciosa
         # como a de autorização, mas é registrada no journal de recusas de
         # conteúdo (distinguível de erro de handler) e nunca vira exceção
-        # nem entrada de retry.
+        # nem entrada de retry. A autorização é reavaliada A CADA
+        # tentativa: o conjunto ``allowed`` aqui é o da assinatura vigente
+        # no momento da chamada — um handler re-assinado com um conjunto
+        # menor, ou removido e recriado com o mesmo qualname e menor
+        # autorização, é recusado no retry (módulo 15).
         if content_class is None:
             content_class = _content_class(event)
         max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
@@ -632,7 +825,7 @@ class EventBus:
                 content_class=content_class.value,
                 allowed_classes=tuple(sorted(item.value for item in allowed)),
             ))
-            return
+            return "refused_content"
         try:
             handler(event)
         except Exception as exc:  # noqa: BLE001 - falha é registrada para retry explícito
@@ -640,6 +833,23 @@ class EventBus:
             # nunca entra no registro — ver
             # :func:`_structured_error_message`.
             handler_name = _handler_name(handler)
+            new_attempts = attempts + 1
+            if (
+                _CLASS_RANK[content_class] > _CLASS_RANK[AccessClass.PUBLIC]
+                and new_attempts >= _MAX_SECRET_FAILURE_ATTEMPTS
+            ):
+                # Teto de retenção (módulo 15): a falha de conteúdo
+                # não-PUBLIC já acumulou tentativas demais sem entrega —
+                # descartada com registro SÓ METADADOS em vez de voltar
+                # à fila. A contrapartida diagnóstica é o registro de
+                # descarte (o que, quando, quem, quantas tentativas).
+                self._record_secret_drop(
+                    event_name=event.name, sequence=event.sequence,
+                    tick=event.tick, handler_name=handler_name,
+                    content_class=content_class,
+                    reason=_DROP_ATTEMPTS_EXHAUSTED, attempts=new_attempts,
+                )
+                return "failed_dropped"
             self._failures.append(DispatchFailure(
                 event=event,
                 event_name=event.name,
@@ -651,7 +861,33 @@ class EventBus:
                     event=event,
                     content_class=content_class,
                 ),
+                attempts=new_attempts,
             ))
+            return "failed"
+        return "delivered"
+
+    def _record_secret_drop(
+        self,
+        *,
+        event_name: str,
+        sequence: int,
+        tick: int,
+        handler_name: str,
+        content_class: AccessClass,
+        reason: str,
+        attempts: int,
+    ) -> None:
+        """Registra o descarte de uma falha secreta — SÓ METADADOS (módulo 15).
+
+        O registro (:class:`SecretFailureDrop`) não tem campo de evento:
+        o descarte é observável (o que foi descartado, por quê, após
+        quantas tentativas) sem ressuscitar o segredo.
+        """
+        self._dropped_secret_failures.append(SecretFailureDrop(
+            event_name=event_name, sequence=sequence, tick=tick,
+            handler_name=handler_name, content_class=content_class.value,
+            reason=reason, attempts=attempts,
+        ))
 
     @property
     def failures(self) -> tuple[DispatchFailure, ...]:
@@ -663,8 +899,28 @@ class EventBus:
         não é PUBLIC vira o marcador ``{"redacted": True}``. O segredo
         nunca sai pela propriedade — e o retry continua usando a fila
         interna, intacta.
+
+        Retenção (módulo 15): a fila interna não retém conteúdo
+        não-PUBLIC indefinidamente — falhas secretas são descartadas
+        quando o handler some, quando a autorização se perde ou ao
+        atingir o teto de tentativas (ver :meth:`retry_failed` e
+        :attr:`dropped_secret_failures`).
         """
         return tuple(_failure_view(item) for item in self._failures)
+
+    @property
+    def dropped_secret_failures(self) -> tuple[SecretFailureDrop, ...]:
+        """Descartes de falhas de conteúdo não-PUBLIC (módulo 15).
+
+        Cada registro é um :class:`SecretFailureDrop` — SÓ METADADOS, sem
+        campo de evento: nome, sequência, tick, handler, classe do
+        conteúdo, motivo (``handler_missing``,
+        ``authorization_lost``, ``attempts_exhausted``) e tentativas.
+        É a contrapartida diagnóstica da política de retenção: o segredo
+        some da fila, mas o descarte fica observável — inclusive no
+        snapshot (chave ``dropped_secret_failures``).
+        """
+        return tuple(self._dropped_secret_failures)
 
     @property
     def content_refusals(self) -> tuple[ContentRefusal, ...]:
@@ -681,30 +937,90 @@ class EventBus:
         return tuple(self._content_refusals)
 
     def retry_failed(self) -> tuple[DispatchFailure, ...]:
-        """Retrya apenas entregas que falharam; sucessos não são repetidos."""
+        """Retrya apenas entregas que falharam; sucessos não são repetidos.
+
+        A autorização é reavaliada em CADA tentativa (módulo 15): o
+        handler é localizado pelo nome na assinatura vigente e a entrega
+        passa de novo pela checagem de classe declarada e de conteúdo
+        (:meth:`_deliver`) com a classe do conteúdo recalculada no
+        momento do retry — um handler re-assinado com um conjunto menor,
+        ou removido e recriado com o mesmo qualname e menor autorização,
+        NÃO recebe o evento (a entrega vira recusa de conteúdo, ou
+        descarte registrado quando a classe declarada se perdeu).
+
+        Retenção (módulo 15): a fila interna não retém conteúdo
+        não-PUBLIC indefinidamente. Uma falha secreta é descartada —
+        com registro SÓ METADADOS em :attr:`dropped_secret_failures` —
+        quando, no retry, o handler não existe mais
+        (``handler_missing``), quando a autorização para a classe
+        declarada se perdeu (``authorization_lost``), ou quando acumula
+        ``_MAX_SECRET_FAILURE_ATTEMPTS`` tentativas falhadas
+        (``attempts_exhausted``). Uma falha de conteúdo PUBLIC sem
+        handler fica RETIDA na fila (não carrega segredo) e continua
+        retryável quando o handler voltar. O retorno é a visão LEGÍVEL
+        das falhas que permanecem na fila (módulo 13): eventos redigidos
+        como na propriedade ``failures`` — o retry devolveu o evento
+        inteiro só ao handler, nunca ao chamador.
+        """
         pending = tuple(self._failures)
         self._failures.clear()
-        remaining: list[DispatchFailure] = []
+        kept: list[DispatchFailure] = []
         for failure in pending:
             handlers = tuple(self._handlers.get(failure.event_name, ())) + tuple(self._handlers.get("*", ()))
             entry = next((item for item in handlers
                           if _handler_name(item[0]) == failure.handler_name), None)
             if entry is None:
-                remaining.append(failure)
+                if _content_class(failure.event) is AccessClass.PUBLIC:
+                    # Sem segredo: a falha fica retida e continua
+                    # retryável quando o handler voltar.
+                    kept.append(failure)
+                else:
+                    # Sem handler autorizado para o segredo: descartada
+                    # com registro de descarte (não fica retida para
+                    # sempre esperando um handler que pode nunca voltar).
+                    self._record_secret_drop(
+                        event_name=failure.event_name,
+                        sequence=failure.event.sequence,
+                        tick=failure.event.tick,
+                        handler_name=failure.handler_name,
+                        content_class=_content_class(failure.event),
+                        reason=_DROP_HANDLER_MISSING,
+                        attempts=failure.attempts,
+                    )
                 continue
             handler, allowed = entry
-            # O retry respeita a verificação de conteúdo com a classe do
-            # conteúdo calculada no momento do retry: se o handler já não
-            # está autorizado para o conteúdo, a entrega é recusada (e
-            # registrada como recusa de conteúdo) em vez de falhar de novo.
-            self._deliver(failure.event, handler, allowed,
-                          content_class=_content_class(failure.event))
-        # O retorno é a visão LEGÍVEL das falhas restantes (módulo 13):
-        # eventos redigidos como na propriedade ``failures`` — o retry
-        # devolveu o evento inteiro só ao handler, nunca ao chamador.
-        return tuple(_failure_view(item) for item in remaining) + tuple(
-            _failure_view(item) for item in self._failures
-        )
+            content_class = _content_class(failure.event)
+            before = len(self._failures)
+            outcome = self._deliver(
+                failure.event, handler, allowed,
+                content_class=content_class, attempts=failure.attempts,
+            )
+            if len(self._failures) > before:
+                # O handler falhou de novo: _deliver registrou a nova
+                # falha (com attempts incrementado) — ela volta à fila,
+                # na ordem original.
+                kept.append(self._failures.pop())
+            elif (
+                outcome == "refused_declared"
+                and content_class is not AccessClass.PUBLIC
+            ):
+                # O handler perdeu a autorização para a classe declarada
+                # entre a falha e o retry: a falha some da fila — mas não
+                # silenciosamente; o descarte é registrado.
+                self._record_secret_drop(
+                    event_name=failure.event_name,
+                    sequence=failure.event.sequence,
+                    tick=failure.event.tick,
+                    handler_name=failure.handler_name,
+                    content_class=content_class,
+                    reason=_DROP_AUTHORIZATION_LOST,
+                    attempts=failure.attempts,
+                )
+            # "delivered": entregue, sem falha restante. "refused_content":
+            # a recusa já foi registrada por _deliver. "failed_dropped":
+            # o descarte por tentativas já foi registrado por _deliver.
+        self._failures.extend(kept)
+        return tuple(_failure_view(item) for item in self._failures)
 
     def failures_snapshot(self) -> dict[str, Any]:
         """Exporta falhas pendentes para um journal externo e recuperável.
@@ -722,6 +1038,11 @@ class EventBus:
         vivo (a fila interna de retry, transitória em memória); um
         snapshot nunca é um canal de retry para conteúdo secreto, e a
         restauração nunca ressuscita um payload secreto.
+
+        Inclui também os descartes de falhas secretas (módulo 15), sob a
+        chave ``dropped_secret_failures`` — registros SÓ METADADOS, sem
+        campo de evento: o descarte é observável no journal externo sem
+        expor o segredo.
         """
         public_failures: list[dict[str, Any]] = []
         excluded = 0
@@ -735,6 +1056,9 @@ class EventBus:
             "failures": public_failures,
             "content_refusals": [item.to_dict() for item in self._content_refusals],
             "excluded_secret_failures": excluded,
+            "dropped_secret_failures": [
+                item.to_dict() for item in self._dropped_secret_failures
+            ],
         }
 
     def restore_failures_snapshot(self, data: Mapping[str, Any]) -> None:
@@ -750,12 +1074,30 @@ class EventBus:
         legível nem numa entrada retryável. O mesmo vale para recusas no
         formato legado: o payload embutido é descartado e só os metadados
         sobrevivem (ver :meth:`ContentRefusal.from_dict`).
+
+        Artefato de redação (módulo 15): um registro cuja metade
+        (payload ou consequence) é exatamente o marcador
+        ``{"redacted": True}`` veio da serialização de uma visão redigida
+        — não é um evento real entregável — e é descartado aqui: a
+        restauração nunca transforma o marcador numa entrega ao handler.
+        (Um produtor que publicasse exatamente esse payload teria a falha
+        descartada neste ponto; o marcador é propriedade da redação desde
+        o módulo 13.)
+
+        Restaura também os descartes de falhas secretas (módulo 15)
+        quando o snapshot os traz; snapshots antigos, sem a chave,
+        continuam válidos.
         """
         if not isinstance(data, Mapping) or data.get("schema_version") != 1:
             raise ValueError("Journal de falhas do EventBus incompatível.")
         restored: list[DispatchFailure] = []
         for item in data.get("failures", ()):
             failure = _failure_from_dict(item)
+            if (
+                failure.event.payload == {"redacted": True}
+                or failure.event.consequence == {"redacted": True}
+            ):
+                continue
             if _content_class(failure.event) is AccessClass.PUBLIC:
                 restored.append(failure)
         self._failures.extend(restored)
@@ -763,6 +1105,10 @@ class EventBus:
         for item in data.get("content_refusals", ()):
             restored_refusals.append(_refusal_from_dict(item))
         self._content_refusals.extend(restored_refusals)
+        restored_drops: list[SecretFailureDrop] = []
+        for item in data.get("dropped_secret_failures", ()):
+            restored_drops.append(SecretFailureDrop.from_dict(item))
+        self._dropped_secret_failures.extend(restored_drops)
 
     def clear_pending(self) -> None:
         self._queue.clear()
