@@ -64,6 +64,11 @@ class WorldSnapshot:
     phase_id: str | None = None
     phase_revision: str | None = None
     entities_digest: str = ""
+    # Módulo 29 (C4): True quando o snapshot é a VISÃO REDIGIDA
+    # (``snapshot()`` padrão, sem as entidades de objetivo) — um snapshot
+    # redigido NÃO é restaurável (não é o mundo inteiro). False é o
+    # snapshot integral do avaliador (``snapshot_for`` com capability).
+    redacted: bool = False
 
 
 class World:
@@ -451,28 +456,60 @@ class World:
         return self._restore_log
 
     def snapshot(self) -> WorldSnapshot:
-        """Cópia profunda do estado do mundo — superfície do AVALIADOR (módulo 20).
+        """Cópia profunda do estado do mundo — VISÃO REDIGIDA (módulo 29, C4).
 
-        O snapshot é INTEGRAL por desenho: inclui a entidade de
-        objetivo com a posição — sem ele o ``restore`` não reconstruiria
-        a missão (o ``Runner`` e o ``ObjectiveSystem`` guardam o
-        snapshot inicial para reiniciar a fase). Não é um ponto de
-        acesso do indivíduo: nenhum sensor, cérebro ou decisão neural o
-        recebe; só o avaliador o guarda e o restaura. O ``restore``
-        correspondente repõe o mundo inteiro, e o portão de
-        :meth:`get_entity`/:meth:`entities` continua valendo depois
-        dele (ver testes do módulo 20). O ``repr`` do dataclass inclui
-        as entidades — nenhuma trilha de produção o emite (não há
-        ``print``/``logger`` de snapshots ou entidades em ``src``);
-        é resíduo de depuração em processo, como a fila de retry.
-
-        Módulo 27 (F3): o snapshot é carimbado com a origem (mundo,
-        experimento, episódio, fase/revisão) e um digest das entidades —
-        o ``restore`` recusa snapshots de outro escopo ou adulterados.
+        Antes deste módulo o snapshot era INTEGRAL por desenho (a
+        segunda porta do módulo 20: incluía a entidade de objetivo com
+        a posição, e era restaurável por qualquer detentor do mundo).
+        Agora o padrão é a visão redigida — a mesma regra da
+        propriedade :attr:`entities` (módulo 20): as entidades de
+        objetivo (:func:`engine.entity.is_goal_entity`) NÃO viajam no
+        snapshot. O ``repr`` do dataclass não imprime B, e o snapshot
+        devolvido NÃO é restaurável (:meth:`restore` recusa snapshots
+        redigidos — não são o mundo inteiro). Quem precisa do snapshot
+        integral e restaurável (restart de fase) é o avaliador, em
+        :meth:`snapshot_for`, com a capability do avaliador.
         """
+        return self._build_snapshot(redacted=True)
+
+    def snapshot_for(
+        self, authorization: EvaluatorAuthorization | None = None,
+    ) -> WorldSnapshot:
+        """Snapshot INTEGRAL do mundo — só para o avaliador (módulo 29, C4).
+
+        Sem a capability do avaliador a recusa é observável
+        (``ValueError``): o snapshot integral inclui a entidade de
+        objetivo com a posição, e sem ele o ``restore`` não
+        reconstruiria a missão. Os chamadores legítimos são os
+        sistemas do avaliador que guardam o snapshot inicial para
+        reiniciar a fase (``SimulationRunner``,
+        ``ManualPhaseSession``) — cada um apresenta a sua própria
+        capability; a capability interna do mundo NUNCA é usada aqui
+        (ela serviria o chamador, não o mundo). O snapshot integral
+        continua carimbado (módulo 27, F3): o ``restore`` recusa
+        snapshots de outro escopo ou adulterados.
+        """
+        from neural_link_game.engine.events import is_evaluator_authorization
+
+        if not is_evaluator_authorization(authorization):
+            raise ValueError(
+                "O snapshot integral do mundo exige a capability do "
+                "avaliador (snapshot_for com authorization=<redacted>"
+                "o snapshot padrão, redigido."
+            )
+        return self._build_snapshot(redacted=False)
+
+    def _build_snapshot(self, *, redacted: bool) -> WorldSnapshot:
+        """Constrói o snapshot (integral ou redigido) com o carimbo F3."""
+        if redacted:
+            visible = tuple(
+                entity for entity in self._entities.values()
+                if not is_goal_entity(entity)
+            )
+        else:
+            visible = tuple(self._entities.values())
         entities = tuple(
-            EntitySnapshot(entity=deepcopy(entity))
-            for entity in self._entities.values()
+            EntitySnapshot(entity=deepcopy(entity)) for entity in visible
         )
         return WorldSnapshot(
             tick=self._tick,
@@ -486,6 +523,7 @@ class World:
             entities_digest=_entities_digest(
                 item.entity for item in entities
             ),
+            redacted=redacted,
         )
 
     def restore(self, snapshot: WorldSnapshot) -> None:
@@ -518,6 +556,15 @@ class World:
         """
         if not isinstance(snapshot, WorldSnapshot):
             raise TypeError("restore exige um WorldSnapshot.")
+        # Módulo 29 (C4): um snapshot redigido não é o mundo inteiro —
+        # não é restaurável. A recusa vem antes do digest (que é
+        # auto-consistente na visão redigida) para que o motivo seja
+        # observável.
+        if snapshot.redacted:
+            raise ValueError(
+                "Snapshot redigido não pode ser restaurado: use o "
+                "snapshot integral do avaliador (snapshot_for)."
+            )
         if snapshot.entities_digest:
             actual = _entities_digest(item.entity for item in snapshot.entities)
             if actual != snapshot.entities_digest:

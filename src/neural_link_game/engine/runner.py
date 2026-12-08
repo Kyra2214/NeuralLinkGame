@@ -4,6 +4,7 @@ from enum import Enum
 from typing import Callable
 
 from neural_link_game.engine.clock import SimulationClock
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.engine.world import World, WorldSnapshot
 
 
@@ -31,13 +32,22 @@ class SimulationRunner:
             fixed_delta_seconds,
             max_steps_per_frame=max_steps_per_frame,
         )
+        # Módulo 29 (C4): o runner é um sistema do avaliador — guarda o
+        # snapshot inicial integral para o restart e apresenta a sua
+        # própria capability em snapshot_for. O snapshot padrão (redigido)
+        # não é restaurável.
+        self._evaluator_authorization = issue_evaluator_authorization()
         self._update = update
         self._initial_snapshot: WorldSnapshot | None = None
         self.state = RunnerState.READY
 
     def start(self) -> None:
         if self._initial_snapshot is None:
-            self._initial_snapshot = self.world.snapshot()
+            # Módulo 29 (C4): o snapshot inicial é integral (o restart
+            # repõe o mundo inteiro, incluindo B) e vem de snapshot_for.
+            self._initial_snapshot = self.world.snapshot_for(
+                self._evaluator_authorization
+            )
         self.state = RunnerState.RUNNING
 
     def pause(self) -> None:

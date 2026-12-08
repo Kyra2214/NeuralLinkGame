@@ -296,7 +296,8 @@ class EntityAccessTests(unittest.TestCase):
 
     def test_world_snapshot_restore_keeps_the_gate(self) -> None:
         world = _world_with_goal()
-        snapshot = world.snapshot()
+        # Módulo 29 (C4): o snapshot restaurável vem de snapshot_for.
+        snapshot = world.snapshot_for(AUTH)
         restored = World()
         restored.restore(snapshot)
         # A recuperação repõe o mundo inteiro (inclusive B, para o avaliador)...

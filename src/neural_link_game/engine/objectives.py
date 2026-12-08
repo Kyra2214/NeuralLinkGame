@@ -480,6 +480,7 @@ class ManualPhaseSession:
         fixed_delta_seconds: float = 1.0 / 60.0,
         scenario_system: ScenarioSystem | None = None,
         physics_system: PhysicsSystem | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> None:
         self.world = world
         self.agent_entity_id = agent_entity_id
@@ -487,7 +488,12 @@ class ManualPhaseSession:
         self.fixed_delta_seconds = fixed_delta_seconds
         self.scenario_system = scenario_system or ScenarioSystem()
         self.physics_system = physics_system
-        self._initial_snapshot = world.snapshot()
+        # Módulo 29 (C4): a sessão manual é do avaliador — o snapshot
+        # inicial é integral (o restart repõe o mundo inteiro, incluindo
+        # B) e vem de snapshot_for com a capability do chamador. Sem
+        # ela, a construção recusa (o snapshot padrão, redigido, não é
+        # restaurável).
+        self._initial_snapshot = world.snapshot_for(authorization)
 
     def move_agent(self, position: Vector2) -> None:
         agent = self.world.get_entity(self.agent_entity_id)

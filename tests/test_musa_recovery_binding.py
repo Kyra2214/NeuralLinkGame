@@ -65,14 +65,15 @@ class TestWorldRestoreBinding:
     def test_cross_world_restore_refused(self):
         source = _goal_world()
         target = _other_world()
+        # Módulo 29 (C4): os snapshots restauráveis vêm de snapshot_for.
         with pytest.raises(ValueError):
-            target.restore(source.snapshot())
+            target.restore(source.snapshot_for(AUTH))
         goal = target.get_entity_for("goal", FULL)
         assert (goal.transform.position.x, goal.transform.position.y) == (1.0, 1.0)
 
     def test_same_world_restart_allowed(self):
         world = _goal_world()
-        snapshot = world.snapshot()
+        snapshot = world.snapshot_for(AUTH)
         world.restore(snapshot)
         goal = world.get_entity_for("goal", FULL)
         assert (goal.transform.position.x, goal.transform.position.y) == (137.0, 211.0)
@@ -83,7 +84,7 @@ class TestWorldRestoreBinding:
             experiment_id="exp-A", episode_id="ep-1",
             phase_id="phase-1", phase_revision=3,
         )
-        snapshot = source.snapshot()
+        snapshot = source.snapshot_for(AUTH)
         fresh = World()
         fresh.restore(snapshot)
         goal = fresh.get_entity_for("goal", FULL)
@@ -101,7 +102,7 @@ class TestWorldRestoreBinding:
             experiment_id="exp-A", episode_id="ep-1",
             phase_id="phase-1", phase_revision=3,
         )
-        snapshot = source.snapshot()
+        snapshot = source.snapshot_for(AUTH)
         target = _other_world()
         target.configure_event_context(
             experiment_id="exp-B", episode_id="ep-1",
@@ -114,7 +115,7 @@ class TestWorldRestoreBinding:
 
     def test_tampered_digest_refused(self):
         source = _goal_world()
-        snapshot = source.snapshot()
+        snapshot = source.snapshot_for(AUTH)
         tampered = WorldSnapshot(
             tick=snapshot.tick, entities=snapshot.entities,
             event_sequence=snapshot.event_sequence,
@@ -128,7 +129,7 @@ class TestWorldRestoreBinding:
 
     def test_restore_is_logged(self):
         world = _goal_world()
-        snapshot = world.snapshot()
+        snapshot = world.snapshot_for(AUTH)
         assert world.restore_log == ()
         world.restore(snapshot)
         assert len(world.restore_log) == 1

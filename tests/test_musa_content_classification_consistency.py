@@ -261,6 +261,7 @@ def test_world_restore_rewinds_the_tick_baseline():
     # pode ser recusada pela monotonicidade (regressão do playtest).
     from neural_link_game.core.coordinates import Transform2D, Vector2
     from neural_link_game.engine.entity import WorldEntity
+    from neural_link_game.engine.events import issue_evaluator_authorization
     from neural_link_game.engine.world import World
 
     world = World()
@@ -270,7 +271,8 @@ def test_world_restore_rewinds_the_tick_baseline():
     world.begin_step()
     world.finish_step()
     assert world.tick == 2
-    snapshot = world.snapshot()
+    # Módulo 29 (C4): o snapshot restaurável vem de snapshot_for.
+    snapshot = world.snapshot_for(issue_evaluator_authorization())
     world.begin_step()
     world.finish_step()
     assert world.tick == 3

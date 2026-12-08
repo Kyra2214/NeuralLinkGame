@@ -350,6 +350,9 @@ class CoreService:
             physics_system=PhysicsSystem(
                 authorization=self._evaluator_authorization
             ),
+            # Módulo 29 (C4): a sessão manual guarda o snapshot inicial
+            # integral para o restart — apresenta a capability do serviço.
+            authorization=self._evaluator_authorization,
         )
         session_id = "playtest-" + uuid4().hex[:16]
         test = _ManualTest(
