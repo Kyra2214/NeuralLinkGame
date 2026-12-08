@@ -424,12 +424,13 @@ class WorldKnowledgeMemory:
     # ------------------------------------------------------------------ ciclo de vida
     def close(self) -> None:
         """Confirma o que estiver pendente e fecha as conexões; o objeto reabre sob demanda."""
+        close_error: Exception | None = None
         with self._lock:
             if self._pending_chat:
                 try:
                     self._flush_pending_chat()
-                except sqlite3.Error:
-                    self._pending_chat.clear()
+                except Exception as exc:  # preserve o lote para retry explícito
+                    close_error = exc
             self._chat_cache.clear()
             for key in sorted(self._handles.begun):
                 connection = self._handles.connections.get(key)
@@ -437,10 +438,17 @@ class WorldKnowledgeMemory:
                     try:
                         connection.execute("COMMIT")
                         self._totals["transactions"] += 1
-                    except sqlite3.Error:
-                        pass
+                    except Exception as exc:
+                        if close_error is None:
+                            close_error = exc
+                        try:
+                            connection.execute("ROLLBACK")
+                        except sqlite3.Error:
+                            pass
             self._round_depth = 0
             self._handles.close_all()
+        if close_error is not None:
+            raise close_error
 
     def __enter__(self) -> "WorldKnowledgeMemory":
         return self
@@ -982,10 +990,10 @@ class WorldKnowledgeMemory:
             if not self._pending_chat:
                 return
             pending = list(self._pending_chat)
-            self._pending_chat.clear()
             with self._write("chat") as connection:
                 ids = [int(connection.execute(self._INSERT_MESSAGE, row).lastrowid)
                        for row in pending]
+            self._pending_chat.clear()
             for message_id, row in zip(ids, pending):
                 self._cache_append(row[0], message_id, row)
             self._chat_stats["flushed"] += len(pending)
