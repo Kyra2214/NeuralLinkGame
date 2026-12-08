@@ -3,7 +3,7 @@
 **Data:** 2026-12-08
 **Branch de trabalho:** `fix/musa-comparative-findings-2026-12-08`
 **Base:** módulos 01–14 (branch da Musa em `75617c1c`); corrige os módulos 10/13/14
-**Commit correspondente:** a preencher no push
+**Commit correspondente:** `45b8ae063ce93839fbd4759eeb7bb2cf9a26f965` (push único final, módulo 15, 2026-12-08)
 
 ## Problema original
 
