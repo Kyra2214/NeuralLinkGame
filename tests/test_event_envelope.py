@@ -32,6 +32,9 @@ def test_event_envelope_preserves_identity_and_classification():
         "target_id": "door-1", "decision_id": "decision-3", "action_id": "action-4",
         "consequence": {"opened": True}, "access_class": "individual",
         "schema_version": 1, "provenance": ["world-rule", "sensor-contact"],
+        # Módulo 27 (C-1): o envelope ganhou o destinatário do conteúdo
+        # INDIVIDUAL; sem destinatário declarado, é None.
+        "recipient_id": None,
     }
 
 

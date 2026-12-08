@@ -154,9 +154,13 @@ class LiveRun:
             # não são digeridos e não são recebidos.
             # Módulo 23: a assinatura acima de PUBLIC exige a capability
             # do avaliador — o LiveRun é o operador e a emite na construção.
+            # Módulo 27 (C-1): o coletor declara o seu membro — só
+            # recebe o conteúdo INDIVIDUAL desse membro, mesmo que um dia
+            # o mesmo handler seja assinado noutro bus.
             bus.subscribe("*", collect, allowed_access={
                 AccessClass.PUBLIC, AccessClass.INDIVIDUAL, AccessClass.RESTRICTED,
-            }, authorization=self._evaluator_authorization)
+            }, authorization=self._evaluator_authorization,
+                recipient_id=member_id)
             self._handlers.append((bus, collect))
 
     def _detach_collectors(self) -> None:

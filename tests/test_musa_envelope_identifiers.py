@@ -414,18 +414,21 @@ class SnapshotRestoreTests(unittest.TestCase):
             [REDACTED_IDENTIFIER, "world"],
         )
 
-        restored = EventBus()
-        restored.subscribe("entity.activated", failing, allowed_access=FULL, authorization=AUTH)
-        restored.restore_failures_snapshot(snapshot)
+        # Módulo 27 (F4): o journal pertence ao bus de origem — o
+        # restore é no mesmo bus e é aditivo (a falha original + a
+        # restaurada).
+        bus.restore_failures_snapshot(snapshot)
         # A restauração não ressuscita o identificador: a visão legível
         # continua redigida e o retry entrega o evento como restaurado.
-        self.assertEqual(len(restored.failures), 1)
-        self.assertIsNone(restored.failures[0].event.target_id)
-        _assert_no_secret(_dump(restored.failures))
-        restored.retry_failed()
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[1].payload, {"note": "ok"})
-        self.assertIsNone(calls[1].target_id)
+        self.assertEqual(len(bus.failures), 2)
+        self.assertIsNone(bus.failures[0].event.target_id)
+        _assert_no_secret(_dump(bus.failures))
+        bus.retry_failed()
+        # O retry entrega primeiro a falha original (evento integral ao
+        # handler autorizado) e depois a cópia restaurada (redigida).
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[2].payload, {"note": "ok"})
+        self.assertIsNone(calls[2].target_id)
 
     def test_restore_does_not_turn_restricted_into_public(self) -> None:
         # Snapshot legado/artesanal com o evento inteiro e identificadores

@@ -1,5 +1,8 @@
 """Mundo 2D mínimo e ciclo de vida de entidades."""
 
+import hashlib
+import json
+import uuid
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Mapping
@@ -22,11 +25,45 @@ class EntitySnapshot:
     entity: WorldEntity
 
 
+def _entities_digest(entities: Any) -> str:
+    """Digest de integridade das entidades do snapshot (módulo 27, F3).
+
+    Cobre identidade, tipo, transform e enabled — a parte do estado que
+    decide onde B está. Componentes não entram (não têm serialização
+    canónica): o digest detecta adulteração do snapshot ao nível das
+    entidades, não uma auditoria completa do estado.
+    """
+    summary = sorted(
+        (
+            entity.entity_id,
+            entity.entity_type,
+            round(entity.transform.position.x, 9),
+            round(entity.transform.position.y, 9),
+            round(entity.transform.rotation_radians, 9),
+            round(entity.transform.scale.x, 9),
+            round(entity.transform.scale.y, 9),
+            bool(entity.enabled),
+        )
+        for entity in entities
+    )
+    canonical = json.dumps(summary, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 @dataclass(frozen=True, slots=True)
 class WorldSnapshot:
     tick: int
     entities: tuple[EntitySnapshot, ...]
     event_sequence: int
+    # Módulo 27 (F3): carimbo de vínculo — de que mundo/experimento este
+    # snapshot veio. Um snapshot sem carimbo (legado, construído à mão) é
+    # tratado como sem escopo (ver :meth:`World.restore`).
+    world_id: str = ""
+    experiment_id: str | None = None
+    episode_id: str | None = None
+    phase_id: str | None = None
+    phase_revision: str | None = None
+    entities_digest: str = ""
 
 
 class World:
@@ -39,6 +76,17 @@ class World:
         self.events = event_bus or EventBus()
         self._experiment_id: str | None = None
         self._episode_id: str | None = None
+        self._phase_id: str | None = None
+        self._phase_revision: str | None = None
+        # Identidade do objeto-mundo (módulo 27, F3): o snapshot carimba de
+        # que mundo veio; o restore só repõe o MESMO mundo (restart) ou um
+        # mundo do mesmo escopo / um mundo vazio (recuperação). O id
+        # sobrevive a pickle/deepcopy (atributo comum); um mundo novo tem
+        # sempre um id novo.
+        self._world_id: str = uuid.uuid4().hex
+        # Journal de restores (módulo 27, F3): cada restore aceite fica
+        # registado — de onde veio, quando, com que digest.
+        self._restore_log: tuple[dict[str, Any], ...] = ()
         # Capability do avaliador para uso INTERNO do mundo (módulo 23):
         # ``finish_step``/``dispatch_reported_events`` esvaziam a fila
         # integral para o tuplo interno ``_recent_events`` e o ``step``
@@ -49,14 +97,30 @@ class World:
         self._evaluator_authorization = issue_evaluator_authorization()
 
     def configure_event_context(
-        self, *, experiment_id: str | None = None, episode_id: str | None = None
+        self, *, experiment_id: str | None = None, episode_id: str | None = None,
+        phase_id: str | None = None, phase_revision: str | int | None = None,
     ) -> None:
-        """Define o contexto dos próximos eventos sem reescrever o histórico."""
-        for name, value in (("experiment_id", experiment_id), ("episode_id", episode_id)):
+        """Define o contexto dos próximos eventos sem reescrever o histórico.
+
+        O contexto é também o escopo do snapshot (módulo 27, F3): o
+        ``restore`` só aceita snapshots do mesmo escopo.
+        """
+        for name, value in (("experiment_id", experiment_id), ("episode_id", episode_id),
+                            ("phase_id", phase_id)):
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise ValueError(f"{name} deve ser texto não vazio ou None.")
+        if phase_revision is not None and (
+            isinstance(phase_revision, bool)
+            or not isinstance(phase_revision, (str, int))
+            or not str(phase_revision).strip()
+        ):
+            raise ValueError("phase_revision deve ser texto/inteiro não vazio ou None.")
         self._experiment_id = experiment_id
         self._episode_id = episode_id
+        self._phase_id = phase_id
+        self._phase_revision = (
+            None if phase_revision is None else str(phase_revision)
+        )
 
     @property
     def tick(self) -> int:
@@ -290,6 +354,8 @@ class World:
         schema_version: int = 1,
         provenance: tuple[str, ...] = (),
         authorization: EvaluatorAuthorization | None = None,
+        # Módulo 27 (C-1): destinatário do conteúdo INDIVIDUAL.
+        recipient_id: str | None = None,
     ) -> WorldEvent:
         if access_class is None:
             if self.events.require_context:
@@ -311,6 +377,7 @@ class World:
             schema_version=schema_version,
             provenance=provenance,
             authorization=authorization,
+            recipient_id=recipient_id,
         )
 
     def begin_step(self) -> None:
@@ -378,6 +445,11 @@ class World:
         self.begin_step()
         return self.finish_step(allowed_access=allowed_access, authorization=authorization)
 
+    @property
+    def restore_log(self) -> tuple[dict[str, Any], ...]:
+        """Restores aceites neste mundo (módulo 27, F3) — journal em memória."""
+        return self._restore_log
+
     def snapshot(self) -> WorldSnapshot:
         """Cópia profunda do estado do mundo — superfície do AVALIADOR (módulo 20).
 
@@ -393,17 +465,105 @@ class World:
         as entidades — nenhuma trilha de produção o emite (não há
         ``print``/``logger`` de snapshots ou entidades em ``src``);
         é resíduo de depuração em processo, como a fila de retry.
+
+        Módulo 27 (F3): o snapshot é carimbado com a origem (mundo,
+        experimento, episódio, fase/revisão) e um digest das entidades —
+        o ``restore`` recusa snapshots de outro escopo ou adulterados.
         """
+        entities = tuple(
+            EntitySnapshot(entity=deepcopy(entity))
+            for entity in self._entities.values()
+        )
         return WorldSnapshot(
             tick=self._tick,
-            entities=tuple(
-                EntitySnapshot(entity=deepcopy(entity))
-                for entity in self._entities.values()
-            ),
+            entities=entities,
             event_sequence=self.events.sequence,
+            world_id=self._world_id,
+            experiment_id=self._experiment_id,
+            episode_id=self._episode_id,
+            phase_id=self._phase_id,
+            phase_revision=self._phase_revision,
+            entities_digest=_entities_digest(
+                item.entity for item in entities
+            ),
         )
 
     def restore(self, snapshot: WorldSnapshot) -> None:
+        """Repõe o mundo a partir de um snapshot do MESMO escopo (módulo 27, F3).
+
+        A regra, por ordem:
+
+        1. o MESMO mundo (``world_id`` igual) — restart de fase — sempre
+           aceite, mesmo que o contexto tenha sido reconfigurado depois
+           do snapshot (o restart é do próprio mundo);
+        2. divergência de escopo — o snapshot carimba experimento,
+           episódio, fase ou revisão e o mundo-alvo conhece outro valor
+           nessa dimensão — recusada (``ValueError``);
+        3. snapshot com escopo e mundo-alvo sem escopo — recusada, SALVO
+           se o alvo for um mundo vazio (sem entidades e tick 0): a
+           recuperação adota o escopo do snapshot (o mundo vazio passa
+           a ser o mundo do snapshot);
+        4. ambos sem escopo e alvo não-vazio, de outro mundo — recusada
+           (é o caso da sonda F3: dois mundos sem contexto, um com o
+           objetivo noutro lugar; sem escopo, nada prova que o snapshot
+           é deste mundo);
+        5. digest — um snapshot carimbado cujas entidades não casam com
+           o digest foi adulterado — recusado.
+
+        Um snapshot SEM carimbo (legado, construído à mão: ``world_id``
+        vazio e sem digest) é tratado como sem escopo e cai nas regras 3
+        e 4 — não há como verificar a origem, então só um mundo vazio o
+        aceita. O restore aceite fica no :attr:`restore_log` e, quando o
+        alvo era vazio, o mundo adota o escopo do snapshot.
+        """
+        if not isinstance(snapshot, WorldSnapshot):
+            raise TypeError("restore exige um WorldSnapshot.")
+        if snapshot.entities_digest:
+            actual = _entities_digest(item.entity for item in snapshot.entities)
+            if actual != snapshot.entities_digest:
+                raise ValueError(
+                    "Snapshot adulterado: o digest das entidades não confere."
+                )
+        if snapshot.world_id and snapshot.world_id == self._world_id:
+            # Regra 1: o mesmo mundo — restart.
+            self._apply_restore(snapshot)
+            return
+        scope = (
+            ("experiment_id", snapshot.experiment_id, self._experiment_id),
+            ("episode_id", snapshot.episode_id, self._episode_id),
+            ("phase_id", snapshot.phase_id, self._phase_id),
+            ("phase_revision", snapshot.phase_revision, self._phase_revision),
+        )
+        for name, stamped, target in scope:
+            if stamped is not None and target is not None and stamped != target:
+                raise ValueError(
+                    f"Snapshot pertence a outro {name}: {stamped!r} != {target!r}."
+                )
+        snapshot_scoped = any(stamped is not None for _, stamped, _ in scope)
+        target_scoped = any(target is not None for _, _, target in scope)
+        target_fresh = not self._entities and self._tick == 0
+        if snapshot_scoped and not target_scoped and not target_fresh:
+            raise ValueError(
+                "Snapshot com escopo não pode ser restaurado num mundo sem "
+                "escopo que já tem estado — só o mesmo mundo, um mundo do "
+                "mesmo escopo ou um mundo vazio (recuperação)."
+            )
+        if not snapshot_scoped and not target_scoped:
+            if not target_fresh:
+                raise ValueError(
+                    "Snapshot sem escopo não pode ser restaurado num mundo "
+                    "com estado que não é o mundo de origem — só o mesmo "
+                    "mundo (restart) ou um mundo vazio (recuperação)."
+                )
+        self._apply_restore(snapshot)
+        if not target_scoped and snapshot_scoped:
+            # Recuperação num mundo vazio: o mundo adota o escopo do snapshot.
+            self._experiment_id = snapshot.experiment_id
+            self._episode_id = snapshot.episode_id
+            self._phase_id = snapshot.phase_id
+            self._phase_revision = snapshot.phase_revision
+
+    def _apply_restore(self, snapshot: WorldSnapshot) -> None:
         restored: dict[str, WorldEntity] = {}
         for item in snapshot.entities:
             entity = deepcopy(item.entity)
@@ -419,3 +579,12 @@ class World:
         # primeira publicação após o restart seria recusada.
         self.events._reset_tick_baseline(snapshot.tick)
         self._recent_events = ()
+        self._restore_log = self._restore_log + ({
+            "tick": snapshot.tick,
+            "world_id": snapshot.world_id,
+            "experiment_id": snapshot.experiment_id,
+            "episode_id": snapshot.episode_id,
+            "phase_id": snapshot.phase_id,
+            "phase_revision": snapshot.phase_revision,
+            "entities_digest": snapshot.entities_digest,
+        },)

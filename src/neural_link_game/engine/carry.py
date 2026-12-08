@@ -59,6 +59,7 @@ class CarrySystem:
             "item.picked_up",
             {"agent_id": agent.entity_id, "item_id": item.entity_id},
             access_class=AccessClass.INDIVIDUAL,
+            recipient_id=agent.entity_id,
         )
         return True
 
@@ -97,6 +98,7 @@ class CarrySystem:
             "item.dropped",
             {"agent_id": agent.entity_id, "item_id": item.entity_id},
             access_class=AccessClass.INDIVIDUAL,
+            recipient_id=agent.entity_id,
         )
         return True
 
@@ -134,6 +136,7 @@ class CarrySystem:
             "item.pushed",
             {"agent_id": agent.entity_id, "item_id": item.entity_id, "impulse": magnitude},
             access_class=AccessClass.INDIVIDUAL,
+            recipient_id=agent.entity_id,
         )
         return True
 

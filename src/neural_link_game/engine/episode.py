@@ -398,7 +398,8 @@ class EpisodeRunner:
         self.scenario = ScenarioSystem()
         self.episode_id = uuid4().hex
         self.world.configure_event_context(
-            experiment_id=self.experiment_id, episode_id=self.episode_id
+            experiment_id=self.experiment_id, episode_id=self.episode_id,
+            phase_id=phase.phase_id, phase_revision=phase.revision,
         )
         if self.experiment_id is not None:
             self.world.events.require_context = True
@@ -1575,6 +1576,7 @@ class EpisodeRunner:
                     action_id=action_id,
                     provenance=("memory-policy", "collective"),
                     access_class=AccessClass.INDIVIDUAL,
+                    recipient_id=self.agent_id,
                 )
                 self._dispatch_reported_events()
                 return decision.action
@@ -1613,6 +1615,7 @@ class EpisodeRunner:
                     action_id=action_id,
                     provenance=("memory-policy", "episodic"),
                     access_class=AccessClass.INDIVIDUAL,
+                    recipient_id=self.agent_id,
                 )
                 self._dispatch_reported_events()
                 return decision.action
@@ -1974,6 +1977,7 @@ class EpisodeRunner:
                 consequence={"message_status": outcome, "message_id": message_id},
                 provenance=("neural-output",) if decision_id is not None else (),
                 access_class=AccessClass.INDIVIDUAL,
+                recipient_id=self.agent_id,
             )
 
     def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
@@ -2407,6 +2411,7 @@ class EpisodeRunner:
                     "age_ticks": now - int(item.get("queued_tick", now)),
                 },
                 access_class=AccessClass.INDIVIDUAL,
+                recipient_id=self.agent_id,
             )
         self._touch_observation()
         return len(expired)
@@ -2471,6 +2476,7 @@ class EpisodeRunner:
             consequence={"publication_status": decision},
             provenance=("neural-output",) if decision_id is not None else (),
             access_class=AccessClass.INDIVIDUAL,
+            recipient_id=self.agent_id,
         )
         self._touch_observation()
 
@@ -2700,6 +2706,7 @@ class EpisodeRunner:
             "discovery.new" if is_new else "discovery.known",
             bus_payload,
             access_class=AccessClass.INDIVIDUAL,
+            recipient_id=self.agent_id,
         )
         self._dispatch_reported_events()
         if discovery_id.startswith("spatial-cell:"):

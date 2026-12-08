@@ -2,6 +2,7 @@
 
 import functools
 import re
+import uuid
 from collections import deque
 from dataclasses import dataclass, fields
 from enum import Enum
@@ -147,6 +148,8 @@ ENVELOPE_IDENTIFIER_FIELDS = (
     "target_id",
     "decision_id",
     "action_id",
+    # Módulo 27 (C-1): o destinatário do conteúdo INDIVIDUAL.
+    "recipient_id",
 )
 
 # Marcador de uma entrada de provenance redigida (módulo 19): a entrada
@@ -197,6 +200,13 @@ class WorldEvent:
     access_class: AccessClass = AccessClass.PUBLIC
     schema_version: int = 1
     provenance: tuple[str, ...] = ()
+    # Módulo 27 (C-1): a quem o conteúdo INDIVIDUAL se destina — a regra
+    # owner==recipient do módulo 09, agora no envelope do bus. ``None``
+    # significa "sem destinatário declarado": o evento INDIVIDUAL só é
+    # entregue ao auditor (assinatura com capability e sem recipient).
+    # Último campo por compatibilidade: construções posicionais existentes
+    # (sequence, tick, name, payload) não mudam.
+    recipient_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.sequence < 1:
@@ -248,6 +258,9 @@ class WorldEvent:
             "access_class": self.access_class.value,
             "schema_version": self.schema_version,
             "provenance": list(self.provenance),
+            # Módulo 27 (C-1): o destinatário viaja no envelope serializado
+            # (journal/snapshot); dicionários legados sem a chave lêem None.
+            "recipient_id": self.recipient_id,
         }
 
     @classmethod
@@ -265,6 +278,7 @@ class WorldEvent:
                 consequence=data.get("consequence"), access_class=access_class,
                 schema_version=int(data.get("schema_version", 1)),
                 provenance=tuple(data.get("provenance", ())),
+                recipient_id=data.get("recipient_id"),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Envelope de evento inválido para restauração.") from exc
@@ -766,10 +780,11 @@ def _redacted_event(event: WorldEvent) -> WorldEvent:
     - ``experiment_id``, ``episode_id``: PUBLIC quando opacos — são os
       rótulos de escopo que permitem verificar o isolamento entre
       experimentos; um valor que codifique o segredo é redigido.
-    - ``actor_id``, ``target_id``, ``decision_id``, ``action_id``:
-      PUBLIC quando opacos (identidade do indivíduo, do alvo e da
-      cadeia decisão→ação, necessárias à correlação e à auditoria);
-      MISSION_SECRET quando o valor codifica coordenadas ou denota B.
+    - ``actor_id``, ``target_id``, ``decision_id``, ``action_id``,
+      ``recipient_id``: PUBLIC quando opacos (identidade do indivíduo,
+      do alvo, da cadeia decisão→ação e do destinatário, necessárias à
+      correlação e à auditoria); MISSION_SECRET quando o valor codifica
+      coordenadas ou denota B.
     - ``provenance``: cada entrada é classificada separadamente — uma
       origem opaca (``"world"``, ``"neural-output"``) fica visível; uma
       origem que denota o segredo (``"GoalVectorSensor"``) é substituída
@@ -821,6 +836,7 @@ def _redacted_event(event: WorldEvent) -> WorldEvent:
         consequence=None if consequence is None else dict(consequence),
         access_class=event.access_class, schema_version=event.schema_version,
         provenance=provenance,
+        recipient_id=redacted_ids.get("recipient_id", event.recipient_id),
     )
 
 
@@ -995,7 +1011,7 @@ class EventBus:
         # a assinatura apresentou a capability do avaliador (a capability
         # fica guardada com a assinatura e é revalidada a cada entrega e
         # retry, ver :meth:`_deliver`).
-        self._handlers: dict[str, list[tuple[EventHandler, frozenset[AccessClass], EvaluatorAuthorization | None]]] = {}
+        self._handlers: dict[str, list[tuple[EventHandler, frozenset[AccessClass], EvaluatorAuthorization | None, str | None]]] = {}
         # Capability do avaliador para uso INTERNO do bus (módulo 23): o
         # despacho público (:meth:`dispatch_pending`) precisa esvaziar a
         # fila e entregar aos handlers — uma operação do avaliador — sem
@@ -1022,6 +1038,20 @@ class EventBus:
         self._dropped_secret_failures: list[SecretFailureDrop] = []
         self._sequence = 0
         self.require_context = require_context
+        # Identidade do barramento (módulo 27, F4): o journal de falhas é
+        # carimbado com o bus de origem; a restauração recusa um journal
+        # de outro bus — o retry localiza o handler pelo nome e um
+        # __qualname__ é reutilizável entre experimentos. O id sobrevive
+        # a pickle/deepcopy (atributo comum); um bus novo tem sempre um
+        # id novo.
+        # Alfabeto só de letras: o id é opaco e o snapshot do journal é
+        # despejado em asserções de ausência de segredo que procuram os
+        # trios "137"/"211"/"307" — um hex com dígitos daria falso
+        # positivo aleatório (~1,5% dos ids, provado em sonda). A entropia
+        # é a mesma (128 bits); só o alfabeto muda.
+        self._bus_id: str = uuid.uuid4().hex.translate(
+            str.maketrans("0123456789", "abcdefghij")
+        )
         # Módulo 21 (B5): o tick do mundo é monótono — um evento com tick
         # anterior ao último publicado é um canal temporal arbitrário
         # (o produtor escolhe o tick para codificar B) ou um evento
@@ -1035,6 +1065,7 @@ class EventBus:
         *,
         allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
         authorization: EvaluatorAuthorization | None = None,
+        recipient_id: str | None = None,
     ) -> None:
         """Assina eventos declarando as classes de acesso autorizadas.
 
@@ -1052,6 +1083,17 @@ class EventBus:
         A capability fica guardada com a assinatura e é revalidada a cada
         entrega e retry (:meth:`_deliver`).
 
+        Módulo 27 (C-1) — ``recipient_id`` declara para QUEM esta
+        assinatura recebe conteúdo INDIVIDUAL (a regra owner==recipient
+        do módulo 09, agora no bus): um evento INDIVIDUAL só é entregue
+        quando o seu ``recipient_id`` é igual ao da assinatura, ou quando
+        a assinatura é de auditoria — capability do avaliador E sem
+        ``recipient_id`` (o EpisodeRecorder, que audita tudo). Um coletor
+        por membro declara o seu membro. Sem ``recipient_id`` e sem
+        capability, a assinatura nunca recebe INDIVIDUAL (o módulo 23 já
+        recusa INDIVIDUAL no conjunto sem capability); um evento
+        INDIVIDUAL sem ``recipient_id`` no envelope só chega ao auditor.
+
         Re-assinatura (módulo 15): a declaração mais recente é a
         autorização vigente — re-assinar o mesmo handler com outro
         conjunto SUBSTITUI o conjunto anterior (na mesma posição da
@@ -1062,6 +1104,8 @@ class EventBus:
         """
         if not event_name:
             raise ValueError("event_name não pode ser vazio.")
+        if recipient_id is not None and (not isinstance(recipient_id, str) or not recipient_id.strip()):
+            raise ValueError("recipient_id deve ser texto não vazio ou None.")
         if allowed_access is None:
             allowed = frozenset({AccessClass.PUBLIC})
         else:
@@ -1075,19 +1119,19 @@ class EventBus:
                 "autorização."
             )
         handlers = self._handlers.setdefault(event_name, [])
-        for index, (registered, _, _) in enumerate(handlers):
+        for index, (registered, _, _, _) in enumerate(handlers):
             if registered == handler:
-                handlers[index] = (registered, allowed, authorization)
+                handlers[index] = (registered, allowed, authorization, recipient_id)
                 break
         else:
-            handlers.append((handler, allowed, authorization))
+            handlers.append((handler, allowed, authorization, recipient_id))
 
     def unsubscribe(self, event_name: str, handler: EventHandler) -> None:
         handlers = self._handlers.get(event_name)
         if handlers:
             self._handlers[event_name] = [
-                (registered, allowed, authorization)
-                for registered, allowed, authorization in handlers
+                (registered, allowed, authorization, recipient_id)
+                for registered, allowed, authorization, recipient_id in handlers
                 if registered != handler
             ]
 
@@ -1129,6 +1173,8 @@ class EventBus:
         allowed = {
             "experiment_id", "episode_id", "actor_id", "target_id", "decision_id",
             "action_id", "consequence", "access_class", "schema_version", "provenance",
+            # Módulo 27 (C-1): o destinatário do conteúdo INDIVIDUAL.
+            "recipient_id",
             # Módulo 23: a capability do avaliador viaja como metadado de
             # publicação (não é campo do evento — é consumida aqui e
             # descartada antes da construção do WorldEvent).
@@ -1268,16 +1314,18 @@ class EventBus:
             # com o conjunto permitido de cada handler.
             content_class = _content_class(event)
             envelope = _envelope_class(event)
-            for handler, allowed, handler_authorization in tuple(self._handlers.get(event.name, ())):
+            for handler, allowed, handler_authorization, recipient_id in tuple(self._handlers.get(event.name, ())):
                 self._deliver(
                     event, handler, allowed,
                     authorization=handler_authorization,
+                    recipient_id=recipient_id,
                     content_class=content_class, envelope_class=envelope,
                 )
-            for handler, allowed, handler_authorization in tuple(self._handlers.get("*", ())):
+            for handler, allowed, handler_authorization, recipient_id in tuple(self._handlers.get("*", ())):
                 self._deliver(
                     event, handler, allowed,
                     authorization=handler_authorization,
+                    recipient_id=recipient_id,
                     content_class=content_class, envelope_class=envelope,
                 )
         return tuple(dispatched)
@@ -1289,6 +1337,7 @@ class EventBus:
         allowed: frozenset[AccessClass],
         *,
         authorization: EvaluatorAuthorization | None = None,
+        recipient_id: str | None = None,
         content_class: AccessClass | None = None,
         envelope_class: AccessClass | None = None,
         attempts: int = 0,
@@ -1350,6 +1399,22 @@ class EventBus:
             else envelope_class
         )
         max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
+        # Módulo 27 (C-1) — owner==recipient no bus: uma entrega
+        # INDIVIDUAL (declarada ou efetiva) só vai para a assinatura
+        # cujo recipient_id é o do evento, ou para a assinatura de
+        # auditoria (capability do avaliador e recipient_id None — o
+        # EpisodeRecorder). Um evento INDIVIDUAL sem recipient_id no
+        # envelope só chega ao auditor. A recusa é silenciosa, como a
+        # de classe declarada: o evento não é deste handler, não é um
+        # erro — e o retry trata-a como perda de autorização (a falha
+        # some da fila com registro de descarte, como em refused_declared).
+        if (
+            (event.access_class is AccessClass.INDIVIDUAL
+             or effective_class is AccessClass.INDIVIDUAL)
+            and recipient_id is not None
+            and event.recipient_id != recipient_id
+        ):
+            return "refused_declared"
         # Módulo 23 — revalidação do papel a cada entrega (e retry): o
         # conjunto declarado diz O QUÊ o handler pede, mas conteúdo acima
         # de PUBLIC só é entregue quando a assinatura guardada apresentou
@@ -1553,7 +1618,7 @@ class EventBus:
                         attempts=failure.attempts,
                     )
                 continue
-            handler, allowed, authorization = entry
+            handler, allowed, authorization, recipient_id = entry
             content_class = _content_class(failure.event)
             envelope = _envelope_class(failure.event)
             effective_class = (
@@ -1565,6 +1630,7 @@ class EventBus:
             outcome = self._deliver(
                 failure.event, handler, allowed,
                 authorization=authorization,
+                recipient_id=recipient_id,
                 content_class=content_class, envelope_class=envelope,
                 attempts=failure.attempts,
             )
@@ -1575,17 +1641,29 @@ class EventBus:
                 kept.append(self._failures.pop())
             elif (
                 outcome == "refused_declared"
-                and effective_class is not AccessClass.PUBLIC
+                and (
+                    effective_class is not AccessClass.PUBLIC
+                    or failure.event.access_class is not AccessClass.PUBLIC
+                )
             ):
                 # O handler perdeu a autorização para a classe declarada
                 # entre a falha e o retry: a falha some da fila — mas não
-                # silenciosamente; o descarte é registrado.
+                # silenciosamente; o descarte é registrado. Módulo 27
+                # (C-1): a classe DECLARADA também conta — um evento
+                # INDIVIDUAL de conteúdo PUBLIC (ex.: discovery.new) não
+                # é dado público, e sem este cheque o retry o descartaria
+                # sem registro quando o destinatário da assinatura
+                # mudasse. A classe registrada no descarte é o máximo
+                # entre declarada e efetiva.
                 self._record_secret_drop(
                     event_name=failure.event_name,
                     sequence=failure.event.sequence,
                     tick=failure.event.tick,
                     handler_name=failure.handler_name,
-                    content_class=effective_class,
+                    content_class=max(
+                        (effective_class, failure.event.access_class),
+                        key=_CLASS_RANK.__getitem__,
+                    ),
                     reason=_DROP_AUTHORIZATION_LOST,
                     attempts=failure.attempts,
                 )
@@ -1633,8 +1711,22 @@ class EventBus:
                 public_failures.append(item.to_dict())
             else:
                 excluded += 1
+        # Módulo 27 (F4): o journal é carimbado com o bus de origem e com
+        # o experimento/episódio das falhas (proveniência; o bus não guarda
+        # contexto próprio, então o experimento NÃO é verificado no
+        # restore — o vínculo verificado é o bus_id). O carimbo usa a
+        # VISÃO REDIGIDA do primeiro evento — um experiment_id que
+        # denota B ("exp-goal-137-211") vira None no carimbo, como já
+        # vira na visão da falha; o journal nunca expõe em claro um
+        # identificador que a redação removeu.
+        first_view = (
+            _redacted_event(self._failures[0].event) if self._failures else None
+        )
         return {
             "schema_version": 1,
+            "bus_id": self._bus_id,
+            "experiment_id": first_view.experiment_id if first_view else None,
+            "episode_id": first_view.episode_id if first_view else None,
             "failures": public_failures,
             "content_refusals": [item.to_dict() for item in self._content_refusals],
             "excluded_secret_failures": excluded,
@@ -1669,9 +1761,30 @@ class EventBus:
         Restaura também os descartes de falhas secretas (módulo 15)
         quando o snapshot os traz; snapshots antigos, sem a chave,
         continuam válidos.
+
+        Módulo 27 (F4): o journal é vinculado ao bus de origem — um
+        snapshot carimbado com outro ``bus_id`` é recusado (``ValueError``):
+        o retry localiza o handler pelo ``__qualname__`` e o mesmo nome é
+        reutilizável entre experimentos, então restaurar o journal noutro
+        bus re-entregaria um evento de outro experimento a um handler
+        homónimo. Um snapshot SEM ``bus_id`` (legado, construído à mão) é
+        aceite como antes — o vínculo protege contra o restauro no bus
+        errado, não contra a falsificação do journal (quem segura o
+        journal e o adultera já segura o bus). O ``experiment_id`` /
+        ``episode_id`` carimbados são proveniência para auditoria; o bus
+        não guarda contexto próprio, então não são verificados aqui.
         """
         if not isinstance(data, Mapping) or data.get("schema_version") != 1:
             raise ValueError("Journal de falhas do EventBus incompatível.")
+        snapshot_bus_id = data.get("bus_id")
+        if (
+            isinstance(snapshot_bus_id, str) and snapshot_bus_id
+            and snapshot_bus_id != self._bus_id
+        ):
+            raise ValueError(
+                "Journal de falhas pertence a outro barramento "
+                f"(bus_id {snapshot_bus_id!r} != bus atual)."
+            )
         restored: list[DispatchFailure] = []
         for item in data.get("failures", ()):
             failure = _failure_from_dict(item)

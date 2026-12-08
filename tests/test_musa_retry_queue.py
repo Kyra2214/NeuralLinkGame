@@ -498,16 +498,16 @@ def test_public_retry_still_works_after_restore_and_multiple_attempts():
     assert snapshot["failures"][0]["attempts"] == 2
     assert snapshot["dropped_secret_failures"] == []
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(snapshot)
-    assert len(restored.failures) == 1
-    assert restored.failures[0].event.payload == {"value": 3}
-    assert restored.failures[0].attempts == 2
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore
+    # é no mesmo bus e é aditivo (a falha original + a restaurada).
+    source.restore_failures_snapshot(snapshot)
+    assert len(source.failures) == 2
+    assert source.failures[0].event.payload == {"value": 3}
+    assert source.failures[0].attempts == 2
     state["fail"] = False
-    restored.subscribe("x", handler)
-    assert restored.retry_failed() == ()
-    assert delivered == [3]
-    assert restored.failures == ()
+    assert source.retry_failed() == ()
+    assert delivered == [3, 3]
+    assert source.failures == ()
 
 
 # ---------------------------------------------------------------------------
@@ -556,15 +556,16 @@ def test_drop_records_survive_snapshot_round_trip():
     assert snapshot["dropped_secret_failures"][0]["content_class"] == "mission_secret"
     assert "event" not in snapshot["dropped_secret_failures"][0]
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(snapshot)
-    assert len(restored.dropped_secret_failures) == 1
-    drop = restored.dropped_secret_failures[0]
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore
+    # é no mesmo bus e é aditivo (o descarte original + o restaurado).
+    bus.restore_failures_snapshot(snapshot)
+    assert len(bus.dropped_secret_failures) == 2
+    drop = bus.dropped_secret_failures[0]
     assert drop.reason == "handler_missing"
     assert drop.event_name == "x"
     assert drop.sequence == 1
     assert drop.attempts == 1
-    _assert_no_secret(_dump(restored.failures_snapshot()))
+    _assert_no_secret(_dump(bus.failures_snapshot()))
 
     # Snapshot antigo, sem a chave, continua válido.
     legacy = EventBus()

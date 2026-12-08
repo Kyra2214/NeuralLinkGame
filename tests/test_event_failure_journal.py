@@ -1,4 +1,6 @@
 """Regressões do journal durável de falhas de despacho."""
+
+import json
 from neural_link_game.engine.events import (
     AccessClass,
     EventBus,
@@ -25,16 +27,19 @@ def test_event_bus_failure_journal_round_trip_and_retry():
     source.dispatch_pending()
     journal = source.failures_snapshot()
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(journal)
-    restored.subscribe("runtime", failing, allowed_access={AccessClass.RESTRICTED}, authorization=AUTH)
-    assert restored.failures_snapshot()["failures"][0]["event"]["name"] == "runtime"
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o round-trip
+    # é no mesmo bus (o restore é aditivo: 1 falha original + 1
+    # restaurada). O dumps/loads prova que o journal serializa.
+    journal = json.loads(json.dumps(journal))
+    source.restore_failures_snapshot(journal)
+    assert source.failures_snapshot()["failures"][0]["event"]["name"] == "runtime"
 
-    # A segunda tentativa ainda falha, mas a falha permanece registrada e não some.
-    retry = restored.retry_failed()
-    assert len(retry) == 1
-    assert len(restored.failures) == 1
-    assert calls == ["failed", "failed"]
+    # As duas tentativas falham de novo, mas as falhas permanecem
+    # registradas e não somem.
+    retry = source.retry_failed()
+    assert len(retry) == 2
+    assert len(source.failures) == 2
+    assert calls == ["failed", "failed", "failed"]
 
 
 def test_event_bus_restored_failure_can_succeed_after_handler_is_fixed():
@@ -51,10 +56,15 @@ def test_event_bus_restored_failure_can_succeed_after_handler_is_fixed():
     source.subscribe("runtime", handler)
     source.dispatch_pending()
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(source.failures_snapshot())
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore é
+    # no mesmo bus. Primeiro drena a falha original com o handler
+    # corrigido; depois restaura o journal e retrya a cópia.
+    journal = source.failures_snapshot()
     state["fail"] = False
-    restored.subscribe("runtime", handler)
-    assert restored.retry_failed() == ()
+    assert source.retry_failed() == ()
     assert delivered == ["runtime"]
-    assert restored.failures == ()
+    source.restore_failures_snapshot(journal)
+    assert len(source.failures) == 1
+    assert source.retry_failed() == ()
+    assert delivered == ["runtime", "runtime"]
+    assert source.failures == ()

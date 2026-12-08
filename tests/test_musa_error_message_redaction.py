@@ -310,22 +310,22 @@ def test_snapshot_restore_round_trip_with_secret_exception_stays_clean():
     _assert_no_secret(_dump(snapshot))
     assert len(snapshot["failures"]) == 1
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(snapshot)
-    assert len(restored.failures) == 1
-    failure = restored.failures[0]
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore
+    # é no mesmo bus e é aditivo (a falha original + a restaurada).
+    source.restore_failures_snapshot(snapshot)
+    assert len(source.failures) == 2
+    failure = source.failures[0]
     _assert_no_secret(failure.error_message)
     _assert_no_secret(_dump(failure.to_dict()))
-    _assert_no_secret(_dump(restored.failures_snapshot()))
+    _assert_no_secret(_dump(source.failures_snapshot()))
     _assert_diagnosis(
         failure, error_type="RuntimeError",
         handler_name=flaky.__qualname__, event_name="x",
     )
     state["fail"] = False
-    restored.subscribe("x", flaky)
-    assert restored.retry_failed() == ()
-    assert delivered == [3]
-    assert restored.failures == ()
+    assert source.retry_failed() == ()
+    assert delivered == [3, 3]
+    assert source.failures == ()
 
 
 def test_legacy_snapshot_with_secret_error_message_is_sanitized_on_restore():

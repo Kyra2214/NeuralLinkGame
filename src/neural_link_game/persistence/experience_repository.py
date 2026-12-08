@@ -379,7 +379,19 @@ class EpisodeMemoryRepository:
         return tuple(results)
 
     def _validate_loaded_experiment(self, value: Any) -> None:
+        # Módulo 27 (F5): um repositório sem experiment_id NÃO pode ler
+        # linhas de um experimento — sem escopo próprio, ele não consegue
+        # verificar o namespace, e ler seria herdar conhecimento de outro
+        # experimento sem protesto. Só linhas sem experiment_id (legadas)
+        # passam; quem precisa ler dados de um experimento constrói o
+        # repositório COM esse experiment_id (explícito).
         if self.experiment_id is None:
+            if value is not None:
+                raise ValueError(
+                    "Registro episódico pertence a um experimento e não "
+                    "pode ser lido por um repositório sem experiment_id; "
+                    "construa o repositório com o experiment_id do registro."
+                )
             return
         if value is None:
             if self.allow_legacy:

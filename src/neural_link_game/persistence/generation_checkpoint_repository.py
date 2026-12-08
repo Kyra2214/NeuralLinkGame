@@ -324,7 +324,18 @@ class FileGenerationCheckpointRepository:
         return self.load(checkpoint_id, phase)
 
     def _validate_experiment(self, document_experiment_id: Any) -> None:
+        # Módulo 27 (F5): um repositório sem experiment_id NÃO pode ler
+        # checkpoints de um experimento — sem escopo próprio, ele não
+        # consegue verificar o namespace. Só checkpoints sem
+        # experiment_id (legados) passam; quem precisa ler dados de um
+        # experimento constrói o repositório COM esse experiment_id.
         if self.experiment_id is None:
+            if document_experiment_id is not None:
+                raise PersistenceError(
+                    "Checkpoint pertence a um experimento e não pode ser "
+                    "lido por um repositório sem experiment_id; construa o "
+                    "repositório com o experiment_id do checkpoint."
+                )
             return
         if document_experiment_id is None:
             if self.allow_legacy:

@@ -70,7 +70,22 @@ class FileIndividualRepository:
         return snapshot
 
     def _validate_context(self, experiment_id: str | None, namespace: str | None) -> None:
+        # Módulo 27 (F5): um repositório sem contexto NÃO pode carregar um
+        # documento com contexto — sem escopo próprio, ele não consegue
+        # verificar se o namespace confere, e carregar seria herdar
+        # conhecimento de outro experimento sem protesto. Só documentos
+        # sem escopo (legados) passam num repositório sem escopo; quem
+        # precisa ler dados de um experimento constrói o repositório COM
+        # esse experimento (explícito). O caminho inverso continua como
+        # antes: repositório com contexto recusa documento de outro
+        # contexto, e documento legado sem ids só passa com allow_legacy.
         if self.experiment_id is None and self.namespace is None:
+            if experiment_id is not None or namespace is not None:
+                raise PersistenceError(
+                    "Snapshot com experiment_id/namespace não pode ser "
+                    "carregado por um repositório sem contexto; construa o "
+                    "repositório com o experiment_id/namespace do snapshot."
+                )
             return
         if experiment_id is None or namespace is None:
             if self.allow_legacy:

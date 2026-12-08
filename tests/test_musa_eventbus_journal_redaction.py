@@ -95,17 +95,19 @@ def test_secret_refusal_round_trip_does_not_resurrect_the_payload():
     snapshot = bus.failures_snapshot()
     _assert_no_secret(_dump(snapshot))
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(snapshot)
-    assert len(restored.content_refusals) == 1
-    refusal = restored.content_refusals[0]
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore
+    # é no mesmo bus e é aditivo (a recusa original + a restaurada).
+    snapshot = json.loads(json.dumps(snapshot))
+    bus.restore_failures_snapshot(snapshot)
+    assert len(bus.content_refusals) == 2
+    refusal = bus.content_refusals[0]
     assert not hasattr(refusal, "event")
     assert refusal.event_name == "x"
     assert refusal.content_class == "mission_secret"
-    assert restored.failures == ()
+    assert bus.failures == ()
     # O snapshot do bus restaurado também não contém o segredo.
-    _assert_no_secret(_dump(restored.failures_snapshot()))
-    _assert_no_secret(_dump([item.to_dict() for item in restored.content_refusals]))
+    _assert_no_secret(_dump(bus.failures_snapshot()))
+    _assert_no_secret(_dump([item.to_dict() for item in bus.content_refusals]))
 
 
 def test_legacy_snapshot_with_embedded_secret_event_is_restored_metadata_only():
@@ -322,15 +324,16 @@ def test_legitimate_public_failure_still_round_trips_and_retries():
     assert snapshot["excluded_secret_failures"] == 0
     assert snapshot["failures"][0]["event"]["payload"] == {"value": 3}
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(snapshot)
-    assert len(restored.failures) == 1
-    assert restored.failures[0].event.payload == {"value": 3}
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore
+    # é no mesmo bus e é aditivo (a falha original + a restaurada).
+    snapshot = json.loads(json.dumps(snapshot))
+    source.restore_failures_snapshot(snapshot)
+    assert len(source.failures) == 2
+    assert source.failures[0].event.payload == {"value": 3}
     state["fail"] = False
-    restored.subscribe("x", handler)
-    assert restored.retry_failed() == ()
-    assert delivered == [3]
-    assert restored.failures == ()
+    assert source.retry_failed() == ()
+    assert delivered == [3, 3]
+    assert source.failures == ()
 
 
 def test_mixed_snapshot_keeps_public_and_excludes_secret():
@@ -352,8 +355,11 @@ def test_mixed_snapshot_keeps_public_and_excludes_secret():
     assert snapshot["failures"][0]["event"]["payload"] == {"value": 3}
     assert snapshot["excluded_secret_failures"] == 1
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(snapshot)
-    assert len(restored.failures) == 1
-    assert restored.failures[0].event.payload == {"value": 3}
-    _assert_no_secret(_dump(restored.failures_snapshot()))
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore
+    # é no mesmo bus e é aditivo (2 falhas originais + 1 PUBLIC
+    # restaurada; a secreta continua excluída do snapshot).
+    snapshot = json.loads(json.dumps(snapshot))
+    bus.restore_failures_snapshot(snapshot)
+    assert len(bus.failures) == 3
+    assert bus.failures[-1].event.payload == {"value": 3}
+    _assert_no_secret(_dump(bus.failures_snapshot()))

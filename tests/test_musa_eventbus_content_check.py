@@ -29,6 +29,7 @@ de comportamento: a asserção de presença do payload no registro virou
 asserção de ausência (metadados + ``not hasattr(refusal, "event")``).
 """
 
+import json
 from neural_link_game.engine.events import (
     AccessClass,
     EventBus,
@@ -229,11 +230,13 @@ def test_content_refusals_survive_the_failure_journal_round_trip():
     source.dispatch_pending()
     assert len(source.content_refusals) == 1
 
-    restored = EventBus()
-    restored.restore_failures_snapshot(source.failures_snapshot())
-    assert len(restored.content_refusals) == 1
-    assert restored.content_refusals[0].error_type == "ContentRefused"
-    assert restored.failures == ()
+    # Módulo 27 (F4): o journal pertence ao bus de origem — o restore
+    # é no mesmo bus e é aditivo (a recusa original + a restaurada).
+    restored_snapshot = json.loads(json.dumps(source.failures_snapshot()))
+    source.restore_failures_snapshot(restored_snapshot)
+    assert len(source.content_refusals) == 2
+    assert source.content_refusals[0].error_type == "ContentRefused"
+    assert source.failures == ()
     # Snapshot antigo, sem a chave, continua válido.
     legacy = EventBus()
     legacy.restore_failures_snapshot({"schema_version": 1, "failures": []})

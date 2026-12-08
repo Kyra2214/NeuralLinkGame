@@ -846,11 +846,14 @@ class RecoveryTests(unittest.TestCase):
         assert snapshot["failures"] == []
         assert snapshot["excluded_secret_failures"] == 1
         _assert_no_secret(json.dumps(snapshot))
-        restored = EventBus()
-        restored.subscribe("custom.event", failing, allowed_access=FULL, authorization=AUTH)
-        restored.restore_failures_snapshot(snapshot)
-        assert len(restored.failures) == 0
-        assert restored.retry_failed() == ()
+        # Módulo 27 (F4): o journal pertence ao bus de origem — o
+        # restore é no mesmo bus; o snapshot não traz a falha secreta,
+        # então nada é ressuscitado. Sem o handler, o retry descarta a
+        # falha original com registro (não a re-entrega).
+        bus.restore_failures_snapshot(snapshot)
+        assert len(bus.failures) == 1  # só a original; nada restaurado
+        bus.unsubscribe("custom.event", failing)
+        assert bus.retry_failed() == ()
         assert len(calls) == 1  # nenhum retry ressuscitado
 
     def test_legacy_snapshot_with_secret_payload_identifier_is_discarded(self) -> None:
