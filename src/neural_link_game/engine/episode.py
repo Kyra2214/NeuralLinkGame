@@ -231,6 +231,11 @@ class EpisodeRunner:
             "overflow_dropped": 0, "max_queue_length": 0, "wait_ticks_total": 0,
         }
         self._neural_decision_for_next_step = False
+        self._decision_sequence = 0
+        self._action_sequence = 0
+        self._pending_action_identity: tuple[
+            int, tuple[float, ...], str | None, str, str
+        ] | None = None
         self.collective_receive_mode = "off"
         # 2+X: a evidência recebida vira sobreposição somente leitura, qualquer que seja o modo
         # de recebimento (o modo ``batch`` já tinha esse efeito).
@@ -541,6 +546,20 @@ class EpisodeRunner:
             else self.resolve_memory_context(observation)
         )
         self._last_decision_context_id = None
+        pending_action = self._pending_action_identity
+        # Só correlaciona a mesma tupla devolvida por decide(); valores iguais não
+        # provam que uma ação externa veio daquela decisão.
+        if (
+            pending_action is not None
+            and pending_action[0] == self.world.tick
+            and pending_action[1] is action
+        ):
+            _, _, decision_id, action_id, action_source = pending_action
+        else:
+            decision_id = None
+            action_id = self._new_action_id()
+            action_source = None
+        self._pending_action_identity = None
         previous_position = self.agent.transform.position
         previous_score = self.score_tracker.score
         self.world.begin_step()
@@ -557,6 +576,9 @@ class EpisodeRunner:
             tick=self.world.tick,
             individual_id=self.agent_id,
             values=action,
+            decision_id=decision_id,
+            action_id=action_id,
+            source=action_source,
         )
         self.world.finish_step()
         self.score_tracker.consume(self.world.recent_events, self.world)
@@ -1081,6 +1103,8 @@ class EpisodeRunner:
         """Consulta memória validada e episódica antes de recorrer ao cérebro."""
         if self.agent.brain is None:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
+        decision_id = self._new_decision_id()
+        self._pending_action_identity = None
         if (
             self.collective_receive_mode == "continuous"
             and self._chat_ingested_tick != self.world.tick
@@ -1098,6 +1122,7 @@ class EpisodeRunner:
                 tick=self.world.tick + 1,
                 individual_id=self.agent_id,
                 trace=trace,
+                decision_id=decision_id,
             )
             neural_outputs = trace.outputs
         else:
@@ -1110,10 +1135,14 @@ class EpisodeRunner:
                 )
             extra = self.agent.action_size
             if self.spatial_chat_decision_enabled:
-                self._resolve_spatial_chat_choice(neural_outputs[extra])
+                self._resolve_spatial_chat_choice(
+                    neural_outputs[extra], decision_id=decision_id
+                )
                 extra += 1
             if self.collective_publish_decision_enabled:
-                self._resolve_collective_publication_choice(neural_outputs[extra])
+                self._resolve_collective_publication_choice(
+                    neural_outputs[extra], decision_id=decision_id
+                )
                 extra += 1
             neural_action = tuple(neural_outputs[:self.agent.action_size])
             if self.contextual_planning_enabled:
@@ -1129,6 +1158,9 @@ class EpisodeRunner:
         context_id = self.resolve_memory_context(observation)
         self._last_decision_context_id = context_id
         if not context_id:
+            self._track_selected_action(
+                neural_action, decision_id=decision_id, source="neural"
+            )
             return neural_action
 
         if self.collective_memory is not None and self.memory_decision_policy is not None:
@@ -1145,6 +1177,9 @@ class EpisodeRunner:
                     **decision.to_dict(),
                     "source": "collective",
                 }
+                action_id = self._track_selected_action(
+                    decision.action, decision_id=None, source="collective-memory"
+                )
                 self.world.emit_event(
                     "memory.action_replayed",
                     {
@@ -1154,6 +1189,9 @@ class EpisodeRunner:
                         "context_id": context_id,
                         "source": "collective",
                     },
+                    actor_id=self.agent_id,
+                    action_id=action_id,
+                    provenance=("memory-policy", "collective"),
                 )
                 self._dispatch_reported_events()
                 return decision.action
@@ -1176,6 +1214,9 @@ class EpisodeRunner:
                     **decision.to_dict(),
                     "source": "episodic",
                 }
+                action_id = self._track_selected_action(
+                    decision.action, decision_id=None, source="episodic-memory"
+                )
                 self.world.emit_event(
                     "memory.action_replayed",
                     {
@@ -1185,10 +1226,41 @@ class EpisodeRunner:
                         "context_id": context_id,
                         "source": "episodic",
                     },
+                    actor_id=self.agent_id,
+                    action_id=action_id,
+                    provenance=("memory-policy", "episodic"),
                 )
                 self._dispatch_reported_events()
                 return decision.action
+        self._track_selected_action(
+            neural_action, decision_id=decision_id, source="neural"
+        )
         return neural_action
+
+    def _new_decision_id(self) -> str:
+        self._decision_sequence += 1
+        return f"{self.episode_id}:decision:{self._decision_sequence}"
+
+    def _new_action_id(self) -> str:
+        self._action_sequence += 1
+        return f"{self.episode_id}:action:{self._action_sequence}"
+
+    def _track_selected_action(
+        self,
+        action: tuple[float, ...],
+        *,
+        decision_id: str | None,
+        source: str,
+    ) -> str:
+        action_id = self._new_action_id()
+        self._pending_action_identity = (
+            self.world.tick,
+            action,
+            decision_id,
+            action_id,
+            source,
+        )
+        return action_id
 
     def resolve_memory_context(self, observation: tuple[float, ...]) -> str | None:
         if self.memory_context_resolver is not None:
@@ -1431,7 +1503,9 @@ class EpisodeRunner:
             pending_count,
         )
 
-    def _resolve_spatial_chat_choice(self, choice_value: float) -> None:
+    def _resolve_spatial_chat_choice(
+        self, choice_value: float, *, decision_id: str | None = None
+    ) -> None:
         """A terceira saída neural escolhe aceitar (>0) ou ignorar (<=0) uma mensagem."""
         pending = self.pending_collective_map_messages()
         if not pending:
@@ -1451,10 +1525,17 @@ class EpisodeRunner:
         else:
             resolved = self.ignore_collective_map_message(message_id)
         if resolved:
+            action_id = self._new_action_id() if decision_id is not None else None
+            outcome = "accepted" if accepted else "ignored"
             self.world.emit_event(
-                "collective_map_message.accepted" if accepted else "collective_map_message.ignored",
+                "collective_map_message." + outcome,
                 {"individual_id": self.agent_id, "message_id": message_id,
                  "sender_id": message["sender_id"], "decision_value": float(choice_value)},
+                actor_id=self.agent_id,
+                decision_id=decision_id,
+                action_id=action_id,
+                consequence={"message_status": outcome, "message_id": message_id},
+                provenance=("neural-output",) if decision_id is not None else (),
             )
 
     def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
@@ -1901,7 +1982,9 @@ class EpisodeRunner:
         self.collective_communication_stats["messages_sent"] += 1
         return message_id
 
-    def _resolve_collective_publication_choice(self, choice_value: float) -> None:
+    def _resolve_collective_publication_choice(
+        self, choice_value: float, *, decision_id: str | None = None
+    ) -> None:
         """Saída neural: valor positivo compartilha a evidência pendente; zero/negativo descarta."""
         self._expire_collective_publications()
         if not self._pending_collective_publications:
@@ -1917,6 +2000,7 @@ class EpisodeRunner:
         else:
             decision = "withheld"
         stats[decision] += 1
+        action_id = self._new_action_id() if decision_id is not None else None
         self.world.emit_event(
             "collective_publication." + decision,
             {
@@ -1924,6 +2008,11 @@ class EpisodeRunner:
                 "message_type": candidate["message_type"],
                 "decision_value": float(choice_value),
             },
+            actor_id=self.agent_id,
+            decision_id=decision_id,
+            action_id=action_id,
+            consequence={"publication_status": decision},
+            provenance=("neural-output",) if decision_id is not None else (),
         )
         self._touch_observation()
 

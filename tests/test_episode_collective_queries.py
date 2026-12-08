@@ -209,9 +209,63 @@ def test_trace_observation_and_experience_share_decision_input_after_publication
     trace_input = tuple(record["network_traces"][0]["trace"]["inputs"])
     persisted_observation = tuple(record["observations"][0]["values"])
     experience_observation = runner.experience.steps[0].observation
+    decision_id = record["network_traces"][0]["decision_id"]
+    action_record = record["actions"][0]
+    publication_event = next(
+        event for event in record["events"]
+        if event["name"].startswith("collective_publication.")
+    )
     assert trace_input == tuple(observation)
     assert persisted_observation == trace_input
     assert experience_observation == trace_input
+    assert action_record["decision_id"] == decision_id
+    assert action_record["action_id"] and action_record["source"] == "neural"
+    assert publication_event["actor_id"] == runner.agent_id
+    assert publication_event["decision_id"] == decision_id
+    assert publication_event["action_id"] != action_record["action_id"]
+    assert publication_event["consequence"]["publication_status"] == publication_event["name"].rsplit(".", 1)[1]
+    assert publication_event["provenance"] == ["neural-output"]
+
+
+def test_collective_memory_replay_is_not_misattributed_to_neural_decision():
+    class _CollectiveMemory:
+        def query_for_agent(self, **_kwargs):
+            return ({"record_id": "validated-memory-record"},)
+
+    class _ReplayDecision:
+        action = (0.0, 0.0)
+        record_id = "validated-memory-record"
+        distance = 0.0
+
+        def to_dict(self):
+            return {"action": self.action, "record_id": self.record_id,
+                    "distance": self.distance}
+
+    class _ReplayPolicy:
+        def select_action(self, _observation, _neural_action, memories):
+            assert memories
+            return _ReplayDecision()
+
+    runner = _runner(max_steps_per_episode=1)
+    runner.collective_memory = _CollectiveMemory()
+    runner.memory_decision_policy = _ReplayPolicy()
+    runner.memory_context_resolver = lambda _runner, _observation: "ctx"
+    runner.attach_brain(_network(runner), brain_id="memory-replay")
+
+    action = runner.decide(runner.observe())
+    runner.step(action)
+
+    record = runner.recorder.to_dict()
+    replay_event = next(event for event in record["events"]
+                        if event["name"] == "memory.action_replayed")
+    action_record = record["actions"][0]
+    assert record["network_traces"][0]["decision_id"]
+    assert replay_event["actor_id"] == runner.agent_id
+    assert replay_event["decision_id"] is None
+    assert replay_event["action_id"] == action_record["action_id"]
+    assert replay_event["provenance"] == ["memory-policy", "collective"]
+    assert action_record.get("decision_id") is None
+    assert action_record["source"] == "collective-memory"
 
 
 @pytest.mark.parametrize("generation", [-1, True, 1.0, "1"])

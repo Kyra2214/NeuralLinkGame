@@ -68,10 +68,21 @@ class EpisodeRecorder:
         tick: int,
         individual_id: str,
         values: tuple[float, ...],
+        decision_id: str | None = None,
+        action_id: str | None = None,
+        source: str | None = None,
     ) -> None:
-        self._actions.append(
-            {"tick": tick, "individual_id": individual_id, "values": list(values)}
-        )
+        action = {"tick": tick, "individual_id": individual_id, "values": list(values)}
+        for key, value in (
+            ("decision_id", decision_id),
+            ("action_id", action_id),
+            ("source", source),
+        ):
+            if value is not None:
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{key} deve ser texto não vazio ou None.")
+                action[key] = value
+        self._actions.append(action)
 
     def record_position(
         self, *, tick: int, individual_id: str, x: float, y: float
@@ -98,6 +109,7 @@ class EpisodeRecorder:
         tick: int,
         individual_id: str,
         trace: Any,
+        decision_id: str | None = None,
     ) -> None:
         if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
             raise ValueError("tick do trace deve ser inteiro positivo.")
@@ -106,11 +118,16 @@ class EpisodeRecorder:
         payload = trace.to_dict() if hasattr(trace, "to_dict") else trace
         if not isinstance(payload, dict):
             raise TypeError("trace deve ser serializável como objeto.")
-        self._network_traces.append({
+        record = {
             "tick": tick,
             "individual_id": individual_id,
             "trace": dict(payload),
-        })
+        }
+        if decision_id is not None:
+            if not isinstance(decision_id, str) or not decision_id.strip():
+                raise ValueError("decision_id deve ser texto não vazio ou None.")
+            record["decision_id"] = decision_id
+        self._network_traces.append(record)
 
     def set_metadata(self, key: str, value: Any) -> None:
         if not isinstance(key, str) or not key.strip():

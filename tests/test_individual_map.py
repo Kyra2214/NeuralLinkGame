@@ -116,9 +116,21 @@ def test_choice_applies_to_the_offer_in_view():
     runner._pending_collective_map_messages[1] = _offer(1, 3, 3)
     runner.observe()  # oferta 1 em vista
     runner._pending_collective_map_messages[0] = _offer(0, 9, 9)  # chega depois, id menor
-    runner._resolve_spatial_chat_choice(-1.0)  # ignorar
+    runner._resolve_spatial_chat_choice(
+        -1.0, decision_id=f"{runner.episode_id}:decision:1"
+    )  # ignorar
     assert 1 not in runner._pending_collective_map_messages
     assert 0 in runner._pending_collective_map_messages
+    runner.world.events.dispatch_pending()
+    event = next(
+        item for item in runner.recorder.to_dict()["events"]
+        if item["name"] == "collective_map_message.ignored"
+    )
+    assert event["actor_id"] == runner.agent_id
+    assert event["decision_id"] == f"{runner.episode_id}:decision:1"
+    assert event["action_id"].startswith(f"{runner.episode_id}:action:")
+    assert event["consequence"] == {"message_status": "ignored", "message_id": 1}
+    assert event["provenance"] == ["neural-output"]
 
 
 def test_reset_preserves_enriched_flag():

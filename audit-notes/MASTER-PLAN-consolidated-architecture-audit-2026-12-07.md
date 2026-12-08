@@ -374,13 +374,17 @@ O módulo **Namespace e classificação na fronteira da memória coletiva** foi 
 
 O submódulo seguinte da Fase 0, **namespace direto em `CollectiveMemory` e `CollectiveExperienceDeposit`**, foi concluído. As duas classes agora validam o namespace persistido no SQLite, rejeitam divergência e associação retroativa a histórico legado; o fluxo principal e o `CoreService` propagam `experiment_id`, e a exportação/importação de `CollectiveMemory` exige namespace correspondente. Evidência: `audit-notes/module-00-07-collective-experiment-namespace.md`; regressão focada: **55 passed**; suíte completa: **2.278 passed, 33 subtests passed**. O plano não define numeração formal 0.7; o identificador do relatório é apenas sequencial para rastreamento.
 
+A unidade seguinte da Fase 0, **propagação explícita de identidade na origem**, foi concluída. `World.emit_event` encaminha metadados de identidade fornecidos explicitamente; `EpisodeRunner` cria IDs sequenciais por episódio e associa uma ação à decisão somente quando a mesma tupla retornada por `decide()` é executada por `step()` no mesmo tick. Escolhas neurais coletivas e replay de memória registram proveniências distintas. Eventos automáticos do ambiente não recebem atribuição causal presumida. Evidência: `audit-notes/module-00-08-source-event-identity.md`; regressão focada: **62 passed**; suíte completa: **2.281 passed, 33 subtests passed**. O nome sequencial do relatório não define numeração oficial.
+
 - Base: `a5a8bca1a118d84dc62c6ae38c66299ac6130dae`.
 - Branch de trabalho: `fix/key-door-chat-stall-audit-2026-12-07`.
-- Código de produção: módulos 0.1–0.6 e o submódulo de namespace direto alteraram `memory/world_knowledge.py`, `memory/population_memory.py`, `memory/collective_memory.py`, `memory/experience_deposit.py`, `memory/experiment_namespace.py`, `examples/run_a_to_b_population.py`, `service/core_service.py`, `engine/events.py`, `engine/world.py`, `engine/episode.py` e `engine/recording.py`.
-- Testes: regressões dos módulos anteriores e deste submódulo estão descritas nos relatórios em `audit-notes/`; a última regressão focada registrou 55 aprovações e a suíte completa **2.278 passed, 33 subtests passed**.
+- Código de produção alterado até esta etapa: `memory/world_knowledge.py`, `memory/population_memory.py`, `memory/collective_memory.py`, `memory/experience_deposit.py`, `memory/experiment_namespace.py`, `examples/run_a_to_b_population.py`, `service/core_service.py`, `engine/events.py`, `engine/world.py`, `engine/episode.py` e `engine/recording.py`.
+- Testes: regressões das unidades anteriores e desta etapa estão descritas nos relatórios em `audit-notes/`; a última regressão focada registrou **62 passed** e a suíte completa **2.281 passed, 33 subtests passed**.
 - Configurações/dados de experimentos: não alterados.
 - CI: não iniciado.
 - PR/merge: não iniciado.
 - `main`: não alterada.
 
-**Próxima etapa:** propagar ator/decisão/ação/consequência na origem; depois, avançar separadamente para estados duráveis de entrega/exame/aceitação, respeitando os portões de aceite e sem alterar regras normativas silenciosamente.
+**Etapa concluída:** a propagação de ator/decisão/ação/consequência na origem está documentada em `audit-notes/module-00-08-source-event-identity.md`.
+
+**Próxima etapa prevista pela ordem do plano mestre:** definir e auditar semântica/versionamento de sensores, ações, snapshots e mensagens (item 4 da Fase 0); depois, tratar política de falhas observáveis e integridade transacional (item 5), antes de avançar aos portões das fases subsequentes. Estados duráveis de entrega/exame/aceitação permanecem na fase própria e não são antecipados por esta unidade.

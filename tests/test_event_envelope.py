@@ -56,6 +56,30 @@ def test_world_propagates_event_context_without_rewriting_bootstrap_history():
     assert current.episode_id == "episode-1"
 
 
+def test_world_forwards_explicit_identity_and_observed_consequence():
+    world = World()
+    world.configure_event_context(experiment_id="experiment-a", episode_id="episode-a")
+    event = world.emit_event(
+        "interaction.result",
+        {"result": "accepted"},
+        actor_id="agent-a",
+        target_id="message-a",
+        decision_id="episode-a:decision:1",
+        action_id="episode-a:action:1",
+        consequence={"status": "accepted"},
+        provenance=("neural-output",),
+    )
+
+    assert event.experiment_id == "experiment-a"
+    assert event.episode_id == "episode-a"
+    assert event.actor_id == "agent-a"
+    assert event.target_id == "message-a"
+    assert event.decision_id == "episode-a:decision:1"
+    assert event.action_id == "episode-a:action:1"
+    assert event.consequence == {"status": "accepted"}
+    assert event.provenance == ("neural-output",)
+
+
 def test_episode_runner_runtime_events_carry_episode_identity():
     runner = EpisodeRunner(create_simple_route_phase(), individual_id="event-agent")
     event = runner.world.emit_event("runtime.marker", {"ok": True})
@@ -85,6 +109,41 @@ def test_episode_recorder_persists_the_full_event_envelope():
     assert stored["provenance"] == ["world", "interaction"]
     round_trip = json.loads(recorder.to_json())["payload"]
     assert round_trip["events"][0] == stored
+
+
+def test_episode_recorder_links_action_and_network_trace_to_decision():
+    recorder = EpisodeRecorder(
+        phase_id="phase", phase_version="1", seed=1, code_version="test",
+        episode_id="episode-1",
+    )
+    recorder.record_network_trace(
+        tick=1,
+        individual_id="agent-a",
+        trace={"outputs": [0.1, 0.2]},
+        decision_id="episode-1:decision:1",
+    )
+    recorder.record_action(
+        tick=1,
+        individual_id="agent-a",
+        values=(0.1, 0.2),
+        decision_id="episode-1:decision:1",
+        action_id="episode-1:action:1",
+        source="neural",
+    )
+
+    record = recorder.to_dict()
+    assert record["network_traces"][0]["decision_id"] == "episode-1:decision:1"
+    assert record["actions"][0]["decision_id"] == "episode-1:decision:1"
+    assert record["actions"][0]["action_id"] == "episode-1:action:1"
+    assert record["actions"][0]["source"] == "neural"
+
+    legacy = EpisodeRecorder(
+        phase_id="phase", phase_version="1", seed=1, code_version="test",
+    )
+    legacy.record_action(tick=1, individual_id="agent-a", values=(0.0, 0.0))
+    assert legacy.to_dict()["actions"] == [
+        {"tick": 1, "individual_id": "agent-a", "values": [0.0, 0.0]}
+    ]
 
 
 def test_episode_repository_preserves_legacy_record_json_without_event_metadata(tmp_path):

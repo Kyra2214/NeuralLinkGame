@@ -2,10 +2,11 @@
 
 from copy import deepcopy
 from dataclasses import dataclass
+from typing import Any, Mapping
 
 from neural_link_game.core.coordinates import Transform2D
 from neural_link_game.engine.entity import WorldEntity
-from neural_link_game.engine.events import EventBus, WorldEvent
+from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,11 +81,32 @@ class World:
         self.get_entity(entity_id).transform = transform
         self.emit_event("entity.transformed", {"entity_id": entity_id})
 
-    def emit_event(self, event_name: str, payload: dict[str, object]) -> WorldEvent:
+    def emit_event(
+        self,
+        event_name: str,
+        payload: Mapping[str, Any],
+        *,
+        actor_id: str | None = None,
+        target_id: str | None = None,
+        decision_id: str | None = None,
+        action_id: str | None = None,
+        consequence: Mapping[str, Any] | None = None,
+        access_class: AccessClass = AccessClass.PUBLIC,
+        schema_version: int = 1,
+        provenance: tuple[str, ...] = (),
+    ) -> WorldEvent:
         return self.events.publish(
             self._tick, event_name, payload,
             experiment_id=self._experiment_id,
             episode_id=self._episode_id,
+            actor_id=actor_id,
+            target_id=target_id,
+            decision_id=decision_id,
+            action_id=action_id,
+            consequence=consequence,
+            access_class=access_class,
+            schema_version=schema_version,
+            provenance=provenance,
         )
 
     def begin_step(self) -> None:
