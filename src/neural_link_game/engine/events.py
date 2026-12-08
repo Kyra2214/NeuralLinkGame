@@ -1,5 +1,7 @@
 """Barramento determinístico de eventos do mundo."""
 
+import functools
+import re
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
@@ -130,6 +132,131 @@ def _content_class(event: WorldEvent) -> AccessClass:
     return content
 
 
+# ---------------------------------------------------------------------------
+# Identificação segura de handlers e mensagens de erro (módulo 14)
+# ---------------------------------------------------------------------------
+
+def _handler_name(handler: EventHandler) -> str:
+    """Identificação segura de um handler — nunca incorpora estado.
+
+    Usa ``__qualname__`` quando existe e é texto (funções, métodos,
+    classes) e, caso contrário, o ``__qualname__`` do tipo (instâncias
+    chamáveis) ou do chamável embrulhado (``functools.partial``). O
+    ``repr(handler)`` usado antes nestes pontos podia incorporar o estado
+    do handler — inclusive dados secretos: o repr de um ``partial``
+    inclui os argumentos vinculados, e o de uma instância chamável pode
+    incluir qualquer atributo. O repr nunca é chamado aqui: nem o valor
+    nem o efeito colateral entram no registro. O nome é determinístico
+    (sem endereço de memória), então continua servindo para localizar o
+    handler no retry — inclusive após restauração de snapshot, o que o
+    repr com endereço não permitia.
+    """
+    qualname = getattr(handler, "__qualname__", None)
+    if isinstance(qualname, str) and qualname:
+        return qualname
+    if isinstance(handler, functools.partial):
+        wrapped = getattr(handler.func, "__qualname__", None)
+        if isinstance(wrapped, str) and wrapped:
+            return f"partial({wrapped})"
+        return f"partial({type(handler.func).__qualname__})"
+    return type(handler).__qualname__
+
+
+def _structured_error_message(
+    *,
+    error_type: str,
+    handler_name: str,
+    event: WorldEvent,
+    content_class: AccessClass,
+) -> str:
+    """Mensagem de erro de falha de handler — só metadados estruturados.
+
+    Política de mensagens de erro (módulo 14): o texto livre da exceção
+    (``str(exc)``) NUNCA entra num registro — nem aqui, nem na
+    propriedade ``failures``, nem no snapshot, nem no retorno do retry.
+    É texto não confiável: um handler pode lançar uma exceção que inclua
+    coordenadas, conteúdo do payload, estado próprio ou qualquer dado de
+    missão, e as regras de texto do módulo 01 não conseguem provar que o
+    texto está limpo — elas redigem pares de coordenadas delimitados ou
+    rotulados, mas um número isolado (``"goal_distance 307"``), uma
+    coordenada sem delimitadores (``"137 211"``) ou uma palavra da
+    denylist passam como PUBLIC. Redigir o texto seria, portanto, provar
+    conteúdo com um classificador que não cobre o caso — por isso o texto
+    é descartado, não redigido. O que é preservado (diagnóstico
+    suficiente para localizar a falha): tipo da exceção, handler, nome do
+    evento, sequência, tick, classe declarada e classe do conteúdo. O
+    texto completo da exceção não é guardado em nenhum canal do
+    barramento: não existe canal restrito seguro para ele (toda
+    superfície que poderia guardá-lo — propriedade, snapshot, retorno de
+    retry — é legível sem autorização), então nenhum é inventado; quem
+    depura a falha do handler a reproduz no barramento vivo, onde a
+    exceção é observável no ponto do raise.
+    """
+    return (
+        f"{error_type} em {handler_name} ao entregar {event.name} "
+        f"(sequência {event.sequence}, tick {event.tick}; "
+        f"classe declarada {event.access_class.value}, "
+        f"conteúdo {content_class.value})"
+    )
+
+
+def _refusal_message(
+    *,
+    declared_class: str,
+    content_class: str,
+    allowed_classes: tuple[str, ...],
+) -> str:
+    """Mensagem canônica de recusa de conteúdo — só rótulos de classe.
+
+    A mensagem de recusa nunca incluiu conteúdo do evento: é construída
+    só de rótulos (classe do conteúdo, classe declarada, conjunto
+    permitido). O formato é o mesmo desde o módulo 10 — e é também o
+    formato que :meth:`ContentRefusal.from_dict` sabe ler de snapshots
+    legados — por isso a reconstrução na restauração é idempotente para
+    registros bem formados e sanitiza registros artesanais.
+    """
+    return (
+        f"conteúdo {content_class} excede a autorização do handler: "
+        f"classe declarada {declared_class}; "
+        f"handler permite {', '.join(allowed_classes)}"
+    )
+
+
+# Forma de um nome de handler seguro (qualname): segmentos identificadores
+# ou ``<...>`` sem espaços (``<lambda>``, ``<locals>``), separados por
+# ponto, opcionalmente embrulhado em ``partial(...)``. Um repr (ex.:
+# ``"functools.partial(<function f at 0x...>, 137, 211)"`` ou
+# ``"H(secret=(137, 211))"``) nunca tem essa forma — e é exatamente o que
+# um snapshot legado pode trazer no campo ``handler_name``.
+_HANDLER_NAME_SEGMENT = r"(?:[A-Za-z_][A-Za-z0-9_]*|<[^<>()\s]+>)"
+_HANDLER_NAME_RE = re.compile(
+    rf"{_HANDLER_NAME_SEGMENT}(?:\.{_HANDLER_NAME_SEGMENT})*"
+)
+
+
+def _handler_name_from_record(name: Any) -> str:
+    """Nome de handler vindo de um snapshot — só vale com forma de qualname.
+
+    A restauração não confia em texto livre do snapshot (módulo 14): um
+    registro legado pode trazer no campo ``handler_name`` o repr do
+    handler, com estado incorporado (argumentos de um ``partial``,
+    atributos de uma instância). Se o nome não tem forma de qualname —
+    com o embrulho ``partial(...)`` permitido — ele é substituído por
+    ``"unknown"``: o registro perde o nome, não vaza o estado. Nomes
+    qualname legítimos (inclusive ``<locals>``/``<lambda>``) são
+    preservados, então o retry após restauração continua encontrando o
+    handler.
+    """
+    if not isinstance(name, str):
+        return "unknown"
+    text = name.strip()
+    while text.startswith("partial(") and text.endswith(")"):
+        text = text[len("partial("):-1].strip()
+    if text and _HANDLER_NAME_RE.fullmatch(text):
+        return name.strip()
+    return "unknown"
+
+
 @dataclass(frozen=True, slots=True)
 class DispatchFailure:
     """Falha recuperável de um destinatário específico de um evento.
@@ -142,6 +269,10 @@ class DispatchFailure:
     só devolvem visões redigidas (conteúdo não-PUBLIC substituído por
     marcador) ou excluem a falha do snapshot; a restauração nunca
     ressuscita um payload secreto.
+
+    A mensagem de erro é estruturada (módulo 14): tipo da exceção,
+    handler, evento, sequência, tick e classes — nunca o texto livre da
+    exceção (``str(exc)``), que pode incorporar segredo.
     """
 
     event: WorldEvent
@@ -203,42 +334,61 @@ class ContentRefusal:
         caso legado, extraem-se apenas sequência, tick, nome e classe
         declarada do envelope e o payload/consequence são descartados —
         a restauração nunca ressuscita o segredo.
+
+        A restauração também não confia no texto livre do snapshot
+        (módulo 14): a mensagem é reconstruída a partir dos campos
+        (classe declarada, classe do conteúdo, conjunto permitido) e o
+        nome do handler só é mantido se tiver forma de qualname. Para
+        registros bem formados a reconstrução é idempotente — o formato
+        é o mesmo desde o módulo 10.
         """
         if not isinstance(data, Mapping):
             raise ValueError("Registro de recusa inválido.")
         try:
             event = data.get("event")
             if isinstance(event, Mapping):
-                import re
-
                 message = str(data.get("error_message", ""))
                 content = re.search(r"conteúdo (\w+)", message)
                 allowed = re.search(r"handler permite (.+)$", message)
+                declared_class = str(event.get("access_class", "public"))
+                content_class = content.group(1) if content else "unknown"
+                allowed_classes = tuple(
+                    item.strip() for item in allowed.group(1).split(",")
+                ) if allowed else ()
                 return cls(
                     event_name=str(data.get("event_name") or event.get("name")),
                     sequence=int(event.get("sequence", 0)),
                     tick=int(event.get("tick", 0)),
-                    handler_name=str(data["handler_name"]),
+                    handler_name=_handler_name_from_record(data.get("handler_name", "")),
                     error_type=str(data.get("error_type", "ContentRefused")),
-                    error_message=message,
-                    declared_class=str(event.get("access_class", "public")),
-                    content_class=content.group(1) if content else "unknown",
-                    allowed_classes=tuple(
-                        item.strip() for item in allowed.group(1).split(",")
-                    ) if allowed else (),
+                    error_message=_refusal_message(
+                        declared_class=declared_class,
+                        content_class=content_class,
+                        allowed_classes=allowed_classes,
+                    ),
+                    declared_class=declared_class,
+                    content_class=content_class,
+                    allowed_classes=allowed_classes,
                 )
+            declared_class = str(data["declared_class"])
+            content_class = str(data["content_class"])
+            allowed_classes = tuple(
+                str(item) for item in data.get("allowed_classes", ())
+            )
             return cls(
                 event_name=str(data["event_name"]),
                 sequence=int(data["sequence"]),
                 tick=int(data["tick"]),
-                handler_name=str(data["handler_name"]),
+                handler_name=_handler_name_from_record(data.get("handler_name", "")),
                 error_type=str(data.get("error_type", "ContentRefused")),
-                error_message=str(data.get("error_message", "")),
-                declared_class=str(data["declared_class"]),
-                content_class=str(data["content_class"]),
-                allowed_classes=tuple(
-                    str(item) for item in data.get("allowed_classes", ())
+                error_message=_refusal_message(
+                    declared_class=declared_class,
+                    content_class=content_class,
+                    allowed_classes=allowed_classes,
                 ),
+                declared_class=declared_class,
+                content_class=content_class,
+                allowed_classes=allowed_classes,
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Registro de recusa inválido.") from exc
@@ -288,14 +438,28 @@ def _failure_view(failure: DispatchFailure) -> DispatchFailure:
 
 
 def _failure_from_dict(item: Any) -> DispatchFailure:
-    """Reconstrói um :class:`DispatchFailure` de um registro de journal."""
+    """Reconstrói um :class:`DispatchFailure` de um registro de journal.
+
+    A restauração não confia no texto livre do snapshot (módulo 14):
+    registros legados trazem ``error_message`` com o texto cru da
+    exceção (``str(exc)``) e ``handler_name`` com o repr do handler —
+    ambos podem carregar segredo. A mensagem é reconstruída a partir dos
+    metadados do registro (tipo, handler, evento, classes) e o nome do
+    handler só é mantido se tiver forma de qualname; o texto armazenado
+    é descartado.
+    """
     if not isinstance(item, Mapping):
         raise ValueError("Registro de falha inválido.")
     event = WorldEvent.from_dict(item.get("event", {}))
+    handler_name = _handler_name_from_record(item.get("handler_name", ""))
+    error_type = str(item["error_type"])
     return DispatchFailure(
         event=event, event_name=str(item["event_name"]),
-        handler_name=str(item["handler_name"]), error_type=str(item["error_type"]),
-        error_message=str(item["error_message"]),
+        handler_name=handler_name, error_type=error_type,
+        error_message=_structured_error_message(
+            error_type=error_type, handler_name=handler_name, event=event,
+            content_class=_content_class(event),
+        ),
     )
 
 
@@ -457,12 +621,12 @@ class EventBus:
                 event_name=event.name,
                 sequence=event.sequence,
                 tick=event.tick,
-                handler_name=getattr(handler, "__qualname__", repr(handler)),
+                handler_name=_handler_name(handler),
                 error_type="ContentRefused",
-                error_message=(
-                    f"conteúdo {content_class.value} excede a autorização do handler: "
-                    f"classe declarada {event.access_class.value}; "
-                    f"handler permite {', '.join(sorted(item.value for item in allowed))}"
+                error_message=_refusal_message(
+                    declared_class=event.access_class.value,
+                    content_class=content_class.value,
+                    allowed_classes=tuple(sorted(item.value for item in allowed)),
                 ),
                 declared_class=event.access_class.value,
                 content_class=content_class.value,
@@ -472,12 +636,21 @@ class EventBus:
         try:
             handler(event)
         except Exception as exc:  # noqa: BLE001 - falha é registrada para retry explícito
+            # Mensagem estruturada (módulo 14): o texto livre da exceção
+            # nunca entra no registro — ver
+            # :func:`_structured_error_message`.
+            handler_name = _handler_name(handler)
             self._failures.append(DispatchFailure(
                 event=event,
                 event_name=event.name,
-                handler_name=getattr(handler, "__qualname__", repr(handler)),
+                handler_name=handler_name,
                 error_type=type(exc).__name__,
-                error_message=str(exc),
+                error_message=_structured_error_message(
+                    error_type=type(exc).__name__,
+                    handler_name=handler_name,
+                    event=event,
+                    content_class=content_class,
+                ),
             ))
 
     @property
@@ -515,7 +688,7 @@ class EventBus:
         for failure in pending:
             handlers = tuple(self._handlers.get(failure.event_name, ())) + tuple(self._handlers.get("*", ()))
             entry = next((item for item in handlers
-                          if getattr(item[0], "__qualname__", repr(item[0])) == failure.handler_name), None)
+                          if _handler_name(item[0]) == failure.handler_name), None)
             if entry is None:
                 remaining.append(failure)
                 continue
