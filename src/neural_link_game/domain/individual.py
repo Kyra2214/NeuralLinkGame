@@ -107,6 +107,7 @@ class ModularIndividual(WorldEntity):
         return BodyProfile(
             self.body_id, visual_id, collider_id, self.action_schema, self.action_size,
             tuple((item.name, item.output_size) for item in sensors.descriptors),
+            sensor_contracts=tuple(item.contract for item in sensors.descriptors),
         )
 
     def add_component(self, component):

@@ -13,6 +13,7 @@ from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.zones import CircularZone, ZoneKind
+from neural_link_game.domain.interface_contract import InterfaceContract
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +21,32 @@ class SensorDescriptor:
     name: str
     output_size: int
     description: str
+    semantic_version: int = 1
+    unit: str = "normalized"
+    normalization: str = ""
+    parameters: tuple[tuple[str, str], ...] = ()
+    access_class: str = "public"
+
+    def __post_init__(self) -> None:
+        if not self.name or not self.name.strip():
+            raise ValueError("Nome do sensor não pode ser vazio.")
+        if isinstance(self.output_size, bool) or not isinstance(self.output_size, int) or self.output_size < 1:
+            raise ValueError("output_size do sensor deve ser inteiro positivo.")
+        self.contract  # validação centralizada e falha observável
+
+    @property
+    def contract(self) -> InterfaceContract:
+        return InterfaceContract(
+            kind="sensor",
+            contract_id=self.name,
+            version=self.semantic_version,
+            width=self.output_size,
+            semantics=self.description,
+            unit=self.unit,
+            normalization=self.normalization,
+            parameters=self.parameters,
+            access_class=self.access_class,
+        )
 
 
 class Sensor(Protocol):
@@ -47,6 +74,10 @@ class SensorSuite:
     @property
     def descriptors(self) -> tuple[SensorDescriptor, ...]:
         return tuple(sensor.descriptor for sensor in self.sensors)
+
+    @property
+    def contracts(self) -> tuple[InterfaceContract, ...]:
+        return tuple(descriptor.contract for descriptor in self.descriptors)
 
     def observe(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
         values: list[float] = []

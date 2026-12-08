@@ -387,4 +387,14 @@ A unidade seguinte da Fase 0, **propagação explícita de identidade na origem*
 
 **Etapa concluída:** a propagação de ator/decisão/ação/consequência na origem está documentada em `audit-notes/module-00-08-source-event-identity.md`.
 
-**Próxima etapa prevista pela ordem do plano mestre:** definir e auditar semântica/versionamento de sensores, ações, snapshots e mensagens (item 4 da Fase 0); depois, tratar política de falhas observáveis e integridade transacional (item 5), antes de avançar aos portões das fases subsequentes. Estados duráveis de entrega/exame/aceitação permanecem na fase própria e não são antecipados por esta unidade.
+### Implementação incremental concluída — Fase 0, contratos sensório-motores versionados
+
+O módulo de semântica e versionamento de sensores, ações e perfis foi implementado após auditoria do contrato existente. `SensorDescriptor` agora expõe identidade, versão, dimensão, semântica, unidade, normalização, parâmetros e classificação de acesso por meio de `InterfaceContract`, com assinatura determinística. `BodyProfile` exporta os contratos na ordem efetiva, e schemas de ação `*_vN` são validados como contratos versionados. A avaliação de transferência compara assinaturas completas quando disponíveis e não trata prefixo de nome como equivalência semântica.
+
+Evidência: `audit-notes/module-00-09-interface-semantic-versioning.md`. Regressão focada: **127 passed**; compilação dos arquivos alterados aprovada; `git diff --check` aprovado. A compatibilidade legada continua aceitando perfis sem contratos, mas marca a semântica ausente como fallback em vez de inventá-la.
+
+Este módulo não implementa interação neural geral, estados duráveis de entrega/exame/aceitação, migração completa de snapshots ou política universal de falhas transacionais. Nenhuma coordenada, direção, distância, recompensa de proximidade ou estratégia específica de B foi introduzida; bancos e históricos experimentais não foram modificados.
+
+**Etapa concluída:** semântica e versionamento de sensores, ações e perfis estão documentados em `audit-notes/module-00-09-interface-semantic-versioning.md`.
+
+**Próxima etapa prevista pela ordem do plano mestre:** tratar política de falhas observáveis e integridade transacional (item 5 da Fase 0), antes de avançar aos portões das fases subsequentes. A integração completa dos contratos em snapshots e mensagens será retomada nas dependências próprias, sem antecipar estados duráveis de entrega/exame/aceitação.

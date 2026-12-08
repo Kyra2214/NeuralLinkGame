@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from neural_link_game.domain.interface_contract import InterfaceContract
+
 
 @dataclass(frozen=True, slots=True)
 class SkillDefinition:
@@ -238,6 +240,15 @@ class SkillTransferRegistry:
         return tuple(str(item.get("name", "")) for item in profile.get("sensor_schema", []))
 
     @staticmethod
+    def _sensor_contracts(profile: dict[str, Any]) -> tuple[InterfaceContract, ...] | None:
+        raw = profile.get("sensor_contracts")
+        if raw is None:
+            return None
+        if not isinstance(raw, list):
+            raise ValueError("sensor_contracts do perfil deve ser uma lista.")
+        return tuple(InterfaceContract.from_dict(item) for item in raw)
+
+    @staticmethod
     def _has_sensor(names: tuple[str, ...], required: str) -> bool:
         return any(name == required or name.startswith(required + "_") for name in names)
 
@@ -253,17 +264,37 @@ class SkillTransferRegistry:
         if rule is None:
             return SkillTransferAssessment(skill_id, source_body, target_body, False,
                                            "Habilidade sem regra explícita de transferência.")
-        for label, profile in (("origem", source_profile), ("destino", target_profile)):
+        source_contracts = self._sensor_contracts(source_profile)
+        target_contracts = self._sensor_contracts(target_profile)
+        for label, profile, contracts in (("origem", source_profile, source_contracts),
+                                           ("destino", target_profile, target_contracts)):
             action = str(profile.get("action_schema", "unknown"))
             if action not in rule.allowed_action_schemas:
                 return SkillTransferAssessment(skill_id, source_body, target_body, False,
                                                f"Ação incompatível no perfil de {label}: {action}.")
-            names = self._sensor_names(profile)
-            missing = [required for required in rule.required_sensors
-                       if not self._has_sensor(names, required)]
+            if contracts is not None:
+                missing = [required for required in rule.required_sensors
+                           if not any(contract.contract_id == required for contract in contracts)]
+                if missing:
+                    return SkillTransferAssessment(skill_id, source_body, target_body, False,
+                                                   f"Sensores ausentes no perfil de {label}: {', '.join(missing)}.")
+            else:
+                names = self._sensor_names(profile)
+                missing = [required for required in rule.required_sensors
+                           if not self._has_sensor(names, required)]
             if missing:
                 return SkillTransferAssessment(skill_id, source_body, target_body, False,
                                                f"Sensores ausentes no perfil de {label}: {', '.join(missing)}.")
+        if source_contracts is not None and target_contracts is not None:
+            source_by_id = {contract.contract_id: contract for contract in source_contracts}
+            target_by_id = {contract.contract_id: contract for contract in target_contracts}
+            incompatible = [required for required in rule.required_sensors
+                            if source_by_id[required].signature() != target_by_id[required].signature()]
+            if incompatible:
+                return SkillTransferAssessment(
+                    skill_id, source_body, target_body, False,
+                    f"Contratos semânticos incompatíveis: {', '.join(incompatible)}."
+                )
         return SkillTransferAssessment(skill_id, source_body, target_body, True,
                                        "Interfaces sensório-motoras atendem aos requisitos; transferência de pesos não é automática.")
 
