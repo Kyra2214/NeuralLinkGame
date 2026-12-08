@@ -323,7 +323,6 @@ class WorldKnowledgeMemory:
                     except BaseException as exc:  # a rodada inteira é desfeita
                         flush_error = exc
                         failed = True
-                        self._pending_chat.clear()
             self._round_depth -= 1
             if self._round_depth > 0:
                 return

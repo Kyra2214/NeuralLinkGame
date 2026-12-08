@@ -409,9 +409,9 @@ Esta unidade não fecha a integridade transacional da Fase 0: o registro de falh
 
 ### Unidade incremental concluída — recuperação de flush e close da memória coletiva
 
-O módulo 0.11 revalidou `WorldKnowledgeMemory.close()` e `_flush_pending_chat()`. O flush agora só remove o lote pendente depois da confirmação bem-sucedida da escrita; falhas deixam `_pending_chat` disponível para retry. `close()` não engole falhas de flush ou `COMMIT`: registra a primeira exceção recuperável, tenta rollback do handle que não confirmou, fecha os recursos e relança a falha ao chamador.
+O módulo 0.11 revalidou `WorldKnowledgeMemory.close()`, `_leave_round()` e `_flush_pending_chat()`. O flush agora só remove o lote pendente depois da confirmação bem-sucedida da escrita; falhas deixam `_pending_chat` disponível para retry, inclusive quando ocorrem na saída normal de uma rodada. `close()` não engole falhas de flush ou `COMMIT`: registra a primeira exceção recuperável, tenta rollback do handle que não confirmou, fecha os recursos e relança a falha ao chamador.
 
-Evidência: `audit-notes/module-00-11-world-knowledge-flush-close-recovery.md`; testes novos em `tests/test_world_knowledge_failure_recovery.py`; regressão focada: **35 passed**; suíte completa: **2.289 passed, 33 subtests passed** em 71,78 s. `git diff --check` aprovado.
+Evidência: `audit-notes/module-00-11-world-knowledge-flush-close-recovery.md`; testes novos em `tests/test_world_knowledge_failure_recovery.py`; regressão focada: **36 passed**; suíte completa: **2.290 passed, 33 subtests passed** em 71,10 s.
 
 Esta unidade não implementa atomicidade distribuída entre os bancos principal e de chat, journal de recuperação, aceitação individual de mensagens, snapshots ou interação neural geral. Nenhuma coordenada, direção, distância, recompensa de proximidade ou estratégia específica de B foi introduzida; bancos e históricos experimentais não foram alterados.
 

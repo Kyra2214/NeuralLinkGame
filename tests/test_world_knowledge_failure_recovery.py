@@ -46,3 +46,23 @@ def test_close_surfaces_flush_failure_and_does_not_discard_batch(tmp_path, monke
     with pytest.raises(sqlite3.OperationalError, match="disk unavailable"):
         memory.close()
     assert len(memory._pending_chat) == 1
+
+
+def test_round_flush_failure_keeps_pending_batch_for_retry(tmp_path, monkeypatch):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
+    memory._round_depth = 1
+    memory.queue_message(
+        map_id="map", sender_id="agent", generation=0, episode_id="ep",
+        tick=1, message_type="experience-note", payload={"summary": "kept"},
+        access_class=AccessClass.PUBLIC,
+    )
+
+    def broken_flush():
+        raise sqlite3.OperationalError("disk unavailable")
+
+    monkeypatch.setattr(memory, "_flush_pending_chat", broken_flush)
+    with pytest.raises(sqlite3.OperationalError, match="disk unavailable"):
+        memory._leave_round(failed=False)
+    assert len(memory._pending_chat) == 1
+    monkeypatch.undo()
+    memory.close()

@@ -13,6 +13,7 @@ A auditoria revalidou que o caminho de saída normal de `round()` continua respo
 ## Implementação
 
 - `_flush_pending_chat()` agora copia o lote, executa a escrita e só limpa `_pending_chat` depois que o contexto de escrita termina com sucesso. Uma falha deixa o lote disponível para retry explícito.
+- `_leave_round()` não limpa mais o lote quando a saída normal da rodada falha durante o flush; o lote permanece recuperável também nesse caminho.
 - `close()` não descarta mais o lote quando o flush falha.
 - `close()` acumula a primeira falha de flush ou `COMMIT`, tenta rollback do handle que não confirmou, fecha os handles e relança a falha depois da limpeza de recursos. Portanto, fechamento não é declarado silenciosamente bem-sucedido.
 - Exceções de execução recuperáveis são propagadas; interrupções do processo não são convertidas em falhas silenciosas.
@@ -23,8 +24,9 @@ Novo arquivo: `tests/test_world_knowledge_failure_recovery.py`.
 
 - Falha injetada no writer mantém o lote em `_pending_chat`.
 - Falha injetada no flush durante `close()` é observável e mantém o lote recuperável.
-- Regressão focada: **35 passed** em `test_world_knowledge_failure_recovery.py`, `test_world_knowledge_round.py` e `test_message_lifecycle.py`.
-- Suíte completa: **2.289 passed, 33 subtests passed** em 71,78 s.
+- Falha injetada no flush durante a saída de `round()` é observável e mantém o lote recuperável.
+- Regressão focada: **36 passed** em `test_world_knowledge_failure_recovery.py`, `test_world_knowledge_round.py` e `test_message_lifecycle.py`.
+- Suíte completa: **2.290 passed, 33 subtests passed** em 71,10 s.
 - `git diff --check` aprovado antes da documentação.
 
 ## Limites restantes
