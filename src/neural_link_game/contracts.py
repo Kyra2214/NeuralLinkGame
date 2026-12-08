@@ -61,10 +61,30 @@ class ScenarioBehavior(Protocol):
 
 @runtime_checkable
 class WorldPort(Protocol):
-    """Superfície mínima do mundo oferecida aos subsistemas."""
+    """Superfície mínima do mundo oferecida aos subsistemas.
+
+    Os acessores de entidade são FECHADOS por padrão (módulo 20): a
+    propriedade ``entities`` e ``get_entity``/``get_transform``/
+    ``set_transform``/``remove_entity`` não devolvem a entidade de
+    objetivo (B) — nem por iteração, nem por id. Quem precisa dela
+    (física, objetivos, cenário, loader — funções do avaliador)
+    declara a autorização nas variantes ``*_for`` com ``MISSION_SECRET``
+    no conjunto. Sensores leem a visão padrão, que já exclui B.
+    """
 
     @property
-    def entities(self) -> tuple[Any, ...]: ...
+    def entities(self) -> tuple[Any, ...]:
+        """Entidades do mundo, sem a entidade de objetivo (módulo 20)."""
+        ...
+
+    def entities_for(self, allowed_access: Any = None) -> tuple[Any, ...]:
+        """Entidades do mundo para um leitor com autorização declarada (módulo 20).
+
+        O tuplo completo (incluindo B) só é devolvido quando
+        ``MISSION_SECRET`` está no conjunto declarado; fora disso, vale
+        a visão padrão da propriedade ``entities``.
+        """
+        ...
 
     @property
     def recent_events(self) -> tuple[Any, ...]: ...
@@ -79,11 +99,41 @@ class WorldPort(Protocol):
         """
         ...
 
-    def get_entity(self, entity_id: EntityId) -> Any: ...
+    def get_entity(self, entity_id: EntityId) -> Any:
+        """Entidade por id, sem a entidade de objetivo (módulo 20)."""
+        ...
 
-    def get_transform(self, entity_id: EntityId) -> Transform2D: ...
+    def get_entity_for(self, entity_id: EntityId, allowed_access: Any = None) -> Any:
+        """Entidade por id para um leitor com autorização declarada (módulo 20)."""
+        ...
 
-    def set_transform(self, entity_id: EntityId, transform: Transform2D) -> None: ...
+    def get_transform(self, entity_id: EntityId) -> Transform2D:
+        """Transform da entidade, sem o de B (módulo 20)."""
+        ...
+
+    def get_transform_for(
+        self, entity_id: EntityId, allowed_access: Any = None
+    ) -> Transform2D:
+        """Transform da entidade para um leitor com autorização declarada (módulo 20)."""
+        ...
+
+    def set_transform(self, entity_id: EntityId, transform: Transform2D) -> None:
+        """Move a entidade — recusa B sem autorização (módulo 20)."""
+        ...
+
+    def set_transform_for(
+        self, entity_id: EntityId, transform: Transform2D, allowed_access: Any = None
+    ) -> None:
+        """Move a entidade para um leitor com autorização declarada (módulo 20)."""
+        ...
+
+    def remove_entity(self, entity_id: EntityId) -> Any:
+        """Remove a entidade — recusa B sem autorização (módulo 20)."""
+        ...
+
+    def remove_entity_for(self, entity_id: EntityId, allowed_access: Any = None) -> Any:
+        """Remove a entidade para um leitor com autorização declarada (módulo 20)."""
+        ...
 
     def emit_event(self, event_name: str, payload: EventPayload) -> None: ...
 

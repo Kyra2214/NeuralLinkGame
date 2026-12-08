@@ -15,6 +15,16 @@ from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
 
 
+# Autorização da física (módulo 20): o PhysicsSystem precisa ver TODAS as
+# entidades — inclusive a zona de objetivo — para detectar a entrada na
+# zona e emitir ``goal.reached``. É função do avaliador (a física define
+# o mundo, não alimenta o cérebro): a decisão sai como evento
+# MISSION_SECRET e estado, nunca como posição. A visão padrão de
+# ``world.entities`` exclui B; a física declara a autorização completa
+# em cada ponto de leitura, como o runner, os objetivos e o cenário.
+_EVALUATOR_ACCESS = frozenset(AccessClass)
+
+
 @dataclass(frozen=True, slots=True)
 class WorldBounds:
     min_x: float
@@ -52,7 +62,9 @@ class PhysicsSystem:
         """Avança um tick em subpassos para impedir atravessar obstáculos."""
         if not isfinite(delta_seconds) or delta_seconds < 0:
             raise ValueError("delta_seconds deve ser finito e não negativo.")
-        entities = tuple(entity for entity in world.entities if entity.enabled)
+        entities = tuple(
+            entity for entity in world.entities_for(_EVALUATOR_ACCESS) if entity.enabled
+        )
         max_displacement = 0.0
         for entity in entities:
             body = entity.components.try_get(PhysicsBody)
@@ -71,7 +83,9 @@ class PhysicsSystem:
         self.last_contacts = tuple(all_contacts)
 
     def _update_substep(self, world: World, delta_seconds: float) -> None:
-        entities = tuple(entity for entity in world.entities if entity.enabled)
+        entities = tuple(
+            entity for entity in world.entities_for(_EVALUATOR_ACCESS) if entity.enabled
+        )
 
         for entity in entities:
             body = entity.components.try_get(PhysicsBody)

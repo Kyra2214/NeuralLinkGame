@@ -12,8 +12,9 @@ from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
-from neural_link_game.domain.zones import CircularZone, ZoneKind
+from neural_link_game.domain.zones import CircularZone
 from neural_link_game.domain.interface_contract import InterfaceContract
+from neural_link_game.engine.entity import is_goal_entity
 from neural_link_game.engine.events import AccessClass
 
 
@@ -242,11 +243,13 @@ class ContactSensor:
 
 
 def _is_goal_entity(entity) -> bool:
-    """Reconhece GOAL pela semântica da zona, não apenas pelo tipo textual."""
-    if entity.entity_type == "goal":
-        return True
-    zone = entity.components.try_get(CircularZone)
-    return zone is not None and zone.kind == ZoneKind.GOAL
+    """Reconhece GOAL pela semântica da zona, não apenas pelo tipo textual.
+
+    Alias local da definição única em :func:`engine.entity.is_goal_entity`
+    (módulo 20): os sensores e o ponto de acesso do ``World`` usam a
+    mesma regra, para não haver duas definições divergentes de "o que é B".
+    """
+    return is_goal_entity(entity)
 
 
 @dataclass(frozen=True, slots=True)

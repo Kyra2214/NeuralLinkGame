@@ -96,7 +96,9 @@ class ConditionTypeTests(unittest.TestCase):
 
     def test_proximity_respects_radius(self) -> None:
         self.assertTrue(self._match(ObjectiveCondition("proximity", target_entity_id="goal", radius=0.1)))
-        self.world.get_entity("goal").transform = Transform2D(position=Vector2(3.0, 0.0))
+        # Harness de operador (módulo 20): mover B exige autorização
+        # declarada — o ponto de acesso padrão recusa a entidade de objetivo.
+        self.world.get_entity_for("goal", frozenset(AccessClass)).transform = Transform2D(position=Vector2(3.0, 0.0))
         self.assertFalse(self._match(ObjectiveCondition("proximity", target_entity_id="goal", radius=1.0)))
         self.assertFalse(self._match(ObjectiveCondition("proximity", target_entity_id="missing", radius=9.0)))
 

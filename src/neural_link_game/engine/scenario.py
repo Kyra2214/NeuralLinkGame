@@ -125,7 +125,7 @@ class ProximityPursuitBehavior:
 
     def _find_target(self, world: World) -> WorldEntity | None:
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return None
         return target if target.enabled else None
@@ -160,7 +160,7 @@ class GuardBehavior:
 
     def update(self, world: World, entity: WorldEntity, delta_seconds: float) -> None:
         try:
-            protected = world.get_entity(self.protected_entity_id)
+            protected = world.get_entity_for(self.protected_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             body = entity.components.try_get(PhysicsBody)
             if body is not None:
@@ -172,7 +172,7 @@ class GuardBehavior:
         anchor = protected.transform.position
         target = None
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             pass
         if target is not None and not target.enabled:
@@ -231,7 +231,7 @@ class ProximityCondition:
             target = (
                 next(item for item in world.entities if item.enabled and item.entity_type == "individual")
                 if self.target_entity_id == "$agent"
-                else world.get_entity(self.target_entity_id)
+                else world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
             )
         except (KeyError, StopIteration):
             return False
@@ -297,7 +297,7 @@ class OpenDoorAction:
 
     def execute(self, world: World, entity: WorldEntity) -> None:
         try:
-            door = world.get_entity(self.door_entity_id)
+            door = world.get_entity_for(self.door_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return
         state = door.components.try_get(DoorState)
@@ -330,7 +330,7 @@ class ActivateEntityAction:
 
     def execute(self, world: World, entity: WorldEntity) -> None:
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return
         was_enabled = target.enabled
@@ -395,7 +395,7 @@ class NeutralizeEntityAction:
 
     def execute(self, world: World, entity: WorldEntity) -> None:
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return
         if not target.enabled:
@@ -560,7 +560,7 @@ class ScenarioSystem:
                 ):
                     continue
                 try:
-                    destination = world.get_entity(link.target_entity_id)
+                    destination = world.get_entity_for(link.target_entity_id, _EVALUATOR_ACCESS)
                 except KeyError:
                     continue
                 destination_link = destination.components.try_get(TeleporterLink)
@@ -608,7 +608,7 @@ class ScenarioSystem:
             if event.name == "entity.died":
                 entity_id = event.payload.get("entity_id")
                 try:
-                    entity = world.get_entity(entity_id)
+                    entity = world.get_entity_for(entity_id, _EVALUATOR_ACCESS)
                 except (KeyError, TypeError):
                     continue
                 state = entity.components.try_get(ScenarioStateComponent)
@@ -617,7 +617,7 @@ class ScenarioSystem:
             elif event.name == "goal.reached":
                 zone_id = event.payload.get("zone_id")
                 try:
-                    zone = world.get_entity(zone_id)
+                    zone = world.get_entity_for(zone_id, _EVALUATOR_ACCESS)
                 except (KeyError, TypeError):
                     continue
                 state = zone.components.try_get(ScenarioStateComponent)

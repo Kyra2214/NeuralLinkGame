@@ -70,8 +70,28 @@ Regras de decisão (default-deny para conteúdo sensível):
    identifica nada) e classificado como ``MISSION_SECRET``. Outras
    chaves de conhecimento (``"discovery:..."``, ``"transition:..."``)
    sobrevivem: são identificadores opacos, não coordenadas.
+9. Identificadores de payload (módulo 20): chaves cujo valor é a
+   identidade (ou o tipo) de uma entidade/zona do mundo —
+   ``entity_id``, ``zone_id``, ``target_id``, ``actor_id``,
+   ``actor_entity_id``, ``target_entity_id``, ``agent_id``,
+   ``individual_id``, ``item_id``, ``key_id``, ``entity_type``,
+   ``zone_kind`` — são classificadas POR VALOR
+   (:func:`classify_identifier`, módulo 19), como os identificadores
+   do envelope: ``"door-1"`` é público, ``"goal"`` é segredo,
+   ``"137:211"`` é segredo. O valor é uma REFERÊNCIA que se resolve
+   no mundo (``world.get_entity``) até uma posição — por isso um
+   ``zone_id: "goal"`` no payload não pode continuar PUBLIC enquanto
+   o mesmo valor no envelope é MISSION_SECRET. Não entram aqui
+   ``discovery_id`` (identidade pública espacial por desenho, módulo
+   16 — a célula-objetivo nunca vira descoberta, módulo 04),
+   ``objective_id`` (rótulo da definição da fase, não referência ao
+   mundo) nem rótulos de escopo (``episode_id``/``experiment_id``/
+   ``map_id``/``context_id``): esses identificam corridas, mapas ou
+   registros, não entidades. Um escalar secreto sob chave que NÃO é
+   de identidade continua PUBLIC (mesma limitação documentada do
+   módulo 01 para escalares isolados sob chaves desconhecidas).
 6. Dados sem classificação (registros antigos/legados): aplicam-se as mesmas
-   regras 1–5. Chaves do allowlist com escalares seguros sobrevivem por
+   regras 1–5 e 7–9. Chaves do allowlist com escalares seguros sobrevivem por
    garantia; chaves desconhecidas com valores de forma segura também
    sobrevivem — um escalar isolado não codifica coordenada, vetor ou
    observação. Essa é uma divergência deliberada da leitura estrita de
@@ -258,6 +278,27 @@ _COORDINATE_REDACTION = "[coordenadas removidas]"
 # filtro lê representações, não remove campos).
 _SPATIAL_ID_KEYS = frozenset({
     "block_id", "cell_id", "tile_id", "block", "tile", "cell_key", "block_key",
+})
+
+
+# Chaves cujo valor é a identidade (ou o tipo) de uma entidade/zona do
+# mundo (módulo 20, regra 9): o valor é uma REFERÊNCIA que se resolve no
+# mundo (``World.get_entity``) até uma posição. O campo é classificado POR
+# VALOR (:func:`classify_identifier`, módulo 19): um valor opaco
+# (``"door-1"``, ``"agent-1"``) é PUBLIC; um valor que denota o segredo
+# (``"goal"``) ou codifica coordenadas (``"137:211"``,
+# ``"spatial-cell:...:137:211"``) é MISSION_SECRET. É o fecho do
+# follow-up do módulo 19 (identificadores de payload): o mesmo valor
+# não pode ser MISSION_SECRET no envelope (``target_id``) e PUBLIC no
+# payload (``zone_id``). Não entram aqui ``discovery_id`` (identidade
+# pública espacial por desenho, módulo 16), ``objective_id`` (rótulo da
+# definição da fase) nem rótulos de escopo (``episode_id``,
+# ``experiment_id``, ``map_id``, ``context_id``): esses não referenciam
+# entidades do mundo.
+_IDENTITY_KEYS = frozenset({
+    "entity_id", "zone_id", "target_id", "actor_id", "actor_entity_id",
+    "target_entity_id", "agent_id", "individual_id", "item_id", "key_id",
+    "entity_type", "zone_kind",
 })
 
 
@@ -485,6 +526,23 @@ def _most_restrictive(*classes: AccessClass) -> AccessClass:
     return max(classes, key=lambda cls: _CLASS_RANK[cls])
 
 
+def _identifier_value_is_secret(value: Any) -> bool:
+    """True se um valor de identificador denota ou codifica o segredo (módulo 20).
+
+    Texto é classificado por valor (:func:`classify_identifier`, módulo
+    19); lista/tupla é secreta quando algum item é; dicionário é secreto
+    quando seu conteúdo não é PUBLIC (coordenadas, marcador restrito).
+    Escalar não-texto (número, booleano, ``None``) nunca é segredo por si só.
+    """
+    if isinstance(value, str):
+        return classify_identifier(value) is AccessClass.MISSION_SECRET
+    if isinstance(value, (list, tuple)):
+        return any(_identifier_value_is_secret(item) for item in value)
+    if isinstance(value, dict):
+        return classify_payload(value) is not AccessClass.PUBLIC
+    return False
+
+
 def classify_field(key: Any, value: Any) -> AccessClass:
     """Classifica um campo (chave + valor) por AccessClass.
 
@@ -497,6 +555,17 @@ def classify_field(key: Any, value: Any) -> AccessClass:
         if normalized in _MISSION_SECRET_KEYS:
             return AccessClass.MISSION_SECRET
         return AccessClass.RESTRICTED
+    if normalized in _IDENTITY_KEYS:
+        # Módulo 20 (regra 9): o valor é uma referência a entidade/zona
+        # — classifica por valor, como os identificadores do envelope
+        # (módulo 19). Dicionário ou escalar não-texto cai nas regras
+        # gerais abaixo (coordenadas → MISSION_SECRET; escalar → PUBLIC).
+        if isinstance(value, str):
+            return classify_identifier(value)
+        if isinstance(value, (list, tuple)):
+            if _identifier_value_is_secret(value):
+                return AccessClass.MISSION_SECRET
+            return classify_payload(value)
     if isinstance(value, str):
         # Módulo 11: valor "x:y" sob chave de identidade espacial, ou
         # chave de conhecimento com coordenadas, é a célula em si.
@@ -638,6 +707,13 @@ def sanitize_for_agent(
             if normalized == "access_class":
                 continue
             if normalized in PRIVATE_KEYS:
+                continue
+            # Módulo 20 (regra 9): identificador de payload cujo valor
+            # denota o segredo ou codifica coordenadas — o campo é
+            # removido inteiro (o identificador sem o valor não identifica
+            # nada). Valores opacos (``"door-1"``) sobrevivem: a decisão
+            # é por valor, como no envelope (módulo 19).
+            if normalized in _IDENTITY_KEYS and _identifier_value_is_secret(item):
                 continue
             # Módulo 11: valor "x:y" sob chave de identidade espacial é
             # uma coordenada — o campo é removido (o sanitizador não sabe

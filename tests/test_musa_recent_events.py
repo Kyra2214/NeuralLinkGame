@@ -48,9 +48,12 @@ def _world_with_mixed_events():
         access_class=AccessClass.PUBLIC,
     )
     world.emit_event("custom.clean", {"note": "ok"}, access_class=AccessClass.PUBLIC)
+    # Declarado MISSION_SECRET, conteúdo PUBLIC (módulo 20: "door-1" é
+    # opaco — "goal" aqui classificaria o conteúdo como MISSION_SECRET
+    # pela regra 9 da política, e o evento sumiria da visão padrão).
     world.emit_event(
         "goal.reached",
-        {"entity_id": "agent", "zone_id": "goal"},
+        {"entity_id": "agent", "zone_id": "door-1"},
         access_class=AccessClass.MISSION_SECRET,
     )
     world.finish_step()
@@ -91,10 +94,11 @@ class DefaultReaderTests(unittest.TestCase):
         world = _world_with_mixed_events()
         by_name = {event.name: event for event in world.recent_events}
         # Declarado MISSION_SECRET, conteúdo PUBLIC: visível — o conteúdo
-        # decide, não o rótulo (módulos 01/09).
+        # decide, não o rótulo (módulos 01/09). O zone_id é opaco
+        # ("door-1"); "goal" aqui seria conteúdo MISSION_SECRET (módulo 20).
         self.assertEqual(
             by_name["goal.reached"].payload,
-            {"entity_id": "agent", "zone_id": "goal"},
+            {"entity_id": "agent", "zone_id": "door-1"},
         )
         # Declarado PUBLIC, conteúdo secreto: redigido — o rótulo não
         # abre o conteúdo (módulo 10).

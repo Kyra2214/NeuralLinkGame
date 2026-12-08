@@ -52,7 +52,9 @@ def _bus_with_mixed_events():
     )
     bus.publish(
         1, "goal.reached",
-        {"entity_id": "agent", "zone_id": "goal"},
+        # Conteúdo PUBLIC (módulo 20: "door-1" é opaco — "goal" aqui
+        # classificaria o conteúdo como MISSION_SECRET pela regra 9).
+        {"entity_id": "agent", "zone_id": "door-1"},
         access_class=AccessClass.MISSION_SECRET,
     )
     return bus
@@ -96,10 +98,11 @@ class DefaultCallerTests(unittest.TestCase):
         bus = _bus_with_mixed_events()
         by_name = {event.name: event for event in bus.dispatch_pending()}
         # Declarado MISSION_SECRET, conteúdo PUBLIC: visível — o conteúdo
-        # decide, não o rótulo (módulos 01/09).
+        # decide, não o rótulo (módulos 01/09). O zone_id é opaco
+        # ("door-1"); "goal" aqui seria conteúdo MISSION_SECRET (módulo 20).
         self.assertEqual(
             by_name["goal.reached"].payload,
-            {"entity_id": "agent", "zone_id": "goal"},
+            {"entity_id": "agent", "zone_id": "door-1"},
         )
         # Declarado PUBLIC, conteúdo secreto: redigido — o rótulo não
         # abre o conteúdo (módulo 10).

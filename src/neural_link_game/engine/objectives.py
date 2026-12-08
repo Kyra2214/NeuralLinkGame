@@ -392,7 +392,10 @@ class ObjectiveSystem:
         if not entity_id:
             return None
         try:
-            return world.get_entity(entity_id)
+            # O objetivo é função do avaliador (módulo 20): o alvo pode
+            # ser a própria entidade de objetivo — a leitura declara a
+            # autorização completa, como as leituras de eventos.
+            return world.get_entity_for(entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return None
 

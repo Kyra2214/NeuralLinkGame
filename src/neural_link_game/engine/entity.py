@@ -4,6 +4,23 @@ from dataclasses import dataclass, field
 
 from neural_link_game.core.coordinates import Transform2D
 from neural_link_game.domain.components import ComponentHost
+from neural_link_game.domain.zones import CircularZone, ZoneKind
+
+
+def is_goal_entity(entity) -> bool:
+    """True se a entidade é B (a chegada), pela semântica da zona.
+
+    Reconhece GOAL pelo tipo textual ``"goal"`` ou por uma
+    ``CircularZone`` de tipo ``GOAL`` anexada — a mesma regra que os
+    sensores usavam localmente (módulo 20: definição única, usada
+    também pelo ponto de acesso do ``World``). É a entidade cuja
+    posição é o segredo da missão: nenhum leitor sem autorização
+    declarada pode resolvê-la, nem por id nem por iteração.
+    """
+    if entity.entity_type == "goal":
+        return True
+    zone = entity.components.try_get(CircularZone)
+    return zone is not None and zone.kind == ZoneKind.GOAL
 
 
 @dataclass(slots=True)

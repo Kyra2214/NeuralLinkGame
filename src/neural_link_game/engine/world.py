@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from neural_link_game.core.coordinates import Transform2D
-from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.entity import WorldEntity, is_goal_entity
 from neural_link_game.engine.events import (
     AccessClass,
     EventBus,
@@ -94,7 +94,49 @@ class World:
 
     @property
     def entities(self) -> tuple[WorldEntity, ...]:
-        return tuple(self._entities.values())
+        """Entidades do mundo — visão PÚBLICA por padrão (módulo 20).
+
+        Antes deste módulo a propriedade devolvia TODAS as entidades,
+        inclusive a de objetivo (B): quem segurasse o ``World`` resolvia
+        a posição de B com ``get_entity("goal").transform`` — a exclusão
+        existia só nos sensores (``ProximitySensor``/``RaySensor`` filtram
+        B), não no ponto de acesso. Agora a visão padrão exclui as
+        entidades de objetivo (:func:`engine.entity.is_goal_entity` —
+        tipo ``"goal"`` ou zona circular ``GOAL``): sensores, física de
+        consulta e qualquer leitor futuro sem autorização declarada não
+        veem B — nem por iteração, nem por id. Quem precisa da entidade
+        de objetivo (física, objetivos, cenário, loader) declara a
+        autorização em :meth:`entities_for`/:meth:`get_entity_for`, com
+        ``MISSION_SECRET`` no conjunto. A existência de B continua
+        visível pelo fluxo de eventos (o nome ``goal.reached`` é PUBLIC
+        por desenho, módulos 17/19); o que some aqui é a posição.
+        """
+        return tuple(
+            entity for entity in self._entities.values()
+            if not is_goal_entity(entity)
+        )
+
+    def entities_for(
+        self,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> tuple[WorldEntity, ...]:
+        """Entidades do mundo para um leitor com autorização declarada.
+
+        A regra é a de entrega do ``EventBus`` (módulos 06/10/17): a
+        entidade de objetivo tem classe de conteúdo ``MISSION_SECRET``
+        — a mais restritiva da ordem — então o tuplo completo só é
+        devolvido quando ``MISSION_SECRET`` está no conjunto declarado
+        (``None`` = só PUBLIC, o mesmo que a propriedade). Fora disso,
+        vale a visão padrão (sem B). A autorização é declarada no ponto
+        de chamada — ver os leitores legítimos (``PhysicsSystem``,
+        ``ObjectiveSystem``, ``ScenarioSystem``, ``PhaseLoader``) — nunca
+        implícita. Sensores NÃO usam este método: são lado do indivíduo
+        e leem a visão padrão, que já exclui B.
+        """
+        allowed = normalize_allowed_access(allowed_access)
+        if AccessClass.MISSION_SECRET in allowed:
+            return tuple(self._entities.values())
+        return self.entities
 
     def add_entity(self, entity: WorldEntity) -> None:
         if entity.entity_id in self._entities:
@@ -107,10 +149,31 @@ class World:
         )
 
     def remove_entity(self, entity_id: str) -> WorldEntity:
-        try:
-            entity = self._entities.pop(entity_id)
-        except KeyError as exc:
-            raise KeyError(f"Entidade inexistente: {entity_id}") from exc
+        """Remove a entidade e a devolve (superfície de mutação do avaliador).
+
+        A remoção de uma entidade de objetivo exige autorização declarada
+        (:meth:`remove_entity_for`): remover B devolve a entidade inteira,
+        com a posição — é uma leitura pelo caminho da mutação. Sem ela,
+        a recusa é observável (``ValueError``), como em
+        :meth:`get_entity`.
+        """
+        return self.remove_entity_for(entity_id)
+
+    def remove_entity_for(
+        self,
+        entity_id: str,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> WorldEntity:
+        allowed = normalize_allowed_access(allowed_access)
+        entity = self._entities.get(entity_id)
+        if entity is None:
+            raise KeyError(f"Entidade inexistente: {entity_id}")
+        if is_goal_entity(entity) and AccessClass.MISSION_SECRET not in allowed:
+            raise ValueError(
+                "Entidade de objetivo exige autorização declarada "
+                "(remove_entity_for com MISSION_SECRET no conjunto)."
+            )
+        entity = self._entities.pop(entity_id)
         self.emit_event(
             "entity.removed",
             {"entity_id": entity_id, "entity_type": entity.entity_type},
@@ -119,16 +182,78 @@ class World:
         return entity
 
     def get_entity(self, entity_id: str) -> WorldEntity:
+        """Entidade por id — visão PÚBLICA por padrão (módulo 20).
+
+        A entidade de objetivo (B) não é devolvida sem autorização
+        declarada: a recusa é observável (``ValueError`` com o motivo,
+        sem a posição), nunca um retorno silenciosamente vazio nem a
+        entidade com o transform zerado. Quem precisa dela declara a
+        autorização em :meth:`get_entity_for`. Entidade inexistente
+        continua sendo ``KeyError``, como antes.
+        """
+        return self.get_entity_for(entity_id)
+
+    def get_entity_for(
+        self,
+        entity_id: str,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> WorldEntity:
+        """Entidade por id para um leitor com autorização declarada.
+
+        ``allowed_access`` é o conjunto de classes que o chamador está
+        autorizado a receber (``None`` = só PUBLIC, o mesmo que
+        :meth:`get_entity`). A entidade de objetivo só é devolvida
+        quando ``MISSION_SECRET`` está no conjunto — a mesma regra de
+        :meth:`entities_for`, e a mesma validação ansiosa de
+        :func:`normalize_allowed_access` (conjunto vazio, string solta
+        ou membro que não é ``AccessClass`` levanta ``ValueError``
+        antes de qualquer leitura).
+        """
+        allowed = normalize_allowed_access(allowed_access)
         try:
-            return self._entities[entity_id]
+            entity = self._entities[entity_id]
         except KeyError as exc:
             raise KeyError(f"Entidade inexistente: {entity_id}") from exc
+        if is_goal_entity(entity) and AccessClass.MISSION_SECRET not in allowed:
+            raise ValueError(
+                "Entidade de objetivo exige autorização declarada "
+                "(get_entity_for com MISSION_SECRET no conjunto)."
+            )
+        return entity
 
     def get_transform(self, entity_id: str) -> Transform2D:
-        return self.get_entity(entity_id).transform
+        """Transform da entidade — visão PÚBLICA por padrão (módulo 20).
+
+        Mesma regra de :meth:`get_entity`: o transform de B (a posição)
+        não é devolvido sem autorização declarada
+        (:meth:`get_transform_for`).
+        """
+        return self.get_transform_for(entity_id)
+
+    def get_transform_for(
+        self,
+        entity_id: str,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> Transform2D:
+        """Transform da entidade para um leitor com autorização declarada."""
+        return self.get_entity_for(entity_id, allowed_access).transform
 
     def set_transform(self, entity_id: str, transform: Transform2D) -> None:
-        self.get_entity(entity_id).transform = transform
+        """Move a entidade — visão PÚBLICA por padrão (módulo 20).
+
+        Mover a entidade de objetivo exige autorização declarada
+        (:meth:`set_transform_for`): o ``get`` interno recusaria B, e
+        mover sem ler seria o mesmo acesso por outro nome.
+        """
+        self.set_transform_for(entity_id, transform)
+
+    def set_transform_for(
+        self,
+        entity_id: str,
+        transform: Transform2D,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> None:
+        self.get_entity_for(entity_id, allowed_access).transform = transform
         self.emit_event(
             "entity.transformed", {"entity_id": entity_id},
             access_class=AccessClass.RESTRICTED,
@@ -219,6 +344,21 @@ class World:
         return self.finish_step(allowed_access=allowed_access)
 
     def snapshot(self) -> WorldSnapshot:
+        """Cópia profunda do estado do mundo — superfície do AVALIADOR (módulo 20).
+
+        O snapshot é INTEGRAL por desenho: inclui a entidade de
+        objetivo com a posição — sem ele o ``restore`` não reconstruiria
+        a missão (o ``Runner`` e o ``ObjectiveSystem`` guardam o
+        snapshot inicial para reiniciar a fase). Não é um ponto de
+        acesso do indivíduo: nenhum sensor, cérebro ou decisão neural o
+        recebe; só o avaliador o guarda e o restaura. O ``restore``
+        correspondente repõe o mundo inteiro, e o portão de
+        :meth:`get_entity`/:meth:`entities` continua valendo depois
+        dele (ver testes do módulo 20). O ``repr`` do dataclass inclui
+        as entidades — nenhuma trilha de produção o emite (não há
+        ``print``/``logger`` de snapshots ou entidades em ``src``);
+        é resíduo de depuração em processo, como a fila de retry.
+        """
         return WorldSnapshot(
             tick=self._tick,
             entities=tuple(
