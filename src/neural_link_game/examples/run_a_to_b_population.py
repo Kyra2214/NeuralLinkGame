@@ -504,7 +504,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     population_memory = PopulationMemoryManager(args.memory_dir, experiment_id=experiment_id)
     # O catálogo de descobertas é local ao experimento: isolá-lo da herança
     # evita contenção entre gravações paralelas do chat/observações e validação.
-    collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+    collective_memory = CollectiveMemory(
+        args.memory_dir / "collective.sqlite3", experiment_id=experiment_id
+    )
     world_knowledge = WorldKnowledgeMemory(
         args.memory_dir / "world-knowledge.sqlite3",
         chat_database_path=population_memory.chat_path,
@@ -513,7 +515,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     semantic_memory = None
     learning_memory = None
     semantic_knowledge = None
-    experience_deposit = CollectiveExperienceDeposit(args.memory_dir / "collective.sqlite3")
+    experience_deposit = CollectiveExperienceDeposit(
+        args.memory_dir / "collective.sqlite3", experiment_id=experiment_id
+    )
     # Ciclo de vida do chat: a mensagem dura TTL rodadas e é arquivada antes de ser apagada.
     world_knowledge.configure_message_lifecycle(
         ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,

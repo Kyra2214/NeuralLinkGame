@@ -204,7 +204,8 @@ def env(monkeypatch):
     monkeypatch.setattr(mod, "CuriosityArchive", curiosity_factory)
     monkeypatch.setattr(mod, "BehaviorArchive", behavior_factory)
     monkeypatch.setattr(
-        mod, "PopulationMemoryManager", lambda directory: FakePopulationMemory(env, directory)
+        mod, "PopulationMemoryManager",
+        lambda directory, **kwargs: FakePopulationMemory(env, directory),
     )
     monkeypatch.setattr(mod, "_apply_pending_discovery_rewards", pending_spy)
     return env
@@ -722,7 +723,7 @@ def test_experiment_id_rejects_path_components_before_creating_files(tmp_path, v
 
 
 def test_experiment_id_is_canonicalized_to_lowercase():
-    assert mod._normalize_experiment_id("Exp-005_A") == "exp-005_a"
+    assert mod._normalize_experiment_id("Exp-Test_A") == "exp-test_a"
 
 
 def test_nonempty_memory_directory_is_refused_without_modification(tmp_path):

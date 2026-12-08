@@ -75,3 +75,55 @@ def test_experiment_namespace_cannot_be_attached_retroactively_to_legacy_history
     manager.acquire("agent-a")
     with pytest.raises(ValueError, match="histórico"):
         PopulationMemoryManager(tmp_path, experiment_id="new-experiment")
+
+
+
+def test_collective_memory_and_deposit_share_experiment_namespace(tmp_path):
+    path = tmp_path / "collective.sqlite3"
+    collective = CollectiveMemory(path, experiment_id="experiment-a")
+    deposit = CollectiveExperienceDeposit(path, experiment_id="experiment-a")
+
+    assert collective.experiment_id == "experiment-a"
+    assert deposit.experiment_id == "experiment-a"
+    with pytest.raises(ValueError, match="outro experimento"):
+        CollectiveMemory(path, experiment_id="experiment-b")
+    with pytest.raises(ValueError, match="outro experimento"):
+        CollectiveExperienceDeposit(path, experiment_id="experiment-b")
+    with pytest.raises(ValueError, match="outro experimento"):
+        CollectiveMemory(path)
+
+
+def test_legacy_collective_history_cannot_be_marked_with_experiment_id(tmp_path):
+    path = tmp_path / "collective.sqlite3"
+    memory = CollectiveMemory(path)
+    memory.classify_and_record(
+        "finding",
+        phase_id="phase-a",
+        phase_revision=1,
+        context_id="context-a",
+        individual_id="agent-a",
+        generation=0,
+        episode_id="episode-a",
+        tick=1,
+        validated=False,
+    )
+
+    with pytest.raises(ValueError, match="histórico"):
+        CollectiveExperienceDeposit(path, experiment_id="experiment-a")
+
+
+def test_legacy_experience_deposit_history_cannot_be_marked_retroactively(tmp_path):
+    path = tmp_path / "deposit.sqlite3"
+    deposit = CollectiveExperienceDeposit(path)
+    deposit.archive("map-a", [{
+        "message_id": 1,
+        "sender_id": "agent-a",
+        "generation": 0,
+        "tick": 1,
+        "message_type": "interaction-result",
+        "recipient_id": None,
+        "payload": {"result": "success"},
+    }])
+
+    with pytest.raises(ValueError, match="histórico"):
+        CollectiveMemory(path, experiment_id="experiment-a")

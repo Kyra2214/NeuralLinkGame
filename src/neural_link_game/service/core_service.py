@@ -943,7 +943,9 @@ class CoreService:
             memory_retention_policy=_retention_from_dict(retention_data),
             # A memória coletiva classifica descobertas (célula, item, porta…) e as pontua uma
             # vez; a repetição de ações lembradas fica desligada: cada cérebro decide sozinho.
-            collective_memory=CollectiveMemory(run_root / "collective.sqlite3"),
+            collective_memory=CollectiveMemory(
+                run_root / "collective.sqlite3", experiment_id=experiment_id
+            ),
             memory_replay_enabled=False,
             # Política de vida do núcleo: sem ela os indivíduos só terminam no limite de passos.
             life_policy=life_policy if life_policy is not None else IndividualLifePolicy(),
@@ -960,7 +962,9 @@ class CoreService:
         # Regra do chat: a mensagem dura poucas rodadas e é arquivada no depósito durável do
         # experimento antes de ser apagada. Assim a informação de quem a publicou chega ao
         # banco geral mesmo que nenhum outro indivíduo a tenha lido.
-        deposit = CollectiveExperienceDeposit(run_root / "experience-deposit.sqlite3")
+        deposit = CollectiveExperienceDeposit(
+            run_root / "experience-deposit.sqlite3", experiment_id=experiment_id
+        )
         world_knowledge.configure_message_lifecycle(
             ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
             archiver=lambda map_id, messages: deposit.archive(map_id, messages),

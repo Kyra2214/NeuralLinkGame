@@ -104,3 +104,34 @@ def test_import_rejects_validated_record_without_context(tmp_path):
     target = CollectiveMemory(tmp_path / "target.sqlite3")
     with pytest.raises(ValueError, match="contexto"):
         target.import_json(json.dumps(exported))
+
+
+def test_export_import_preserves_and_enforces_experiment_namespace(tmp_path):
+    source = CollectiveMemory(tmp_path / "source.sqlite3", experiment_id="experiment-a")
+    _report(source, "agent-a", "life-a", 10)
+    _report(source, "agent-b", "life-b", 12)
+    exported = json.loads(source.export_json())
+    assert exported["experiment_id"] == "experiment-a"
+
+    matching = CollectiveMemory(
+        tmp_path / "matching.sqlite3", experiment_id="experiment-a"
+    )
+    assert matching.import_json(json.dumps(exported)) == 1
+
+    different = CollectiveMemory(
+        tmp_path / "different.sqlite3", experiment_id="experiment-b"
+    )
+    with pytest.raises(ValueError, match="namespace compatível"):
+        different.import_json(json.dumps(exported))
+
+
+def test_legacy_export_without_namespace_is_not_imported_into_marked_experiment(tmp_path):
+    source = CollectiveMemory(tmp_path / "legacy.sqlite3")
+    exported = json.loads(source.export_json())
+    exported.pop("experiment_id")
+    target = CollectiveMemory(
+        tmp_path / "target.sqlite3", experiment_id="experiment-a"
+    )
+
+    with pytest.raises(ValueError, match="namespace compatível"):
+        target.import_json(json.dumps(exported))

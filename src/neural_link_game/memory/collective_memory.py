@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .experiment_namespace import ensure_experiment_namespace, validate_experiment_id
+
 
 _SCHEMA_VERSION = 3
 _VALID_STATUSES = {"candidate", "validated", "refuted", "disputed"}
@@ -119,7 +121,11 @@ def _agent_safe_payload(value: Any) -> Any:
 class CollectiveMemory:
     """Registra descobertas independentemente do score ou vida do autor."""
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self, database_path: str | Path, *, experiment_id: str | None = None
+    ) -> None:
+        validate_experiment_id(experiment_id)
+        self.experiment_id = experiment_id
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         # A instância é compartilhada pelos workers da população; serializar a
@@ -329,6 +335,7 @@ class CollectiveMemory:
                     )
                 if version != _SCHEMA_VERSION:
                     raise ValueError("Versão do banco de memória não suportada.")
+            ensure_experiment_namespace(connection, self.experiment_id)
 
     def classify_and_record(
         self,
@@ -837,7 +844,12 @@ class CollectiveMemory:
                 ).fetchone()
                 record["reward_claim"] = None if reward is None else dict(reward)
                 discoveries.append(record)
-        return _json({"kind": "collective_memory", "schema_version": _SCHEMA_VERSION, "discoveries": discoveries})
+        return _json({
+            "kind": "collective_memory",
+            "schema_version": _SCHEMA_VERSION,
+            "experiment_id": self.experiment_id,
+            "discoveries": discoveries,
+        })
 
     def import_json(self, document_json: str) -> int:
         try:
@@ -851,6 +863,10 @@ class CollectiveMemory:
             or not isinstance(document.get("discoveries"), list)
         ):
             raise ValueError("Formato de exportação de memória incompatível.")
+        if document.get("experiment_id") != self.experiment_id:
+            raise ValueError(
+                "Exportação de memória sem namespace compatível com este experimento."
+            )
         imported = 0
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")

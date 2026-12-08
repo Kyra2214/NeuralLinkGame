@@ -14,7 +14,7 @@ from neural_link_game.persistence.experience_repository import EpisodeMemoryRepo
 def test_event_envelope_preserves_identity_and_classification():
     event = EventBus().publish(
         4, "door.opened", {"new_extension": {"value": True}},
-        experiment_id="exp-1", episode_id="ep-2", actor_id="agent-a", target_id="door-1",
+        experiment_id="experiment-one", episode_id="ep-2", actor_id="agent-a", target_id="door-1",
         decision_id="decision-3", action_id="action-4", consequence={"opened": True},
         access_class=AccessClass.INDIVIDUAL,
         provenance=("world-rule", "sensor-contact"),
@@ -22,7 +22,7 @@ def test_event_envelope_preserves_identity_and_classification():
     assert event.to_dict() == {
         "sequence": 1, "tick": 4, "name": "door.opened",
         "payload": {"new_extension": {"value": True}},
-        "experiment_id": "exp-1", "episode_id": "ep-2", "actor_id": "agent-a",
+        "experiment_id": "experiment-one", "episode_id": "ep-2", "actor_id": "agent-a",
         "target_id": "door-1", "decision_id": "decision-3", "action_id": "action-4",
         "consequence": {"opened": True}, "access_class": "individual",
         "schema_version": 1, "provenance": ["world-rule", "sensor-contact"],

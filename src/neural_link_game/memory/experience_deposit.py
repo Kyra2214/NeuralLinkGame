@@ -14,6 +14,10 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
+from neural_link_game.memory.experiment_namespace import (
+    ensure_experiment_namespace,
+    validate_experiment_id,
+)
 from neural_link_game.memory.world_knowledge import _sanitize_collective_payload
 
 EXCLUDED_MESSAGE_TYPES = frozenset({
@@ -23,7 +27,9 @@ AGGREGATED_MESSAGE_TYPE = "transition-evidence"
 
 
 class CollectiveExperienceDeposit:
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, experiment_id: str | None = None) -> None:
+        validate_experiment_id(experiment_id)
+        self.experiment_id = experiment_id
         self.path = Path(path).expanduser().resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
@@ -57,6 +63,7 @@ class CollectiveExperienceDeposit:
                     PRIMARY KEY(map_id, message_id)
                 );
             """)
+            ensure_experiment_namespace(db, self.experiment_id)
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=30.0)

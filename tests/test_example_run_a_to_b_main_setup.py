@@ -6,6 +6,7 @@ o que basta para observar argumentos, efeitos em disco e o cabeçalho impresso.
 from __future__ import annotations
 
 import json
+import sqlite3
 
 import pytest
 
@@ -81,6 +82,12 @@ def test_experiment_id_names_the_run_and_the_default_directories(tmp_path, monke
     out = tmp_path / "artifacts" / "meu-teste" / "result.json"
     assert summary(out)["experiment"] == "Meu-Teste"
     assert (tmp_path / "artifacts" / "meu-teste" / "memory").is_dir()
+    with sqlite3.connect(
+        tmp_path / "artifacts" / "meu-teste" / "memory" / "collective.sqlite3"
+    ) as db:
+        assert db.execute(
+            "SELECT value FROM experiment_metadata WHERE key='experiment_id'"
+        ).fetchone() == ("Meu-Teste",)
     assert "Experimento: Meu-Teste" in capsys.readouterr().out
 
 

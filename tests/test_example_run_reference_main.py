@@ -55,6 +55,8 @@ def test_same_seed_is_reproducible_and_seed_changes_record(tmp_path, monkeypatch
         document = json.loads(paths[name].read_text(encoding="utf-8"))
         # episode_id é um identificador único por execução; o resto deve ser determinístico.
         assert document["payload"]["metadata"].pop("episode_id")
+        for event in document["payload"].get("events", []):
+            event.pop("episode_id", None)
         return document
 
     assert load("a") == load("b")

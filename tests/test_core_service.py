@@ -1,5 +1,6 @@
 """Testes da fachada de serviço (Fase 24). Reservados à validação final."""
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,6 +62,17 @@ class CoreServiceTests(unittest.TestCase):
         })
         self.assertTrue(created["ok"], created)
         self.assertEqual(created["result"]["generation"], 0)
+        for database in (
+            self.root / "runs" / "execucao-a" / "collective.sqlite3",
+            self.root / "runs" / "execucao-a" / "experience-deposit.sqlite3",
+        ):
+            with sqlite3.connect(database) as db:
+                self.assertEqual(
+                    db.execute(
+                        "SELECT value FROM experiment_metadata WHERE key='experiment_id'"
+                    ).fetchone(),
+                    ("execucao-a",),
+                )
         duplicate = self.service.handle("experiments.create", {
             "experiment_id": "execucao-a", "phase_id": self.phase.phase_id,
         })

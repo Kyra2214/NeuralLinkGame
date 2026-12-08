@@ -106,6 +106,8 @@ def test_same_seed_reproducible_except_episode_id(tmp_path, monkeypatch, capsys)
         run_main(monkeypatch, capsys, "--seed", str(seed), "--max-steps", "60", "--output", str(target))
         doc = record(target)
         assert doc["metadata"].pop("episode_id")
+        for event in doc.get("events", []):
+            event.pop("episode_id", None)
         docs.append(doc)
     assert docs[0] == docs[1]
     assert docs[0]["trajectory"] != docs[2]["trajectory"]  # a rede depende da semente
