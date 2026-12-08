@@ -23,6 +23,16 @@ from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
 
 
+# Autorização do motor de cenário (módulo 17): o ScenarioSystem aplica
+# transições de estado a partir dos eventos (``entity.died`` derrota a
+# entidade, ``goal.reached`` completa a zona) e casa condições de
+# evento de qualquer nome. É função do avaliador — o cenário define o
+# mundo, não alimenta o cérebro — e a decisão sai como estado de
+# entidade, nunca como conteúdo de evento. Autorização completa
+# declarada em cada ponto de leitura, como no runner e nos objetivos.
+_EVALUATOR_ACCESS = frozenset(AccessClass)
+
+
 @dataclass(slots=True)
 class ScenarioEntity(WorldEntity):
     entity_type: str = "scenario"
@@ -250,7 +260,7 @@ class EventCondition:
     source_entity_id: str | None = None
 
     def evaluate(self, world: World, entity: WorldEntity) -> bool:
-        for event in world.recent_events:
+        for event in world.recent_events_for(_EVALUATOR_ACCESS):
             if event.name != self.event_name:
                 continue
             if self.source_entity_id is not None and event.payload.get("entity_id") != self.source_entity_id:
@@ -594,7 +604,7 @@ class ScenarioSystem:
 
     @staticmethod
     def _apply_event_transitions(world: World) -> None:
-        for event in world.recent_events:
+        for event in world.recent_events_for(_EVALUATOR_ACCESS):
             if event.name == "entity.died":
                 entity_id = event.payload.get("entity_id")
                 try:

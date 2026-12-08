@@ -589,6 +589,72 @@ def redacted_event(event: WorldEvent) -> WorldEvent:
     return _redacted_event(event)
 
 
+def normalize_allowed_access(
+    allowed_access: frozenset[AccessClass] | set[AccessClass] | None,
+) -> frozenset[AccessClass]:
+    """Normaliza e valida um conjunto de autorização declarado.
+
+    ``None`` é o padrão fechado (só PUBLIC, como ``subscribe`` sem
+    ``allowed_access``). Qualquer outro valor precisa ser um conjunto
+    não vazio de ``AccessClass`` — um conjunto vazio, uma string solta
+    ou um membro que não é ``AccessClass`` é erro do chamador, não
+    autorização. A validação é ansiosa: quem valida só ao encontrar o
+    primeiro evento aceitaria silenciosamente uma autorização inválida
+    num tick sem eventos.
+    """
+    if allowed_access is None:
+        return frozenset({AccessClass.PUBLIC})
+    allowed = frozenset(allowed_access)
+    if not allowed or any(not isinstance(item, AccessClass) for item in allowed):
+        raise ValueError("allowed_access deve ser um conjunto não vazio de AccessClass.")
+    return allowed
+
+
+def authorized_event_view(
+    event: WorldEvent,
+    allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+) -> WorldEvent:
+    """Visão autorizada de um evento no ponto de acesso (módulo 17).
+
+    É a regra de entrega do :meth:`EventBus._deliver` aplicada a um
+    leitor direto de eventos — a mesma regra que já decide o que um
+    handler do barramento recebe (módulos 06 e 10), reutilizada aqui
+    para que ``World.recent_events`` não seja um segundo sistema de
+    autorização:
+
+    - sem declaração explícita, o leitor só recebe conteúdo PUBLIC
+      (padrão fechado, como ``subscribe`` sem ``allowed_access``);
+    - o evento é devolvido inteiro somente quando a classe DECLARADA
+      está no conjunto permitido **e** a classe do CONTEÚDO não excede
+      o teto do conjunto (a classe mais permissiva do conjunto);
+    - fora disso, o leitor recebe a visão redigida por metade
+      (:func:`redacted_event`): o evento continua visível — nome,
+      sequência, tick, ids e classe declarada — mas cada metade cujo
+      conteúdo não é PUBLIC vira o marcador ``{"redacted": True}``.
+
+    A redação é por CONTEÚDO, não por rótulo: um evento declarado
+    MISSION_SECRET com conteúdo PUBLIC continua visível (o conteúdo é
+    que decide, módulos 01/09), e um evento declarado PUBLIC com
+    conteúdo secreto é redigido (módulo 10). Por isso a visão redigida
+    de um evento de conteúdo PUBLIC é o próprio evento — a classe
+    declarada barra a entrega INTEGRA, não a visibilidade do conteúdo
+    público, exatamente como nas superfícies legíveis dos módulos
+    13/15/16 (o snapshot do journal inclui falhas de conteúdo PUBLIC
+    com o ``to_dict`` integral). O evento nunca some: leitores que
+    decidem fluxo pelo nome (``entity.died`` falha a fase,
+    ``collision.resolved`` conta contato) continuam vendo que algo
+    aconteceu — o que some é o conteúdo secreto, não o fato.
+    """
+    allowed = normalize_allowed_access(allowed_access)
+    max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
+    if (
+        event.access_class in allowed
+        and _CLASS_RANK[_content_class(event)] <= _CLASS_RANK[max_allowed]
+    ):
+        return event
+    return _redacted_event(event)
+
+
 def _failure_view(failure: DispatchFailure) -> DispatchFailure:
     """Visão legível de uma falha: mesmo registro, evento redigido."""
     return DispatchFailure(

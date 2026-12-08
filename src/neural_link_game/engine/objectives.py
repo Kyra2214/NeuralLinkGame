@@ -24,6 +24,18 @@ from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
 
 
+# Autorização do avaliador de objetivos (módulo 17): o ObjectiveSystem
+# DECIDE o sucesso da missão — falha a fase em ``entity.died``,
+# avalia AVOID em ``collision.resolved`` (conteúdo MISSION_SECRET pelo
+# vetor ``"normal"``) e casa condições de evento de qualquer nome
+# (inclusive ``goal.reached``, declarado MISSION_SECRET). É função do
+# avaliador, não entrada do indivíduo: a decisão sai como estado da
+# fase (``"won"``/``"failed"``) e escore, nunca como conteúdo de
+# evento. Autorização completa declarada em cada ponto de leitura —
+# o mesmo padrão do runner (``episode.py``) e do recorder (módulo 16).
+_EVALUATOR_ACCESS = frozenset(AccessClass)
+
+
 class ObjectiveSystem:
     def __init__(
         self, graph: ObjectiveGraph, agent_entity_id: str, *,
@@ -65,7 +77,7 @@ class ObjectiveSystem:
         if any(
             event.name == "entity.died"
             and event.payload.get("entity_id") == self.agent_entity_id
-            for event in world.recent_events
+            for event in world.recent_events_for(_EVALUATOR_ACCESS)
         ):
             self._fail(world, "agent_died")
             return
@@ -264,7 +276,7 @@ class ObjectiveSystem:
             return True if defeated else None
         if kind == ObjectiveKind.AVOID:
             target_id = objective.target_entity_id
-            for event in world.recent_events:
+            for event in world.recent_events_for(_EVALUATOR_ACCESS):
                 involved = {
                     event.payload.get("entity_a"),
                     event.payload.get("entity_b"),
@@ -313,7 +325,7 @@ class ObjectiveSystem:
                     condition.target_entity_id is None
                     or event.payload.get("entity_id") == condition.target_entity_id
                 )
-                for event in world.recent_events
+                for event in world.recent_events_for(_EVALUATOR_ACCESS)
             )
         if condition_type == "entity_state":
             target = self._get_entity(world, condition.target_entity_id)
@@ -333,7 +345,7 @@ class ObjectiveSystem:
             return any(
                 event.name == "collision.resolved"
                 and agent.entity_id in {event.payload.get("entity_a"), event.payload.get("entity_b")}
-                for event in world.recent_events
+                for event in world.recent_events_for(_EVALUATOR_ACCESS)
             )
         if condition_type == "entity_dead":
             target = self._get_entity(world, condition.target_entity_id)

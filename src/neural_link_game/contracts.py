@@ -69,6 +69,16 @@ class WorldPort(Protocol):
     @property
     def recent_events(self) -> tuple[Any, ...]: ...
 
+    def recent_events_for(self, allowed_access: Any = None) -> tuple[Any, ...]:
+        """Eventos recentes para um leitor com autorização declarada (módulo 17).
+
+        ``allowed_access`` é o conjunto de classes autorizado (``None`` =
+        só PUBLIC, o mesmo que a propriedade ``recent_events``). Sensores
+        e subsistemas que leem eventos declaram aqui a autorização de
+        que precisam — nunca recebem o evento inteiro por padrão.
+        """
+        ...
+
     def get_entity(self, entity_id: EntityId) -> Any: ...
 
     def get_transform(self, entity_id: EntityId) -> Transform2D: ...

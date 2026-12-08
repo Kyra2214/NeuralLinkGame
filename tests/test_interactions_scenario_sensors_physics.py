@@ -365,7 +365,15 @@ def _events(world, physics, steps, name):
         world.begin_step()
         physics.update(world, 1 / 30)
         world.finish_step()
-        found.extend(e for e in world.recent_events if e.name == name)
+        # Leitor autorizado (módulo 17): o harness verifica a física
+        # lendo o payload dos eventos — inclusive ``collision.resolved``,
+        # cujo conteúdo é MISSION_SECRET por causa do vetor ``"normal"``.
+        # A autorização completa é declarada aqui, no ponto de leitura,
+        # em vez de o teste depender da visão pública redigida.
+        found.extend(
+            e for e in world.recent_events_for(frozenset(AccessClass))
+            if e.name == name
+        )
     return found
 
 

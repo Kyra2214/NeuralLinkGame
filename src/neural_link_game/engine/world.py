@@ -6,7 +6,13 @@ from typing import Any, Mapping
 
 from neural_link_game.core.coordinates import Transform2D
 from neural_link_game.engine.entity import WorldEntity
-from neural_link_game.engine.events import AccessClass, EventBus, WorldEvent
+from neural_link_game.engine.events import (
+    AccessClass,
+    EventBus,
+    WorldEvent,
+    authorized_event_view,
+    normalize_allowed_access,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +54,43 @@ class World:
 
     @property
     def recent_events(self) -> tuple[WorldEvent, ...]:
-        return self._recent_events
+        """Eventos do tick atual — visão PÚBLICA por padrão (módulo 17).
+
+        Antes deste módulo a propriedade devolvia os ``WorldEvent``
+        inteiros a qualquer leitor direto: um evento declarado PUBLIC
+        com ``goal_distance`` ou a célula de B no payload chegava em
+        claro a sensores, objetivos, cenário, runner — e a qualquer
+        leitor futuro — sem nenhuma declaração de autorização. Agora
+        a propriedade é a visão fechada: sem declaração explícita, só
+        conteúdo PUBLIC passa; cada metade não-PUBLIC vira o marcador
+        ``{"redacted": True}`` (a mesma redação por metade dos módulos
+        13/15/16). Nome, sequência, tick, ids e classe declarada
+        continuam visíveis — o evento não some, só o conteúdo secreto.
+        Quem precisa do evento inteiro declara a autorização em
+        :meth:`recent_events_for`.
+        """
+        return tuple(authorized_event_view(event) for event in self._recent_events)
+
+    def recent_events_for(
+        self,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> tuple[WorldEvent, ...]:
+        """Eventos do tick atual para um leitor com autorização declarada.
+
+        ``allowed_access`` é o conjunto de classes que o chamador está
+        autorizado a receber (``None`` = só PUBLIC, o mesmo que a
+        propriedade). A regra é a de entrega do ``EventBus`` (módulos
+        06/10): o evento vem inteiro quando a classe declarada está no
+        conjunto e a classe do CONTEÚDO não excede o teto do conjunto;
+        fora disso, vem a visão redigida por metade. A autorização é
+        declarada no ponto de chamada — ver os leitores legítimos
+        (``EpisodeRunner``, ``ObjectiveSystem``, ``ScenarioSystem``,
+        ``ContactSensor``) — nunca implícita.
+        """
+        allowed = normalize_allowed_access(allowed_access)
+        return tuple(
+            authorized_event_view(event, allowed) for event in self._recent_events
+        )
 
     @property
     def entities(self) -> tuple[WorldEntity, ...]:
@@ -130,21 +172,42 @@ class World:
     def begin_step(self) -> None:
         self._tick += 1
 
-    def finish_step(self) -> tuple[WorldEvent, ...]:
+    def finish_step(
+        self,
+        *,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> tuple[WorldEvent, ...]:
         self.emit_event("world.step", {"tick": self._tick}, access_class=AccessClass.DEBUG)
         self._recent_events = self.events.dispatch_pending()
-        return self._recent_events
+        return self.recent_events_for(allowed_access)
 
-    def dispatch_reported_events(self) -> tuple[WorldEvent, ...]:
-        """Inclui eventos reportados após finish_step no conjunto recente do tick atual."""
+    def dispatch_reported_events(
+        self,
+        *,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> tuple[WorldEvent, ...]:
+        """Inclui eventos reportados após finish_step no conjunto recente do tick atual.
+
+        O retorno é a visão autorizada dos eventos recém-despachados
+        (módulo 17): sem declaração explícita, só conteúdo PUBLIC — o
+        mesmo padrão fechado da propriedade ``recent_events``. O
+        conjunto interno continua guardando os eventos inteiros (o
+        barramento vivo é fronteira do processo, módulos 13–15); o que
+        sai por aqui é a visão do chamador.
+        """
+        allowed = normalize_allowed_access(allowed_access)
         events = self.events.dispatch_pending()
         if events:
             self._recent_events += events
-        return events
+        return tuple(authorized_event_view(event, allowed) for event in events)
 
-    def step(self) -> tuple[WorldEvent, ...]:
+    def step(
+        self,
+        *,
+        allowed_access: frozenset[AccessClass] | set[AccessClass] | None = None,
+    ) -> tuple[WorldEvent, ...]:
         self.begin_step()
-        return self.finish_step()
+        return self.finish_step(allowed_access=allowed_access)
 
     def snapshot(self) -> WorldSnapshot:
         return WorldSnapshot(

@@ -14,6 +14,7 @@ from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.zones import CircularZone, ZoneKind
 from neural_link_game.domain.interface_contract import InterfaceContract
+from neural_link_game.engine.events import AccessClass
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +204,25 @@ class SelfStateSensor:
         )
 
 
+# Autorização do ContactSensor (módulo 17): o sensor só lê dois nomes —
+# ``entity.died`` e ``collision.resolved`` — e só dois identificadores
+# (``entity_id``, ``entity_a``/``entity_b``). Os dois são emitidos com
+# classe declarada RESTRICTED (física e cenário), e o conteúdo de
+# ``collision.resolved`` é MISSION_SECRET por causa do vetor numérico
+# ``"normal"`` — por isso o conjunto mínimo é {RESTRICTED,
+# MISSION_SECRET}: sem MISSION_SECRET o sensor deixaria de ver as
+# colisões (a redação por metade esconderia ``entity_a``/``entity_b``
+# junto com o vetor). É autorização do CÓDIGO do sensor, não do
+# indivíduo: a saída é um único bit (contato ou não), nenhum campo do
+# payload é encaminhado ao cérebro. Um evento declarado PUBLIC com
+# conteúdo secreto NÃO chega inteiro aqui (PUBLIC não está no
+# conjunto) — a regra do módulo 10 continua valendo. Estreitar mais
+# exigiria redação por campo (só os identificadores de um evento de
+# conteúdo secreto), o que a redação por metade reutilizada não
+# expressa; fica como follow-up, não como bypass silencioso.
+_CONTACT_SENSOR_ACCESS = frozenset({AccessClass.RESTRICTED, AccessClass.MISSION_SECRET})
+
+
 @dataclass(frozen=True, slots=True)
 class ContactSensor:
     @property
@@ -210,7 +230,7 @@ class ContactSensor:
         return SensorDescriptor("contact", 1, "Indica contato ou morte no passo anterior.")
 
     def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
-        for event in world.recent_events:
+        for event in world.recent_events_for(_CONTACT_SENSOR_ACCESS):
             if event.name == "entity.died" and event.payload.get("entity_id") == observer_id:
                 return (1.0,)
             if event.name == "collision.resolved" and observer_id in {
