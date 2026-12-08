@@ -18,6 +18,15 @@ autorização — não é falha, não vira exceção — mas é registrada no jo
 de recusas de conteúdo (``bus.content_refusals``, registros
 ``DispatchFailure`` com ``error_type == "ContentRefused"``), distinguível
 de erro de handler, e nunca entra no journal de retry.
+
+Adendo (módulo 13, 2026-12-08): os registros de recusa **não** guardam
+mais o evento — são SÓ METADADOS (:class:`ContentRefusal`, sem campo
+``event``). O módulo 10 afirmava que o registro nunca incluía conteúdo
+do payload, mas isso valia só para ``error_message``: o campo ``event``
+do registro carregava o payload inteiro, e o snapshot/restore o
+ressuscitava. O teste 10 abaixo foi atualizado como mudança intencional
+de comportamento: a asserção de presença do payload no registro virou
+asserção de ausência (metadados + ``not hasattr(refusal, "event")``).
 """
 
 from neural_link_game.engine.events import AccessClass, EventBus
@@ -183,7 +192,14 @@ def test_content_refusal_is_distinguishable_from_handler_error():
     assert all(f.error_type == "RuntimeError" for f in bus.failures)
     assert len(bus.content_refusals) == 1
     assert bus.content_refusals[0].error_type == "ContentRefused"
-    assert bus.content_refusals[0].event.payload == {"goal_distance": 5}
+    # Módulo 13 (mudança intencional): a recusa é SÓ METADADOS — não há
+    # campo ``event`` no registro, então o payload secreto não está nele.
+    refusal = bus.content_refusals[0]
+    assert not hasattr(refusal, "event")
+    assert refusal.event_name == "x"
+    assert refusal.sequence == 1
+    assert refusal.content_class == "mission_secret"
+    assert refusal.declared_class == "public"
 
 
 def test_content_refusal_never_creates_a_retryable_failure():

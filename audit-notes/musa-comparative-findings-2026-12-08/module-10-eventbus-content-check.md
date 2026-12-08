@@ -4,7 +4,7 @@
 **Branch de trabalho:** `fix/musa-comparative-findings-2026-12-08`
 **Base:** auditoria comparativa de 2026-12-08; módulos 01 (política unificada),
 06 (`AccessClass` no ponto de acesso) e 09 (marcador inválido fail-closed)
-**Commit correspondente:** a preencher no push final
+**Commit correspondente:** `077d22ed071a8b4b5d7b8e0d5d83defed242ba96` (push único final, módulos 09–12, 2026-12-08)
 
 ## Problema original
 
@@ -191,6 +191,22 @@ produção.
 
 Também executados: `python -m compileall -q` nos arquivos tocados e
 `git diff --check` — aprovados.
+
+## Adendo — correção do journal (módulo 13, 2026-12-08)
+
+A afirmação deste relatório ("nunca incluir conteúdo do payload no
+registro", § Solução item 4) valia só para `error_message`, não para o
+registro: o `DispatchFailure` da recusa guardava o `WorldEvent` inteiro,
+e o payload secreto vazava por `content_refusals`, `failures_snapshot()`
+e `restore_failures_snapshot()`. O módulo 10 ficou PARCIAL por isso. O
+módulo 13 corrigiu o journal: recusas viraram SÓ METADADOS
+(`ContentRefusal`, sem campo de evento); `.failures` e o retorno de
+`retry_failed()` devolvem visões redigidas; o snapshot exclui falhas de
+conteúdo não-PUBLIC (`excluded_secret_failures`); a restauração descarta
+payload secreto inclusive de snapshots legados. Detalhes e provas em
+`module-13-eventbus-journal-redaction.md`. O teste 10 deste módulo foi
+atualizado como mudança intencional: a asserção de presença do payload
+no registro virou asserção de ausência.
 
 ## Limitações restantes
 

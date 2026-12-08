@@ -4,7 +4,7 @@
 **Branch de trabalho:** `fix/musa-comparative-findings-2026-12-08`
 **Base:** auditoria comparativa de 2026-12-08; frentes F4/F5/F11 (sanitização
 unificada do módulo 01 e `AccessClass` do módulo 06)
-**Commit correspondente:** a preencher no push final
+**Commit correspondente:** `077d22ed071a8b4b5d7b8e0d5d83defed242ba96` (push único final, módulos 09–12, 2026-12-08)
 
 ## Problema original
 

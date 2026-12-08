@@ -132,7 +132,17 @@ def _content_class(event: WorldEvent) -> AccessClass:
 
 @dataclass(frozen=True, slots=True)
 class DispatchFailure:
-    """Falha recuperável de um destinatário específico de um evento."""
+    """Falha recuperável de um destinatário específico de um evento.
+
+    Guarda o evento inteiro porque o retry precisa reentregá-lo — por
+    isso é um registro **interno e transitório** do barramento vivo
+    (módulo 13): ele nunca é exposto sem redação. A propriedade
+    :attr:`EventBus.failures`, o retorno de
+    :meth:`EventBus.retry_failed` e :meth:`EventBus.failures_snapshot`
+    só devolvem visões redigidas (conteúdo não-PUBLIC substituído por
+    marcador) ou excluem a falha do snapshot; a restauração nunca
+    ressuscita um payload secreto.
+    """
 
     event: WorldEvent
     event_name: str
@@ -148,6 +158,135 @@ class DispatchFailure:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class ContentRefusal:
+    """Recusa de entrega por conteúdo — SÓ METADADOS (módulo 13).
+
+    Ao contrário de :class:`DispatchFailure`, este registro **não tem
+    campo de evento**: uma recusa nunca precisa reentregar nada, então
+    não há motivo para guardar o payload. Nome do evento, sequência,
+    tick, handler, classe declarada, classe do conteúdo, conjunto
+    permitido e motivo são tudo o que a auditoria precisa — o payload
+    (e a consequence) nunca entram no journal, no snapshot nem na
+    restauração.
+    """
+
+    event_name: str
+    sequence: int
+    tick: int
+    handler_name: str
+    error_type: str
+    error_message: str
+    declared_class: str
+    content_class: str
+    allowed_classes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "event_name": self.event_name,
+            "sequence": self.sequence,
+            "tick": self.tick,
+            "handler_name": self.handler_name,
+            "error_type": self.error_type,
+            "error_message": self.error_message,
+            "declared_class": self.declared_class,
+            "content_class": self.content_class,
+            "allowed_classes": list(self.allowed_classes),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ContentRefusal":
+        """Reconstrói uma recusa a partir de metadados — nunca de payload.
+
+        Aceita o formato novo (só metadados) e o formato legado do
+        módulo 10, que embutia o evento inteiro sob ``"event"``: no
+        caso legado, extraem-se apenas sequência, tick, nome e classe
+        declarada do envelope e o payload/consequence são descartados —
+        a restauração nunca ressuscita o segredo.
+        """
+        if not isinstance(data, Mapping):
+            raise ValueError("Registro de recusa inválido.")
+        try:
+            event = data.get("event")
+            if isinstance(event, Mapping):
+                import re
+
+                message = str(data.get("error_message", ""))
+                content = re.search(r"conteúdo (\w+)", message)
+                allowed = re.search(r"handler permite (.+)$", message)
+                return cls(
+                    event_name=str(data.get("event_name") or event.get("name")),
+                    sequence=int(event.get("sequence", 0)),
+                    tick=int(event.get("tick", 0)),
+                    handler_name=str(data["handler_name"]),
+                    error_type=str(data.get("error_type", "ContentRefused")),
+                    error_message=message,
+                    declared_class=str(event.get("access_class", "public")),
+                    content_class=content.group(1) if content else "unknown",
+                    allowed_classes=tuple(
+                        item.strip() for item in allowed.group(1).split(",")
+                    ) if allowed else (),
+                )
+            return cls(
+                event_name=str(data["event_name"]),
+                sequence=int(data["sequence"]),
+                tick=int(data["tick"]),
+                handler_name=str(data["handler_name"]),
+                error_type=str(data.get("error_type", "ContentRefused")),
+                error_message=str(data.get("error_message", "")),
+                declared_class=str(data["declared_class"]),
+                content_class=str(data["content_class"]),
+                allowed_classes=tuple(
+                    str(item) for item in data.get("allowed_classes", ())
+                ),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Registro de recusa inválido.") from exc
+
+
+def _redacted_event(event: WorldEvent) -> WorldEvent:
+    """Visão legível de um evento sem expor conteúdo não-PUBLIC.
+
+    Cada metade (payload, consequence) é redigida **independentemente**:
+    só a metade cuja classe própria não é PUBLIC vira o marcador
+    ``{"redacted": True}`` — uma metade PUBLIC legítima continua visível.
+    Identidade (sequence, tick, nome, ids, classe declarada, provenance)
+    é preservada: é metadado, não conteúdo.
+    """
+    payload = event.payload
+    if _content_class(WorldEvent(
+        event.sequence, event.tick, event.name, dict(payload),
+        access_class=event.access_class,
+    )) is not AccessClass.PUBLIC:
+        payload = {"redacted": True}
+    consequence = event.consequence
+    if consequence is not None and _content_class(WorldEvent(
+        event.sequence, event.tick, event.name, dict(consequence),
+        access_class=event.access_class,
+    )) is not AccessClass.PUBLIC:
+        consequence = {"redacted": True}
+    if payload is event.payload and consequence is event.consequence:
+        return event
+    return WorldEvent(
+        event.sequence, event.tick, event.name, dict(payload),
+        experiment_id=event.experiment_id, episode_id=event.episode_id,
+        actor_id=event.actor_id, target_id=event.target_id,
+        decision_id=event.decision_id, action_id=event.action_id,
+        consequence=None if consequence is None else dict(consequence),
+        access_class=event.access_class, schema_version=event.schema_version,
+        provenance=event.provenance,
+    )
+
+
+def _failure_view(failure: DispatchFailure) -> DispatchFailure:
+    """Visão legível de uma falha: mesmo registro, evento redigido."""
+    return DispatchFailure(
+        event=_redacted_event(failure.event),
+        event_name=failure.event_name, handler_name=failure.handler_name,
+        error_type=failure.error_type, error_message=failure.error_message,
+    )
+
+
 def _failure_from_dict(item: Any) -> DispatchFailure:
     """Reconstrói um :class:`DispatchFailure` de um registro de journal."""
     if not isinstance(item, Mapping):
@@ -158,6 +297,13 @@ def _failure_from_dict(item: Any) -> DispatchFailure:
         handler_name=str(item["handler_name"]), error_type=str(item["error_type"]),
         error_message=str(item["error_message"]),
     )
+
+
+def _refusal_from_dict(item: Any) -> ContentRefusal:
+    """Reconstrói um :class:`ContentRefusal` de um registro de journal."""
+    if not isinstance(item, Mapping):
+        raise ValueError("Registro de recusa inválido.")
+    return ContentRefusal.from_dict(item)
 
 
 class EventBus:
@@ -172,11 +318,16 @@ class EventBus:
         # eventos cuja classe declarou explicitamente (módulo 06, 2026-12-08).
         self._handlers: dict[str, list[tuple[EventHandler, frozenset[AccessClass]]]] = {}
         self._failures: list[DispatchFailure] = []
-        # Recusas de conteúdo (módulo 10): entregas bloqueadas porque a
-        # classe do conteúdo excede o conjunto permitido do handler. Não
-        # são falhas de handler e nunca entram no journal de retry — ficam
-        # num journal próprio, distinguível por coleção e por error_type.
-        self._content_refusals: list[DispatchFailure] = []
+        # Recusas de conteúdo (módulo 10, corrigidas no módulo 13): entregas
+        # bloqueadas porque a classe do conteúdo excede o conjunto permitido
+        # do handler. Não são falhas de handler e nunca entram no journal de
+        # retry — ficam num journal próprio de SÓ METADADOS
+        # (:class:`ContentRefusal`, sem campo de evento): uma recusa nunca
+        # precisa reentregar nada, então não há motivo para guardar o
+        # payload. O módulo 10 guardava o WorldEvent inteiro no registro e
+        # o serializava no snapshot — o segredo ia parar no journal
+        # externo e sobrevivia à restauração.
+        self._content_refusals: list[ContentRefusal] = []
         self._sequence = 0
         self.require_context = require_context
 
@@ -296,9 +447,16 @@ class EventBus:
             content_class = _content_class(event)
         max_allowed = max(allowed, key=_CLASS_RANK.__getitem__)
         if _CLASS_RANK[content_class] > _CLASS_RANK[max_allowed]:
-            self._content_refusals.append(DispatchFailure(
-                event=event,
+            # Registro de recusa SÓ METADADOS (módulo 13): nome, sequência,
+            # tick, handler, classe declarada, classe do conteúdo, conjunto
+            # permitido e motivo — nunca o payload nem a consequence. O
+            # módulo 10 appendava aqui um DispatchFailure com o WorldEvent
+            # inteiro, e o segredo vazava pelo journal, pelo snapshot e
+            # pela restauração.
+            self._content_refusals.append(ContentRefusal(
                 event_name=event.name,
+                sequence=event.sequence,
+                tick=event.tick,
                 handler_name=getattr(handler, "__qualname__", repr(handler)),
                 error_type="ContentRefused",
                 error_message=(
@@ -306,6 +464,9 @@ class EventBus:
                     f"classe declarada {event.access_class.value}; "
                     f"handler permite {', '.join(sorted(item.value for item in allowed))}"
                 ),
+                declared_class=event.access_class.value,
+                content_class=content_class.value,
+                allowed_classes=tuple(sorted(item.value for item in allowed)),
             ))
             return
         try:
@@ -321,17 +482,28 @@ class EventBus:
 
     @property
     def failures(self) -> tuple[DispatchFailure, ...]:
-        return tuple(self._failures)
+        """Falhas de handler pendentes de retry — visão LEGÍVEL (módulo 13).
+
+        A fila interna de retry guarda o evento inteiro (o retry precisa
+        reentregá-lo), mas esta propriedade só devolve visões redigidas:
+        cada metade do evento (payload, consequence) cuja classe própria
+        não é PUBLIC vira o marcador ``{"redacted": True}``. O segredo
+        nunca sai pela propriedade — e o retry continua usando a fila
+        interna, intacta.
+        """
+        return tuple(_failure_view(item) for item in self._failures)
 
     @property
-    def content_refusals(self) -> tuple[DispatchFailure, ...]:
-        """Recusas de entrega por conteúdo (módulo 10).
+    def content_refusals(self) -> tuple[ContentRefusal, ...]:
+        """Recusas de entrega por conteúdo (módulo 10, corrigidas no 13).
 
-        Cada registro é um :class:`DispatchFailure` com
-        ``error_type == "ContentRefused"``: o evento foi bloqueado porque a
-        classe do seu conteúdo excede a autorização máxima do handler. Não
-        é erro de handler, não gera retry e nunca vira exceção — é o
-        journal de auditoria da verificação de conteúdo.
+        Cada registro é um :class:`ContentRefusal` — SÓ METADADOS, sem
+        campo de evento: ``error_type == "ContentRefused"``, com nome,
+        sequência, tick, handler, classe declarada, classe do conteúdo e
+        conjunto permitido. Não é erro de handler, não gera retry e nunca
+        vira exceção — é o journal de auditoria da verificação de
+        conteúdo. O módulo 10 registrava aqui o WorldEvent inteiro; o
+        módulo 13 removeu o campo de evento do registro.
         """
         return tuple(self._content_refusals)
 
@@ -354,19 +526,42 @@ class EventBus:
             # registrada como recusa de conteúdo) em vez de falhar de novo.
             self._deliver(failure.event, handler, allowed,
                           content_class=_content_class(failure.event))
-        return tuple(remaining) + tuple(self._failures)
+        # O retorno é a visão LEGÍVEL das falhas restantes (módulo 13):
+        # eventos redigidos como na propriedade ``failures`` — o retry
+        # devolveu o evento inteiro só ao handler, nunca ao chamador.
+        return tuple(_failure_view(item) for item in remaining) + tuple(
+            _failure_view(item) for item in self._failures
+        )
 
     def failures_snapshot(self) -> dict[str, Any]:
         """Exporta falhas pendentes para um journal externo e recuperável.
 
         Inclui também as recusas de conteúdo (módulo 10), sob a chave
-        ``content_refusals`` — são registros de auditoria, não entradas de
+        ``content_refusals`` — registros SÓ METADADOS desde o módulo 13,
+        sem campo de evento. São registros de auditoria, não entradas de
         retry, e por isso ficam separados de ``failures``.
+
+        Fronteira de confiança (módulo 13): o snapshot é um journal
+        externo e persistido, legível sem autorização — por isso só
+        carrega o evento inteiro quando o conteúdo é PUBLIC. Falhas cujo
+        conteúdo não é PUBLIC são **excluídas** do snapshot e contadas em
+        ``excluded_secret_failures``: o retry dessas exige o barramento
+        vivo (a fila interna de retry, transitória em memória); um
+        snapshot nunca é um canal de retry para conteúdo secreto, e a
+        restauração nunca ressuscita um payload secreto.
         """
+        public_failures: list[dict[str, Any]] = []
+        excluded = 0
+        for item in self._failures:
+            if _content_class(item.event) is AccessClass.PUBLIC:
+                public_failures.append(item.to_dict())
+            else:
+                excluded += 1
         return {
             "schema_version": 1,
-            "failures": [item.to_dict() for item in self._failures],
+            "failures": public_failures,
             "content_refusals": [item.to_dict() for item in self._content_refusals],
+            "excluded_secret_failures": excluded,
         }
 
     def restore_failures_snapshot(self, data: Mapping[str, Any]) -> None:
@@ -374,16 +569,26 @@ class EventBus:
 
         Restaura também as recusas de conteúdo (módulo 10) quando o snapshot
         as traz; snapshots antigos, sem a chave, continuam válidos.
+
+        Fronteira de confiança (módulo 13): um registro de falha cujo
+        conteúdo não é PUBLIC é **descartado** na restauração — snapshots
+        legados do módulo 10 (ou artesanais) podem trazer o evento inteiro
+        com payload secreto; a restauração nunca o ressuscita num registro
+        legível nem numa entrada retryável. O mesmo vale para recusas no
+        formato legado: o payload embutido é descartado e só os metadados
+        sobrevivem (ver :meth:`ContentRefusal.from_dict`).
         """
         if not isinstance(data, Mapping) or data.get("schema_version") != 1:
             raise ValueError("Journal de falhas do EventBus incompatível.")
         restored: list[DispatchFailure] = []
         for item in data.get("failures", ()):
-            restored.append(_failure_from_dict(item))
+            failure = _failure_from_dict(item)
+            if _content_class(failure.event) is AccessClass.PUBLIC:
+                restored.append(failure)
         self._failures.extend(restored)
-        restored_refusals: list[DispatchFailure] = []
+        restored_refusals: list[ContentRefusal] = []
         for item in data.get("content_refusals", ()):
-            restored_refusals.append(_failure_from_dict(item))
+            restored_refusals.append(_refusal_from_dict(item))
         self._content_refusals.extend(restored_refusals)
 
     def clear_pending(self) -> None:

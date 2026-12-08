@@ -3,7 +3,7 @@
 **Data:** 2026-12-08
 **Branch de trabalho:** `fix/musa-comparative-findings-2026-12-08`
 **Base:** auditoria comparativa de 2026-12-08, §3.1 (achado cooperativo), §6, §11 item 8; frente 05 — limitação restante registrada no relatório do módulo 08, item 1
-**Commit correspondente:** a preencher no push final
+**Commit correspondente:** `077d22ed071a8b4b5d7b8e0d5d83defed242ba96` (push único final, módulos 09–12, 2026-12-08)
 
 ## Problema original
 
