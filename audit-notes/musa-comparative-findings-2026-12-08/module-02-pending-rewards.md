@@ -3,7 +3,7 @@
 **Data:** 2026-12-08
 **Branch de trabalho:** `fix/musa-comparative-findings-2026-12-08`
 **Base:** auditoria comparativa de 2026-12-08, §3.1 (F6), §6, §11 item 4; frente 01 (F6, F7, F18); relatório do módulo 01 (dependência registrada)
-**Commit correspondente:** a preencher no push final (push único, ver plano)
+**Commit correspondente:** `f9b3c97a9e09a410995fcb6de72110065d78f0b8` (push único final, módulos 02–08, 2026-12-08)
 
 ## Problema original
 
