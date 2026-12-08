@@ -937,7 +937,9 @@ class CoreService:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
         return EvolutionCoordinator(
-            checkpoint_repository=FileGenerationCheckpointRepository(run_root),
+            checkpoint_repository=FileGenerationCheckpointRepository(
+                run_root, experiment_id=experiment_id, allow_legacy=True
+            ),
             recovery_journal=RunRecoveryJournal(run_root, run_id=experiment_id),
             execution_budget=_budget_from_dict(budget_data),
             memory_retention_policy=_retention_from_dict(retention_data),

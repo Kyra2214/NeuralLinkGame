@@ -55,10 +55,15 @@ class IndividualSnapshot:
     wheel_base: float = 0.0
     left_command: float = 0.0
     right_command: float = 0.0
+    experiment_id: str | None = None
+    namespace: str | None = None
+    provenance: dict[str, Any] | None = None
 
     @classmethod
     def capture(cls, individual: ModularIndividual, *, brain_id: str | None = None,
-                generation: int = 0, score: int = 0) -> "IndividualSnapshot":
+                generation: int = 0, score: int = 0,
+                experiment_id: str | None = None, namespace: str | None = None,
+                provenance: dict[str, Any] | None = None) -> "IndividualSnapshot":
         circle_visual = individual.components.try_get(CircleVisual)
         rectangle_visual = individual.components.try_get(RectangleVisual)
         circle_collider = individual.components.try_get(CircleCollider)
@@ -103,6 +108,8 @@ class IndividualSnapshot:
             wheel_base=wheel_base,
             left_command=direction_x if body_kind == "rectangle" else 0.0,
             right_command=direction_y if body_kind == "rectangle" else 0.0,
+            experiment_id=experiment_id, namespace=namespace,
+            provenance=dict(provenance) if provenance is not None else None,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -125,6 +132,8 @@ class IndividualSnapshot:
                      "direction": {"x": self.direction_x, "y": self.direction_y}},
             "sensors": list(self.sensors), "brain_id": self.brain_id,
             "generation": self.generation, "score": self.score,
+            "experiment_id": self.experiment_id, "namespace": self.namespace,
+            "provenance": dict(self.provenance) if self.provenance is not None else None,
         }
 
     @classmethod
@@ -165,6 +174,9 @@ class IndividualSnapshot:
             wheel_base=float(body.get("wheel_base", 0.0)),
             left_command=float(body.get("left_command", 0.0)),
             right_command=float(body.get("right_command", 0.0)),
+            experiment_id=data.get("experiment_id"),
+            namespace=data.get("namespace"),
+            provenance=(dict(data["provenance"]) if data.get("provenance") is not None else None),
         )
 
     def instantiate(

@@ -22,8 +22,16 @@ _CHECKPOINT_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 class FileGenerationCheckpointRepository:
     SCHEMA_VERSION = 2
 
-    def __init__(self, project_root: str | Path) -> None:
+    def __init__(
+        self,
+        project_root: str | Path,
+        *,
+        experiment_id: str | None = None,
+        allow_legacy: bool = False,
+    ) -> None:
         self.directory = Path(project_root).expanduser().resolve() / "generations"
+        self.experiment_id = experiment_id
+        self.allow_legacy = allow_legacy
 
     def exists(self, checkpoint_id: str) -> bool:
         self._validate_id(checkpoint_id)
@@ -55,6 +63,11 @@ class FileGenerationCheckpointRepository:
             "kind": "generation_checkpoint",
             "schema_version": self.SCHEMA_VERSION,
             "checkpoint_id": checkpoint_id,
+            "experiment_id": self.experiment_id,
+            "provenance": {
+                "experiment_id": self.experiment_id,
+                "source": "FileGenerationCheckpointRepository",
+            },
             "population_id": population.population_id,
             "generation": population.generation,
             "phase_id": first_episode.phase.phase_id,
@@ -162,6 +175,7 @@ class FileGenerationCheckpointRepository:
             or document.get("phase_revision") != phase.revision
         ):
             raise PersistenceError("O checkpoint pertence a outra fase ou revisão.")
+        self._validate_experiment(document.get("experiment_id"))
 
         try:
             members_data = document["members"]
@@ -261,6 +275,7 @@ class FileGenerationCheckpointRepository:
                     payload.pop("payload_sha256", None)
                     if not isinstance(expected, str) or expected != self._document_digest(payload):
                         raise ValueError("SHA-256 divergente.")
+                self._validate_experiment(document.get("experiment_id"))
                 if phase_id is not None and document.get("phase_id") != phase_id:
                     continue
                 if phase_revision is not None and document.get("phase_revision") != phase_revision:
@@ -271,6 +286,8 @@ class FileGenerationCheckpointRepository:
                     "phase_id": document.get("phase_id"),
                     "phase_revision": document.get("phase_revision"),
                     "schema_version": document.get("schema_version"),
+                    "experiment_id": document.get("experiment_id"),
+                    "provenance": document.get("provenance"),
                 })
             except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
                 item["error"] = str(exc)
@@ -304,6 +321,18 @@ class FileGenerationCheckpointRepository:
             phase_revision=phase.revision,
         )
         return self.load(checkpoint_id, phase)
+
+    def _validate_experiment(self, document_experiment_id: Any) -> None:
+        if self.experiment_id is None:
+            return
+        if document_experiment_id is None:
+            if self.allow_legacy:
+                return
+            raise PersistenceError(
+                "Checkpoint legado sem experiment_id; use allow_legacy=True para recuperação explícita."
+            )
+        if document_experiment_id != self.experiment_id:
+            raise PersistenceError("Checkpoint pertence a outro experiment_id.")
 
     @staticmethod
     def _document_digest(document: dict[str, Any]) -> str:

@@ -43,6 +43,38 @@ def test_individual_repository_round_trip(tmp_path):
     assert [p.name for p in path.parent.iterdir()] == ["ind-1.json"]
 
 
+def test_individual_repository_binds_experiment_namespace_and_allows_legacy_explicitly(tmp_path):
+    from dataclasses import replace
+
+    contextual = replace(
+        _snapshot("contextual"),
+        experiment_id="exp-a",
+        namespace="exp-a:individuals",
+        provenance={"source": "episode", "experiment_id": "exp-a"},
+    )
+    repository = FileIndividualRepository(
+        tmp_path, experiment_id="exp-a", namespace="exp-a:individuals"
+    )
+    repository.save(contextual)
+    loaded = repository.load("contextual")
+    assert loaded.experiment_id == "exp-a"
+    assert loaded.provenance["source"] == "episode"
+
+    mismatched = FileIndividualRepository(
+        tmp_path, experiment_id="exp-b", namespace="exp-b:individuals"
+    )
+    with pytest.raises(PersistenceError, match="outro experiment_id"):
+        mismatched.load("contextual")
+
+    FileIndividualRepository(tmp_path).save(_snapshot("legacy"))
+    with pytest.raises(PersistenceError, match="legado"):
+        repository.load("legacy")
+    compatible = FileIndividualRepository(
+        tmp_path, experiment_id="exp-a", namespace="exp-a:individuals", allow_legacy=True
+    )
+    assert compatible.load("legacy").entity_id == "legacy"
+
+
 @pytest.mark.parametrize("entity_id", ["a/b", "../x", "", "a b", "x" * 81, "ação"])
 def test_individual_repository_rejects_unsafe_ids(tmp_path, entity_id):
     repository = FileIndividualRepository(tmp_path)
@@ -153,6 +185,45 @@ def test_load_latest_restores_newest_valid_population(tmp_path):
     empty = FileGenerationCheckpointRepository(tmp_path / "vazio")
     with pytest.raises(PersistenceError):
         empty.load_latest(phase)
+
+
+def test_checkpoint_binds_experiment_and_exposes_provenance(tmp_path):
+    phase, population = _population()
+    writer = FileGenerationCheckpointRepository(tmp_path, experiment_id="exp-a")
+    writer.save("generation-0000", population)
+    document = json.loads(
+        (tmp_path / "generations" / "generation-0000.json").read_text(encoding="utf-8")
+    )
+    assert document["experiment_id"] == "exp-a"
+    assert document["provenance"]["source"] == "FileGenerationCheckpointRepository"
+    assert writer.load("generation-0000", phase)[1]["experiment_id"] == "exp-a"
+
+    other = FileGenerationCheckpointRepository(tmp_path, experiment_id="exp-b")
+    with pytest.raises(PersistenceError, match="outro experiment_id"):
+        other.load("generation-0000", phase)
+
+    legacy_root = tmp_path / "legacy"
+    legacy = FileGenerationCheckpointRepository(legacy_root)
+    legacy.save("generation-0000", population)
+    legacy_document = json.loads(
+        (legacy_root / "generations" / "generation-0000.json").read_text(encoding="utf-8")
+    )
+    legacy_document.pop("experiment_id")
+    legacy_document.pop("provenance")
+    legacy_document["payload_sha256"] = legacy._document_digest(
+        {key: value for key, value in legacy_document.items() if key != "payload_sha256"}
+    )
+    (legacy_root / "generations" / "generation-0000.json").write_text(
+        json.dumps(legacy_document), encoding="utf-8"
+    )
+    with pytest.raises(PersistenceError, match="legado"):
+        FileGenerationCheckpointRepository(legacy_root, experiment_id="exp-a").load(
+            "generation-0000", phase
+        )
+    restored, _ = FileGenerationCheckpointRepository(
+        legacy_root, experiment_id="exp-a", allow_legacy=True
+    ).load("generation-0000", phase)
+    assert restored.generation == population.generation
 
 
 # --------------------------------------------------------- arquivo de comportamento

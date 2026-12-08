@@ -472,3 +472,15 @@ O módulo 0.17 revalidou os cinco contratos fundamentais nos caminhos reais e n�
 Evidência e limites: `audit-notes/module-00-17-phase0-gate-review.md`. Nenhum código, teste, configuração ou banco foi alterado nesta revalidação; a suíte publicada após o módulo 0.16 permanece em **2.295 passed, 33 subtests passed**.
 
 **Próxima unidade de implementação:** definir e implementar identidade/proveniência para snapshots e checkpoints, incluindo contexto obrigatório de produtores genéricos e compatibilidade explícita de legados. Depois, reforçar a política de acesso para sensores orientados a B. O ciclo individual de aceitação e uso continua reservado à Fase 2.
+
+### Implementação incremental — identidade e proveniência de snapshots/checkpoints
+
+O módulo 0.18 implementou o contrato mínimo de identidade e proveniência para snapshots individuais e checkpoints populacionais. `IndividualSnapshot` agora pode carregar `experiment_id`, `namespace` e `provenance`; `FileIndividualRepository` valida esses campos quando vinculado a um experimento. `FileGenerationCheckpointRepository` recebe o `experiment_id` canônico, persiste a identidade e uma proveniência mínima nos novos documentos e rejeita checkpoints de outro experimento antes da restauração. Documentos legados sem identidade só são aceitos com `allow_legacy=True`, evitando promover ausência de contexto a pertencimento válido.
+
+O `CoreService` propaga o `experiment_id` da sessão ao repositório de checkpoints. A alteração é aditiva e não migra, mistura ou modifica bancos/históricos existentes. Evidência: `audit-notes/module-00-18-snapshot-checkpoint-provenance.md`; regressão focada: **47 passed**; suíte completa: **2.297 passed, 33 subtests passed**; compilação e `git diff --check` aprovados.
+
+Este módulo não implementa o ciclo individual da Fase 2, não fecha a política vinculante contra orientação de B em APIs genéricas e não torna obrigatório o contexto em todos os produtores genéricos. A Fase 0 permanece aberta.
+
+**Etapa concluída:** snapshots e checkpoints vinculados a um experimento preservam e validam identidade/proveniência, com compatibilidade legada explícita.
+
+**Próxima unidade prevista:** tornar contexto e classificação obrigatórios nos produtores genéricos antes da persistência/entrega, separadamente da política de acesso para sensores orientados a B.
