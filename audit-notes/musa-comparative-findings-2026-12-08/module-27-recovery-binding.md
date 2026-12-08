@@ -1,7 +1,7 @@
 # Módulo 27 — Vínculo de persistência e recuperação a experimento/mapa
 
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** a preencher no push
+**Commit:** `12e9799abe510587e13d40d3e754c4ad11574652`
 **Data:** 2026-12-08
 **Problemas:** F3, F4, F5 (`consolidacao-04-adversarial-def.md`) + C-1 (`consolidacao-03-integracao.md`)
 **Status:** RESOLVIDO (F3, F4, F5, C-1) — com residuais documentados abaixo

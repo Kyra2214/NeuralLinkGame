@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-08
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** a preencher no push
+**Commit:** 28f4795cffa4d1d8cebbfc253d16224056bdda94 (verificado no GitHub)
 **Problema original:** frentes C1/C2 do relatório ABC + D2/D3 do relatório DEF
 da auditoria adversarial de consolidação (etapa 4). `_dispatch_pending_full()`
 devolve o evento secreto integral a qualquer detentor do bus;

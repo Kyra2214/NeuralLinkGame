@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-08
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** a preencher no push
+**Commit:** ceaa3fd62279153d8faa86dc2c84a9c9516f1880 (verificado no GitHub)
 **Problema original:** frente B da auditoria adversarial de consolidação (etapa 4) —
 B1/B2d, B2, B3, B4, B5. A mesma string `"spatial-cell:map:1:137:211"` era
 `MISSION_SECRET` no envelope (`classify_identifier`) mas `PUBLIC` como valor de

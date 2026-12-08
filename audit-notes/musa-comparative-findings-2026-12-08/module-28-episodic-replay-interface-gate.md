@@ -1,7 +1,7 @@
 # Módulo 28 — Portão de interface no replay episódico
 
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** a preencher no push
+**Commit:** `71cc15f81b0bace1fa9c5115d9262f1f820bb52a`
 **Data:** 2026-12-08
 **Problema:** G-1 (`consolidacao-04-integracao-manus-musa.md`, §1.4)
 **Status:** RESOLVIDO

@@ -1,7 +1,7 @@
 # Módulo 26 — Vitória e herança por eliminação
 
 - **Branch:** `fix/musa-comparative-findings-2026-12-08`
-- **Commit:** a preencher no push
+- **Commit:** `56796c2e2386fd4c338b085343767e3b491fdf62`
 - **Data:** 2026-12-08
 - **Escopo:** E2, E3 do relatório `consolidacao-04-adversarial-def.md`
 - **Suíte após o módulo:** 2.708 passed (2.695 + 13 novos), 66 subtests, 0 falhas

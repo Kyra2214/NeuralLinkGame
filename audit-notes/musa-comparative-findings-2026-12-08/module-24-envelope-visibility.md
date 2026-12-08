@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-08
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** a preencher no push
+**Commit:** 5a9c2ec462be20545785bf3bc7881830018204fe (verificado no GitHub)
 **Problema original:** D1 do relatório DEF + C5/C7 do relatório ABC da
 auditoria adversarial de consolidação (etapa 4). `read_all_messages` lê
 tudo sem identidade e sem visibilidade por envelope — um terceiro lê

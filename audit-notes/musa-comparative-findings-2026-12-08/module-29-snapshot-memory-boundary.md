@@ -1,7 +1,7 @@
 # Módulo 29 — World.snapshot() e retenção em memória
 
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** a preencher no push
+**Commit:** `ad538b5ef4d343f18f51dab71a228e65ccdfd4c3`
 **Data:** 2026-12-08
 **Problemas:** C3, C4 (`consolidacao-04-adversarial-abc.md`)
 **Status:** C4 RESOLVIDO · C3 DELIMITADO (fronteira do processo, documentada — não declarada fechada)

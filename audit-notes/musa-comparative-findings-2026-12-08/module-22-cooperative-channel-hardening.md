@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-08
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** a preencher no push
+**Commit:** 000991fdecc4317d3ac562400df105c1f38ee8ba (verificado no GitHub)
 **Problema original:** frente A da auditoria adversarial de consolidação (etapa 4) —
 A1/A1c/A1d, A2, A3/A3b. O gate de correlação do módulo 12 é exatamente cego a
 códigos XOR/paridade de peso constante (136 amostras, max |r| = 3,9e-18), com

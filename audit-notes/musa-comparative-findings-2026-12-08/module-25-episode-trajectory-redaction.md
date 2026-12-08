@@ -1,7 +1,7 @@
 # Módulo 25 — Trajetória, estado final e repositórios legados de episódios
 
 - **Branch:** `fix/musa-comparative-findings-2026-12-08`
-- **Commit:** a preencher no push
+- **Commit:** `98336e324f0fcc0392c6fb0721a57952457ecb39`
 - **Data:** 2026-12-08
 - **Escopo:** E1, F1, F2 do relatório `consolidacao-04-adversarial-def.md`
 - **Suíte após o módulo:** 2.695 passed (2.682 + 13 novos), 66 subtests, 0 falhas
