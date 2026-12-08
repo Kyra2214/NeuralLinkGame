@@ -68,12 +68,24 @@ class WorldEvent:
 EventHandler = Callable[[WorldEvent], None]
 
 
+@dataclass(frozen=True, slots=True)
+class DispatchFailure:
+    """Falha recuperável de um destinatário específico de um evento."""
+
+    event: WorldEvent
+    event_name: str
+    handler_name: str
+    error_type: str
+    error_message: str
+
+
 class EventBus:
     """Fila FIFO de eventos com ordem de publicação estável."""
 
     def __init__(self) -> None:
         self._queue: deque[WorldEvent] = deque()
         self._handlers: dict[str, list[EventHandler]] = {}
+        self._failures: list[DispatchFailure] = []
         self._sequence = 0
 
     def subscribe(self, event_name: str, handler: EventHandler) -> None:
@@ -113,10 +125,41 @@ class EventBus:
             event = self._queue.popleft()
             dispatched.append(event)
             for handler in tuple(self._handlers.get(event.name, ())):
-                handler(event)
+                self._deliver(event, handler)
             for handler in tuple(self._handlers.get("*", ())):
-                handler(event)
+                self._deliver(event, handler)
         return tuple(dispatched)
+
+    def _deliver(self, event: WorldEvent, handler: EventHandler) -> None:
+        try:
+            handler(event)
+        except Exception as exc:  # noqa: BLE001 - falha é registrada para retry explícito
+            self._failures.append(DispatchFailure(
+                event=event,
+                event_name=event.name,
+                handler_name=getattr(handler, "__qualname__", repr(handler)),
+                error_type=type(exc).__name__,
+                error_message=str(exc),
+            ))
+
+    @property
+    def failures(self) -> tuple[DispatchFailure, ...]:
+        return tuple(self._failures)
+
+    def retry_failed(self) -> tuple[DispatchFailure, ...]:
+        """Retrya apenas entregas que falharam; sucessos não são repetidos."""
+        pending = tuple(self._failures)
+        self._failures.clear()
+        remaining: list[DispatchFailure] = []
+        for failure in pending:
+            handlers = tuple(self._handlers.get(failure.event_name, ())) + tuple(self._handlers.get("*", ()))
+            handler = next((item for item in handlers
+                            if getattr(item, "__qualname__", repr(item)) == failure.handler_name), None)
+            if handler is None:
+                remaining.append(failure)
+                continue
+            self._deliver(failure.event, handler)
+        return tuple(remaining) + tuple(self._failures)
 
     def clear_pending(self) -> None:
         self._queue.clear()

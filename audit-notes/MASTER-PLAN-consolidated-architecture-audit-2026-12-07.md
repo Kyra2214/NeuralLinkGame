@@ -398,3 +398,11 @@ Este módulo não implementa interação neural geral, estados duráveis de entr
 **Etapa concluída:** semântica e versionamento de sensores, ações e perfis estão documentados em `audit-notes/module-00-09-interface-semantic-versioning.md`.
 
 **Próxima etapa prevista pela ordem do plano mestre:** tratar política de falhas observáveis e integridade transacional (item 5 da Fase 0), antes de avançar aos portões das fases subsequentes. A integração completa dos contratos em snapshots e mensagens será retomada nas dependências próprias, sem antecipar estados duráveis de entrega/exame/aceitação.
+
+### Unidade incremental concluída — recuperação observável do despacho de eventos
+
+Como primeira unidade do item 5, o `EventBus` foi auditado e corrigido para isolar falhas de handlers. Um destinatário que lança exceção não impede os demais handlers específicos ou wildcard; a falha é registrada por evento e destinatário em `DispatchFailure`, e `retry_failed()` repete apenas as entregas falhas. Evidência: `audit-notes/module-00-10-event-dispatch-failure-recovery.md`; regressão focada: **25 passed**.
+
+Esta unidade não fecha a integridade transacional da Fase 0: o registro de falhas ainda é em memória, o fechamento de `WorldKnowledgeMemory` e a fila de chat ainda precisam preservar lotes após erro, e commits em múltiplos arquivos ainda exigem protocolo de recuperação. Nenhum banco experimental foi alterado.
+
+**Próxima unidade prevista:** corrigir flush/close de `WorldKnowledgeMemory`, com falha de persistência observável e lote pendente recuperável; depois tratar consistência multi-arquivo separadamente.
