@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .access_policy import sanitize_for_agent
 from .experiment_namespace import ensure_experiment_namespace, validate_experiment_id
 
 
@@ -91,31 +92,10 @@ def _payload_from_first_independent_evidence(
 
 # Dados completos permanecem no acervo de auditoria. A consulta entregue ao cérebro
 # contém apenas resultados/evidências, nunca observações brutas, ações ou localização.
-_AGENT_PRIVATE_KEYS = frozenset({
-    "state", "observation", "observations", "action", "actions", "action_vector",
-    "action_values", "command", "commands", "move", "movement", "movement_vector",
-    "vector", "vectors", "coordinates", "coordinate", "position", "positions",
-    "x", "y", "dx", "dy", "target_x", "target_y", "cell", "cells", "area",
-    "previous_cell", "entry_direction", "direction", "heading", "velocity",
-    "route", "path", "waypoints",
-})
-
-
-def _agent_safe_payload(value: Any) -> Any:
-    """Filtra recursivamente dados privados antes de entregar conhecimento a um agente."""
-    if isinstance(value, dict):
-        result = {}
-        for key, item in value.items():
-            normalized = str(key).strip().casefold().replace("-", "_").replace(" ", "_")
-            if normalized in _AGENT_PRIVATE_KEYS:
-                continue
-            result[str(key)] = _agent_safe_payload(item)
-        return result
-    if isinstance(value, list):
-        return [_agent_safe_payload(item) for item in value]
-    if isinstance(value, tuple):
-        return [_agent_safe_payload(item) for item in value]
-    return value
+# A política de sanitização é única e vive em memory/access_policy.py (módulo 01):
+# este nome é só um alias para ela, de modo que o chat e a memória coletiva
+# compartilhem a mesma lista e o mesmo comportamento.
+_agent_safe_payload = sanitize_for_agent
 
 
 class CollectiveMemory:

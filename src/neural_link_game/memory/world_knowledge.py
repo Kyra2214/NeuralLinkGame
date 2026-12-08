@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from neural_link_game.engine.events import AccessClass
+from neural_link_game.memory.access_policy import sanitize_for_agent
 
 
 _SCHEMA_VERSION = 3
@@ -36,37 +37,10 @@ def _encode(value: Any) -> str:
 
 # A memória coletiva transmite evidências e resultados, nunca instruções de movimento
 # nem referências espaciais que possam ser interpretadas como coordenadas de destino.
-_COLLECTIVE_PRIVATE_KEYS = frozenset({
-    "action", "actions", "action_vector", "action_values", "command", "commands",
-    "move", "movement", "movement_vector", "vector", "vectors",
-    "coordinates", "coordinate", "position", "positions", "x", "y", "dx", "dy",
-    "target_x", "target_y", "cell", "cells", "area", "previous_cell",
-    "entry_direction", "direction", "heading", "velocity", "route", "path", "waypoints",
-    # Aliases semânticos de orientação/localização da missão. O indivíduo não pode
-    # receber B por uma nomenclatura diferente da usada pelos sensores.
-    "goal_vector", "goal_position", "goal_direction", "goal_distance",
-    "target_position", "target_direction", "target_distance", "destination",
-    "destination_position", "destination_direction", "destination_distance",
-    "waypoint", "objective_location", "objective_position", "objective_direction",
-    "objective_distance", "distance_to_goal", "distance_to_target", "bearing",
-})
-
-
-def _sanitize_collective_payload(value: Any) -> Any:
-    """Remove recursivamente coordenadas, vetores e comandos do payload coletivo."""
-    if isinstance(value, dict):
-        sanitized = {}
-        for key, item in value.items():
-            normalized = str(key).strip().casefold().replace("-", "_").replace(" ", "_")
-            if normalized in _COLLECTIVE_PRIVATE_KEYS:
-                continue
-            sanitized[str(key)] = _sanitize_collective_payload(item)
-        return sanitized
-    if isinstance(value, list):
-        return [_sanitize_collective_payload(item) for item in value]
-    if isinstance(value, tuple):
-        return [_sanitize_collective_payload(item) for item in value]
-    return value
+# A política de sanitização é única e vive em memory/access_policy.py (módulo 01):
+# este nome é só um alias para ela, de modo que o chat, a memória coletiva e o
+# depósito de experiências compartilhem a mesma lista e o mesmo comportamento.
+_sanitize_collective_payload = sanitize_for_agent
 
 
 _SYNCHRONOUS_MODES = ("OFF", "NORMAL", "FULL", "EXTRA")
