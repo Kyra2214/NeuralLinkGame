@@ -64,6 +64,25 @@ class WorldEvent:
             "provenance": list(self.provenance),
         }
 
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "WorldEvent":
+        if not isinstance(data, Mapping):
+            raise TypeError("Evento deve ser um objeto.")
+        try:
+            access_class = AccessClass(data.get("access_class", AccessClass.PUBLIC.value))
+            return cls(
+                int(data["sequence"]), int(data["tick"]), str(data["name"]),
+                dict(data.get("payload", {})),
+                experiment_id=data.get("experiment_id"), episode_id=data.get("episode_id"),
+                actor_id=data.get("actor_id"), target_id=data.get("target_id"),
+                decision_id=data.get("decision_id"), action_id=data.get("action_id"),
+                consequence=data.get("consequence"), access_class=access_class,
+                schema_version=int(data.get("schema_version", 1)),
+                provenance=tuple(data.get("provenance", ())),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Envelope de evento inválido para restauração.") from exc
+
 
 EventHandler = Callable[[WorldEvent], None]
 
@@ -77,6 +96,13 @@ class DispatchFailure:
     handler_name: str
     error_type: str
     error_message: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "event": self.event.to_dict(), "event_name": self.event_name,
+            "handler_name": self.handler_name, "error_type": self.error_type,
+            "error_message": self.error_message,
+        }
 
 
 class EventBus:
@@ -179,6 +205,26 @@ class EventBus:
                 continue
             self._deliver(failure.event, handler)
         return tuple(remaining) + tuple(self._failures)
+
+    def failures_snapshot(self) -> dict[str, Any]:
+        """Exporta falhas pendentes para um journal externo e recuperável."""
+        return {"schema_version": 1, "failures": [item.to_dict() for item in self._failures]}
+
+    def restore_failures_snapshot(self, data: Mapping[str, Any]) -> None:
+        """Restaura falhas sem apagá-las; handlers são resolvidos apenas no retry."""
+        if not isinstance(data, Mapping) or data.get("schema_version") != 1:
+            raise ValueError("Journal de falhas do EventBus incompatível.")
+        restored: list[DispatchFailure] = []
+        for item in data.get("failures", ()):
+            if not isinstance(item, Mapping):
+                raise ValueError("Registro de falha inválido.")
+            event = WorldEvent.from_dict(item.get("event", {}))
+            restored.append(DispatchFailure(
+                event=event, event_name=str(item["event_name"]),
+                handler_name=str(item["handler_name"]), error_type=str(item["error_type"]),
+                error_message=str(item["error_message"]),
+            ))
+        self._failures.extend(restored)
 
     def clear_pending(self) -> None:
         self._queue.clear()
