@@ -607,3 +607,14 @@ Snapshots sem `interface_contracts` continuam aceitos apenas como compatibilidad
 Evidência: `audit-notes/module-00-29-snapshot-interface-contracts.md`; testes focados: **12 passed**; regressão ampliada: **68 passed**; suíte completa: **2.335 passed, 33 subtests passed** em 76,29 s; `py_compile` e `git diff --check` aprovados.
 
 A Fase 0 permanece aberta. Esta unidade não implementa envelope semântico universal de mensagens cooperativas, recuperação durável de falhas do `EventBus`, validação universal de registros heterogêneos ou estados de aceitação da Fase 2. **Próxima unidade:** revalidar o portão integrado e selecionar somente a próxima lacuna comprovada entre registros heterogêneos e recuperação durável, sem ampliar o escopo.
+
+
+### Implementação incremental — contrato semântico do payload cooperativo (módulo 0.30)
+
+A auditoria do codec cooperativo confirmou que `TeamMessage` carregava somente uma tupla numérica de largura fixa e que o `CooperativeDecisionCodec` a interpretava por posição, sem versão ou semântica persistida. O módulo 0.30 adicionou `payload_contract` aditivo com versão, largura e semântica; o bus preserva esse campo em `TeamMessage.to_dict()` e snapshots sem alterar a versão pública do documento. Mensagens legadas sem contrato continuam distinguíveis e compatíveis.
+
+O codec agora publica seu contrato e rejeita mensagens que declaram contrato incompatível antes de decodificá-las. Nenhuma orientação de B foi introduzida e não foram implementados estados de aceitação individual.
+
+Evidência: `audit-notes/module-00-30-cooperative-payload-contract.md`; regressão cooperativa: **84 passed**; suíte completa: **2.340 passed, 33 subtests passed** em 71,19 s; compilação e `git diff --check` aprovados.
+
+A Fase 0 permanece aberta. O módulo não fecha o envelope universal de todas as mensagens, a recuperação durável do `EventBus` ou o ciclo cognitivo da Fase 2. **Próxima unidade:** revalidar o portão integrado e selecionar a próxima lacuna comprovada sem ampliar o escopo.

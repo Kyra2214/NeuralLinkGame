@@ -15,6 +15,7 @@ class TeamMessage:
     payload: tuple[float, ...]
     created_tick: int
     expires_tick: int
+    payload_contract: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if self.sequence < 1 or not self.sender_id.strip() or not self.channel.strip():
@@ -23,6 +24,15 @@ class TeamMessage:
             raise ValueError("Janela temporal da mensagem inválida.")
         if any(not isfinite(value) for value in self.payload):
             raise ValueError("Payload contém valor não finito.")
+        if self.payload_contract is not None:
+            if not isinstance(self.payload_contract, dict):
+                raise ValueError("payload_contract deve ser um objeto.")
+            if self.payload_contract.get("version") != 1:
+                raise ValueError("Versão do payload_contract incompatível.")
+            if self.payload_contract.get("width") != len(self.payload):
+                raise ValueError("Largura do payload diverge do payload_contract.")
+            if not isinstance(self.payload_contract.get("semantics"), str) or not self.payload_contract["semantics"].strip():
+                raise ValueError("payload_contract precisa declarar semântica.")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -30,6 +40,7 @@ class TeamMessage:
             "recipient_id": self.recipient_id, "channel": self.channel,
             "payload": list(self.payload), "created_tick": self.created_tick,
             "expires_tick": self.expires_tick,
+            "payload_contract": dict(self.payload_contract) if self.payload_contract is not None else None,
         }
 
 
@@ -51,7 +62,7 @@ class TeamCommunicationBus:
     def publish(
         self, *, sender_id: str, tick: int, payload: tuple[float, ...] | list[float],
         recipient_id: str | None = None, channel: str = "default",
-        ttl_ticks: int | None = None,
+        ttl_ticks: int | None = None, payload_contract: dict[str, Any] | None = None,
     ) -> TeamMessage:
         if not isinstance(sender_id, str) or not sender_id.strip():
             raise ValueError("sender_id obrigatório.")
@@ -71,7 +82,7 @@ class TeamCommunicationBus:
             self._sequence += 1
             message = TeamMessage(
                 self._sequence, sender_id, recipient_id, channel, values,
-                tick, tick + ttl,
+                tick, tick + ttl, payload_contract,
             )
             self._messages.append(message)
             if len(self._messages) > self.capacity:
@@ -140,6 +151,7 @@ class TeamCommunicationBus:
                 int(item["sequence"]), str(item["sender_id"]), item.get("recipient_id"),
                 str(item["channel"]), tuple(float(value) for value in item["payload"]),
                 int(item["created_tick"]), int(item["expires_tick"]),
+                (dict(item["payload_contract"]) if item.get("payload_contract") is not None else None),
             ))
         if len(messages) > bus.capacity:
             raise ValueError("Snapshot excede capacidade do bus.")

@@ -73,6 +73,16 @@ class CooperativeDecisionCodec:
     def output_size(self) -> int:
         return self.action_size + self.message_payload_size
 
+    @property
+    def payload_contract(self) -> dict[str, object]:
+        """Contrato semântico do vetor transmitido pela saída cooperativa."""
+        return {
+            "id": f"{self.channel}.cooperative_payload",
+            "version": 1,
+            "width": self.message_payload_size,
+            "semantics": "saída cooperativa numérica ordenada por dimensão",
+        }
+
     def encode_observation(self, local_values: tuple[float, ...], *, tick: int) -> tuple[float, ...]:
         if len(local_values) != self.local_input_size:
             raise ValueError("Dimensão da observação local incompatível.")
@@ -94,6 +104,9 @@ class CooperativeDecisionCodec:
         for message in messages:
             if message.sender_id not in roster:
                 continue
+            message_contract = getattr(message, "payload_contract", None)
+            if message_contract is not None and message_contract != self.payload_contract:
+                raise ValueError("Contrato semântico do payload cooperativo incompatível.")
             sender_code = (
                 roster[message.sender_id] / max(1, len(self.member_ids) - 1)
                 if len(self.member_ids) > 1 else 0.0
@@ -120,6 +133,6 @@ class CooperativeDecisionCodec:
                 raise RuntimeError("Bus ausente para saída de comunicação.")
             self.bus.publish(
                 sender_id=self.member_id, tick=tick, channel=self.channel,
-                payload=payload,
+                payload=payload, payload_contract=self.payload_contract,
             )
         return action
