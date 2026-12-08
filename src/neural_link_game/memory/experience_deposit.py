@@ -38,6 +38,11 @@ class CollectiveExperienceDeposit:
                 CREATE TABLE IF NOT EXISTS archive_cursor (
                     map_id TEXT PRIMARY KEY, last_message_id INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS archive_operations (
+                    operation_id TEXT PRIMARY KEY, map_id TEXT NOT NULL,
+                    cursor_before INTEGER NOT NULL, cursor_after INTEGER NOT NULL,
+                    retained INTEGER NOT NULL, recorded_at REAL NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS context_aggregates (
                     map_id TEXT NOT NULL, sender_id TEXT NOT NULL,
                     context_signature TEXT NOT NULL, outcome TEXT NOT NULL,
@@ -77,26 +82,44 @@ class CollectiveExperienceDeposit:
             ).fetchone()
         return int(row["last_message_id"]) if row else 0
 
-    def archive(self, map_id: str, messages: Iterable[dict[str, Any]]) -> int:
+    def archive(
+        self, map_id: str, messages: Iterable[dict[str, Any]], *,
+        operation_id: str | None = None,
+    ) -> int:
         """Arquiva em conexão própria quando chamado fora da transação do chat."""
         with self._connect() as db:
-            return self.archive_in_transaction(db, map_id, messages)
+            return self.archive_in_transaction(db, map_id, messages, operation_id=operation_id)
 
     def archive_in_transaction(
         self,
         db: sqlite3.Connection,
         map_id: str,
         messages: Iterable[dict[str, Any]],
+        *,
+        operation_id: str | None = None,
     ) -> int:
         """Arquiva na conexão do chat, atomicamente com a expiração das mensagens."""
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
+        if operation_id is not None and (
+            not isinstance(operation_id, str) or not operation_id.strip()
+        ):
+            raise ValueError("operation_id deve ser texto não vazio ou None.")
         retained = 0
         batch: dict[tuple[str, str, str], list[float]] = {}
         row = db.execute(
             "SELECT last_message_id FROM archive_cursor WHERE map_id=?", (map_id,)
         ).fetchone()
         cursor = int(row["last_message_id"]) if row else 0
+        if operation_id is not None:
+            existing = db.execute(
+                "SELECT map_id, retained FROM archive_operations WHERE operation_id=?",
+                (operation_id,),
+            ).fetchone()
+            if existing is not None:
+                if str(existing["map_id"]) != map_id:
+                    raise ValueError("operation_id já foi usado por outro mapa.")
+                return int(existing["retained"])
         highest = cursor
         for message in sorted(messages, key=lambda item: int(item["message_id"])):
             message_id = int(message["message_id"])
@@ -155,7 +178,32 @@ class CollectiveExperienceDeposit:
                    ON CONFLICT(map_id) DO UPDATE SET last_message_id=excluded.last_message_id""",
                 (map_id, highest),
             )
+        if operation_id is not None:
+            db.execute(
+                "INSERT INTO archive_operations(operation_id, map_id, cursor_before, "
+                "cursor_after, retained, recorded_at) VALUES (?,?,?,?,?,?)",
+                (operation_id, map_id, cursor, highest, retained, time.time()),
+            )
         return retained
+
+    def archive_operation_status(self, operation_id: str) -> dict[str, Any]:
+        """Retorna o marcador durável de uma operação de arquivamento."""
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise ValueError("operation_id deve ser texto não vazio.")
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT operation_id, map_id, cursor_before, cursor_after, retained, recorded_at "
+                "FROM archive_operations WHERE operation_id=?",
+                (operation_id,),
+            ).fetchone()
+        if row is None:
+            return {"operation_id": operation_id, "status": "not_found"}
+        return {
+            "operation_id": row["operation_id"], "status": "committed",
+            "map_id": row["map_id"], "cursor_before": row["cursor_before"],
+            "cursor_after": row["cursor_after"], "retained": row["retained"],
+            "recorded_at": row["recorded_at"],
+        }
 
     def baseline_context(
         self, map_id: str, context_signature: str, *, as_of: int,

@@ -5,6 +5,7 @@ A visão atual de uma célula é derivada do histórico, nunca substitui o hist�
 """
 
 import bisect
+import inspect
 import json
 import math
 import sqlite3
@@ -715,10 +716,21 @@ class WorldKnowledgeMemory:
                 if callable(archive_in_transaction):
                     # O depósito e o chat compartilham o mesmo SQLite: arquivar e
                     # apagar usam a mesma conexão/savepoint e nunca deixam lacunas.
-                    archive_in_transaction(connection, map_id, doomed)
+                    if "operation_id" in inspect.signature(archive_in_transaction).parameters:
+                        archive_in_transaction(
+                            connection, map_id, doomed,
+                            operation_id=self._round_operation_id,
+                        )
+                    else:
+                        archive_in_transaction(connection, map_id, doomed)
                 elif self._message_archiver is not None:
                     # Compatibilidade com depósitos externos em outro arquivo.
-                    self._message_archiver(map_id, doomed)
+                    if "operation_id" in inspect.signature(self._message_archiver).parameters:
+                        self._message_archiver(
+                            map_id, doomed, operation_id=self._round_operation_id,
+                        )
+                    else:
+                        self._message_archiver(map_id, doomed)
                 if self._message_archiver is not None:
                     self._chat_stats["archived"] += len(doomed)
                 cursor = connection.execute(

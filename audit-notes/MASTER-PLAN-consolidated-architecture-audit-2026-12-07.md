@@ -442,3 +442,13 @@ O módulo 0.14 corrigiu a integração do ciclo TTL quando `CollectiveExperience
 Evidência: `audit-notes/module-00-14-separate-deposit-recovery.md`; regressão em `tests/test_world_knowledge_failure_recovery.py`; testes focados: **53 passed**; suíte completa: **2.293 passed, 33 subtests passed** em 72,52 s; compilação e `git diff --check` aprovados. A unidade preserva a transação conjunta quando os arquivos são o mesmo e não declara atomicidade distribuída.
 
 **Próxima unidade prevista:** auditar a correlação explícita entre o journal de `WorldKnowledgeMemory` e o cursor do depósito, sem misturar aceitação individual, snapshots ou tick cooperativo.
+
+### Unidade incremental — correlação explícita entre operação e cursor de arquivamento
+
+O módulo 0.15 adicionou ao `CollectiveExperienceDeposit` o journal aditivo `archive_operations`, correlacionando `operation_id`, mapa, cursor anterior, cursor posterior e retenção. `WorldKnowledgeMemory` agora transmite a identidade da rodada ao arquivador nos caminhos de arquivo separado e compartilhado, mantendo compatibilidade com callbacks legados. Repetições da mesma operação no mesmo mapa retornam o resultado registrado sem duplicar eventos ou agregações; uso cruzado da identidade é rejeitado.
+
+Evidência: `audit-notes/module-00-15-operation-cursor-correlation.md`; regressão em `tests/test_world_knowledge_failure_recovery.py`; testes focados: **14 passed**; suíte completa: **2.294 passed, 33 subtests passed** em 71,75 s; compilação e `git diff --check` aprovados. A unidade não declara atomicidade distribuída nem mistura aceitação individual, snapshots ou tick cooperativo.
+
+**Etapa concluída:** a identidade comum entre journal de rodada e cursor/lote do depósito está persistida e consultável, com retry local idempotente.
+
+**Próxima unidade prevista:** auditar a unidade seguinte do plano mestre, preservando a separação entre recebimento, arquivamento coletivo, aceitação individual e utilização de conhecimento.

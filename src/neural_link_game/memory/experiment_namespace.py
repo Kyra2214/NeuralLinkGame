@@ -10,6 +10,7 @@ _HISTORY_TABLES = (
     "validation_history",
     "discovery_reward_claims",
     "archive_cursor",
+    "archive_operations",
     "context_aggregates",
     "context_aggregate_batches",
     "discrete_events",

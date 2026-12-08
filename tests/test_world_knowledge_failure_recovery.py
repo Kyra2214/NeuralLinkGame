@@ -207,3 +207,30 @@ def test_separate_deposit_cursor_recovers_after_chat_delete_failure_and_restart(
     assert deposit.last_archived_id("map") == message_id
     assert len(deposit.baseline("map")["events"]) == 1
     reopened.close()
+
+
+def test_separate_deposit_records_shared_operation_identity_and_retry_is_idempotent(tmp_path):
+    chat = tmp_path / "chat.sqlite3"
+    heritage = tmp_path / "heritage.sqlite3"
+    deposit_path = tmp_path / "deposit.sqlite3"
+    deposit = CollectiveExperienceDeposit(deposit_path)
+    memory = WorldKnowledgeMemory(heritage, chat_database_path=chat)
+    memory.configure_message_lifecycle(ttl_rounds=1, archiver=deposit.archive)
+    with memory.round(operation_id="publish-op"):
+        message_id = memory.publish_message(
+            map_id="map", sender_id="agent", generation=0, episode_id="ep", tick=1,
+            message_type="interaction-result", payload={"result": "success"},
+        )
+    memory._handles.connections["chat"] = _FailDeleteConnection(
+        memory._handles.connections["chat"]
+    )
+    with pytest.raises(sqlite3.OperationalError, match="chat delete interrupted"):
+        with memory.round(operation_id="archive-op"):
+            pass
+    marker = deposit.archive_operation_status("archive-op")
+    assert marker["status"] == "committed"
+    assert marker["map_id"] == "map"
+    assert marker["cursor_after"] == message_id
+    assert deposit.archive("map", memory.read_all_messages(map_id="map"), operation_id="archive-op") == 1
+    assert deposit.archive_operation_status("archive-op")["cursor_after"] == message_id
+    memory.close()
