@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
 def _encode(value: Any) -> str:
@@ -24,8 +24,18 @@ def _encode(value: Any) -> str:
 class EpisodeMemoryRepository:
     """Preserva episódios completos e transições sem depender da vida do indivíduo."""
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self,
+        database_path: str | Path,
+        *,
+        experiment_id: str | None = None,
+        allow_legacy: bool = False,
+    ) -> None:
         self.database_path = Path(database_path).expanduser().resolve()
+        if experiment_id is not None and (not isinstance(experiment_id, str) or not experiment_id.strip()):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
+        self.experiment_id = experiment_id
+        self.allow_legacy = allow_legacy
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
@@ -62,6 +72,7 @@ class EpisodeMemoryRepository:
                 );
                 CREATE TABLE IF NOT EXISTS individual_episodes (
                     episode_id TEXT PRIMARY KEY,
+                    experiment_id TEXT,
                     individual_id TEXT NOT NULL,
                     generation INTEGER NOT NULL,
                     phase_id TEXT NOT NULL,
@@ -86,6 +97,20 @@ class EpisodeMemoryRepository:
             if row is None:
                 connection.execute(
                     "INSERT INTO experience_metadata(key, value) VALUES('schema_version', ?)",
+                    (str(_SCHEMA_VERSION),),
+                )
+            elif int(row["value"]) == 1:
+                columns = {
+                    item[1] for item in connection.execute(
+                        "PRAGMA table_info(individual_episodes)"
+                    ).fetchall()
+                }
+                if "experiment_id" not in columns:
+                    connection.execute(
+                        "ALTER TABLE individual_episodes ADD COLUMN experiment_id TEXT"
+                    )
+                connection.execute(
+                    "UPDATE experience_metadata SET value = ? WHERE key = 'schema_version'",
                     (str(_SCHEMA_VERSION),),
                 )
             elif int(row["value"]) != _SCHEMA_VERSION:
@@ -115,13 +140,14 @@ class EpisodeMemoryRepository:
             connection.execute(
                 """
                 INSERT INTO individual_episodes(
-                    episode_id, individual_id, generation, phase_id, phase_revision,
+                    episode_id, experiment_id, individual_id, generation, phase_id, phase_revision,
                     outcome, score, final_tick, metrics_json, experience_json,
                     record_json, initial_state_json, final_state_json, recorded_at
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     episode_id,
+                    self.experiment_id,
                     individual_id,
                     generation,
                     phase_id,
@@ -156,11 +182,12 @@ class EpisodeMemoryRepository:
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT score, record_json FROM individual_episodes WHERE episode_id = ?",
+                "SELECT experiment_id, score, record_json FROM individual_episodes WHERE episode_id = ?",
                 (episode_id,),
             ).fetchone()
             if row is None:
                 return False
+            self._validate_loaded_experiment(row["experiment_id"])
             document = json.loads(row["record_json"])
             if not isinstance(document, dict):
                 raise ValueError("Registro episódico serializado inválido.")
@@ -221,6 +248,7 @@ class EpisodeMemoryRepository:
         results: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
+            self._validate_loaded_experiment(item.get("experiment_id"))
             for column in (
                 "metrics_json", "experience_json", "initial_state_json", "final_state_json"
             ):
@@ -228,6 +256,18 @@ class EpisodeMemoryRepository:
                 item[column.removesuffix("_json")] = json.loads(raw)
             results.append(item)
         return tuple(results)
+
+    def _validate_loaded_experiment(self, value: Any) -> None:
+        if self.experiment_id is None:
+            return
+        if value is None:
+            if self.allow_legacy:
+                return
+            raise ValueError(
+                "Registro episódico legado sem experiment_id; use allow_legacy=True."
+            )
+        if value != self.experiment_id:
+            raise ValueError("Registro episódico pertence a outro experiment_id.")
 
     def export_json(self, *, individual_id: str | None = None) -> str:
         with self._connection() as connection:
@@ -268,7 +308,7 @@ class EpisodeMemoryRepository:
         if (
             not isinstance(document, dict)
             or document.get("kind") != "individual_episodic_memory"
-            or document.get("schema_version") != _SCHEMA_VERSION
+            or document.get("schema_version") not in {1, _SCHEMA_VERSION}
             or not isinstance(document.get("episodes"), list)
         ):
             raise ValueError("Formato de exportação episódica incompatível.")
@@ -283,16 +323,27 @@ class EpisodeMemoryRepository:
                 }
                 if not required.issubset(item):
                     raise ValueError("Registro episódico exportado incompleto.")
+                imported_experiment_id = item.get("experiment_id")
+                if imported_experiment_id is None and self.experiment_id is not None and not self.allow_legacy:
+                    raise ValueError(
+                        "Registro episódico legado sem experiment_id; use allow_legacy=True."
+                    )
+                if (
+                    imported_experiment_id is not None
+                    and self.experiment_id is not None
+                    and imported_experiment_id != self.experiment_id
+                ):
+                    raise ValueError("Registro episódico pertence a outro experiment_id.")
                 cursor = connection.execute(
                     """
                     INSERT OR IGNORE INTO individual_episodes(
-                        episode_id, individual_id, generation, phase_id, phase_revision,
+                        episode_id, experiment_id, individual_id, generation, phase_id, phase_revision,
                         outcome, score, final_tick, metrics_json, experience_json,
                         record_json, initial_state_json, final_state_json, recorded_at
-                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        item["episode_id"], item["individual_id"], int(item["generation"]),
+                        item["episode_id"], imported_experiment_id, item["individual_id"], int(item["generation"]),
                         item["phase_id"], str(item["phase_revision"]), item["outcome"],
                         int(item["score"]), int(item["final_tick"]), _encode(item["metrics"]),
                         _encode(item["experience"]), item["record_json"],

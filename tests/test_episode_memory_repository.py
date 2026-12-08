@@ -42,7 +42,7 @@ def test_creates_parent_directory_and_schema(tmp_path):
         version = connection.execute(
             "SELECT value FROM experience_metadata WHERE key = 'schema_version'"
         ).fetchone()
-    assert version == ("1",)
+    assert version == ("2",)
     EpisodeMemoryRepository(path)  # reabrir mantém a mesma versão
 
 
@@ -98,6 +98,23 @@ def test_save_and_search_round_trip_decodes_json_columns(tmp_path):
     assert item["initial_state"] == {"x": 0.0} and item["final_state"] == {"x": 1.0}
     assert item["record_json"] == '{"a":1}'
     assert not any(key.endswith("_json") and key != "record_json" for key in item)
+
+
+def test_repository_binds_episode_records_to_experiment(tmp_path):
+    bound = EpisodeMemoryRepository(tmp_path / "ep.sqlite3", experiment_id="exp-a")
+    _save(bound)
+    assert bound.search()[0]["experiment_id"] == "exp-a"
+    with pytest.raises(ValueError, match="outro experiment_id"):
+        EpisodeMemoryRepository(tmp_path / "ep.sqlite3", experiment_id="exp-b").search()
+
+    legacy = EpisodeMemoryRepository(tmp_path / "legacy.sqlite3")
+    _save(legacy)
+    with pytest.raises(ValueError, match="legado"):
+        EpisodeMemoryRepository(tmp_path / "legacy.sqlite3", experiment_id="exp-a").search()
+    compatible = EpisodeMemoryRepository(
+        tmp_path / "legacy.sqlite3", experiment_id="exp-a", allow_legacy=True
+    )
+    assert compatible.search()[0]["experiment_id"] is None
 
 
 def test_save_rejects_non_finite_values(tmp_path):
@@ -199,7 +216,7 @@ def test_export_import_round_trip_and_filter(tmp_path):
     _save(source, "e1", "a")
     _save(source, "e2", "b")
     full = json.loads(source.export_json())
-    assert full["kind"] == "individual_episodic_memory" and full["schema_version"] == 1
+    assert full["kind"] == "individual_episodic_memory" and full["schema_version"] == 2
     assert [e["episode_id"] for e in full["episodes"]] == ["e1", "e2"]
     only_a = json.loads(source.export_json(individual_id="a"))
     assert [e["episode_id"] for e in only_a["episodes"]] == ["e1"]
@@ -235,7 +252,7 @@ def test_import_keeps_existing_episode_instead_of_overwriting(tmp_path):
         "não é json",
         "[]",
         json.dumps({"kind": "outro", "schema_version": 1, "episodes": []}),
-        json.dumps({"kind": "individual_episodic_memory", "schema_version": 2, "episodes": []}),
+        json.dumps({"kind": "individual_episodic_memory", "schema_version": 3, "episodes": []}),
         json.dumps({"kind": "individual_episodic_memory", "schema_version": 1, "episodes": {}}),
     ],
 )

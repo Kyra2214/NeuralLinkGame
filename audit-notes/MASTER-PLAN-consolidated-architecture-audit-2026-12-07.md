@@ -508,3 +508,15 @@ O módulo não encerra a Fase 0: produtores/tabelas heterogêneos ainda podem de
 **Etapa concluída:** o fluxo gerenciado principal preserva e valida `experiment_id` até episódios, eventos, reprodução e restauração.
 
 **Próxima unidade prevista:** auditar registros persistentes heterogêneos restantes e aplicar envelope de identidade/classificação/versão onde o contrato ainda não é universal, sem misturar a política de sensores orientados a B.
+
+### Implementação incremental — identidade por registro na memória episódica
+
+O módulo 0.21 atualizou `EpisodeMemoryRepository` para schema 2, adicionando `experiment_id` à tabela `individual_episodes`. A migração de bancos schema 1 é aditiva e detectável. Repositórios vinculados validam a identidade em gravação, busca, ajuste tardio e importação; registros sem identidade só passam com `allow_legacy=True`. Exportações schema 2 preservam a identidade por episódio e importações schema 1/2 mantêm compatibilidade explícita.
+
+Evidência: `audit-notes/module-00-21-episodic-record-provenance.md`; regressões focadas: **71 passed**; suíte completa: **2.301 passed, 33 subtests passed**; compilação e `git diff --check` aprovados.
+
+O repositório ainda pode ser usado standalone sem identidade e nem toda integração externa o constrói com o `experiment_id` do `CoreService`; essa dependência não foi mascarada como resolvida. A Fase 0 permanece aberta e o ciclo da Fase 2 não foi antecipado.
+
+**Etapa concluída:** registros episódicos suportam identidade de experimento por linha, mismatch observável e legado explicitamente autorizado.
+
+**Próxima unidade prevista:** ligar o repositório episódico ao contexto do coordenador/serviço nos pontos de criação existentes e auditar o próximo registro persistente heterogêneo, sem misturar a política de sensores orientados a B.
