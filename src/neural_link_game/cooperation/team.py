@@ -17,7 +17,29 @@ from typing import Any
 # recusadas: o gargalo é invariante de segurança, não preferência.
 # Grades mais grossas (0.1, 0.25, ...) são permitidas e declaradas no
 # contrato — emissor e receptor ficam vinculados à mesma resolução.
+#
+# Módulo 22 (A3b): a faixa [-1, 1] passa a ser INVARIANTE DO CANAL, não
+# default do cérebro. O cérebro padrão usa tanh, mas a ativação é
+# configurável (linear/relu) e o bus aceita publicação direta — antes
+# deste módulo, (6.85, 10.55) atravessava intacto (201 níveis por float
+# em [0, 10], 7,65 bits). Todo payload que entra no canal é clipado para
+# [-1, 1] ANTES da quantização (em TeamMessage.__post_init__, ponto único
+# de transmissão — bus.publish, snapshot e construção direta passam por
+# ele — e em CooperativeDecisionCodec.publish_outputs, na fronteira do
+# cérebro). A comunicação legítima (tanh, em (-1, 1)) não muda.
 DEFAULT_COOPERATIVE_GRID_STEP = 0.05
+COOPERATIVE_PAYLOAD_MIN = -1.0
+COOPERATIVE_PAYLOAD_MAX = 1.0
+
+
+def clip_cooperative_payload(
+    payload: tuple[float, ...] | list[float],
+) -> tuple[float, ...]:
+    """Clipa cada dimensão do payload para a faixa do canal [-1, 1] (módulo 22)."""
+    return tuple(
+        min(COOPERATIVE_PAYLOAD_MAX, max(COOPERATIVE_PAYLOAD_MIN, float(value)))
+        for value in payload
+    )
 
 
 def quantize_cooperative_value(value: float, step: float) -> float:
@@ -131,10 +153,17 @@ class TeamMessage:
         # direta) é quantizado aqui, na grade declarada no contrato. A
         # quantização é idempotente: um payload já na grade não muda, por
         # isso snapshots com payload quantizado carregam intactos.
+        # Módulo 22 (A3b): o payload é clipado para [-1, 1] ANTES da
+        # quantização — a faixa é invariante do canal, não default do
+        # cérebro. Valores fora da faixa (6.85, 10.55) viram (1.0, 1.0);
+        # valores legítimos (tanh) não mudam.
         validated_contract = _validate_payload_contract(self.payload_contract, len(self.payload))
         object.__setattr__(
             self, "payload",
-            quantize_cooperative_payload(self.payload, validated_contract["grid_step"]),
+            quantize_cooperative_payload(
+                clip_cooperative_payload(self.payload),
+                validated_contract["grid_step"],
+            ),
         )
         object.__setattr__(self, "payload_contract", validated_contract)
 

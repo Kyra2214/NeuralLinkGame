@@ -5,6 +5,7 @@ from math import isfinite
 from neural_link_game.cooperation.team import (
     DEFAULT_COOPERATIVE_GRID_STEP,
     TeamCommunicationBus,
+    clip_cooperative_payload,
     with_default_grid_step,
 )
 
@@ -191,6 +192,11 @@ class CooperativeDecisionCodec:
         if self.message_payload_size:
             if self.bus is None:
                 raise RuntimeError("Bus ausente para saída de comunicação.")
+            # Módulo 22 (A3b): a faixa [-1, 1] é invariante do canal —
+            # o payload é clipado aqui, na fronteira do cérebro, antes de
+            # chegar ao bus (que clipa de novo em TeamMessage). A ação
+            # NÃO é clipada: ela é controle local, não transmissão.
+            payload = clip_cooperative_payload(payload)
             self.bus.publish(
                 sender_id=self.member_id, tick=tick, channel=self.channel,
                 payload=payload, payload_contract=self.payload_contract,

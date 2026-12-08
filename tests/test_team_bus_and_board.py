@@ -18,12 +18,14 @@ class BusTests(unittest.TestCase):
     def test_read_filters_sender_recipient_channel_and_ttl(self) -> None:
         bus = TeamCommunicationBus(default_ttl_ticks=2)
         bus.publish(sender_id="a", tick=1, payload=[1.0], payload_contract=_contract([1.0]))
-        bus.publish(sender_id="a", tick=1, payload=[2.0], recipient_id="c", channel="x", payload_contract=_contract([2.0]))
+        # Módulo 22: valores fora de [-1, 1] são clipados na transmissão —
+        # o marcador distinto aqui é 0.2, dentro da faixa do canal.
+        bus.publish(sender_id="a", tick=1, payload=[0.2], recipient_id="c", channel="x", payload_contract=_contract([0.2]))
         self.assertEqual(bus.read(recipient_id="a", tick=1), ())          # não lê as próprias
         self.assertEqual(len(bus.read(recipient_id="b", tick=1)), 1)      # a mensagem para "c" não é de "b"
         self.assertEqual(len(bus.read(recipient_id="c", tick=1)), 2)
         self.assertEqual(len(bus.read(recipient_id="c", tick=1, channel="x")), 1)
-        self.assertEqual(bus.read(recipient_id="c", tick=1, latest_only=True)[0].payload, (2.0,))
+        self.assertEqual(bus.read(recipient_id="c", tick=1, latest_only=True)[0].payload, (0.2,))
         self.assertEqual(bus.read(recipient_id="b", tick=4), ())          # expirou (expires=3)
 
     def test_prune_clear_and_metrics(self) -> None:
@@ -39,9 +41,12 @@ class BusTests(unittest.TestCase):
 
     def test_capacity_drops_oldest(self) -> None:
         bus = TeamCommunicationBus(capacity=2, default_ttl_ticks=10)
-        for value in (1.0, 2.0, 3.0):
+        # Módulo 22: os marcadores precisam estar dentro da faixa do canal
+        # [-1, 1] — valores fora dela são clipados na transmissão e deixam
+        # de ser distintos (2.0 e 3.0 virariam ambos 1.0).
+        for value in (0.1, 0.2, 0.3):
             bus.publish(sender_id="a", tick=0, payload=[value], payload_contract=_contract([value]))
-        self.assertEqual([m.payload for m in bus.read(recipient_id="b", tick=0)], [(2.0,), (3.0,)])
+        self.assertEqual([m.payload for m in bus.read(recipient_id="b", tick=0)], [(0.2,), (0.3,)])
         self.assertEqual(bus.metrics["dropped_capacity"], 1)
 
     def test_snapshot_round_trip_and_rejections(self) -> None:
