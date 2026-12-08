@@ -418,3 +418,11 @@ Esta unidade não implementa atomicidade distribuída entre os bancos principal 
 **Etapa concluída:** falhas de flush/close são observáveis e lotes pendentes são recuperáveis, documentados em `audit-notes/module-00-11-world-knowledge-flush-close-recovery.md`.
 
 **Próxima unidade prevista:** tratar separadamente consistência multi-arquivo de `WorldKnowledgeMemory`, incluindo diagnóstico e recuperação de estado parcial sem declarar atomicidade global inexistente.
+
+### Unidade incremental — observabilidade de commit parcial entre arquivos SQLite
+
+O módulo 0.12 revalidou a rodada de `WorldKnowledgeMemory` quando o conhecimento e o chat estão em arquivos distintos. A implementação agora expõe `PartialCommitError` com os arquivos confirmados, revertidos, o arquivo que falhou e a causa SQLite original. `stats()["last_round"]` também registra `commit_status`, `committed_files`, `rolled_back_files` e `failed_file`, distinguindo confirmação integral, rollback, falha e estado parcial.
+
+Evidência: `audit-notes/module-00-12-multi-file-commit-observability.md`; regressão em `tests/test_world_knowledge_failure_recovery.py`; testes focados: **37 passed**; suíte completa: **2.291 passed, 33 subtests passed** em 73,52 s; compilação e `git diff --check` aprovados. A unidade não chama commits separados de transação global e não implementa ainda journal/outbox ou reconciliação automática.
+
+**Próxima unidade prevista:** definir protocolo de recuperação e idempotência para estado parcial multi-arquivo, com identidade de operação e registro recuperável, sem misturar tick cooperativo, snapshots ou aceitação individual de mensagens.

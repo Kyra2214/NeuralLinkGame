@@ -4,7 +4,15 @@ from contextlib import contextmanager
 import pytest
 
 from neural_link_game.engine.events import AccessClass
-from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.memory.world_knowledge import PartialCommitError, WorldKnowledgeMemory
+
+
+def _count(path, table):
+    connection = sqlite3.connect(path)
+    try:
+        return connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+    finally:
+        connection.close()
 
 
 def _queue(memory):
@@ -65,4 +73,51 @@ def test_round_flush_failure_keeps_pending_batch_for_retry(tmp_path, monkeypatch
         memory._leave_round(failed=False)
     assert len(memory._pending_chat) == 1
     monkeypatch.undo()
+    memory.close()
+
+
+class _FailCommitConnection:
+    def __init__(self, connection):
+        self._connection = connection
+        self._failed = False
+
+    def execute(self, sql, *parameters):
+        if sql == "COMMIT" and not self._failed:
+            self._failed = True
+            raise sqlite3.OperationalError("main commit unavailable")
+        return self._connection.execute(sql, *parameters)
+
+    def close(self):
+        return self._connection.close()
+
+
+def test_second_file_commit_failure_reports_partial_state(tmp_path):
+    knowledge = tmp_path / "world.sqlite3"
+    chat = tmp_path / "chat.sqlite3"
+    memory = WorldKnowledgeMemory(knowledge, chat_database_path=chat)
+    with pytest.raises(PartialCommitError) as raised:
+        with memory.round():
+            memory.record_cell_observation(
+                map_id="map", cell_x=1, cell_y=0, attributes={"seen": True},
+                individual_id="agent", generation=0, episode_id="ep", tick=1,
+            )
+            memory.queue_message(
+                map_id="map", sender_id="agent", generation=0, episode_id="ep",
+                tick=1, message_type="experience-note", payload={"summary": "partial"},
+                access_class=AccessClass.PUBLIC,
+            )
+            original = memory._handles.connections["main"]
+            memory._handles.connections["main"] = _FailCommitConnection(original)
+
+    error = raised.value
+    assert error.committed == ("chat",)
+    assert error.failed == "main"
+    assert error.rolled_back == ("main",)
+    stats = memory.stats()
+    assert stats["last_round"]["commit_status"] == "partial"
+    assert stats["last_round"]["committed_files"] == ["chat"]
+    assert stats["last_round"]["rolled_back_files"] == ["main"]
+    assert stats["last_round"]["failed_file"] == "main"
+    assert _count(knowledge, "cell_observations") == 0
+    assert _count(chat, "collective_messages") == 1
     memory.close()

@@ -75,6 +75,23 @@ _COUNTERS = (
 _SECONDS = ("db_seconds", "commit_seconds")
 
 
+class PartialCommitError(sqlite3.Error):
+    """Falha ao confirmar uma rodada depois de alguns arquivos já confirmados."""
+
+    def __init__(
+        self, cause: sqlite3.Error, *, committed: tuple[str, ...],
+        rolled_back: tuple[str, ...], failed: str,
+    ) -> None:
+        self.cause = cause
+        self.committed = committed
+        self.rolled_back = rolled_back
+        self.failed = failed
+        super().__init__(
+            "Commit parcial da rodada: "
+            f"confirmados={committed}, revertidos={rolled_back}, falhou={failed}: {cause}"
+        )
+
+
 class _Handles:
     """Conexões abertas, separadas do objeto para poderem ser fechadas na coleta de lixo."""
 
@@ -328,6 +345,9 @@ class WorldKnowledgeMemory:
                 return
             self._chat_cache.clear()
             error: BaseException | None = None
+            committed_keys: list[str] = []
+            rolled_back_keys: list[str] = []
+            failed_key: str | None = None
             for key in sorted(self._handles.begun):
                 connection = self._handles.connections.get(key)
                 if connection is None:
@@ -336,6 +356,7 @@ class WorldKnowledgeMemory:
                     if failed or error is not None:
                         connection.execute("ROLLBACK")
                         self._totals["rollbacks"] += 1
+                        rolled_back_keys.append(key)
                     else:
                         started = time.perf_counter()
                         connection.execute("COMMIT")
@@ -343,6 +364,7 @@ class WorldKnowledgeMemory:
                         self._totals["transactions"] += 1
                         self._totals["commit_seconds"] += elapsed
                         self._totals["db_seconds"] += elapsed
+                        committed_keys.append(key)
                 except sqlite3.Error as exc:
                     try:
                         connection.execute("ROLLBACK")
@@ -350,12 +372,31 @@ class WorldKnowledgeMemory:
                         pass
                     self._totals["rollbacks"] += 1
                     error = exc
+                    failed_key = key
+                    rolled_back_keys.append(key)
             self._handles.begun.clear()
             self._record_round()
+            self._last_round.update({
+                "commit_status": (
+                    "rolled_back" if failed and not committed_keys
+                    else "partial" if error is not None and committed_keys
+                    else "failed" if error is not None
+                    else "committed"
+                ),
+                "committed_files": list(committed_keys),
+                "rolled_back_files": list(rolled_back_keys),
+                "failed_file": failed_key,
+            })
             if flush_error is not None:
                 raise flush_error
-            if error is not None and not failed:
-                raise error
+            if error is not None:
+                if failed_key is not None and committed_keys:
+                    raise PartialCommitError(
+                        error, committed=tuple(committed_keys),
+                        rolled_back=tuple(rolled_back_keys), failed=failed_key,
+                    ) from error
+                if not failed:
+                    raise error
 
     def _record_round(self) -> None:
         delta = {
