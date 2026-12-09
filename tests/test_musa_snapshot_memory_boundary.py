@@ -51,7 +51,15 @@ class TestSnapshotDefaultIsRedacted:
         snapshot = world.snapshot()
         assert snapshot.redacted is True
         assert [item.entity.entity_id for item in snapshot.entities] == ["agent-a"]
-        _assert_no_secret(repr(snapshot))
+        # Integração (2026-12-09): o ``repr`` inclui ``world_id`` (uuid4
+        # aleatório, sem relação com B) e o digest determinístico das
+        # entidades. Um hex aleatório de 32 dígitos contém as substrings
+        # "137"/"211"/"307" em ~2% das execuções — falso positivo, não
+        # vazamento (o digest é determinístico e não contém os segredos;
+        # as entidades são verificadas separadamente abaixo). Por isso o
+        # world_id é removido do texto antes da asserção; todo o resto
+        # do repr continua coberto.
+        _assert_no_secret(repr(snapshot).replace(snapshot.world_id, ""))
         _assert_no_secret(json.dumps(
             [item.entity.entity_id for item in snapshot.entities]
         ))
