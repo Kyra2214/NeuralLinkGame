@@ -1001,10 +1001,14 @@ class EpisodeRunner:
         """
         if self._goal_found_reported:
             return
+        # Fase G: o funil é diagnóstico do episódio, não da memória
+        # coletiva — entrar na célula de B é o marco, com ou sem
+        # classificador ligado. Só o RELATO continua a exigi-lo.
+        if self._mission_funnel["goal_found_tick"] is None:
+            self._mission_funnel["goal_found_tick"] = self.world.tick
         if self.discovery_classifier is None or not decision_context_id:
             return
         self._goal_found_reported = True
-        self._mission_funnel["goal_found_tick"] = self.world.tick
         position = self.agent.transform.position
         cell = minicell_to_grid_cell(world_to_cell(position.x, position.y))
         self.report_discovery(
@@ -1377,61 +1381,71 @@ class EpisodeRunner:
             )
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
-        if self.discovery_classifier is not None and decision_context_id:
-            for event in self._evaluator_events():
-                if (
-                    event.name != "item.collected"
-                    or event.payload.get("agent_id") != self.agent_id
-                ):
-                    continue
-                item_id = str(event.payload.get("item_id") or "unknown-item")
-                item_key = str(event.payload.get("key_id") or item_id)
-                # Fase E (funil): a chave coletada é o primeiro marco —
-                # só conta quando o item é uma chave da fase.
-                if (
-                    self._mission_funnel["key_collected_tick"] is None
-                    and item_id in self._key_entity_ids
-                ):
-                    self._mission_funnel["key_collected_tick"] = self.world.tick
-                self.report_discovery(
-                    f"item-collected:{self.phase.phase_id}:{self.phase.revision}:{item_key}",
-                    context_id=decision_context_id,
-                    metadata={
-                        "state": list(observation),
-                        "action": list(action),
-                        "consequence": {
-                            "event": "item.collected",
-                            "item_id": item_id,
-                            "item_key": item_key,
-                            "tick": self.world.tick,
-                        },
+        # Fase G: o funil é diagnóstico do episódio, não da memória
+        # coletiva — os marcos são registrados mesmo sem classificador
+        # ligado; só o RELATO da descoberta continua a exigi-lo. Sem
+        # isto, uma corrida sem memória coletiva relatava "nada
+        # aconteceu" apesar de a missão progredir (itens coletados,
+        # porta aberta). O laço é único: o marco é incondicional e o
+        # relato é o que é condicionado.
+        for event in self._evaluator_events():
+            if (
+                event.name != "item.collected"
+                or event.payload.get("agent_id") != self.agent_id
+            ):
+                continue
+            item_id = str(event.payload.get("item_id") or "unknown-item")
+            item_key = str(event.payload.get("key_id") or item_id)
+            # Fase E (funil): a chave coletada é o primeiro marco —
+            # só conta quando o item é uma chave da fase.
+            if (
+                self._mission_funnel["key_collected_tick"] is None
+                and item_id in self._key_entity_ids
+            ):
+                self._mission_funnel["key_collected_tick"] = self.world.tick
+            if self.discovery_classifier is None or not decision_context_id:
+                continue
+            self.report_discovery(
+                f"item-collected:{self.phase.phase_id}:{self.phase.revision}:{item_key}",
+                context_id=decision_context_id,
+                metadata={
+                    "state": list(observation),
+                    "action": list(action),
+                    "consequence": {
+                        "event": "item.collected",
+                        "item_id": item_id,
+                        "item_key": item_key,
+                        "tick": self.world.tick,
                     },
-                )
-        if self.discovery_classifier is not None and decision_context_id:
-            for event in self._evaluator_events():
-                if (
-                    event.name != "door.opened"
-                    or event.payload.get("actor_entity_id") != self.agent_id
-                ):
-                    continue
-                door_id = str(event.payload.get("entity_id") or "unknown-door")
-                # Fase E (funil): a porta aberta é outro marco — distinto
-                # de destrancada, de chegada e de travessia.
-                if self._mission_funnel["door_opened_tick"] is None:
-                    self._mission_funnel["door_opened_tick"] = self.world.tick
-                self.report_discovery(
-                    f"door-opened:{self.phase.phase_id}:{self.phase.revision}:{door_id}",
-                    context_id=decision_context_id,
-                    metadata={
-                        "state": list(observation),
-                        "action": list(action),
-                        "consequence": {
-                            "event": "door.opened",
-                            "door_id": door_id,
-                            "tick": self.world.tick,
-                        },
+                },
+            )
+        for event in self._evaluator_events():
+            if (
+                event.name != "door.opened"
+                or event.payload.get("actor_entity_id") != self.agent_id
+            ):
+                continue
+            door_id = str(event.payload.get("entity_id") or "unknown-door")
+            # Fase E (funil): a porta aberta é outro marco — distinto
+            # de destrancada, de chegada e de travessia. Fase G: o marco
+            # é diagnóstico e não depende da memória coletiva.
+            if self._mission_funnel["door_opened_tick"] is None:
+                self._mission_funnel["door_opened_tick"] = self.world.tick
+            if self.discovery_classifier is None or not decision_context_id:
+                continue
+            self.report_discovery(
+                f"door-opened:{self.phase.phase_id}:{self.phase.revision}:{door_id}",
+                context_id=decision_context_id,
+                metadata={
+                    "state": list(observation),
+                    "action": list(action),
+                    "consequence": {
+                        "event": "door.opened",
+                        "door_id": door_id,
+                        "tick": self.world.tick,
                     },
-                )
+                },
+            )
         if self.discovery_classifier is not None and decision_context_id:
             for event in self._evaluator_events():
                 if (
@@ -1456,34 +1470,37 @@ class EpisodeRunner:
         # Fase E (item-used): destrancar a porta com a chave é USAR o
         # item (+3 na tabela, uma única vez por chave e por vida). O
         # produtor é o evento door.unlocked — a transição própria do
-        # destrancar, distinta da abertura.
-        if self.discovery_classifier is not None and decision_context_id:
-            for event in self._evaluator_events():
-                if (
-                    event.name != "door.unlocked"
-                    or event.payload.get("actor_entity_id") != self.agent_id
-                ):
-                    continue
-                key_id = str(event.payload.get("key_id") or "unknown-key")
-                if self._mission_funnel["door_unlocked_tick"] is None:
-                    self._mission_funnel["door_unlocked_tick"] = self.world.tick
-                if key_id in self._items_used_reported:
-                    continue
-                self._items_used_reported.add(key_id)
-                self.report_discovery(
-                    f"item-used:{self.phase.phase_id}:{self.phase.revision}:{key_id}",
-                    context_id=decision_context_id,
-                    metadata={
-                        "state": list(observation),
-                        "action": list(action),
-                        "consequence": {
-                            "event": "door.unlocked",
-                            "key_id": key_id,
-                            "door_id": str(event.payload.get("entity_id") or "unknown-door"),
-                            "tick": self.world.tick,
-                        },
+        # destrancar, distinta da abertura. Fase G: o marco do funil é
+        # diagnóstico e não depende da memória coletiva; só o relato é
+        # condicionado (e a dedup por chave continua a valer para ele).
+        for event in self._evaluator_events():
+            if (
+                event.name != "door.unlocked"
+                or event.payload.get("actor_entity_id") != self.agent_id
+            ):
+                continue
+            key_id = str(event.payload.get("key_id") or "unknown-key")
+            if self._mission_funnel["door_unlocked_tick"] is None:
+                self._mission_funnel["door_unlocked_tick"] = self.world.tick
+            if self.discovery_classifier is None or not decision_context_id:
+                continue
+            if key_id in self._items_used_reported:
+                continue
+            self._items_used_reported.add(key_id)
+            self.report_discovery(
+                f"item-used:{self.phase.phase_id}:{self.phase.revision}:{key_id}",
+                context_id=decision_context_id,
+                metadata={
+                    "state": list(observation),
+                    "action": list(action),
+                    "consequence": {
+                        "event": "door.unlocked",
+                        "key_id": key_id,
+                        "door_id": str(event.payload.get("entity_id") or "unknown-door"),
+                        "tick": self.world.tick,
                     },
-                )
+                },
+            )
         # Fase E (teleporter-link): a ligação é UMA descoberta por par
         # de pads (ids ordenados — as duas direções são o mesmo registro),
         # sem valor na tabela: só conhecimento, sem claim. A consequência
@@ -1676,6 +1693,16 @@ class EpisodeRunner:
             self.status = "success"
             self.reason = "objectives_completed"
             self.score_tracker.mark_completed()
+            # Fase G: B_ENTERED é entrar na célula de B, não concluir —
+            # no modo "radius" a vitória pode acontecer fora da célula e
+            # o funil não pode afirmar a entrada. O marco é diagnóstico
+            # e não depende da memória coletiva.
+            if (
+                self._mission_funnel["goal_entered_tick"] is None
+                and self._current_grid_cell is not None
+                and self._current_grid_cell in self._goal_semantic_cells()
+            ):
+                self._mission_funnel["goal_entered_tick"] = self.world.tick
             if self.discovery_classifier is not None and decision_context_id:
                 # Fase B: quem vence estando na célula de B encontrou B —
                 # o movimento do passo já relatou B_FOUND no caso comum;
@@ -1708,8 +1735,9 @@ class EpisodeRunner:
                 # Fase E (funil): com o modo "cell", entrar na célula de
                 # B e concluir acontecem no mesmo tick; com o modo
                 # "radius", a conclusão pode anteceder a entrada — o
-                # funil registra os dois marcos separadamente.
-                self._mission_funnel["goal_entered_tick"] = self.world.tick
+                # funil registra os dois marcos separadamente (o marco
+                # de entrada é marcado acima, só quando o agente está
+                # de fato na célula de B).
                 self.report_discovery(
                     f"phase-solution:{self.phase.phase_id}:{self.phase.revision}",
                     context_id=decision_context_id,
