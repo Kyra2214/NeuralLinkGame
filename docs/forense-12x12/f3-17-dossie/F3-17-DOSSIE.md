@@ -212,7 +212,9 @@ superfície de contorno do isolamento; item F2-13 "Isolamento entre
 experimentos", status **PARCIAL**);
 `consolidacao-04-integracao-manus-musa.md:90-117` (revalidação: "PRESENTE
 E ABERTA"; "Nenhum módulo 01–20 o tocou"; alcance do bypass restrito a
-reuso/retomada); `module-20-data-boundary-audit.md:128,255-256`
+reuso/retomada — formulação imprecisa, corrigida na Fase B, ver §9: o
+bypass também dispara em `experiments.create` com banco pré-semeado);
+`module-20-data-boundary-audit.md:128,255-256`
 ("ABERTA, revalidada").
 
 ### 1.4 A versão concorrente: a justificação do módulo 00-26 e do MASTER-PLAN
@@ -471,10 +473,12 @@ Detalhe completo: `evidencia-implementacao.md` (§1–§6).
 
 ## 3. TESTES — o que existe, o que prova, o que não prova
 
-### 3.1 Inventário — 4 testes tocam a F3.17
+### 3.1 Inventário — 5 testes tocam a F3.17
 
 Busca: `grep -rn "F3.17\|allow_legacy_namespace_adoption\|legacy_namespace\|namespace_adoption" tests/ src/ docs/`.
-Não há nenhum outro teste com `allow_legacy_namespace_adoption`.
+Não há nenhum outro teste com `allow_legacy_namespace_adoption`. **[Corrigido
+na Fase B — ver §9: o inventário original listava 4 testes e omitia o n.º 5,
+que exercita o flag via `CoreService`.]**
 
 | # | Teste | O que prova | O que NÃO prova |
 |---|---|---|---|
@@ -482,6 +486,7 @@ Não há nenhum outro teste com `allow_legacy_namespace_adoption`.
 | 2 | `tests/test_world_knowledge_round.py:313` — `test_legacy_world_knowledge_history_requires_explicit_adoption` | O mesmo bypass, no canal de mensagens (`collective_messages`); carimbo persistido verificado por SQL direto; reabertura com `exp-b` recusada | O caminho do `CoreService`; contaminação a jusante; o caso da célula |
 | 3 | `tests/test_world_knowledge_round.py:303` — `test_world_knowledge_namespace_is_enforced_on_reopen` | O namespace é imposto na reabertura para bancos já carimbados (o limite do bypass) | Nada sobre bancos legados sem carimbo nem sobre o flag — é o teste da regra "normal", não da exceção |
 | 4 | `tests/test_world_knowledge_round.py:346` — `test_legacy_namespace_adoption_requires_explicit_single_database_context` | As guardas do construtor: o flag exige `experiment_id` explícito e arquivo único | O comportamento de adoção em si (nenhum banco legado é adotado aqui) |
+| 5 | `tests/test_core_service.py:215` — `test_managed_world_knowledge_adopts_legacy_history_and_reopens_in_namespace` (teste de regressão do módulo 00-26; **acrescentado ao inventário na Fase B**) | O bypass **no fluxo gerenciado**: banco legado pré-semeado em `runs/<exp>/world-knowledge.sqlite3` é adotado por `experiments.create` (mensagem legada legível, carimbo gravado) e confirmado após `experiments.run_generation` e `experiments.resume` em novo `CoreService` | Contaminação a jusante; `experiments.resume` **directo** sobre banco legado (sem create prévio que adote); o caso da célula (coberto pelo teste 1) |
 
 Menções que NÃO são testes da F3.17:
 `tests/test_musa_data_boundary_audit.py:29` ("F3.17" só na docstring,
@@ -525,15 +530,25 @@ afirmação deste dossiê depende dela.
 
 ### 3.3 Lacunas de cobertura (factos)
 
-1. **Nenhum teste commitado exercita o flag via `CoreService`.** A
-   sonda da §5 demonstra o bypass gerenciado, mas é uma sonda em `/tmp`,
-   não um teste da suíte. A auditoria de consolidação já registava
-   isto como lacuna.
+1. **[Corrigido na Fase B — ver §9.]** O teste de regressão do módulo 00-26
+   (`tests/test_core_service.py:215`,
+   `test_managed_world_knowledge_adopts_legacy_history_and_reopens_in_namespace`)
+   **exercita o flag via `CoreService`**: pré-semeia um banco legado com
+   mensagem, chama `experiments.create` e `experiments.resume` e afirma a
+   adopção como comportamento desejado (executado na Fase B: 1 passed em
+   1,40 s). A sonda da §5 demonstra o mesmo gesto, mas o gesto já estava
+   coberto pela suíte — a lacuna real é a ausência de teste de
+   `experiments.resume` **directo** sobre banco legado e de teste de
+   contaminação. A auditoria de consolidação registava a ausência como
+   lacuna; essa afirmação fica refutada pelo teste do 00-26.
 2. **Não há teste de contaminação.** Ninguém prova que o histórico
    adotado alimenta (ou não) indivíduos do novo experimento — nem a
    leitura de célula/mensagem, nem a influência em decisão ou pontuação.
-3. **`experiments.resume` com banco legado não é testado** — é o caminho
-   de maior risco de regressão de compatibilidade se o flag for removido.
+3. **`experiments.resume` directo com banco legado não é testado** — é o
+   caminho de maior risco de regressão de compatibilidade se o flag for
+   removido. (O teste do 00-26, item 1, cobre `resume` apenas **após** o
+   `create` já ter adotado o banco; um `resume` sobre um banco legado que
+   nunca foi adotado continua sem cobertura.)
 
 Detalhe completo: `evidencia-testes-reproducao.md` (§1–§2, §5).
 
@@ -677,9 +692,11 @@ usuário.***
 - **F2.** O bypass é real, executado e silencioso: sem log, sem marca
   de origem, sem verificação de proveniência; a adoção é irreversível
   no ficheiro (§2.5, §5).
-- **F3.** O bypass só dispara em reuso/retomada (banco pré-existente
-  sem carimbo e com histórico); em execuções novas é inerte (§2.5,
-  §4.2).
+- **F3.** **[Corrigido na Fase B — ver §9.]** O bypass dispara em qualquer
+  abertura gerenciada de um banco pré-existente sem carimbo e com
+  histórico — `experiments.create` (banco pré-semeado) e
+  `experiments.resume`; em execuções novas com diretório novo é inerte
+  (§2.5, §4.2, §5).
 - **F4.** Não existe teste de contaminação: está provada a legibilidade
   do histórico adotado, não o seu uso efetivo por indivíduos do novo
   experimento (§3.3).
@@ -718,9 +735,11 @@ comparativa):**
    removido do `CoreService`, a adoção via fluxo gerenciado deve passar
    a ser recusada; as asserções "COM FLAG" deixam de descrever o
    comportamento do serviço.
-5. Acrescentar o teste que falta: `experiments.create` com banco legado
-   pré-semeado (o gesto da sonda da §5, parte B) — hoje nenhum teste
-   commitado exercita o flag via `CoreService`.
+5. **[Corrigido na Fase B — ver §9.]** Inverter o teste do módulo 00-26
+   (`tests/test_core_service.py:215`): `experiments.create` com banco
+   legado pré-semeado (o gesto da sonda da §5, parte B) passa a ser
+   recusado — o teste já existe e afirma a adopção; a Fase C inverte as
+   suas asserções em vez de criar um teste novo do zero.
 6. Acrescentar um teste de `experiments.resume` com banco legado — o
    caminho de maior risco de regressão de compatibilidade.
 7. Acrescentar um teste de contaminação (ou delimitar explicitamente
@@ -770,8 +789,10 @@ comparativa):**
   operador, com log, marca de adoção e teste de contaminação. Custo:
   desenhar e implementar o caminho de migração, que hoje não existe.
 - **C — Manter como está, com o risco delimitado:** registar
-  explicitamente que o bypass existe, só dispara em reuso/retomada,
-  não tem teste de contaminação e não tem log. Custo: a regra continua
+  explicitamente que o bypass existe **[corrigido na Fase B — ver §9:
+  dispara em qualquer abertura gerenciada de banco pré-existente sem
+  carimbo com histórico, create e resume]**, não tem teste de
+  contaminação e não tem log. Custo: a regra continua
   com uma exceção silenciosa no caminho principal; o item F2-13
   continua PARCIAL.
 
@@ -824,3 +845,49 @@ F3.17 — apenas a documenta. A escolha entre A, B e C é do usuário.*
 | `REGRAS_DO_PROJETO.md` | Ausência: 0 ocorrências de `namespace` |
 
 Índice completo de 22 fontes: `evidencia-contrato.md` (§10).
+
+---
+
+## 9. Correção da premissa — Fase B (2026-12-09)
+
+**Âmbito desta secção:** correcção documental feita na Fase B da missão de
+correcção definitiva da F3.17
+(`docs/forense-12x12/f3-17-correcao/fase-B-investigacao.md`). Nenhum código
+de produção foi alterado; as afirmações corrigidas abaixo são substituídas
+*in loco* nas secções indicadas e registadas aqui com antes/depois explícito.
+Base de verificação da Fase B: branch
+`fix/forense-12x12-implementacao-2026-12-09`, HEAD `f7201aa1`.
+
+### 9.1 O bypass NÃO é exclusivo de retomada
+
+| | Antes | Depois |
+|---|---|---|
+| Condição de disparo | "O bypass só dispara em reuso/retomada (banco pré-existente sem carimbo e com histórico); em execuções novas é inerte." (§6.1 F3; §6.4 C: "só dispara em reuso/retomada"; §9 de `evidencia-contrato.md`: "ativo apenas em reuso/retomada") | **O bypass dispara em qualquer abertura gerenciada de um banco pré-existente sem carimbo e com histórico — `experiments.create` (banco pré-semeado em `runs/<exp-novo>/world-knowledge.sqlite3`) e `experiments.resume`.** A condição é o estado do arquivo no momento da abertura, não o verbo da API. |
+| Prova | A sonda B (§5) já demonstrava o create, mas as secções de síntese mantinham a formulação restritiva, contradizendo a própria evidência do dossiê. | Código: `_experiments_create` (`core_service.py:586-618`) e `_experiments_resume` (`:851-914`) chamam o mesmo `_new_session` (`:974`), que constrói o `WorldKnowledgeMemory` sempre com `allow_legacy_namespace_adoption=True` (`:984`). Sonda B (§5): create sobre banco pré-semeado devolve `ok=True` e grava o carimbo `exp-novo`. Teste do módulo 00-26 (`tests/test_core_service.py:215`): o mesmo gesto, na suíte. |
+| O que se mantém | "Em execuções novas com diretório novo, o flag é inerte" — correcto, sem alteração. | — |
+
+**Porque a formulação antiga era enganadora:** "reuso/retomada" foi lido
+como "só quando se retoma", mas `experiments.create` sobre um diretório
+pré-semeado é também reuso do arquivo — e é o gesto mais fácil de executar
+por acidente (basta um arquivo copiado para `runs/<exp>/` antes do create).
+A citação da consolidação-04 em §1.3 ("alcance do bypass restrito a
+reuso/retomada") e em `evidencia-contrato.md` §4.3 mantém-se como citação,
+com anotação de imprecisão.
+
+### 9.2 HÁ um teste commitado que exercita o flag via `CoreService`
+
+| | Antes | Depois |
+|---|---|---|
+| Afirmação | "Nenhum teste commitado exercita o flag via `CoreService`" (§3.3.1; `evidencia-testes-reproducao.md` §5.1) / "Não existe teste que exercite `allow_legacy_namespace_adoption=True` no caminho do `CoreService` com banco legado contaminado" (citação da comparativa, `evidencia-contrato.md` §4.2). | **Existe:** `tests/test_core_service.py:215`, `test_managed_world_knowledge_adopts_legacy_history_and_reopens_in_namespace` (regressão do módulo 00-26). Pré-semeia um banco legado com mensagem, chama `experiments.create` e `experiments.resume` via `CoreService.handle` e afirma a adopção como comportamento desejado. Executado na Fase B: 1 passed em 1,40 s. |
+| Inventário | 4 testes tocavam a F3.17 (§3.1). | **5 testes.** A tabela §3.1 foi corrigida com a linha 5. |
+| Lacuna real | "Falta um teste de create com banco legado pré-semeado." | O gesto já existe na suíte — a Fase C **inverte** o teste do 00-26 em vez de criar um novo. As lacunas reais passam a ser: (a) `experiments.resume` **directo** sobre banco legado (sem create prévio que adote); (b) teste de contaminação a jusante. |
+
+### 9.3 O que NÃO muda
+
+A regra violada, o ponto da violação (`core_service.py:984`), o mecanismo
+(único `INSERT`, §2.5), os limites do bypass (banco já carimbado recusado
+mesmo com o flag) e a ausência de teste de contaminação mantêm-se
+exactamente como documentados. As correcções apertam o âmbito (create
+incluído) e o inventário de testes (5.º teste encontrado); não alteram
+nenhuma outra conclusão deste dossiê.
+

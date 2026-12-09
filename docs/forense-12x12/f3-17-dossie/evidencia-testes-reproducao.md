@@ -53,15 +53,17 @@ legado. Não há nenhum outro teste com `allow_legacy_namespace_adoption`.
 
 **O que ele NÃO prova:**
 
-- **Não exercita o `CoreService`.** O teste constrói
+- **Não exercita o `CoreService` [este teste, individualmente].** O teste PINNED constrói
   `WorldKnowledgeMemory` diretamente; o caminho gerenciado
   (`CoreService._new_session`, `src/neural_link_game/service/core_service.py:984`,
-  `allow_legacy_namespace_adoption=True`) nunca é percorrido por nenhum
-  teste. A auditoria de consolidação já registava isto
-  (`audit-notes/consolidation-2026-12-08/03-autonomia-planejamento-generalizacao.md:282`:
-  "Não existe teste que exercite `allow_legacy_namespace_adoption=True`
-  no caminho do `CoreService` com banco legado contaminado"). A sonda da
-  §3 desta frente cobre essa lacuna como sonda, não como teste commitado.
+  `allow_legacy_namespace_adoption=True`) não é percorrido **por este teste**.
+  **[Corrigido na Fase B — ver `F3-17-DOSSIE.md` §9.2:]** a afirmação original
+  ("nunca é percorrido por nenhum teste") estava errada: o teste de regressão
+  do módulo 00-26 (`tests/test_core_service.py:215`) percorre o caminho
+  gerenciado (`experiments.create` + `experiments.resume` sobre banco legado
+  pré-semeado) e afirma a adopção. A sonda da §3 desta frente cobre o mesmo
+  gesto como sonda, não como teste commitado — mas o gesto já estava coberto
+  pela suíte.
 - **Não prova contaminação a jusante.** Mostra que o histórico fica
   *legível*, não que ele seja efetivamente servido a indivíduos do novo
   experimento nem que influencie decisões/pontuação. Não há teste de
@@ -278,17 +280,23 @@ CONCLUSÃO DA SONDA: reprodução CONFIRMA o relatado na Fase G — banco legado
   bancos já carimbados com o mesmo experimento não são afetados — o
   carimbo `INSERT ... ON CONFLICT DO NOTHING` só dispara quando não há
   carimbo, e o teste `:303` cobre a reabertura do mesmo experimento.
-  Nenhum teste atual cobre a retomada (`experiments.resume`) com banco
-  legado — ver §1.1, último ponto.
+  Nenhum teste atual cobre a retomada **directa** (`experiments.resume`
+  sem `create` prévio que adote) com banco legado — ver §1.1, último
+  ponto. (O teste do 00-26 cobre `resume` apenas após o `create` já ter
+  adotado o banco.)
 
 ## 5. O que fica por provar (lacunas para o dossiê)
 
-1. **Nenhum teste commitado exercita o flag no caminho do `CoreService`.**
-   A sonda B desta frente demonstra o bypass gerenciado, mas é uma sonda
-   em `/tmp`, não um teste da suíte. O fecho da F3.17 devia inverter o
-   teste PINNED **e** acrescentar um teste de `experiments.create` com
-   banco legado pré-semeado (o gesto da sonda B), ou documentar
-   explicitamente por que não o faz.
+1. **[Corrigido na Fase B — ver `F3-17-DOSSIE.md` §9.2.]** O teste de regressão
+   do módulo 00-26 (`tests/test_core_service.py:215`,
+   `test_managed_world_knowledge_adopts_legacy_history_and_reopens_in_namespace`)
+   **exercita o flag no caminho do `CoreService`** (`experiments.create` +
+   `experiments.resume` sobre banco legado pré-semeado, afirmando a adopção).
+   A sonda B desta frente demonstra o mesmo gesto, mas o gesto já estava
+   coberto pela suíte. O fecho da F3.17 devia inverter esse teste **e**
+   acrescentar um teste de `experiments.resume` **directo** sobre banco
+   legado (sem create prévio que adote), ou documentar explicitamente por
+   que não o faz.
 2. **Não há teste de contaminação.** Ninguém prova que o histórico
    adotado alimenta (ou não) indivíduos do novo experimento — nem a
    leitura de célula/mensagem, nem a influência em decisão ou pontuação.
