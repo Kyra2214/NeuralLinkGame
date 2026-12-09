@@ -1,0 +1,208 @@
+{
+  "grid": {
+    "name": "Chave, porta e teleporte 12x12",
+    "phase_id": "key-door-teleport-12x12",
+    "cols": 12,
+    "rows": 12,
+    "start": {
+      "col": 0,
+      "row": 0
+    },
+    "goal": {
+      "col": 11,
+      "row": 11
+    },
+    "blocks": [
+      {
+        "type": "wall",
+        "col": 3,
+        "row": 0,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "type": "wall",
+        "col": 7,
+        "row": 1,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "type": "wall",
+        "col": 2,
+        "row": 3,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "type": "wall",
+        "col": 4,
+        "row": 7,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "type": "wall",
+        "col": 8,
+        "row": 7,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "type": "wall",
+        "col": 11,
+        "row": 10,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "type": "door",
+        "col": 10,
+        "row": 11,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "key_id": "gold-key",
+          "is_open": false,
+          "rules": [
+            {
+              "condition": {
+                "type": "has_item",
+                "item_id": "gold-key"
+              },
+              "actions": [
+                {
+                  "type": "open_door",
+                  "door_entity_id": "block-0007"
+                }
+              ],
+              "once": true
+            }
+          ]
+        }
+      },
+      {
+        "type": "key",
+        "col": 6,
+        "row": 6,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "key_id": "gold-key"
+        }
+      },
+      {
+        "type": "teleporter",
+        "col": 9,
+        "row": 4,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "pair_id": "tp-1",
+          "dangerous": false,
+          "cooldown_steps": 1
+        }
+      },
+      {
+        "type": "teleporter",
+        "col": 3,
+        "row": 8,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "pair_id": "tp-1",
+          "dangerous": false,
+          "cooldown_steps": 1
+        }
+      },
+      {
+        "type": "enemy",
+        "col": 6,
+        "row": 4,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "behavior": "patrol",
+          "speed": 1.0,
+          "detection_range": 5.0,
+          "route": [
+            {
+              "x": 6.5,
+              "y": 7.5
+            },
+            {
+              "x": 8.5,
+              "y": 7.5
+            }
+          ]
+        }
+      },
+      {
+        "type": "enemy",
+        "col": 10,
+        "row": 6,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "behavior": "pursue",
+          "speed": 1.5,
+          "detection_range": 5.0,
+          "target_entity_id": "$agent"
+        }
+      },
+      {
+        "type": "enemy",
+        "col": 2,
+        "row": 9,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "behavior": "patrol",
+          "speed": 0.8,
+          "detection_range": 5.0,
+          "route": [
+            {
+              "x": 2.5,
+              "y": 2.5
+            },
+            {
+              "x": 2.5,
+              "y": 4.5
+            }
+          ]
+        }
+      },
+      {
+        "type": "trap",
+        "col": 8,
+        "row": 4,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "damage": 1.0,
+          "trigger": "contact"
+        }
+      },
+      {
+        "type": "trap",
+        "col": 4,
+        "row": 8,
+        "w": 1,
+        "h": 1,
+        "properties": {
+          "damage": 1.0,
+          "trigger": "contact"
+        }
+      }
+    ]
+  },
+  "ascii": "A . . # . . . . . . . .\n. . . # . . . # . . . .\n. . . . . . . # . . . .\n. . # # . . . . . . . .\n. . . . . . E . X T . .\n. . . . . . . . . . . .\n. . . . . . K . . . E .\n. . . . # . . . # # . .\n. . . T X . . . . . . .\n. . E . . . . . . . . .\n. . . . . . . . . . . #\n. . . . . . . . . . D B",
+  "validation": {
+    "motor_path_exists_door_closed": false,
+    "reachable_key_door_open": true,
+    "reachable_door_door_open": true,
+    "reachable_goal_door_open": true,
+    "reachable_key_door_closed": true,
+    "reachable_goal_door_closed": false
+  }
+}
