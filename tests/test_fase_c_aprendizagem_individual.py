@@ -23,6 +23,7 @@ persistência/desempenho (Fase F).
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections import deque
 
@@ -741,8 +742,23 @@ def test_learning_population_runs_two_generations(tmp_path):
         assert child.brain.config.input_size == 50
         assert child.brain.config.output_size == 3
         assert child.episode.learning_memory is not None
-        assert child.episode.learning_memory.stats() == {
-            "validated": 0, "candidate": 0, "refuted": 0,
-        }  # repositório vazio: herança de conteúdo é Fase D
+        # Fase D: o filho já NÃO nasce com o repositório vazio — nasce
+        # com o conteúdo validado/refutado herdado dos pais (ver
+        # test_fase_d_memoria_coletiva_heranca.py). O que continua
+        # valendo é a proveniência: nada do herdado é experiência
+        # pessoal do filho — nenhuma habilidade validada conta como
+        # competência própria, e nenhuma linha refutada o lista como
+        # contribuidor.
+        assert child.episode.learning_memory.validated_skill_count(
+            child.member_id
+        ) == 0
+        assert child.episode.learning_memory.stats()["validated"] == 0
+        db_path = child.episode.learning_memory.database_path
+        with sqlite3.connect(db_path) as db:
+            rows = db.execute(
+                "SELECT contributors_json FROM learned_skills"
+            ).fetchall()
+        for (contributors_json,) in rows:
+            assert child.member_id not in json.loads(contributors_json)
         assert child.episode.individual_map_sensor_enabled is True
         assert child.episode.stagnation_features_enabled is True

@@ -228,6 +228,208 @@ class LearningMemoryRepository:
         )
         return tuple(candidates[:max(1, min(int(limit), 100))])
 
+    def validated_skills(self) -> tuple[dict[str, Any], ...]:
+        """Habilidades validadas desta vida, prontas para herdar (Fase D).
+
+        Junta as linhas ``validated`` do banco (experiência própria) com
+        as habilidades validadas já herdadas (``_inherited_skills``),
+        agregadas por (contexto, ação): somam-se as evidências e unem-se
+        os contribuidores — a linhagem acumula, sem duplicar a mesma
+        habilidade. O payload é o mesmo formato que o construtor aceita
+        em ``inherited_records`` (kind ``"learned-skill"``) e que
+        :meth:`query` lê: só hash de contexto opaco + ação em [-1, 1] —
+        nenhuma coordenada de mundo viaja na herança.
+        """
+        merged: dict[tuple[str, str], dict[str, Any]] = {}
+        with self._connection() as db:
+            rows = db.execute(
+                "SELECT * FROM learned_skills WHERE status='validated'"
+            ).fetchall()
+        for row in rows:
+            merged[(str(row["context_hash"]), str(row["action_json"]))] = {
+                "context_hash": str(row["context_hash"]),
+                "action_json": str(row["action_json"]),
+                "evidence_count": int(row["evidence_count"]),
+                "success_count": int(row["success_count"]),
+                "failure_count": int(row["failure_count"]),
+                "reward_sum": float(row["reward_sum"]),
+                "contributors_json": str(row["contributors_json"]),
+                "status": "validated",
+            }
+        for item in self._inherited_skills:
+            key = (str(item.get("context_hash")), str(item.get("action_json")))
+            contributors = set(json.loads(merged[key]["contributors_json"])) if key in merged else set()
+            contributors.update(
+                json.loads(item.get("contributors_json", "[]"))
+                if isinstance(item.get("contributors_json", "[]"), str)
+                else item.get("contributors", [])
+            )
+            if key in merged:
+                current = merged[key]
+                current["evidence_count"] += int(item.get("evidence_count", 0))
+                current["success_count"] += int(item.get("success_count", 0))
+                current["failure_count"] += int(item.get("failure_count", 0))
+                current["reward_sum"] += float(item.get("reward_sum", 0.0))
+                current["contributors_json"] = json.dumps(sorted(contributors))
+            else:
+                merged[key] = {
+                    "context_hash": str(item.get("context_hash")),
+                    "action_json": str(item.get("action_json")),
+                    "evidence_count": int(item.get("evidence_count", 0)),
+                    "success_count": int(item.get("success_count", 0)),
+                    "failure_count": int(item.get("failure_count", 0)),
+                    "reward_sum": float(item.get("reward_sum", 0.0)),
+                    "contributors_json": json.dumps(sorted(contributors)),
+                    "status": "validated",
+                }
+        return tuple(merged[key] for key in sorted(merged))
+
+    def refuted_skills(self) -> tuple[dict[str, Any], ...]:
+        """Habilidades refutadas desta vida, prontas para herdar (Fase D).
+
+        Só linhas ``refuted`` do banco — que já incluem as refutadas
+        herdadas no nascimento (semeadas no banco, ver
+        :meth:`inherit_refuted_skills`), por isso a linhagem negativa
+        acumula sem fonte extra. O filho recebe a evidência negativa
+        como ponto de partida, não como experiência própria: os
+        contribuidores continuam sendo os ancestrais até ele próprio
+        contribuir.
+        """
+        with self._connection() as db:
+            rows = db.execute(
+                "SELECT * FROM learned_skills WHERE status='refuted'"
+            ).fetchall()
+        return tuple({
+            "context_hash": str(row["context_hash"]),
+            "action_json": str(row["action_json"]),
+            "evidence_count": int(row["evidence_count"]),
+            "success_count": int(row["success_count"]),
+            "failure_count": int(row["failure_count"]),
+            "reward_sum": float(row["reward_sum"]),
+            "contributors_json": str(row["contributors_json"]),
+            "status": "refuted",
+        } for row in rows)
+
+    def inherited_skills(self) -> tuple[dict[str, Any], ...]:
+        """Habilidades validadas recebidas por herança (só leitura).
+
+        Vivem só em memória, fora do banco: informação recebida NÃO
+        vira experiência pessoal — não entra em ``stats()`` nem em
+        ``validated_skill_count`` do herdeiro. Os contribuidores são os
+        ancestrais (proveniência preservada).
+        """
+        return tuple(dict(item) for item in self._inherited_skills)
+
+    @staticmethod
+    def _validate_inherited_payload(payload: Any, *, status: str) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise ValueError("Habilidade herdada deve ser um dicionário.")
+        context_hash = payload.get("context_hash")
+        action_json = payload.get("action_json")
+        if not isinstance(context_hash, str) or len(context_hash) != 64 or any(
+            char not in "0123456789abcdef" for char in context_hash
+        ):
+            raise ValueError("Habilidade herdada exige context_hash sha256.")
+        if not isinstance(action_json, str):
+            raise ValueError("Habilidade herdada exige action_json.")
+        try:
+            action = json.loads(action_json)
+        except ValueError as exc:
+            raise ValueError("action_json inválida.") from exc
+        if (
+            not isinstance(action, list) or not action
+            or any(not isinstance(value, (int, float)) or not math.isfinite(value)
+                   for value in action)
+        ):
+            raise ValueError("action_json deve ser lista de números finitos.")
+        if payload.get("status") != status:
+            raise ValueError(f"Habilidade herdada deve ter status {status!r}.")
+        contributors = payload.get("contributors_json", "[]")
+        if isinstance(contributors, str):
+            try:
+                contributors = json.loads(contributors)
+            except ValueError as exc:
+                raise ValueError("contributors_json inválido.") from exc
+        if not isinstance(contributors, list) or not all(
+            isinstance(item, str) and item for item in contributors
+        ):
+            raise ValueError("contributors_json deve ser lista de ids.")
+        return {
+            "context_hash": context_hash,
+            "action_json": action_json,
+            "evidence_count": max(0, int(payload.get("evidence_count", 0))),
+            "success_count": max(0, int(payload.get("success_count", 0))),
+            "failure_count": max(0, int(payload.get("failure_count", 0))),
+            "reward_sum": float(payload.get("reward_sum", 0.0)),
+            "contributors_json": json.dumps(sorted(contributors)),
+            "status": status,
+        }
+
+    def inherit_validated_skills(self, records: Iterable[dict[str, Any]]) -> int:
+        """Recebe habilidades validadas do ancestral (Fase D).
+
+        Vão para ``_inherited_skills`` (só memória, fora do banco):
+        o sensor passa a sugeri-las como contexto, mas o herdeiro não
+        as conta como competência própria (``validated_skill_count``) nem
+        as registra como experiência pessoal — os contribuidores
+        continuam sendo os ancestrais. Devolve quantas foram recebidas.
+        """
+        added = 0
+        known = {
+            (str(item.get("context_hash")), str(item.get("action_json")))
+            for item in self._inherited_skills
+        }
+        for record in records:
+            payload = self._validate_inherited_payload(record, status="validated")
+            key = (payload["context_hash"], payload["action_json"])
+            if key in known:
+                continue
+            known.add(key)
+            self._inherited_skills.append(payload)
+            added += 1
+        return added
+
+    def inherit_refuted_skills(self, records: Iterable[dict[str, Any]]) -> int:
+        """Recebe habilidades refutadas do ancestral como evidência negativa (Fase D).
+
+        São semeadas no banco com status ``refuted`` e os contribuidores
+        do ancestral: o sensor nunca as sugere, e o herdeiro precisa
+        superar o saldo herdado (sucessos > falhas) para validar a
+        mesma (contexto, ação) — a estratégia refutada continua
+        testável, mas não é esquecida. Uma falha isolada do herdeiro
+        sobre a mesma chave acumula sobre a linha herdada (ela já
+        existe); sem a semente, a falha isolada não criaria memória.
+        Devolve quantas foram semeadas.
+        """
+        normalized = [
+            self._validate_inherited_payload(record, status="refuted")
+            for record in records
+        ]
+        if not normalized:
+            return 0
+        now = time.time()
+        added = 0
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for payload in normalized:
+                key = hashlib.sha256(
+                    f"{payload['context_hash']}:{payload['action_json']}".encode()
+                ).hexdigest()
+                cursor = db.execute("""
+                    INSERT OR IGNORE INTO learned_skills(
+                        skill_key, context_hash, action_json, evidence_count,
+                        success_count, failure_count, reward_sum, status,
+                        first_seen, last_seen, contributors_json
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """, (
+                    key, payload["context_hash"], payload["action_json"],
+                    payload["evidence_count"], payload["success_count"],
+                    payload["failure_count"], payload["reward_sum"], "refuted",
+                    now, now, payload["contributors_json"],
+                ))
+                added += cursor.rowcount
+        return added
+
     def stats(self) -> dict[str, int]:
         with self._connection() as db:
             rows = db.execute("SELECT status, COUNT(*) n FROM learned_skills GROUP BY status").fetchall()

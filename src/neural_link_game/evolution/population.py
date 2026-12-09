@@ -241,9 +241,12 @@ def _wire_individual_learning(
     - planejamento contextual (D9: saída ``plan_mode`` + penalidade de
       -1 por repetição improdutiva comprovada, REGRAS §2.3).
 
-    O repositório é POR VIDA: registra só a experiência deste indivíduo
-    (nada de outros indivíduos, nada herdado — herança é Fase D). O
-    contexto de aprendizagem é só os sensores-base (``semantic_memory_
+    O repositório é POR VIDA: registra só a experiência deste indivíduo.
+    O que vem de outros indivíduos chega por herança (Fase D) como
+    contexto em memória — ``_inherited_skills`` —, nunca como linha do
+    banco nem como experiência pessoal: os contribuidores continuam
+    sendo os ancestrais, e ``validated_skill_count`` não as conta.
+    O contexto de aprendizagem é só os sensores-base (``semantic_memory_
     base_size``): a observação gravada nunca inclui as features de
     memória (circularidade) nem coordenadas — todos os valores dos
     sensores vivem em [-1, 1], de modo que nenhuma coordenada de mundo

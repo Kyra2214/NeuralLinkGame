@@ -6,6 +6,7 @@ from typing import Any
 
 from neural_link_game.evolution.evaluation import PopulationEvaluation
 from neural_link_game.evolution.diversity import DiversityPolicy, DiversityPreserver
+from neural_link_game.evolution.inheritance import transfer_inheritance
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
 from neural_link_game.evolution.population import (
     Population,
@@ -96,8 +97,11 @@ class PopulationBreeder:
         )
         # Fase C: a aprendizagem individual atravessa gerações como
         # CAPACIDADE (o filho nasce com o canal ligado), não como
-        # conteúdo — cada filho ganha um repositório vazio, próprio. A
-        # herança de habilidades é Fase D.
+        # conteúdo — cada filho ganha um repositório vazio, próprio.
+        # Fase D: o CONTEÚDO validado atravessa em
+        # ``transfer_inheritance`` (abaixo, por filho): mapa espacial do
+        # pai + habilidades validadas/refutadas — nunca placar, rota,
+        # trajetória ou recompensas (ver ``evolution/inheritance.py``).
         individual_learning = bool(
             (population.metadata.get("neural_interface") or {}).get("individual_learning", False)
         )
@@ -165,6 +169,11 @@ class PopulationBreeder:
                 brain_id=child_member.brain_id,
                 generation=next_generation,
             )
+            # Fase D: o filho herda o conhecimento VALIDADO do pai
+            # (mapa + habilidades) — nunca o placar, a rota, a trajetória
+            # ou as recompensas. O resumo fica no evento de nascimento
+            # (proveniência da linhagem, auditável depois).
+            inheritance = transfer_inheritance(parent, child_member)
             child_member.history.append(
                 {
                     "event": "born",
@@ -178,6 +187,7 @@ class PopulationBreeder:
                         else None
                     ),
                     "topology_hidden_layers": list(child_brain.config.hidden_layers),
+                    "inheritance": inheritance,
                 }
             )
 
@@ -244,8 +254,11 @@ class PopulationBreeder:
         episode.planning_penalty = parent.episode.planning_penalty
         episode.spatial_chat_enriched_enabled = parent.episode.spatial_chat_enriched_enabled
         # Fase C: o filho temporal nasce com o canal de aprendizagem
-        # ligado (mesma interface do pai) e um repositório vazio, próprio,
-        # no mesmo diretório do pai — nunca com o repositório do pai.
+        # ligado (mesma interface do pai) e um repositório próprio, no
+        # mesmo diretório do pai — nunca com o repositório do pai.
+        # Fase D: o conteúdo validado do pai chega a esse repositório
+        # próprio via ``transfer_inheritance`` (abaixo) — como contexto
+        # herdado, não como experiência pessoal do filho.
         parent_repo = getattr(parent.episode, "learning_memory", None)
         if parent_repo is not None:
             from pathlib import Path
@@ -271,6 +284,10 @@ class PopulationBreeder:
             parent_ids=(parent.member_id,),
             role_id=parent.role_id,
         )
+        # Fase D: o filho temporal herda o conhecimento validado do pai
+        # (mapa + habilidades), como no ciclo de gerações — nunca o
+        # placar, a rota ou as recompensas.
+        inheritance = transfer_inheritance(parent, child)
         child.history.append({
             "event": "born",
             "parent_ids": [parent.member_id],
@@ -282,5 +299,6 @@ class PopulationBreeder:
                 topology_result.operation if topology_result is not None else None
             ),
             "topology_hidden_layers": list(child_brain.config.hidden_layers),
+            "inheritance": inheritance,
         })
         return child
