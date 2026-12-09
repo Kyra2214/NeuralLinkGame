@@ -751,7 +751,7 @@ class MapInheritanceTests(unittest.TestCase):
 
 class ExportImportTests(unittest.TestCase):
     def _discovery_document(self, memory):
-        return memory.export_json()
+        return memory.export_json(authorization=AUTH)
 
     def test_collective_export_import_preserves_classification(self):
         tmp_path = _tmp_path()
@@ -778,7 +778,7 @@ class ExportImportTests(unittest.TestCase):
         assert target.import_json(document) == 1
         # A classificação sobrevive à viagem: o registro importado continua
         # secreto por conteúdo — não virou público na importação.
-        (raw,) = target.search(phase_id="phase", phase_revision=1)
+        (raw,) = target.search(phase_id="phase", phase_revision=1, authorization=AUTH)
         assert classify_payload(raw["payload"]) is AccessClass.MISSION_SECRET
         # ...e a visão do agente continua sanitizada depois de importar.
         (record,) = target.query_for_agent(phase_id="phase", phase_revision=1, context_id="ctx")
@@ -790,7 +790,7 @@ class ExportImportTests(unittest.TestCase):
         source = CollectiveMemory(tmp_path / "a.sqlite3", experiment_id="exp-a")
         other = CollectiveMemory(tmp_path / "b.sqlite3", experiment_id="exp-b")
         with pytest.raises(ValueError):
-            other.import_json(source.export_json())
+            other.import_json(source.export_json(authorization=AUTH))
 
     def test_episodic_export_import_preserves_classification(self):
         tmp_path = _tmp_path()

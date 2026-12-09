@@ -13,12 +13,43 @@ import time
 from pathlib import Path
 from typing import Any
 
+from neural_link_game.engine.events import (
+    EvaluatorAuthorization,
+    is_evaluator_authorization,
+)
 from .access_policy import sanitize_for_agent
 from .experiment_namespace import ensure_experiment_namespace, validate_experiment_id
 
 
 _SCHEMA_VERSION = 3
 _VALID_STATUSES = {"candidate", "validated", "refuted", "disputed"}
+
+
+def _require_evaluator_authorization(
+    authorization: EvaluatorAuthorization | None,
+    surface: str,
+) -> None:
+    """Exige a capability do avaliador para superfícies brutas (módulo 33).
+
+    ``search()``/``export_json()`` devolvem o acervo integral — payload com
+    state/action/consequence (células e ticks brutos), evidência e histórico
+    de validação — incluindo registros ``candidate`` ainda não validados.
+    O módulo 20 as documentava como superfícies "só de operador/laboratório",
+    mas a convenção não era imposta: o objeto era alcançável a partir do
+    ``EpisodeRunner`` (``runner.collective_memory``) e qualquer leitor em
+    processo lia o caminho integral de outro indivíduo, contornando toda a
+    sanitização dos módulos 01/02/26 (a sonda do módulo 33 leu 86 registros
+    brutos com ticks e células do caminho enquanto ``query_for_agent()``
+    devolvia 0). A capability selada (módulo 23) é o que separa o papel de
+    avaliador do papel de indivíduo: sem ela, a leitura bruta é recusada e
+    o indivíduo usa ``query_for_agent()``/``pending_rewards()``.
+    """
+    if not is_evaluator_authorization(authorization):
+        raise ValueError(
+            f"{surface} exige a capability do avaliador "
+            "(EvaluatorAuthorization); use query_for_agent()/pending_rewards() "
+            "para a visão sanitizada do indivíduo."
+        )
 
 
 def _json(value: Any) -> str:
@@ -754,7 +785,16 @@ class CollectiveMemory:
         context_id: str | None = None,
         status: str | None = None,
         limit: int = 100,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[dict[str, Any], ...]:
+        """Busca bruta no acervo — só avaliador (módulo 33).
+
+        Devolve payload integral, evidência e histórico de validação,
+        incluindo registros ``candidate`` não validados. Sem a capability
+        do avaliador a chamada é recusada; a visão do indivíduo é
+        :meth:`query_for_agent`.
+        """
+        _require_evaluator_authorization(authorization, "CollectiveMemory.search()")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
             raise ValueError("limit deve ser inteiro entre 1 e 10000.")
         if status is not None and status not in _VALID_STATUSES:
@@ -811,10 +851,32 @@ class CollectiveMemory:
 
     @property
     def knowledge_version(self) -> str:
-        """Fingerprint estável do conteúdo atual da memória coletiva."""
-        return hashlib.sha256(self.export_json().encode("utf-8")).hexdigest()[:20]
+        """Fingerprint estável do conteúdo atual da memória coletiva.
 
-    def export_json(self) -> str:
+        Só o hash (20 hex) viaja — nenhum conteúdo — por isso a propriedade
+        continua aberta: o coordenador a grava como metadado do episódio e
+        o laboratório a lê sem capability. O acervo bruto por trás do hash
+        continua fechado por :meth:`export_json` (módulo 33).
+        """
+        return hashlib.sha256(self._export_json_raw().encode("utf-8")).hexdigest()[:20]
+
+    def export_json(
+        self,
+        *,
+        authorization: EvaluatorAuthorization | None = None,
+    ) -> str:
+        """Exportação bruta do acervo — só avaliador (módulo 33).
+
+        Devolve todos os registros com payload integral, evidência,
+        histórico de validação e claims de recompensa. Sem a capability do
+        avaliador a chamada é recusada. O laboratório (``lab/repository``)
+        apresenta a sua; a visão do indivíduo é :meth:`query_for_agent`.
+        """
+        _require_evaluator_authorization(authorization, "CollectiveMemory.export_json()")
+        return self._export_json_raw()
+
+    def _export_json_raw(self) -> str:
+        """Exportação bruta sem gate — só uso interno/operador autorizado."""
         with self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM discoveries ORDER BY first_seen_at, record_id"

@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pytest
 
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.memory.collective_memory import CollectiveMemory
+
+
+# Capability do avaliador (módulo 33): search() bruta só com ela.
+AUTH = issue_evaluator_authorization()
 
 
 def _report(memory, individual_id, episode_id, tick):
@@ -121,7 +126,7 @@ def test_spatial_cell_is_global_across_decision_contexts(tmp_path):
         individual_id="agent-b", generation=0, episode_id="life-b", tick=2,
         context_id="context-b", metadata=metadata, validated=True,
     ) is False
-    assert len(memory.search(phase_id="phase-a", phase_revision=1)) == 1
+    assert len(memory.search(phase_id="phase-a", phase_revision=1, authorization=AUTH)) == 1
     assert memory.is_validated(
         "spatial-cell:3:4", phase_id="phase-a", phase_revision=1,
         context_id="context-b",
@@ -135,7 +140,8 @@ def test_manual_validation_cannot_bypass_two_independent_sources(tmp_path):
     memory = CollectiveMemory(tmp_path / "collective.sqlite3")
     _report(memory, "agent-a", "life-a", 10)
     record = memory.search(
-        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        phase_id="phase-a", phase_revision=1, context_id="sector-a",
+        authorization=AUTH,
     )[0]
 
     with pytest.raises(ValueError, match="duas confirmações"):

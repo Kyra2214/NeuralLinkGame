@@ -33,7 +33,12 @@ from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import _make_life
 from neural_link_game.evolution.brain_upgrade import expand_brain
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.memory.collective_memory import CollectiveMemory
+
+
+# Capability do avaliador (módulo 33): search() bruta só com ela (auditor).
+AUTH = issue_evaluator_authorization()
 from neural_link_game.memory.decision import MemoryReplayPolicy
 from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.memory.population_memory import PopulationMemoryManager
@@ -222,7 +227,8 @@ def test_report_discovery_stamps_interface_signature(tmp_path):
         },
     )
     records = collective.search(
-        phase_id=runner.phase.phase_id, phase_revision=runner.phase.revision)
+        phase_id=runner.phase.phase_id, phase_revision=runner.phase.revision,
+        authorization=AUTH)
     assert len(records) == 1
     assert records[0]["payload"]["interface_signature"] == signature
 

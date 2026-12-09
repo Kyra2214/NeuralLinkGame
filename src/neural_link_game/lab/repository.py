@@ -12,6 +12,7 @@ import shutil
 import tempfile
 from typing import Any
 
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.engine.recording import redacted_episode_document
 from neural_link_game.persistence.atomic_publish import link_or_copy_no_overwrite
 
@@ -22,6 +23,11 @@ class ExperimentRepository:
     def __init__(self, project_root: str | Path) -> None:
         self.root = Path(project_root).expanduser().resolve() / "experiments"
         self.root.mkdir(parents=True, exist_ok=True)
+        # Serviço do operador (módulo 33): o repositório do laboratório é
+        # quem grava o snapshot bruto do conhecimento coletivo; ele detém
+        # a capability do avaliador e a apresenta em export_json().
+        # Cérebros/sensores nunca recebem esta capability.
+        self._authorization = issue_evaluator_authorization()
 
     def create_experiment(
         self,
@@ -168,7 +174,9 @@ class ExperimentRepository:
 
         knowledge_snapshot_path = None
         if collective_memory is not None:
-            knowledge_snapshot = collective_memory.export_json()
+            knowledge_snapshot = collective_memory.export_json(
+                authorization=self._authorization
+            )
             knowledge_path = (
                 self.root / experiment_id / "knowledge"
                 / f"generation-{generation:06d}.json"

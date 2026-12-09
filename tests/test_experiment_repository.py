@@ -215,7 +215,7 @@ def test_record_generation_offspring_deltas_skip_unknown_parents_and_length_mism
 
 def test_record_generation_manifest_duplicates_and_knowledge_snapshot(repo):
     repo.create_experiment(EXP, name="N", metadata={})
-    memory = SimpleNamespace(export_json=lambda: '{"k":1}')
+    memory = SimpleNamespace(export_json=lambda *, authorization: '{"k":1}')
     _record(repo, 1, knowledge=memory)
     _record(repo, 0)
     manifest = repo.read_manifest(EXP)

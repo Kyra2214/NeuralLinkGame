@@ -20,7 +20,12 @@ from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import _make_life
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.memory.collective_memory import CollectiveMemory
+
+
+# Capability do avaliador (módulo 33): search() bruta só com ela (auditor).
+AUTH = issue_evaluator_authorization()
 from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.memory.population_memory import PopulationMemoryManager
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
@@ -92,7 +97,7 @@ def test_report_discovery_drops_next_observation_at_the_boundary(tmp_path):
         context_id="integration-context",
         metadata=_victory_metadata(),
     )
-    records = env.collective_memory.search(phase_id=PHASE.phase_id, phase_revision=PHASE.revision)
+    records = env.collective_memory.search(phase_id=PHASE.phase_id, phase_revision=PHASE.revision, authorization=AUTH)
     assert len(records) == 1
     assert "next_observation" not in json.dumps(records[0])
     visible = env.collective_memory.query_for_agent(
@@ -118,7 +123,7 @@ def test_winning_run_stores_no_next_observation_as_collective_evidence(tmp_path)
         life.step((1.0, 0.0))
         steps += 1
     assert life.status == "success", life.status
-    records = env.collective_memory.search(phase_id=PHASE.phase_id, phase_revision=PHASE.revision)
+    records = env.collective_memory.search(phase_id=PHASE.phase_id, phase_revision=PHASE.revision, authorization=AUTH)
     solution = [r for r in records if r["discovery_id"].startswith("phase-solution:")]
     assert solution, "a vitória deveria registrar a phase-solution"
     assert "next_observation" not in json.dumps(solution)

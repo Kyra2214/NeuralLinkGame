@@ -19,7 +19,12 @@ from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.engine.spatial_grid import world_to_cell
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import _make_life
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.memory.collective_memory import CollectiveMemory
+
+
+# Capability do avaliador (módulo 33): search() bruta só com ela (auditor).
+AUTH = issue_evaluator_authorization()
 from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.memory.population_memory import PopulationMemoryManager
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
@@ -105,7 +110,7 @@ def test_winning_run_never_records_the_goal_cell(tmp_path):
     # ...nem a consulta por célula a devolve...
     assert life.query_world_cell_knowledge(cell_x=GOAL_CELL[0], cell_y=GOAL_CELL[1]) is None
     # ...nem a descoberta coletiva da célula existe.
-    records = env.collective_memory.search(phase_id=CLOSE_PHASE.phase_id, phase_revision=CLOSE_PHASE.revision)
+    records = env.collective_memory.search(phase_id=CLOSE_PHASE.phase_id, phase_revision=CLOSE_PHASE.revision, authorization=AUTH)
     assert not any(
         record["discovery_id"] == f"spatial-cell:{GOAL_CELL[0]}:{GOAL_CELL[1]}"
         for record in records
