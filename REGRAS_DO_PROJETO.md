@@ -110,6 +110,13 @@ As quatro regras anteriores são obrigatórias em todo o projeto:
 
 Toda implementação, refatoração, experimento, teste, documentação e decisão técnica deve respeitar essas regras. Se o código atual, um teste ou uma proposta entrar em conflito com elas, o conflito deve ser registrado e corrigido. Não alterar silenciosamente as regras para acomodar uma implementação.
 
+## 6. Persistência durável dos artefatos (Fase F, missão pós-forense 12×12)
+
+- **Nenhum dado de experimento vive em armazenamento temporário.** Memória coletiva, genealogia, trajetórias, eventos, genomas, claims e estado temporal (diário de recuperação) são persistidos num diretório durável único por experimento (ver `persistence/experiment_artifacts.py`): `memory/collective.sqlite3`, `generations/` (checkpoints com genomas + `parent_ids` + genealogia), `episodes/episode-memory.sqlite3` (trajetórias e eventos) e `run_logs/` (diário). Um diretório em tmpfs/ramfs (`/tmp`) é recusado por padrão — foi assim que o SQLite da memória coletiva e o run.log do experimento 12×12 se perderam, e os dados perdidos não têm fonte de recuperação.
+- **A recusa de tmpfs só é contornada por declaração explícita do operador** (`allow_ephemeral=True` / `--allow-ephemeral-memory-dir`), que aceita a perda. Testes usam-na porque o `tmp_path` do pytest vive em tmpfs; produção nunca a usa por omissão.
+- **A rodada termina com checkpoint do WAL e manifesto** (`manifest.json`: SHA-256 e tamanhos dos ficheiros, contagens por tabela, `knowledge_version`): sem checkpoint, copiar o `.sqlite3` copia um banco incompleto, porque o conteúdo confirmado vive no ficheiro `-wal`.
+- **Desempenho sem perda de consistência:** as gravações da memória coletiva são loteadas por rodada (1 transação por tick) sobre uma conexão persistente, e a versão do conhecimento é incremental (O(1)); o `synchronous` continua FULL e cada operação fora de uma rodada continua confirmada na hora. Nenhuma informação é removida para poupar memória ou tempo.
+
 ## Como usar este documento
 
 Este arquivo é a referência normativa das regras fundamentais do NeuralLinkGame. Consulte-o antes de alterar pontuação, punições, bônus, planejamento, exploração, percepção, memória herdada, seleção ou avaliação dos indivíduos.

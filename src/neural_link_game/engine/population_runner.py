@@ -49,12 +49,19 @@ class PopulationRunner:
         self._executor: ThreadPoolExecutor | None = None
 
     def _round_memories(self) -> tuple[Any, ...]:
-        """Memórias compartilhadas que agrupam as gravações da rodada numa transação."""
+        """Memórias compartilhadas que agrupam as gravações da rodada numa transação.
+
+        Fase F: a memória coletiva entra aqui — antes, só a memória do
+        mundo (``world_knowledge_memory``) era agrupada, e a docstring já
+        prometia a coletiva. Cada memória distinta aparece uma vez; sem
+        ``round()`` (objeto que não o implementa) é ignorada.
+        """
         memories: dict[int, Any] = {}
         for member in self.population.members:
-            memory = getattr(member.episode, "world_knowledge_memory", None)
-            if memory is not None and callable(getattr(memory, "round", None)):
-                memories[id(memory)] = memory
+            for attribute in ("world_knowledge_memory", "collective_memory"):
+                memory = getattr(member.episode, attribute, None)
+                if memory is not None and callable(getattr(memory, "round", None)):
+                    memories[id(memory)] = memory
         return tuple(memories.values())
 
     def add_member(

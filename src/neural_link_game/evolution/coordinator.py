@@ -278,7 +278,13 @@ class EvolutionCoordinator:
                     tick=tick,
                 ) or applied
             if applied:
-                self.collective_memory.mark_reward_applied(record_id)
+                # Fase F: a marcação é loteada no fim do ciclo (uma só
+                # transação para todos os claims aplicados) em vez de uma
+                # conexão/commit por claim. O crédito já feito é
+                # idempotente (histórico, ScoreTracker e memória episódica
+                # deduzem por record_id), por isso um erro a meio do ciclo
+                # deixa os claims pendentes para a próxima tentativa sem
+                # duplo crédito.
                 applied_records.append(record_id)
             else:
                 resolved = self.collective_memory.resolve_orphaned_reward(
@@ -290,6 +296,8 @@ class EvolutionCoordinator:
                 )
                 if resolved:
                     orphaned_records.append(record_id)
+        if applied_records:
+            self.collective_memory.mark_rewards_applied(applied_records)
         self.last_orphaned_rewards = tuple(orphaned_records)
         return tuple(applied_records)
 

@@ -19,6 +19,9 @@ def run(tmp_path, *extra, population=2, steps=1, name="run"):
     out = tmp_path / name / "result.json"
     mem = tmp_path / name / "memory"
     argv = ["--output", str(out), "--memory-dir", str(mem),
+            # Fase F: os testes correm em tmpfs (pytest tmp_path) e aceitam
+            # explicitamente a perda; a produção recusa-a.
+            "--allow-ephemeral-memory-dir",
             "--population-size", str(population), "--max-population-steps", str(steps), *extra]
     return mod.main(argv), out, mem
 
@@ -30,7 +33,7 @@ def summary(out):
 # --------------------------------------------------------------------- padrões e resumo
 def test_defaults_without_arguments_except_the_round_limit(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    code = mod.main(["--max-population-steps", "1"])
+    code = mod.main(["--max-population-steps", "1", "--allow-ephemeral-memory-dir"])
     assert code == 1
     out = tmp_path / "artifacts" / "a-to-b-2plusx" / "result.json"
     data = summary(out)
@@ -52,7 +55,7 @@ def test_default_round_limit_is_five_thousand(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(WorldKnowledgeMemory, "round", stop)
     monkeypatch.chdir(tmp_path)
     with pytest.raises(RuntimeError):
-        mod.main(["--population-size", "1"])
+        mod.main(["--population-size", "1", "--allow-ephemeral-memory-dir"])
     assert "| 5000 RODADAS GLOBAIS |" in capsys.readouterr().out
     assert not (tmp_path / "artifacts" / "a-to-b-2plusx" / "result.json").exists()
 
@@ -77,7 +80,7 @@ def test_summary_describes_the_run_and_returns_one_without_a_winner(tmp_path, ca
 def test_experiment_id_names_the_run_and_the_default_directories(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     code = mod.main(["--experiment-id", "Meu-Teste", "--population-size", "1",
-                     "--max-population-steps", "1"])
+                     "--max-population-steps", "1", "--allow-ephemeral-memory-dir"])
     assert code == 1
     out = tmp_path / "artifacts" / "meu-teste" / "result.json"
     assert summary(out)["experiment"] == "Meu-Teste"
@@ -143,7 +146,7 @@ def test_existing_result_is_never_overwritten(tmp_path, capsys):
     out.parent.mkdir()
     out.write_text("original", encoding="utf-8")
     err = _error(tmp_path, capsys, "--output", str(out), "--memory-dir", str(tmp_path / "run" / "memory"),
-                 "--max-population-steps", "1")
+                 "--max-population-steps", "1", "--allow-ephemeral-memory-dir")
     assert "Arquivo de resultado já existe; não será sobrescrito" in err and str(out) in err
     assert out.read_text(encoding="utf-8") == "original"
     assert not (out.parent / "memory").exists() and not (out.parent / "individual-logs.jsonl").exists()
@@ -155,7 +158,7 @@ def test_existing_log_is_never_overwritten(tmp_path, capsys):
     log.parent.mkdir()
     log.write_text("linha\n", encoding="utf-8")
     err = _error(tmp_path, capsys, "--output", str(out), "--memory-dir", str(tmp_path / "run" / "memory"),
-                 "--max-population-steps", "1")
+                 "--max-population-steps", "1", "--allow-ephemeral-memory-dir")
     assert "Log já existe; não será sobrescrito" in err and str(log) in err
     assert log.read_text(encoding="utf-8") == "linha\n"
     assert not out.exists() and not (out.parent / "memory").exists()
@@ -166,7 +169,8 @@ def test_non_empty_memory_directory_is_not_reused(tmp_path, capsys):
     mem.mkdir(parents=True)
     (mem / "dado.txt").write_text("x", encoding="utf-8")
     out = tmp_path / "run" / "result.json"
-    err = _error(tmp_path, capsys, "--output", str(out), "--memory-dir", str(mem), "--max-population-steps", "1")
+    err = _error(tmp_path, capsys, "--output", str(out), "--memory-dir", str(mem), "--max-population-steps", "1",
+                 "--allow-ephemeral-memory-dir")
     assert "Diretório de memória não está vazio; não será reutilizado" in err and str(mem) in err
     assert [p.name for p in mem.iterdir()] == ["dado.txt"] and not out.exists()
 
@@ -176,7 +180,8 @@ def test_refused_memory_directory_leaves_nothing_on_disk(tmp_path, capsys):
     mem.mkdir()
     (mem / "dado.txt").write_text("x", encoding="utf-8")
     out = tmp_path / "saida" / "result.json"
-    _error(tmp_path, capsys, "--output", str(out), "--memory-dir", str(mem), "--max-population-steps", "1")
+    _error(tmp_path, capsys, "--output", str(out), "--memory-dir", str(mem), "--max-population-steps", "1",
+           "--allow-ephemeral-memory-dir")
     assert not (tmp_path / "saida").exists()  # nem a pasta do resultado, nem o log
     assert sorted(p.name for p in tmp_path.iterdir()) == ["memoria"]
 
@@ -281,6 +286,7 @@ def test_a_failure_while_creating_lives_leaves_no_result_file(tmp_path, monkeypa
     out = tmp_path / "run" / "result.json"
     with pytest.raises(RuntimeError):
         mod.main(["--output", str(out), "--memory-dir", str(tmp_path / "run" / "memory"),
+                  "--allow-ephemeral-memory-dir",
                   "--max-population-steps", "1"])
     assert not out.exists()
 

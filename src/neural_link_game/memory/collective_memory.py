@@ -24,6 +24,16 @@ from .experiment_namespace import ensure_experiment_namespace, validate_experime
 
 _SCHEMA_VERSION = 3
 _VALID_STATUSES = {"candidate", "validated", "refuted", "disputed"}
+# Fase F: chave da linha de ``memory_metadata`` que guarda a versão
+# incremental do conhecimento (ver ``knowledge_version``).
+_KNOWLEDGE_VERSION_KEY = "knowledge_version"
+# Fase F: contadores de ``stats()`` (mesmo formato de
+# ``WorldKnowledgeMemory.stats()`` para comparar os dois bancos).
+_COLLECTIVE_COUNTERS = (
+    "connections_opened", "operations", "transactions", "rollbacks",
+    "classifications",
+)
+_COLLECTIVE_SECONDS = ("commit_seconds", "db_seconds")
 
 
 def _require_evaluator_authorization(
@@ -143,6 +153,7 @@ class CollectiveMemory:
         *,
         experiment_id: str | None = None,
         allow_unscoped: bool = False,
+        persistent_connection: bool = True,
     ) -> None:
         """Memória coletiva de UM experimento.
 
@@ -159,9 +170,26 @@ class CollectiveMemory:
         o exemplo de população) já passa sempre ``experiment_id``; nada de
         produção muda. Bancos legados sem escopo continuam a abrir-se com
         o flag — o que não volta é a abertura sem escopo por omissão.
+
+        Fase F (persistência e desempenho): por padrão a instância mantém
+        UMA conexão SQLite aberta (``persistent_connection=True``, o mesmo
+        padrão de ``WorldKnowledgeMemory``) em vez de abrir/comitar/fechar
+        uma conexão por operação. A forense mediu ~265.000 commits no
+        experimento 12×12 — 3 conexões por relato de descoberta — e cada
+        fechamento da última conexão fazia o checkpoint do próprio WAL:
+        o custo fixo dominante era abrir + comitar + fechar, não o SQL.
+        Com a conexão persistente, cada operação continua confirmada na
+        hora (fora de uma rodada) e o WAL só é checkpointado no
+        ``close()``/``checkpoint()``. ``persistent_connection=False``
+        restaura o modo anterior (uma conexão por operação) e existe para
+        medir a diferença no mesmo código. A durabilidade NÃO muda: o
+        ``synchronous`` continua o padrão do SQLite (FULL) — nenhum
+        enfraquecimento de consistência foi usado para ganhar desempenho.
         """
         if not isinstance(allow_unscoped, bool):
             raise TypeError("allow_unscoped deve ser booleano.")
+        if not isinstance(persistent_connection, bool):
+            raise TypeError("persistent_connection deve ser booleano.")
         if experiment_id is None and not allow_unscoped:
             raise ValueError(
                 "CollectiveMemory exige experiment_id; sem escopo de "
@@ -172,11 +200,26 @@ class CollectiveMemory:
         validate_experiment_id(experiment_id)
         self.experiment_id = experiment_id
         self.allow_unscoped = allow_unscoped
+        self.persistent_connection = persistent_connection
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         # A instância é compartilhada pelos workers da população; serializar a
         # transação completa evita BEGIN IMMEDIATE concorrente no mesmo SQLite.
         self._lock = threading.RLock()
+        # Fase F: conexão persistente (uma por instância) e estado de rodada.
+        self._held_connection: sqlite3.Connection | None = None
+        self._round_depth = 0
+        self._round_start: dict[str, float] = {}
+        self._last_round: dict[str, Any] = {}
+        self._rounds = {
+            "count": 0, "operations": 0, "transactions": 0,
+            "db_seconds": 0.0, "commit_seconds": 0.0, "max_db_seconds": 0.0,
+        }
+        self._totals: dict[str, float | int] = {
+            name: 0 for name in _COLLECTIVE_COUNTERS
+        }
+        for name in _COLLECTIVE_SECONDS:
+            self._totals[name] = 0.0
         # Fase E: cache em memória do ponto final validado, por
         # (fase, revisão) — guarda (record_id, célula); a cada leitura o
         # status do registro é re-verificado (uma disputa posterior
@@ -190,24 +233,289 @@ class CollectiveMemory:
             self.database_path,
             timeout=30.0,
             isolation_level="IMMEDIATE",
+            # Fase F: a conexão persistente é compartilhada pelos workers
+            # (serializados pelo RLock, como em WorldKnowledgeMemory);
+            # sem isto, um worker em thread levantaria ProgrammingError.
+            check_same_thread=False,
         )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 30000")
+        self._totals["connections_opened"] += 1
         return connection
 
     @contextmanager
-    def _connection(self):
-        with self._lock:
+    def _acquire(self):
+        """Uma conexão por operação, ou a conexão persistente compartilhada."""
+        if not self.persistent_connection:
             connection = self._connect()
             try:
                 yield connection
-                connection.commit()
-            except Exception:
-                connection.rollback()
-                raise
             finally:
                 connection.close()
+            return
+        if self._held_connection is None:
+            self._held_connection = self._connect()
+        yield self._held_connection
+
+    @contextmanager
+    def _connection(self):
+        """Acesso transacional: confirma na hora ou, dentro de uma rodada, no fim dela.
+
+        Fora de uma rodada o comportamento é o de antes (uma transação por
+        operação, confirmada na saída — a durabilidade por operação não
+        muda). Dentro de uma rodada, cada operação corre dentro de um
+        SAVEPOINT: uma operação que falha desfaz só ela; a rodada confirma
+        tudo junto ao sair (ver :meth:`round`).
+        """
+        with self._lock:
+            started = time.perf_counter()
+            self._totals["operations"] += 1
+            in_round = self._round_depth > 0 and self.persistent_connection
+            with self._acquire() as connection:
+                try:
+                    if in_round:
+                        connection.execute("SAVEPOINT nlg_collective_operation")
+                        try:
+                            yield connection
+                        except BaseException:
+                            connection.execute("ROLLBACK TO nlg_collective_operation")
+                            connection.execute("RELEASE nlg_collective_operation")
+                            self._totals["rollbacks"] += 1
+                            raise
+                        connection.execute("RELEASE nlg_collective_operation")
+                    else:
+                        try:
+                            yield connection
+                        except BaseException:
+                            connection.rollback()
+                            self._totals["rollbacks"] += 1
+                            raise
+                        if connection.in_transaction:
+                            commit_started = time.perf_counter()
+                            connection.commit()
+                            self._totals["transactions"] += 1
+                            self._totals["commit_seconds"] += time.perf_counter() - commit_started
+                finally:
+                    self._totals["db_seconds"] += time.perf_counter() - started
+
+    # ------------------------------------------------------------------ rodada
+    @contextmanager
+    def round(self):
+        """Agrupa as gravações de uma rodada numa única transação (Fase F).
+
+        É o mesmo desenho de ``WorldKnowledgeMemory.round()``: reentrante
+        (só a rodada mais externa confirma), e se o bloco levantar exceção
+        as gravações da rodada são desfeitas. No modo sem conexão
+        persistente a rodada é apenas contada e cada operação confirma na
+        hora. ``PopulationRunner.step_all`` entra nesta rodada a cada tick:
+        os ~19 relatos de um tick (30 membros) viram 1 commit em vez de
+        ~57. Como todos os membros partilham a mesma conexão, dentro da
+        rodada cada relato enxerga as gravações dos outros membros do
+        mesmo tick — a promoção por duas fontes funciona dentro da rodada
+        exatamente como funcionava com commits por relato. A única
+        diferença é de durabilidade: uma queda no meio da rodada perde no
+        máximo os relatos daquele tick, nunca uma geração inteira.
+        """
+        with self._lock:
+            if self._round_depth == 0:
+                self._round_start = {
+                    name: float(value) for name, value in self._totals.items()
+                }
+            self._round_depth += 1
+        failed = False
+        try:
+            if self.persistent_connection and self._round_depth == 1:
+                with self._lock, self._acquire() as connection:
+                    if not connection.in_transaction:
+                        connection.execute("BEGIN IMMEDIATE")
+            yield self
+        except BaseException:
+            failed = True
+            self._leave_round(failed=True)
+            raise
+        else:
+            self._leave_round(failed=False)
+
+    def _leave_round(self, *, failed: bool) -> None:
+        error: BaseException | None = None
+        with self._lock:
+            self._round_depth -= 1
+            if self._round_depth > 0:
+                return
+            if self.persistent_connection and self._held_connection is not None:
+                connection = self._held_connection
+                try:
+                    if connection.in_transaction:
+                        started = time.perf_counter()
+                        if failed:
+                            connection.execute("ROLLBACK")
+                            self._totals["rollbacks"] += 1
+                        else:
+                            connection.execute("COMMIT")
+                            self._totals["transactions"] += 1
+                            self._totals["commit_seconds"] += time.perf_counter() - started
+                except sqlite3.Error as exc:
+                    error = exc
+                    try:
+                        connection.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                    self._totals["rollbacks"] += 1
+            self._record_round()
+        if error is not None:
+            raise error
+
+    def _record_round(self) -> None:
+        delta = {
+            name: float(self._totals[name]) - self._round_start.get(name, 0.0)
+            for name in self._totals
+        }
+        operations = int(delta["operations"])
+        self._last_round = {
+            "operations": operations,
+            "transactions": int(delta["transactions"]),
+            "connections_opened": int(delta["connections_opened"]),
+            "db_seconds": round(delta["db_seconds"], 6),
+            "commit_seconds": round(delta["commit_seconds"], 6),
+        }
+        self._rounds["count"] += 1
+        self._rounds["operations"] += operations
+        self._rounds["transactions"] += int(delta["transactions"])
+        self._rounds["db_seconds"] += delta["db_seconds"]
+        self._rounds["commit_seconds"] += delta["commit_seconds"]
+        self._rounds["max_db_seconds"] = max(self._rounds["max_db_seconds"], delta["db_seconds"])
+
+    # ------------------------------------------------------------------ medição
+    def stats(self) -> dict[str, Any]:
+        """Contadores de tempo e de operações (JSON puro): total, por rodada e última rodada."""
+        with self._lock:
+            count = int(self._rounds["count"])
+            totals = {
+                name: (round(value, 6) if name in _COLLECTIVE_SECONDS else int(value))
+                for name, value in self._totals.items()
+            }
+            per_round = {
+                "rounds": count,
+                "operations": int(self._rounds["operations"]),
+                "transactions": int(self._rounds["transactions"]),
+                "db_seconds": round(self._rounds["db_seconds"], 6),
+                "commit_seconds": round(self._rounds["commit_seconds"], 6),
+                "max_db_seconds": round(self._rounds["max_db_seconds"], 6),
+                "avg_db_ms": round(1000.0 * self._rounds["db_seconds"] / count, 4) if count else None,
+                "avg_operations": round(self._rounds["operations"] / count, 3) if count else None,
+                "avg_transactions": round(self._rounds["transactions"] / count, 3) if count else None,
+            }
+            return {
+                "persistent_connection": self.persistent_connection,
+                "round_open": self._round_depth > 0,
+                "totals": totals,
+                "rounds": per_round,
+                "last_round": dict(self._last_round),
+            }
+
+    def reset_stats(self) -> None:
+        with self._lock:
+            for name in _COLLECTIVE_COUNTERS:
+                self._totals[name] = 0
+            for name in _COLLECTIVE_SECONDS:
+                self._totals[name] = 0.0
+            self._rounds = {"count": 0, "operations": 0, "transactions": 0,
+                            "db_seconds": 0.0, "commit_seconds": 0.0, "max_db_seconds": 0.0}
+            self._last_round = {}
+            self._round_start = {}
+
+    # ------------------------------------------------------------------ ciclo de vida
+    def close(self) -> None:
+        """Confirma o que estiver pendente e fecha a conexão persistente.
+
+        Fechar a última conexão faz o checkpoint do WAL — é por isso que o
+        ``finalize`` dos artefatos chama ``checkpoint()``/``close()``: sem
+        isto, o ficheiro ``-wal`` pode ficar para trás e o banco parecer
+        mais pequeno (ou mais velho) do que é.
+        """
+        close_error: Exception | None = None
+        with self._lock:
+            if self._held_connection is not None:
+                connection = self._held_connection
+                try:
+                    if connection.in_transaction:
+                        connection.execute("COMMIT")
+                        self._totals["transactions"] += 1
+                except Exception as exc:
+                    close_error = exc
+                    try:
+                        connection.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                try:
+                    connection.close()
+                except sqlite3.Error as exc:
+                    if close_error is None:
+                        close_error = exc
+                self._held_connection = None
+            self._round_depth = 0
+        if close_error is not None:
+            raise close_error
+
+    def __enter__(self) -> "CollectiveMemory":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def checkpoint(self) -> dict[str, int]:
+        """Força o checkpoint do WAL (``wal_checkpoint(TRUNCATE)``).
+
+        Devolve ``{busy, log_size, checkpointed}`` do SQLite. Não pode
+        correr dentro de uma rodada (a transação da rodada está aberta).
+        Sem checkpoint, o conteúdo confirmado vive no ficheiro ``-wal`` e
+        só entra no ficheiro principal quando a última conexão fecha —
+        copiar o ``.sqlite3`` sem checkpoint copia um banco incompleto.
+        """
+        with self._lock:
+            if self._round_depth > 0:
+                raise RuntimeError(
+                    "Não é possível fazer checkpoint do WAL dentro de uma rodada."
+                )
+            with self._acquire() as connection:
+                if connection.in_transaction:
+                    raise RuntimeError(
+                        "Não é possível fazer checkpoint do WAL com transação aberta."
+                    )
+                row = connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                return {
+                    "busy": int(row[0]),
+                    "log_size": int(row[1]),
+                    "checkpointed": int(row[2]),
+                }
+
+    def table_counts(self) -> dict[str, int]:
+        """Contagem de linhas por tabela (para o manifesto de artefatos)."""
+        with self._connection() as connection:
+            return {
+                table: int(connection.execute(
+                    f"SELECT COUNT(*) FROM {table}"
+                ).fetchone()[0])
+                for table in (
+                    "discoveries", "discovery_evidence", "validation_history",
+                    "discovery_reward_claims", "orphaned_reward_claims",
+                )
+            }
+
+    def database_size_bytes(self) -> dict[str, int]:
+        """Tamanho em disco do banco e dos ficheiros WAL/SHM (0 se ausentes)."""
+        sizes: dict[str, int] = {}
+        total = 0
+        for label, suffix in (
+            ("database", ""), ("wal", "-wal"), ("shm", "-shm"),
+        ):
+            path = Path(str(self.database_path) + suffix)
+            size = path.stat().st_size if path.exists() else 0
+            sizes[label] = size
+            total += size
+        sizes["total"] = total
+        return sizes
 
     def _initialize(self) -> None:
         with self._connection() as connection:
@@ -262,6 +570,12 @@ class CollectiveMemory:
                     reason TEXT NOT NULL,
                     recorded_at REAL NOT NULL
                 );
+                -- Fase F: a exportação integral (e a versão antiga do
+                -- conhecimento) varria validation_history por record_id
+                -- sem índice — O(registros × validações) dentro de um
+                -- custo que já era O(evidências) (forense módulo 09 §3.4).
+                CREATE INDEX IF NOT EXISTS idx_validation_history_record
+                    ON validation_history(record_id);
                 CREATE TABLE IF NOT EXISTS discovery_reward_claims (
                     record_id TEXT PRIMARY KEY REFERENCES discoveries(record_id),
                     individual_id TEXT NOT NULL,
@@ -301,6 +615,12 @@ class CollectiveMemory:
                 )
             else:
                 version = int(row["value"])
+                # Fase F: as migrações abaixo ALTERAM o conteúdo (backfill
+                # de claims, rebaixamento de validados legados) — uma
+                # versão incremental guardada antes delas ficaria a
+                # descrever o conteúdo antigo. Apagá-la força o recálculo
+                # integral na próxima leitura (uma só vez por banco).
+                content_migrated = False
                 if version == 1:
                     # Fase B: o backfill legado também usa a tabela oficial
                     # (antes: +2 fixo no SQL). Reescrito em Python porque o
@@ -356,6 +676,7 @@ class CollectiveMemory:
                             ),
                         )
                     version = 2
+                    content_migrated = True
                     connection.execute(
                         "UPDATE memory_metadata SET value = '2' WHERE key = 'schema_version'"
                     )
@@ -427,11 +748,17 @@ class CollectiveMemory:
                             ),
                         )
                     version = 3
+                    content_migrated = True
                     connection.execute(
                         "UPDATE memory_metadata SET value = '3' WHERE key = 'schema_version'"
                     )
                 if version != _SCHEMA_VERSION:
                     raise ValueError("Versão do banco de memória não suportada.")
+                if content_migrated:
+                    connection.execute(
+                        "DELETE FROM memory_metadata WHERE key = ?",
+                        (_KNOWLEDGE_VERSION_KEY,),
+                    )
             # Fase E: coluna dedicada à célula semântica de B (só
             # ``final-point-found`` a preenche). Bancos criados antes
             # desta fase não a têm — a migração é idempotente e não muda
@@ -447,6 +774,32 @@ class CollectiveMemory:
                     "ALTER TABLE discoveries ADD COLUMN spatial_cell_json TEXT"
                 )
             ensure_experiment_namespace(connection, self.experiment_id)
+
+    # ------------------------------------------------------- versão do conhecimento
+    def _bump_knowledge_version(
+        self, connection: sqlite3.Connection, mutation: str
+    ) -> None:
+        """Encadeia a versão do conhecimento a uma mutação (Fase F).
+
+        Deve correr DENTRO da mesma transação da mutação: se a transação
+        for desfeita, a versão volta com ela. Sem linha guardada (banco
+        antigo, ou versão nunca lida), não há nada para encadear — a
+        próxima leitura de :attr:`knowledge_version` calcula o hash
+        integral do conteúdo atual e guarda-o.
+        """
+        row = connection.execute(
+            "SELECT value FROM memory_metadata WHERE key = ?",
+            (_KNOWLEDGE_VERSION_KEY,),
+        ).fetchone()
+        if row is None:
+            return
+        version = hashlib.sha256(
+            f"{row['value']}:{mutation}".encode("utf-8")
+        ).hexdigest()[:20]
+        connection.execute(
+            "UPDATE memory_metadata SET value = ? WHERE key = ?",
+            (version, _KNOWLEDGE_VERSION_KEY),
+        )
 
     def classify_and_record(
         self,
@@ -513,7 +866,25 @@ class CollectiveMemory:
             raise ValueError(
                 "Confirmação independente exige state, action e consequence como evidências."
             )
-        metadata_json = _json(details)
+        # Fase F: o ``metadata_json`` da evidência NÃO duplica
+        # state/action/consequence — já vivem nas suas colunas próprias
+        # (``state_json``/``action_json``/``consequence_json``). A forense
+        # mediu amplificação ~3× do payload da observação (o mesmo
+        # state/action/consequence em ``state_json`` + ``action_json`` +
+        # ``consequence_json`` + dentro de ``metadata_json`` + dentro de
+        # ``payload_json`` do registro): só esta cópia, por evidência
+        # (88.332 no experimento), era ~1/3 do banco. O digest da
+        # evidência é calculado SOBRE A FORMA ARMAZENADA — por isso a
+        # importação continua a validar: linhas legadas guardam o
+        # ``metadata`` completo e o digest antigo; linhas novas guardam o
+        # ``metadata`` reduzido e o digest novo. ``payload`` (um por
+        # registro) mantém o ``metadata`` completo, como antes.
+        stored_metadata = {
+            key: value
+            for key, value in details.items()
+            if key not in ("state", "action", "consequence")
+        }
+        metadata_json = _json(stored_metadata)
         phase_version = str(phase_revision)
         context_key, record_id = _record_identity(
             discovery_id,
@@ -531,7 +902,7 @@ class CollectiveMemory:
             "state": details.get("state"),
             "action": details.get("action"),
             "consequence": details.get("consequence"),
-            "metadata": details,
+            "metadata": stored_metadata,
         }
         evidence_id = _digest(_json(evidence))
         payload = {
@@ -552,7 +923,13 @@ class CollectiveMemory:
             None if spatial_cell is None else _json({"x": spatial_cell[0], "y": spatial_cell[1]})
         )
         with self._connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+            # Fase F: dentro de uma rodada a transação já está aberta
+            # (``round()``) — um BEGIN aqui levantaria "cannot start a
+            # transaction within a transaction". Fora dela, o BEGIN
+            # explícito preserva o comportamento anterior.
+            if not connection.in_transaction:
+                connection.execute("BEGIN IMMEDIATE")
+            self._totals["classifications"] += 1
             cursor = connection.execute(
                 """
                 INSERT OR IGNORE INTO discoveries(
@@ -708,6 +1085,15 @@ class CollectiveMemory:
                                 now,
                             ),
                         )
+            # Fase F: a versão incremental do conhecimento muda com esta
+            # gravação, na mesma transação (ver ``knowledge_version``).
+            final_status = connection.execute(
+                "SELECT status FROM discoveries WHERE record_id = ?",
+                (record_id,),
+            ).fetchone()["status"]
+            self._bump_knowledge_version(
+                connection, f"classify:{record_id}:{evidence_id}:{final_status}"
+            )
             return is_new
 
     def is_validated(
@@ -876,7 +1262,10 @@ class CollectiveMemory:
             )
         )
         with self._connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+            # Fase F: ver ``classify_and_record`` — dentro de uma rodada a
+            # transação já está aberta.
+            if not connection.in_transaction:
+                connection.execute("BEGIN IMMEDIATE")
             current = connection.execute(
                 "SELECT status, payload_json FROM discoveries WHERE record_id = ?",
                 (record_id,),
@@ -945,6 +1334,11 @@ class CollectiveMemory:
                         """,
                         (now, record_id),
                     )
+            # Fase F: a versão incremental muda com esta validação, na
+            # mesma transação (ver ``knowledge_version``).
+            self._bump_knowledge_version(
+                connection, f"set-validation:{record_id}:{validation_id}"
+            )
 
     def pending_rewards(self) -> tuple[dict[str, Any], ...]:
         with self._connection() as connection:
@@ -978,18 +1372,42 @@ class CollectiveMemory:
             rewards.append(reward)
         return tuple(rewards)
 
-    def mark_reward_applied(self, record_id: str) -> bool:
+    def mark_rewards_applied(self, record_ids: Any) -> int:
+        """Marca vários claims como aplicados numa só transação (Fase F).
+
+        O coordenador aplicava um claim por conexão/commit (até 1.071 no
+        experimento); o loteamento reduz isso a uma transação por geração.
+        Devolve quantos claims mudaram de pendente para aplicado.
+        """
+        ids = [
+            record_id
+            for record_id in dict.fromkeys(record_ids)
+            if isinstance(record_id, str) and record_id
+        ]
+        if not ids:
+            return 0
         now = time.time()
         with self._connection() as connection:
-            cursor = connection.execute(
-                """
-                UPDATE discovery_reward_claims
-                SET applied = 1, applied_at = ?
-                WHERE record_id = ? AND applied = 0
-                """,
-                (now, record_id),
-            )
-            return cursor.rowcount == 1
+            changed = 0
+            for record_id in ids:
+                cursor = connection.execute(
+                    """
+                    UPDATE discovery_reward_claims
+                    SET applied = 1, applied_at = ?
+                    WHERE record_id = ? AND applied = 0
+                    """,
+                    (now, record_id),
+                )
+                changed += cursor.rowcount
+            if changed:
+                self._bump_knowledge_version(
+                    connection,
+                    f"rewards-applied:{changed}:{_digest(','.join(sorted(ids)))}",
+                )
+            return changed
+
+    def mark_reward_applied(self, record_id: str) -> bool:
+        return self.mark_rewards_applied((record_id,)) == 1
 
     def resolve_orphaned_reward(
         self,
@@ -1038,6 +1456,10 @@ class CollectiveMemory:
                 ) VALUES(?, ?, ?, ?, ?, ?)
                 """,
                 (record_id, individual_id, episode_id, amount, reason, now),
+            )
+            # Fase F: a baixa do órfão muda o conteúdo (claim + auditoria).
+            self._bump_knowledge_version(
+                connection, f"orphaned:{record_id}"
             )
             return True
 
@@ -1128,14 +1550,49 @@ class CollectiveMemory:
 
     @property
     def knowledge_version(self) -> str:
-        """Fingerprint estável do conteúdo atual da memória coletiva.
+        """Fingerprint estável do conteúdo atual da memória coletiva (Fase F).
 
         Só o hash (20 hex) viaja — nenhum conteúdo — por isso a propriedade
         continua aberta: o coordenador a grava como metadado do episódio e
         o laboratório a lê sem capability. O acervo bruto por trás do hash
         continua fechado por :meth:`export_json` (módulo 33).
+
+        Antes desta fase, cada leitura exportava o acervo INTEGRAL para
+        JSON e hasheava-o — O(N) por geração (forense módulo 09: 0,60 s
+        com o banco vazio → 8,82 s com 88.332 linhas, pago 1× por geração
+        em ``begin_generation``). Agora a versão é INCREMENTAL: cada
+        mutação (``classify_and_record``, ``set_validation``,
+        ``import_json``, marcação/baixa de claims) encadeia
+        ``sha256(versão_anterior:mutação)`` na mesma transação, e a
+        leitura é um SELECT na linha guardada em ``memory_metadata`` —
+        O(1) em qualquer tamanho de banco. A igualdade com o hash da
+        exportação integral só vale na PRIMEIRA leitura de um banco sem a
+        linha guardada (aí a leitura calcula o hash integral uma vez e
+        guarda-o); depois disso, a versão descreve o conteúdo pelo
+        encadeamento, não pela exportação. A garantia que se mantém é a
+        que importa: a versão muda se e só se o conteúdo muda (cada
+        mutação encadeia; nenhuma leitura a altera), e é estável entre
+        aberturas sem mutação.
         """
-        return hashlib.sha256(self._export_json_raw().encode("utf-8")).hexdigest()[:20]
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT value FROM memory_metadata WHERE key = ?",
+                (_KNOWLEDGE_VERSION_KEY,),
+            ).fetchone()
+            if row is not None:
+                return str(row["value"])
+            version = hashlib.sha256(
+                self._export_json_raw().encode("utf-8")
+            ).hexdigest()[:20]
+            try:
+                connection.execute(
+                    "INSERT OR IGNORE INTO memory_metadata(key, value) VALUES(?, ?)",
+                    (_KNOWLEDGE_VERSION_KEY, version),
+                )
+            except sqlite3.Error:
+                # Banco só de leitura: devolve o hash sem o guardar.
+                pass
+            return version
 
     def export_json(
         self,
@@ -1207,8 +1664,15 @@ class CollectiveMemory:
                 "Exportação de memória sem namespace compatível com este experimento."
             )
         imported = 0
+        imported_record_ids: list[str] = []
+        # Fase F: a versão incremental só muda se a importação mudar de
+        # facto o conteúdo — re-importar o mesmo documento não a altera.
+        changed = 0
         with self._connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+            # Fase F: ver ``classify_and_record`` — dentro de uma rodada a
+            # transação já está aberta.
+            if not connection.in_transaction:
+                connection.execute("BEGIN IMMEDIATE")
             for item in document["discoveries"]:
                 required = {
                     "record_id", "discovery_id", "context_key", "phase_id",
@@ -1348,8 +1812,11 @@ class CollectiveMemory:
                     ),
                 )
                 imported += cursor.rowcount
+                changed += cursor.rowcount
+                if cursor.rowcount:
+                    imported_record_ids.append(str(item["record_id"]))
                 for evidence in item.get("evidence", []):
-                    connection.execute(
+                    changed += connection.execute(
                         """
                         INSERT OR IGNORE INTO discovery_evidence(
                             evidence_id, record_id, individual_id, generation, episode_id,
@@ -1365,9 +1832,9 @@ class CollectiveMemory:
                             int(evidence.get("independent_confirmation", 0)),
                             float(evidence["recorded_at"]),
                         ),
-                    )
+                    ).rowcount
                 for validation in item.get("validation_history", []):
-                    connection.execute(
+                    changed += connection.execute(
                         """
                         INSERT OR IGNORE INTO validation_history(
                             validation_id, record_id, status, confidence, reviewer, reason, recorded_at
@@ -1378,7 +1845,7 @@ class CollectiveMemory:
                             float(validation["confidence"]), validation["reviewer"],
                             validation["reason"], float(validation["recorded_at"]),
                         ),
-                    )
+                    ).rowcount
                 reward = item.get("reward_claim")
                 if reward is not None:
                     if (
@@ -1387,7 +1854,7 @@ class CollectiveMemory:
                         or int(reward.get("tick", -1)) < 0
                     ):
                         raise ValueError("Reivindicação de recompensa inválida na exportação.")
-                    connection.execute(
+                    changed += connection.execute(
                         """
                         INSERT OR IGNORE INTO discovery_reward_claims(
                             record_id, individual_id, episode_id, tick, amount,
@@ -1400,7 +1867,7 @@ class CollectiveMemory:
                             float(reward["created_at"]), int(reward["applied"]),
                             reward.get("applied_at"),
                         ),
-                    )
+                    ).rowcount
 
                 # A importação pode juntar evidências de dois bancos que tinham
                 # apenas um candidato cada. Recalcular a validação após o merge.
@@ -1437,6 +1904,9 @@ class CollectiveMemory:
                                 connection, item["record_id"]
                             ) or current_payload
                         )
+                    # A promoção muda sempre o status (candidate->validated
+                    # ou ->disputed): é uma alteração real de conteúdo.
+                    changed += 1
                     connection.execute(
                         """
                         UPDATE discoveries SET status=?, confidence=?, payload_json=?,
@@ -1457,7 +1927,7 @@ class CollectiveMemory:
                         f"import-independent-validation:{item['record_id']}:"
                         f"{next_status}:{evidence_signature}"
                     )
-                    connection.execute(
+                    changed += connection.execute(
                         """
                         INSERT OR IGNORE INTO validation_history(
                             validation_id, record_id, status, confidence,
@@ -1470,7 +1940,7 @@ class CollectiveMemory:
                             "Evidências independentes de importações foram reunidas.",
                             time.time(),
                         ),
-                    )
+                    ).rowcount
                     if next_status == "validated":
                         first = connection.execute(
                             """
@@ -1481,7 +1951,7 @@ class CollectiveMemory:
                             """,
                             (item["record_id"],),
                         ).fetchone()
-                        connection.execute(
+                        changed += connection.execute(
                             """
                             INSERT OR IGNORE INTO discovery_reward_claims(
                                 record_id, individual_id, episode_id, tick, amount, created_at
@@ -1491,18 +1961,31 @@ class CollectiveMemory:
                                 item["record_id"], first["individual_id"],
                                 first["episode_id"], int(first["tick"]), time.time(),
                             ),
-                        )
+                        ).rowcount
                 else:
-                    connection.execute(
+                    # O WHERE só casa quando o valor realmente avança —
+                    # sem isto, re-importar contaria como alteração.
+                    changed += connection.execute(
                         """
                         UPDATE discoveries SET
                             last_seen_at=MAX(last_seen_at, ?),
                             observation_count=MAX(observation_count, ?)
                         WHERE record_id=?
+                          AND (last_seen_at < ? OR observation_count < ?)
                         """,
                         (
                             float(item["last_seen_at"]), len(evidence_items),
                             item["record_id"],
+                            float(item["last_seen_at"]), len(evidence_items),
                         ),
-                    )
+                    ).rowcount
+            # Fase F: a versão incremental muda com esta importação, na
+            # mesma transação — só quando algo foi de facto importado
+            # (re-importar o mesmo documento não muda o conteúdo).
+            if changed:
+                self._bump_knowledge_version(
+                    connection,
+                    f"import:{changed}:"
+                    f"{_digest(','.join(sorted(imported_record_ids)))}",
+                )
         return imported
