@@ -101,11 +101,14 @@ SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 
 def _expand_brain_inputs(
     brain: NeuralNetwork, target_size: int, *, target_output_size: int | None = None,
-    seed: int = 0,
+    seed: int = 0, source_interface=None, target_interface=None,
+    allow_legacy_interface: bool = False,
 ) -> NeuralNetwork:
     """Amplia entradas/saídas preservando os parâmetros herdados existentes."""
     return expand_brain(
-        brain, target_size, target_output_size=target_output_size, seed=seed
+        brain, target_size, target_output_size=target_output_size, seed=seed,
+        source_interface=source_interface, target_interface=target_interface,
+        allow_legacy_interface=allow_legacy_interface,
     )
 
 
@@ -114,8 +117,14 @@ def _archive_collective_chat(
 ) -> int:
     """Arquiva no depósito durável tudo o que o chat tem e ainda não foi arquivado (idempotente)."""
     after = deposit.last_archived_id(map_id)
+    # Módulo 24: o arquivador durável é um dos dois chamadores
+    # legítimos da variante interna sem filtro (o outro é
+    # _expire_messages) — o arquivo precisa das linhas dirigidas.
     return deposit.archive(
-        map_id, world_knowledge.read_all_messages(map_id=map_id, after_message_id=after)
+        map_id,
+        world_knowledge._read_all_messages_unfiltered(
+            map_id=map_id, after_message_id=after
+        ),
     )
 
 
@@ -156,6 +165,30 @@ def _life_configuration_metadata(episode: EpisodeRunner) -> dict[str, Any]:
     }
 
 
+def _cell_from_discovery_id(discovery_id: str) -> tuple[int, int] | None:
+    """Extrai a célula de um discovery_id "spatial-cell:{x}:{y}".
+
+    Módulo 06 (2026-12-08): o score não guarda mais o "metadata" completo
+    da descoberta (módulo 06 projeta só campos de contabilidade), então a
+    célula — que é a identidade da descoberta espacial — é lida do próprio
+    identificador, não do conteúdo. IDs de outro formato devolvem None.
+
+    Módulo 21: o identificador espacial só existe assim nos REGISTROS de
+    memória (lado do operador/avaliador). O bus carrega a identidade como
+    referência opaca ("cell-discovery:<digest>"), então esta função NÃO
+    pode mais ser usada para extrair células de eventos de score — o
+    exemplo lê as células visitadas no mapa individual do episódio.
+    """
+    kind, sep, rest = str(discovery_id).partition(":")
+    if kind != "spatial-cell" or not sep:
+        return None
+    try:
+        x_text, y_text = rest.split(":")
+        return int(x_text), int(y_text)
+    except ValueError:
+        return None
+
+
 def _apply_pending_discovery_rewards(
     collective_memory: CollectiveMemory,
     active: list[EpisodeRunner],
@@ -193,8 +226,14 @@ def _apply_pending_discovery_rewards(
             # O log append-only preserva o ajuste mesmo se o resumo limitado já descartou a vida.
             applied = True
         if applied:
-            consequence = reward.get("payload", {}).get("consequence", {})
-            cell = consequence.get("cell", {}) if isinstance(consequence, dict) else {}
+            # O log append-only registra só a contabilidade da recompensa
+            # (record_id/episódio/tick/valor). A célula da descoberta é
+            # coordenada privilegiada do avaliador e não pode ser persistida
+            # aqui: o log não é entrega ao cérebro, mas é um artefato que
+            # sobrevive ao episódio e poderia realimentar gerações futuras.
+            # O discovery_id também não viaja (módulo 26, E2): o log não
+            # pode preservar a ligação legível entre o +2 e a descoberta
+            # de fase que o claim já não carrega.
             with log_path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({
                     "event": "late_discovery_reward",
@@ -203,8 +242,6 @@ def _apply_pending_discovery_rewards(
                     "episode_id": episode_id,
                     "tick": tick,
                     "delta": amount,
-                    "discovery_id": reward.get("discovery_id"),
-                    "cell": cell if isinstance(cell, dict) else {},
                 }, ensure_ascii=False) + "\n")
             collective_memory.mark_reward_applied(record_id)
             applied_records.append(record_id)
@@ -298,9 +335,17 @@ def _make_life(
     topology_operation = None
     mutated_parameters = 0
     if inherited_brain is not None:
+        # A interface de destino é a deste episódio (sensores já sanitizados
+        # + blocos extras); a de origem é a do cérebro herdado, quando ele a
+        # carrega, ou a mesma interface sem os blocos que o pai não tinha.
+        # Sem identificação, a expansão é recusada — o pai legado precisa ser
+        # identificado explicitamente pela interface do episódio.
         compatible_parent = _expand_brain_inputs(
             inherited_brain, neural_input_size,
             target_output_size=neural_output_size, seed=seed + serial,
+            source_interface=getattr(inherited_brain, "interface", None)
+            or episode.observation_interface(),
+            target_interface=episode.observation_interface(),
         )
         parameter_result = ParameterMutation(
             MutationConfig(
@@ -333,7 +378,11 @@ def _make_life(
                 output_size=neural_output_size,
             ),
             seed=seed + serial,
+            interface=episode.observation_interface(),
         )
+    # O cérebro chega aqui com a interface de destino já carimbada:
+    # expansão a carimba, mutação de parâmetros e topológica a preservam
+    # (clone/_build), e o cérebro novo a recebe na construção.
     episode.attach_brain(brain, brain_id=brain_id, generation=generation)
     episode.recorder.set_metadata("alpha_parent_id", alpha_parent_id)
     episode.recorder.set_metadata("lineage_inheritance", "mutated_brain" if alpha_parent_id else "new_random_lineage")
@@ -501,18 +550,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Só depois de todas as recusas: uma execução recusada não deixa dados de experimento.
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.touch()
-    population_memory = PopulationMemoryManager(args.memory_dir)
+    population_memory = PopulationMemoryManager(args.memory_dir, experiment_id=experiment_id)
     # O catálogo de descobertas é local ao experimento: isolá-lo da herança
     # evita contenção entre gravações paralelas do chat/observações e validação.
-    collective_memory = CollectiveMemory(args.memory_dir / "collective.sqlite3")
+    collective_memory = CollectiveMemory(
+        args.memory_dir / "collective.sqlite3", experiment_id=experiment_id
+    )
     world_knowledge = WorldKnowledgeMemory(
         args.memory_dir / "world-knowledge.sqlite3",
         chat_database_path=population_memory.chat_path,
+        experiment_id=experiment_id,
     )
     semantic_memory = None
     learning_memory = None
     semantic_knowledge = None
-    experience_deposit = CollectiveExperienceDeposit(args.memory_dir / "collective.sqlite3")
+    experience_deposit = CollectiveExperienceDeposit(
+        args.memory_dir / "collective.sqlite3", experiment_id=experiment_id
+    )
     # Ciclo de vida do chat: a mensagem dura TTL rodadas e é arquivada antes de ser apagada.
     world_knowledge.configure_message_lifecycle(
         ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
@@ -559,7 +613,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     last_discovery_round = 0
     winner: EpisodeRunner | None = None
     individual_passages: dict[str, set[tuple[int, int]]] = {}
-    event_cursors: dict[str, int] = {}
     lineage_parent_by_id: dict[str, str | None] = {item.agent_id: None for item in active}
     lineage_records: dict[str, dict[str, Any]] = {
         item.agent_id: {
@@ -669,23 +722,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 position = episode.agent.transform.position
                 current_cell = (floor(position.x), floor(position.y))
                 individual_passages.setdefault(episode.agent_id, set()).add(current_cell)
-                cursor = event_cursors.get(episode.agent_id, 0)
-                new_events = episode.score_tracker.events[cursor:]
-                event_cursors[episode.agent_id] = len(episode.score_tracker.events)
-                for score_event in new_events:
-                    if score_event.kind in {"discovery.new", "discovery.known"}:
-                        metadata = score_event.details.get("metadata", {})
-                        consequence = metadata.get("consequence", {})
-                        cell = consequence.get("cell", {})
-                        if isinstance(cell.get("x"), int) and isinstance(cell.get("y"), int):
-                            discovered_cell = (cell["x"], cell["y"])
-                            if score_event.kind == "discovery.new":
-                                individual_discoveries.setdefault(episode.agent_id, set()).add(discovered_cell)
-                            if (
-                                score_event.kind == "discovery.new"
-                                or score_event.details.get("globally_validated", False)
-                            ):
-                                last_discovery_round = population_steps
+                # Módulo 21: as células descobertas são lidas no mapa
+                # individual do episódio (lado do operador/avaliador) —
+                # não mais extraídas do discovery_id do evento de score:
+                # o bus carrega a identidade espacial como referência
+                # opaca ("cell-discovery:<digest>"). O conjunto cresce
+                # quando o indivíduo entra numa célula nova nesta vida;
+                # a rodada da última descoberta é a da última expansão.
+                visited = set(episode.individual_map.visited_cell_set())
+                previous_discovered = individual_discoveries.get(episode.agent_id, set())
+                if visited - previous_discovered:
+                    last_discovery_round = population_steps
+                individual_discoveries[episode.agent_id] = visited
 
                 if episode.status == "success":
                     winner = episode

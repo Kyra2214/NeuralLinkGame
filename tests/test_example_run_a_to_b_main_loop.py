@@ -17,7 +17,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from neural_link_game.engine.individual_map import IndividualSpatialMap
 from neural_link_game.examples import run_a_to_b_population as mod
+from neural_link_game.examples.run_a_to_b_population import _cell_from_discovery_id
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
@@ -44,6 +46,13 @@ class FakeEpisode:
             transform=SimpleNamespace(position=SimpleNamespace(x=10.0, y=200.0)),
         )
         self.experience = SimpleNamespace(steps=[])
+        # Módulo 21: o exemplo lê as células descobertas no mapa individual
+        # do episódio (o bus carrega a identidade espacial como referência
+        # opaca). O fake espelha um episódio real: entrar numa célula nova
+        # registra a visita no mapa — a sincronização abaixo, em step(),
+        # traduz os eventos discovery.new do roteiro em visitas.
+        self.individual_map = IndividualSpatialMap(400.0, 400.0)
+        self._discovery_cursor = 0
         self.semantic_memory_base_size = env.base_size
         self.planning_summary = {"plan": serial}
         self.penalty_regime = kwargs.get("penalty_regime")
@@ -79,6 +88,21 @@ class FakeEpisode:
         script = self.env.plan.get(self.serial, self.env.default_script)
         if script is not None:
             script(self)
+        # Módulo 21: espelho do episódio real — um evento discovery.new do
+        # roteiro corresponde a entrar numa célula nova: a visita vai para
+        # o mapa individual, de onde o exemplo lê as descobertas. Só
+        # discovery.new conta (como antes); outros eventos com discovery_id
+        # não são descobertas.
+        new_events = self.score_tracker.events[self._discovery_cursor:]
+        self._discovery_cursor = len(self.score_tracker.events)
+        for score_event in new_events:
+            if getattr(score_event, "kind", None) != "discovery.new":
+                continue
+            cell = _cell_from_discovery_id(
+                str(getattr(score_event, "details", {}).get("discovery_id", ""))
+            )
+            if cell is not None:
+                self.individual_map.record_visit(cell)
 
     def individual_diagnostics(self):
         return {"serial": self.serial}
@@ -204,7 +228,8 @@ def env(monkeypatch):
     monkeypatch.setattr(mod, "CuriosityArchive", curiosity_factory)
     monkeypatch.setattr(mod, "BehaviorArchive", behavior_factory)
     monkeypatch.setattr(
-        mod, "PopulationMemoryManager", lambda directory: FakePopulationMemory(env, directory)
+        mod, "PopulationMemoryManager",
+        lambda directory, **kwargs: FakePopulationMemory(env, directory),
     )
     monkeypatch.setattr(mod, "_apply_pending_discovery_rewards", pending_spy)
     return env
@@ -234,12 +259,14 @@ def raises_at(tick, exc):
 
 
 def discovers_at(tick, cells):
+    # Módulo 06: o score não guarda mais o "metadata" da descoberta; a
+    # célula é lida do discovery_id (identidade, não conteúdo).
     def script(ep):
         if ep.world.tick == tick:
             for cell in cells:
                 ep.score_tracker.events.append(SimpleNamespace(
                     kind="discovery.new",
-                    details={"metadata": {"consequence": {"cell": cell}}},
+                    details={"discovery_id": f"spatial-cell:{cell['x']}:{cell['y']}"},
                 ))
     return script
 
@@ -407,7 +434,7 @@ def test_other_score_events_are_not_discoveries(tmp_path, env):
         if ep.world.tick == 1:
             ep.score_tracker.events.append(SimpleNamespace(
                 kind="repeat.penalty",
-                details={"metadata": {"consequence": {"cell": {"x": 1, "y": 1}}}},
+                details={"discovery_id": "spatial-cell:1:1"},
             ))
 
     env.plan = {0: combine(other_event, dies_at(2, reason="timeout", status="timeout"))}
@@ -722,7 +749,7 @@ def test_experiment_id_rejects_path_components_before_creating_files(tmp_path, v
 
 
 def test_experiment_id_is_canonicalized_to_lowercase():
-    assert mod._normalize_experiment_id("Exp-005_A") == "exp-005_a"
+    assert mod._normalize_experiment_id("Exp-Test_A") == "exp-test_a"
 
 
 def test_nonempty_memory_directory_is_refused_without_modification(tmp_path):

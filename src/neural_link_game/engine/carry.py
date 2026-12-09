@@ -5,6 +5,7 @@ from math import hypot, isfinite
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.interactions import Carryable, CarrySlot, Pushable
 from neural_link_game.domain.physics_body import PhysicsBody
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
 
 
@@ -57,6 +58,8 @@ class CarrySystem:
         world.emit_event(
             "item.picked_up",
             {"agent_id": agent.entity_id, "item_id": item.entity_id},
+            access_class=AccessClass.INDIVIDUAL,
+            recipient_id=agent.entity_id,
         )
         return True
 
@@ -94,6 +97,8 @@ class CarrySystem:
         world.emit_event(
             "item.dropped",
             {"agent_id": agent.entity_id, "item_id": item.entity_id},
+            access_class=AccessClass.INDIVIDUAL,
+            recipient_id=agent.entity_id,
         )
         return True
 
@@ -130,6 +135,8 @@ class CarrySystem:
         world.emit_event(
             "item.pushed",
             {"agent_id": agent.entity_id, "item_id": item.entity_id, "impulse": magnitude},
+            access_class=AccessClass.INDIVIDUAL,
+            recipient_id=agent.entity_id,
         )
         return True
 

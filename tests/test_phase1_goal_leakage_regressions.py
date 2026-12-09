@@ -38,14 +38,23 @@ def test_goal_vector_requires_explicit_context_and_snapshot_is_fail_closed():
         IndividualSnapshot.from_dict(_snapshot_data_with_goal_vector())
 
 
-def test_goal_vector_can_only_be_restored_with_explicit_boolean_authorization():
+def test_goal_vector_cannot_be_restored_even_with_explicit_authorization():
     data = _snapshot_data_with_goal_vector()
-    restored = IndividualSnapshot.from_dict(data, allow_goal_guidance=True)
+    with pytest.raises(ValueError, match="proibido"):
+        IndividualSnapshot.from_dict(data, allow_goal_guidance=True)
     with pytest.raises(ValueError, match="autorização"):
-        restored.instantiate()
-    individual = restored.instantiate(allow_goal_guidance=True)
-    suite = individual.get_component(SensorSuite)
-    assert isinstance(suite.sensors[0], GoalVectorSensor)
+        IndividualSnapshot.from_dict(data)
+    with pytest.raises(ValueError, match="proibido"):
+        _sensor_from_dict({"type": "goal_vector"}, allow_goal_guidance=True)
+
+
+def test_goal_vector_direct_read_and_target_query_are_fail_closed():
+    sensor = GoalVectorSensor()
+    world = _goal_zone_world()
+    with pytest.raises(ValueError, match="proibido"):
+        sensor.read(world, "agent")
+    with pytest.raises(ValueError, match="proibido"):
+        sensor.nearest_target(world, "agent")
 
 
 @pytest.mark.parametrize("value", ["false", "true", 0, 1, None, [], {}])
@@ -66,6 +75,23 @@ def test_phase_metadata_false_boolean_and_missing_authorization_are_safe():
         loaded = PhaseLoader().load(phase, spawn_individual=True)
         suite = loaded.world.get_entity(loaded.agent_entity_id).get_component(SensorSuite)
         assert not any(isinstance(sensor, GoalVectorSensor) for sensor in suite.sensors)
+
+
+def test_phase_metadata_true_cannot_authorize_goal_guidance():
+    phase = create_simple_route_phase()
+    phase.metadata["allow_goal_guidance"] = True
+    phase.metadata["agent_sensors"] = [{"type": "rays"}]
+    with pytest.raises(ValueError, match="proibido"):
+        PhaseLoader().load(phase, spawn_individual=True)
+
+
+def test_goal_proximity_is_rejected_in_sensor_configuration_and_snapshot():
+    from neural_link_game.domain.sensors import build_sensors_from_config
+
+    with pytest.raises(ValueError, match="proibido"):
+        build_sensors_from_config([{"type": "proximity", "target_types": ["goal"]}])
+    with pytest.raises(ValueError, match="proibido"):
+        _sensor_from_dict({"type": "proximity", "target_types": ["goal"]})
 
 
 def test_legacy_sensor_snapshot_configuration_remains_supported_without_privilege():

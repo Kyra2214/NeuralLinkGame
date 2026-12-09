@@ -13,9 +13,43 @@ import time
 from pathlib import Path
 from typing import Any
 
+from neural_link_game.engine.events import (
+    EvaluatorAuthorization,
+    is_evaluator_authorization,
+)
+from .access_policy import sanitize_for_agent
+from .experiment_namespace import ensure_experiment_namespace, validate_experiment_id
+
 
 _SCHEMA_VERSION = 3
 _VALID_STATUSES = {"candidate", "validated", "refuted", "disputed"}
+
+
+def _require_evaluator_authorization(
+    authorization: EvaluatorAuthorization | None,
+    surface: str,
+) -> None:
+    """Exige a capability do avaliador para superfícies brutas (módulo 33).
+
+    ``search()``/``export_json()`` devolvem o acervo integral — payload com
+    state/action/consequence (células e ticks brutos), evidência e histórico
+    de validação — incluindo registros ``candidate`` ainda não validados.
+    O módulo 20 as documentava como superfícies "só de operador/laboratório",
+    mas a convenção não era imposta: o objeto era alcançável a partir do
+    ``EpisodeRunner`` (``runner.collective_memory``) e qualquer leitor em
+    processo lia o caminho integral de outro indivíduo, contornando toda a
+    sanitização dos módulos 01/02/26 (a sonda do módulo 33 leu 86 registros
+    brutos com ticks e células do caminho enquanto ``query_for_agent()``
+    devolvia 0). A capability selada (módulo 23) é o que separa o papel de
+    avaliador do papel de indivíduo: sem ela, a leitura bruta é recusada e
+    o indivíduo usa ``query_for_agent()``/``pending_rewards()``.
+    """
+    if not is_evaluator_authorization(authorization):
+        raise ValueError(
+            f"{surface} exige a capability do avaliador "
+            "(EvaluatorAuthorization); use query_for_agent()/pending_rewards() "
+            "para a visão sanitizada do indivíduo."
+        )
 
 
 def _json(value: Any) -> str:
@@ -89,37 +123,50 @@ def _payload_from_first_independent_evidence(
 
 # Dados completos permanecem no acervo de auditoria. A consulta entregue ao cérebro
 # contém apenas resultados/evidências, nunca observações brutas, ações ou localização.
-_AGENT_PRIVATE_KEYS = frozenset({
-    "state", "observation", "observations", "action", "actions", "action_vector",
-    "action_values", "command", "commands", "move", "movement", "movement_vector",
-    "vector", "vectors", "coordinates", "coordinate", "position", "positions",
-    "x", "y", "dx", "dy", "target_x", "target_y", "cell", "cells", "area",
-    "previous_cell", "entry_direction", "direction", "heading", "velocity",
-    "route", "path", "waypoints",
-})
-
-
-def _agent_safe_payload(value: Any) -> Any:
-    """Filtra recursivamente dados privados antes de entregar conhecimento a um agente."""
-    if isinstance(value, dict):
-        result = {}
-        for key, item in value.items():
-            normalized = str(key).strip().casefold().replace("-", "_").replace(" ", "_")
-            if normalized in _AGENT_PRIVATE_KEYS:
-                continue
-            result[str(key)] = _agent_safe_payload(item)
-        return result
-    if isinstance(value, list):
-        return [_agent_safe_payload(item) for item in value]
-    if isinstance(value, tuple):
-        return [_agent_safe_payload(item) for item in value]
-    return value
+# A política de sanitização é única e vive em memory/access_policy.py (módulo 01):
+# este nome é só um alias para ela, de modo que o chat e a memória coletiva
+# compartilhem a mesma lista e o mesmo comportamento.
+_agent_safe_payload = sanitize_for_agent
 
 
 class CollectiveMemory:
     """Registra descobertas independentemente do score ou vida do autor."""
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self,
+        database_path: str | Path,
+        *,
+        experiment_id: str | None = None,
+        allow_unscoped: bool = False,
+    ) -> None:
+        """Memória coletiva de UM experimento.
+
+        Módulo 36 (N3): o isolamento entre experimentos era só por ficheiro
+        + carimbo de namespace na abertura — e só valia quando pelo menos um
+        dos lados declarava ``experiment_id``. Dois leitores sem escopo no
+        mesmo ficheiro misturavam livremente (a sonda mediu a descoberta
+        validada e o claim +2 de um "experimento" no ``query_for_agent`` /
+        ``pending_rewards`` do outro): sem identidade não há o que filtrar —
+        as tabelas nem têm coluna de experimento. Por isso o construtor
+        exige agora ``experiment_id`` ou a declaração explícita
+        ``allow_unscoped=True`` (ferramenta de operador / teste que assume
+        o ficheiro como seu e aceita a mistura). A produção (CoreService e
+        o exemplo de população) já passa sempre ``experiment_id``; nada de
+        produção muda. Bancos legados sem escopo continuam a abrir-se com
+        o flag — o que não volta é a abertura sem escopo por omissão.
+        """
+        if not isinstance(allow_unscoped, bool):
+            raise TypeError("allow_unscoped deve ser booleano.")
+        if experiment_id is None and not allow_unscoped:
+            raise ValueError(
+                "CollectiveMemory exige experiment_id; sem escopo de "
+                "experimento, dois leitores no mesmo ficheiro misturam "
+                "dados. Passe experiment_id ou declare allow_unscoped=True "
+                "para uma ferramenta de operador que assume o ficheiro."
+            )
+        validate_experiment_id(experiment_id)
+        self.experiment_id = experiment_id
+        self.allow_unscoped = allow_unscoped
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         # A instância é compartilhada pelos workers da população; serializar a
@@ -329,6 +376,7 @@ class CollectiveMemory:
                     )
                 if version != _SCHEMA_VERSION:
                     raise ValueError("Versão do banco de memória não suportada.")
+            ensure_experiment_namespace(connection, self.experiment_id)
 
     def classify_and_record(
         self,
@@ -403,6 +451,13 @@ class CollectiveMemory:
             "consequence": details.get("consequence"),
             "metadata": details,
         }
+        # Carimbo de interface (módulo 07): sob qual interface de
+        # observação/ação a evidência foi produzida. O replay só reutiliza
+        # registros com a mesma assinatura; registros antigos sem carimbo
+        # são legados não identificados.
+        interface_signature = details.get("interface_signature")
+        if isinstance(interface_signature, str) and interface_signature:
+            payload["interface_signature"] = interface_signature
 
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -713,7 +768,7 @@ class CollectiveMemory:
                 """
                 SELECT claims.record_id, claims.individual_id, claims.episode_id,
                        claims.tick, claims.amount, claims.created_at,
-                       discoveries.discovery_id, discoveries.payload_json
+                       discoveries.payload_json
                 FROM discovery_reward_claims AS claims
                 JOIN discoveries ON discoveries.record_id = claims.record_id
                 WHERE claims.applied = 0
@@ -723,7 +778,19 @@ class CollectiveMemory:
         rewards = []
         for row in rows:
             reward = dict(row)
-            reward["payload"] = json.loads(reward.pop("payload_json"))
+            # A recompensa é contabilidade do avaliador: o consumidor só usa
+            # record_id/individual_id/episode_id/tick/amount. O payload de
+            # evidência completo fica no banco (acervo de auditoria); o que
+            # é entregue aqui é a visão sanitizada do módulo 01 — sem
+            # state/action, sem célula/coordenadas, sem goal_distance/bearing
+            # e sem next_observation — para que a recompensa de vitória não
+            # transforme informação secreta do avaliador em conhecimento
+            # transmissível/herdável. O discovery_id NÃO viaja no claim
+            # (módulo 26, E2): era a identidade legível que ligava o +2 à
+            # descoberta de fase que o herdeiro vê em query_for_agent; sem
+            # ele, o claim é só um escalar com a contabilidade (record_id)
+            # que o coordenador precisa para deduzir e marcar como aplicado.
+            reward["payload"] = sanitize_for_agent(json.loads(reward.pop("payload_json")))
             rewards.append(reward)
         return tuple(rewards)
 
@@ -748,7 +815,16 @@ class CollectiveMemory:
         context_id: str | None = None,
         status: str | None = None,
         limit: int = 100,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> tuple[dict[str, Any], ...]:
+        """Busca bruta no acervo — só avaliador (módulo 33).
+
+        Devolve payload integral, evidência e histórico de validação,
+        incluindo registros ``candidate`` não validados. Sem a capability
+        do avaliador a chamada é recusada; a visão do indivíduo é
+        :meth:`query_for_agent`.
+        """
+        _require_evaluator_authorization(authorization, "CollectiveMemory.search()")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
             raise ValueError("limit deve ser inteiro entre 1 e 10000.")
         if status is not None and status not in _VALID_STATUSES:
@@ -805,10 +881,32 @@ class CollectiveMemory:
 
     @property
     def knowledge_version(self) -> str:
-        """Fingerprint estável do conteúdo atual da memória coletiva."""
-        return hashlib.sha256(self.export_json().encode("utf-8")).hexdigest()[:20]
+        """Fingerprint estável do conteúdo atual da memória coletiva.
 
-    def export_json(self) -> str:
+        Só o hash (20 hex) viaja — nenhum conteúdo — por isso a propriedade
+        continua aberta: o coordenador a grava como metadado do episódio e
+        o laboratório a lê sem capability. O acervo bruto por trás do hash
+        continua fechado por :meth:`export_json` (módulo 33).
+        """
+        return hashlib.sha256(self._export_json_raw().encode("utf-8")).hexdigest()[:20]
+
+    def export_json(
+        self,
+        *,
+        authorization: EvaluatorAuthorization | None = None,
+    ) -> str:
+        """Exportação bruta do acervo — só avaliador (módulo 33).
+
+        Devolve todos os registros com payload integral, evidência,
+        histórico de validação e claims de recompensa. Sem a capability do
+        avaliador a chamada é recusada. O laboratório (``lab/repository``)
+        apresenta a sua; a visão do indivíduo é :meth:`query_for_agent`.
+        """
+        _require_evaluator_authorization(authorization, "CollectiveMemory.export_json()")
+        return self._export_json_raw()
+
+    def _export_json_raw(self) -> str:
+        """Exportação bruta sem gate — só uso interno/operador autorizado."""
         with self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM discoveries ORDER BY first_seen_at, record_id"
@@ -837,7 +935,12 @@ class CollectiveMemory:
                 ).fetchone()
                 record["reward_claim"] = None if reward is None else dict(reward)
                 discoveries.append(record)
-        return _json({"kind": "collective_memory", "schema_version": _SCHEMA_VERSION, "discoveries": discoveries})
+        return _json({
+            "kind": "collective_memory",
+            "schema_version": _SCHEMA_VERSION,
+            "experiment_id": self.experiment_id,
+            "discoveries": discoveries,
+        })
 
     def import_json(self, document_json: str) -> int:
         try:
@@ -851,6 +954,10 @@ class CollectiveMemory:
             or not isinstance(document.get("discoveries"), list)
         ):
             raise ValueError("Formato de exportação de memória incompatível.")
+        if document.get("experiment_id") != self.experiment_id:
+            raise ValueError(
+                "Exportação de memória sem namespace compatível com este experimento."
+            )
         imported = 0
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")

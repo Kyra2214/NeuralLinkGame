@@ -1,8 +1,13 @@
 """Indivíduo modular com corpo, colisor, sensores, ações e cérebro desacoplados."""
 
 from dataclasses import dataclass
+from typing import Any
 
 from neural_link_game.contracts import BrainPort, WorldPort
+from neural_link_game.domain.interface_contract import (
+    build_interface,
+    interface_signature,
+)
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.body import CircleVisual
 from neural_link_game.domain.body_profile import BodyProfile
@@ -107,6 +112,7 @@ class ModularIndividual(WorldEntity):
         return BodyProfile(
             self.body_id, visual_id, collider_id, self.action_schema, self.action_size,
             tuple((item.name, item.output_size) for item in sensors.descriptors),
+            sensor_contracts=tuple(item.contract for item in sensors.descriptors),
         )
 
     def add_component(self, component):
@@ -119,9 +125,24 @@ class ModularIndividual(WorldEntity):
         sensors = self.get_component(SensorSuite)
         return sensors.observe(world, self.entity_id)
 
+    def observation_interface(
+        self, extra_inputs: tuple[dict[str, Any], ...] = ()
+    ) -> dict[str, Any]:
+        """Interface observável deste indivíduo: contratos de sensores + ação
+        + blocos extras (na ordem da observação). A assinatura desta interface
+        é a identidade semântica da observação que o cérebro vai receber."""
+        profile = self.body_profile
+        return build_interface(
+            profile.sensor_contracts,
+            profile.resolved_action_contract,
+            extra_inputs,
+        )
+
     def attach_brain(
         self, brain: BrainPort, *, additional_input_size: int = 0,
         additional_output_size: int = 0,
+        extra_inputs: tuple[dict[str, Any], ...] = (),
+        allow_legacy_interface: bool = False,
     ) -> None:
         sensors = self.get_component(SensorSuite)
         expected_input = sensors.input_size + additional_input_size
@@ -134,6 +155,27 @@ class ModularIndividual(WorldEntity):
             raise ValueError(
                 f"A interface {self.action_schema} exige {expected_output} saídas; "
                 f"o cérebro fornece {brain.output_size}."
+            )
+        # Compatibilidade semântica (módulo 07): dimensão igual não prova
+        # equivalência. Um cérebro com interface declarada só conecta se a
+        # assinatura completa for idêntica à deste indivíduo. Um cérebro sem
+        # interface é legado não identificado e só conecta com permissão
+        # explícita do chamador.
+        expected_interface = self.observation_interface(extra_inputs)
+        brain_interface = getattr(brain, "interface", None)
+        if brain_interface is not None:
+            if interface_signature(brain_interface) != interface_signature(expected_interface):
+                raise ValueError(
+                    "Contratos semânticos do cérebro incompatíveis com este indivíduo: "
+                    f"cérebro {interface_signature(brain_interface)[:12]}, "
+                    f"indivíduo {interface_signature(expected_interface)[:12]}. "
+                    "Dimensão igual não prova equivalência."
+                )
+        elif not allow_legacy_interface:
+            raise ValueError(
+                "Cérebro sem interface identificada não pode ser conectado; "
+                "carimbe a interface na criação ou passe allow_legacy_interface=True "
+                "explicitamente no ponto de conexão."
             )
         self.brain = brain
 

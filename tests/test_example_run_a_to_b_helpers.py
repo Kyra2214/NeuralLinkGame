@@ -28,7 +28,7 @@ def _brain(inputs=3, outputs=2, seed=5):
 
 def test_expand_inputs_adds_zero_weights_and_preserves_existing_parameters():
     brain = _brain()
-    grown = _expand_brain_inputs(brain, 6)
+    grown = _expand_brain_inputs(brain, 6, allow_legacy_interface=True)
     assert grown.input_size == 6 and grown.output_size == 2
     for old, new in zip(brain.weights[0], grown.weights[0]):
         assert new[:3] == old and new[3:] == [0.0, 0.0, 0.0]
@@ -39,16 +39,16 @@ def test_expand_inputs_adds_zero_weights_and_preserves_existing_parameters():
 def test_expand_inputs_leaves_the_original_brain_untouched():
     brain = _brain()
     before = ([[list(n) for n in layer] for layer in brain.weights], [list(b) for b in brain.biases])
-    _expand_brain_inputs(brain, 8, target_output_size=4, seed=9)
+    _expand_brain_inputs(brain, 8, target_output_size=4, seed=9, allow_legacy_interface=True)
     assert brain.input_size == 3 and brain.output_size == 2
     assert ([[list(n) for n in layer] for layer in brain.weights], [list(b) for b in brain.biases]) == before
 
 
 def test_expand_outputs_is_deterministic_by_seed_and_keeps_old_outputs():
     brain = _brain()
-    a = _expand_brain_inputs(brain, 3, target_output_size=4, seed=11)
-    b = _expand_brain_inputs(brain, 3, target_output_size=4, seed=11)
-    c = _expand_brain_inputs(brain, 3, target_output_size=4, seed=12)
+    a = _expand_brain_inputs(brain, 3, target_output_size=4, seed=11, allow_legacy_interface=True)
+    b = _expand_brain_inputs(brain, 3, target_output_size=4, seed=11, allow_legacy_interface=True)
+    c = _expand_brain_inputs(brain, 3, target_output_size=4, seed=12, allow_legacy_interface=True)
     assert a.output_size == 4 and a.weights == b.weights
     assert a.weights[-1][:2] == brain.weights[-1]
     assert a.weights[-1][2:] != c.weights[-1][2:]
@@ -57,8 +57,8 @@ def test_expand_outputs_is_deterministic_by_seed_and_keeps_old_outputs():
 
 def test_expand_matches_the_underlying_function_and_forwards_arguments():
     brain = _brain()
-    direct = expand_brain(brain, 5, target_output_size=3, seed=7)
-    wrapped = _expand_brain_inputs(brain, 5, target_output_size=3, seed=7)
+    direct = expand_brain(brain, 5, target_output_size=3, seed=7, allow_legacy_interface=True)
+    wrapped = _expand_brain_inputs(brain, 5, target_output_size=3, seed=7, allow_legacy_interface=True)
     assert wrapped.weights == direct.weights and wrapped.biases == direct.biases
     assert (wrapped.input_size, wrapped.output_size) == (5, 3)
 
@@ -66,14 +66,14 @@ def test_expand_matches_the_underlying_function_and_forwards_arguments():
 def test_expand_default_seed_is_zero():
     brain = _brain()
     assert (
-        _expand_brain_inputs(brain, 3, target_output_size=3).weights
-        == expand_brain(brain, 3, target_output_size=3, seed=0).weights
+        _expand_brain_inputs(brain, 3, target_output_size=3, allow_legacy_interface=True).weights
+        == expand_brain(brain, 3, target_output_size=3, seed=0, allow_legacy_interface=True).weights
     )
 
 
 def test_expand_same_size_keeps_decision_identical():
     brain = _brain()
-    same = _expand_brain_inputs(brain, 3)
+    same = _expand_brain_inputs(brain, 3, allow_legacy_interface=True)
     sample = [0.3, -0.2, 0.9]
     assert list(same.forward(sample)) == list(brain.forward(sample))
 
@@ -81,9 +81,9 @@ def test_expand_same_size_keeps_decision_identical():
 def test_expand_rejects_smaller_dimensions():
     brain = _brain()
     with pytest.raises(ValueError):
-        _expand_brain_inputs(brain, 2)
+        _expand_brain_inputs(brain, 2, allow_legacy_interface=True)
     with pytest.raises(ValueError):
-        _expand_brain_inputs(brain, 3, target_output_size=1)
+        _expand_brain_inputs(brain, 3, target_output_size=1, allow_legacy_interface=True)
 
 
 # --------------------------------------------------------- _aggregate_publication_reports
@@ -193,7 +193,7 @@ def _claim(memory, name, author, author_episode, context="sector-a", tick=10):
 
 
 def _memory(tmp_path):
-    return CollectiveMemory(tmp_path / "collective.sqlite3")
+    return CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
 
 
 def _active(episode_id, individual_id):
@@ -223,10 +223,10 @@ def test_reward_goes_to_the_active_author_and_is_logged_and_marked(tmp_path):
     assert event.details == {"record_id": reward["record_id"], "late_validation": True}
     assert event.tick == 10 and event.delta == 2
     lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    # Módulo 26 (E2): o log não preserva a ligação com a descoberta.
     assert lines == [{
         "event": "late_discovery_reward", "record_id": reward["record_id"],
         "individual_id": "agent-a", "episode_id": "life-a", "tick": 10, "delta": 2,
-        "discovery_id": "route-1", "cell": {},
     }]
     assert memory.pending_rewards() == ()
 

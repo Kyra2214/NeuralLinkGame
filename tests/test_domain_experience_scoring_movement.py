@@ -121,12 +121,14 @@ def test_consume_scores_only_own_events_and_counts_metrics():
         _event(9, "collision.resolved", entity_a="x", entity_b="y"),
         _event(10, "desconhecido", individual_id="me"),
     )
-    assert tracker.consume(events, world=None) == 2 + 0 - 1 - 1
-    assert tracker.score == 0
+    # Módulo 05 (2026-12-08): eventos "path.wrong" não geram mais score
+    # nem contagem — julgar o caminho por um controlador externo é proibido.
+    assert tracker.consume(events, world=None) == 2 + 0 - 1
+    assert tracker.score == 1
     assert [e.kind for e in tracker.events] == [
-        "discovery.new", "discovery.known", "path.wrong", "entity.died",
+        "discovery.new", "discovery.known", "entity.died",
     ]
-    assert tracker.metrics.wrong_paths == 1
+    assert tracker.metrics.wrong_paths == 0
     assert tracker.metrics.deaths == 1
     assert tracker.metrics.collisions == 1
     assert tracker.events[0].tick == 1 and tracker.events[0].details == {"individual_id": "me"}
@@ -204,28 +206,6 @@ def test_apply_penalty_validation_and_copy_of_details():
             details={"visit_count": 3},
         )
     assert tracker.score == -4
-
-
-def test_progress_feedback_records_direction_and_validates():
-    tracker = ScoreTracker("me")
-    tracker.apply_progress_feedback(delta=1, tick=1, distance_before=5.0, distance_after=4.0)
-    tracker.apply_progress_feedback(delta=-1, tick=2, distance_before=4.0, distance_after=4.0)
-    assert tracker.score == 0
-    assert tracker.events[0].details == {"distance_before": 5.0, "distance_after": 4.0, "progress": True}
-    assert tracker.events[1].details["progress"] is False
-    assert tracker.events[1].kind == "progress.feedback"
-    good = dict(tick=1, distance_before=1.0, distance_after=1.0)
-    for bad in (
-        dict(delta=0, **good), dict(delta=2, **good), dict(delta=True, **good),
-        dict(delta=1, tick=0, distance_before=1.0, distance_after=1.0),
-        dict(delta=1, tick=1.5, distance_before=1.0, distance_after=1.0),
-        dict(delta=1, tick=1, distance_before=-0.1, distance_after=1.0),
-        dict(delta=1, tick=1, distance_before=1.0, distance_after=float("inf")),
-        dict(delta=1, tick=1, distance_before=float("nan"), distance_after=1.0),
-    ):
-        with pytest.raises(ValueError):
-            tracker.apply_progress_feedback(**bad)
-    assert tracker.score == 0 and len(tracker.events) == 2
 
 
 def test_update_motion_completion_and_serialization():

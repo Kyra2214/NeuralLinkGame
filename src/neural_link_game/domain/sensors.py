@@ -12,7 +12,10 @@ from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
-from neural_link_game.domain.zones import CircularZone, ZoneKind
+from neural_link_game.domain.zones import CircularZone
+from neural_link_game.domain.interface_contract import InterfaceContract
+from neural_link_game.engine.entity import is_goal_entity
+from neural_link_game.engine.events import AccessClass
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +23,32 @@ class SensorDescriptor:
     name: str
     output_size: int
     description: str
+    semantic_version: int = 1
+    unit: str = "normalized"
+    normalization: str = ""
+    parameters: tuple[tuple[str, str], ...] = ()
+    access_class: str = "public"
+
+    def __post_init__(self) -> None:
+        if not self.name or not self.name.strip():
+            raise ValueError("Nome do sensor não pode ser vazio.")
+        if isinstance(self.output_size, bool) or not isinstance(self.output_size, int) or self.output_size < 1:
+            raise ValueError("output_size do sensor deve ser inteiro positivo.")
+        self.contract  # validação centralizada e falha observável
+
+    @property
+    def contract(self) -> InterfaceContract:
+        return InterfaceContract(
+            kind="sensor",
+            contract_id=self.name,
+            version=self.semantic_version,
+            width=self.output_size,
+            semantics=self.description,
+            unit=self.unit,
+            normalization=self.normalization,
+            parameters=self.parameters,
+            access_class=self.access_class,
+        )
 
 
 class Sensor(Protocol):
@@ -48,13 +77,22 @@ class SensorSuite:
     def descriptors(self) -> tuple[SensorDescriptor, ...]:
         return tuple(sensor.descriptor for sensor in self.sensors)
 
+    @property
+    def contracts(self) -> tuple[InterfaceContract, ...]:
+        return tuple(descriptor.contract for descriptor in self.descriptors)
+
     def observe(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
         values: list[float] = []
         for sensor in self.sensors:
             output = sensor.read(world, observer_id)
-            if len(output) != sensor.descriptor.output_size:
+            # A largura é consultada no contrato do sensor, não na dimensão
+            # declarada isoladamente: o contrato é a identidade semântica
+            # do canal (nome, versão, significado, unidade, normalização).
+            if len(output) != sensor.descriptor.contract.width:
                 raise ValueError(
-                    f"Sensor {sensor.descriptor.name} retornou dimensão inesperada."
+                    f"Sensor {sensor.descriptor.name} retornou dimensão inesperada "
+                    f"para o contrato {sensor.descriptor.contract.contract_id} "
+                    f"v{sensor.descriptor.contract.version}."
                 )
             for value in output:
                 if not isfinite(value):
@@ -167,6 +205,25 @@ class SelfStateSensor:
         )
 
 
+# Autorização do ContactSensor (módulo 17): o sensor só lê dois nomes —
+# ``entity.died`` e ``collision.resolved`` — e só dois identificadores
+# (``entity_id``, ``entity_a``/``entity_b``). Os dois são emitidos com
+# classe declarada RESTRICTED (física e cenário), e o conteúdo de
+# ``collision.resolved`` é MISSION_SECRET por causa do vetor numérico
+# ``"normal"`` — por isso o conjunto mínimo é {RESTRICTED,
+# MISSION_SECRET}: sem MISSION_SECRET o sensor deixaria de ver as
+# colisões (a redação por metade esconderia ``entity_a``/``entity_b``
+# junto com o vetor). É autorização do CÓDIGO do sensor, não do
+# indivíduo: a saída é um único bit (contato ou não), nenhum campo do
+# payload é encaminhado ao cérebro. Um evento declarado PUBLIC com
+# conteúdo secreto NÃO chega inteiro aqui (PUBLIC não está no
+# conjunto) — a regra do módulo 10 continua valendo. Estreitar mais
+# exigiria redação por campo (só os identificadores de um evento de
+# conteúdo secreto), o que a redação por metade reutilizada não
+# expressa; fica como follow-up, não como bypass silencioso.
+_CONTACT_SENSOR_ACCESS = frozenset({AccessClass.RESTRICTED, AccessClass.MISSION_SECRET})
+
+
 @dataclass(frozen=True, slots=True)
 class ContactSensor:
     @property
@@ -174,7 +231,7 @@ class ContactSensor:
         return SensorDescriptor("contact", 1, "Indica contato ou morte no passo anterior.")
 
     def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
-        for event in world.recent_events:
+        for event in world.recent_events_for(_CONTACT_SENSOR_ACCESS):
             if event.name == "entity.died" and event.payload.get("entity_id") == observer_id:
                 return (1.0,)
             if event.name == "collision.resolved" and observer_id in {
@@ -186,11 +243,13 @@ class ContactSensor:
 
 
 def _is_goal_entity(entity) -> bool:
-    """Reconhece GOAL pela semântica da zona, não apenas pelo tipo textual."""
-    if entity.entity_type == "goal":
-        return True
-    zone = entity.components.try_get(CircularZone)
-    return zone is not None and zone.kind == ZoneKind.GOAL
+    """Reconhece GOAL pela semântica da zona, não apenas pelo tipo textual.
+
+    Alias local da definição única em :func:`engine.entity.is_goal_entity`
+    (módulo 20): os sensores e o ponto de acesso do ``World`` usam a
+    mesma regra, para não haver duas definições divergentes de "o que é B".
+    """
+    return is_goal_entity(entity)
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,37 +261,11 @@ class GoalVectorSensor:
         return SensorDescriptor("goal_vector", 3, "Direção relativa da chegada somente dentro do alcance.")
 
     def nearest_target(self, world: WorldPort, observer_id: EntityId):
-        """Chegada mais próxima, independentemente do alcance; ``None`` se não houver."""
-        observer = world.get_entity(observer_id)
-        goals = [
-            entity for entity in world.entities
-            if entity.enabled and _is_goal_entity(entity)
-        ]
-        if not goals:
-            return None
-        return min(
-            goals,
-            key=lambda entity: hypot(
-                entity.transform.position.x - observer.transform.position.x,
-                entity.transform.position.y - observer.transform.position.y,
-            ),
-        )
+        """Desativado: uma consulta direta também não pode revelar a localização de B."""
+        raise ValueError("GoalVectorSensor é proibido: B não pode orientar a exploração.")
 
     def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
-        observer = world.get_entity(observer_id)
-        nearest = self.nearest_target(world, observer_id)
-        if nearest is None:
-            return (0.0, 0.0, 1.0)
-        delta = nearest.transform.position - observer.transform.position
-        distance = hypot(delta.x, delta.y)
-        if distance > self.max_distance:
-            return (0.0, 0.0, 1.0)
-        scale = max(self.max_distance, 1e-9)
-        return (
-            max(-1.0, min(1.0, delta.x / scale)),
-            max(-1.0, min(1.0, delta.y / scale)),
-            max(0.0, min(1.0, distance / scale)),
-        )
+        raise ValueError("GoalVectorSensor é proibido: B não pode orientar a exploração.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -602,6 +635,10 @@ def build_sensors_from_config(
     allow_goal_guidance: bool = False,
 ) -> tuple[Sensor, ...]:
     """Constrói sensores configuráveis a partir de metadata versionada da fase."""
+    if type(allow_goal_guidance) is not bool:
+        raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+    if allow_goal_guidance:
+        raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
     if config is None:
         return default_agent_sensors()
     if not isinstance(config, list) or not config:
@@ -654,23 +691,15 @@ def build_sensors_from_config(
                 raise ValueError("maximum_dimension deve ser positivo e finito.")
             sensors.append(BodyDimensionsSensor(float(maximum_dimension)))
         elif sensor_type == "goal_vector":
-            if not allow_goal_guidance:
-                raise ValueError(
-                    "goal_vector exige autorização explícita da fase; "
-                    "B não pode orientar a exploração por padrão."
-                )
-            max_distance = item.get("max_distance", 8.0)
-            if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
-                raise ValueError("max_distance do goal_vector deve ser positivo e finito.")
-            sensors.append(GoalVectorSensor(max_distance=float(max_distance)))
+            raise ValueError("goal_vector é proibido: B não pode orientar a entrada neural.")
         elif sensor_type == "proximity":
             target_types = item.get("target_types", [])
             if not isinstance(target_types, list) or not target_types or any(
                 not isinstance(value, str) or not value for value in target_types
             ):
                 raise ValueError("O sensor proximity exige target_types não vazio.")
-            if "goal" in target_types and not allow_goal_guidance:
-                raise ValueError("proximity para goal exige autorização explícita da fase.")
+            if "goal" in target_types:
+                raise ValueError("proximity para goal é proibido: B não pode orientar a entrada neural.")
             max_distance = item.get("max_distance", 8.0)
             if isinstance(max_distance, bool) or not isinstance(max_distance, (int, float)) or not isfinite(max_distance) or max_distance <= 0:
                 raise ValueError("max_distance do proximity deve ser positivo e finito.")

@@ -1082,7 +1082,10 @@ Exemplo:
 ```python
 from neural_link_game.memory.collective_memory import CollectiveMemory
 
-memory = CollectiveMemory(".neural_link_game/memory/collective.sqlite3")
+memory = CollectiveMemory(
+    ".neural_link_game/memory/collective.sqlite3",
+    experiment_id="experimento-labirinto",
+)
 
 is_new = memory.classify_and_record(
     "corredor-seguro-norte",

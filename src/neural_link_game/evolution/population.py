@@ -126,13 +126,20 @@ def enable_spatial_chat_decision(population: Population, *, seed: int = 0) -> bo
     for index, member in enumerate(population.members):
         episode = member.episode
         old_brain = member.brain
+        # A interface de origem é a atual (sem a decisão de chat); a de
+        # destino é a mesma mais o bloco de 3 entradas ao final. A origem é
+        # identificada pelo episódio — não pelo cérebro, que pode ser legado.
+        source_interface = episode.observation_interface()
         episode.spatial_chat_decision_enabled = True
+        target_interface = episode.observation_interface()
         sensors = episode.agent.get_component(SensorSuite)
         upgraded = expand_brain(
             old_brain,
             sensors.input_size + episode.extra_input_size,
             target_output_size=episode.agent.action_size + episode.extra_output_size,
             seed=seed + index + 1,
+            source_interface=source_interface,
+            target_interface=target_interface,
         )
         episode.attach_brain(upgraded, brain_id=member.brain_id, generation=member.generation)
     interface = dict(population.metadata.get("neural_interface") or {})
@@ -151,6 +158,7 @@ class PopulationFactory:
         population_size: int = REFERENCE_SIZE,
         seed: int = 0,
         population_id: str | None = None,
+        experiment_id: str | None = None,
         simulation_config: SimulationConfig | None = None,
         brain_config: NeuralNetworkConfig | None = None,
         generation: int = 0,
@@ -163,6 +171,8 @@ class PopulationFactory:
     ) -> Population:
         if not isinstance(spatial_chat_decision, bool):
             raise ValueError("spatial_chat_decision deve ser booleano.")
+        if experiment_id is not None and (not isinstance(experiment_id, str) or not experiment_id.strip()):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
         if spatial_chat_decision and (cooperative_message_payload_size or cooperative_role_vocabulary):
             raise ValueError(
                 "A decisão por chat espacial ainda não é compatível com a interface cooperativa."
@@ -214,6 +224,7 @@ class PopulationFactory:
                 phase,
                 config,
                 individual_id=member_id,
+                experiment_id=experiment_id,
                 shared_objective_board=shared_objective_board,
             )
             if episode.agent_id != member_id:
@@ -259,7 +270,10 @@ class PopulationFactory:
                     f"A interface {episode.agent.action_schema} exige "
                     f"{expected_output_size} saídas (ação + comunicação)."
                 )
-            brain = NeuralNetwork(resolved_brain_config, seed=seed + index)
+            brain = NeuralNetwork(
+                resolved_brain_config, seed=seed + index,
+                interface=episode.observation_interface(),
+            )
             episode.attach_brain(
                 brain,
                 brain_id=brain_id,
@@ -284,6 +298,7 @@ class PopulationFactory:
             generation=generation,
             metadata={
                 "seed": seed,
+                "experiment_id": experiment_id,
                 "phase_id": phase.phase_id,
                 "phase_revision": phase.revision,
                 "simulation_seed": config.seed,

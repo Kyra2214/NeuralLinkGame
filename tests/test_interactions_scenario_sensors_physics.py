@@ -8,9 +8,11 @@ from neural_link_game.domain.interactions import (
     Carryable, CarrySlot, Collectible, DoorState, Health, Inventory, PatrolPath, Pushable,
     TeleporterLink, TrapState,
 )
+from neural_link_game.domain.individual import ModularIndividual
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.rectangle_body import RectangleVisual
 from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.domain.zones import CircularZone, ZoneKind
 from neural_link_game.domain.scenario_components import (
     BehaviorComponent, ObjectiveComponent, RuleSetComponent, ScenarioState, ScenarioStateComponent,
 )
@@ -19,6 +21,16 @@ from neural_link_game.domain.sensors import (
     SelfStateSensor, build_sensors_from_config, default_agent_sensor_config, default_agent_sensors,
 )
 from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.events import (
+    AccessClass, issue_evaluator_authorization,
+)
+from neural_link_game.engine.physics import PhysicsSystem
+
+# Módulo 23: o harness verifica a física como avaliador — lê payloads
+# (inclusive "collision.resolved", cujo conteúdo é MISSION_SECRET por
+# causa do vetor "normal" na consequence) e a física assina eventos
+# MISSION_SECRET de zona de objetivo.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.physics_scenarios import (
     circle_circle_scenario, circle_wall_scenario, danger_zone_scenario, world_bounds_scenario,
 )
@@ -361,7 +373,18 @@ def _events(world, physics, steps, name):
         world.begin_step()
         physics.update(world, 1 / 30)
         world.finish_step()
-        found.extend(e for e in world.recent_events if e.name == name)
+        # Leitor autorizado (módulo 17): o harness verifica a física
+        # lendo o payload dos eventos — inclusive ``collision.resolved``,
+        # cujo conteúdo é MISSION_SECRET por causa do vetor ``"normal"``.
+        # A autorização completa é declarada aqui, no ponto de leitura,
+        # em vez de o teste depender da visão pública redigida.
+        found.extend(
+            e
+            for e in world.recent_events_for(
+                frozenset(AccessClass), authorization=AUTH
+            )
+            if e.name == name
+        )
     return found
 
 
@@ -394,3 +417,25 @@ def test_danger_zone_scenario_kills_the_agent_once():
     assert len(deaths) == 1
     assert deaths[0].payload["cause"] == "danger_zone"
     assert deaths[0].payload["zone_id"] == "danger"
+    assert deaths[0].access_class is AccessClass.RESTRICTED
+
+
+def test_goal_zone_events_are_classified_as_mission_secret():
+    world = World()
+    agent = ModularIndividual.create_circle(
+        "agent", transform=Transform2D(position=Vector2(0, 0))
+    )
+    goal = WorldEntity("goal", "zone", Transform2D(position=Vector2(0, 0)))
+    goal.add_component(CircularZone(0.5, ZoneKind.GOAL))
+    world.add_entity(agent)
+    world.add_entity(goal)
+
+    world.begin_step()
+    PhysicsSystem(authorization=AUTH).update(world, 0.1)
+    events = world.finish_step()
+    by_name = {event.name: event for event in events}
+
+    assert by_name["zone.enter"].access_class is AccessClass.MISSION_SECRET
+    assert by_name["goal.reached"].access_class is AccessClass.MISSION_SECRET
+    assert by_name["entity.created"].access_class is AccessClass.RESTRICTED
+    assert by_name["world.step"].access_class is AccessClass.DEBUG

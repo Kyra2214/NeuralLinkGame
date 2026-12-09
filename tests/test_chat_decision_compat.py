@@ -29,12 +29,12 @@ def _members(service):
 
 def test_expand_keeps_movement_identical():
     brain = NeuralNetwork(NeuralNetworkConfig(input_size=4, hidden_layers=(5,), output_size=2), seed=3)
-    bigger = expand_brain(brain, 7, target_output_size=3, seed=9)
+    bigger = expand_brain(brain, 7, target_output_size=3, seed=9, allow_legacy_interface=True)
     obs = (0.1, -0.2, 0.3, 0.4)
     assert bigger.decide(obs + (0.9, -0.9, 0.5))[:2] == brain.decide(obs)
     assert (bigger.input_size, bigger.output_size) == (7, 3)
     with pytest.raises(ValueError):
-        expand_brain(brain, 3)
+        expand_brain(brain, 3, allow_legacy_interface=True)
 
 
 def test_factory_sizes_with_and_without_chat():

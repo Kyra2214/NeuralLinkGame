@@ -16,6 +16,7 @@ from neural_link_game.domain.sensors import (
     RaySensor, SelfStateSensor, Sensor, SensorSuite, SensorDescriptor,
     SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSensor,
 )
+from neural_link_game.domain.interface_contract import InterfaceContract, action_contract
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,10 +56,17 @@ class IndividualSnapshot:
     wheel_base: float = 0.0
     left_command: float = 0.0
     right_command: float = 0.0
+    experiment_id: str | None = None
+    namespace: str | None = None
+    provenance: dict[str, Any] | None = None
+    interface_contracts: dict[str, Any] | None = None
 
     @classmethod
     def capture(cls, individual: ModularIndividual, *, brain_id: str | None = None,
-                generation: int = 0, score: int = 0) -> "IndividualSnapshot":
+                generation: int = 0, score: int = 0,
+                experiment_id: str | None = None, namespace: str | None = None,
+                provenance: dict[str, Any] | None = None,
+                extra_inputs: tuple[dict[str, Any], ...] = ()) -> "IndividualSnapshot":
         circle_visual = individual.components.try_get(CircleVisual)
         rectangle_visual = individual.components.try_get(RectangleVisual)
         circle_collider = individual.components.try_get(CircleCollider)
@@ -103,6 +111,15 @@ class IndividualSnapshot:
             wheel_base=wheel_base,
             left_command=direction_x if body_kind == "rectangle" else 0.0,
             right_command=direction_y if body_kind == "rectangle" else 0.0,
+            experiment_id=experiment_id, namespace=namespace,
+            provenance=dict(provenance) if provenance is not None else None,
+            interface_contracts={
+                "sensor_contracts": [contract.to_dict() for contract in suite.contracts],
+                "action_contract": individual.body_profile.resolved_action_contract.to_dict(),
+                # Blocos extras da observação (mapa, chat, codec): sem eles o
+                # snapshot não identificaria a interface completa do cérebro.
+                "extra_inputs": [dict(block) for block in extra_inputs],
+            },
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -125,6 +142,16 @@ class IndividualSnapshot:
                      "direction": {"x": self.direction_x, "y": self.direction_y}},
             "sensors": list(self.sensors), "brain_id": self.brain_id,
             "generation": self.generation, "score": self.score,
+            "experiment_id": self.experiment_id, "namespace": self.namespace,
+            "provenance": dict(self.provenance) if self.provenance is not None else None,
+            "interface_contracts": (
+                {
+                    "sensor_contracts": [dict(item) for item in self.interface_contracts.get("sensor_contracts", [])],
+                    "action_contract": dict(self.interface_contracts["action_contract"]),
+                    "extra_inputs": [dict(item) for item in self.interface_contracts.get("extra_inputs", [])],
+                }
+                if self.interface_contracts is not None else None
+            ),
         }
 
     @classmethod
@@ -136,10 +163,15 @@ class IndividualSnapshot:
             raise ValueError("Snapshot de indivíduo incompatível.")
         if type(allow_goal_guidance) is not bool:
             raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+        if allow_goal_guidance:
+            raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
         transform, body = data["transform"], data["body"]
         sensors = tuple(dict(item) for item in data["sensors"])
         for sensor in sensors:
             _sensor_from_dict(sensor, allow_goal_guidance=allow_goal_guidance)
+        interface_contracts = _parse_interface_contracts(data.get("interface_contracts"))
+        if interface_contracts is not None:
+            _validate_interface_contracts(interface_contracts, sensors, str(body.get("type", "circle")))
         return cls(
             entity_id=data["entity_id"], position_x=float(transform["position"]["x"]),
             position_y=float(transform["position"]["y"]),
@@ -165,6 +197,10 @@ class IndividualSnapshot:
             wheel_base=float(body.get("wheel_base", 0.0)),
             left_command=float(body.get("left_command", 0.0)),
             right_command=float(body.get("right_command", 0.0)),
+            experiment_id=data.get("experiment_id"),
+            namespace=data.get("namespace"),
+            provenance=(dict(data["provenance"]) if data.get("provenance") is not None else None),
+            interface_contracts=interface_contracts,
         )
 
     def instantiate(
@@ -172,6 +208,8 @@ class IndividualSnapshot:
     ) -> ModularIndividual:
         if type(allow_goal_guidance) is not bool:
             raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+        if allow_goal_guidance:
+            raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
         transform = Transform2D(position=Vector2(self.position_x, self.position_y),
                                 rotation_radians=self.rotation_radians,
                                 scale=Vector2(self.scale_x, self.scale_y))
@@ -179,6 +217,8 @@ class IndividualSnapshot:
             _sensor_from_dict(item, allow_goal_guidance=allow_goal_guidance)
             for item in self.sensors
         )
+        if self.interface_contracts is not None:
+            _validate_interface_contracts(self.interface_contracts, self.sensors, self.body_kind)
         if self.body_kind == "rectangle":
             individual = ModularIndividual.create_rectangle(
                 self.entity_id, transform=transform, width=self.visual_width,
@@ -205,8 +245,91 @@ class IndividualSnapshot:
         if differential is not None:
             differential.left_command, differential.right_command = self.left_command, self.right_command
         if self.brain_id is not None and brain_repository is not None:
-            individual.attach_brain(brain_repository.load(self.brain_id))
+            brain = brain_repository.load(self.brain_id)
+            brain_interface = getattr(brain, "interface", None)
+            if brain_interface is not None and self.interface_contracts is not None:
+                # O cérebro declara uma interface: ela precisa ser a mesma
+                # que o snapshot registrou para este indivíduo.
+                from neural_link_game.domain.interface_contract import (
+                    build_interface,
+                    interface_signature,
+                )
+                snapshot_interface = build_interface(
+                    [InterfaceContract.from_dict(item) for item in
+                     self.interface_contracts["sensor_contracts"]],
+                    InterfaceContract.from_dict(self.interface_contracts["action_contract"]),
+                    self.interface_contracts.get("extra_inputs", ()),
+                )
+                if interface_signature(brain_interface) != interface_signature(snapshot_interface):
+                    raise ValueError(
+                        "Contratos semânticos do cérebro incompatíveis com o snapshot."
+                    )
+            # Cérebro legado sem interface: só é aceito porque o snapshot o
+            # identifica explicitamente (indivíduo, experimento, namespace e
+            # contratos validados contra os sensores restaurados acima).
+            # Sem snapshot com contratos, a restauração não identifica a
+            # interface e o attach recusa.
+            individual.attach_brain(
+                brain,
+                extra_inputs=tuple(
+                    dict(item) for item in
+                    (self.interface_contracts or {}).get("extra_inputs", [])
+                ),
+                allow_legacy_interface=brain_interface is None
+                and self.interface_contracts is not None,
+            )
         return individual
+
+
+def _parse_interface_contracts(data: Any) -> dict[str, Any] | None:
+    """Lê contratos persistidos; ausência mantém compatibilidade legada explícita."""
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ValueError("interface_contracts do snapshot deve ser um objeto.")
+    sensor_data = data.get("sensor_contracts")
+    action_data = data.get("action_contract")
+    if not isinstance(sensor_data, list) or not isinstance(action_data, dict):
+        raise ValueError("interface_contracts deve conter contratos de sensores e ação.")
+    sensors = [InterfaceContract.from_dict(item) for item in sensor_data]
+    action = InterfaceContract.from_dict(action_data)
+    if any(contract.kind != "sensor" for contract in sensors) or action.kind != "action":
+        raise ValueError("interface_contracts contém kind incompatível.")
+    extra_inputs = data.get("extra_inputs", [])
+    if not isinstance(extra_inputs, list) or any(
+        not isinstance(item, dict) or not isinstance(item.get("name"), str)
+        or not isinstance(item.get("width"), int) or item["width"] < 1
+        for item in extra_inputs
+    ):
+        raise ValueError("extra_inputs do snapshot deve ser uma lista de blocos nomeados.")
+    return {
+        "sensor_contracts": [contract.to_dict() for contract in sensors],
+        "action_contract": action.to_dict(),
+        "extra_inputs": [dict(item) for item in extra_inputs],
+    }
+
+
+def _validate_interface_contracts(
+    contracts: dict[str, Any], sensors: tuple[dict[str, Any], ...], body_kind: str
+) -> None:
+    """Compara o significado completo, e não apenas dimensão/nome, antes de restaurar."""
+    restored_sensors = tuple(_sensor_from_dict(item) for item in sensors)
+    actual_sensor_contracts = [sensor.descriptor.contract for sensor in restored_sensors]
+    stored_sensor_contracts = [InterfaceContract.from_dict(item) for item in contracts["sensor_contracts"]]
+    if [contract.signature() for contract in stored_sensor_contracts] != [
+        contract.signature() for contract in actual_sensor_contracts
+    ]:
+        raise ValueError("Contratos semânticos dos sensores incompatíveis com o snapshot.")
+    action_schema = {
+        "circle": "direction_xy_v1",
+        "rectangle": "differential_drive_v1",
+    }.get(body_kind)
+    if action_schema is None:
+        raise ValueError(f"Tipo de corpo desconhecido para contrato de ação: {body_kind!r}.")
+    stored_action = InterfaceContract.from_dict(contracts["action_contract"])
+    actual_action = action_contract(action_schema, 2, semantics="saídas de ação do corpo")
+    if stored_action.signature() != actual_action.signature():
+        raise ValueError("Contrato semântico da ação incompatível com o snapshot.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,6 +370,8 @@ def _sensor_from_dict(
 ) -> Sensor:
     if type(allow_goal_guidance) is not bool:
         raise ValueError("allow_goal_guidance deve ser booleano explícito.")
+    if allow_goal_guidance:
+        raise ValueError("allow_goal_guidance=true é proibido: B não pode orientar a entrada neural.")
     sensor_type = data["type"]
     if sensor_type in {"semantic_memory_features", "learned_skill_features", "collective_semantic_features"}:
         return _SnapshotMemoryFeatureSensor(sensor_type, int(data.get("feature_count", 3)))
@@ -255,8 +380,10 @@ def _sensor_from_dict(
     if sensor_type == "contact": return ContactSensor()
     if sensor_type == "body_dimensions": return BodyDimensionsSensor(data.get("maximum_dimension", 4.0))
     if sensor_type == "goal_vector":
-        if not allow_goal_guidance:
-            raise ValueError("GoalVectorSensor exige autorização contextual explícita.")
-        return GoalVectorSensor(data.get("max_distance", 8.0))
-    if sensor_type == "proximity": return ProximitySensor(tuple(data.get("target_types", ())), data.get("max_distance", 8.0))
+        raise ValueError("GoalVectorSensor é proibido: autorização não pode expor B.")
+    if sensor_type == "proximity":
+        target_types = tuple(data.get("target_types", ()))
+        if "goal" in target_types:
+            raise ValueError("proximity para goal é proibido: B não pode orientar a entrada neural.")
+        return ProximitySensor(target_types, data.get("max_distance", 8.0))
     raise ValueError(f"Tipo de sensor desconhecido: {sensor_type}")

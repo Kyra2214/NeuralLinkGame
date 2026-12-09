@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pytest
 
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.memory.collective_memory import CollectiveMemory
+
+
+# Capability do avaliador (módulo 33): search() bruta só com ela.
+AUTH = issue_evaluator_authorization()
 
 
 def _report(memory, individual_id, episode_id, tick):
@@ -25,7 +30,7 @@ def _report(memory, individual_id, episode_id, tick):
 
 
 def test_two_distinct_individuals_are_required_for_validation_and_reward(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
 
     assert _report(memory, "agent-a", "life-a", 10) is True
     assert memory.is_validated(
@@ -57,7 +62,7 @@ def test_two_distinct_individuals_are_required_for_validation_and_reward(tmp_pat
     assert rewards[0]["amount"] == 2
 
 def test_promotion_uses_first_complete_independent_evidence_payload(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     memory.classify_and_record(
         "safe-route",
         phase_id="phase-a",
@@ -105,7 +110,7 @@ def test_promotion_uses_first_complete_independent_evidence_payload(tmp_path):
 
 
 def test_spatial_cell_is_global_across_decision_contexts(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     metadata = {
         "state": {"sensor": [0.1]},
         "action": {"move": [1.0, 0.0]},
@@ -121,7 +126,7 @@ def test_spatial_cell_is_global_across_decision_contexts(tmp_path):
         individual_id="agent-b", generation=0, episode_id="life-b", tick=2,
         context_id="context-b", metadata=metadata, validated=True,
     ) is False
-    assert len(memory.search(phase_id="phase-a", phase_revision=1)) == 1
+    assert len(memory.search(phase_id="phase-a", phase_revision=1, authorization=AUTH)) == 1
     assert memory.is_validated(
         "spatial-cell:3:4", phase_id="phase-a", phase_revision=1,
         context_id="context-b",
@@ -132,10 +137,11 @@ def test_spatial_cell_is_global_across_decision_contexts(tmp_path):
 
 
 def test_manual_validation_cannot_bypass_two_independent_sources(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _report(memory, "agent-a", "life-a", 10)
     record = memory.search(
-        phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        phase_id="phase-a", phase_revision=1, context_id="sector-a",
+        authorization=AUTH,
     )[0]
 
     with pytest.raises(ValueError, match="duas confirmações"):
@@ -149,7 +155,7 @@ def test_manual_validation_cannot_bypass_two_independent_sources(tmp_path):
 
 
 def test_non_eligible_candidate_does_not_count_as_confirmation(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     memory.classify_and_record(
         "safe-route",
         phase_id="phase-a",
@@ -170,7 +176,7 @@ def test_non_eligible_candidate_does_not_count_as_confirmation(tmp_path):
 
 
 def test_duplicate_evidence_can_be_promoted_to_independent_confirmation(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     evidence = {
         "state": {"sensor": [0.1, 0.2], "sample": 10},
         "action": {"move": [0.0, 1.0]},

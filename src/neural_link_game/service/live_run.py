@@ -23,7 +23,11 @@ import pickle
 from time import monotonic
 from typing import Any
 
-from neural_link_game.engine.events import WorldEvent
+from neural_link_game.engine.events import (
+    AccessClass,
+    WorldEvent,
+    issue_evaluator_authorization,
+)
 from neural_link_game.core.hard_memory_limit import apply_hard_memory_limit, release_hard_memory_limit
 from neural_link_game.core.memory_usage import process_resident_memory_bytes
 from neural_link_game.domain.movement import DirectionalMovement
@@ -91,6 +95,10 @@ class LiveRun:
         self.population = population
         self.seed = seed
         self.generation = population.generation
+        # Papel de avaliador (módulo 23): o LiveRun é o operador ao vivo —
+        # emite a sua própria capability para os coletores por membro
+        # (assinatura {PUBLIC, INDIVIDUAL, RESTRICTED}).
+        self._evaluator_authorization = issue_evaluator_authorization()
         self.ticks = 0
         self.finished = False
         self.cycle: EvolutionCycleResult | None = None
@@ -140,7 +148,19 @@ class LiveRun:
                 self._pending.append((member_id, event))
 
             bus = member.episode.world.events
-            bus.subscribe("*", collect)
+            # Visão do operador: digere discovery.* (INDIVIDUAL) e
+            # entity.died (RESTRICTED) do próprio membro. Eventos
+            # MISSION_SECRET (objetivos, goal.reached, phase.won) e DEBUG
+            # não são digeridos e não são recebidos.
+            # Módulo 23: a assinatura acima de PUBLIC exige a capability
+            # do avaliador — o LiveRun é o operador e a emite na construção.
+            # Módulo 27 (C-1): o coletor declara o seu membro — só
+            # recebe o conteúdo INDIVIDUAL desse membro, mesmo que um dia
+            # o mesmo handler seja assinado noutro bus.
+            bus.subscribe("*", collect, allowed_access={
+                AccessClass.PUBLIC, AccessClass.INDIVIDUAL, AccessClass.RESTRICTED,
+            }, authorization=self._evaluator_authorization,
+                recipient_id=member_id)
             self._handlers.append((bus, collect))
 
     def _detach_collectors(self) -> None:
@@ -171,7 +191,12 @@ class LiveRun:
                 continue
             if event.name == "discovery.new" and payload.get("individual_id") == member_id:
                 discovery_id = str(payload.get("discovery_id", ""))
-                kind, _, rest = discovery_id.partition(":")
+                # Módulo 21: o bus carrega a identidade espacial como
+                # referência opaca ("cell-discovery:<digest>") — o tipo
+                # vem no campo explícito "discovery_kind" (com fallback
+                # ao particionamento do id, para eventos legados).
+                kind = str(payload.get("discovery_kind") or "") or discovery_id.partition(":")[0]
+                _, _, rest = discovery_id.partition(":")
                 if kind == "spatial-cell":
                     count = self._new_cells[member_id] = self._new_cells[member_id] + 1
                     if count in _CELL_MILESTONES or count % 10 == 0:
@@ -224,8 +249,12 @@ class LiveRun:
     def _digest_chat_messages(self) -> list[dict[str, Any]]:
         """Alertas que os indivíduos publicam no canal coletivo (só os que mudam o comportamento)."""
         lines: list[dict[str, Any]] = []
+        # Módulo 24: o digest do operador lê como "operator" — só o que
+        # é transmitido PUBLIC (os alertas do canal coletivo). Mensagens
+        # INDIVIDUAL alheias e linhas legadas não chegam aqui.
         messages = self.memory.read_all_messages(
-            map_id=self.map_id, after_message_id=self._chat_cursor, limit=500
+            map_id=self.map_id, reader_id="operator",
+            after_message_id=self._chat_cursor, limit=500,
         )
         for message in messages:
             self._chat_cursor = max(self._chat_cursor, int(message["message_id"]))
@@ -535,6 +564,9 @@ class TemporalLiveRun(LiveRun):
         self.finished = False
         self.cycle = None
         self.memory = memory
+        # Papel de avaliador (módulo 23): como o __init__ não chama
+        # super(), a capability é emitida aqui também (ver LiveRun).
+        self._evaluator_authorization = issue_evaluator_authorization()
         self.state_repository = LifecycleStateRepository(state_path) if state_path is not None else None
         self._chat = deque(maxlen=CHAT_BUFFER)
         self._labels = {member.member_id: label_for(i) for i, member in enumerate(population.members)}

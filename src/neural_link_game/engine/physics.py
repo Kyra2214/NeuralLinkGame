@@ -11,7 +11,18 @@ from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_movement import DifferentialDriveMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
 from neural_link_game.domain.zones import CircularZone, ZoneKind
+from neural_link_game.engine.events import AccessClass, EvaluatorAuthorization
 from neural_link_game.engine.world import World
+
+
+# Autorização da física (módulo 20): o PhysicsSystem precisa ver TODAS as
+# entidades — inclusive a zona de objetivo — para detectar a entrada na
+# zona e emitir ``goal.reached``. É função do avaliador (a física define
+# o mundo, não alimenta o cérebro): a decisão sai como evento
+# MISSION_SECRET e estado, nunca como posição. A visão padrão de
+# ``world.entities`` exclui B; a física declara a autorização completa
+# em cada ponto de leitura, como o runner, os objetivos e o cenário.
+_EVALUATOR_ACCESS = frozenset(AccessClass)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,8 +51,17 @@ class Contact:
 class PhysicsSystem:
     """Integra movimento e resolve contatos de círculos com círculos/retângulos."""
 
-    def __init__(self, bounds: WorldBounds | None = None) -> None:
+    def __init__(
+        self,
+        bounds: WorldBounds | None = None,
+        authorization: EvaluatorAuthorization | None = None,
+    ) -> None:
         self.bounds = bounds
+        # Capability do avaliador (módulo 23): sem ela, o sistema não
+        # assina MISSION_SECRET (``goal.reached``) — o runner a entrega
+        # na construção; construído sem ela, só publica
+        # PUBLIC/INDIVIDUAL/RESTRICTED.
+        self._authorization = authorization
         self._active_zone_contacts: set[tuple[str, str]] = set()
         self.last_contacts: tuple[Contact, ...] = ()
         self.last_candidate_pairs = 0
@@ -51,7 +71,9 @@ class PhysicsSystem:
         """Avança um tick em subpassos para impedir atravessar obstáculos."""
         if not isfinite(delta_seconds) or delta_seconds < 0:
             raise ValueError("delta_seconds deve ser finito e não negativo.")
-        entities = tuple(entity for entity in world.entities if entity.enabled)
+        entities = tuple(
+            entity for entity in world.entities_for(_EVALUATOR_ACCESS) if entity.enabled
+        )
         max_displacement = 0.0
         for entity in entities:
             body = entity.components.try_get(PhysicsBody)
@@ -70,7 +92,9 @@ class PhysicsSystem:
         self.last_contacts = tuple(all_contacts)
 
     def _update_substep(self, world: World, delta_seconds: float) -> None:
-        entities = tuple(entity for entity in world.entities if entity.enabled)
+        entities = tuple(
+            entity for entity in world.entities_for(_EVALUATOR_ACCESS) if entity.enabled
+        )
 
         for entity in entities:
             body = entity.components.try_get(PhysicsBody)
@@ -165,15 +189,28 @@ class PhysicsSystem:
         self._process_zones(world, zone_actors, entities)
         self.last_contacts = tuple(contacts)
         for contact in contacts:
+            # Módulo 23: o payload carrega só a identidade da colisão
+            # (participantes, penetração, causa — conteúdo PUBLIC); a
+            # geometria (vetor normal, lista de 2 floats) vive na
+            # consequence — a classificação unificada trata qualquer lista
+            # de 2 números como forma sensível (falha fechada, módulo 01),
+            # então o normal no payload tornava o evento inteiro secreto e
+            # o ContactSensor (lado do indivíduo, sem capability) deixava
+            # de detectar a colisão. A redação é por metade (módulo 16):
+            # sem capability, o sensor vê os participantes e o avaliador
+            # (com capability) vê também a geometria. Nenhum leitor em
+            # src lia payload["normal"] — o ScoreTracker só lê
+            # entity_a/entity_b.
             world.emit_event(
                 "collision.resolved",
                 {
                     "entity_a": contact.entity_a,
                     "entity_b": contact.entity_b,
-                    "normal": [contact.normal.x, contact.normal.y],
                     "penetration": contact.penetration,
                     "cause": contact.cause,
                 },
+                consequence={"normal": [contact.normal.x, contact.normal.y]},
+                access_class=AccessClass.RESTRICTED,
             )
 
     def reset(self) -> None:
@@ -554,15 +591,26 @@ class PhysicsSystem:
                         "zone_id": zone_entity.entity_id,
                         "zone_kind": zone.kind.value,
                     },
+                    access_class=(
+                        AccessClass.MISSION_SECRET
+                        if zone.kind == ZoneKind.GOAL
+                        else AccessClass.RESTRICTED
+                    ),
+                    # Módulo 23: "zone.enter" numa zona GOAL é assinado
+                    # MISSION_SECRET — exige a capability do avaliador.
+                    authorization=self._authorization,
                 )
                 if zone.kind == ZoneKind.DANGER and zone_entity.components.try_get(TrapState) is None:
                     world.emit_event(
                         "entity.died",
                         {"entity_id": individual.entity_id, "cause": "danger_zone", "zone_id": zone_entity.entity_id},
+                        access_class=AccessClass.RESTRICTED,
                     )
                 elif zone.kind == ZoneKind.GOAL:
                     world.emit_event(
                         "goal.reached",
                         {"entity_id": individual.entity_id, "zone_id": zone_entity.entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
+                        authorization=self._authorization,
                     )
         self._active_zone_contacts = current_contacts

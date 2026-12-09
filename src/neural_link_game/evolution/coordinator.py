@@ -47,6 +47,29 @@ class EvolutionCycleResult:
     execution_summary: dict[str, Any]
 
 
+@dataclass(slots=True)
+class _EpisodePersistenceHandler:
+    """Callback serializável usado também por snapshots de sessões ao vivo."""
+
+    repository: EpisodeMemoryRepository
+    episode: Any
+    episode_id: str
+    individual_id: str
+    generation: int
+    phase_id: str
+    phase_revision: str | int
+
+    def __call__(self) -> None:
+        self.repository.save_episode(
+            episode_id=self.episode_id,
+            individual_id=self.individual_id,
+            generation=self.generation,
+            phase_id=self.phase_id,
+            phase_revision=self.phase_revision,
+            result=self.episode.result(),
+        )
+
+
 class EvolutionCoordinator:
     def __init__(
         self,
@@ -89,6 +112,13 @@ class EvolutionCoordinator:
         self.checkpoints = checkpoint_repository
         if (experiment_repository is None) != (experiment_id is None):
             raise ValueError("experiment_repository e experiment_id devem ser fornecidos juntos.")
+        if experiment_id is not None and (
+            episode_memory_repository is None
+            or episode_memory_repository.experiment_id != experiment_id
+        ):
+            raise ValueError(
+                "Experimento gerenciado exige EpisodeMemoryRepository vinculado ao mesmo experiment_id."
+            )
         self.experiment_repository = experiment_repository
         self.experiment_id = experiment_id
         self.recovery_journal = recovery_journal
@@ -144,6 +174,13 @@ class EvolutionCoordinator:
     ) -> dict[str, Any]:
         from neural_link_game.lab.metadata import ExperimentMetadataBuilder
 
+        if (
+            self.episode_memory is None
+            or self.episode_memory.experiment_id != experiment_id
+        ):
+            raise ValueError(
+                "Experimento gerenciado exige EpisodeMemoryRepository vinculado ao experiment_id iniciado."
+            )
         metadata = ExperimentMetadataBuilder.build(
             initial_population,
             self,
@@ -381,15 +418,14 @@ class EvolutionCoordinator:
                     if self.memory_replay_enabled
                     else None
                 )
-                member.episode.completion_handler = (
-                    lambda member=member: self.episode_memory.save_episode(
-                        episode_id=member.episode.episode_id,
-                        individual_id=member.member_id,
-                        generation=member.generation,
-                        phase_id=member.episode.phase.phase_id,
-                        phase_revision=member.episode.phase.revision,
-                        result=member.episode.result(),
-                    )
+                member.episode.completion_handler = _EpisodePersistenceHandler(
+                    repository=self.episode_memory,
+                    episode=member.episode,
+                    episode_id=member.episode.episode_id,
+                    individual_id=member.member_id,
+                    generation=member.generation,
+                    phase_id=member.episode.phase.phase_id,
+                    phase_revision=member.episode.phase.revision,
                 )
 
     def create_runner(self, population: Population) -> PopulationRunner:

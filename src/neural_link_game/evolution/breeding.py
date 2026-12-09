@@ -93,6 +93,7 @@ class PopulationBreeder:
             population_size=size,
             seed=seed,
             population_id=next_population_id,
+            experiment_id=population.metadata.get("experiment_id"),
             simulation_config=simulation_config,
             brain_config=brain_config,
             generation=next_generation,

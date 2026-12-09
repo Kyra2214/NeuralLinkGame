@@ -8,11 +8,11 @@ from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 class CooperativeDecisionCodecTests(unittest.TestCase):
     def test_observation_has_fixed_width_and_sender_encoding(self):
         bus = TeamCommunicationBus()
-        bus.publish(sender_id="scout", recipient_id="carrier", tick=5, payload=(0.5, -0.25))
         codec = CooperativeDecisionCodec(
             bus, ("scout", "carrier"), "carrier",
             local_input_size=3, action_size=2, message_payload_size=2, max_messages=2,
         )
+        bus.publish(sender_id="scout", recipient_id="carrier", tick=5, payload=(0.5, -0.25), payload_contract=codec.payload_contract)
         values = codec.encode_observation((1, 2, 3), tick=5)
         self.assertEqual(len(values), codec.input_size)
         self.assertEqual(values[:3], (1.0, 2.0, 3.0))

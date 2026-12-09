@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.population_runner import PopulationRunner
 from neural_link_game.examples.reference_maps import create_simple_route_phase
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
@@ -43,7 +44,8 @@ def test_defaults_use_one_persistent_connection_with_normal_synchronous(tmp_path
     assert memory.persistent_connection is True and memory.synchronous == "NORMAL"
     _observe(memory, 1)
     _observe(memory, 2)
-    memory.get_known_cells(map_id=MAP_ID)
+    # Módulo 26 (E3): leitura com identidade (as observações são de "a").
+    memory.get_known_cells(map_id=MAP_ID, reader_id="a")
     with memory._raw() as connection:
         assert connection.execute("PRAGMA synchronous").fetchone()[0] == 1  # NORMAL
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
@@ -82,7 +84,7 @@ def test_a_round_commits_all_writes_in_one_transaction(tmp_path):
         assert _count(path, "cell_observations") == 0
         assert _count(path, "collective_messages") == 0
         # ...mas quem escreve enxerga as próprias gravações.
-        assert len(memory.read_all_messages(map_id=MAP_ID)) == 5
+        assert len(memory.read_all_messages(map_id=MAP_ID, reader_id="operator")) == 5
         assert memory.get_cell_knowledge(map_id=MAP_ID, cell_x=3, cell_y=0) is not None
         assert memory.stats()["round_open"] is True
     assert _count(path, "cell_observations") == 5
@@ -175,7 +177,7 @@ def test_counters_report_operations_rows_and_time(tmp_path):
     with memory.round():
         _observe(memory, 1)
         _say(memory, 1)
-        memory.read_all_messages(map_id=MAP_ID)
+        memory.read_all_messages(map_id=MAP_ID, reader_id="operator")
     stats = memory.stats()
     json.dumps(stats)
     totals = stats["totals"]
@@ -219,7 +221,7 @@ def test_close_commits_and_the_memory_reopens_on_demand(tmp_path):
     _observe(memory, 2, cell_x=2)  # reabre sozinha
     memory.close()
     reopened = WorldKnowledgeMemory(path)
-    assert len(reopened.get_known_cells(map_id=MAP_ID)) == 2
+    assert len(reopened.get_known_cells(map_id=MAP_ID, reader_id="a")) == 2
     reopened.close()
 
 
@@ -277,3 +279,79 @@ def test_live_service_uses_one_connection_and_at_most_one_transaction_per_round(
     assert storage["rounds"]["avg_transactions"] <= 1.0
     assert storage["totals"]["connections_opened"] == 1
     assert storage["last_round"]["connections_opened"] == 0
+
+
+def test_collective_chat_persists_access_class_and_rejects_restricted_data(tmp_path):
+    memory = WorldKnowledgeMemory(tmp_path / "world.sqlite3", experiment_id="exp-a")
+    message_id = memory.publish_message(
+        map_id=MAP_ID, sender_id="a", generation=0, episode_id="e1", tick=1,
+        message_type="private-result", payload={"result": "ok"},
+        recipient_id="b", access_class=AccessClass.INDIVIDUAL,
+    )
+    message = memory.read_messages(map_id=MAP_ID, reader_id="b")[0]
+    assert message["message_id"] == message_id
+    assert message["access_class"] == "individual"
+    assert memory.read_messages(map_id=MAP_ID, reader_id="c") == ()
+    with pytest.raises(ValueError, match="Classes restritas"):
+        memory.publish_message(
+            map_id=MAP_ID, sender_id="a", generation=0, episode_id="e1", tick=2,
+            message_type="secret", payload={"result": "hidden"},
+            access_class=AccessClass.MISSION_SECRET,
+        )
+
+
+def test_world_knowledge_namespace_is_enforced_on_reopen(tmp_path):
+    path = tmp_path / "world.sqlite3"
+    WorldKnowledgeMemory(path, experiment_id="exp-a")
+    WorldKnowledgeMemory(path, experiment_id="exp-a")
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path, experiment_id="exp-b")
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path)
+
+
+def test_legacy_world_knowledge_history_requires_explicit_adoption(tmp_path):
+    path = tmp_path / "legacy-world.sqlite3"
+    legacy = WorldKnowledgeMemory(path)
+    message_id = legacy.publish_message(
+        map_id=MAP_ID, sender_id="legacy-agent", generation=0,
+        episode_id="legacy-episode", tick=3, message_type="observation",
+        payload={"finding": "kept"},
+    )
+    legacy.close()
+
+    with pytest.raises(ValueError, match="não pode receber experiment_id retroativamente"):
+        WorldKnowledgeMemory(path, experiment_id="exp-a")
+
+    adopted = WorldKnowledgeMemory(
+        path, experiment_id="exp-a", allow_legacy_namespace_adoption=True
+    )
+    messages = adopted.read_messages(map_id=MAP_ID, reader_id="reader")
+    assert [message["message_id"] for message in messages] == [message_id]
+    assert messages[0]["payload"] == {"finding": "kept"}
+    adopted.close()
+
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+        ).fetchone() == ("exp-a",)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM collective_messages"
+        ).fetchone() == (1,)
+
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path, experiment_id="exp-b")
+
+
+def test_legacy_namespace_adoption_requires_explicit_single_database_context(tmp_path):
+    with pytest.raises(ValueError, match="experiment_id explícito"):
+        WorldKnowledgeMemory(
+            tmp_path / "world.sqlite3", allow_legacy_namespace_adoption=True
+        )
+    with pytest.raises(ValueError, match="um único arquivo"):
+        WorldKnowledgeMemory(
+            tmp_path / "world.sqlite3",
+            chat_database_path=tmp_path / "chat.sqlite3",
+            experiment_id="exp-a",
+            allow_legacy_namespace_adoption=True,
+        )

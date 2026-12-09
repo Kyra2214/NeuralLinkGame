@@ -94,6 +94,7 @@ def test_memory_context_is_not_used_as_a_prescribed_action(tmp_path):
             output_size=runner.agent.action_size,
         ),
         seed=17,
+        interface=runner.observation_interface(),
     )
     runner.attach_brain(network, brain_id="memory-sensor-integration")
     neural_action = runner.decide(observation)
@@ -202,6 +203,7 @@ def test_parent_knowledge_is_inherited_retrieved_by_context_and_reaches_child_br
                 output_size=child_runner.agent.action_size,
             ),
             seed=29,
+            interface=child_runner.observation_interface(),
         )
         child_runner.attach_brain(network, brain_id="inherited-memory-child")
         action = child_runner.decide(child_observation)
@@ -223,7 +225,7 @@ def test_population_executor_wires_inherited_memory_into_real_child_life(tmp_pat
     world_knowledge = WorldKnowledgeMemory(
         manager.heritage_path, chat_database_path=manager.chat_path
     )
-    collective = CollectiveMemory(tmp_path / "collective.sqlite3")
+    collective = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     try:
         phase = create_single_goal_400_phase()
         parent = _make_life(
@@ -378,11 +380,14 @@ def test_legacy_brain_expands_into_always_active_a_to_b_dimensions():
     observation = (0.1, -0.2, 0.3, -0.4, 0.5)
     legacy_action = legacy.forward(observation)
 
+    # Cérebro legado sem interface: a expansão aqui é mecânica de pesos,
+    # identificada explicitamente pelo flag.
     expanded = expand_brain(
         legacy,
         target_input_size=33,
         target_output_size=4,
         seed=404,
+        allow_legacy_interface=True,
     )
 
     assert expanded.config.input_size == 33

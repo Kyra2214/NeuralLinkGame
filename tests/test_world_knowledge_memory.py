@@ -1,5 +1,6 @@
 import pytest
 
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
 
 
@@ -69,7 +70,11 @@ def test_get_known_cells_lists_shared_environment_knowledge(tmp_path):
         attributes={"color": "brown"}, individual_id="I2",
         generation=1, episode_id="episode-I2", tick=12,
     )
-    cells = memory.get_known_cells(map_id="fire-red:map-1")
+    # Módulo 26 (E3): a lista integral é só do avaliador.
+    cells = memory.get_known_cells(
+        map_id="fire-red:map-1", reader_id="operator",
+        authorization=issue_evaluator_authorization(),
+    )
     assert [(cell["cell"]["x"], cell["cell"]["y"]) for cell in cells] == [
         (200, 0), (201, 0)
     ]

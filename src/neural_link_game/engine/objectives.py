@@ -20,7 +20,20 @@ from neural_link_game.cooperation.team import SharedObjectiveBoard
 from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.engine.events import AccessClass, EvaluatorAuthorization
 from neural_link_game.engine.world import World
+
+
+# Autorização do avaliador de objetivos (módulo 17): o ObjectiveSystem
+# DECIDE o sucesso da missão — falha a fase em ``entity.died``,
+# avalia AVOID em ``collision.resolved`` (conteúdo MISSION_SECRET pelo
+# vetor ``"normal"``) e casa condições de evento de qualquer nome
+# (inclusive ``goal.reached``, declarado MISSION_SECRET). É função do
+# avaliador, não entrada do indivíduo: a decisão sai como estado da
+# fase (``"won"``/``"failed"``) e escore, nunca como conteúdo de
+# evento. Autorização completa declarada em cada ponto de leitura —
+# o mesmo padrão do runner (``episode.py``) e do recorder (módulo 16).
+_EVALUATOR_ACCESS = frozenset(AccessClass)
 
 
 class ObjectiveSystem:
@@ -29,6 +42,7 @@ class ObjectiveSystem:
         shared_objective_board: SharedObjectiveBoard | None = None,
         member_id: str | None = None,
         claim_lease_ticks: int = 60,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> None:
         if not agent_entity_id:
             raise ValueError("agent_entity_id não pode ser vazio.")
@@ -36,6 +50,12 @@ class ObjectiveSystem:
         self.agent_entity_id = agent_entity_id
         self.shared_objective_board = shared_objective_board
         self.member_id = member_id or agent_entity_id
+        # Capability do avaliador (módulo 23): sem ela, o sistema não
+        # assina MISSION_SECRET (``objective.*``/``phase.won``) nem lê
+        # eventos inteiros acima de PUBLIC — o runner a entrega na
+        # construção; construído sem ela, o sistema só publica
+        # PUBLIC/INDIVIDUAL/RESTRICTED e lê visões redigidas.
+        self._authorization = authorization
         if isinstance(claim_lease_ticks, bool) or not isinstance(claim_lease_ticks, int) or claim_lease_ticks < 1:
             raise ValueError("claim_lease_ticks deve ser inteiro positivo.")
         self.claim_lease_ticks = claim_lease_ticks
@@ -64,7 +84,7 @@ class ObjectiveSystem:
         if any(
             event.name == "entity.died"
             and event.payload.get("entity_id") == self.agent_entity_id
-            for event in world.recent_events
+            for event in world.recent_events_for(_EVALUATOR_ACCESS, authorization=self._authorization)
         ):
             self._fail(world, "agent_died")
             return
@@ -113,6 +133,8 @@ class ObjectiveSystem:
                 world.emit_event(
                     "objective.started",
                     {"objective_id": objective.objective_id, "agent_id": self.agent_entity_id},
+                    access_class=AccessClass.MISSION_SECRET,
+                    authorization=self._authorization,
                 )
 
             result = self._evaluate_objective(world, agent, objective, delta_seconds)
@@ -123,12 +145,16 @@ class ObjectiveSystem:
                     world.emit_event(
                         "objective.attempt_failed",
                         {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
+                        authorization=self._authorization,
                     )
                 else:
                     self.statuses[objective_id] = ObjectiveStatus.FAILED
                     world.emit_event(
                         "objective.failed",
                         {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
+                        authorization=self._authorization,
                     )
             elif result is True and self._conditions_match(
                 world, agent, objective.postconditions, objective.postcondition_mode
@@ -143,6 +169,8 @@ class ObjectiveSystem:
                     world.emit_event(
                         "objective.completed",
                         {"objective_id": objective_id, "agent_id": self.agent_entity_id},
+                        access_class=AccessClass.MISSION_SECRET,
+                        authorization=self._authorization,
                     )
                 elif self.shared_objective_board.is_completed(objective_id):
                     self.statuses[objective_id] = ObjectiveStatus.COMPLETED
@@ -154,6 +182,8 @@ class ObjectiveSystem:
             world.emit_event(
                 "phase.won",
                 {"agent_id": self.agent_entity_id, "elapsed_seconds": self.total_elapsed},
+                access_class=AccessClass.MISSION_SECRET,
+                authorization=self._authorization,
             )
         elif self._graph_impossible():
             self._fail(world, "objectives_unreachable")
@@ -179,7 +209,11 @@ class ObjectiveSystem:
         self.phase_state = "running"
         self.total_elapsed = 0.0
         if world is not None:
-            world.emit_event("phase.restarted", {"agent_id": self.agent_entity_id})
+            world.emit_event(
+                "phase.restarted", {"agent_id": self.agent_entity_id},
+                access_class=AccessClass.MISSION_SECRET,
+                authorization=self._authorization,
+            )
 
     def inspect(self) -> dict[str, Any]:
         return {
@@ -225,6 +259,8 @@ class ObjectiveSystem:
                 world.emit_event(
                     "item.collected",
                     {"agent_id": agent.entity_id, "item_id": target.entity_id, "key_id": collectible.item_id},
+                    access_class=AccessClass.MISSION_SECRET,
+                    authorization=self._authorization,
                 )
                 return True
             return None
@@ -254,7 +290,7 @@ class ObjectiveSystem:
             return True if defeated else None
         if kind == ObjectiveKind.AVOID:
             target_id = objective.target_entity_id
-            for event in world.recent_events:
+            for event in world.recent_events_for(_EVALUATOR_ACCESS, authorization=self._authorization):
                 involved = {
                     event.payload.get("entity_a"),
                     event.payload.get("entity_b"),
@@ -303,7 +339,7 @@ class ObjectiveSystem:
                     condition.target_entity_id is None
                     or event.payload.get("entity_id") == condition.target_entity_id
                 )
-                for event in world.recent_events
+                for event in world.recent_events_for(_EVALUATOR_ACCESS, authorization=self._authorization)
             )
         if condition_type == "entity_state":
             target = self._get_entity(world, condition.target_entity_id)
@@ -323,7 +359,7 @@ class ObjectiveSystem:
             return any(
                 event.name == "collision.resolved"
                 and agent.entity_id in {event.payload.get("entity_a"), event.payload.get("entity_b")}
-                for event in world.recent_events
+                for event in world.recent_events_for(_EVALUATOR_ACCESS, authorization=self._authorization)
             )
         if condition_type == "entity_dead":
             target = self._get_entity(world, condition.target_entity_id)
@@ -370,7 +406,10 @@ class ObjectiveSystem:
         if not entity_id:
             return None
         try:
-            return world.get_entity(entity_id)
+            # O objetivo é função do avaliador (módulo 20): o alvo pode
+            # ser a própria entidade de objetivo — a leitura declara a
+            # autorização completa, como as leituras de eventos.
+            return world.get_entity_for(entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return None
 
@@ -424,6 +463,8 @@ class ObjectiveSystem:
         world.emit_event(
             "phase.failed",
             {"agent_id": self.agent_entity_id, "cause": cause},
+            access_class=AccessClass.MISSION_SECRET,
+            authorization=self._authorization,
         )
 
 
@@ -439,6 +480,7 @@ class ManualPhaseSession:
         fixed_delta_seconds: float = 1.0 / 60.0,
         scenario_system: ScenarioSystem | None = None,
         physics_system: PhysicsSystem | None = None,
+        authorization: EvaluatorAuthorization | None = None,
     ) -> None:
         self.world = world
         self.agent_entity_id = agent_entity_id
@@ -446,7 +488,12 @@ class ManualPhaseSession:
         self.fixed_delta_seconds = fixed_delta_seconds
         self.scenario_system = scenario_system or ScenarioSystem()
         self.physics_system = physics_system
-        self._initial_snapshot = world.snapshot()
+        # Módulo 29 (C4): a sessão manual é do avaliador — o snapshot
+        # inicial é integral (o restart repõe o mundo inteiro, incluindo
+        # B) e vem de snapshot_for com a capability do chamador. Sem
+        # ela, a construção recusa (o snapshot padrão, redigido, não é
+        # restaurável).
+        self._initial_snapshot = world.snapshot_for(authorization)
 
     def move_agent(self, position: Vector2) -> None:
         agent = self.world.get_entity(self.agent_entity_id)

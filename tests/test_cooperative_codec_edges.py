@@ -48,21 +48,32 @@ def test_codec_rejects_invalid_configuration(overrides, message):
         _codec(**overrides)
 
 
-def test_encode_observation_pads_short_payload_and_ignores_unknown_sender():
+def test_encode_observation_ignores_unknown_sender_and_refuses_short_payload():
     bus = TeamCommunicationBus()
-    bus.publish(
-        sender_id="a", recipient_id="b", tick=3, payload=(0.25,),
-    )
+    codec = _codec(bus=bus, max_messages=2)
     bus.publish(
         sender_id="unknown", recipient_id="b", tick=3, payload=(0.9, 0.8),
+        payload_contract=codec.payload_contract,
     )
-    codec = _codec(bus=bus, max_messages=2)
 
     values = codec.encode_observation((1, 2), tick=3)
 
     assert len(values) == codec.input_size
     assert values[:2] == (1.0, 2.0)
-    assert values[2:] == (0.0, 0.25, 0.0, 0.0, 0.0, 0.0)
+    assert values[2:] == (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    # Módulo 08: payload curto (largura 1) declara contrato de largura 1 —
+    # não é o contrato do codec (largura 2). É recusado, não completado com
+    # zeros: tolerar largura divergente seria aceitar protocolo divergente.
+    bus.publish(
+        sender_id="a", recipient_id="b", tick=3, payload=(0.25,),
+        payload_contract={
+            "id": "default.cooperative_payload", "version": 1, "width": 1,
+            "semantics": "saída cooperativa numérica ordenada por dimensão",
+            "dimensions": ["cooperative_signal_0"],
+        },
+    )
+    with pytest.raises(ValueError, match="Contrato semântico"):
+        codec.encode_observation((1, 2), tick=3)
 
 
 def test_encode_observation_rejects_wrong_width_and_non_finite_values():
@@ -101,7 +112,13 @@ def test_publish_outputs_rejects_wrong_width_and_non_finite_values():
 
 
 def test_single_member_sender_code_is_zero():
-    bus = SimpleNamespace(read=lambda **kwargs: (SimpleNamespace(sender_id="solo", payload=(0.4, 0.6)),))
+    # Módulo 08: a mensagem simulada precisa carregar o contrato do codec.
+    contract = {
+        "id": "default.cooperative_payload", "version": 1, "width": 2,
+        "semantics": "saída cooperativa numérica ordenada por dimensão",
+        "dimensions": ["cooperative_signal_0", "cooperative_signal_1"],
+    }
+    bus = SimpleNamespace(read=lambda **kwargs: (SimpleNamespace(sender_id="solo", payload=(0.4, 0.6), payload_contract=contract),))
     codec = _codec(
         bus=bus,
         member_ids=("solo",),

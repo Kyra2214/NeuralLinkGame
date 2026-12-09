@@ -16,8 +16,13 @@ if TYPE_CHECKING:
 class ScoreEventKind(str, Enum):
     NEW_DISCOVERY = "discovery.new"
     KNOWN_DISCOVERY = "discovery.known"
+    # Aposentado no módulo 05 (2026-12-08): o tipo de evento continua
+    # existindo para registros antigos, mas não gera mais score nem contagem.
     WRONG_PATH = "path.wrong"
     DEATH = "entity.died"
+    # Aposentado no módulo 05 (2026-12-08): recompensa/punição por
+    # aproximação de B, proibida pelo plano (§2.2). O tipo continua
+    # existindo para registros antigos; nenhum código novo o produz.
     PROGRESS_FEEDBACK = "progress.feedback"
     REPEATED_CELL = "cell.repeated"
 
@@ -32,7 +37,13 @@ class ScoreEvent:
 
 @dataclass(frozen=True, slots=True)
 class ScorePolicy:
-    """Política de score; descoberta inédita é paga uma vez pela memória coletiva."""
+    """Política de score; descoberta inédita é paga uma vez pela memória coletiva.
+
+    ``wrong_path`` está aposentado desde o módulo 05 (2026-12-08): nenhum
+    caminho é punido por julgamento externo, e nenhum evento "path.wrong"
+    altera score ou contagem. O campo permanece para compatibilidade de
+    checkpoints serializados.
+    """
     new_discovery: int = 2
     known_discovery: int = 0
     wrong_path: int = -1
@@ -75,6 +86,17 @@ class ScoreTracker:
         self.metrics = IndividualMetrics()
         self._last_event_sequence = 0
 
+    # Campos de contabilidade que o score pode guardar de um evento.
+    # Invariante do módulo 06 (2026-12-08): ScoreEvent.details nunca carrega
+    # payload INDIVIDUAL — em particular, o campo "metadata" de discovery.*
+    # (consequence/célula/estado/ação) é descartado no ponto de acesso. O
+    # score precisa só de identidade e validação, não do conteúdo.
+    _ACCOUNTING_FIELDS: dict[str, tuple[str, ...]] = {
+        "discovery.new": ("individual_id", "discovery_id", "context_id", "globally_validated"),
+        "discovery.known": ("individual_id", "discovery_id", "context_id", "globally_validated"),
+        "entity.died": ("entity_id",),
+    }
+
     def consume(self, events: tuple[WorldEvent, ...], world: World) -> int:
         before = self.score
         for event in events:
@@ -84,20 +106,35 @@ class ScoreTracker:
             payload = dict(event.payload)
 
             if event.name == ScoreEventKind.NEW_DISCOVERY.value and payload.get("individual_id") == self.individual_id:
-                self._apply(event, ScoreEventKind.NEW_DISCOVERY.value, self.policy.new_discovery, payload)
+                self._apply(event, ScoreEventKind.NEW_DISCOVERY.value, self.policy.new_discovery,
+                            self._accounting_details(event.name, payload))
             elif event.name == ScoreEventKind.KNOWN_DISCOVERY.value and payload.get("individual_id") == self.individual_id:
-                self._apply(event, ScoreEventKind.KNOWN_DISCOVERY.value, self.policy.known_discovery, payload)
-            elif event.name == ScoreEventKind.WRONG_PATH.value and payload.get("individual_id") == self.individual_id:
-                self._apply(event, ScoreEventKind.WRONG_PATH.value, self.policy.wrong_path, payload)
-                self.metrics.wrong_paths += 1
+                self._apply(event, ScoreEventKind.KNOWN_DISCOVERY.value, self.policy.known_discovery,
+                            self._accounting_details(event.name, payload))
+            # path.wrong (módulo 05): um evento "caminho errado" não tem
+            # mais nenhum efeito de score nem de contagem. Julgar o caminho
+            # do indivíduo por um controlador externo viola as regras do
+            # projeto (§2.5); o evento continua visível no fluxo de eventos
+            # do mundo, mas nenhum consumidor pode punir por ele.
             elif event.name == ScoreEventKind.DEATH.value and payload.get("entity_id") == self.individual_id:
-                self._apply(event, ScoreEventKind.DEATH.value, self.policy.death, payload)
+                self._apply(event, ScoreEventKind.DEATH.value, self.policy.death,
+                            self._accounting_details(event.name, payload))
                 self.metrics.deaths += 1
             elif event.name == "collision.resolved":
                 pair = {payload.get("entity_a"), payload.get("entity_b")}
                 if self.individual_id in pair:
                     self.metrics.collisions += 1
         return self.score - before
+
+    @classmethod
+    def _accounting_details(cls, event_name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Projeta o payload para os campos de contabilidade do evento.
+
+        Tudo o que não está na lista é descartado aqui — o score não guarda
+        conteúdo de descoberta, só a identidade do registro e sua validação.
+        """
+        fields = cls._ACCOUNTING_FIELDS.get(event_name, ())
+        return {key: payload[key] for key in fields if key in payload}
 
     def apply_late_discovery_reward(
         self,
@@ -147,37 +184,6 @@ class ScoreTracker:
             raise ValueError("tick deve ser inteiro positivo.")
         self.score += delta
         self.events.append(ScoreEvent(kind=kind, tick=tick, delta=delta, details=dict(details)))
-
-    def apply_progress_feedback(
-        self,
-        *,
-        delta: int,
-        tick: int,
-        distance_before: float,
-        distance_after: float,
-    ) -> None:
-        """Registra +1 ao aproximar-se do alvo ou -1 sem reduzir a distância."""
-        from math import isfinite
-
-        if isinstance(delta, bool) or delta not in (-1, 1):
-            raise ValueError("delta de progresso deve ser -1 ou +1.")
-        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 1:
-            raise ValueError("tick deve ser inteiro positivo.")
-        if any(not isfinite(value) or value < 0 for value in (distance_before, distance_after)):
-            raise ValueError("distâncias devem ser finitas e não negativas.")
-        self.score += delta
-        self.events.append(
-            ScoreEvent(
-                kind=ScoreEventKind.PROGRESS_FEEDBACK.value,
-                tick=tick,
-                delta=delta,
-                details={
-                    "distance_before": distance_before,
-                    "distance_after": distance_after,
-                    "progress": delta > 0,
-                },
-            )
-        )
 
     def update_motion(self, distance: float, delta_seconds: float, tick: int) -> None:
         self.metrics.steps = tick

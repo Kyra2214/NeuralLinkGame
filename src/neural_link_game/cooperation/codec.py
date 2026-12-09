@@ -2,7 +2,12 @@
 from dataclasses import dataclass
 from math import isfinite
 
-from neural_link_game.cooperation.team import TeamCommunicationBus
+from neural_link_game.cooperation.team import (
+    DEFAULT_COOPERATIVE_GRID_STEP,
+    TeamCommunicationBus,
+    clip_cooperative_payload,
+    with_default_grid_step,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +29,17 @@ class CooperativeDecisionCodec:
     channel: str = "default"
     role_id: str | None = None
     role_vocabulary: tuple[str, ...] = ()
+    # Rótulos declarados por dimensão do payload. Módulo 08: o protocolo
+    # cooperativo é aprendido — o cérebro decide o que emitir — por isso o
+    # padrão honesto é "sinal cooperativo aprendido, dimensão i", e não um
+    # significado inventado. Quem declara outro significado passa pela
+    # validação do módulo 08 (comprimento, rótulos não vazios, sem segredo).
+    payload_dimensions: tuple[str, ...] | None = None
+    # Módulo 12: resolução da grade de quantização aplicada na transmissão
+    # (ver team.DEFAULT_COOPERATIVE_GRID_STEP). O padrão é o piso seguro;
+    # valores mais grossos são permitidos e entram no contrato, vinculando
+    # emissor e receptor à mesma resolução. Abaixo do piso é recusado.
+    payload_grid_step: float = DEFAULT_COOPERATIVE_GRID_STEP
 
     def __post_init__(self) -> None:
         if not self.member_ids or len(self.member_ids) != len(set(self.member_ids)):
@@ -60,6 +76,34 @@ class CooperativeDecisionCodec:
             raise ValueError("role_vocabulary contém papel vazio.")
         if not self.channel.strip():
             raise ValueError("channel obrigatório.")
+        # Módulo 08: dimensões declaradas do payload. O padrão é o rótulo
+        # honesto de protocolo aprendido; dimensões declaradas passam pela
+        # mesma validação do contrato (ver team._validate_payload_contract).
+        if self.payload_dimensions is None:
+            object.__setattr__(
+                self, "payload_dimensions",
+                tuple(f"cooperative_signal_{index}" for index in range(self.message_payload_size)),
+            )
+        elif len(self.payload_dimensions) != self.message_payload_size:
+            raise ValueError("payload_dimensions precisa ter uma dimensão por float do payload.")
+        elif any(not isinstance(item, str) or not item.strip() for item in self.payload_dimensions):
+            raise ValueError("payload_dimensions precisa de um rótulo não vazio por dimensão.")
+        else:
+            from neural_link_game.memory.access_policy import label_denotes_secret
+            if any(label_denotes_secret(item) for item in self.payload_dimensions):
+                raise ValueError("payload_dimensions declara dimensão que denota segredo da missão.")
+        # Módulo 12: a resolução é parâmetro do contrato, com piso seguro.
+        if (
+            isinstance(self.payload_grid_step, bool)
+            or not isinstance(self.payload_grid_step, (int, float))
+            or not isfinite(self.payload_grid_step)
+        ):
+            raise ValueError("payload_grid_step deve ser um número finito.")
+        if self.payload_grid_step < DEFAULT_COOPERATIVE_GRID_STEP:
+            raise ValueError(
+                "payload_grid_step abaixo do mínimo do canal cooperativo "
+                f"({DEFAULT_COOPERATIVE_GRID_STEP})."
+            )
 
     @property
     def input_size(self) -> int:
@@ -72,6 +116,26 @@ class CooperativeDecisionCodec:
     @property
     def output_size(self) -> int:
         return self.action_size + self.message_payload_size
+
+    @property
+    def payload_contract(self) -> dict[str, object]:
+        """Contrato semântico do vetor transmitido pela saída cooperativa.
+
+        Módulo 08: além de versão/largura/texto livre, o contrato declara
+        uma dimensão por float. A igualdade exata no ``encode_observation``
+        vincula emissor e receptor ao mesmo contrato declarado.
+        Módulo 12: o contrato também declara ``grid_step``, a resolução da
+        quantização na transmissão — emissor e receptor ficam vinculados à
+        mesma grade.
+        """
+        return {
+            "id": f"{self.channel}.cooperative_payload",
+            "version": 1,
+            "width": self.message_payload_size,
+            "semantics": "saída cooperativa numérica ordenada por dimensão",
+            "dimensions": list(self.payload_dimensions or ()),
+            "grid_step": float(self.payload_grid_step),
+        }
 
     def encode_observation(self, local_values: tuple[float, ...], *, tick: int) -> tuple[float, ...]:
         if len(local_values) != self.local_input_size:
@@ -94,6 +158,16 @@ class CooperativeDecisionCodec:
         for message in messages:
             if message.sender_id not in roster:
                 continue
+            message_contract = getattr(message, "payload_contract", None)
+            # Módulo 08: o contrato é obrigatório (TeamMessage o impõe) e a
+            # igualdade é exata — inclui as dimensões declaradas. Mensagem
+            # sem contrato ou com contrato diferente é recusada, não decodificada.
+            # Módulo 12: a comparação preenche o grid_step ausente com o
+            # padrão seguro (ver team.with_default_grid_step), para que
+            # contratos construídos antes do módulo 12 — que não declaram
+            # resolução — continuem comparáveis semanticamente.
+            if with_default_grid_step(message_contract) != with_default_grid_step(self.payload_contract):
+                raise ValueError("Contrato semântico do payload cooperativo incompatível.")
             sender_code = (
                 roster[message.sender_id] / max(1, len(self.member_ids) - 1)
                 if len(self.member_ids) > 1 else 0.0
@@ -118,8 +192,13 @@ class CooperativeDecisionCodec:
         if self.message_payload_size:
             if self.bus is None:
                 raise RuntimeError("Bus ausente para saída de comunicação.")
+            # Módulo 22 (A3b): a faixa [-1, 1] é invariante do canal —
+            # o payload é clipado aqui, na fronteira do cérebro, antes de
+            # chegar ao bus (que clipa de novo em TeamMessage). A ação
+            # NÃO é clipada: ela é controle local, não transmissão.
+            payload = clip_cooperative_payload(payload)
             self.bus.publish(
                 sender_id=self.member_id, tick=tick, channel=self.channel,
-                payload=payload,
+                payload=payload, payload_contract=self.payload_contract,
             )
         return action

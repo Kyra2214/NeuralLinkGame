@@ -5,19 +5,24 @@ A visão atual de uma célula é derivada do histórico, nunca substitui o hist�
 """
 
 import bisect
+import inspect
 import json
 import math
 import sqlite3
 import threading
 import time
+import uuid
 import weakref
 from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from neural_link_game.engine.events import AccessClass, is_evaluator_authorization
+from neural_link_game.memory.access_policy import is_deliverable, sanitize_for_agent
 
-_SCHEMA_VERSION = 2
+
+_SCHEMA_VERSION = 3
 
 # Mensagens do chat vivem poucas rodadas: publicada na rodada r, some no fim da rodada r+TTL.
 DEFAULT_MESSAGE_TTL_ROUNDS = 2
@@ -32,30 +37,34 @@ def _encode(value: Any) -> str:
 
 # A memória coletiva transmite evidências e resultados, nunca instruções de movimento
 # nem referências espaciais que possam ser interpretadas como coordenadas de destino.
-_COLLECTIVE_PRIVATE_KEYS = frozenset({
-    "action", "actions", "action_vector", "action_values", "command", "commands",
-    "move", "movement", "movement_vector", "vector", "vectors",
-    "coordinates", "coordinate", "position", "positions", "x", "y", "dx", "dy",
-    "target_x", "target_y", "cell", "cells", "area", "previous_cell",
-    "entry_direction", "direction", "heading", "velocity", "route", "path", "waypoints",
-})
+# A política de sanitização é única e vive em memory/access_policy.py (módulo 01):
+# este nome é só um alias para ela, de modo que o chat, a memória coletiva e o
+# depósito de experiências compartilhem a mesma lista e o mesmo comportamento.
+_sanitize_collective_payload = sanitize_for_agent
 
 
-def _sanitize_collective_payload(value: Any) -> Any:
-    """Remove recursivamente coordenadas, vetores e comandos do payload coletivo."""
-    if isinstance(value, dict):
-        sanitized = {}
-        for key, item in value.items():
-            normalized = str(key).strip().casefold().replace("-", "_").replace(" ", "_")
-            if normalized in _COLLECTIVE_PRIVATE_KEYS:
-                continue
-            sanitized[str(key)] = _sanitize_collective_payload(item)
-        return sanitized
-    if isinstance(value, list):
-        return [_sanitize_collective_payload(item) for item in value]
-    if isinstance(value, tuple):
-        return [_sanitize_collective_payload(item) for item in value]
-    return value
+def _envelope_visible_to_reader(
+    access_class_value: Any, recipient_id: str | None, reader_id: str
+) -> bool:
+    """Visibilidade de uma linha do chat para um leitor (módulo 09).
+
+    Endereçamento + classe do envelope, decididos pela mesma função usada
+    pelo sanitizador (:func:`is_deliverable`), para não haver duas lógicas
+    divergentes: a linha precisa ser dirigida ao leitor (ou transmitida) E
+    a classe do envelope precisa permitir a entrega a ele. Uma classe de
+    envelope desconhecida (linha legada com valor inválido) é falha fechada:
+    a linha fica invisível. ``PUBLIC`` transmitido é visível a todos;
+    ``INDIVIDUAL`` transmitido (sem destinatário) não é visível a ninguém.
+    """
+    if recipient_id is not None and recipient_id != reader_id:
+        return False
+    try:
+        access_class = AccessClass(str(access_class_value).strip().casefold())
+    except ValueError:
+        return False
+    return is_deliverable(
+        access_class, owner_id=recipient_id, recipient_id=reader_id
+    )
 
 
 _SYNCHRONOUS_MODES = ("OFF", "NORMAL", "FULL", "EXTRA")
@@ -64,6 +73,23 @@ _COUNTERS = (
     "transactions", "rollbacks",
 )
 _SECONDS = ("db_seconds", "commit_seconds")
+
+
+class PartialCommitError(sqlite3.Error):
+    """Falha ao confirmar uma rodada depois de alguns arquivos já confirmados."""
+
+    def __init__(
+        self, cause: sqlite3.Error, *, committed: tuple[str, ...],
+        rolled_back: tuple[str, ...], failed: str,
+    ) -> None:
+        self.cause = cause
+        self.committed = committed
+        self.rolled_back = rolled_back
+        self.failed = failed
+        super().__init__(
+            "Commit parcial da rodada: "
+            f"confirmados={committed}, revertidos={rolled_back}, falhou={failed}: {cause}"
+        )
 
 
 class _Handles:
@@ -100,20 +126,41 @@ class WorldKnowledgeMemory:
         chat_database_path: str | Path | None = None,
         persistent_connection: bool = True,
         synchronous: str | None = None,
+        experiment_id: str | None = None,
+        allow_legacy_namespace_adoption: bool = False,
     ) -> None:
         if not isinstance(persistent_connection, bool):
             raise ValueError("persistent_connection deve ser booleano.")
+        if type(allow_legacy_namespace_adoption) is not bool:
+            raise ValueError("allow_legacy_namespace_adoption deve ser booleano.")
+        if allow_legacy_namespace_adoption and experiment_id is None:
+            raise ValueError(
+                "A adoção de namespace legado exige experiment_id explícito."
+            )
         if synchronous is None:
             synchronous = "NORMAL" if persistent_connection else "FULL"
         if not isinstance(synchronous, str) or synchronous.upper() not in _SYNCHRONOUS_MODES:
             raise ValueError(f"synchronous deve ser um de {_SYNCHRONOUS_MODES}.")
         self.persistent_connection = persistent_connection
         self.synchronous = synchronous.upper()
+        if experiment_id is not None and (
+            not isinstance(experiment_id, str) or not experiment_id.strip()
+        ):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
+        self.experiment_id = experiment_id
         self.database_path = Path(database_path).expanduser().resolve()
         self.chat_database_path = (
             Path(chat_database_path).expanduser().resolve()
             if chat_database_path is not None else self.database_path
         )
+        if (
+            allow_legacy_namespace_adoption
+            and self.chat_database_path != self.database_path
+        ):
+            raise ValueError(
+                "A adoção de namespace legado exige um único arquivo para conhecimento e chat."
+            )
+        self.allow_legacy_namespace_adoption = allow_legacy_namespace_adoption
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.chat_database_path.parent.mkdir(parents=True, exist_ok=True)
         # O bloqueio protege cada operação (não a rodada inteira): as threads do executor
@@ -122,6 +169,7 @@ class WorldKnowledgeMemory:
         self._handles = _Handles()
         self._finalizer = weakref.finalize(self, self._handles.close_all)
         self._round_depth = 0
+        self._round_operation_id: str | None = None
         self._totals: dict[str, float] = {name: 0 for name in _COUNTERS}
         self._totals.update({name: 0.0 for name in _SECONDS})
         self._rounds = {"count": 0, "operations": 0, "transactions": 0,
@@ -144,6 +192,51 @@ class WorldKnowledgeMemory:
         self._initialize()
         if self.chat_database_path != self.database_path:
             self._initialize_chat_database()
+        self._ensure_experiment_namespace("main")
+        if self.chat_database_path != self.database_path:
+            self._ensure_experiment_namespace("chat")
+
+    def _ensure_experiment_namespace(self, kind: str) -> None:
+        """Impede abrir um acervo marcado por outro experimento ou sem identidade."""
+        with self._raw(kind) as connection:
+            row = connection.execute(
+                "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+            ).fetchone()
+            stored = None if row is None else str(row["value"])
+            if stored is not None and stored != self.experiment_id:
+                raise ValueError(
+                    "Banco de conhecimento já pertence a outro experimento; "
+                    "não é permitido reutilizá-lo sem o namespace correto."
+                )
+            if stored is None and self.experiment_id is not None:
+                tables = (
+                    "cell_observations", "collective_messages",
+                    "world_knowledge_operations",
+                )
+                has_history = any(
+                    connection.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() is not None
+                    for table in tables if connection.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+                    ).fetchone() is not None
+                )
+                if has_history and not self.allow_legacy_namespace_adoption:
+                    raise ValueError(
+                        "Banco legado com histórico não pode receber experiment_id "
+                        "retroativamente; use um banco isolado."
+                    )
+                connection.execute(
+                    "INSERT INTO world_knowledge_metadata(key,value) VALUES('experiment_id',?) "
+                    "ON CONFLICT(key) DO NOTHING",
+                    (self.experiment_id,),
+                )
+                row = connection.execute(
+                    "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+                ).fetchone()
+                if row is None or str(row["value"]) != self.experiment_id:
+                    raise ValueError(
+                        "Banco de conhecimento já pertence a outro experimento; "
+                        "não é permitido reutilizá-lo sem o namespace correto."
+                    )
 
     # ------------------------------------------------------------------ conexões
     def _kind_path(self, kind: str) -> Path:
@@ -241,18 +334,35 @@ class WorldKnowledgeMemory:
 
     # ------------------------------------------------------------------ rodada
     @contextmanager
-    def round(self) -> Iterator["WorldKnowledgeMemory"]:
+    def round(self, *, operation_id: str | None = None) -> Iterator["WorldKnowledgeMemory"]:
         """Agrupa as gravações de uma rodada numa única transação por arquivo.
 
         Reentrante: só a rodada mais externa confirma. Se o bloco levanta exceção, as
         gravações da rodada são desfeitas (a geração interrompida não vale). No modo sem
         conexão persistente a rodada é apenas contada e cada operação confirma na hora.
+        ``operation_id`` identifica a rodada no journal de cada arquivo quando há mais de
+        uma conexão; a presença do marcador após reinício prova o commit daquele arquivo.
         """
+        if operation_id is not None and (
+            not isinstance(operation_id, str) or not operation_id.strip()
+        ):
+            raise ValueError("operation_id deve ser texto não vazio ou None.")
         with self._lock:
+            if self._round_depth > 0:
+                if operation_id is not None and operation_id != self._round_operation_id:
+                    raise ValueError("Rodadas aninhadas devem compartilhar o operation_id.")
+            elif operation_id is not None:
+                previous = self.operation_status(operation_id)
+                if previous["status"] != "not_found":
+                    raise ValueError(
+                        "operation_id já possui marcador persistido; reconcilie a operação "
+                        "antes de tentar outra gravação."
+                    )
             if self._round_depth == 0:
                 self._round_start = {
                     name: float(value) for name, value in self._totals.items()
                 }
+                self._round_operation_id = operation_id or uuid.uuid4().hex
             self._round_depth += 1
         try:
             yield self
@@ -275,12 +385,30 @@ class WorldKnowledgeMemory:
                     except BaseException as exc:  # a rodada inteira é desfeita
                         flush_error = exc
                         failed = True
-                        self._pending_chat.clear()
             self._round_depth -= 1
             if self._round_depth > 0:
                 return
             self._chat_cache.clear()
             error: BaseException | None = None
+            committed_keys: list[str] = []
+            rolled_back_keys: list[str] = []
+            failed_key: str | None = None
+            if not failed and self._round_operation_id is not None:
+                for key in sorted(self._handles.begun):
+                    connection = self._handles.connections.get(key)
+                    if connection is None:
+                        continue
+                    try:
+                        connection.execute(
+                            "INSERT OR IGNORE INTO world_knowledge_operations "
+                            "(operation_id, state, recorded_at) VALUES (?, 'committed', ?)",
+                            (self._round_operation_id, time.time()),
+                        )
+                    except sqlite3.Error as exc:
+                        error = exc
+                        failed = True
+                        failed_key = key
+                        break
             for key in sorted(self._handles.begun):
                 connection = self._handles.connections.get(key)
                 if connection is None:
@@ -289,6 +417,7 @@ class WorldKnowledgeMemory:
                     if failed or error is not None:
                         connection.execute("ROLLBACK")
                         self._totals["rollbacks"] += 1
+                        rolled_back_keys.append(key)
                     else:
                         started = time.perf_counter()
                         connection.execute("COMMIT")
@@ -296,6 +425,7 @@ class WorldKnowledgeMemory:
                         self._totals["transactions"] += 1
                         self._totals["commit_seconds"] += elapsed
                         self._totals["db_seconds"] += elapsed
+                        committed_keys.append(key)
                 except sqlite3.Error as exc:
                     try:
                         connection.execute("ROLLBACK")
@@ -303,12 +433,75 @@ class WorldKnowledgeMemory:
                         pass
                     self._totals["rollbacks"] += 1
                     error = exc
+                    failed_key = key
+                    rolled_back_keys.append(key)
             self._handles.begun.clear()
             self._record_round()
+            self._last_round.update({
+                "commit_status": (
+                    "rolled_back" if failed and not committed_keys
+                    else "partial" if error is not None and committed_keys
+                    else "failed" if error is not None
+                    else "committed"
+                ),
+                "committed_files": list(committed_keys),
+                "rolled_back_files": list(rolled_back_keys),
+                "failed_file": failed_key,
+            })
             if flush_error is not None:
+                self._round_operation_id = None
                 raise flush_error
-            if error is not None and not failed:
+            if error is not None:
+                if failed_key is not None and committed_keys:
+                    self._round_operation_id = None
+                    raise PartialCommitError(
+                        error, committed=tuple(committed_keys),
+                        rolled_back=tuple(rolled_back_keys), failed=failed_key,
+                    ) from error
+                self._round_operation_id = None
                 raise error
+            self._round_operation_id = None
+
+    def operation_status(self, operation_id: str) -> dict[str, Any]:
+        """Reconcilia o marcador durável da operação em cada arquivo SQLite.
+
+        A consulta é deliberadamente diagnóstica: ``partial`` significa que um arquivo
+        confirmou a operação e outro não. Não desfaz dados já confirmados nem executa retry
+        automático, pois SQLite não fornece atomicidade global entre os arquivos.
+        """
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise ValueError("operation_id deve ser texto não vazio.")
+        with self._lock:
+            kinds = ["main"]
+            if self.chat_database_path != self.database_path:
+                kinds.append("chat")
+            records: dict[str, dict[str, Any] | None] = {}
+            for kind in kinds:
+                with self._read(kind) as connection:
+                    row = connection.execute(
+                        "SELECT operation_id, state, recorded_at FROM world_knowledge_operations "
+                        "WHERE operation_id=?",
+                        (operation_id,),
+                    ).fetchone()
+                records[kind] = None if row is None else {
+                    "operation_id": row["operation_id"],
+                    "state": row["state"],
+                    "recorded_at": row["recorded_at"],
+                }
+            committed = [kind for kind, record in records.items() if record is not None]
+            pending = [kind for kind, record in records.items() if record is None]
+            status = (
+                "committed" if committed and not pending
+                else "partial" if committed
+                else "not_found"
+            )
+            return {
+                "operation_id": operation_id,
+                "status": status,
+                "committed_files": committed,
+                "pending_files": pending,
+                "records": records,
+            }
 
     def _record_round(self) -> None:
         delta = {
@@ -376,12 +569,13 @@ class WorldKnowledgeMemory:
     # ------------------------------------------------------------------ ciclo de vida
     def close(self) -> None:
         """Confirma o que estiver pendente e fecha as conexões; o objeto reabre sob demanda."""
+        close_error: Exception | None = None
         with self._lock:
             if self._pending_chat:
                 try:
                     self._flush_pending_chat()
-                except sqlite3.Error:
-                    self._pending_chat.clear()
+                except Exception as exc:  # preserve o lote para retry explícito
+                    close_error = exc
             self._chat_cache.clear()
             for key in sorted(self._handles.begun):
                 connection = self._handles.connections.get(key)
@@ -389,10 +583,17 @@ class WorldKnowledgeMemory:
                     try:
                         connection.execute("COMMIT")
                         self._totals["transactions"] += 1
-                    except sqlite3.Error:
-                        pass
+                    except Exception as exc:
+                        if close_error is None:
+                            close_error = exc
+                        try:
+                            connection.execute("ROLLBACK")
+                        except sqlite3.Error:
+                            pass
             self._round_depth = 0
             self._handles.close_all()
+        if close_error is not None:
+            raise close_error
 
     def __enter__(self) -> "WorldKnowledgeMemory":
         return self
@@ -407,19 +608,35 @@ class WorldKnowledgeMemory:
                 CREATE TABLE IF NOT EXISTS world_knowledge_metadata (
                     key TEXT PRIMARY KEY, value TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS world_knowledge_operations (
+                    operation_id TEXT PRIMARY KEY,
+                    state TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS collective_messages (
                     message_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     map_id TEXT NOT NULL, sender_id TEXT NOT NULL,
                     generation INTEGER NOT NULL, episode_id TEXT NOT NULL,
                     tick INTEGER NOT NULL, message_type TEXT NOT NULL,
                     payload_json TEXT NOT NULL, recipient_id TEXT,
-                    created_at REAL NOT NULL
+                    created_at REAL NOT NULL,
+                    access_class TEXT NOT NULL DEFAULT 'public'
                 );
                 CREATE INDEX IF NOT EXISTS idx_collective_messages_timeline
                     ON collective_messages(map_id, message_id);
                 CREATE INDEX IF NOT EXISTS idx_collective_messages_recipient
                     ON collective_messages(map_id, recipient_id, message_id);
             """)
+            columns = {
+                item["name"] for item in connection.execute(
+                    "PRAGMA table_info(collective_messages)"
+                ).fetchall()
+            }
+            if "access_class" not in columns:
+                connection.execute(
+                    "ALTER TABLE collective_messages ADD COLUMN "
+                    "access_class TEXT NOT NULL DEFAULT 'public'"
+                )
 
     def latest_message_id(self, *, map_id: str) -> int:
         """Retorna o cursor atual para que recém-nascidos não recebam mensagens antigas."""
@@ -433,9 +650,69 @@ class WorldKnowledgeMemory:
         return int(row[0])
 
     def read_all_messages(
+        self, *, map_id: str, reader_id: str, after_message_id: int = 0,
+        limit: int = 100_000,
+    ) -> tuple[dict[str, Any], ...]:
+        """Lê as mensagens do mapa VISÍVEIS a um leitor (módulo 24).
+
+        Não existe mais leitura coletiva anónima: quem lê declara QUEM lê
+        (``reader_id`` obrigatório) e cada linha passa pela mesma decisão
+        única de entrega do módulo 09 (:func:`_envelope_visible_to_reader`,
+        que reutiliza :func:`is_deliverable`) — a mesma que
+        :meth:`read_messages` já aplicava. Um terceiro não vê mensagens
+        INDIVIDUAL alheias (nem o envelope: destinatário, classe, tick e
+        remetente), nem linhas legadas MISSION_SECRET/DEBUG ou de classe
+        desconhecida (falha fechada). O operador passa
+        ``reader_id="operator"`` e vê só o que é transmitido PUBLIC — os
+        alertas do canal coletivo. O arquivo integral (antes de apagar, para
+        o depósito) usa a variante interna
+        :meth:`_read_all_messages_unfiltered`, só para ``_expire_messages`` e
+        para o arquivador documentado — nunca como entrada do indivíduo.
+        """
+        if not isinstance(map_id, str) or not map_id.strip():
+            raise ValueError("map_id deve ser texto não vazio.")
+        if not isinstance(reader_id, str) or not reader_id.strip():
+            raise ValueError("reader_id deve ser texto não vazio.")
+        with self._read("chat") as connection:
+            rows = connection.execute(
+                "SELECT * FROM collective_messages WHERE map_id=? AND message_id>? "
+                "ORDER BY message_id ASC LIMIT ?",
+                (map_id, int(after_message_id), int(limit)),
+            ).fetchall()
+        # O SQL não pré-filtra o endereçamento: a visibilidade é decidida
+        # linha a linha pela mesma regra do sanitizador (módulo 09).
+        visible = [
+            row for row in rows
+            if _envelope_visible_to_reader(
+                row["access_class"], row["recipient_id"], reader_id
+            )
+        ]
+        return tuple({
+            "message_id": row["message_id"], "map_id": row["map_id"],
+            "sender_id": row["sender_id"], "generation": row["generation"],
+            "episode_id": row["episode_id"], "tick": row["tick"],
+            "message_type": row["message_type"],
+            "payload": _sanitize_collective_payload(
+                json.loads(row["payload_json"]),
+                recipient_id=reader_id, owner_id=row["recipient_id"],
+            ),
+            "recipient_id": row["recipient_id"], "created_at": row["created_at"],
+            "access_class": row["access_class"],
+        } for row in visible)
+
+    def _read_all_messages_unfiltered(
         self, *, map_id: str, after_message_id: int = 0, limit: int = 100_000
     ) -> tuple[dict[str, Any], ...]:
-        """Lê todas as mensagens do mapa (inclusive dirigidas), para arquivamento antes da limpeza."""
+        """Arquivo integral do chat (módulo 24) — USO INTERNO.
+
+        Devolve TODAS as linhas do mapa, sem visibilidade por envelope: só
+        a sanitização por conteúdo (módulo 01) se aplica ao payload. Os
+        únicos chamadores legítimos são ``_expire_messages`` (arquivar antes
+        de apagar, dentro da transação da rodada) e o arquivador durável
+        (``examples/run_a_to_b_population.py::_archive_collective_chat``).
+        Nunca é entrada do indivíduo nem do operador ao vivo: quem precisa
+        de ler o chat usa :meth:`read_all_messages` com ``reader_id``.
+        """
         if not isinstance(map_id, str) or not map_id.strip():
             raise ValueError("map_id deve ser texto não vazio.")
         with self._read("chat") as connection:
@@ -450,6 +727,7 @@ class WorldKnowledgeMemory:
             "episode_id": row["episode_id"], "tick": row["tick"],
             "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
+            "access_class": row["access_class"],
         } for row in rows)
 
     # ------------------------------------------------------------------ ciclo de vida
@@ -478,9 +756,14 @@ class WorldKnowledgeMemory:
             # que já tinham mensagens. Assim, a primeira rodada após a
             # configuração também marca o histórico existente e o TTL não fica
             # silenciosamente desabilitado até uma nova publicação.
-            self._round_marks = {
-                map_id: deque() for map_id in self._round_marks
-            } if ttl_rounds is not None else {}
+            if ttl_rounds is None:
+                self._round_marks = {}
+            else:
+                with self._read("chat") as connection:
+                    maps = connection.execute(
+                        "SELECT DISTINCT map_id FROM collective_messages"
+                    ).fetchall()
+                self._round_marks = {str(row[0]): deque() for row in maps}
 
     @property
     def message_ttl_rounds(self) -> int | None:
@@ -502,23 +785,37 @@ class WorldKnowledgeMemory:
             horizon = marks.popleft()  # último id da rodada que acaba de completar o TTL
             if horizon <= 0:
                 continue
-            doomed = self.read_all_messages(map_id=map_id, after_message_id=0, limit=1_000_000)
+            doomed = self._read_all_messages_unfiltered(map_id=map_id, after_message_id=0, limit=1_000_000)
             doomed = tuple(m for m in doomed if int(m["message_id"]) <= horizon)
             if not doomed:
                 continue
             if self._message_archiver is not None:
                 owner = getattr(self._message_archiver, "__self__", None)
                 archive_in_transaction = getattr(owner, "archive_in_transaction", None)
+                deposit_path = getattr(owner, "path", None)
+                if deposit_path is not None and Path(deposit_path).resolve() != self.chat_database_path:
+                    archive_in_transaction = None
             else:
                 archive_in_transaction = None
             with self._write("chat") as connection:
                 if callable(archive_in_transaction):
                     # O depósito e o chat compartilham o mesmo SQLite: arquivar e
                     # apagar usam a mesma conexão/savepoint e nunca deixam lacunas.
-                    archive_in_transaction(connection, map_id, doomed)
+                    if "operation_id" in inspect.signature(archive_in_transaction).parameters:
+                        archive_in_transaction(
+                            connection, map_id, doomed,
+                            operation_id=self._round_operation_id,
+                        )
+                    else:
+                        archive_in_transaction(connection, map_id, doomed)
                 elif self._message_archiver is not None:
                     # Compatibilidade com depósitos externos em outro arquivo.
-                    self._message_archiver(map_id, doomed)
+                    if "operation_id" in inspect.signature(self._message_archiver).parameters:
+                        self._message_archiver(
+                            map_id, doomed, operation_id=self._round_operation_id,
+                        )
+                    else:
+                        self._message_archiver(map_id, doomed)
                 if self._message_archiver is not None:
                     self._chat_stats["archived"] += len(doomed)
                 cursor = connection.execute(
@@ -548,6 +845,11 @@ class WorldKnowledgeMemory:
                 CREATE TABLE IF NOT EXISTS world_knowledge_metadata (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS world_knowledge_operations (
+                    operation_id TEXT PRIMARY KEY,
+                    state TEXT NOT NULL,
+                    recorded_at REAL NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS cell_observations (
                     observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -585,7 +887,8 @@ class WorldKnowledgeMemory:
                     message_type TEXT NOT NULL,
                     payload_json TEXT NOT NULL,
                     recipient_id TEXT,
-                    created_at REAL NOT NULL
+                    created_at REAL NOT NULL,
+                    access_class TEXT NOT NULL DEFAULT 'public'
                 );
                 CREATE INDEX IF NOT EXISTS idx_collective_messages_timeline
                     ON collective_messages(map_id, message_id);
@@ -622,6 +925,22 @@ class WorldKnowledgeMemory:
                         if "experience_note" not in columns:
                             connection.execute(
                                 "ALTER TABLE cell_observations ADD COLUMN experience_note TEXT"
+                            )
+                        connection.execute(
+                            "UPDATE world_knowledge_metadata SET value=? WHERE key='schema_version'",
+                            ("2",),
+                        )
+                        current_version = 2
+                    if current_version == 2:
+                        columns = {
+                            item["name"] for item in connection.execute(
+                                "PRAGMA table_info(collective_messages)"
+                            ).fetchall()
+                        }
+                        if "access_class" not in columns:
+                            connection.execute(
+                                "ALTER TABLE collective_messages ADD COLUMN "
+                                "access_class TEXT NOT NULL DEFAULT 'public'"
                             )
                         connection.execute(
                             "UPDATE world_knowledge_metadata SET value=? WHERE key='schema_version'",
@@ -802,7 +1121,13 @@ class WorldKnowledgeMemory:
             )
         if not isinstance(payload, dict) or not payload:
             raise ValueError("payload deve conter a informação da mensagem.")
-        sanitized = _sanitize_collective_payload(payload)
+        # Validação no contexto de entrega do envelope: o destinatário é o
+        # dono do conteúdo INDIVIDUAL que a mensagem carrega (módulo 09).
+        # Sem destinatário (transmissão), conteúdo INDIVIDUAL é bloqueado e
+        # a mensagem pode ficar vazia — falha fechada.
+        sanitized = _sanitize_collective_payload(
+            payload, recipient_id=recipient_id, owner_id=recipient_id
+        )
         if not sanitized:
             raise ValueError(
                 "A mensagem ficou vazia após remover coordenadas, vetores e comandos."
@@ -811,8 +1136,19 @@ class WorldKnowledgeMemory:
 
     _INSERT_MESSAGE = (
         "INSERT INTO collective_messages(map_id, sender_id, generation, episode_id, tick, "
-        "message_type, payload_json, recipient_id, created_at) VALUES(?,?,?,?,?,?,?,?,?)"
+        "message_type, payload_json, recipient_id, created_at, access_class) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?)"
     )
+
+    @staticmethod
+    def _validate_access_class(access_class: AccessClass, recipient_id: str | None) -> str:
+        if not isinstance(access_class, AccessClass):
+            raise ValueError("access_class deve ser uma classificação explícita.")
+        if access_class in {AccessClass.RESTRICTED, AccessClass.MISSION_SECRET, AccessClass.DEBUG}:
+            raise ValueError("Classes restritas não podem ser publicadas no canal coletivo.")
+        if access_class is AccessClass.INDIVIDUAL and recipient_id is None:
+            raise ValueError("Mensagem individual exige recipient_id explícito.")
+        return access_class.value
 
     def _cache_append(self, map_id: str, message_id: int, row: tuple[Any, ...]) -> None:
         entry = self._chat_cache.get(map_id)
@@ -831,6 +1167,7 @@ class WorldKnowledgeMemory:
         message_type: str,
         payload: dict[str, Any],
         recipient_id: str | None = None,
+        access_class: AccessClass = AccessClass.PUBLIC,
     ) -> int:
         """Publica uma mensagem no mesmo histórico coletivo consultado por vivos e herdeiros.
 
@@ -841,8 +1178,9 @@ class WorldKnowledgeMemory:
             map_id, sender_id, generation, episode_id, tick, message_type, payload,
             recipient_id,
         )
+        access_value = self._validate_access_class(access_class, recipient_id)
         row = (map_id, sender_id, generation, episode_id, tick, message_type, encoded,
-               recipient_id, time.time())
+               recipient_id, time.time(), access_value)
         with self._lock:
             with self._write("chat") as connection:
                 cursor = connection.execute(self._INSERT_MESSAGE, row)
@@ -862,6 +1200,7 @@ class WorldKnowledgeMemory:
         message_type: str,
         payload: dict[str, Any],
         recipient_id: str | None = None,
+        access_class: AccessClass = AccessClass.PUBLIC,
     ) -> int:
         """Como ``publish_message``, mas dentro de uma rodada grava em lote ao sair dela.
 
@@ -873,14 +1212,15 @@ class WorldKnowledgeMemory:
                 return self.publish_message(
                     map_id=map_id, sender_id=sender_id, generation=generation,
                     episode_id=episode_id, tick=tick, message_type=message_type,
-                    payload=payload, recipient_id=recipient_id,
+                    payload=payload, recipient_id=recipient_id, access_class=access_class,
                 )
             encoded = self._validate_message(
                 map_id, sender_id, generation, episode_id, tick, message_type, payload,
                 recipient_id,
             )
+            access_value = self._validate_access_class(access_class, recipient_id)
             self._pending_chat.append((map_id, sender_id, generation, episode_id, tick,
-                                       message_type, encoded, recipient_id, time.time()))
+                                       message_type, encoded, recipient_id, time.time(), access_value))
             self._chat_stats["buffered"] += 1
             self._track_map(map_id)
             return 0
@@ -890,21 +1230,29 @@ class WorldKnowledgeMemory:
             if not self._pending_chat:
                 return
             pending = list(self._pending_chat)
-            self._pending_chat.clear()
             with self._write("chat") as connection:
                 ids = [int(connection.execute(self._INSERT_MESSAGE, row).lastrowid)
                        for row in pending]
+            self._pending_chat.clear()
             for message_id, row in zip(ids, pending):
                 self._cache_append(row[0], message_id, row)
             self._chat_stats["flushed"] += len(pending)
 
     @staticmethod
-    def _message_from_tuple(row: tuple[Any, ...]) -> dict[str, Any]:
+    def _message_from_tuple(
+        row: tuple[Any, ...], *, reader_id: str | None = None
+    ) -> dict[str, Any]:
+        # O leitor é o destinatário e o destinatário do envelope é o dono do
+        # conteúdo INDIVIDUAL (módulo 09): sem leitor conhecido, o padrão
+        # seguro bloqueia conteúdo INDIVIDUAL.
         return {
             "message_id": row[0], "map_id": row[1], "sender_id": row[2],
             "generation": row[3], "episode_id": row[4], "tick": row[5],
-            "message_type": row[6], "payload": _sanitize_collective_payload(json.loads(row[7])),
-            "recipient_id": row[8], "created_at": row[9],
+            "message_type": row[6],
+            "payload": _sanitize_collective_payload(
+                json.loads(row[7]), recipient_id=reader_id, owner_id=row[8]
+            ),
+            "recipient_id": row[8], "created_at": row[9], "access_class": row[10],
         }
 
     def _read_messages_cached(
@@ -921,7 +1269,7 @@ class WorldKnowledgeMemory:
                     ).fetchall()
                 tuples = [(r["message_id"], r["map_id"], r["sender_id"], r["generation"],
                            r["episode_id"], r["tick"], r["message_type"], r["payload_json"],
-                           r["recipient_id"], r["created_at"]) for r in rows]
+                           r["recipient_id"], r["created_at"], r["access_class"]) for r in rows]
                 entry = {"floor": after_message_id, "ids": [t[0] for t in tuples],
                          "rows": tuples}
                 self._chat_cache[map_id] = entry
@@ -931,8 +1279,8 @@ class WorldKnowledgeMemory:
             start = bisect.bisect_right(entry["ids"], after_message_id)
             selected: list[dict[str, Any]] = []
             for row in entry["rows"][start:]:
-                if row[8] is None or row[8] == reader_id:
-                    selected.append(self._message_from_tuple(row))
+                if _envelope_visible_to_reader(row[10], row[8], reader_id):
+                    selected.append(self._message_from_tuple(row, reader_id=reader_id))
                     if len(selected) >= limit:
                         break
             return tuple(selected)
@@ -970,6 +1318,14 @@ class WorldKnowledgeMemory:
                 """,
                 (map_id, after_message_id, reader_id, limit),
             ).fetchall()
+        # O SQL pré-filtra o endereçamento; a classe do envelope é decidida
+        # aqui pela mesma regra do sanitizador (módulo 09).
+        visible = [
+            row for row in rows
+            if _envelope_visible_to_reader(
+                row["access_class"], row["recipient_id"], reader_id
+            )
+        ]
         return tuple({
             "message_id": row["message_id"],
             "map_id": row["map_id"],
@@ -978,10 +1334,14 @@ class WorldKnowledgeMemory:
             "episode_id": row["episode_id"],
             "tick": row["tick"],
             "message_type": row["message_type"],
-            "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
+            "payload": _sanitize_collective_payload(
+                json.loads(row["payload_json"]),
+                recipient_id=reader_id, owner_id=row["recipient_id"],
+            ),
             "recipient_id": row["recipient_id"],
             "created_at": row["created_at"],
-        } for row in rows)
+            "access_class": row["access_class"],
+        } for row in visible)
 
     def read_recent_messages(
         self, *, map_id: str, reader_id: str, limit: int = 100
@@ -1002,26 +1362,60 @@ class WorldKnowledgeMemory:
                 """,
                 (map_id, reader_id, limit),
             ).fetchall()
+        # O SQL pré-filtra o endereçamento; a classe do envelope é decidida
+        # aqui pela mesma regra do sanitizador (módulo 09).
+        visible = [
+            row for row in rows
+            if _envelope_visible_to_reader(
+                row["access_class"], row["recipient_id"], reader_id
+            )
+        ]
         return tuple({
             "message_id": row["message_id"], "map_id": row["map_id"],
             "sender_id": row["sender_id"], "generation": row["generation"],
             "episode_id": row["episode_id"], "tick": row["tick"],
-            "message_type": row["message_type"], "payload": _sanitize_collective_payload(json.loads(row["payload_json"])),
+            "message_type": row["message_type"],
+            "payload": _sanitize_collective_payload(
+                json.loads(row["payload_json"]),
+                recipient_id=reader_id, owner_id=row["recipient_id"],
+            ),
             "recipient_id": row["recipient_id"], "created_at": row["created_at"],
-        } for row in reversed(rows))
+            "access_class": row["access_class"],
+        } for row in reversed(visible))
 
     def get_known_cells(
-        self, *, map_id: str, layer_id: str = "default"
+        self, *, map_id: str, layer_id: str = "default",
+        reader_id: str, authorization: Any = None,
     ) -> tuple[dict[str, Any], ...]:
-        """Lista células conhecidas com sua visão atual derivada do histórico."""
-        with self._read() as connection:
-            coordinates = connection.execute(
-                """
+        """Lista células conhecidas com sua visão atual derivada do histórico.
+
+        Módulo 26 (E3): a enumeração do conjunto conhecido é o que permite
+        a triangulação por eliminação num mapa pequeno (8 visitadas ⇒ B é
+        a 9ª). A leitura exige identidade — ``reader_id`` é obrigatório e
+        sem default (quem esquece recebe TypeError, não uma visão
+        degradada) — e devolve só as células que o próprio leitor observou;
+        o conjunto integral é só do avaliador, com a capacidade do módulo
+        23. O detalhe por célula continua a vir de ``get_cell_knowledge``
+        (atributos de ambiente; células secretas já são excluídas da visão
+        espacial pelo módulo 04).
+        """
+        if not isinstance(reader_id, str) or not reader_id.strip():
+            raise ValueError("reader_id deve ser texto não vazio.")
+        if is_evaluator_authorization(authorization):
+            query = """
                 SELECT DISTINCT cell_x, cell_y FROM cell_observations
                 WHERE map_id=? AND layer_id=? ORDER BY cell_y, cell_x
-                """,
-                (map_id, layer_id),
-            ).fetchall()
+                """
+            parameters: tuple[Any, ...] = (map_id, layer_id)
+        else:
+            query = """
+                SELECT DISTINCT cell_x, cell_y FROM cell_observations
+                WHERE map_id=? AND layer_id=? AND individual_id=?
+                ORDER BY cell_y, cell_x
+                """
+            parameters = (map_id, layer_id, reader_id)
+        with self._read() as connection:
+            coordinates = connection.execute(query, parameters).fetchall()
         cells = []
         for coordinate in coordinates:
             cell = self.get_cell_knowledge(

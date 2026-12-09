@@ -621,9 +621,14 @@ class ChatMemory:
 
 
 class PopulationMemoryManager:
-    """Gerencia exatamente dois bancos compartilhados e X slots individuais ativos."""
+    """Gerencia bancos compartilhados e slots sob um namespace de experimento."""
 
-    def __init__(self, root: str | Path) -> None:
+    def __init__(self, root: str | Path, *, experiment_id: str | None = None) -> None:
+        if experiment_id is not None and (
+            not isinstance(experiment_id, str) or not experiment_id.strip()
+        ):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
+        self.experiment_id = experiment_id
         self.root = Path(root).expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.individual_root = self.root / "individuals"
@@ -699,6 +704,29 @@ class PopulationMemoryManager:
                 )
             elif int(row["value"]) != _SCHEMA_VERSION:
                 raise ValueError("Versão do banco de herança não suportada.")
+            namespace = db.execute(
+                "SELECT value FROM heritage_metadata WHERE key='experiment_id'"
+            ).fetchone()
+            stored_experiment = None if namespace is None else str(namespace["value"])
+            if stored_experiment is not None and stored_experiment != self.experiment_id:
+                raise ValueError(
+                    "Banco de memória já pertence a outro experimento; "
+                    "não é permitido reutilizá-lo sem o namespace correto."
+                )
+            if stored_experiment is None and self.experiment_id is not None:
+                has_history = any(
+                    db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() is not None
+                    for table in ("knowledge_records", "knowledge_evidence", "consolidation_batches")
+                ) or any(self.individual_root.glob("individual-*.sqlite3"))
+                if has_history:
+                    raise ValueError(
+                        "Banco legado com histórico não pode receber experiment_id "
+                        "retroativamente; use um diretório isolado."
+                    )
+                db.execute(
+                    "INSERT INTO heritage_metadata(key,value) VALUES('experiment_id',?)",
+                    (self.experiment_id,),
+                )
 
     def _restore_slot_allocator(self) -> None:
         """Reutiliza somente slots comprovadamente limpos; preserva vidas órfãs após crash."""

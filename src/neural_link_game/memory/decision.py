@@ -44,7 +44,15 @@ class MemoryReplayPolicy:
         observation: tuple[float, ...],
         neural_action: tuple[float, ...],
         memories: tuple[dict[str, Any], ...],
+        *,
+        interface_signature: str | None = None,
     ) -> MemoryAction | None:
+        """Reutiliza ação validada só sob a mesma interface de observação.
+
+        A compatibilidade é pela assinatura do contrato, nunca por dimensão:
+        o registro só é elegível se o seu ``interface_signature`` for igual
+        ao do chamador. Registros legados sem carimbo só são elegíveis para
+        chamadores legados sem assinatura (None == None)."""
         best: MemoryAction | None = None
         selected_action: tuple[float, ...] | None = None
         for record in memories:
@@ -52,6 +60,8 @@ class MemoryReplayPolicy:
                 continue
             payload = record.get("payload")
             if not isinstance(payload, dict):
+                continue
+            if payload.get("interface_signature") != interface_signature:
                 continue
             state = payload.get("state")
             action = payload.get("action")
@@ -110,11 +120,17 @@ class EpisodicReplayPolicy:
         episodes: tuple[dict[str, Any], ...],
         *,
         context_id: str,
+        interface_signature: str | None = None,
     ) -> MemoryAction | None:
+        """Como `MemoryReplayPolicy`: só reutiliza episódios gravados sob a
+        mesma assinatura de interface. Episódios sem carimbo só valem para
+        chamadores legados sem assinatura."""
         best: MemoryAction | None = None
         selected_action: tuple[float, ...] | None = None
         for episode in episodes:
             if self.successful_episodes_only and episode.get("outcome") != "success":
+                continue
+            if episode.get("interface_signature") != interface_signature:
                 continue
             experience = episode.get("experience")
             if not isinstance(experience, dict):

@@ -7,7 +7,12 @@ from neural_link_game.domain.objectives import ObjectiveDefinition, ObjectiveGra
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.scenario_components import ScenarioState, ScenarioStateComponent
 from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.engine.objectives import ObjectiveSystem
+
+# Módulo 23: o sistema de objetivos assina eventos MISSION_SECRET — os
+# testes o constroem como avaliador.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.scenario import (
     DropCarriedAction, NeutralizeEntityAction, PickupEntityAction, PushEntityAction,
 )
@@ -77,7 +82,7 @@ class DurationObjectiveTests(unittest.TestCase):
         graph = ObjectiveGraph(objectives=[
             ObjectiveDefinition("hold", ObjectiveKind.SURVIVE, duration_seconds=1.0)
         ])
-        system = ObjectiveSystem(graph, "agent")
+        system = ObjectiveSystem(graph, "agent", authorization=AUTH)
         world.begin_step()
         system.update(world, 0.1)
         world.finish_step()

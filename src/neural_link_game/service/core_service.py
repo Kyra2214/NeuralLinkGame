@@ -35,6 +35,7 @@ from neural_link_game.domain.elements import ElementCatalog
 from neural_link_game.domain.scenario_components import ScenarioStateComponent
 from neural_link_game.domain.collider import CircleCollider
 from neural_link_game.domain.rectangle_collider import RectangleCollider
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.engine.objectives import ManualPhaseSession, ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
 from neural_link_game.engine.physics import PhysicsSystem
@@ -58,6 +59,7 @@ from neural_link_game.memory.world_knowledge import (
 from neural_link_game.persistence.generation_checkpoint_repository import (
     FileGenerationCheckpointRepository,
 )
+from neural_link_game.persistence.experience_repository import EpisodeMemoryRepository
 from neural_link_game.persistence.phase_codec import decode_phase, encode_phase
 from neural_link_game.persistence.phase_gallery import PhaseGallery
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
@@ -114,6 +116,10 @@ class CoreService:
         self._experiments = ExperimentRepository(self.project_root)
         self._sessions: dict[str, _Session] = {}
         self._phase_tests: dict[str, _ManualTest] = {}
+        # Módulo 23: o serviço é operador/avaliador — emite a sua
+        # capability para os sistemas que constrói nos playtests manuais
+        # (ObjectiveSystem/PhysicsSystem assinam eventos MISSION_SECRET).
+        self._evaluator_authorization = issue_evaluator_authorization()
         self._lock = threading.RLock()
         self._methods: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "api.info": self._api_info,
@@ -332,13 +338,21 @@ class CoreService:
         )
         if loaded.agent_entity_id is None:
             raise ServiceError("A fase precisa ter um ponto A para iniciar o teste.")
-        objective_system = ObjectiveSystem(loaded.objective_graph, loaded.agent_entity_id)
+        objective_system = ObjectiveSystem(
+            loaded.objective_graph, loaded.agent_entity_id,
+            authorization=self._evaluator_authorization,
+        )
         session = ManualPhaseSession(
             loaded.world,
             loaded.agent_entity_id,
             objective_system,
             scenario_system=ScenarioSystem(),
-            physics_system=PhysicsSystem(),
+            physics_system=PhysicsSystem(
+                authorization=self._evaluator_authorization
+            ),
+            # Módulo 29 (C4): a sessão manual guarda o snapshot inicial
+            # integral para o restart — apresenta a capability do serviço.
+            authorization=self._evaluator_authorization,
         )
         session_id = "playtest-" + uuid4().hex[:16]
         test = _ManualTest(
@@ -589,6 +603,7 @@ class CoreService:
             phase,
             population_size=population_size,
             seed=seed,
+            experiment_id=experiment_id,
             simulation_config=SimulationConfig(seed=seed, max_steps_per_episode=max_steps),
             spatial_chat_decision=_optional_bool(params, "chat_decision", False),
         )
@@ -863,8 +878,6 @@ class CoreService:
             experiment_id, budget_data, retention_data,
             _life_policy_from_dict(metadata.get("life_policy")),
         )
-        coordinator.experiment_repository = self._experiments
-        coordinator.experiment_id = experiment_id
         lifecycle_path = self.project_root / "runs" / experiment_id / "lifecycle-state.json"
         lifecycle_state = LifecycleStateRepository(lifecycle_path).load()
         population = None
@@ -937,13 +950,22 @@ class CoreService:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
         return EvolutionCoordinator(
-            checkpoint_repository=FileGenerationCheckpointRepository(run_root),
+            experiment_repository=self._experiments,
+            experiment_id=experiment_id,
+            checkpoint_repository=FileGenerationCheckpointRepository(
+                run_root, experiment_id=experiment_id
+            ),
+            episode_memory_repository=EpisodeMemoryRepository(
+                run_root / "episode-memory.sqlite3", experiment_id=experiment_id
+            ),
             recovery_journal=RunRecoveryJournal(run_root, run_id=experiment_id),
             execution_budget=_budget_from_dict(budget_data),
             memory_retention_policy=_retention_from_dict(retention_data),
             # A memória coletiva classifica descobertas (célula, item, porta…) e as pontua uma
             # vez; a repetição de ações lembradas fica desligada: cada cérebro decide sozinho.
-            collective_memory=CollectiveMemory(run_root / "collective.sqlite3"),
+            collective_memory=CollectiveMemory(
+                run_root / "collective.sqlite3", experiment_id=experiment_id
+            ),
             memory_replay_enabled=False,
             # Política de vida do núcleo: sem ela os indivíduos só terminam no limite de passos.
             life_policy=life_policy if life_policy is not None else IndividualLifePolicy(),
@@ -956,11 +978,17 @@ class CoreService:
     ) -> _Session:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
-        world_knowledge = WorldKnowledgeMemory(run_root / "world-knowledge.sqlite3")
+        world_knowledge = WorldKnowledgeMemory(
+            run_root / "world-knowledge.sqlite3",
+            experiment_id=experiment_id,
+            allow_legacy_namespace_adoption=True,
+        )
         # Regra do chat: a mensagem dura poucas rodadas e é arquivada no depósito durável do
         # experimento antes de ser apagada. Assim a informação de quem a publicou chega ao
         # banco geral mesmo que nenhum outro indivíduo a tenha lido.
-        deposit = CollectiveExperienceDeposit(run_root / "experience-deposit.sqlite3")
+        deposit = CollectiveExperienceDeposit(
+            run_root / "experience-deposit.sqlite3", experiment_id=experiment_id
+        )
         world_knowledge.configure_message_lifecycle(
             ttl_rounds=DEFAULT_MESSAGE_TTL_ROUNDS,
             archiver=lambda map_id, messages: deposit.archive(map_id, messages),

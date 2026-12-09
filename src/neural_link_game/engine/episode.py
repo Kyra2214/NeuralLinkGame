@@ -23,6 +23,7 @@ from neural_link_game.domain.objectives import (
     ObjectiveKind,
 )
 from neural_link_game.contracts import BrainPort
+from neural_link_game.engine.events import AccessClass, issue_evaluator_authorization
 from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
@@ -46,6 +47,10 @@ from neural_link_game.engine.recording import EpisodeRecorder
 from neural_link_game.engine.scenario import ScenarioSystem
 
 from neural_link_game.domain.individual import ModularIndividual
+from neural_link_game.domain.interface_contract import (
+    build_interface,
+    interface_signature,
+)
 from neural_link_game.domain.sensors import SensorSuite
 from neural_link_game.domain.phase import PhaseDocument
 from neural_link_game.cooperation.team import SharedObjectiveBoard
@@ -55,6 +60,21 @@ from neural_link_game.domain.observation import ObservationMask
 from neural_link_game.evolution.lifecycle import IndividualLifePolicy, LifeEndReason
 from neural_link_game.evolution.exploration import ExplorationPressureTracker
 
+# Autorização do runner (módulo 17): o EpisodeRunner é o AVALIADOR — ele
+# define a missão (B), calcula o escore, publica descobertas (sanitizadas
+# pelos módulos 01/04 na publicação) e alimenta a memória de
+# aprendizagem. Para isso ele precisa ver os eventos do tick, inclusive
+# ``collision.resolved`` (conteúdo MISSION_SECRET por causa do vetor
+# ``"normal"``) e ``goal.reached`` (declarado MISSION_SECRET). A
+# autorização é declarada explicitamente em cada ponto de leitura, com
+# o conjunto completo — o mesmo padrão da assinatura de auditoria do
+# EpisodeRecorder (módulo 16). Não é bypass: nada do que o runner lê
+# chega ao indivíduo sem passar por um portão — sensores (saída
+# escalar), escore (escalar), memória coletiva (sanitizada, módulo 01)
+# e chat (sanitizado, módulos 01/04). O que este módulo fecha é o
+# acesso SEM declaração: qualquer leitor novo recebe a visão redigida.
+_EVALUATOR_ACCESS = frozenset(AccessClass)
+
 # Entradas finais de contexto da oferta espacial: distância, célula já conhecida, fração de vizinhos
 # desconhecidos, idade da oferta e quantidade de ofertas pendentes.
 COLLECTIVE_RECEIVE_MODES = ("off", "continuous", "batch")
@@ -63,6 +83,227 @@ OFFER_AGE_NORMALIZATION_TICKS = 400
 OFFER_PENDING_SATURATION = 5
 
 PENALTY_REGIMES = ("legacy", "contextual")
+
+
+# Chaves que denotam a identidade espacial de um registro — a célula de que
+# o registro trata — nos formatos que o código produz (``cell`` como
+# dicionário, ``block_id`` como "x:y", ``knowledge_key`` como
+# "spatial-cell:<mapa>:<camada>:<x>:<y>") e em variantes plausíveis de
+# registros antigos/importados (os mesmos campos, em formatos alternativos:
+# ``cell`` como lista/tupla ou string, ``cell_id``/``tile_id`` e similares).
+# "cell", "coordinates", "coordinate" e "position" já estão na denylist do
+# sanitizador e são tratados pela mesma regra aqui; as demais chaves são as
+# que o sanitizador ainda não cobria (módulo 11).
+_SPATIAL_ID_KEYS = frozenset({
+    "cell", "area", "block_id", "cell_id", "tile_id", "block", "tile",
+    "cell_key", "block_key", "coordinates", "coordinate", "position",
+})
+
+# Chaves que denotam de onde o indivíduo veio, não a célula do registro.
+# Um par de coordenadas sob uma dessas chaves (ex.: ``previous_cell`` igual
+# à célula secreta num registro cuja célula é legítima) não identifica o
+# registro como secreto: a visita à célula secreta nunca é registrada
+# (módulo 04), então um registro antigo pode legitimamente ter vindo de lá.
+# A extração não desce nessas subárvores.
+_PREVIOUS_CELL_KEYS = frozenset({
+    "previous_cell", "last_entry_from", "entry_from", "from_cell",
+    "previous", "origin", "entry_direction",
+})
+
+# Pares de componentes que, juntos, formam uma coordenada (chave de x,
+# chave de y, nesta ordem). "dx"/"dy" não entram: um par (dx, dy) é um
+# deslocamento/direção, não uma posição.
+_COORDINATE_PAIRS = (
+    ("x", "y"),
+    ("target_x", "target_y"),
+    ("longitude", "latitude"),
+    ("lon", "lat"),
+    ("lng", "lat"),
+)
+
+
+def _as_int(value: Any) -> int | None:
+    """Inteiro de um valor de coordenada, ou None se não for um inteiro.
+
+    Aceita int, float integral (7.0, comum em importações JSON) e string
+    de dígitos ("7"); booleanos nunca são coordenadas.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    if isinstance(value, str):
+        text = value.strip()
+        if text.lstrip("+-").isdigit():
+            try:
+                return int(text)
+            except ValueError:
+                return None
+    return None
+
+
+def _parse_spatial_cell_key(text: str) -> tuple[int, int] | None:
+    """Coordenada de uma chave "spatial-cell:..." ou None.
+
+    Cobre "spatial-cell:7:200", "spatial-cell:<mapa>:<camada>:7:200" e a
+    forma embutida em outra chave ("discovery:<fase>:spatial-cell:7:200"):
+    procura o segmento "spatial-cell" e lê os dois últimos segmentos como
+    inteiros. Qualquer outra chave terminada em ":<int>:<int>" não casa.
+    """
+    parts = [part.strip() for part in text.split(":")]
+    for index, part in enumerate(parts):
+        if part.casefold() != "spatial-cell":
+            continue
+        if len(parts) - index < 3:
+            return None
+        x = _as_int(parts[-2])
+        y = _as_int(parts[-1])
+        if x is None or y is None:
+            return None
+        return (x, y)
+    return None
+
+
+def _parse_colon_pair(text: str) -> tuple[int, int] | None:
+    """Coordenada de uma string "x:y" (ou de uma chave spatial-cell) ou None.
+
+    Só casa quando a string inteira é um par "inteiro:inteiro" — com
+    espaços tolerados — ou quando carrega o prefixo "spatial-cell". Um
+    horário ("12:30") sob uma chave espacial casa por formato e é tratado
+    como coordenada: sob uma chave que denota espaço não há como distinguir,
+    e a regra do módulo 11 é que a chave decide.
+    """
+    cleaned = text.strip()
+    spatial = _parse_spatial_cell_key(cleaned)
+    if spatial is not None:
+        return spatial
+    parts = [part.strip() for part in cleaned.split(":")]
+    if len(parts) != 2:
+        return None
+    x = _as_int(parts[0])
+    y = _as_int(parts[1])
+    if x is None or y is None:
+        return None
+    return (x, y)
+
+
+def _extract_cell_coordinates(value: Any) -> frozenset[tuple[int, int]]:
+    """Todas as coordenadas de célula codificadas num valor, em qualquer
+    representação que o código produz ou que registros antigos/importados
+    podem trazer.
+
+    Reconhece, em qualquer profundidade (exceto sob chaves de origem, ver
+    ``_PREVIOUS_CELL_KEYS``):
+
+    - dicionário só de componentes de coordenada: ``{"x": 7, "y": 200}``;
+    - valor sob chave de identidade espacial (``cell``, ``block_id``,
+      ``cell_id``, ``tile_id`` e similares): dicionário ``{"x", "y"}``,
+      lista/tupla ``[x, y]`` ou string ``"x:y"``;
+    - chave ``knowledge_key`` com coordenadas: ``"spatial-cell:<mapa>:
+      <camada>:<x>:<y>"`` e variantes (ver ``_parse_spatial_cell_key``).
+
+    Strings arbitrárias nunca são varridas à procura de "x:y": só valores
+    sob chaves que denotam espaço (ou chaves ``knowledge_key`` com o
+    prefixo spatial-cell) são interpretados como coordenadas. Um horário
+    "12:30" em texto livre não casa com nenhuma regra aqui.
+    """
+    found: set[tuple[int, int]] = set()
+    _collect_cell_coordinates(value, found)
+    return frozenset(found)
+
+
+def _collect_cell_coordinates(value: Any, found: set[tuple[int, int]]) -> None:
+    if isinstance(value, dict):
+        by_key = {_normalize_cell_key(key): item for key, item in value.items()}
+        coordinate = _coordinate_dict_pair(by_key)
+        if coordinate is not None:
+            found.add(coordinate)
+        for key, item in by_key.items():
+            if key in _PREVIOUS_CELL_KEYS:
+                continue
+            if key == "knowledge_key" and isinstance(item, str):
+                parsed = _parse_spatial_cell_key(item)
+                if parsed is not None:
+                    found.add(parsed)
+                continue
+            if key in _SPATIAL_ID_KEYS:
+                parsed = _parse_spatial_value(item)
+                if parsed is not None:
+                    found.add(parsed)
+                else:
+                    _collect_cell_coordinates(item, found)
+                continue
+            _collect_cell_coordinates(item, found)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _collect_cell_coordinates(item, found)
+
+
+def _normalize_cell_key(key: Any) -> str:
+    return str(key).strip().casefold().replace("-", "_").replace(" ", "_")
+
+
+def _coordinate_dict_pair(by_key: dict[str, Any]) -> tuple[int, int] | None:
+    """Par de coordenadas de um dicionário só de componentes, ou None."""
+    if not by_key or not set(by_key).issubset(
+        {"x", "y", "target_x", "target_y", "latitude", "longitude", "lat", "lon", "lng"}
+    ):
+        return None
+    for x_key, y_key in _COORDINATE_PAIRS:
+        if x_key in by_key and y_key in by_key:
+            x = _as_int(by_key[x_key])
+            y = _as_int(by_key[y_key])
+            if x is not None and y is not None:
+                return (x, y)
+    return None
+
+
+def _parse_spatial_value(value: Any) -> tuple[int, int] | None:
+    """Coordenada de um valor sob chave de identidade espacial, ou None."""
+    if isinstance(value, dict):
+        by_key = {_normalize_cell_key(key): item for key, item in value.items()}
+        return _coordinate_dict_pair(by_key)
+    if isinstance(value, (list, tuple)):
+        if len(value) != 2:
+            return None
+        x = _as_int(value[0])
+        y = _as_int(value[1])
+        if x is None or y is None:
+            return None
+        return (x, y)
+    if isinstance(value, str):
+        return _parse_colon_pair(value)
+    return None
+
+
+def _payload_cell_is_secret(
+    payload: dict[str, Any] | None,
+    secret_cells: frozenset[tuple[int, int]],
+    *,
+    knowledge_key: str | None = None,
+) -> bool:
+    """Diz se o payload de um registro espacial aponta para uma célula secreta.
+
+    Usado pela visão espacial do runner para filtrar registros herdados ou
+    importados de antes do módulo 04. Uma célula só é secreta se estiver no
+    conjunto calculado a partir dos objetivos da fase; qualquer outro
+    registro passa intacto. As coordenadas são extraídas por
+    :func:`_extract_cell_coordinates`, que reconhece todas as representações
+    que o código produz (``cell`` como dicionário, ``block_id`` "x:y",
+    ``knowledge_key`` "spatial-cell:...") e variantes plausíveis de
+    registros importados (``cell`` como lista/tupla ou string "x:y",
+    coordenadas em subdicionário). ``knowledge_key`` é a chave do próprio
+    registro na visão espacial — que nem sempre está dentro do payload — e
+    é conferida junto quando fornecida.
+    """
+    if not secret_cells:
+        return False
+    coordinates = _extract_cell_coordinates(payload)
+    if knowledge_key is not None:
+        coordinates = coordinates | _extract_cell_coordinates(knowledge_key)
+    return bool(coordinates & secret_cells)
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +321,10 @@ class EpisodeResult:
     initial_state: dict[str, Any]
     final_state: dict[str, Any]
     network_traces: tuple[dict[str, Any], ...] = ()
+    # Módulo 28 (G-1): assinatura da interface de observação sob a qual o
+    # episódio foi vivido (None = sem carimbo, legado). Último campo por
+    # compatibilidade: construções posicionais existentes não mudam.
+    interface_signature: str | None = None
 
 
 class EpisodeRunner:
@@ -89,12 +334,16 @@ class EpisodeRunner:
         config: SimulationConfig | None = None,
         *,
         individual_id: str = "manual-agent",
+        experiment_id: str | None = None,
         shared_objective_board: SharedObjectiveBoard | None = None,
         observation_mask: ObservationMask | None = None,
     ) -> None:
         self.phase = phase
         self.config = config or SimulationConfig()
         self.shared_objective_board = shared_objective_board
+        if experiment_id is not None and (not isinstance(experiment_id, str) or not experiment_id.strip()):
+            raise ValueError("experiment_id deve ser texto não vazio ou None.")
+        self.experiment_id = experiment_id
         self.observation_mask = observation_mask
         self.cooperative_codec: CooperativeDecisionCodec | None = None
         # Entradas e saídas neurais da interface cooperativa (mensagens e papéis), declaradas pela
@@ -113,6 +362,12 @@ class EpisodeRunner:
         self.agent = self.world.get_entity(self.agent_id)
         self.brain_id: str | None = None
         self.generation = 0
+        # Papel de avaliador (módulo 23): o runner É o avaliador — emite
+        # a capability para si e a entrega, na construção, aos sistemas
+        # que constrói (objetivos, física) e ao gravador auditor.
+        # Cérebros e sensores nunca a recebem: é por isso que a
+        # auto-autorização deixa de ser expressável pela API pública.
+        self._evaluator_authorization = issue_evaluator_authorization()
         if not isinstance(self.agent, ModularIndividual):
             raise TypeError("O indivíduo carregado não implementa ModularIndividual.")
         self._normalize_spawn_inside_world()
@@ -138,12 +393,20 @@ class EpisodeRunner:
             self.agent_id,
             shared_objective_board=shared_objective_board,
             member_id=individual_id,
+            authorization=self._evaluator_authorization,
         )
         self.physics = PhysicsSystem(
-            WorldBounds(0, 0, phase.world_width, phase.world_height)
+            WorldBounds(0, 0, phase.world_width, phase.world_height),
+            authorization=self._evaluator_authorization,
         )
         self.scenario = ScenarioSystem()
         self.episode_id = uuid4().hex
+        self.world.configure_event_context(
+            experiment_id=self.experiment_id, episode_id=self.episode_id,
+            phase_id=phase.phase_id, phase_revision=phase.revision,
+        )
+        if self.experiment_id is not None:
+            self.world.events.require_context = True
         self.recorder = EpisodeRecorder(
             phase_id=phase.phase_id,
             phase_version=str(phase.revision),
@@ -162,9 +425,13 @@ class EpisodeRunner:
         self.recorder.set_metadata("fixed_delta_seconds", self.config.fixed_delta_seconds)
         self.recorder.set_metadata("max_steps_per_episode", self.config.max_steps_per_episode)
         self.recorder.set_metadata("max_duration_seconds", self.config.max_duration_seconds)
-        self.recorder.attach(self.world.events)
+        self.recorder.attach(self.world.events, authorization=self._evaluator_authorization)
         self.score_tracker = ScoreTracker(self.agent_id)
         self.experience = ExperienceBuffer()
+        # Captura do __init__: as flags de interface ainda não existem
+        # (são inicializadas abaixo), então o layout de extras é vazio por
+        # definição. O attach_brain recaptura o estado inicial com o layout
+        # real quando o cérebro é conectado.
         self.initial_state = IndividualSnapshot.capture(
             self.agent,
             brain_id=self.brain_id,
@@ -230,6 +497,11 @@ class EpisodeRunner:
             "overflow_dropped": 0, "max_queue_length": 0, "wait_ticks_total": 0,
         }
         self._neural_decision_for_next_step = False
+        self._decision_sequence = 0
+        self._action_sequence = 0
+        self._pending_action_identity: tuple[
+            int, tuple[float, ...], str | None, str, str
+        ] | None = None
         self.collective_receive_mode = "off"
         # 2+X: a evidência recebida vira sobreposição somente leitura, qualquer que seja o modo
         # de recebimento (o modo ``batch`` já tinha esse efeito).
@@ -251,6 +523,9 @@ class EpisodeRunner:
         self._collective_chat_knowledge: list[dict[str, Any]] = []
         self._collective_chat_message_ids: set[int] = set()
         self._collective_chat_messages: dict[int, dict[str, Any]] = {}
+        # Tipos desconhecidos são preservados como recebidos e ficam observáveis; não
+        # podem desaparecer silenciosamente nem ser tratados como conhecimento aceito.
+        self._unhandled_collective_messages: list[dict[str, Any]] = []
         self._accepted_collective_semantic_message_ids: set[int] = set()
         self._interpreted_collective_message_ids: set[int] = set()
         # Descobertas recebidas pelo chat ficam pendentes: cada cérebro decide incorporá-las ou ignorá-las.
@@ -267,6 +542,12 @@ class EpisodeRunner:
             self.phase.world_height * MINI_GRID_SUBDIVISIONS,
         )
         self._individual_map_seeded = False
+        # Células secretas de objetivo (módulo 04): células ocupadas pelas
+        # entidades-alvo dos objetivos da fase, calculadas sob demanda e
+        # cacheadas em _secret_cells_cache. Genérico: qualquer célula que
+        # contenha o alvo de um objetivo é secreta, qualquer que seja a
+        # missão — não há regra específica para A→B nem para uma fase.
+        self._secret_cells_cache: frozenset[tuple[int, int]] | None = None
         # Planejamento contextual (D8/D9): saída neural plan_mode, janela de 10 passos e penalidade por repetição.
         self.contextual_planning_enabled = False
         self.planning_penalty = -1
@@ -280,8 +561,21 @@ class EpisodeRunner:
         self.semantic_knowledge_memory: Any | None = None
         self._interpreted_collective_knowledge: list[dict[str, Any]] = []
         self.collective_communication_stats = {
-            "messages_sent": 0, "messages_received": 0, "actions_reused": 0
+            "messages_sent": 0, "messages_received": 0, "unknown_messages": 0,
+            "actions_reused": 0
         }
+
+    def _evaluator_events(self) -> tuple[Any, ...]:
+        """Eventos recentes com a autorização do avaliador (módulo 23).
+
+        O conjunto declarado (``_EVALUATOR_ACCESS``) diz O QUÊ o runner
+        pede; a capability guardada na construção diz QUEM ele é. Sem
+        ela, o teto efetivo seria PUBLIC e o ``ScoreTracker``/a memória
+        de aprendizagem deixariam de ver os eventos inteiros.
+        """
+        return self.world.recent_events_for(
+            _EVALUATOR_ACCESS, authorization=self._evaluator_authorization
+        )
 
     def _normalize_spawn_inside_world(self) -> None:
         """Evita que a correção de borda no primeiro tick conte como caminhada."""
@@ -395,6 +689,22 @@ class EpisodeRunner:
             values = tuple(values) + (
                 1.0 if self._pending_collective_publications else 0.0,
             )
+        # Consulta de contrato em observe() (módulo 07): a interface atual
+        # precisa continuar idêntica àquela para a qual o cérebro conectado
+        # foi construído. Uma flag ligada depois do attach sem expansão do
+        # cérebro mudaria o significado das entradas — isso falha alto aqui
+        # em vez de reinterpretar pesos silenciosamente. Cérebros legados
+        # sem interface não são verificáveis por este caminho.
+        brain = getattr(self.agent, "brain", None)
+        brain_interface = getattr(brain, "interface", None) if brain is not None else None
+        if brain_interface is not None:
+            current = self.observation_interface_signature()
+            if interface_signature(brain_interface) != current:
+                raise RuntimeError(
+                    "Interface de observação mudou após a conexão do cérebro "
+                    f"(cérebro {interface_signature(brain_interface)[:12]}, "
+                    f"atual {current[:12]}); expanda o cérebro e reconecte."
+                )
         return tuple(values)
 
     def _observation_for_step(self) -> tuple[float, ...]:
@@ -417,6 +727,38 @@ class EpisodeRunner:
             + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
             + (1 if self.collective_publish_decision_enabled else 0)
         )
+
+    def observation_extra_layout(self) -> tuple[dict[str, Any], ...]:
+        """Blocos extras da observação, na ordem em que `_compute_observation`
+        os monta. O bloco cooperativo vem primeiro (o codec envolve os valores
+        dos sensores); os demais são anexados depois, sempre ao final."""
+        layout: list[dict[str, Any]] = []
+        if self.cooperative_input_size:
+            layout.append({"name": "cooperative", "width": self.cooperative_input_size})
+        if self.spatial_chat_decision_enabled:
+            layout.append({"name": "spatial_chat_decision", "width": 3})
+        if self.individual_map_sensor_enabled:
+            layout.append({"name": "individual_map", "width": MAP_FEATURE_COUNT})
+        if self._enriched_offer_enabled:
+            layout.append({"name": "spatial_offer_context", "width": OFFER_CONTEXT_FEATURE_COUNT})
+        if self.collective_publish_decision_enabled:
+            layout.append({"name": "collective_publish", "width": 1})
+        return tuple(layout)
+
+    def observation_interface(self) -> dict[str, Any]:
+        """Interface observável deste episódio: contratos de sensores + ação
+        + blocos extras. É a identidade semântica da observação que o cérebro
+        recebe neste tick."""
+        sensors = self.agent.get_component(SensorSuite)
+        return build_interface(
+            tuple(descriptor.contract for descriptor in sensors.descriptors),
+            self.agent.body_profile.resolved_action_contract,
+            self.observation_extra_layout(),
+        )
+
+    def observation_interface_signature(self) -> str:
+        """Assinatura canônica da interface de observação atual."""
+        return interface_signature(self.observation_interface())
 
     def sensor_layout(self) -> list[dict[str, Any]]:
         """Blocos da observação na ordem em que ``_compute_observation`` os monta (nome e tamanho).
@@ -453,6 +795,33 @@ class EpisodeRunner:
         self._ensure_individual_map_seeded()
         return self._individual_map
 
+    def _secret_cells(self) -> frozenset[tuple[int, int]]:
+        """Células ocupadas pelas entidades-alvo dos objetivos da fase.
+
+        É a definição genérica de "célula secreta de objetivo": a célula
+        onde B está, qualquer que seja a missão. Essas células nunca podem
+        entrar no conhecimento espacial compartilhável/herdável — nem por
+        visita, nem por descoberta, nem por oferta de chat, nem por herança
+        de registros antigos. A experiência do próprio indivíduo (transições
+        em ExperienceStep/learning_memory) não passa por aqui e não é
+        afetada: o agente continua sabendo que venceu, só não ganha um
+        alfinete no mapa onde B está.
+        """
+        cached = self._secret_cells_cache
+        if cached is None:
+            entities = {entity.entity_id: entity for entity in self.phase.entities}
+            cells: set[tuple[int, int]] = set()
+            for objective in self.phase.objectives.objectives:
+                target = entities.get(objective.target_entity_id)
+                if target is None:
+                    continue
+                cells.add(world_to_cell(
+                    target.transform.position.x, target.transform.position.y
+                ))
+            cached = frozenset(cells)
+            self._secret_cells_cache = cached
+        return cached
+
     def _ensure_individual_map_seeded(self) -> None:
         """Carrega herança, memória própria e chat aceito uma única vez; depois é incremental."""
         if self._individual_map_seeded:
@@ -465,13 +834,13 @@ class EpisodeRunner:
                 continue
             if map_id is not None and payload.get("map_id") not in (None, map_id):
                 continue
-            cell = payload.get("cell")
-            if not isinstance(cell, dict):
-                continue
-            x, y = cell.get("x"), cell.get("y")
-            if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
-                continue
-            self._individual_map.add_known((x, y))
+            # A visão já foi filtrada (módulo 04): nenhuma coordenada aqui
+            # é secreta. A extração única (módulo 11) semeia também células
+            # herdadas em formatos alternativos (block_id "x:y", cell como
+            # lista/string, knowledge_key) — antes só o dicionário
+            # {"x", "y"} semeava, e o conhecimento legítimo se perdia.
+            for cell in _extract_cell_coordinates(payload):
+                self._individual_map.add_known(cell)
 
     def _individual_map_features(self) -> tuple[float, ...]:
         self._ensure_individual_map_seeded()
@@ -540,6 +909,20 @@ class EpisodeRunner:
             else self.resolve_memory_context(observation)
         )
         self._last_decision_context_id = None
+        pending_action = self._pending_action_identity
+        # Só correlaciona a mesma tupla devolvida por decide(); valores iguais não
+        # provam que uma ação externa veio daquela decisão.
+        if (
+            pending_action is not None
+            and pending_action[0] == self.world.tick
+            and pending_action[1] is action
+        ):
+            _, _, decision_id, action_id, action_source = pending_action
+        else:
+            decision_id = None
+            action_id = self._new_action_id()
+            action_source = None
+        self._pending_action_identity = None
         previous_position = self.agent.transform.position
         previous_score = self.score_tracker.score
         self.world.begin_step()
@@ -556,9 +939,12 @@ class EpisodeRunner:
             tick=self.world.tick,
             individual_id=self.agent_id,
             values=action,
+            decision_id=decision_id,
+            action_id=action_id,
+            source=action_source,
         )
         self.world.finish_step()
-        self.score_tracker.consume(self.world.recent_events, self.world)
+        self.score_tracker.consume(self._evaluator_events(), self.world)
         previous_cell = world_to_cell(previous_position.x, previous_position.y)
         current_position = self.agent.transform.position
         current_cell = world_to_cell(current_position.x, current_position.y)
@@ -573,7 +959,13 @@ class EpisodeRunner:
             self._cell_entry_counts[current_cell] = visit_count
             self._record_spatial_visit(previous_cell, current_cell)
             # Uma célula nova para a população rende +2 somente ao primeiro descobridor.
-            if self.discovery_classifier is not None and decision_context_id:
+            # A célula-objetivo não é descoberta coletiva: entrar em B não
+            # pode publicar a célula de B na memória coletiva (módulo 04).
+            if (
+                self.discovery_classifier is not None
+                and decision_context_id
+                and current_cell not in self._secret_cells()
+            ):
                 cell_x, cell_y = current_cell
                 self.report_discovery(
                     f"spatial-cell:{cell_x}:{cell_y}",
@@ -599,7 +991,7 @@ class EpisodeRunner:
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
         if self.discovery_classifier is not None and decision_context_id:
-            for event in self.world.recent_events:
+            for event in self._evaluator_events():
                 if (
                     event.name != "item.collected"
                     or event.payload.get("agent_id") != self.agent_id
@@ -622,7 +1014,7 @@ class EpisodeRunner:
                     },
                 )
         if self.discovery_classifier is not None and decision_context_id:
-            for event in self.world.recent_events:
+            for event in self._evaluator_events():
                 if (
                     event.name != "door.opened"
                     or event.payload.get("actor_entity_id") != self.agent_id
@@ -643,7 +1035,7 @@ class EpisodeRunner:
                     },
                 )
         if self.discovery_classifier is not None and decision_context_id:
-            for event in self.world.recent_events:
+            for event in self._evaluator_events():
                 if (
                     event.name != "entity.activated"
                     or event.payload.get("actor_entity_id") != self.agent_id
@@ -664,7 +1056,7 @@ class EpisodeRunner:
                     },
                 )
         if self.discovery_classifier is not None and decision_context_id and self.objectives.phase_state != "won":
-            for event in self.world.recent_events:
+            for event in self._evaluator_events():
                 if (
                     event.name == "objective.completed"
                     and event.payload.get("agent_id") == self.agent_id
@@ -700,7 +1092,7 @@ class EpisodeRunner:
                 event.payload.get("agent_id") == self.agent_id
                 or event.payload.get("actor_entity_id") == self.agent_id
             )
-            for event in self.world.recent_events
+            for event in self._evaluator_events()
         )
         if distance < 1e-4 and not relevant_interaction:
             self._stationary_steps += 1
@@ -739,7 +1131,7 @@ class EpisodeRunner:
                 self.collective_communication_stats["messages_sent"] += 1
         valid_exploration = (
             individual_cell_was_unknown
-        ) or bool(produced_information(self.world.recent_events, self.agent_id))
+        ) or bool(produced_information(self._evaluator_events(), self.agent_id))
         try:
             pressure_deltas = self.exploration_pressure.advance(
                 tick=self.world.tick,
@@ -781,6 +1173,15 @@ class EpisodeRunner:
             self.reason = "objectives_completed"
             self.score_tracker.mark_completed()
             if self.discovery_classifier is not None and decision_context_id:
+                # A consequência registra só o fato da vitória (phase_state
+                # + tick). A observação posterior à vitória NÃO é guardada
+                # aqui: ela é a impressão digital sensorial do local de B
+                # e, como evidência coletiva, revelaria B por campo
+                # indireto (módulo 03). A transição vencedora já está
+                # registrada como aprendizado real em ExperienceStep /
+                # learning_memory (observação → ação → recompensa), onde a
+                # observação seguinte pertence à experiência do próprio
+                # indivíduo — não à evidência coletiva.
                 self.report_discovery(
                     f"phase-solution:{self.phase.phase_id}:{self.phase.revision}",
                     context_id=decision_context_id,
@@ -789,7 +1190,6 @@ class EpisodeRunner:
                         "action": list(action),
                         "consequence": {
                             "phase_state": "won",
-                            "next_observation": list(next_observation),
                             "tick": self.world.tick,
                         },
                     },
@@ -816,8 +1216,9 @@ class EpisodeRunner:
                     "max_duration_seconds": self.config.max_duration_seconds,
                     "max_steps_per_episode": self.config.max_steps_per_episode,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
-            timeout_events = self.world.dispatch_reported_events()
+            timeout_events = self.world.dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS, authorization=self._evaluator_authorization)
             self.score_tracker.consume(timeout_events, self.world)
         elif life_end == LifeEndReason.STEP_LIMIT or self.world.tick >= self.config.max_steps_per_episode:
             self.status = "timeout"
@@ -831,14 +1232,22 @@ class EpisodeRunner:
                     "max_duration_seconds": self.config.max_duration_seconds,
                     "max_steps_per_episode": self.config.max_steps_per_episode,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
-            timeout_events = self.world.events.dispatch_pending()
+            # Autorização do avaliador declarada no ponto de chamada
+            # (módulo 18): o retorno de ``dispatch_pending()`` sem
+            # declaração é a visão redigida — o ``ScoreTracker`` precisa
+            # do evento inteiro (``collision.resolved`` com o vetor
+            # ``"normal"``, ``discovery.new``), como no ramo
+            # ``time_limit`` acima, que já usava
+            # ``dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS)``.
+            timeout_events = self.world.events.dispatch_pending(allowed_access=_EVALUATOR_ACCESS, authorization=self._evaluator_authorization)
             self.score_tracker.consume(timeout_events, self.world)
 
         reward = self.score_tracker.score - previous_score
         if self.learning_memory is not None:
             learning_effects = {
-                event.name for event in self.world.recent_events
+                event.name for event in self._evaluator_events()
                 if event.name in {
                     "collision.resolved", "discovery.new", "discovery.known",
                     "item.collected", "door.opened", "entity.activated",
@@ -861,7 +1270,7 @@ class EpisodeRunner:
             }
             relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
             consequence_kinds = sorted({
-                event.name for event in self.world.recent_events
+                event.name for event in self._evaluator_events()
                 if event.name in relevant_events
             })
             if reward != 0.0 or consequence_kinds:
@@ -915,7 +1324,7 @@ class EpisodeRunner:
                 else:
                     # Controladores externos não possuem saída neural de publicação.
                     self._dispatch_collective_publication(candidate)
-            for event in self.world.recent_events:
+            for event in self._evaluator_events():
                 if event.name not in {"item.collected", "door.opened", "entity.activated"}:
                     continue
                 actor_id = (
@@ -1030,7 +1439,7 @@ class EpisodeRunner:
             action=tuple(action),
             novel_for_individual=novel_cell,
             produced_new_information=produced_information(
-                self.world.recent_events, self.agent_id
+                self._evaluator_events(), self.agent_id
             ),
             individual_map=self.individual_map,
         )
@@ -1080,6 +1489,8 @@ class EpisodeRunner:
         """Consulta memória validada e episódica antes de recorrer ao cérebro."""
         if self.agent.brain is None:
             raise RuntimeError("Nenhum cérebro está conectado ao indivíduo.")
+        decision_id = self._new_decision_id()
+        self._pending_action_identity = None
         if (
             self.collective_receive_mode == "continuous"
             and self._chat_ingested_tick != self.world.tick
@@ -1097,6 +1508,7 @@ class EpisodeRunner:
                 tick=self.world.tick + 1,
                 individual_id=self.agent_id,
                 trace=trace,
+                decision_id=decision_id,
             )
             neural_outputs = trace.outputs
         else:
@@ -1109,10 +1521,14 @@ class EpisodeRunner:
                 )
             extra = self.agent.action_size
             if self.spatial_chat_decision_enabled:
-                self._resolve_spatial_chat_choice(neural_outputs[extra])
+                self._resolve_spatial_chat_choice(
+                    neural_outputs[extra], decision_id=decision_id
+                )
                 extra += 1
             if self.collective_publish_decision_enabled:
-                self._resolve_collective_publication_choice(neural_outputs[extra])
+                self._resolve_collective_publication_choice(
+                    neural_outputs[extra], decision_id=decision_id
+                )
                 extra += 1
             neural_action = tuple(neural_outputs[:self.agent.action_size])
             if self.contextual_planning_enabled:
@@ -1128,6 +1544,9 @@ class EpisodeRunner:
         context_id = self.resolve_memory_context(observation)
         self._last_decision_context_id = context_id
         if not context_id:
+            self._track_selected_action(
+                neural_action, decision_id=decision_id, source="neural"
+            )
             return neural_action
 
         if self.collective_memory is not None and self.memory_decision_policy is not None:
@@ -1137,6 +1556,7 @@ class EpisodeRunner:
                     observation,
                     neural_action,
                     memories,
+                    interface_signature=self.observation_interface_signature(),
                 )
                 if decision is None:
                     return neural_action
@@ -1144,6 +1564,9 @@ class EpisodeRunner:
                     **decision.to_dict(),
                     "source": "collective",
                 }
+                action_id = self._track_selected_action(
+                    decision.action, decision_id=None, source="collective-memory"
+                )
                 self.world.emit_event(
                     "memory.action_replayed",
                     {
@@ -1153,6 +1576,11 @@ class EpisodeRunner:
                         "context_id": context_id,
                         "source": "collective",
                     },
+                    actor_id=self.agent_id,
+                    action_id=action_id,
+                    provenance=("memory-policy", "collective"),
+                    access_class=AccessClass.INDIVIDUAL,
+                    recipient_id=self.agent_id,
                 )
                 self._dispatch_reported_events()
                 return decision.action
@@ -1164,17 +1592,27 @@ class EpisodeRunner:
             if self._episodic_replay_cache is None:
                 self._episodic_replay_cache = self.query_episodic_memory()
             episodes = self._episodic_replay_cache
+            # Módulo 28 (G-1): o portão de interface do módulo 07 não
+            # estava fiado aqui — a chamada episódica não passava a
+            # assinatura, então o parâmetro caía no default None e
+            # episódios sem carimbo (None == None) passavam sempre. O
+            # episódio fornece sempre a sua assinatura; episódios legados
+            # sem carimbo nunca são reutilizados por ele.
             decision = self.episodic_replay_policy.select_action(
                 observation,
                 neural_action,
                 episodes,
                 context_id=context_id,
+                interface_signature=self.observation_interface_signature(),
             )
             if decision is not None:
                 self.last_memory_decision = {
                     **decision.to_dict(),
                     "source": "episodic",
                 }
+                action_id = self._track_selected_action(
+                    decision.action, decision_id=None, source="episodic-memory"
+                )
                 self.world.emit_event(
                     "memory.action_replayed",
                     {
@@ -1184,10 +1622,43 @@ class EpisodeRunner:
                         "context_id": context_id,
                         "source": "episodic",
                     },
+                    actor_id=self.agent_id,
+                    action_id=action_id,
+                    provenance=("memory-policy", "episodic"),
+                    access_class=AccessClass.INDIVIDUAL,
+                    recipient_id=self.agent_id,
                 )
                 self._dispatch_reported_events()
                 return decision.action
+        self._track_selected_action(
+            neural_action, decision_id=decision_id, source="neural"
+        )
         return neural_action
+
+    def _new_decision_id(self) -> str:
+        self._decision_sequence += 1
+        return f"{self.episode_id}:decision:{self._decision_sequence}"
+
+    def _new_action_id(self) -> str:
+        self._action_sequence += 1
+        return f"{self.episode_id}:action:{self._action_sequence}"
+
+    def _track_selected_action(
+        self,
+        action: tuple[float, ...],
+        *,
+        decision_id: str | None,
+        source: str,
+    ) -> str:
+        action_id = self._new_action_id()
+        self._pending_action_identity = (
+            self.world.tick,
+            action,
+            decision_id,
+            action_id,
+            source,
+        )
+        return action_id
 
     def resolve_memory_context(self, observation: tuple[float, ...]) -> str | None:
         if self.memory_context_resolver is not None:
@@ -1234,7 +1705,17 @@ class EpisodeRunner:
         entry_direction: str | None = None,
         experience_note: str | None = None,
     ) -> int:
-        """Compartilha observação e resultado da experiência sem impor ação aos herdeiros."""
+        """Compartilha observação e resultado da experiência sem impor ação aos herdeiros.
+
+        A célula-objetivo é recusada com erro (módulo 04): uma chamada
+        explícita para compartilhar a célula de B é um erro do chamador,
+        não um dado a registrar silenciosamente.
+        """
+        if (cell_x, cell_y) in self._secret_cells():
+            raise ValueError(
+                "A célula-objetivo é secreta e não pode ser compartilhada "
+                "como observação do mundo."
+            )
         if self.world_knowledge_memory is None:
             raise RuntimeError("A memória coletiva do mundo não está conectada.")
         map_id = self.spatial_map_id
@@ -1317,12 +1798,35 @@ class EpisodeRunner:
                     "source": "ancestral+local" if previous else "local_or_chat_accepted",
                     "evidence": tuple(unique_evidence[key] for key in sorted(unique_evidence)),
                 }
-        return tuple(records[key] for key in sorted(records))
+        # Defesa em profundidade (módulo 04): registros herdados ou
+        # importados de antes desta correção podem conter a célula-objetivo.
+        # A visão espacial desta vida nunca inclui uma célula secreta —
+        # nem para semear o mapa individual, nem para responder consultas.
+        # A chave do próprio registro também é conferida (módulo 11): nem
+        # todo registro antigo traz a coordenada dentro do payload.
+        secret = self._secret_cells()
+        visible = []
+        for key in sorted(records):
+            record = records[key]
+            if not _payload_cell_is_secret(
+                record.get("payload"), secret, knowledge_key=key
+            ):
+                visible.append(record)
+        return tuple(visible)
 
     def _record_spatial_visit(
         self, previous_cell: tuple[int, int], current_cell: tuple[int, int]
     ) -> None:
-        """Registra apenas células realmente alcançadas pelo indivíduo, sem mapa pré-carregado."""
+        """Registra apenas células realmente alcançadas pelo indivíduo, sem mapa pré-carregado.
+
+        A célula-objetivo (secreta) nunca é registrada: nem no mapa
+        individual, nem na memória coletiva do mundo, nem na memória
+        individual (módulo 04). A visita em si continua na experiência do
+        próprio indivíduo (ExperienceStep/learning_memory) — o que não se
+        registra é o alfinete no mapa compartilhável/herdável.
+        """
+        if current_cell in self._secret_cells():
+            return
         x, y = current_cell
         self._individual_map.record_visit(current_cell)
         previous = {"x": previous_cell[0], "y": previous_cell[1]}
@@ -1377,14 +1881,29 @@ class EpisodeRunner:
             return None
         return (x, y)
 
+    def _first_offer_without_secret(self) -> dict[str, Any] | None:
+        """Primeira oferta de mapa pendente cuja célula não é secreta (módulo 08).
+
+        O módulo 04 recusou a *aceitação* de célula secreta, mas as features
+        alimentavam o cérebro com a direção da oferta apenas pendente. Uma
+        oferta de célula secreta nunca vira entrada neural — nem direção
+        (aqui) nem distância (``_spatial_offer_context_features``).
+        """
+        secret_cells = self._secret_cells()
+        for message in self.pending_collective_map_messages():
+            cell = self._offer_cell(message)
+            if cell is None or cell not in secret_cells:
+                return message
+        return None
+
     def _spatial_chat_decision_features(self) -> tuple[float, float, float]:
         """Codifica somente a primeira mensagem espacial pendente para a decisão neural."""
-        pending = self.pending_collective_map_messages()
-        if not pending:
+        offer = self._first_offer_without_secret()
+        if offer is None:
             self._viewed_offer_id = None
             return (0.0, 0.0, 0.0)
-        self._viewed_offer_id = int(pending[0]["message_id"])
-        cell = self._offer_cell(pending[0])
+        self._viewed_offer_id = int(offer["message_id"])
+        cell = self._offer_cell(offer)
         if cell is None:
             return (1.0, 0.0, 0.0)
         position = self.agent.transform.position
@@ -1405,6 +1924,11 @@ class EpisodeRunner:
         if offer is None:
             return (0.0, 0.0, 0.0, 0.0, pending_count)
         cell = self._offer_cell(offer)
+        # Módulo 08: a oferta em vista nunca é de célula secreta (a seleção
+        # em _spatial_chat_decision_features já a exclui); a guarda aqui é
+        # defesa em profundidade — distância até B não vira entrada neural.
+        if cell is not None and cell in self._secret_cells():
+            return (0.0, 0.0, 0.0, 0.0, pending_count)
         age = min(
             max(self.world.tick - int(offer.get("tick", self.world.tick)), 0)
             / OFFER_AGE_NORMALIZATION_TICKS,
@@ -1430,7 +1954,9 @@ class EpisodeRunner:
             pending_count,
         )
 
-    def _resolve_spatial_chat_choice(self, choice_value: float) -> None:
+    def _resolve_spatial_chat_choice(
+        self, choice_value: float, *, decision_id: str | None = None
+    ) -> None:
         """A terceira saída neural escolhe aceitar (>0) ou ignorar (<=0) uma mensagem."""
         pending = self.pending_collective_map_messages()
         if not pending:
@@ -1450,10 +1976,19 @@ class EpisodeRunner:
         else:
             resolved = self.ignore_collective_map_message(message_id)
         if resolved:
+            action_id = self._new_action_id() if decision_id is not None else None
+            outcome = "accepted" if accepted else "ignored"
             self.world.emit_event(
-                "collective_map_message.accepted" if accepted else "collective_map_message.ignored",
+                "collective_map_message." + outcome,
                 {"individual_id": self.agent_id, "message_id": message_id,
                  "sender_id": message["sender_id"], "decision_value": float(choice_value)},
+                actor_id=self.agent_id,
+                decision_id=decision_id,
+                action_id=action_id,
+                consequence={"message_status": outcome, "message_id": message_id},
+                provenance=("neural-output",) if decision_id is not None else (),
+                access_class=AccessClass.INDIVIDUAL,
+                recipient_id=self.agent_id,
             )
 
     def pending_collective_map_messages(self) -> tuple[dict[str, Any], ...]:
@@ -1472,6 +2007,11 @@ class EpisodeRunner:
         x, y = area.get("x"), area.get("y")
         if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
             raise ValueError("Coordenadas da mensagem espacial devem ser inteiros.")
+        # Uma oferta da célula-objetivo não pode ser aceita (módulo 04):
+        # a decisão explícita do indivíduo não legitima incorporar B ao
+        # mapa. A oferta fica pendente e pode ser descartada com ignore_*.
+        if (x, y) in self._secret_cells():
+            return False
         memory = getattr(self, "individual_memory", None)
         # Sem memória individual (serviço), a aceitação vale só para o mapa desta vida.
         map_id = getattr(self, "spatial_map_id", f"{self.phase.phase_id}:revision:{self.phase.revision}")
@@ -1602,6 +2142,15 @@ class EpisodeRunner:
         """Conhecimento recebido pelo chat; não contém ações para executar."""
         return tuple(dict(item) for item in self._collective_chat_knowledge)
 
+    @property
+    def unhandled_collective_messages(self) -> tuple[dict[str, Any], ...]:
+        """Mensagens recebidas cujo tipo ainda não possui consumidor conhecido.
+
+        A mensagem permanece disponível para diagnóstico, mas não é interpretada,
+        aceita ou incorporada automaticamente em nenhuma memória individual.
+        """
+        return tuple(dict(item) for item in self._unhandled_collective_messages)
+
     def accept_collective_semantic_message(self, message_id: int) -> bool:
         """Aceita explicitamente uma mensagem recebida para interpretação semântica."""
         if isinstance(message_id, bool) or not isinstance(message_id, int):
@@ -1695,6 +2244,10 @@ class EpisodeRunner:
                     self.collective_communication_stats["messages_received"] += 1
                 continue
             if message["message_type"] != "transition-evidence":
+                if message["sender_id"] != self.agent_id:
+                    self._unhandled_collective_messages.append(dict(message))
+                    self.collective_communication_stats["unknown_messages"] += 1
+                    self.collective_communication_stats["messages_received"] += 1
                 continue
             context_signature = payload.get("context_signature")
             reward = payload.get("reward")
@@ -1868,6 +2421,8 @@ class EpisodeRunner:
                     "message_type": item["message_type"],
                     "age_ticks": now - int(item.get("queued_tick", now)),
                 },
+                access_class=AccessClass.INDIVIDUAL,
+                recipient_id=self.agent_id,
             )
         self._touch_observation()
         return len(expired)
@@ -1900,7 +2455,9 @@ class EpisodeRunner:
         self.collective_communication_stats["messages_sent"] += 1
         return message_id
 
-    def _resolve_collective_publication_choice(self, choice_value: float) -> None:
+    def _resolve_collective_publication_choice(
+        self, choice_value: float, *, decision_id: str | None = None
+    ) -> None:
         """Saída neural: valor positivo compartilha a evidência pendente; zero/negativo descarta."""
         self._expire_collective_publications()
         if not self._pending_collective_publications:
@@ -1916,6 +2473,7 @@ class EpisodeRunner:
         else:
             decision = "withheld"
         stats[decision] += 1
+        action_id = self._new_action_id() if decision_id is not None else None
         self.world.emit_event(
             "collective_publication." + decision,
             {
@@ -1923,6 +2481,13 @@ class EpisodeRunner:
                 "message_type": candidate["message_type"],
                 "decision_value": float(choice_value),
             },
+            actor_id=self.agent_id,
+            decision_id=decision_id,
+            action_id=action_id,
+            consequence={"publication_status": decision},
+            provenance=("neural-output",) if decision_id is not None else (),
+            access_class=AccessClass.INDIVIDUAL,
+            recipient_id=self.agent_id,
         )
         self._touch_observation()
 
@@ -2015,6 +2580,22 @@ class EpisodeRunner:
         if not isinstance(metadata, dict):
             raise TypeError("metadata deve ser um objeto/dicionário.")
         details = dict(metadata)
+        # Guarda de fronteira (módulo 03): a evidência coletiva nunca
+        # carrega uma observação posterior — nem da vitória nem de qualquer
+        # outro produtor. A observação seguinte é dado da experiência do
+        # próprio indivíduo (ExperienceStep/learning_memory); como
+        # consequência de uma descoberta coletiva ela vira impressão
+        # digital sensorial do local onde a descoberta aconteceu. A
+        # remoção é feita aqui, na entrada, para que nenhum caminho
+        # abaixo (memória coletiva, memória individual, evento
+        # discovery.new) receba o campo — mesmo que um produtor futuro
+        # volte a passá-lo.
+        consequence = details.get("consequence")
+        if isinstance(consequence, dict) and "next_observation" in consequence:
+            details["consequence"] = {
+                key: value for key, value in consequence.items()
+                if key != "next_observation"
+            }
         if any(
             key not in details
             or details[key] is None
@@ -2026,6 +2607,11 @@ class EpisodeRunner:
             raise ValueError(
                 "Descoberta válida exige evidências de state, action e consequence."
             )
+        # Carimbo de interface (módulo 07): o registro guarda sob qual
+        # interface de observação/ação a evidência foi produzida, para que
+        # o replay só a reutilize sob a mesma interface. É um hash público
+        # do contrato — não carrega conteúdo da descoberta.
+        details["interface_signature"] = self.observation_interface_signature()
         became_globally_validated = False
         if self.discovery_classifier is not None:
             was_globally_validated = (
@@ -2090,16 +2676,48 @@ class EpisodeRunner:
                     "metadata": details,
                 },
             )
-        payload: dict[str, Any] = {
+        # O evento no bus carrega só identidade e validação (módulo 11,
+        # reparo do efeito colateral do módulo 10). O ``metadata`` completo
+        # — state/action/consequence, com a célula — é conteúdo
+        # MISSION_SECRET/RESTRICTED e fazia o barramento recusar o evento
+        # ao coletor do LiveRunService (PUBLIC+INDIVIDUAL+RESTRICTED), de
+        # modo que a geração ao vivo perdia todas as linhas de descoberta.
+        # O score projeta só estes quatro campos (módulo 06) e o coletor só
+        # usa discovery_id/individual_id; o conteúdo completo permanece no
+        # banco de memória individual (record_knowledge acima, com
+        # ``metadata`` e evidência) e na memória coletiva (o classificador
+        # recebeu ``details``). O arquivo de episódio registra o evento
+        # projetado — ver o relatório do módulo 11.
+        # Módulo 21 (B1): a identidade espacial "spatial-cell:<x>:<y>" é
+        # MISSION_SECRET como valor de payload (a mesma string é segredo
+        # no envelope) — por isso o bus NÃO a carrega mais. A identidade
+        # que viaja no bus é opaca e estável por descoberta
+        # ("cell-discovery:<digest>"): o score continua deduzindo por
+        # identidade, o coletor continua contando marcos por
+        # ``discovery_kind``, e a célula exata vive só nas memórias, onde
+        # já era classificada como segredo. O digest é só da identidade
+        # espacial — não há outro conteúdo nele.
+        bus_discovery_id = discovery_id
+        bus_discovery_kind = discovery_id.partition(":")[0]
+        if discovery_id.startswith("spatial-cell:"):
+            digest = hashlib.sha256(discovery_id.encode("utf-8")).hexdigest()[:16]
+            # O prefixo é neutro por desenho: "cell-discovery" denotaria
+            # segredo pelo token "cell" (módulo 08) e classificaria o
+            # evento inteiro como MISSION_SECRET — o coletor do operador
+            # deixaria de recebê-lo. "discovery-ref" é opaco.
+            bus_discovery_id = f"discovery-ref:{digest}"
+        bus_payload: dict[str, Any] = {
             "individual_id": self.agent_id,
-            "discovery_id": discovery_id,
+            "discovery_id": bus_discovery_id,
+            "discovery_kind": bus_discovery_kind,
             "context_id": context_id,
-            "metadata": details,
             "globally_validated": became_globally_validated,
         }
         self.world.emit_event(
             "discovery.new" if is_new else "discovery.known",
-            payload,
+            bus_payload,
+            access_class=AccessClass.INDIVIDUAL,
+            recipient_id=self.agent_id,
         )
         self._dispatch_reported_events()
         if discovery_id.startswith("spatial-cell:"):
@@ -2154,32 +2772,9 @@ class EpisodeRunner:
                     else:
                         self.send_collective_chat("experience-note", message_payload)
 
-    def report_wrong_path(
-        self,
-        reason: str,
-        *,
-        context_id: str | None = None,
-        details: dict[str, Any] | None = None,
-    ) -> None:
-        """Marca erro semântico explícito; colisões físicas não chamam este método."""
-        if self._finished:
-            raise RuntimeError("Não é possível reportar erro após o encerramento do episódio.")
-        if not isinstance(reason, str) or not reason.strip():
-            raise ValueError("reason não pode ser vazio.")
-        self.world.emit_event(
-            "path.wrong",
-            {
-                "individual_id": self.agent_id,
-                "reason": reason,
-                "context_id": context_id,
-                "details": dict(details or {}),
-            },
-        )
-        self._dispatch_reported_events()
-
     def _dispatch_reported_events(self) -> None:
         """Não perde eventos explícitos reportados no último passo do episódio."""
-        events = self.world.dispatch_reported_events()
+        events = self.world.dispatch_reported_events(allowed_access=_EVALUATOR_ACCESS, authorization=self._evaluator_authorization)
         self.score_tracker.consume(events, self.world)
 
     def attach_brain(
@@ -2188,6 +2783,7 @@ class EpisodeRunner:
         *,
         brain_id: str | None = None,
         generation: int = 0,
+        allow_legacy_interface: bool = False,
     ) -> None:
         if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
             raise ValueError("generation deve ser um inteiro não negativo.")
@@ -2195,6 +2791,8 @@ class EpisodeRunner:
             brain,
             additional_input_size=self.extra_input_size + self.cooperative_input_size,
             additional_output_size=self.extra_output_size + self.cooperative_output_size,
+            extra_inputs=self.observation_extra_layout(),
+            allow_legacy_interface=allow_legacy_interface,
         )
         self.brain_id = brain_id
         self.generation = generation
@@ -2215,6 +2813,7 @@ class EpisodeRunner:
                 brain_id=self.brain_id,
                 generation=self.generation,
                 score=self.score_tracker.score,
+                extra_inputs=self.observation_extra_layout(),
             ).to_dict()
             self.recorder.record_individual_states(initial=self.initial_state)
 
@@ -2264,6 +2863,7 @@ class EpisodeRunner:
         collective_chat_knowledge = self._collective_chat_knowledge
         collective_chat_message_ids = self._collective_chat_message_ids
         collective_chat_messages = self._collective_chat_messages
+        unhandled_collective_messages = self._unhandled_collective_messages
         accepted_collective_semantic_message_ids = self._accepted_collective_semantic_message_ids
         interpreted_collective_message_ids = self._interpreted_collective_message_ids
         pending_collective_map_messages = self._pending_collective_map_messages
@@ -2285,6 +2885,7 @@ class EpisodeRunner:
             self.phase,
             self.config,
             individual_id=self.agent_id,
+            experiment_id=self.experiment_id,
             shared_objective_board=self.shared_objective_board,
             observation_mask=self.observation_mask,
         )
@@ -2302,7 +2903,14 @@ class EpisodeRunner:
         fresh._individual_map = individual_map
         fresh._individual_map_seeded = individual_map_seeded
         if brain is not None:
-            fresh.attach_brain(brain, brain_id=brain_id, generation=generation)
+            # Reanexo do mesmo cérebro ao episódio novo: a interface é
+            # idêntica (flags e sensores copiados). Um cérebro com interface
+            # é verificado de novo; um legado sem interface, já aceito antes
+            # por este runner, mantém a permissão explícita do attach original.
+            fresh.attach_brain(
+                brain, brain_id=brain_id, generation=generation,
+                allow_legacy_interface=getattr(brain, "interface", None) is None,
+            )
         fresh.discovery_classifier = discovery_classifier
         fresh.collective_memory = collective_memory
         fresh.completion_handler = completion_handler
@@ -2333,6 +2941,7 @@ class EpisodeRunner:
         fresh._collective_chat_knowledge = collective_chat_knowledge
         fresh._collective_chat_message_ids = collective_chat_message_ids
         fresh._collective_chat_messages = collective_chat_messages
+        fresh._unhandled_collective_messages = unhandled_collective_messages
         fresh._accepted_collective_semantic_message_ids = accepted_collective_semantic_message_ids
         fresh._interpreted_collective_message_ids = interpreted_collective_message_ids
         fresh._pending_collective_map_messages = pending_collective_map_messages
@@ -2365,8 +2974,10 @@ class EpisodeRunner:
                 brain_id=self.brain_id,
                 generation=self.generation,
                 score=self.score_tracker.score,
+                extra_inputs=self.observation_extra_layout(),
             ).to_dict(),
             network_traces=tuple(data.get("network_traces", ())),
+            interface_signature=self.observation_interface_signature(),
         )
 
     def _finish(self) -> None:
@@ -2377,13 +2988,21 @@ class EpisodeRunner:
             brain_id=self.brain_id,
             generation=self.generation,
             score=self.score_tracker.score,
+            extra_inputs=self.observation_extra_layout(),
         ).to_dict()
         self.recorder.record_individual_states(final=final_state)
         if self.contextual_planning_enabled:
             self.recorder.set_metadata("contextual_planning", self.planning_summary)
         self.recorder.set_metadata("individual_diagnostics", self.individual_diagnostics())
         self.recorder.set_metadata("sensor_layout", self.sensor_layout())
-        self.recorder.finish(outcome=self.status, final_tick=self.world.tick)
+        # Módulo 28 (G-1): o episódio é carimbado com a interface sob a
+        # qual foi vivido — a interface não muda no meio do episódio
+        # (sensores + contrato de ação + blocos extras são fixos), então o
+        # carimbo do fim vale para o episódio inteiro.
+        self.recorder.finish(
+            outcome=self.status, final_tick=self.world.tick,
+            interface_signature=self.observation_interface_signature(),
+        )
         self._finished = True
         if self.completion_handler is not None:
             self.completion_handler()

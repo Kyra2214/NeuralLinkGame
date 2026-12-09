@@ -166,7 +166,9 @@ def test_wrong_document_kind_raises_persistence_error(episode, phase):
 
 def test_unsupported_schema_version_is_rejected(episode, phase):
     document = json.loads(episode.record_json)
-    document["schema_version"] = 2
+    # Versão 2 é suportada desde o módulo 16 (eventos redigidos na
+    # escrita); a versão rejeitada aqui passa a ser a 3.
+    document["schema_version"] = 3
     with pytest.raises(UnsupportedSchemaVersion):
         _replay(json.dumps(document), phase)
 

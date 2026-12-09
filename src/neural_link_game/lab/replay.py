@@ -46,7 +46,10 @@ class EpisodeReplay:
         document = decode_document(
             record_json,
             expected_kind="episode_record",
-            supported_schema_versions={1},
+            # Versão 2 (módulo 16): eventos redigidos na escrita. A versão 1
+            # continua aceita (arquivos legados, sem redação na origem) —
+            # o replay só usa metadados e ações, que a redação não toca.
+            supported_schema_versions={1, 2},
         )
         metadata = document["metadata"]
         phase_id = str(metadata["phase_id"])

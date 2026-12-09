@@ -1,5 +1,6 @@
 """Rede neural feedforward autoral, implementada apenas com Python padrão."""
 
+from copy import deepcopy
 from dataclasses import dataclass
 from math import exp, isfinite, sqrt, tanh
 import random
@@ -63,10 +64,26 @@ class NeuralNetwork(BrainPort):
         seed: int = 0,
         weights: list[list[list[float]]] | None = None,
         biases: list[list[float]] | None = None,
+        interface: dict[str, Any] | None = None,
     ) -> None:
+        """``interface`` é a interface observável para a qual os pesos foram
+        construídos (contratos de sensores + ação + blocos extras, no formato
+        de ``interface_contract.build_interface``). Cérebros sem interface são
+        legados não identificados: só podem ser conectados com
+        ``allow_legacy_interface=True`` explícito no ponto de conexão."""
         config.validate()
+        if interface is not None:
+            if not isinstance(interface, dict):
+                raise ValueError("interface do cérebro deve ser um objeto.")
+            if not isinstance(interface.get("sensor_contracts"), list) or not isinstance(
+                interface.get("action_contract"), dict
+            ):
+                raise ValueError(
+                    "interface do cérebro precisa de sensor_contracts e action_contract."
+                )
         self.config = config
         self.seed = seed
+        self.interface = deepcopy(interface) if interface is not None else None
         self._random = random.Random(seed)
         layer_sizes = (config.input_size, *config.hidden_layers, config.output_size)
         if (weights is None) != (biases is None):
@@ -150,6 +167,7 @@ class NeuralNetwork(BrainPort):
             seed=self.seed,
             weights=self.weights,
             biases=self.biases,
+            interface=self.interface,
         )
 
     def mutate(
@@ -209,7 +227,7 @@ class NeuralNetwork(BrainPort):
         self.biases = new_biases
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        result: dict[str, Any] = {
             "kind": "neural_network",
             "schema_version": self.SCHEMA_VERSION,
             "config": {
@@ -223,6 +241,9 @@ class NeuralNetwork(BrainPort):
             "weights": self.weights,
             "biases": self.biases,
         }
+        if self.interface is not None:
+            result["interface"] = deepcopy(self.interface)
+        return result
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "NeuralNetwork":
@@ -243,6 +264,7 @@ class NeuralNetwork(BrainPort):
             seed=int(data.get("seed", 0)),
             weights=data["weights"],
             biases=data["biases"],
+            interface=data.get("interface"),
         )
 
     def _initialize(self, layer_sizes: tuple[int, ...]):

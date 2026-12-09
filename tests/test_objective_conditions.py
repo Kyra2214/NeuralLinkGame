@@ -9,7 +9,15 @@ from neural_link_game.domain.objectives import (
 )
 from neural_link_game.domain.scenario_components import ScenarioState, ScenarioStateComponent
 from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.events import (
+    AccessClass, issue_evaluator_authorization,
+)
 from neural_link_game.engine.objectives import ObjectiveSystem
+
+# Módulo 23: os testes exercem o ObjectiveSystem como avaliador — o
+# sistema assina eventos MISSION_SECRET (vitória/falha de fase), então
+# apresenta a capability do avaliador.
+AUTH = issue_evaluator_authorization()
 from neural_link_game.engine.world import World
 
 
@@ -33,7 +41,9 @@ def _setup(objective, *extra_entities, goal_at=(0.0, 0.0)):
     world.add_entity(_entity("goal", "goal", *goal_at))
     for entity in extra_entities:
         world.add_entity(entity)
-    system = ObjectiveSystem(ObjectiveGraph(objectives=[objective]), "agent")
+    system = ObjectiveSystem(
+        ObjectiveGraph(objectives=[objective]), "agent", authorization=AUTH
+    )
     return world, system
 
 
@@ -95,7 +105,9 @@ class ConditionTypeTests(unittest.TestCase):
 
     def test_proximity_respects_radius(self) -> None:
         self.assertTrue(self._match(ObjectiveCondition("proximity", target_entity_id="goal", radius=0.1)))
-        self.world.get_entity("goal").transform = Transform2D(position=Vector2(3.0, 0.0))
+        # Harness de operador (módulo 20): mover B exige autorização
+        # declarada — o ponto de acesso padrão recusa a entidade de objetivo.
+        self.world.get_entity_for("goal", frozenset(AccessClass)).transform = Transform2D(position=Vector2(3.0, 0.0))
         self.assertFalse(self._match(ObjectiveCondition("proximity", target_entity_id="goal", radius=1.0)))
         self.assertFalse(self._match(ObjectiveCondition("proximity", target_entity_id="missing", radius=9.0)))
 
@@ -143,6 +155,8 @@ class PhaseFailureTests(unittest.TestCase):
         world.finish_step()
         causes = [e.payload["cause"] for e in world.recent_events if e.name == "phase.failed"]
         self.assertEqual(causes, ["agent_died"])
+        failed_event = next(e for e in world.recent_events if e.name == "phase.failed")
+        self.assertIs(failed_event.access_class, AccessClass.MISSION_SECRET)
 
     def test_missing_agent_fails_phase(self) -> None:
         world, system = _setup(_reach(), goal_at=(9.0, 9.0))

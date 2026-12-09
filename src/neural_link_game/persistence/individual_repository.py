@@ -14,12 +14,23 @@ _ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
 class FileIndividualRepository:
-    def __init__(self, project_root: str | Path) -> None:
+    def __init__(
+        self,
+        project_root: str | Path,
+        *,
+        experiment_id: str | None = None,
+        namespace: str | None = None,
+        allow_legacy: bool = False,
+    ) -> None:
         self.directory = Path(project_root).expanduser().resolve() / "individuals"
+        self.experiment_id = experiment_id
+        self.namespace = namespace
+        self.allow_legacy = allow_legacy
 
     def save(self, snapshot: IndividualSnapshot) -> Path:
         if not _ID_PATTERN.fullmatch(snapshot.entity_id):
             raise PersistenceError("entity_id contém caracteres não permitidos.")
+        self._validate_context(snapshot.experiment_id, snapshot.namespace)
         self.directory.mkdir(parents=True, exist_ok=True)
         destination = self.directory / f"{snapshot.entity_id}.json"
         content = json.dumps(snapshot.to_dict(), ensure_ascii=False, indent=2, allow_nan=False)
@@ -55,4 +66,34 @@ class FileIndividualRepository:
             raise PersistenceError(f"Não foi possível carregar o indivíduo {entity_id!r}: {exc}") from exc
         if snapshot.entity_id != entity_id:
             raise PersistenceError("O ID interno do indivíduo não corresponde ao arquivo.")
+        self._validate_context(snapshot.experiment_id, snapshot.namespace)
         return snapshot
+
+    def _validate_context(self, experiment_id: str | None, namespace: str | None) -> None:
+        # Módulo 27 (F5): um repositório sem contexto NÃO pode carregar um
+        # documento com contexto — sem escopo próprio, ele não consegue
+        # verificar se o namespace confere, e carregar seria herdar
+        # conhecimento de outro experimento sem protesto. Só documentos
+        # sem escopo (legados) passam num repositório sem escopo; quem
+        # precisa ler dados de um experimento constrói o repositório COM
+        # esse experimento (explícito). O caminho inverso continua como
+        # antes: repositório com contexto recusa documento de outro
+        # contexto, e documento legado sem ids só passa com allow_legacy.
+        if self.experiment_id is None and self.namespace is None:
+            if experiment_id is not None or namespace is not None:
+                raise PersistenceError(
+                    "Snapshot com experiment_id/namespace não pode ser "
+                    "carregado por um repositório sem contexto; construa o "
+                    "repositório com o experiment_id/namespace do snapshot."
+                )
+            return
+        if experiment_id is None or namespace is None:
+            if self.allow_legacy:
+                return
+            raise PersistenceError(
+                "Snapshot legado sem experiment_id/namespace; use allow_legacy=True para leitura explícita."
+            )
+        if self.experiment_id is not None and experiment_id != self.experiment_id:
+            raise PersistenceError("Snapshot pertence a outro experiment_id.")
+        if self.namespace is not None and namespace != self.namespace:
+            raise PersistenceError("Snapshot pertence a outro namespace.")

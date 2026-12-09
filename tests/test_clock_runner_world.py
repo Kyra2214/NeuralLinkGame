@@ -6,6 +6,7 @@ from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.engine.clock import SimulationClock
 from neural_link_game.engine.entity import WorldEntity
 from neural_link_game.engine.runner import RunnerState, SimulationRunner
+from neural_link_game.engine.events import issue_evaluator_authorization
 from neural_link_game.engine.world import World
 
 
@@ -131,7 +132,8 @@ class WorldTests(unittest.TestCase):
         world = World()
         world.add_entity(_entity("a", 1.0, 1.0))
         world.step()
-        snapshot = world.snapshot()
+        # Módulo 29 (C4): o snapshot restaurável vem de snapshot_for.
+        snapshot = world.snapshot_for(issue_evaluator_authorization())
         world.set_transform("a", Transform2D(position=Vector2(8.0, 8.0)))
         world.add_entity(_entity("b"))
         world.step()

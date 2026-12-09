@@ -19,7 +19,18 @@ from neural_link_game.domain.scenario_components import (
 )
 from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.entity import WorldEntity
+from neural_link_game.engine.events import AccessClass
 from neural_link_game.engine.world import World
+
+
+# Autorização do motor de cenário (módulo 17): o ScenarioSystem aplica
+# transições de estado a partir dos eventos (``entity.died`` derrota a
+# entidade, ``goal.reached`` completa a zona) e casa condições de
+# evento de qualquer nome. É função do avaliador — o cenário define o
+# mundo, não alimenta o cérebro — e a decisão sai como estado de
+# entidade, nunca como conteúdo de evento. Autorização completa
+# declarada em cada ponto de leitura, como no runner e nos objetivos.
+_EVALUATOR_ACCESS = frozenset(AccessClass)
 
 
 @dataclass(slots=True)
@@ -114,7 +125,7 @@ class ProximityPursuitBehavior:
 
     def _find_target(self, world: World) -> WorldEntity | None:
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return None
         return target if target.enabled else None
@@ -149,7 +160,7 @@ class GuardBehavior:
 
     def update(self, world: World, entity: WorldEntity, delta_seconds: float) -> None:
         try:
-            protected = world.get_entity(self.protected_entity_id)
+            protected = world.get_entity_for(self.protected_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             body = entity.components.try_get(PhysicsBody)
             if body is not None:
@@ -161,7 +172,7 @@ class GuardBehavior:
         anchor = protected.transform.position
         target = None
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             pass
         if target is not None and not target.enabled:
@@ -220,7 +231,7 @@ class ProximityCondition:
             target = (
                 next(item for item in world.entities if item.enabled and item.entity_type == "individual")
                 if self.target_entity_id == "$agent"
-                else world.get_entity(self.target_entity_id)
+                else world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
             )
         except (KeyError, StopIteration):
             return False
@@ -249,7 +260,7 @@ class EventCondition:
     source_entity_id: str | None = None
 
     def evaluate(self, world: World, entity: WorldEntity) -> bool:
-        for event in world.recent_events:
+        for event in world.recent_events_for(_EVALUATOR_ACCESS):
             if event.name != self.event_name:
                 continue
             if self.source_entity_id is not None and event.payload.get("entity_id") != self.source_entity_id:
@@ -276,7 +287,7 @@ class EmitScenarioEventAction:
     def execute(self, world: World, entity: WorldEntity) -> None:
         data = dict(self.payload)
         data.setdefault("entity_id", entity.entity_id)
-        world.emit_event(self.event_name, data)
+        world.emit_event(self.event_name, data, access_class=AccessClass.RESTRICTED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,7 +297,7 @@ class OpenDoorAction:
 
     def execute(self, world: World, entity: WorldEntity) -> None:
         try:
-            door = world.get_entity(self.door_entity_id)
+            door = world.get_entity_for(self.door_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return
         state = door.components.try_get(DoorState)
@@ -308,6 +319,7 @@ class OpenDoorAction:
                         "entity_id": door.entity_id,
                         "actor_entity_id": entity.entity_id,
                     },
+                    access_class=AccessClass.RESTRICTED,
                 )
 
 
@@ -318,7 +330,7 @@ class ActivateEntityAction:
 
     def execute(self, world: World, entity: WorldEntity) -> None:
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return
         was_enabled = target.enabled
@@ -330,6 +342,7 @@ class ActivateEntityAction:
                     "entity_id": target.entity_id,
                     "actor_entity_id": entity.entity_id,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
 
 
@@ -382,7 +395,7 @@ class NeutralizeEntityAction:
 
     def execute(self, world: World, entity: WorldEntity) -> None:
         try:
-            target = world.get_entity(self.target_entity_id)
+            target = world.get_entity_for(self.target_entity_id, _EVALUATOR_ACCESS)
         except KeyError:
             return
         if not target.enabled:
@@ -398,6 +411,7 @@ class NeutralizeEntityAction:
                 "entity_id": target.entity_id,
                 "actor_entity_id": actor.entity_id if actor is not None else entity.entity_id,
             },
+            access_class=AccessClass.RESTRICTED,
         )
 
 
@@ -489,6 +503,7 @@ class ScenarioSystem:
                     "damage": trap.damage,
                     "health_remaining": remaining,
                 },
+                access_class=AccessClass.RESTRICTED,
             )
             if defeated:
                 world.emit_event(
@@ -498,6 +513,7 @@ class ScenarioSystem:
                         "cause": "trap",
                         "trap_id": trap_entity.entity_id,
                     },
+                    access_class=AccessClass.RESTRICTED,
                 )
             if trap.trigger_mode == "timed":
                 trap.elapsed_seconds = 0.0
@@ -544,7 +560,7 @@ class ScenarioSystem:
                 ):
                     continue
                 try:
-                    destination = world.get_entity(link.target_entity_id)
+                    destination = world.get_entity_for(link.target_entity_id, _EVALUATOR_ACCESS)
                 except KeyError:
                     continue
                 destination_link = destination.components.try_get(TeleporterLink)
@@ -571,6 +587,7 @@ class ScenarioSystem:
                         "destination_entity_id": destination.entity_id,
                         "dangerous": bool(destination_link and destination_link.dangerous),
                     },
+                    access_class=AccessClass.RESTRICTED,
                 )
                 if destination_link is not None and destination_link.dangerous:
                     world.emit_event(
@@ -581,16 +598,17 @@ class ScenarioSystem:
                             "source_entity_id": source.entity_id,
                             "destination_entity_id": destination.entity_id,
                         },
+                        access_class=AccessClass.RESTRICTED,
                     )
                 break
 
     @staticmethod
     def _apply_event_transitions(world: World) -> None:
-        for event in world.recent_events:
+        for event in world.recent_events_for(_EVALUATOR_ACCESS):
             if event.name == "entity.died":
                 entity_id = event.payload.get("entity_id")
                 try:
-                    entity = world.get_entity(entity_id)
+                    entity = world.get_entity_for(entity_id, _EVALUATOR_ACCESS)
                 except (KeyError, TypeError):
                     continue
                 state = entity.components.try_get(ScenarioStateComponent)
@@ -599,7 +617,7 @@ class ScenarioSystem:
             elif event.name == "goal.reached":
                 zone_id = event.payload.get("zone_id")
                 try:
-                    zone = world.get_entity(zone_id)
+                    zone = world.get_entity_for(zone_id, _EVALUATOR_ACCESS)
                 except (KeyError, TypeError):
                     continue
                 state = zone.components.try_get(ScenarioStateComponent)
