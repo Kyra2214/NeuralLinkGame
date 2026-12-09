@@ -68,6 +68,14 @@ class IndividualMetrics:
     wrong_paths: int = 0
     deaths: int = 0
     completed: bool = False
+    # Fase E (métricas separadas da missão): contadores brutos, sem
+    # pontuação — coletou ≠ abriu ≠ chegou ≠ atravessou ≠ alcançou B;
+    # teleporte usado ≠ útil ≠ seguro. Diagnóstico, não seleção.
+    items_collected: int = 0
+    doors_unlocked: int = 0
+    doors_opened: int = 0
+    teleports_used: int = 0
+    traps_triggered: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -78,6 +86,11 @@ class IndividualMetrics:
             "wrong_paths": self.wrong_paths,
             "deaths": self.deaths,
             "completed": self.completed,
+            "items_collected": self.items_collected,
+            "doors_unlocked": self.doors_unlocked,
+            "doors_opened": self.doors_opened,
+            "teleports_used": self.teleports_used,
+            "traps_triggered": self.traps_triggered,
         }
 
 
@@ -155,6 +168,20 @@ class ScoreTracker:
                 pair = {payload.get("entity_a"), payload.get("entity_b")}
                 if self.individual_id in pair:
                     self.metrics.collisions += 1
+            # Fase E: contadores brutos da missão, sem pontuação — cada
+            # evento conta para o indivíduo que o causou, uma vez por
+            # evento (a dedução por sequência acima já impede a
+            # contagem dupla).
+            elif event.name == "item.collected" and payload.get("agent_id") == self.individual_id:
+                self.metrics.items_collected += 1
+            elif event.name == "door.unlocked" and payload.get("actor_entity_id") == self.individual_id:
+                self.metrics.doors_unlocked += 1
+            elif event.name == "door.opened" and payload.get("actor_entity_id") == self.individual_id:
+                self.metrics.doors_opened += 1
+            elif event.name == "entity.teleported" and payload.get("entity_id") == self.individual_id:
+                self.metrics.teleports_used += 1
+            elif event.name == "trap.triggered" and payload.get("agent_id") == self.individual_id:
+                self.metrics.traps_triggered += 1
         return self.score - before
 
     @classmethod

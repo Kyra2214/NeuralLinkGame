@@ -33,6 +33,13 @@ from neural_link_game.engine.world import World
 _EVALUATOR_ACCESS = frozenset(AccessClass)
 
 
+# Tolerância numérica do limite exato (Fase A/E): a mesma classe de
+# defeito da coleta — o limite ``<= raio`` em float64 decidia pela
+# direção de aproximação. 1e-9 absorve o ruído sem alterar nenhuma
+# distância de jogo.
+_TOUCH_EPSILON = 1e-9
+
+
 @dataclass(slots=True)
 class ScenarioEntity(WorldEntity):
     entity_type: str = "scenario"
@@ -236,7 +243,25 @@ class ProximityCondition:
         except (KeyError, StopIteration):
             return False
         offset = target.transform.position - entity.transform.position
-        return hypot(offset.x, offset.y) <= self.radius
+        return hypot(offset.x, offset.y) <= self.radius + _TOUCH_EPSILON
+
+
+@dataclass(frozen=True, slots=True)
+class AllCondition:
+    """Conjunção de condições (Fase E): todas precisam ser verdadeiras.
+
+    Permite regras como "tem a chave E está perto da porta" sem inventar
+    um tipo de condição novo por combinação — as subcondições são as
+    mesmas do motor (``proximity``/``has_item``/``event``), avaliadas
+    contra a mesma entidade dona da regra.
+    """
+
+    conditions: tuple
+
+    def evaluate(self, world: World, entity: WorldEntity) -> bool:
+        return all(
+            condition.evaluate(world, entity) for condition in self.conditions
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +319,11 @@ class EmitScenarioEventAction:
 class OpenDoorAction:
     door_entity_id: str
     is_open: bool = True
+    # Fase E (semântica chave/porta): abrir exige proximidade quando o
+    # raio é configurado. ``None`` (padrão) preserva o comportamento
+    # legado de longo alcance — cenários que o usam devem declará-lo
+    # explicitamente na regra, não herdar o alcance por omissão.
+    proximity_radius: float | None = None
 
     def execute(self, world: World, entity: WorldEntity) -> None:
         try:
@@ -302,13 +332,42 @@ class OpenDoorAction:
             return
         state = door.components.try_get(DoorState)
         if state is not None:
+            # O ator é o indivíduo que segura a chave, não a entidade
+            # dona da regra (Fase E — causa raiz do ``door-opened`` nunca
+            # registrado: a regra vive na porta, então o evento anterior
+            # marcava a própria porta como ator e o produtor do episódio,
+            # que filtra por ``actor_entity_id == agent_id``, descartava
+            # a abertura).
+            agent = entity if entity.entity_type == "individual" else next(
+                (item for item in world.entities if item.enabled and item.entity_type == "individual"),
+                None,
+            )
+            actor_id = agent.entity_id if agent is not None else entity.entity_id
             if state.required_key_id:
-                agent = entity if entity.entity_type == "individual" else next(
-                    (item for item in world.entities if item.enabled and item.entity_type == "individual"),
-                    None,
-                )
                 inventory = agent.components.try_get(Inventory) if agent is not None else None
                 if inventory is None or not inventory.contains(state.required_key_id):
+                    return
+                # Coletar a chave destranca a porta (remoto, por posse):
+                # o destrancar é uma transição própria, com evento
+                # próprio, mesmo quando a abertura ainda não acontece.
+                if not state.is_unlocked:
+                    state.is_unlocked = True
+                    world.emit_event(
+                        "door.unlocked",
+                        {
+                            "entity_id": door.entity_id,
+                            "actor_entity_id": actor_id,
+                            "key_id": state.required_key_id,
+                        },
+                        access_class=AccessClass.RESTRICTED,
+                    )
+            # Abrir é outra transição: exige proximidade quando o raio
+            # está configurado (a porta destrancada longe do agente
+            # continua fechada). O portão só vale para abrir; fechar não
+            # exige proximidade.
+            if self.is_open and self.proximity_radius is not None and agent is not None:
+                offset = agent.transform.position - door.transform.position
+                if hypot(offset.x, offset.y) > self.proximity_radius + _TOUCH_EPSILON:
                     return
             was_open = state.is_open
             state.is_open = self.is_open
@@ -317,10 +376,50 @@ class OpenDoorAction:
                     "door.opened",
                     {
                         "entity_id": door.entity_id,
-                        "actor_entity_id": entity.entity_id,
+                        "actor_entity_id": actor_id,
                     },
                     access_class=AccessClass.RESTRICTED,
                 )
+
+
+@dataclass(frozen=True, slots=True)
+class UnlockDoorAction:
+    """Destranca a porta sem abri-la (Fase E): só a posse da chave.
+
+    A transição é própria (evento ``door.unlocked``) e idempotente: uma
+    porta já destrancada não reemite o evento. Sem chave exigida, a porta
+    já nasce destrancada e a ação é não-op.
+    """
+
+    door_entity_id: str
+
+    def execute(self, world: World, entity: WorldEntity) -> None:
+        try:
+            door = world.get_entity_for(self.door_entity_id, _EVALUATOR_ACCESS)
+        except KeyError:
+            return
+        state = door.components.try_get(DoorState)
+        if state is None or state.is_unlocked:
+            return
+        agent = entity if entity.entity_type == "individual" else next(
+            (item for item in world.entities if item.enabled and item.entity_type == "individual"),
+            None,
+        )
+        actor_id = agent.entity_id if agent is not None else entity.entity_id
+        if state.required_key_id:
+            inventory = agent.components.try_get(Inventory) if agent is not None else None
+            if inventory is None or not inventory.contains(state.required_key_id):
+                return
+        state.is_unlocked = True
+        world.emit_event(
+            "door.unlocked",
+            {
+                "entity_id": door.entity_id,
+                "actor_entity_id": actor_id,
+                "key_id": state.required_key_id,
+            },
+            access_class=AccessClass.RESTRICTED,
+        )
 
 
 @dataclass(frozen=True, slots=True)

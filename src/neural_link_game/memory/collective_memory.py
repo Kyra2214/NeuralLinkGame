@@ -78,11 +78,15 @@ def _record_identity(
 
     Células espaciais são fatos globais da fase/revisão: o contexto de decisão
     não pode criar uma segunda descoberta para a mesma célula. Descobertas
-    semânticas continuam contextualizadas como antes.
+    semânticas continuam contextualizadas como antes. O ponto final B
+    (``final-point-found``) é um fato global da mesma forma (Fase E): dois
+    descobridores em estados de objetivo diferentes validam o MESMO
+    registro — a localização de B não depende do contexto de decisão de
+    quem a encontrou.
     """
     identity_context = (
         "spatial-global"
-        if discovery_id.startswith("spatial-cell:")
+        if discovery_id.startswith(("spatial-cell:", "final-point-found:"))
         else context_id
     )
     context_key = _digest(_json({
@@ -173,6 +177,12 @@ class CollectiveMemory:
         # A instância é compartilhada pelos workers da população; serializar a
         # transação completa evita BEGIN IMMEDIATE concorrente no mesmo SQLite.
         self._lock = threading.RLock()
+        # Fase E: cache em memória do ponto final validado, por
+        # (fase, revisão) — guarda (record_id, célula); a cada leitura o
+        # status do registro é re-verificado (uma disputa posterior
+        # invalida o cache), então o cache nunca serve uma célula cuja
+        # validação foi retirada.
+        self._validated_final_point_cache: dict[tuple[str, str], tuple[str, tuple[int, int]]] = {}
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -218,6 +228,7 @@ class CollectiveMemory:
                     status TEXT NOT NULL,
                     confidence REAL NOT NULL DEFAULT 0.0,
                     payload_json TEXT NOT NULL,
+                    spatial_cell_json TEXT,
                     first_seen_at REAL NOT NULL,
                     last_seen_at REAL NOT NULL,
                     observation_count INTEGER NOT NULL DEFAULT 1,
@@ -421,6 +432,20 @@ class CollectiveMemory:
                     )
                 if version != _SCHEMA_VERSION:
                     raise ValueError("Versão do banco de memória não suportada.")
+            # Fase E: coluna dedicada à célula semântica de B (só
+            # ``final-point-found`` a preenche). Bancos criados antes
+            # desta fase não a têm — a migração é idempotente e não muda
+            # a versão do esquema: NULL significa "sem célula" e os
+            # registros antigos continuam válidos (a célula é relatada
+            # de novo na próxima descoberta).
+            columns = {
+                str(item[1])
+                for item in connection.execute("PRAGMA table_info(discoveries)")
+            }
+            if "spatial_cell_json" not in columns:
+                connection.execute(
+                    "ALTER TABLE discoveries ADD COLUMN spatial_cell_json TEXT"
+                )
             ensure_experiment_namespace(connection, self.experiment_id)
 
     def classify_and_record(
@@ -436,12 +461,31 @@ class CollectiveMemory:
         context_id: str | None = None,
         metadata: dict[str, Any] | None = None,
         validated: bool = True,
+        spatial_cell: tuple[int, int] | None = None,
     ) -> bool:
         """Registra evidência; a promoção exige duas fontes individuais distintas.
 
         validated=True indica que esta observação está elegível para confirmação.
         Repetições do mesmo indivíduo não contam como uma segunda fonte.
+
+        spatial_cell (Fase E): célula semântica de B, só para registros
+        ``final-point-found``. Viaja FORA do payload — nunca em
+        ``state``/``action``/``consequence``/``metadata`` — e vive numa
+        coluna dedicada, lida só por :meth:`validated_final_point`. O
+        payload da descoberta (o que ``search()``/``export_json()``/
+        ``query_for_agent`` devolvem) continua sem coordenadas, como a
+        Fase B exigiu; a primeira célula relatada vence e as seguintes
+        só preenchem quando ainda não há nenhuma.
         """
+        if spatial_cell is not None and (
+            not isinstance(spatial_cell, tuple)
+            or len(spatial_cell) != 2
+            or any(
+                isinstance(value, bool) or not isinstance(value, int) or value < 0
+                for value in spatial_cell
+            )
+        ):
+            raise ValueError("spatial_cell deve ser (x, y) com inteiros não negativos.")
         required = {
             "discovery_id": discovery_id,
             "phase_id": phase_id,
@@ -504,19 +548,22 @@ class CollectiveMemory:
         if isinstance(interface_signature, str) and interface_signature:
             payload["interface_signature"] = interface_signature
 
+        spatial_cell_json = (
+            None if spatial_cell is None else _json({"x": spatial_cell[0], "y": spatial_cell[1]})
+        )
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 """
                 INSERT OR IGNORE INTO discoveries(
                     record_id, discovery_id, context_key, phase_id, phase_revision,
-                    context_id, status, confidence, payload_json,
+                    context_id, status, confidence, payload_json, spatial_cell_json,
                     first_seen_at, last_seen_at, observation_count
-                ) VALUES(?, ?, ?, ?, ?, ?, 'candidate', 0.0, ?, ?, ?, 1)
+                ) VALUES(?, ?, ?, ?, ?, ?, 'candidate', 0.0, ?, ?, ?, ?, 1)
                 """,
                 (
                     record_id, discovery_id, context_key, phase_id, phase_version,
-                    context_id, _json(payload), now, now,
+                    context_id, _json(payload), spatial_cell_json, now, now,
                 ),
             )
             is_new = cursor.rowcount == 1
@@ -524,10 +571,11 @@ class CollectiveMemory:
                 connection.execute(
                     """
                     UPDATE discoveries
-                    SET last_seen_at = ?, observation_count = observation_count + 1
+                    SET last_seen_at = ?, observation_count = observation_count + 1,
+                        spatial_cell_json = COALESCE(spatial_cell_json, ?)
                     WHERE record_id = ?
                     """,
-                    (now, record_id),
+                    (now, spatial_cell_json, record_id),
                 )
 
             connection.execute(
@@ -687,6 +735,76 @@ class CollectiveMemory:
                 (record_id,),
             ).fetchone()
         return row is not None and row["status"] == "validated"
+
+    def validated_final_point(
+        self,
+        *,
+        phase_id: str,
+        phase_revision: str | int,
+        authorization: EvaluatorAuthorization | None = None,
+    ) -> tuple[int, int] | None:
+        """Célula semântica de B de um registro ``final-point-found`` validado (Fase E).
+
+        Política de visibilidade (decisão D-E1): a localização de B é
+        conhecimento espacial da POPULAÇÃO — não do indivíduo antes da
+        descoberta. Só existe retorno quando o registro foi validado por
+        DUAS fontes individuais distintas (o mesmo limiar de qualquer
+        descoberta); antes disso, ``None``. O retorno é SÓ a célula
+        ``(x, y)`` — sem state/action, sem rota, sem direção, sem vetor:
+        a partilha é feita pelo episódio, que semeia a célula no mapa
+        individual (origem ``"memory"``); o sensor e a memória individual
+        nunca recebem a célula antes da descoberta legítima.
+
+        Leitura de coluna dedicada: exige a capability do avaliador
+        (módulo 33) — o indivíduo consulta a memória coletiva por
+        ``query_for_agent``, cuja sanitização remove coordenadas. A célula
+        vive na coluna ``spatial_cell_json`` do registro (nunca no
+        payload: ``search()``/``export_json()`` não a devolvem) e só é
+        lida aqui, depois da validação. O cache em memória guarda
+        (record_id, célula); a cada chamada o status do registro é
+        re-verificado, então uma disputa posterior invalida o retorno.
+        """
+        _require_evaluator_authorization(authorization, "validated_final_point")
+        if not isinstance(phase_id, str) or not phase_id.strip():
+            raise ValueError("phase_id não pode ser vazio.")
+        phase_version = str(phase_revision)
+        cache_key = (phase_id, phase_version)
+        discovery_id = f"final-point-found:{phase_id}:{phase_version}"
+        _context_key, record_id = _record_identity(
+            discovery_id,
+            phase_id=phase_id,
+            phase_revision=phase_version,
+            context_id="spatial-global",
+        )
+        cached = self._validated_final_point_cache.get(cache_key)
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT status, spatial_cell_json FROM discoveries WHERE record_id=?",
+                (record_id,),
+            ).fetchone()
+            if row is None or row["status"] != "validated":
+                self._validated_final_point_cache.pop(cache_key, None)
+                return None
+            if cached is not None and cached[0] == record_id:
+                return cached[1]
+            raw_cell = row["spatial_cell_json"]
+        if not isinstance(raw_cell, str):
+            return None
+        try:
+            cell = json.loads(raw_cell)
+        except (ValueError, TypeError):
+            return None
+        if (
+            not isinstance(cell, dict)
+            or not isinstance(cell.get("x"), int)
+            or not isinstance(cell.get("y"), int)
+            or isinstance(cell.get("x"), bool)
+            or isinstance(cell.get("y"), bool)
+        ):
+            return None
+        point = (int(cell["x"]), int(cell["y"]))
+        self._validated_final_point_cache[cache_key] = (record_id, point)
+        return point
 
     def query_for_agent(
         self,
@@ -977,6 +1095,7 @@ class CollectiveMemory:
             results: list[dict[str, Any]] = []
             for row in rows:
                 item = dict(row)
+                item.pop("spatial_cell_json", None)  # Fase E: só validated_final_point a lê
                 item["payload"] = json.loads(item.pop("payload_json"))
                 evidence_rows = connection.execute(
                     """
@@ -1042,6 +1161,7 @@ class CollectiveMemory:
             discoveries = []
             for row in rows:
                 record = dict(row)
+                record.pop("spatial_cell_json", None)  # Fase E: só validated_final_point a lê
                 record["payload"] = json.loads(record.pop("payload_json"))
                 record["evidence"] = [
                     dict(item)

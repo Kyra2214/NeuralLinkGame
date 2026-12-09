@@ -225,7 +225,7 @@ def test_validated_skills_export_and_inherit_as_context_not_experience(tmp_path)
     base_size = _wire_skill_only(episode, repo)
     base = tuple(
         value
-        for sensor in episode.agent.get_component(SensorSuite).sensors[:4]
+        for sensor in episode.agent.get_component(SensorSuite).sensors[:5]
         for value in sensor.read(episode.world, episode.agent_id)
     )
     assert len(base) == base_size
@@ -279,7 +279,7 @@ def test_inherited_refuted_skill_is_never_suggested_and_costs_more_to_overcome(t
     base_size = _wire_skill_only(episode, repo)
     base = tuple(
         value
-        for sensor in episode.agent.get_component(SensorSuite).sensors[:4]
+        for sensor in episode.agent.get_component(SensorSuite).sensors[:5]
         for value in sensor.read(episode.world, episode.agent_id)
     )
     parent_repo = LearningMemoryRepository(tmp_path / "parent.sqlite3")
@@ -318,7 +318,7 @@ def test_inherited_refuted_skill_is_never_suggested_and_costs_more_to_overcome(t
 def test_control_without_inheritance_validates_with_three_successes(tmp_path):
     """Controle do teste anterior: sem herança, 3 sucessos validam."""
     repo = LearningMemoryRepository(tmp_path / "control.sqlite3")
-    base = (0.1,) * 23
+    base = (0.1,) * 24  # observação-base sintética (Fase E: 24 entradas)
     validated_at = None
     for attempt in range(1, 5):
         if repo.record_outcome(
@@ -568,7 +568,7 @@ def test_breed_elite_child_decides_with_inherited_skill(tmp_path):
     control = control_population.members[0]
     control.episode.attach_brain(_skill_brain(control.episode), brain_id=control.brain_id, generation=0)
     control_observation = control.episode.observe()
-    assert control_observation[23:26] == (0.0, 0.0, 0.0)  # sem habilidade: nada a sugerir
+    assert control_observation[24:27] == (0.0, 0.0, 0.0)  # sem habilidade: nada a sugerir
     control_action = control.episode.decide(control_observation)
     assert control_action[:2] == (0.0, 0.0)
 
@@ -588,17 +588,17 @@ def test_breed_elite_child_decides_with_inherited_skill(tmp_path):
     twin.episode.attach_brain(_skill_brain(twin.episode), brain_id=twin.brain_id, generation=0)
     assert twin.episode.learning_memory.inherit_validated_skills(parent_validated) >= 1
     child_observation = child.episode.observe()
-    assert child_observation[23:26][0] > 0.0  # há habilidade herdada a sugerir
+    assert child_observation[24:27][0] > 0.0  # há habilidade herdada a sugerir
     twin_observation = twin.episode.observe()
-    assert twin_observation[23:26] == child_observation[23:26]
+    assert twin_observation[24:27] == child_observation[24:27]
     child_action = child.episode.decide(child_observation)
     assert child_action != control_action
     assert child_action[0] > 0.0  # segue a direção da habilidade herdada
     assert child_action == twin.episode.decide(twin_observation)
     assert child.episode.last_memory_decision is None  # contexto, não replay
     # Percepção herdada: o mapa do filho já conhece território no nascimento.
-    assert child_observation[45] > 0.0  # fração conhecido/total do mapa
-    assert control_observation[45] == 0.0
+    assert child_observation[46] > 0.0  # fração conhecido/total do mapa (24 + 3 + 19)
+    assert control_observation[46] == 0.0
     assert child.episode.score_tracker.score == 0  # sem herança de resultado
 
 

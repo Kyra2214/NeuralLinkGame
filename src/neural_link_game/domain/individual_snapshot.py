@@ -15,6 +15,7 @@ from neural_link_game.domain.sensors import (
     BodyDimensionsSensor, ContactSensor, GoalVectorSensor, ProximitySensor,
     RaySensor, SelfStateSensor, Sensor, SensorSuite, SensorDescriptor,
     SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSensor,
+    TeleportedSensor,
 )
 from neural_link_game.domain.interface_contract import InterfaceContract, action_contract
 
@@ -359,6 +360,7 @@ def _sensor_to_dict(sensor: Sensor) -> dict[str, Any]:
     if isinstance(sensor, SelfStateSensor): return {"type": "self_state", "max_speed": sensor.max_speed}
     if isinstance(sensor, RaySensor): return {"type": "rays", "ray_count": sensor.ray_count, "max_distance": sensor.max_distance, "field_of_view_degrees": sensor.field_of_view_degrees, "ignored_entity_types": list(sensor.ignored_entity_types)}
     if isinstance(sensor, ContactSensor): return {"type": "contact"}
+    if isinstance(sensor, TeleportedSensor): return {"type": "teleported"}
     if isinstance(sensor, BodyDimensionsSensor): return {"type": "body_dimensions", "maximum_dimension": sensor.maximum_dimension}
     if isinstance(sensor, GoalVectorSensor): return {"type": "goal_vector", "max_distance": sensor.max_distance}
     if isinstance(sensor, ProximitySensor): return {"type": "proximity", "target_types": list(sensor.target_types), "max_distance": sensor.max_distance}
@@ -378,6 +380,7 @@ def _sensor_from_dict(
     if sensor_type == "self_state": return SelfStateSensor(data.get("max_speed"))
     if sensor_type == "rays": return RaySensor(data.get("ray_count", 8), data.get("max_distance", 6.0), data.get("field_of_view_degrees", 360.0), tuple(data.get("ignored_entity_types", ("goal",))))
     if sensor_type == "contact": return ContactSensor()
+    if sensor_type == "teleported": return TeleportedSensor()
     if sensor_type == "body_dimensions": return BodyDimensionsSensor(data.get("maximum_dimension", 4.0))
     if sensor_type == "goal_vector":
         raise ValueError("GoalVectorSensor é proibido: autorização não pode expor B.")

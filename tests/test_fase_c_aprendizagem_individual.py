@@ -161,7 +161,7 @@ def _wire_skill_only(episode, repo):
     episode.semantic_memory_base_size = sum(
         sensor.descriptor.output_size for sensor in base
     )
-    return episode.semantic_memory_base_size  # tamanho em VALORES (23)
+    return episode.semantic_memory_base_size  # tamanho em VALORES (24, Fase E)
 
 
 def _drive(runner, target, max_steps=200):
@@ -190,14 +190,14 @@ def test_factory_individual_learning_wires_all_channels(tmp_path):
     )
     member = population.members[0]
     episode = member.episode
-    assert member.brain.config.input_size == 50  # 23 sensores + 3 habilidade + 20 mapa + 4 estagnação
+    assert member.brain.config.input_size == 51  # 24 sensores + 3 habilidade + 20 mapa + 4 estagnação (Fase E: 23 -> 24)
     assert member.brain.config.output_size == 3  # ação 2 + plan_mode
     assert episode.individual_map_sensor_enabled is True
     assert episode.stagnation_features_enabled is True
     assert episode.contextual_planning_enabled is True
     assert episode.learning_memory is not None
-    assert episode.semantic_memory_base_size == 23
-    assert len(episode.observe()) == 50
+    assert episode.semantic_memory_base_size == 24
+    assert len(episode.observe()) == 51
     assert population.metadata["neural_interface"]["individual_learning"] is True
     assert population.metadata["learning_memory_dir"] == str(tmp_path / "learning")
     assert (tmp_path / "learning" / f"{member.member_id}.sqlite3").exists()
@@ -206,13 +206,13 @@ def test_factory_individual_learning_wires_all_channels(tmp_path):
 
 
 def test_factory_default_keeps_historical_interface():
-    """Sem a flag, nada muda: a interface histórica (23/2) é preservada."""
+    """Sem a flag, nada muda: a interface histórica (24/2) é preservada."""
     population = PopulationFactory().create(
         _open_phase(), population_size=2, seed=7,
         simulation_config=SimulationConfig(seed=7, max_steps_per_episode=60),
     )
     member = population.members[0]
-    assert member.brain.config.input_size == 23
+    assert member.brain.config.input_size == 24
     assert member.brain.config.output_size == 2
     assert member.episode.learning_memory is None
     assert member.episode.individual_map_sensor_enabled is False
@@ -234,7 +234,7 @@ def test_enable_individual_learning_retrofits_existing_population(tmp_path):
         population, learning_memory_dir=tmp_path / "learning", seed=3,
     ) is True
     assert enable_individual_learning(population, seed=3) is False  # idempotente
-    assert population.members[0].brain.config.input_size == 50
+    assert population.members[0].brain.config.input_size == 51  # Fase E: 24 + 3 + 20 + 4
     assert population.members[0].brain.config.output_size == 3
     after = episode.decide(episode.observe())
     assert after[:2] == before  # entradas novas com peso zero: mesma ação
@@ -278,7 +278,7 @@ def test_reset_keeps_learning_channel(tmp_path):
         isinstance(sensor, LearnedSkillSensor)
         for sensor in episode.agent.get_component(SensorSuite).sensors
     )
-    assert len(episode.observe()) == 50
+    assert len(episode.observe()) == 51  # Fase E
 
 
 # ------------------------------------------- 2. aprendizagem por consequência
@@ -338,7 +338,7 @@ def test_skill_sensor_exposes_validated_and_withdraws_refuted(tmp_path):
     base_size = _wire_skill_only(episode, repo)
     base = tuple(
         value
-        for sensor in episode.agent.get_component(SensorSuite).sensors[:4]
+        for sensor in episode.agent.get_component(SensorSuite).sensors[:5]
         for value in sensor.read(episode.world, episode.agent_id)
     )
     assert episode.observe()[base_size:base_size + 3] == (0.0, 0.0, 0.0)
@@ -371,14 +371,14 @@ def test_fixed_brain_changes_decision_after_skill_validates(tmp_path):
     observation = episode.observe()
     action_before = episode.decide(observation)
     assert action_before == (0.0, 0.0)  # sem habilidade: nada a sugerir
-    base = observation[:23]
+    base = observation[:24]
     for number in range(3):
         repo.record_outcome(
             observation=base, action=(0.5, 0.0), reward=0.0,
             individual_id=f"agent-{number}",
             consequences=("cell.new_for_individual",),
         )
-    assert episode.observe()[23:26] == (1.0, 0.5, 0.0)
+    assert episode.observe()[24:27] == (1.0, 0.5, 0.0)
     action_after = episode.decide(episode.observe())
     assert action_after != action_before
     assert action_after[0] > 0.5  # segue a direção da habilidade validada
@@ -412,7 +412,7 @@ def test_wall_slide_life_validates_skill_and_changes_decision(tmp_path):
             break
     assert validated_tick is not None  # validou DENTRO da vida
     assert validated_tick <= 10  # 3 sucessos no mesmo contexto: rápido
-    skill_values = episode.observe()[23:26]
+    skill_values = episode.observe()[24:27]
     assert skill_values[0] == 1.0  # confiança máxima
     assert skill_values[1] > 0.0 and skill_values[2] > 0.0  # ação do deslize
     action_after = episode.decide(episode.observe())
@@ -739,7 +739,7 @@ def test_learning_population_runs_two_generations(tmp_path):
     assert children.generation == 1
     assert children.metadata["neural_interface"]["individual_learning"] is True
     for child in children.members:
-        assert child.brain.config.input_size == 50
+        assert child.brain.config.input_size == 51  # Fase E: 24 + 3 + 20 + 4
         assert child.brain.config.output_size == 3
         assert child.episode.learning_memory is not None
         # Fase D: o filho já NÃO nasce com o repositório vazio — nasce

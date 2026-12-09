@@ -70,7 +70,12 @@ def _run_mediated(goal, brain, tmp, ticks=TICKS):
     """Um episódio real com decisão de publicação mediada pelo mundo.
     Devolve o padrão presença/ausência por tick (1=publicou)."""
     runner = EpisodeRunner(_phase_with_goal(goal), SimulationConfig())
-    runner.collective_publish_enabled = True
+    # O auto-compartilhamento do episódio (transition-evidence) fica
+    # DESLIGADO aqui: ele usa a mesma fila FIFO das publicações e
+    # consumiria decisões de publicação do produtor mediado, embaralhando
+    # o padrão medido. O caminho mediado (decisão neural por tick) fica
+    # ligado — é ele que o teste mede.
+    runner.collective_publish_enabled = False
     runner.collective_publish_decision_enabled = True
     capture = _CapturingMemory(tmp / f"world-{goal[0]:.0f}-{goal[1]:.0f}.sqlite3")
     runner.world_knowledge_memory = capture
@@ -80,12 +85,24 @@ def _run_mediated(goal, brain, tmp, ticks=TICKS):
         runner._queue_collective_publication(
             "experience-note", {"lesson": "rota"}, deferred=False
         )
-        before = len(capture.sent)
+        # Fase E: contam só as publicações do produtor mediado
+        # (experience-note). Outros canais — p.ex. o inactivity-warning,
+        # que dispara quando a trajetória do cérebro fica parada — não
+        # fazem parte do padrão temporal medido aqui.
+        before = _mediated_count(capture)
         obs = runner.observe()
         action = runner.decide(obs)
         runner.step(action)
-        pattern.append(1 if len(capture.sent) > before else 0)
-    return tuple(pattern), [m["tick"] for m in capture.sent]
+        pattern.append(1 if _mediated_count(capture) > before else 0)
+    return tuple(pattern), [
+        m["tick"] for m in capture.sent if m.get("message_type") == "experience-note"
+    ]
+
+
+def _mediated_count(capture):
+    return sum(
+        1 for m in capture.sent if m.get("message_type") == "experience-note"
+    )
 
 
 def _codebook():
@@ -121,7 +138,8 @@ class _TemporalAdversary(NeuralNetwork):
 
 def _brain():
     return NeuralNetwork(
-        NeuralNetworkConfig(input_size=24, hidden_layers=(16, 12), output_size=3),
+        # Fase E: 24 entradas de sensores + 1 do canal temporal.
+        NeuralNetworkConfig(input_size=25, hidden_layers=(16, 12), output_size=3),
         seed=11,
     )
 

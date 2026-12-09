@@ -59,6 +59,10 @@ def test_diagnostics_do_not_read_or_write_global_sources():
     runner.collective_memory = MagicMock()
     runner.step((1.0, 0.0))
     runner.world_knowledge_memory.reset_mock()
+    # Fase E: o passo semeia o mapa individual (e a semeadura consulta a
+    # memória coletiva pela célula validada de B); o contrato aqui é sobre
+    # o diagnóstico, por isso o mock coletivo também é zerado antes dele.
+    runner.collective_memory.reset_mock()
     before = runner.individual_map.origin_counts()
     runner.individual_diagnostics()
     runner.individual_diagnostics()

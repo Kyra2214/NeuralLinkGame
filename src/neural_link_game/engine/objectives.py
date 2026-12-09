@@ -20,6 +20,7 @@ from neural_link_game.cooperation.team import SharedObjectiveBoard
 from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.engine.spatial_grid import world_to_grid_cell
 from neural_link_game.engine.events import AccessClass, EvaluatorAuthorization
 from neural_link_game.engine.world import World
 
@@ -282,7 +283,7 @@ class ObjectiveSystem:
             target = self._get_entity(world, objective.target_entity_id)
             if target is None:
                 return False
-            return True if self._within_target(world, agent, target.entity_id) else None
+            return True if self._within_reach(world, agent, objective, target) else None
         if kind == ObjectiveKind.COLLECT:
             target = self._get_entity(world, objective.target_entity_id)
             if target is None:
@@ -373,7 +374,9 @@ class ObjectiveSystem:
             if target is None:
                 return False
             offset = target.transform.position - agent.transform.position
-            return hypot(offset.x, offset.y) <= float(condition.radius)
+            # Mesma classe de defeito da coleta (Fase A): o limite exato
+            # em float64 decidia pela direção de aproximação.
+            return hypot(offset.x, offset.y) <= float(condition.radius) + _TOUCH_EPSILON
         if condition_type == "event":
             return any(
                 event.name == condition.event_name
@@ -411,6 +414,27 @@ class ObjectiveSystem:
             )
         return False
 
+    def _within_reach(self, world: World, entity, objective: ObjectiveDefinition, target) -> bool:
+        """Satisfação de um objetivo REACH, conforme ``objective.reach_mode``.
+
+        Fase E (decisão P2-3, REGRAS §3.3 — "concluir é entrar efetivamente
+        em B, não aproximar-se dele"): o modo ``"cell"`` exige o centro do
+        agente dentro da célula semântica 1×1 do alvo — a mesma célula que
+        o episódio usa para B_FOUND — de modo que vencer implica ter
+        entrado na célula de B e a vitória deixa de colidir com a métrica
+        de cobertura. O modo ``"radius"`` (padrão) preserva a semântica
+        legada: centro dentro de raio_do_alvo + raio_do_agente.
+        """
+        if objective.reach_mode == "cell":
+            target_cell = world_to_grid_cell(
+                target.transform.position.x, target.transform.position.y
+            )
+            entity_cell = world_to_grid_cell(
+                entity.transform.position.x, entity.transform.position.y
+            )
+            return entity_cell == target_cell
+        return self._within_target(world, entity, target.entity_id)
+
     def _within_target(self, world: World, entity, target_id: str | None) -> bool:
         target = self._get_entity(world, target_id)
         if target is None:
@@ -432,7 +456,8 @@ class ObjectiveSystem:
         offset = target.transform.position - entity.transform.position
         entity_collider = entity.components.try_get(CircleCollider)
         entity_radius = entity_collider.world_radius(entity.transform) if entity_collider else 0.0
-        return hypot(offset.x, offset.y) <= target_radius + entity_radius
+        # Fase E: mesma tolerância 1e-9 da coleta (Fase A) no limite exato.
+        return hypot(offset.x, offset.y) <= target_radius + entity_radius + _TOUCH_EPSILON
 
     @staticmethod
     def _entities_touch(first, second) -> bool:

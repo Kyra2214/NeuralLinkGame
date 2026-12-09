@@ -473,65 +473,11 @@ class PhaseValidator:
                     f"Regra {index}: once precisa ser booleano.",
                     entity.entity_id,
                 ))
-            condition_type = condition.get("type")
-            if condition_type == "proximity":
-                target_id = condition.get("target_entity_id")
-                radius = condition.get("radius")
-                if (
-                    not isinstance(target_id, str)
-                    or (target_id != "$agent" and target_id not in by_id)
-                ):
-                    issues.append(PhaseValidationIssue(
-                        "rule.target",
-                        IssueSeverity.ERROR,
-                        f"Regra {index}: alvo de proximidade inexistente.",
-                        entity.entity_id,
-                    ))
-                if (
-                    not isinstance(radius, (int, float))
-                    or isinstance(radius, bool)
-                    or not isfinite(radius)
-                    or radius <= 0
-                ):
-                    issues.append(PhaseValidationIssue(
-                        "rule.radius",
-                        IssueSeverity.ERROR,
-                        f"Regra {index}: raio de proximidade inválido.",
-                        entity.entity_id,
-                    ))
-            elif condition_type == "has_item":
-                if not isinstance(condition.get("item_id"), str) or not condition.get("item_id"):
-                    issues.append(PhaseValidationIssue(
-                        "rule.inventory_item",
-                        IssueSeverity.ERROR,
-                        f"Regra {index}: item_id obrigatório para has_item.",
-                        entity.entity_id,
-                    ))
-            elif condition_type == "event":
-                source_id = condition.get("source_entity_id")
-                if source_id is not None and (
-                    not isinstance(source_id, str) or source_id not in by_id
-                ):
-                    issues.append(PhaseValidationIssue(
-                        "rule.event_source",
-                        IssueSeverity.ERROR,
-                        f"Regra {index}: origem do evento inexistente.",
-                        entity.entity_id,
-                    ))
-                if not isinstance(condition.get("event_name"), str) or not condition.get("event_name"):
-                    issues.append(PhaseValidationIssue(
-                        "rule.event",
-                        IssueSeverity.ERROR,
-                        f"Regra {index}: event_name obrigatório.",
-                        entity.entity_id,
-                    ))
-            else:
-                issues.append(PhaseValidationIssue(
-                    "rule.condition_type",
-                    IssueSeverity.ERROR,
-                    f"Regra {index}: condição desconhecida.",
-                    entity.entity_id,
-                ))
+            issues.extend(
+                self._validate_rule_condition(
+                    condition, index, entity.entity_id, by_id
+                )
+            )
 
             for action_index, action in enumerate(actions):
                 if not isinstance(action, dict):
@@ -574,6 +520,28 @@ class PhaseValidator:
                             f"Ação {action_index}: is_open precisa ser booleano.",
                             entity.entity_id,
                         ))
+                    if "proximity_radius" in action and (
+                        isinstance(action["proximity_radius"], bool)
+                        or not isinstance(action["proximity_radius"], (int, float))
+                        or not isfinite(action["proximity_radius"])
+                        or action["proximity_radius"] <= 0
+                    ):
+                        issues.append(PhaseValidationIssue(
+                            "rule.door_proximity",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: proximity_radius precisa ser positivo e finito.",
+                            entity.entity_id,
+                        ))
+                    door_id = action.get("door_entity_id")
+                    if not isinstance(door_id, str) or door_id not in by_id or by_id[door_id].entity_type != "door":
+                        issues.append(PhaseValidationIssue(
+                            "rule.door_reference",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: porta referenciada inexistente.",
+                            entity.entity_id,
+                        ))
+                elif action_type == "unlock_door":
+                    # Fase E: destrancar sem abrir — mesma referência de porta.
                     door_id = action.get("door_entity_id")
                     if not isinstance(door_id, str) or door_id not in by_id or by_id[door_id].entity_type != "door":
                         issues.append(PhaseValidationIssue(
@@ -630,6 +598,100 @@ class PhaseValidator:
                         f"Ação {action_index}: tipo de ação desconhecido.",
                         entity.entity_id,
                     ))
+        return issues
+
+    @staticmethod
+    def _validate_rule_condition(
+        condition: dict[str, Any],
+        index: int,
+        entity_id: str,
+        by_id: dict[str, Any],
+    ) -> list[PhaseValidationIssue]:
+        """Valida uma condição de regra, recursivamente para ``all`` (Fase E)."""
+        issues: list[PhaseValidationIssue] = []
+        condition_type = condition.get("type")
+        if condition_type == "proximity":
+            target_id = condition.get("target_entity_id")
+            radius = condition.get("radius")
+            if (
+                not isinstance(target_id, str)
+                or (target_id != "$agent" and target_id not in by_id)
+            ):
+                issues.append(PhaseValidationIssue(
+                    "rule.target",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: alvo de proximidade inexistente.",
+                    entity_id,
+                ))
+            if (
+                not isinstance(radius, (int, float))
+                or isinstance(radius, bool)
+                or not isfinite(radius)
+                or radius <= 0
+            ):
+                issues.append(PhaseValidationIssue(
+                    "rule.radius",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: raio de proximidade inválido.",
+                    entity_id,
+                ))
+        elif condition_type == "has_item":
+            if not isinstance(condition.get("item_id"), str) or not condition.get("item_id"):
+                issues.append(PhaseValidationIssue(
+                    "rule.inventory_item",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: item_id obrigatório para has_item.",
+                    entity_id,
+                ))
+        elif condition_type == "event":
+            source_id = condition.get("source_entity_id")
+            if source_id is not None and (
+                not isinstance(source_id, str) or source_id not in by_id
+            ):
+                issues.append(PhaseValidationIssue(
+                    "rule.event_source",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: origem do evento inexistente.",
+                    entity_id,
+                ))
+            if not isinstance(condition.get("event_name"), str) or not condition.get("event_name"):
+                issues.append(PhaseValidationIssue(
+                    "rule.event",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: event_name obrigatório.",
+                    entity_id,
+                ))
+        elif condition_type == "all":
+            subconditions = condition.get("conditions")
+            if not isinstance(subconditions, list) or not subconditions:
+                issues.append(PhaseValidationIssue(
+                    "rule.condition_all",
+                    IssueSeverity.ERROR,
+                    f"Regra {index}: all exige uma lista não vazia de conditions.",
+                    entity_id,
+                ))
+            else:
+                for subcondition in subconditions:
+                    if not isinstance(subcondition, dict):
+                        issues.append(PhaseValidationIssue(
+                            "rule.condition_all",
+                            IssueSeverity.ERROR,
+                            f"Regra {index}: subcondição de all precisa ser um objeto.",
+                            entity_id,
+                        ))
+                        continue
+                    issues.extend(
+                        PhaseValidator._validate_rule_condition(
+                            subcondition, index, entity_id, by_id
+                        )
+                    )
+        else:
+            issues.append(PhaseValidationIssue(
+                "rule.condition_type",
+                IssueSeverity.ERROR,
+                f"Regra {index}: condição desconhecida.",
+                entity_id,
+            ))
         return issues
 
     @staticmethod

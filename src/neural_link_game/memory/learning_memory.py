@@ -113,9 +113,13 @@ class LearningMemoryRepository:
             # eventos de missão (raros) alimentariam a memória e nenhuma
             # habilidade validaria dentro de uma vida comum.
             "cell.new_for_individual",
+            # Fase E: o teleporte é consequência positiva da ação que o
+            # produziu (a ação deslocou o agente); a armadilha, negativa.
+            "entity.teleported",
         ))
         negative = reward < 0 or any(x in effects for x in (
             "collision.resolved", "inactivity.penalty", "exploration.pressure",
+            "trap.triggered",
         ))
         # Resultado neutro não vira habilidade.
         if not positive and not negative:

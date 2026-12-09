@@ -13,7 +13,8 @@ def test_snapshot_persists_sensor_and_action_contracts():
 
     contracts = snapshot.to_dict()["interface_contracts"]
     assert [item["contract_id"] for item in contracts["sensor_contracts"]] == [
-        "self_state", "rays", "contact", "proximity_enemy_key_door_trap"
+        # Fase E: TeleportedSensor próprio + teleporter na proximidade.
+        "self_state", "rays", "contact", "teleported", "proximity_enemy_key_door_trap_teleporter"
     ]
     assert contracts["action_contract"]["contract_id"] == "direction_xy"
     restored = IndividualSnapshot.from_dict(snapshot.to_dict()).instantiate()
