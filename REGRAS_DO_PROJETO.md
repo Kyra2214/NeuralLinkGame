@@ -117,6 +117,16 @@ Toda implementação, refatoração, experimento, teste, documentação e decis�
 - **A rodada termina com checkpoint do WAL e manifesto** (`manifest.json`: SHA-256 e tamanhos dos ficheiros, contagens por tabela, `knowledge_version`): sem checkpoint, copiar o `.sqlite3` copia um banco incompleto, porque o conteúdo confirmado vive no ficheiro `-wal`.
 - **Desempenho sem perda de consistência:** as gravações da memória coletiva são loteadas por rodada (1 transação por tick) sobre uma conexão persistente, e a versão do conhecimento é incremental (O(1)); o `synchronous` continua FULL e cada operação fora de uma rodada continua confirmada na hora. Nenhuma informação é removida para poupar memória ou tempo.
 
+## 7. Isolamento entre experimentos (namespace)
+
+O isolamento entre experimentos é uma **invariante arquitetural**: o conhecimento, o histórico e as mensagens de um experimento nunca podem ser servidos como conhecimento de outro experimento, nem por abertura direta nem pelo fluxo gerenciado (`CoreService`).
+
+- **Banco legado com histórico não pode receber experiment_id retroativamente; use um banco isolado.**
+- Um banco já carimbado com um `experiment_id` só pode ser aberto por esse mesmo experimento; abrir com outro `experiment_id` é recusado.
+- Um banco legado **sem histórico** (tabelas vazias) pode receber o carimbo do experimento na abertura — a política aditiva: usar bancos legados sem identidade continua permitido, só é proibido anexar-lhes uma identidade retroativamente quando já têm histórico.
+- **Não existe exceção automática de adoção legada.** Nenhum parâmetro, flag, configuração ou variável de ambiente no fluxo gerenciado dispensa esta regra. Se um banco legado com histórico precisar de ser reutilizado, isso só pode acontecer por uma migração explícita futura — ferramenta de operador separada, fora do fluxo gerenciado, com proveniência declarada e registo — nunca por adoção silenciosa na abertura.
+- A rejeição não destrói dados: o arquivo original fica intacto; o operador pode movê-lo para fora do diretório do experimento ou apagá-lo para começar limpo.
+
 ## Como usar este documento
 
 Este arquivo é a referência normativa das regras fundamentais do NeuralLinkGame. Consulte-o antes de alterar pontuação, punições, bônus, planejamento, exploração, percepção, memória herdada, seleção ou avaliação dos indivíduos.

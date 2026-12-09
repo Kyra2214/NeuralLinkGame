@@ -127,16 +127,9 @@ class WorldKnowledgeMemory:
         persistent_connection: bool = True,
         synchronous: str | None = None,
         experiment_id: str | None = None,
-        allow_legacy_namespace_adoption: bool = False,
     ) -> None:
         if not isinstance(persistent_connection, bool):
             raise ValueError("persistent_connection deve ser booleano.")
-        if type(allow_legacy_namespace_adoption) is not bool:
-            raise ValueError("allow_legacy_namespace_adoption deve ser booleano.")
-        if allow_legacy_namespace_adoption and experiment_id is None:
-            raise ValueError(
-                "A adoção de namespace legado exige experiment_id explícito."
-            )
         if synchronous is None:
             synchronous = "NORMAL" if persistent_connection else "FULL"
         if not isinstance(synchronous, str) or synchronous.upper() not in _SYNCHRONOUS_MODES:
@@ -153,14 +146,6 @@ class WorldKnowledgeMemory:
             Path(chat_database_path).expanduser().resolve()
             if chat_database_path is not None else self.database_path
         )
-        if (
-            allow_legacy_namespace_adoption
-            and self.chat_database_path != self.database_path
-        ):
-            raise ValueError(
-                "A adoção de namespace legado exige um único arquivo para conhecimento e chat."
-            )
-        self.allow_legacy_namespace_adoption = allow_legacy_namespace_adoption
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.chat_database_path.parent.mkdir(parents=True, exist_ok=True)
         # O bloqueio protege cada operação (não a rodada inteira): as threads do executor
@@ -219,10 +204,15 @@ class WorldKnowledgeMemory:
                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
                     ).fetchone() is not None
                 )
-                if has_history and not self.allow_legacy_namespace_adoption:
+                if has_history:
                     raise ValueError(
                         "Banco legado com histórico não pode receber experiment_id "
-                        "retroativamente; use um banco isolado."
+                        "retroativamente; use um banco isolado. Arquivo: "
+                        f"{self._kind_path(kind)}. Para começar limpo, mova este "
+                        "banco para fora do diretório do experimento ou apague-o; "
+                        "não há migração automática de bancos legados — uma "
+                        "migração explícita futura, se existir, será uma ferramenta "
+                        "de operador separada, fora do fluxo gerenciado."
                     )
                 connection.execute(
                     "INSERT INTO world_knowledge_metadata(key,value) VALUES('experiment_id',?) "

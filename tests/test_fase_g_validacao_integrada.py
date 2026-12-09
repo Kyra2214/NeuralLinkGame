@@ -1091,7 +1091,7 @@ def test_f317_legacy_namespace_adoption_bypass_still_open_PINNED(tmp_path):
     # COM o flag (como faz o CoreService), o banco é re-carimbado e o
     # histórico antigo fica legível como conhecimento do novo experimento.
     adopted = WorldKnowledgeMemory(
-        database, experiment_id="exp-novo", allow_legacy_namespace_adoption=True,
+        database, experiment_id="exp-novo",
     )
     cell = adopted.get_cell_knowledge(map_id="mapa-1", cell_x=3, cell_y=4)
     assert cell["attributes"]["color"]["value"] == "green"
@@ -1106,7 +1106,6 @@ def test_f317_legacy_namespace_adoption_bypass_still_open_PINNED(tmp_path):
     with pytest.raises(ValueError, match="outro experimento"):
         WorldKnowledgeMemory(
             stamped, experiment_id="exp-novo",
-            allow_legacy_namespace_adoption=True,
         )
 
 

@@ -324,7 +324,7 @@ def test_legacy_world_knowledge_history_requires_explicit_adoption(tmp_path):
         WorldKnowledgeMemory(path, experiment_id="exp-a")
 
     adopted = WorldKnowledgeMemory(
-        path, experiment_id="exp-a", allow_legacy_namespace_adoption=True
+        path, experiment_id="exp-a"
     )
     messages = adopted.read_messages(map_id=MAP_ID, reader_id="reader")
     assert [message["message_id"] for message in messages] == [message_id]
@@ -346,12 +346,11 @@ def test_legacy_world_knowledge_history_requires_explicit_adoption(tmp_path):
 def test_legacy_namespace_adoption_requires_explicit_single_database_context(tmp_path):
     with pytest.raises(ValueError, match="experiment_id explícito"):
         WorldKnowledgeMemory(
-            tmp_path / "world.sqlite3", allow_legacy_namespace_adoption=True
+            tmp_path / "world.sqlite3"
         )
     with pytest.raises(ValueError, match="um único arquivo"):
         WorldKnowledgeMemory(
             tmp_path / "world.sqlite3",
             chat_database_path=tmp_path / "chat.sqlite3",
             experiment_id="exp-a",
-            allow_legacy_namespace_adoption=True,
         )
