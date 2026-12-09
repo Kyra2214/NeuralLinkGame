@@ -1059,23 +1059,22 @@ def test_full_mission_without_coins(tmp_path):
 # ------------------------------------------------- 4. regressão
 
 
-def test_f317_legacy_namespace_adoption_bypass_still_open_PINNED(tmp_path):
-    """F3.17 — REGRESSÃO ABERTA (não corrigida nesta fase; ver relatório).
+def test_f317_legacy_namespace_adoption_is_rejected(tmp_path):
+    """F3.17 — FECHADA (fase C; este teste substitui o PINNED do bypass aberto).
 
     A regra "banco legado com histórico não pode receber ``experiment_id``
-    retroativamente" é aplicada em ``WorldKnowledgeMemory`` — MAS o fluxo
-    gerido (``CoreService._new_session``, ``core_service.py:984``) passa
-    ``allow_legacy_namespace_adoption=True``. Este teste FIXA o
-    comportamento atual para que o fecho da regressão tenha de o inverter:
-    um banco legado (histórico, sem carimbo) re-etiquetado como outro
-    experimento passa a servir o histórico antigo como se fosse do novo.
+    retroativamente" agora vale sem exceção: o parâmetro
+    ``allow_legacy_namespace_adoption`` foi removido de
+    ``WorldKnowledgeMemory`` e o ``CoreService`` já não o passa, por isso
+    não existe nenhuma forma de re-etiquetar um banco legado com histórico.
+    A abertura com um ``experiment_id`` novo é recusada, o banco fica sem
+    carimbo e o histórico continua legível sem identidade (política aditiva
+    do módulo 00-05: usar sem identidade continua permitido; anexar uma
+    identidade retroativamente, não).
 
-    Âmbito verificado aqui: o bypass só vale para bancos SEM carimbo
-    (um banco já carimbado com outro experimento é recusado mesmo COM o
-    flag) e só para ``WorldKnowledgeMemory`` — a ``CollectiveMemory``
-    não tem o flag. Fechar a F3.17 = remover o flag do ``CoreService``
-    (ou documentá-lo como migração explícita com teste de contaminação)
-    e inverter as asserções COM FLAG abaixo.
+    Âmbito verificado aqui: a recusa é incondicional (não há flag que a
+    dispense) e o limite mantém-se — um banco já carimbado com outro
+    experimento continua recusado.
     """
     database = tmp_path / "world-knowledge.sqlite3"
     legacy = WorldKnowledgeMemory(database)  # sem experiment_id: banco legado
@@ -1085,28 +1084,29 @@ def test_f317_legacy_namespace_adoption_bypass_still_open_PINNED(tmp_path):
         tick=10,
     )
     legacy.close()
-    # Sem o flag, a re-etiquetagem retroativa é recusada (a regra existe).
+    # A re-etiquetagem retroativa é recusada — não há flag que a dispense.
     with pytest.raises(ValueError, match="retroativamente"):
         WorldKnowledgeMemory(database, experiment_id="exp-novo")
-    # COM o flag (como faz o CoreService), o banco é re-carimbado e o
-    # histórico antigo fica legível como conhecimento do novo experimento.
-    adopted = WorldKnowledgeMemory(
-        database, experiment_id="exp-novo",
-    )
-    cell = adopted.get_cell_knowledge(map_id="mapa-1", cell_x=3, cell_y=4)
+    # A recusa não carimba o banco: repetir com o mesmo id — e com outro —
+    # continua a falhar como legado, não como "outro experimento".
+    with pytest.raises(ValueError, match="retroativamente"):
+        WorldKnowledgeMemory(database, experiment_id="exp-novo")
+    with pytest.raises(ValueError, match="retroativamente"):
+        WorldKnowledgeMemory(database, experiment_id="exp-outro")
+    # Sem identidade, o histórico antigo continua legível (a recusa não
+    # destrói nem esconde os dados).
+    reopened = WorldKnowledgeMemory(database)
+    cell = reopened.get_cell_knowledge(map_id="mapa-1", cell_x=3, cell_y=4)
     assert cell["attributes"]["color"]["value"] == "green"
     assert cell["attributes"]["color"]["individual_id"] == "agente-antigo"
     assert cell["attributes"]["color"]["episode_id"] == "ep-antigo"
-    adopted.close()
-    # Limite do bypass: banco JÁ carimbado com outro experimento é
-    # recusado mesmo com o flag.
+    reopened.close()
+    # Limite mantido: banco JÁ carimbado com outro experimento é recusado.
     stamped = tmp_path / "stamped.sqlite3"
     first = WorldKnowledgeMemory(stamped, experiment_id="exp-antigo")
     first.close()
     with pytest.raises(ValueError, match="outro experimento"):
-        WorldKnowledgeMemory(
-            stamped, experiment_id="exp-novo",
-        )
+        WorldKnowledgeMemory(stamped, experiment_id="exp-novo")
 
 
 def test_guided_door_mission_is_deterministic():
