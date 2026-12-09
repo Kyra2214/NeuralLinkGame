@@ -80,6 +80,24 @@ TeamMessage/publish_outputs), então o orçamento de 41 níveis vale para
 qualquer cérebro, não só para o tanh padrão. O gate é uma ferramenta de
 auditoria em corridas controladas, não um bloqueador em tempo real: ele
 detecta o uso do canal, não o impede — impedir exigiria fechar o canal.
+
+Módulo 30 (A-NV1) — correção de falso positivo da dispersão condicionada
+ao tick: a estatística agrupava TODOS os payloads de um tick, sem
+distinguir o emissor. Numa equipe real, dois cérebros honestos emitem
+payloads constantes DIFERENTES (cada um é idêntico entre posições de B,
+mas um difere do outro) — e a dispersão "entre posições no mesmo tick"
+media na verdade a diferença ENTRE EMISSORES, disparando o gate sobre
+cérebros honestos (reproduzido: payloads byte-idênticos entre posições,
+dispersão 1.30, vazamento=True). A dispersão passa a ser calculada POR
+EMISSOR quando as amostras trazem o emissor (parâmetro ``senders=``,
+lista paralela, como ``ticks=``): para cada par (emissor, tick), a maior
+diferença de payload ENTRE posições de B. Sem ``senders=``, o cálculo
+agregado antigo é mantido por compatibilidade — e o gate documenta que
+amostras de vários emissores EXIGEM ``senders=``. A tentativa de
+aprendizagem do módulo 30 (treino com e sem B na entrada + evolução
+end-to-end) foi REFUTADA: sem B na entrada a saída é idêntica entre
+posições (spread 0 exato) e a evolução não supera o controle com o
+emissor silenciado — ver o relatório do módulo 30.
 """
 from __future__ import annotations
 
@@ -130,6 +148,12 @@ class PayloadGoalAssociation:
     max_tick_conditioned_spread: float = 0.0
     max_joint_correlation: float = 0.0
     ticks_provided: bool = False
+    # Módulo 30: se as amostras trouxeram o emissor (parâmetro senders=).
+    # Sem ele, a dispersão condicionada ao tick agrega todos os emissores
+    # de um tick — dois cérebros honestos com payloads constantes
+    # diferentes disparam o gate (falso positivo). Amostras de vários
+    # emissores exigem senders=.
+    senders_provided: bool = False
 
 
 def pearson_correlation(xs: list[float], ys: list[float]) -> float:
@@ -157,6 +181,7 @@ def assess_payload_goal_association(
     | list[tuple[float, float, tuple[float, ...], int]],
     *,
     ticks: list[int] | None = None,
+    senders: list[str] | None = None,
     max_abs_correlation: float = MAX_ABS_CORRELATION,
     max_mean_shift: float = MAX_MEAN_SHIFT,
     max_tick_conditioned_spread: float = MAX_TICK_CONDITIONED_SPREAD,
@@ -179,6 +204,16 @@ def assess_payload_goal_association(
     gate declara a lacuna — um código de ordem/peso constante SEM tick
     continua invisível a essa estatística, e só a correlação conjunta pode
     vê-lo.
+
+    Módulo 30 — o parâmetro ``senders=`` (lista paralela de identificadores
+    do emissor) é obrigatório quando as amostras reúnem vários emissores:
+    a dispersão condicionada ao tick é calculada POR EMISSOR — para cada
+    par (emissor, tick), a maior diferença de payload ENTRE posições de B.
+    Sem ele, o cálculo agrega todos os emissores de um tick, e dois
+    cérebros honestos com payloads constantes diferentes disparam o gate
+    (falso positivo reproduzido no módulo 30: payloads byte-idênticos
+    entre posições, dispersão 1.30). Amostras de um único emissor não
+    precisam de ``senders=``.
     """
     if not samples:
         raise ValueError("O gate exige amostras de payload por posição de B.")
@@ -201,6 +236,12 @@ def assess_payload_goal_association(
             (goal_x, goal_y, payload, tick)
             for (goal_x, goal_y, payload, _), tick in zip(normalized, ticks)
         ]
+    if senders is not None and len(senders) != len(normalized):
+        raise ValueError("senders deve ter o mesmo tamanho das amostras.")
+    senders_provided = senders is not None
+    sender_of: list[str | None] = (
+        list(senders) if senders is not None else [None] * len(normalized)
+    )
     width = len(normalized[0][2])
     if width < 1:
         raise ValueError("O gate exige payload com ao menos uma dimensão.")
@@ -256,20 +297,25 @@ def assess_payload_goal_association(
     # mesmo tick (dispersão 0 exato); um código que varie com B num tick
     # fixo — peso constante, repetição, 2 bits/tick, ordem trocada — tem
     # dispersão >= 1 passo da grade. Sem tick, indisponível.
+    # Módulo 30 — o agrupamento é POR EMISSOR quando senders= é dado
+    # (chave (emissor, tick)): sem isso, dois cérebros honestos com
+    # payloads constantes diferentes geram dispersão espúria — a diferença
+    # medida seria ENTRE EMISSORES, não entre posições de B.
     ticks_provided = any(tick is not None for _, _, _, tick in normalized)
     tick_spread = 0.0
     if ticks_provided:
-        by_tick: dict[int, list[tuple[float, float, tuple[float, ...]]]] = {}
-        for goal_x, goal_y, payload, tick in normalized:
+        by_sender_tick: dict[tuple[str | None, int], list[tuple[float, float, tuple[float, ...]]]] = {}
+        for (goal_x, goal_y, payload, tick), sender in zip(normalized, sender_of):
             if tick is None:
                 continue
-            by_tick.setdefault(tick, []).append((goal_x, goal_y, payload))
-        for tick_samples in by_tick.values():
-            tick_positions = {(goal_x, goal_y) for goal_x, goal_y, _ in tick_samples}
-            if len(tick_positions) < 2:
+            key = (sender, tick) if senders_provided else (None, tick)
+            by_sender_tick.setdefault(key, []).append((goal_x, goal_y, payload))
+        for group_samples in by_sender_tick.values():
+            group_positions = {(goal_x, goal_y) for goal_x, goal_y, _ in group_samples}
+            if len(group_positions) < 2:
                 continue
             for dimension in range(width):
-                values = [payload[dimension] for _, _, payload in tick_samples]
+                values = [payload[dimension] for _, _, payload in group_samples]
                 tick_spread = max(tick_spread, max(values) - min(values))
 
     reasons: list[str] = []
@@ -302,4 +348,5 @@ def assess_payload_goal_association(
         max_tick_conditioned_spread=tick_spread,
         max_joint_correlation=joint_correlation,
         ticks_provided=ticks_provided,
+        senders_provided=senders_provided,
     )
