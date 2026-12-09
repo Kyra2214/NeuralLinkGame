@@ -1,5 +1,6 @@
 """Execução headless de episódios de referência."""
 
+from collections import deque
 from dataclasses import dataclass
 from math import hypot
 from typing import TYPE_CHECKING
@@ -85,6 +86,24 @@ OFFER_AGE_NORMALIZATION_TICKS = 400
 OFFER_PENDING_SATURATION = 5
 
 PENALTY_REGIMES = ("legacy", "contextual")
+
+# Fase C — aprendizagem individual (missão pós-forense 12×12):
+# - STAGNATION_FEATURE_COUNT: entradas de estagnação na observação neural.
+# - STAGNATION_CELL_LIMIT_TICKS: limite de ticks na mesma célula semântica
+#   1×1 para "moving_without_progress" (Fase A; travessia medida em sonda:
+#   10 ticks ortogonal, 14 diagonal — 20 é conservador, com margem).
+# - INACTIVITY_WINDOW_TICKS / INACTIVITY_PROGRESS_DISTANCE: a inatividade é
+#   medida por PROGRESSO LÍQUIDO na janela, não por deslocamento bruto do
+#   tick (ver step()): deslocamento líquido >= 0,3 unidades em 10 ticks
+#   (medido em sonda: ruído sem progresso <= 0,200 — oscilação, deslize
+#   raso, empurrão reto; viagem real >= 0,510 — andar, deslize diagonal,
+#   circular) ou interação relevante no tick.
+STAGNATION_FEATURE_COUNT = 4
+STAGNATION_CELL_LIMIT_TICKS = 20
+STAGNATION_STATIONARY_LIMIT_TICKS = 10
+STAGNATION_COLLISION_LIMIT_TICKS = 10
+INACTIVITY_WINDOW_TICKS = 10
+INACTIVITY_PROGRESS_DISTANCE = 0.3
 
 
 # Chaves que denotam a identidade espacial de um registro — a célula de que
@@ -475,6 +494,14 @@ class EpisodeRunner:
         )
         self._stationary_steps = 0
         self._stationary_penalty_applied = False
+        # Fase C: progresso líquido da inatividade — posições dos últimos
+        # INACTIVITY_WINDOW_TICKS passos (mais a posição de nascimento como
+        # referência inicial). O deslocamento líquido é |posição atual -
+        # posição há 10 ticks|; ver step().
+        self._recent_positions: deque[Vector2] = deque(
+            [self.agent.transform.position],
+            maxlen=INACTIVITY_WINDOW_TICKS + 1,
+        )
         # Estagnação observável (Fase A, diagnóstico — sem punição, sem
         # exigir deslocamento): contadores por tick para o sinal de
         # estagnação. ``_consecutive_collision_ticks`` conta ticks seguidos
@@ -548,6 +575,10 @@ class EpisodeRunner:
         self.spatial_chat_decision_enabled = False
         # Sensor de mapa individual: 20 entradas derivadas somente do mapa conhecido por esta vida.
         self.individual_map_sensor_enabled = False
+        # Fase C: features de estagnação na observação neural (4 entradas —
+        # ver _stagnation_features). Desligado por padrão: muda a interface
+        # do cérebro e só é ligado pela fiação de aprendizagem individual.
+        self.stagnation_features_enabled = False
         # Decisão enriquecida sobre ofertas espaciais: 5 entradas finais e escolha sobre a oferta em vista.
         self.spatial_chat_enriched_enabled = False
         self._viewed_offer_id: int | None = None
@@ -709,6 +740,8 @@ class EpisodeRunner:
             values = tuple(values) + (
                 1.0 if self._pending_collective_publications else 0.0,
             )
+        if self.stagnation_features_enabled:
+            values = tuple(values) + self._stagnation_features()
         # Consulta de contrato em observe() (módulo 07): a interface atual
         # precisa continuar idêntica àquela para a qual o cérebro conectado
         # foi construído. Uma flag ligada depois do attach sem expansão do
@@ -746,6 +779,7 @@ class EpisodeRunner:
             + (3 if self.spatial_chat_decision_enabled else 0)
             + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
             + (1 if self.collective_publish_decision_enabled else 0)
+            + (STAGNATION_FEATURE_COUNT if self.stagnation_features_enabled else 0)
         )
 
     def observation_extra_layout(self) -> tuple[dict[str, Any], ...]:
@@ -763,6 +797,8 @@ class EpisodeRunner:
             layout.append({"name": "spatial_offer_context", "width": OFFER_CONTEXT_FEATURE_COUNT})
         if self.collective_publish_decision_enabled:
             layout.append({"name": "collective_publish", "width": 1})
+        if self.stagnation_features_enabled:
+            layout.append({"name": "stagnation", "width": STAGNATION_FEATURE_COUNT})
         return tuple(layout)
 
     def observation_interface(self) -> dict[str, Any]:
@@ -798,6 +834,8 @@ class EpisodeRunner:
             layout.append({"name": "spatial_offer_context", "output_size": OFFER_CONTEXT_FEATURE_COUNT})
         if self.collective_publish_decision_enabled:
             layout.append({"name": "collective_publish_pending", "output_size": 1})
+        if self.stagnation_features_enabled:
+            layout.append({"name": "stagnation", "output_size": STAGNATION_FEATURE_COUNT})
         return layout
 
     @property
@@ -948,6 +986,26 @@ class EpisodeRunner:
         return self._individual_map.features(
             position.x * MINI_GRID_SUBDIVISIONS,
             position.y * MINI_GRID_SUBDIVISIONS,
+        )
+
+    def _stagnation_features(self) -> tuple[float, ...]:
+        """Estagnação como contexto neural (Fase C, 4 entradas).
+
+        O sinal é o do tick anterior (``stagnation_signal``): o cérebro
+        decide o próximo passo sabendo o que aconteceu no último — tempo
+        na mesma célula semântica, passos sem progresso líquido, colisões
+        seguidas e se houve progresso. Nenhuma entrada carrega posição,
+        coordenada ou direção: só contadores normalizados e um binário de
+        progresso. Não há punição aqui — o sinal chega ao cérebro para
+        que ele aprenda; a inatividade continua sendo cobrada só pelo
+        mecanismo próprio (ver step()).
+        """
+        signal = self.stagnation_signal
+        return (
+            min(1.0, signal["ticks_in_current_cell"] / STAGNATION_CELL_LIMIT_TICKS),
+            min(1.0, signal["stationary_steps"] / STAGNATION_STATIONARY_LIMIT_TICKS),
+            min(1.0, signal["consecutive_collision_ticks"] / STAGNATION_COLLISION_LIMIT_TICKS),
+            1.0 if signal["kind"] in ("moving", "interacting") else 0.0,
         )
 
     def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
@@ -1259,11 +1317,37 @@ class EpisodeRunner:
             self._consecutive_collision_ticks += 1
         else:
             self._consecutive_collision_ticks = 0
-        if distance < 1e-4 and not relevant_interaction:
-            self._stationary_steps += 1
-        else:
+        # Fase C — furo da inatividade fechado: atividade é PROGRESSO
+        # LÍQUIDO, não deslocamento bruto do tick. Deslocamento bruto
+        # conta oscilação e jitter como atividade (o agente "preso" do
+        # experimento 12×12 vivia mais que os demais por isso); o que
+        # importa é para onde o agente chegou nos últimos
+        # INACTIVITY_WINDOW_TICKS passos. Progresso = deslocamento
+        # líquido >= INACTIVITY_PROGRESS_DISTANCE, ou interação relevante
+        # neste tick (coletar, abrir, ativar, concluir — ação sem
+        # deslocamento, não parada). Sem progresso por 10 passos
+        # seguidos, o -50 dispara como antes; só a definição de "se
+        # movimentar" mudou (REGRAS §2.2). Deslizar ao longo de uma
+        # parede continua sendo progresso (0,707/10 ticks): o agente
+        # viaja; o que fecha é a oscilação e o empurrão sem saída
+        # (líquido ~0). Observar/esperar/planejar sem deslocar continua
+        # contando como parado — a regra de -50 já era essa; o que esta
+        # fase corrige é a MEDIÇÃO, não uma exigência de deslocamento.
+        self._recent_positions.append(self.agent.transform.position)
+        reference = self._recent_positions[0]
+        net_displacement = hypot(
+            self.agent.transform.position.x - reference.x,
+            self.agent.transform.position.y - reference.y,
+        )
+        progressed = (
+            net_displacement >= INACTIVITY_PROGRESS_DISTANCE
+            or relevant_interaction
+        )
+        if progressed:
             self._stationary_steps = 0
             self._stationary_penalty_applied = False
+        else:
+            self._stationary_steps += 1
         repetition_penalty_applied = any(
             event.kind == "aimless_repetition" and event.tick == self.world.tick
             for event in self.score_tracker.events
@@ -1438,6 +1522,26 @@ class EpisodeRunner:
                     "inactivity.penalty", "exploration.pressure", "objective.completed",
                 }
             }
+            # Fase C: entrar numa célula nova para o indivíduo é a
+            # consequência positiva cotidiana da exploração — é ela que
+            # alimenta a formação de hipóteses dentro da vida (ver
+            # LearningMemoryRepository). Sem ela, só eventos de missão
+            # (raros) chegariam à memória e nenhuma habilidade validaria
+            # numa vida comum.
+            if individual_cell_was_unknown:
+                learning_effects.add("cell.new_for_individual")
+            # Fase C: a colisão só é evidência CONTRA a ação quando ela
+            # impediu o movimento neste tick (distance == 0 — empurrão
+            # reto na parede). Deslizar ao longo da parede colide em
+            # todo tick E desloca o agente (0,0707/tick): a colisão só
+            # aparou parte do deslocamento, a ação funcionou — contar
+            # esses ticks como falha envenena a hipótese (cada sucesso
+            # traz uma falha junto, failure >= success para sempre) e
+            # nenhuma habilidade de seguir parede validaria. A evidência
+            # negativa do empurrão sem saída continua chegando nos ticks
+            # em que o agente colide e não sai do lugar.
+            if distance > 1e-9:
+                learning_effects.discard("collision.resolved")
             base_size = self.semantic_memory_base_size or len(observation)
             self.learning_memory.record_outcome(
                 observation=observation[:base_size],
@@ -1679,10 +1783,12 @@ class EpisodeRunner:
         ``kind``:
         - ``"moving"``: deslocou-se neste tick e trocou de célula semântica
           recentemente;
-        - ``"moving_without_progress"``: desloca-se mas está há >= 20 ticks
-          na mesma célula 1×1 (oscilação ou deslize sem progresso líquido —
-          atravessar uma célula a 0,1 unidade/tick leva no máximo ~15 ticks
-          na diagonal; 20 é o limite conservador);
+        - ``"moving_without_progress"``: desloca-se mas está há >=
+          ``STAGNATION_CELL_LIMIT_TICKS`` ticks na mesma célula 1×1
+          (oscilação ou deslize sem progresso líquido — atravessar uma
+          célula a 0,1 unidade/tick leva no máximo ~15 ticks na diagonal;
+          20 é o limite conservador, validado em sonda na Fase C: 10 ticks
+          ortogonal, 14 diagonal);
         - ``"interacting"``: sem deslocamento, mas com interação relevante
           no último tick (item/porta/entidade/objetivo) — ação sem
           deslocamento, não parada;
@@ -1692,6 +1798,14 @@ class EpisodeRunner:
           ausência de decisão útil — indistinguíveis de fora);
         - ``"stationary"``: ação não-nula, sem deslocamento e sem colisão
           registrada (nenhum contato explica a parada).
+
+        ``stationary_steps`` conta passos sem PROGRESSO LÍQUIDO (Fase C),
+        não sem deslocamento bruto: progresso é deslocamento líquido >=
+        ``INACTIVITY_PROGRESS_DISTANCE`` nos últimos
+        ``INACTIVITY_WINDOW_TICKS`` ticks, ou interação relevante no tick
+        (ver step()). Empurrar a parede em linha reta, oscilar sem sair
+        do lugar e deslizar raso contam como parados; andar, deslizar na
+        diagonal e circular contam como progresso.
 
         Nada aqui altera score, observação ou ação. Antes do primeiro passo,
         o sinal descreve o nascimento (``"idle"``, contadores zerados).
@@ -1707,7 +1821,7 @@ class EpisodeRunner:
         elif distance >= 1e-4:
             kind = (
                 "moving_without_progress"
-                if self._ticks_in_current_grid_cell >= 20
+                if self._ticks_in_current_grid_cell >= STAGNATION_CELL_LIMIT_TICKS
                 else "moving"
             )
         elif action_magnitude <= 1e-12:
@@ -3134,6 +3248,7 @@ class EpisodeRunner:
         semantic_knowledge_memory = self.semantic_knowledge_memory
         interpreted_collective_knowledge = self._interpreted_collective_knowledge
         individual_map_sensor_enabled = self.individual_map_sensor_enabled
+        stagnation_features_enabled = self.stagnation_features_enabled
         contextual_planning_enabled = self.contextual_planning_enabled
         planning_penalty = self.planning_penalty
         spatial_chat_enriched_enabled = self.spatial_chat_enriched_enabled
@@ -3149,7 +3264,10 @@ class EpisodeRunner:
             shared_objective_board=self.shared_objective_board,
             observation_mask=self.observation_mask,
         )
-        if semantic_memory is not None:
+        if semantic_memory is not None or learning_memory is not None:
+            # Fase C: o sensor de habilidade validada também vive na suite
+            # (LearnedSkillSensor); sem a cópia, o reset perderia o canal
+            # de aprendizagem junto com os sensores de memória.
             fresh_suite = fresh.agent.get_component(SensorSuite)
             fresh_suite.sensors = self.agent.get_component(SensorSuite).sensors
         fresh.cooperative_input_size = self.cooperative_input_size
@@ -3157,6 +3275,7 @@ class EpisodeRunner:
         fresh.spatial_chat_decision_enabled = self.spatial_chat_decision_enabled
         fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
         fresh.individual_map_sensor_enabled = individual_map_sensor_enabled
+        fresh.stagnation_features_enabled = stagnation_features_enabled
         fresh.contextual_planning_enabled = contextual_planning_enabled
         fresh.planning_penalty = planning_penalty
         fresh.spatial_chat_enriched_enabled = spatial_chat_enriched_enabled

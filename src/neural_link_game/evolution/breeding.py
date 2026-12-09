@@ -7,7 +7,13 @@ from typing import Any
 from neural_link_game.evolution.evaluation import PopulationEvaluation
 from neural_link_game.evolution.diversity import DiversityPolicy, DiversityPreserver
 from neural_link_game.evolution.mutation import MutationConfig, ParameterMutation
-from neural_link_game.evolution.population import Population, PopulationFactory, PopulationMember
+from neural_link_game.evolution.population import (
+    Population,
+    PopulationFactory,
+    PopulationMember,
+    _wire_individual_learning,
+)
+from neural_link_game.memory.learning_memory import LearningMemoryRepository
 from neural_link_game.evolution.selection import SelectionPolicy, SelectionOperator
 from neural_link_game.evolution.topology import (
     EvolvableTopologyMutator, TopologyMutationConfig,
@@ -88,6 +94,14 @@ class PopulationBreeder:
         chat_decision = bool(
             (population.metadata.get("neural_interface") or {}).get("chat_decision", False)
         )
+        # Fase C: a aprendizagem individual atravessa gerações como
+        # CAPACIDADE (o filho nasce com o canal ligado), não como
+        # conteúdo — cada filho ganha um repositório vazio, próprio. A
+        # herança de habilidades é Fase D.
+        individual_learning = bool(
+            (population.metadata.get("neural_interface") or {}).get("individual_learning", False)
+        )
+        learning_memory_dir = population.metadata.get("learning_memory_dir")
         next_population = PopulationFactory().create(
             phase,
             population_size=size,
@@ -107,6 +121,8 @@ class PopulationBreeder:
                 else ()
             ),
             spatial_chat_decision=chat_decision,
+            individual_learning=individual_learning,
+            learning_memory_dir=learning_memory_dir,
         )
 
         rng = random.Random(seed)
@@ -223,9 +239,21 @@ class PopulationBreeder:
         episode.spatial_chat_decision_enabled = parent.episode.spatial_chat_decision_enabled
         episode.collective_publish_decision_enabled = parent.episode.collective_publish_decision_enabled
         episode.individual_map_sensor_enabled = parent.episode.individual_map_sensor_enabled
+        episode.stagnation_features_enabled = parent.episode.stagnation_features_enabled
         episode.contextual_planning_enabled = parent.episode.contextual_planning_enabled
         episode.planning_penalty = parent.episode.planning_penalty
         episode.spatial_chat_enriched_enabled = parent.episode.spatial_chat_enriched_enabled
+        # Fase C: o filho temporal nasce com o canal de aprendizagem
+        # ligado (mesma interface do pai) e um repositório vazio, próprio,
+        # no mesmo diretório do pai — nunca com o repositório do pai.
+        parent_repo = getattr(parent.episode, "learning_memory", None)
+        if parent_repo is not None:
+            from pathlib import Path
+
+            child_repo = LearningMemoryRepository(
+                Path(parent_repo.database_path).parent / f"{member_id}.sqlite3"
+            )
+            _wire_individual_learning(episode, child_repo)
         mutation = self.mutation.mutate(parent.brain, seed=seed)
         child_brain = mutation.network
         topology_result = (

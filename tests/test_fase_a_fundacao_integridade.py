@@ -147,6 +147,11 @@ def _place(runner, position):
     if body is not None:
         body.velocity = Vector2()
         body.acceleration = Vector2()
+    # Fase C: o teleporte não é movimento — a janela de progresso (10 ticks)
+    # recomeça na posição nova, senão o salto do nascimento conta como
+    # progresso e atrasa a contagem de parada em 10 ticks.
+    runner._recent_positions.clear()
+    runner._recent_positions.append(position)
 
 
 def _drive(runner, target, max_steps=200):
@@ -621,16 +626,22 @@ def test_stagnation_signal_moving():
 
 def test_stagnation_signal_moving_without_progress():
     """Oscilar dentro de uma célula: desloca-se a cada tick, mas não troca de
-    célula semântica há >= 20 ticks — movimento sem progresso líquido."""
+    célula semântica há >= 20 ticks — movimento sem progresso líquido.
+
+    Fase C: a oscilação agora conta como parada na MEDIÇÃO de inatividade
+    (progresso líquido ~0 em 10 ticks), então stationary_steps >= 10 e o
+    -50 dispara — o kind do sinal continua "moving_without_progress"
+    (é o diagnóstico por célula, não o contador de inatividade)."""
     episode = _runner(_open_phase())
     _place(episode, Vector2(5.5, 5.5))
     for tick in range(24):
         episode.step((1.0, 0.0) if (tick // 4) % 2 == 0 else (-1.0, 0.0))
     signal = episode.stagnation_signal
     assert signal["kind"] == "moving_without_progress"
-    assert signal["stationary_steps"] == 0
+    assert signal["stationary_steps"] >= 10
     assert signal["ticks_in_current_cell"] >= 20
     assert signal["entries_in_current_cell"] >= 1
+    assert episode.score_tracker.score == -50
 
 
 def test_stagnation_signal_interacting():

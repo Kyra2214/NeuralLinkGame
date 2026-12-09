@@ -2,6 +2,15 @@
 
 Só consolida padrões que produzem consequências relevantes. Evidência positiva
 repetida valida uma habilidade; falhas isoladas não viram conhecimento permanente.
+
+Consequência positiva inclui entrar numa célula nova *para o indivíduo*
+(``cell.new_for_individual``, Fase C): a exploração é a atividade central do
+projeto e o progresso de exploração é a consequência cotidiana que torna a
+aprendizagem durante a vida funcional — eventos de missão (item, porta,
+objetivo, descoberta global nova) são raros demais para alimentar o ciclo
+sozinhos. Entrar numa célula nova para o indivíduo NÃO é recompensa de score
+(a descoberta global continua valendo só para o primeiro observador, REGRAS
+§3.1/§3.2): é consequência de aprendizagem, não pontuação.
 """
 from __future__ import annotations
 
@@ -99,6 +108,11 @@ class LearningMemoryRepository:
         positive = reward > 0 or any(x in effects for x in (
             "discovery.new", "item.collected", "door.opened",
             "entity.activated", "objective.completed",
+            # Fase C: entrar numa célula nova para o indivíduo é a
+            # consequência positiva cotidiana da exploração — sem ela, só
+            # eventos de missão (raros) alimentariam a memória e nenhuma
+            # habilidade validaria dentro de uma vida comum.
+            "cell.new_for_individual",
         ))
         negative = reward < 0 or any(x in effects for x in (
             "collision.resolved", "inactivity.penalty", "exploration.pressure",

@@ -1,15 +1,18 @@
 """Modelos e fábrica da população inicial de indivíduos neurais."""
 
 from dataclasses import dataclass, field
+from pathlib import Path
 import re
+import tempfile
 from typing import Any
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
 from neural_link_game.domain.phase import PhaseDocument
-from neural_link_game.domain.sensors import SensorSuite
+from neural_link_game.domain.sensors import LearnedSkillSensor, SensorSuite
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.cooperation.team import SharedObjectiveBoard
+from neural_link_game.memory.learning_memory import LearningMemoryRepository
 
 
 @dataclass(slots=True)
@@ -148,6 +151,129 @@ def enable_spatial_chat_decision(population: Population, *, seed: int = 0) -> bo
     return True
 
 
+def _has_individual_learning(episode: EpisodeRunner) -> bool:
+    """A fiação de aprendizagem individual já está ligada neste episódio."""
+    suite = episode.agent.get_component(SensorSuite)
+    return episode.stagnation_features_enabled or any(
+        isinstance(sensor, LearnedSkillSensor) for sensor in suite.sensors
+    )
+
+
+def enable_individual_learning(
+    population: Population,
+    *,
+    learning_memory_dir: str | Path | None = None,
+    seed: int = 0,
+) -> bool:
+    """Liga a aprendizagem individual numa população existente (Fase C).
+
+    Espelha ``enable_spatial_chat_decision``: cada cérebro ganha as
+    entradas novas com peso zero (a decisão antiga fica idêntica até a
+    mutação começar a usá-las) e a saída ``plan_mode`` sorteada; cada
+    episódio ganha um repositório de aprendizagem próprio, vazio, no
+    diretório dado (ou num temporário registrado nos metadados).
+    Idempotente: devolve ``False`` se já estava ligada.
+
+    Ordem com o chat: se a decisão por chat também for ligada a
+    posteriori, ligue-a ANTES desta função — os blocos extras têm ordem
+    fixa (chat primeiro) e a expansão exige que a origem seja prefixo
+    do destino.
+    """
+    from neural_link_game.evolution.brain_upgrade import expand_brain
+
+    if any(_has_individual_learning(member.episode) for member in population.members):
+        if not all(_has_individual_learning(member.episode) for member in population.members):
+            raise ValueError("População com aprendizagem individual parcialmente ligada.")
+        population.metadata.setdefault("neural_interface", {})["individual_learning"] = True
+        return False
+    if population.metadata.get("cooperative_interface"):
+        raise ValueError("Aprendizagem individual não foi validada com a interface cooperativa.")
+    resolved_dir = (
+        Path(learning_memory_dir).expanduser()
+        if learning_memory_dir is not None
+        else Path(tempfile.mkdtemp(prefix="nlg-learning-"))
+    )
+    resolved_dir.mkdir(parents=True, exist_ok=True)
+    for index, member in enumerate(population.members):
+        episode = member.episode
+        old_brain = member.brain
+        # A interface de origem é a atual (sem aprendizagem); a de
+        # destino é a mesma mais o sensor de habilidade e os blocos
+        # extras ao final. A origem é identificada pelo episódio.
+        source_interface = episode.observation_interface()
+        learning_memory = LearningMemoryRepository(
+            resolved_dir / f"{member.member_id}.sqlite3"
+        )
+        _wire_individual_learning(episode, learning_memory)
+        target_interface = episode.observation_interface()
+        sensors = episode.agent.get_component(SensorSuite)
+        upgraded = expand_brain(
+            old_brain,
+            sensors.input_size + episode.extra_input_size,
+            target_output_size=episode.agent.action_size + episode.extra_output_size,
+            seed=seed + index + 1,
+            source_interface=source_interface,
+            target_interface=target_interface,
+        )
+        episode.attach_brain(upgraded, brain_id=member.brain_id, generation=member.generation)
+    interface = dict(population.metadata.get("neural_interface") or {})
+    interface["individual_learning"] = True
+    population.metadata["neural_interface"] = interface
+    population.metadata["learning_memory_dir"] = str(resolved_dir)
+    return True
+
+
+def _wire_individual_learning(
+    episode: EpisodeRunner, learning_memory: LearningMemoryRepository,
+) -> int:
+    """Liga a aprendizagem individual a um episódio ainda sem cérebro.
+
+    Fase C (missão pós-forense 12×12): o canal conhecimento→decisão é
+    CONTEXTO, nunca substituição — o cérebro continua responsável pela
+    decisão; a memória só alimenta entradas neurais:
+
+    - sensor de mapa individual (20 entradas, só o mapa da própria vida —
+      a célula de B nunca é registrada nele, módulo 04);
+    - ``LearnedSkillSensor`` (3 entradas: confiança e ação sugerida da
+      habilidade validada mais forte — o cérebro pode ignorá-la);
+    - features de estagnação (4 entradas: tempo na célula, passos sem
+      progresso, colisões seguidas, binário de progresso);
+    - planejamento contextual (D9: saída ``plan_mode`` + penalidade de
+      -1 por repetição improdutiva comprovada, REGRAS §2.3).
+
+    O repositório é POR VIDA: registra só a experiência deste indivíduo
+    (nada de outros indivíduos, nada herdado — herança é Fase D). O
+    contexto de aprendizagem é só os sensores-base (``semantic_memory_
+    base_size``): a observação gravada nunca inclui as features de
+    memória (circularidade) nem coordenadas — todos os valores dos
+    sensores vivem em [-1, 1], de modo que nenhuma coordenada de mundo
+    pode entrar no banco (revisão de segredo, Fase C).
+
+    Devolve o tamanho-base dos sensores. As flags mudam a interface de
+    observação: num episódio sem cérebro, o cérebro criado depois já
+    nasce com a interface certa; num episódio com cérebro (retrofit via
+    ``enable_individual_learning``), o chamador precisa expandir e
+    re-anexar o cérebro antes do próximo observe/decide — a verificação
+    de interface em ``_compute_observation`` falha alto se isso não for
+    feito.
+    """
+    suite = episode.agent.get_component(SensorSuite)
+    base_sensors = tuple(
+        sensor for sensor in suite.sensors
+        if not isinstance(sensor, LearnedSkillSensor)
+    )
+    base_size = sum(sensor.descriptor.output_size for sensor in base_sensors)
+    episode.individual_map_sensor_enabled = True
+    episode.stagnation_features_enabled = True
+    episode.contextual_planning_enabled = True
+    suite.sensors = base_sensors + (
+        LearnedSkillSensor(learning_memory, base_sensors),
+    )
+    episode.learning_memory = learning_memory
+    episode.semantic_memory_base_size = base_size
+    return base_size
+
+
 class PopulationFactory:
     REFERENCE_SIZE = 10
 
@@ -168,9 +294,22 @@ class PopulationFactory:
         cooperative_role_vocabulary: tuple[str, ...] = (),
         cooperative_role_ids: tuple[str, ...] = (),
         spatial_chat_decision: bool = False,
+        # Fase C: aprendizagem individual durante a vida (mapa + habilidade
+        # validada + estagnação como contexto, D9). Opt-in: ligar muda a
+        # interface do cérebro (23 -> 50 entradas, 2 -> 3 saídas) e por
+        # isso não é o padrão — cérebros e checkpoints existentes mantêm
+        # a interface histórica. Um runner liga com uma flag.
+        individual_learning: bool = False,
+        learning_memory_dir: str | Path | None = None,
     ) -> Population:
         if not isinstance(spatial_chat_decision, bool):
             raise ValueError("spatial_chat_decision deve ser booleano.")
+        if not isinstance(individual_learning, bool):
+            raise ValueError("individual_learning deve ser booleano.")
+        if learning_memory_dir is not None and not isinstance(
+            learning_memory_dir, (str, Path)
+        ):
+            raise TypeError("learning_memory_dir deve ser caminho ou None.")
         if experiment_id is not None and (not isinstance(experiment_id, str) or not experiment_id.strip()):
             raise ValueError("experiment_id deve ser texto não vazio ou None.")
         if spatial_chat_decision and (cooperative_message_payload_size or cooperative_role_vocabulary):
@@ -216,6 +355,19 @@ class PopulationFactory:
         config = simulation_config or SimulationConfig(seed=seed)
         members: list[PopulationMember] = []
         resolved_brain_config = brain_config
+        # Fase C: um repositório de aprendizagem por vida, num diretório só
+        # da população. Sem diretório explícito, um temporário é criado e
+        # registrado nos metadados — a limpeza é do chamador (a
+        # persistência é tema da Fase F; por ora o diretório é descartável
+        # como o de memória coletiva dos experimentos).
+        resolved_learning_dir: Path | None = None
+        if individual_learning:
+            resolved_learning_dir = (
+                Path(learning_memory_dir).expanduser()
+                if learning_memory_dir is not None
+                else Path(tempfile.mkdtemp(prefix="nlg-learning-"))
+            )
+            resolved_learning_dir.mkdir(parents=True, exist_ok=True)
 
         for index in range(population_size):
             member_id = f"{identifier}-individual-{index:03d}"
@@ -233,6 +385,12 @@ class PopulationFactory:
                 )
             # Decisão do chat: +3 entradas e +1 saída, sempre ao final (ver EpisodeRunner.extra_*).
             episode.spatial_chat_decision_enabled = spatial_chat_decision
+            if individual_learning:
+                assert resolved_learning_dir is not None
+                learning_memory = LearningMemoryRepository(
+                    resolved_learning_dir / f"{member_id}.sqlite3"
+                )
+                _wire_individual_learning(episode, learning_memory)
             sensor_suite = episode.agent.get_component(SensorSuite)
             if resolved_brain_config is None:
                 resolved_brain_config = NeuralNetworkConfig(
@@ -310,7 +468,12 @@ class PopulationFactory:
                     "output_size": episode.agent.action_size,
                     "action_schema": episode.agent.action_schema,
                     "chat_decision": spatial_chat_decision,
+                    "individual_learning": individual_learning,
                 },
+                "learning_memory_dir": (
+                    str(resolved_learning_dir)
+                    if resolved_learning_dir is not None else None
+                ),
                 "shared_objectives": (
                     list(shared_objective_board.objectives)
                     if shared_objective_board is not None else None

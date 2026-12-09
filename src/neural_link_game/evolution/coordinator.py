@@ -153,6 +153,12 @@ class EvolutionCoordinator:
         self.memory_replay_maximum_state_distance = memory_replay_maximum_state_distance
         # A memória coletiva fornece fatos e evidências, nunca ações para reproduzir.
         # memory_replay_enabled continua controlando somente o replay episódico privado.
+        # Fase C: o replay coletivo continua desligado por desenho — ele
+        # SUBSTITUI a ação neural por uma ação gravada, e a missão exige
+        # que a memória seja CONTEXTO, não substituição. O canal
+        # conhecimento→decisão da Fase C é sensorial (mapa individual,
+        # habilidade validada, estagnação) e é ligado na criação da
+        # população (PopulationFactory, individual_learning=True), não aqui.
         self.memory_decision_policy = None
         self.memory_context_resolver = memory_context_resolver
         if memory_retention_policy is not None and not isinstance(
@@ -743,6 +749,8 @@ class EvolutionCoordinator:
                 )
         # A memória coletiva fornece fatos e evidências, nunca ações para reproduzir.
         # memory_replay_enabled continua controlando somente o replay episódico privado.
+        # (Fase C: o replay coletivo continua desligado por desenho; o canal
+        # conhecimento→decisão é sensorial e vive na população, não aqui.)
         self.memory_decision_policy = None
         genealogy_data = document.get("genealogy")
         if genealogy_data is not None:

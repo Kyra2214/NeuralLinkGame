@@ -258,6 +258,11 @@ def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
     # do mapa no primeiro tick. Posiciona o agente em área livre para isolar
     # exatamente dez passos sem movimento, sem contar essa correção de borda.
     episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
+    # Fase C: o teleporte não é movimento — a janela de progresso (10 ticks)
+    # recomeça na posição nova, senão o salto do nascimento conta como
+    # progresso e atrasa o -50 em 10 ticks.
+    episode._recent_positions.clear()
+    episode._recent_positions.append(Vector2(1.0, 200.0))
     body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)

@@ -30,6 +30,8 @@ Aplicar **-50** quando o indivíduo completar **10 passos consecutivos sem se mo
 
 Movimento válido ou ação relevante interrompe a sequência. Não confundir espera necessária, interação ou execução de uma ação com inatividade improdutiva.
 
+**Definição de "se movimentar" (Fase C, missão pós-forense 12×12):** progresso líquido — deslocamento líquido de pelo menos **0,3 unidades de mundo nos últimos 10 passos**, ou ação relevante no passo. Deslocamento bruto por passo NÃO conta: empurrar a parede em linha reta (0,0), oscilar sem sair do lugar e deslizar raso ao longo de uma parede (líquido ≤ 0,2 em 10 passos) são inatividade; andar, deslizar na diagonal ao longo de uma parede (0,707 em 10 passos) e circular são movimento. O que se corrige é a MEDIÇÃO (o sinal de estagnação chega ao cérebro para que ele aprenda) e a distinção entre progresso e ruído de movimento — não uma exigência de deslocamento: observar, esperar, planejar ou interagir continuam sendo comportamentos legítimos, e a interação relevante (coletar, abrir, ativar, concluir) interrompe a contagem.
+
 ### 2.3 Repetição improdutiva contextual (D9): -1
 
 Aplicar **-1 após 10 repetições improdutivas consecutivas comprovadas**, conforme a avaliação contextual do planejamento e do histórico recente.
