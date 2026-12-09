@@ -4,13 +4,17 @@ A recompensa é contabilidade do avaliador: os consumidores de produção
 (``Coordinator.apply_pending_discovery_rewards`` e
 ``_apply_pending_discovery_rewards``) só usam record_id / individual_id /
 episode_id / tick / amount — o discovery_id NÃO viaja no claim (módulo 26,
-E2): era a identidade legível que ligava o +2 à descoberta de fase. O
+E2): era a identidade legível que ligava o +100 à descoberta de fase. O
 payload de evidência completo
 fica no banco (acervo de auditoria); o que ``pending_rewards()`` entrega é
 a visão sanitizada do módulo 01 — sem state/action, sem célula/coordenadas,
 sem goal_distance/bearing e sem next_observation. A recompensa de vitória
 não pode transformar informação secreta do avaliador em conhecimento
 transmissível ou herdável (achado F6 da auditoria comparativa).
+
+Fase B (2026-12-09): a phase-solution vale +100 na tabela oficial de
+pontuação (``domain/scoring_table.py``) — antes, +2 fixo para toda
+descoberta validada.
 """
 from __future__ import annotations
 
@@ -76,7 +80,7 @@ def test_pending_rewards_never_exposes_privileged_fields(tmp_path):
     # Contabilidade do avaliador intacta.
     assert reward["individual_id"] == "agent-a"
     assert reward["episode_id"] == "life-a"
-    assert reward["amount"] == 2
+    assert reward["amount"] == 100  # phase-solution na tabela oficial (Fase B)
     # Módulo 26 (E2): o claim não carrega o discovery_id legível.
     assert "discovery_id" not in reward
     # Nada privilegiado atravessa (checagem por chave, não por substring).
@@ -162,7 +166,7 @@ def test_reward_log_writer_persists_no_cell(tmp_path):
         "event", "record_id", "individual_id", "episode_id", "tick",
         "delta",
     }
-    assert lines[0]["delta"] == 2
+    assert lines[0]["delta"] == 100  # phase-solution na tabela oficial (Fase B)
     # Módulo 26 (E2): o log não preserva a ligação com a descoberta.
     assert "discovery_id" not in lines[0]
     assert memory.pending_rewards() == ()
@@ -174,7 +178,7 @@ def test_victory_reward_cannot_be_inherited_as_knowledge(tmp_path):
     para reconstruir onde B estava."""
     memory = _validated_memory(tmp_path)
     reward = memory.pending_rewards()[0]
-    assert reward["amount"] == 2  # o escalar do avaliador sobrevive
+    assert reward["amount"] == 100  # o escalar do avaliador sobrevive (Fase B: +100)
     # Nenhuma chave do payload entregue aponta para B.
     forbidden = {"cell", "goal", "bearing", "destination", "next_observation",
                  "x", "y", "state", "action"}

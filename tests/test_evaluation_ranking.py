@@ -1,4 +1,11 @@
-"""Contratos do ranking: score primário e métricas de missão como desempate."""
+"""Contratos do ranking: score primário e métricas de missão como desempate.
+
+Estes testes documentam o modo legado ``ranking_mode="score"`` — o padrão
+oficial desde a Fase B (2026-12-09) é o modo estável missão-primeiro
+(ver ``test_stable_ranking.py`` e
+``docs/forense-12x12/fase-B-pontuacao-selecao.md``). O modo histórico
+continua disponível e inalterado; os testes o passam explicitamente.
+"""
 
 from neural_link_game.evolution.evaluation import PopulationEvaluator
 from neural_link_game.evolution.population import PopulationFactory
@@ -47,7 +54,7 @@ def test_score_is_primary_even_when_other_metrics_favor_another_agent():
         steps=1,
     )
 
-    result = PopulationEvaluator().evaluate(population)
+    result = PopulationEvaluator(ranking_mode="score").evaluate(population)
 
     assert result.best.member_id == higher_score.member_id
     assert result.best.fitness_key[0] == 20
@@ -61,7 +68,7 @@ def test_mission_completion_and_survival_break_a_score_tie():
     _finish(incomplete, score=20, completed=False, deaths=1)
     _finish(completed, score=20, completed=True, deaths=0)
 
-    result = PopulationEvaluator().evaluate(population)
+    result = PopulationEvaluator(ranking_mode="score").evaluate(population)
 
     assert result.best.member_id == completed.member_id
     assert result.best.fitness_key[:3] == (20, 1, 1)

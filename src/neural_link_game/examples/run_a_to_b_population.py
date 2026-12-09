@@ -232,7 +232,7 @@ def _apply_pending_discovery_rewards(
             # aqui: o log não é entrega ao cérebro, mas é um artefato que
             # sobrevive ao episódio e poderia realimentar gerações futuras.
             # O discovery_id também não viaja (módulo 26, E2): o log não
-            # pode preservar a ligação legível entre o +2 e a descoberta
+            # pode preservar a ligação legível entre o +100 e a descoberta
             # de fase que o claim já não carrega.
             with log_path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({

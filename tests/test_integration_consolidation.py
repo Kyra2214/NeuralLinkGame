@@ -165,7 +165,7 @@ def test_late_independent_validation_resets_pressure_without_duplicate_bonus(tmp
     payload = rewards[0]["payload"]
     assert "state" not in payload and "action" not in payload
     assert "cell" not in json.dumps(payload)
-    assert rewards[0]["amount"] == 2
+    assert rewards[0]["amount"] == 1  # área na tabela oficial (Fase B)
 
 
 # 4 ----------------------------------------------------------------------------------------------

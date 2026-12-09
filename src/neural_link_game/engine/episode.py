@@ -24,6 +24,7 @@ from neural_link_game.domain.objectives import (
 )
 from neural_link_game.contracts import BrainPort
 from neural_link_game.engine.events import AccessClass, issue_evaluator_authorization
+from neural_link_game.engine.entity import is_goal_entity
 from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
@@ -561,6 +562,12 @@ class EpisodeRunner:
         # contenha o alvo de um objetivo é secreta, qualquer que seja a
         # missão — não há regra específica para A→B nem para uma fase.
         self._secret_cells_cache: frozenset[tuple[int, int]] | None = None
+        # Fase B (B_FOUND): células semânticas que contêm o ponto final B
+        # (alvo de objetivo REACH que é entidade de chegada), calculadas
+        # sob demanda e cacheadas em _goal_semantic_cells_cache; e se esta
+        # vida já relatou ter encontrado B (uma única vez por vida).
+        self._goal_semantic_cells_cache: frozenset[tuple[int, int]] | None = None
+        self._goal_found_reported = False
         # Planejamento contextual (D8/D9): saída neural plan_mode, janela de 10 passos e penalidade por repetição.
         self.contextual_planning_enabled = False
         self.planning_penalty = -1
@@ -850,6 +857,71 @@ class EpisodeRunner:
             minicell_to_grid_cell(cell) for cell in self._secret_cells()
         )
 
+    def _goal_semantic_cells(self) -> frozenset[tuple[int, int]]:
+        """Células semânticas 1×1 que contêm o ponto final B (Fase B).
+
+        Só os alvos de objetivos REACH que são entidades de chegada
+        (``is_goal_entity``) contam: a chave e a porta têm células
+        secretas, mas não são B. O conjunto é usado só para detectar o
+        evento B_FOUND — entrar na célula de B — e nunca é publicado:
+        a descoberta ``final-point-found`` carrega só o fato, sem
+        coordenadas, e o portão de segredo espacial continua bloqueando
+        a publicação da célula em si.
+        """
+        cached = self._goal_semantic_cells_cache
+        if cached is None:
+            entities = {entity.entity_id: entity for entity in self.phase.entities}
+            cells: set[tuple[int, int]] = set()
+            for objective in self.phase.objectives.objectives:
+                if objective.kind != ObjectiveKind.REACH:
+                    continue
+                target = entities.get(objective.target_entity_id)
+                if target is None or not is_goal_entity(target):
+                    continue
+                cells.add(
+                    minicell_to_grid_cell(
+                        world_to_cell(
+                            target.transform.position.x,
+                            target.transform.position.y,
+                        )
+                    )
+                )
+            cached = frozenset(cells)
+            self._goal_semantic_cells_cache = cached
+        return cached
+
+    def _report_goal_found(self, decision_context_id: str, *, observation: Any, action: Any) -> None:
+        """Relata B_FOUND uma única vez por vida (Fase B, +50 na tabela).
+
+        Encontrar ≠ concluir (regra 7): entrar na célula semântica de B
+        registra a descoberta da localização; a conclusão (B_ENTERED,
+        +100) é outro evento — a ``phase-solution`` na vitória. Os dois
+        podem acontecer no mesmo tick (entrar em B com os pré-requisitos
+        cumpridos vence no mesmo passo) e continuam sendo dois registros
+        distintos. A descoberta não carrega coordenadas em nenhuma parte:
+        o id é ``final-point-found:<fase>:<revisão>`` (o token "goal" é
+        segredo de missão e não pode viajar no id), a consequência é só
+        o fato + tick, e a observação é a do agente — os sensores
+        ignoram a entidade de chegada, então ela não revela B.
+        """
+        if self._goal_found_reported:
+            return
+        if self.discovery_classifier is None or not decision_context_id:
+            return
+        self._goal_found_reported = True
+        self.report_discovery(
+            f"final-point-found:{self.phase.phase_id}:{self.phase.revision}",
+            context_id=decision_context_id,
+            metadata={
+                "state": list(observation),
+                "action": list(action),
+                "consequence": {
+                    "event": "final-point-found",
+                    "tick": self.world.tick,
+                },
+            },
+        )
+
     def _ensure_individual_map_seeded(self) -> None:
         """Carrega herança, memória própria e chat aceito uma única vez; depois é incremental."""
         if self._individual_map_seeded:
@@ -1051,6 +1123,19 @@ class EpisodeRunner:
             # Uma terceira entrada não prova repetição improdutiva. A
             # penalidade de -30 permanece suspensa; a repetição contextual
             # comprovada é avaliada exclusivamente pela D9.
+        # Fase B (B_FOUND): entrar na célula semântica de B é achar o
+        # ponto final — evento distinto da conclusão. Não depende de a
+        # fase já estar vencida: com os pré-requisitos por cumprir, o
+        # agente pode entrar na célula de B sem vencer (encontrou, não
+        # concluiu); com eles cumpridos, a vitória é decidida no mesmo
+        # passo e os dois eventos são registrados juntos, separados.
+        if (
+            not self._goal_found_reported
+            and semantic_cell in self._goal_semantic_cells()
+        ):
+            self._report_goal_found(
+                decision_context_id, observation=observation, action=action
+            )
         if self.contextual_planning_enabled:
             self._assess_planning(
                 action, previous_cell, current_cell, planning_novel_cell
@@ -1253,6 +1338,20 @@ class EpisodeRunner:
             self.reason = "objectives_completed"
             self.score_tracker.mark_completed()
             if self.discovery_classifier is not None and decision_context_id:
+                # Fase B: quem vence estando na célula de B encontrou B —
+                # o movimento do passo já relatou B_FOUND no caso comum;
+                # este é só o fallback para a vitória sem troca de célula
+                # no passo (ex.: spawn sobre B). B_FOUND e B_ENTERED
+                # continuam sendo dois registros distintos; aqui só se
+                # garante que o primeiro não se perca no caso degenerado.
+                if (
+                    not self._goal_found_reported
+                    and self._current_grid_cell is not None
+                    and self._current_grid_cell in self._goal_semantic_cells()
+                ):
+                    self._report_goal_found(
+                        decision_context_id, observation=observation, action=action
+                    )
                 # A consequência registra só o fato da vitória (phase_state
                 # + tick). A observação posterior à vitória NÃO é guardada
                 # aqui: ela é a impressão digital sensorial do local de B
@@ -1262,6 +1361,11 @@ class EpisodeRunner:
                 # learning_memory (observação → ação → recompensa), onde a
                 # observação seguinte pertence à experiência do próprio
                 # indivíduo — não à evidência coletiva.
+                # Fase B (B_ENTERED): a phase-solution é o evento de
+                # conclusão efetiva do final (+100 na tabela oficial).
+                # Encontrar B (+50, B_FOUND) não conclui; concluir sem
+                # entrar na célula de B (vitória pelo raio do REACH)
+                # registra só a conclusão.
                 self.report_discovery(
                     f"phase-solution:{self.phase.phase_id}:{self.phase.revision}",
                     context_id=decision_context_id,

@@ -17,6 +17,7 @@ from neural_link_game.engine.events import (
     EvaluatorAuthorization,
     is_evaluator_authorization,
 )
+from neural_link_game.domain.scoring_table import reward_for_discovery
 from .access_policy import sanitize_for_agent
 from .experiment_namespace import ensure_experiment_namespace, validate_experiment_id
 
@@ -262,6 +263,21 @@ class CollectiveMemory:
                 );
                 CREATE INDEX IF NOT EXISTS idx_discovery_rewards_pending
                     ON discovery_reward_claims(applied, created_at);
+                -- Fase B: claims órfãos resolvidos sem pagamento. Quando o
+                -- primeiro observador já não existe na população atual e
+                -- não há registro episódico para creditar, o claim é
+                -- marcado como aplicado (para de ser pendente para sempre)
+                -- e a baixa fica auditada aqui: o conhecimento validado
+                -- permanece na memória coletiva; só o pagamento
+                -- individual caduca. Ver ``resolve_orphaned_reward``.
+                CREATE TABLE IF NOT EXISTS orphaned_reward_claims (
+                    record_id TEXT PRIMARY KEY REFERENCES discoveries(record_id),
+                    individual_id TEXT NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    amount INTEGER NOT NULL,
+                    reason TEXT NOT NULL,
+                    resolved_at REAL NOT NULL
+                );
                 """
             )
             row = connection.execute(
@@ -275,12 +291,16 @@ class CollectiveMemory:
             else:
                 version = int(row["value"])
                 if version == 1:
-                    connection.execute(
+                    # Fase B: o backfill legado também usa a tabela oficial
+                    # (antes: +2 fixo no SQL). Reescrito em Python porque o
+                    # valor depende do tipo da descoberta; a semântica é a
+                    # mesma — primeira evidência por registro (ordem de
+                    # registro), INSERT OR IGNORE, tipos sem valor oficial
+                    # não geram claim.
+                    candidates = connection.execute(
                         """
-                        INSERT OR IGNORE INTO discovery_reward_claims(
-                            record_id, individual_id, episode_id, tick, amount, created_at
-                        )
-                        SELECT d.record_id, e.individual_id, e.episode_id, e.tick, 2, e.recorded_at
+                        SELECT d.record_id, d.discovery_id, e.individual_id,
+                               e.episode_id, e.tick, e.recorded_at
                         FROM discoveries d
                         JOIN discovery_evidence e ON e.record_id = d.record_id
                         WHERE d.status = 'validated'
@@ -298,7 +318,32 @@ class CollectiveMemory:
                           )
                         ORDER BY e.recorded_at, e.evidence_id
                         """
-                    )
+                    ).fetchall()
+                    seen_records: set[str] = set()
+                    for candidate in candidates:
+                        record_id = str(candidate["record_id"])
+                        if record_id in seen_records:
+                            continue
+                        seen_records.add(record_id)
+                        amount = reward_for_discovery(str(candidate["discovery_id"]))
+                        if amount is None:
+                            continue
+                        connection.execute(
+                            """
+                            INSERT OR IGNORE INTO discovery_reward_claims(
+                                record_id, individual_id, episode_id, tick,
+                                amount, created_at
+                            ) VALUES(?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                record_id,
+                                candidate["individual_id"],
+                                candidate["episode_id"],
+                                candidate["tick"],
+                                amount,
+                                candidate["recorded_at"],
+                            ),
+                        )
                     version = 2
                     connection.execute(
                         "UPDATE memory_metadata SET value = '2' WHERE key = 'schema_version'"
@@ -581,19 +626,40 @@ class CollectiveMemory:
                     )
 
             if was_candidate:
-                connection.execute(
-                    """
-                    INSERT OR IGNORE INTO discovery_reward_claims(
-                        record_id, individual_id, episode_id, tick, amount, created_at
-                    )
-                    SELECT record_id, individual_id, episode_id, tick, 2, ?
-                    FROM discovery_evidence
-                    WHERE record_id = ? AND independent_confirmation = 1
-                    ORDER BY recorded_at, evidence_id
-                    LIMIT 1
-                    """,
-                    (now, record_id),
-                )
+                # Fase B: o valor do claim vem da tabela oficial de
+                # pontuação (``domain/scoring_table.py``) — nunca mais o
+                # +2 fixo. Tipo sem valor oficial (ex.:
+                # ``objective-completion``, cujo feito já é pago pela
+                # descoberta que o produziu) não gera claim: o registro
+                # continua validado como conhecimento, mas nenhuma
+                # recompensa arbitrária é atribuída (regra 10).
+                amount = reward_for_discovery(discovery_id)
+                if amount is not None:
+                    first_evidence = connection.execute(
+                        """
+                        SELECT individual_id, episode_id, tick
+                        FROM discovery_evidence
+                        WHERE record_id = ? AND independent_confirmation = 1
+                        ORDER BY recorded_at, evidence_id LIMIT 1
+                        """,
+                        (record_id,),
+                    ).fetchone()
+                    if first_evidence is not None:
+                        connection.execute(
+                            """
+                            INSERT OR IGNORE INTO discovery_reward_claims(
+                                record_id, individual_id, episode_id, tick, amount, created_at
+                            ) VALUES(?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                record_id,
+                                first_evidence["individual_id"],
+                                first_evidence["episode_id"],
+                                first_evidence["tick"],
+                                amount,
+                                now,
+                            ),
+                        )
             return is_new
 
     def is_validated(
@@ -806,6 +872,68 @@ class CollectiveMemory:
                 (now, record_id),
             )
             return cursor.rowcount == 1
+
+    def resolve_orphaned_reward(
+        self,
+        record_id: str,
+        *,
+        individual_id: str,
+        episode_id: str,
+        amount: int,
+        reason: str,
+    ) -> bool:
+        """Baixa um claim cujo autor não pode mais ser pago (Fase B).
+
+        O claim só chega aqui quando o primeiro observador não existe na
+        população atual E não há registro episódico para creditar (o
+        coordenador tenta os dois antes). O claim é marcado como aplicado
+        — para de ser devolvido por ``pending_rewards()`` para sempre — e
+        a baixa fica auditada em ``orphaned_reward_claims``. O
+        conhecimento validado NÃO é apagado: só o pagamento individual
+        caduca. A recompensa pertence ao primeiro descobridor (regras do
+        projeto §3); pagar o valor ao genoma/linhagem de outro indivíduo
+        seria atribuir a outrem um feito que não foi dele — por isso o
+        destino do órfão é a baixa auditada, não a transferência.
+        """
+        if not record_id or not individual_id or not episode_id:
+            raise ValueError("record_id, individual_id e episode_id são obrigatórios.")
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+            raise ValueError("amount deve ser inteiro positivo.")
+        if not reason.strip():
+            raise ValueError("reason não pode ser vazio.")
+        now = time.time()
+        with self._connection() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE discovery_reward_claims
+                SET applied = 1, applied_at = ?
+                WHERE record_id = ? AND applied = 0
+                """,
+                (now, record_id),
+            )
+            if cursor.rowcount != 1:
+                return False
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO orphaned_reward_claims(
+                    record_id, individual_id, episode_id, amount, reason, resolved_at
+                ) VALUES(?, ?, ?, ?, ?, ?)
+                """,
+                (record_id, individual_id, episode_id, amount, reason, now),
+            )
+            return True
+
+    def orphaned_rewards(self) -> tuple[dict[str, Any], ...]:
+        """Claims órfãos baixados sem pagamento, em ordem de resolução."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT record_id, individual_id, episode_id, amount, reason, resolved_at
+                FROM orphaned_reward_claims
+                ORDER BY resolved_at, record_id
+                """
+            ).fetchall()
+        return tuple(dict(row) for row in rows)
 
     def search(
         self,

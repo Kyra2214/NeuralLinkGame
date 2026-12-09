@@ -82,13 +82,14 @@ def test_new_life_cannot_query_episode_saved_by_another_individual(tmp_path):
 
 
 
-def test_first_global_spatial_discovery_awards_two_points():
+def test_first_global_spatial_discovery_awards_one_point():
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="cell-explorer")
     episode.discovery_classifier = lambda *args, **kwargs: True
 
     episode.step((1.0, 0.0))
 
-    assert episode.score_tracker.score == 2
+    # Fase B: a área vale +1 na tabela oficial (antes, +2).
+    assert episode.score_tracker.score == 1
     assert any(
         event.kind == "discovery.new" for event in episode.score_tracker.events
     )

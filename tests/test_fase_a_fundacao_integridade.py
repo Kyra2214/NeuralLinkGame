@@ -429,7 +429,8 @@ def _spatial_records(memory, phase):
 
 def test_same_semantic_cell_pays_only_once(tmp_path):
     """Dois agentes varrem 9 minicélulas diferentes da MESMA célula 12×12:
-    antes, 9 registros + 9 claims de +2; agora, 1 registro + 1 claim."""
+    antes, 9 registros + 9 claims de +2; agora, 1 registro + 1 claim
+    (Fase B: área vale +1 na tabela oficial, não mais +2)."""
     memory = CollectiveMemory(tmp_path / "c.sqlite3", allow_unscoped=True)
     phase = _open_phase()
     for who in ("a", "b"):
@@ -441,7 +442,7 @@ def test_same_semantic_cell_pays_only_once(tmp_path):
     assert [r["discovery_id"] for r in spatial] == ["spatial-cell:5:5"]
     pending = memory.pending_rewards()
     assert len(pending) == 1
-    assert pending[0]["amount"] == 2
+    assert pending[0]["amount"] == 1  # área na tabela oficial (Fase B)
     assert pending[0]["individual_id"] == "ind-a"
 
 

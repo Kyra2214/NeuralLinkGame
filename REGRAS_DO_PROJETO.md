@@ -55,11 +55,21 @@ O indivíduo nasce com o conhecimento espacial herdado. Portanto, visitar uma á
 
 ## 3. Bônus
 
-### 3.1 Primeira descoberta global: +2
+### 3.1 Primeira descoberta global: tabela oficial de pontuação
 
-Conceder **+2** ao indivíduo responsável pela primeira descoberta global válida de uma informação ou célula ainda não registrada pela memória coletiva.
+Conceder ao indivíduo responsável pela primeira descoberta global válida
+de uma informação ou célula ainda não registrada pela memória coletiva o
+valor da **tabela oficial de pontuação** (``src/neural_link_game/domain/
+scoring_table.py``; documentada em ``docs/forense-12x12/fase-B-
+pontuacao-selecao.md``): descobrir áreas +1; descobrir mecanismos +2;
+descobrir inimigos +2; descobrir como derrotar um inimigo +10; descobrir
+itens +2; descobrir como usar um item +3; achar o ponto final B +50;
+descobrir como passar/concluir o final +100. Nenhum outro valor pode ser
+inventado: um tipo de descoberta sem valor oficial não gera pontos.
 
-A recompensa pertence ao primeiro descobridor reconhecido pela classificação global.
+A recompensa pertence ao primeiro descobridor reconhecido pela
+classificação global, e é paga uma única vez por descoberta global
+(verificada por identidade do registro).
 
 ### 3.2 Descoberta já conhecida: 0
 
@@ -67,7 +77,7 @@ Uma informação que já existe na memória coletiva concede **0** pontos de des
 
 ### 3.3 Conclusão da missão
 
-Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado nas métricas e no resultado do episódio. Não inventar uma quantidade adicional de pontos por conclusão: qualquer bônus numérico específico de conclusão precisa ser definido expressamente e documentado antes de ser implementado.
+Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado nas métricas e no resultado do episódio. Os valores numéricos da conclusão estão definidos expressamente na tabela oficial de pontuação (ver §3.1): **achar o ponto final B vale +50** (B_FOUND — a descoberta da localização) e **concluir efetivamente o final vale +100** (B_ENTERED — a solução da fase). Encontrar B não é concluir a missão: os dois eventos são separados, e +100 só é devido após a conclusão efetiva do evento final. Concluir é entrar efetivamente em B (satisfazer o objetivo final), não aproximar-se dele. A pontuação de conclusão é contabilidade do avaliador: ela **não** decide a seleção (ver §4) — nenhum bônus de vitória pode esconder os demais problemas da avaliação.
 
 ## 4. Prioridade: exploração como processo central; missão como objetivo final
 
@@ -78,6 +88,10 @@ Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado na
 - Como os indivíduos nascem com o mapa e o conhecimento espacial herdados, a avaliação deve considerar o que fazem com esse conhecimento e se suas ações constituem investigação, descoberta, teste ou contribuição exploratória. Não presumir que toda área visitada é nova, nem que a falta de descoberta imediata significa andar a esmo.
 - O conhecimento produzido pela exploração deve ampliar a memória coletiva e estar disponível conforme as regras de herança e memória do projeto.
 - Uma tentativa legítima de exploração nunca pode ser penalizada apenas porque não encontrou B. Comportamento improdutivo exige evidência própria e contextual, independente do sucesso da missão.
+
+### Critério oficial de seleção (missão-primeiro, estável)
+
+A seleção evolutiva usa o ranking **estável missão-primeiro** (``ranking_mode="stable"``, o padrão oficial): conclusão da missão > marcos da missão concluídos (chave > porta > exploração) > competências validadas (sucessos comprovados e repetidos, nunca tentativas) > descobertas individuais por identidade > células distintas visitadas > sobrevivência, mortes, caminhos errados, passos e novidade genética como desempates. O score bruto — incluindo as recompensas de descoberta e o +100 da conclusão — é registrado para auditoria, mas **não** decide a seleção: recompensas não-estacionárias e esgotáveis não podem ordenar a população, e um clone não herda a recompensa de novidade da geração anterior. A exploração continua sendo pontuada e reconhecida; o que o critério impede é que acumular novidades (sobretudo numa região pequena) domine a seleção acima da missão.
 
 ## 5. Regra de obediência permanente
 

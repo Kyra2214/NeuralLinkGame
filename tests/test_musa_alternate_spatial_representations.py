@@ -407,7 +407,8 @@ def test_report_discovery_publishes_identity_only_on_the_bus(tmp_path):
     assert "metadata" not in discoveries[0].payload
     assert "cell" not in discoveries[0].payload
     # O score continua: o evento projetado carrega o que o score precisa.
-    assert life.score_tracker.score == 2
+    # Fase B: a célula espacial vale +1 na tabela oficial (antes, +2).
+    assert life.score_tracker.score == 1
     # O conteúdo completo permanece na memória individual (banco).
     records = life.individual_memory.query_local_knowledge(kind="discovery")
     assert records, "a descoberta deveria estar na memória individual"

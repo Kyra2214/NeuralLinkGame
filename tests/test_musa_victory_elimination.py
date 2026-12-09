@@ -107,12 +107,12 @@ class VictorySignalTests(unittest.TestCase):
         memory = _validated_memory(_tmp_path(), metadata=_victory_metadata())
         (reward,) = memory.pending_rewards()
         # Contabilidade do avaliador intacta.
-        self.assertEqual(reward["amount"], 2)
+        self.assertEqual(reward["amount"], 100)  # phase-solution (Fase B)
         self.assertEqual(reward["individual_id"], "agent-a")
         self.assertEqual(reward["episode_id"], "life-a")
         self.assertEqual(reward["tick"], 10)
         self.assertIn("record_id", reward)
-        # A identidade legível que ligava o +2 à descoberta de fase sumiu.
+        # A identidade legível que ligava o +100 à descoberta de fase sumiu.
         self.assertNotIn("discovery_id", reward)
         self.assertEqual(reward["payload"]["consequence"], {"phase_state": "won"})
         self.assertNotIn("tick", _all_keys(reward["payload"]))
@@ -125,7 +125,7 @@ class VictorySignalTests(unittest.TestCase):
         finished = {"episode_id": "life-a", "score": 40}
         applied = _apply_pending_discovery_rewards(memory, [], [finished], log)
         self.assertEqual(applied, (record_id,))
-        self.assertEqual(finished["score"], 42)
+        self.assertEqual(finished["score"], 140)  # 40 + 100 (phase-solution, Fase B)
         lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(len(lines), 1)
         self.assertEqual(

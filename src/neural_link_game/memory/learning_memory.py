@@ -145,6 +145,35 @@ class LearningMemoryRepository:
             ))
             return status == "validated" and old_status != "validated"
 
+    def validated_skill_count(self, individual_id: str) -> int:
+        """Habilidades validadas às quais o indivíduo contribuiu (Fase B).
+
+        O contrato de validação não muda: uma habilidade só é
+        ``validated`` após ``VALIDATION_SUCCESSES`` (3) sucessos e com
+        mais sucessos que falhas (ver ``record_outcome``). Aqui só se
+        conta quantas dessas habilidades validadas listam o indivíduo
+        entre os contribuidores — é o sinal de competência comprovada
+        que a seleção usa (tentativa ≠ competência: um candidato sem
+        sucesso comprovado não soma nada aqui). Habilidades herdadas
+        não são contadas: a competência medida é a do próprio indivíduo
+        neste repositório, não a dos ancestrais.
+        """
+        if not individual_id:
+            raise ValueError("individual_id é obrigatório.")
+        with self._connection() as db:
+            rows = db.execute(
+                "SELECT contributors_json FROM learned_skills WHERE status='validated'"
+            ).fetchall()
+        count = 0
+        for row in rows:
+            try:
+                contributors = json.loads(row["contributors_json"])
+            except (ValueError, TypeError):
+                continue
+            if isinstance(contributors, list) and individual_id in contributors:
+                count += 1
+        return count
+
     def query(self, observation: Iterable[float], *, limit: int = 20) -> tuple[dict, ...]:
         key = self._signature(observation)
         with self._connection() as db:

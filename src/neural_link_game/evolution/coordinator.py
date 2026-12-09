@@ -95,7 +95,10 @@ class EvolutionCoordinator:
         shared_objective_board: SharedObjectiveBoard | None = None,
         cooperative_role_vocabulary: tuple[str, ...] = (),
         life_policy: IndividualLifePolicy | None = None,
-        ranking_mode: str = "score",
+        # Fase B (2026-12-09): o padrão oficial é o ranking estável
+        # missão-primeiro. O modo "score" (legado) continua disponível
+        # para auditoria/compatibilidade, explicitamente.
+        ranking_mode: str = "stable",
     ) -> None:
         if life_policy is not None and not isinstance(life_policy, IndividualLifePolicy):
             raise TypeError("life_policy deve ser IndividualLifePolicy.")
@@ -162,6 +165,11 @@ class EvolutionCoordinator:
         self.history = EvolutionHistory()
         self.genealogy = GenealogyGraph()
         self._checkpointed_generation: int | None = None
+        # Fase B: record_ids dos claims órfãos baixados sem pagamento na
+        # última chamada a ``apply_pending_discovery_rewards`` (diagnóstico;
+        # o detalhe auditável vive em
+        # ``CollectiveMemory.orphaned_rewards()``).
+        self.last_orphaned_rewards: tuple[str, ...] = ()
 
     def start_experiment(
         self,
@@ -208,11 +216,26 @@ class EvolutionCoordinator:
         self,
         population: Population,
     ) -> tuple[str, ...]:
-        """Aplica recompensas tardias aos autores e aos registros episódicos."""
+        """Aplica recompensas tardias aos autores e aos registros episódicos.
+
+        Fase B — claims órfãos: um claim cujo primeiro observador não
+        existe na população atual (validação entre gerações) e que não
+        pode ser creditado ao registro episódico (sem
+        ``episode_memory`` ou sem linha para o episódio) NÃO fica
+        pendente para sempre: é baixado como órfão, com auditoria em
+        ``CollectiveMemory.orphaned_rewards()``. O conhecimento validado
+        permanece na memória coletiva; só o pagamento individual caduca.
+        A recompensa pertence ao primeiro descobridor — pagar o valor a
+        outro indivíduo/linhagem seria atribuir-lhe um feito alheio.
+        Como o ranking oficial (``stable``) não usa o score, a recompensa
+        tardia também não distorce mais o ranking, paga ou não.
+        """
         if self.collective_memory is None:
+            self.last_orphaned_rewards = ()
             return ()
         members = {member.member_id: member for member in population.members}
         applied_records: list[str] = []
+        orphaned_records: list[str] = []
         for reward in self.collective_memory.pending_rewards():
             record_id = reward["record_id"]
             individual_id = reward["individual_id"]
@@ -251,6 +274,17 @@ class EvolutionCoordinator:
             if applied:
                 self.collective_memory.mark_reward_applied(record_id)
                 applied_records.append(record_id)
+            else:
+                resolved = self.collective_memory.resolve_orphaned_reward(
+                    record_id,
+                    individual_id=individual_id,
+                    episode_id=episode_id,
+                    amount=amount,
+                    reason="author-not-in-population",
+                )
+                if resolved:
+                    orphaned_records.append(record_id)
+        self.last_orphaned_rewards = tuple(orphaned_records)
         return tuple(applied_records)
 
     def run_generation(

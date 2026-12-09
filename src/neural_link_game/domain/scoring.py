@@ -8,6 +8,8 @@ from typing import Any
 
 from typing import TYPE_CHECKING
 
+from neural_link_game.domain.scoring_table import reward_for_discovery
+
 if TYPE_CHECKING:
     from neural_link_game.engine.events import WorldEvent
     from neural_link_game.engine.world import World
@@ -43,6 +45,12 @@ class ScorePolicy:
     caminho é punido por julgamento externo, e nenhum evento "path.wrong"
     altera score ou contagem. O campo permanece para compatibilidade de
     checkpoints serializados.
+
+    Fase B (2026-12-09): o valor oficial de cada descoberta vive na tabela
+    oficial (``domain/scoring_table.py``) e é ela que decide o pagamento
+    dos claims e dos eventos ``discovery.new`` com tipo reconhecível.
+    ``new_discovery`` aqui é só o fallback legado para eventos sem tipo
+    reconhecível — nunca um valor oficial.
     """
     new_discovery: int = 2
     known_discovery: int = 0
@@ -92,10 +100,32 @@ class ScoreTracker:
     # (consequence/célula/estado/ação) é descartado no ponto de acesso. O
     # score precisa só de identidade e validação, não do conteúdo.
     _ACCOUNTING_FIELDS: dict[str, tuple[str, ...]] = {
-        "discovery.new": ("individual_id", "discovery_id", "context_id", "globally_validated"),
-        "discovery.known": ("individual_id", "discovery_id", "context_id", "globally_validated"),
+        "discovery.new": ("individual_id", "discovery_id", "discovery_kind", "context_id", "globally_validated"),
+        "discovery.known": ("individual_id", "discovery_id", "discovery_kind", "context_id", "globally_validated"),
         "entity.died": ("entity_id",),
     }
+
+    @staticmethod
+    def _discovery_delta(payload: dict[str, Any], fallback: int) -> int:
+        """Valor oficial da descoberta, ou o fallback legado sem tipo reconhecível.
+
+        Fase B: o tipo vem do campo ``discovery_kind`` do evento (o bus o
+        carrega; para descobertas espaciais o ``discovery_id`` no bus é só
+        o digest opaco) ou, sem ele, do prefixo do ``discovery_id``.
+        Tipo sem valor oficial → fallback da política (legado), nunca um
+        valor inventado aqui.
+        """
+        kind = payload.get("discovery_kind")
+        discovery_id = payload.get("discovery_id")
+        if isinstance(kind, str) and kind.strip():
+            amount = reward_for_discovery(kind)
+            if amount is not None:
+                return amount
+        if isinstance(discovery_id, str) and discovery_id.strip():
+            amount = reward_for_discovery(discovery_id)
+            if amount is not None:
+                return amount
+        return fallback
 
     def consume(self, events: tuple[WorldEvent, ...], world: World) -> int:
         before = self.score
@@ -106,7 +136,8 @@ class ScoreTracker:
             payload = dict(event.payload)
 
             if event.name == ScoreEventKind.NEW_DISCOVERY.value and payload.get("individual_id") == self.individual_id:
-                self._apply(event, ScoreEventKind.NEW_DISCOVERY.value, self.policy.new_discovery,
+                self._apply(event, ScoreEventKind.NEW_DISCOVERY.value,
+                            self._discovery_delta(payload, self.policy.new_discovery),
                             self._accounting_details(event.name, payload))
             elif event.name == ScoreEventKind.KNOWN_DISCOVERY.value and payload.get("individual_id") == self.individual_id:
                 self._apply(event, ScoreEventKind.KNOWN_DISCOVERY.value, self.policy.known_discovery,
