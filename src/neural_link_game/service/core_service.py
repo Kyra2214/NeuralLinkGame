@@ -953,7 +953,7 @@ class CoreService:
             experiment_repository=self._experiments,
             experiment_id=experiment_id,
             checkpoint_repository=FileGenerationCheckpointRepository(
-                run_root, experiment_id=experiment_id, allow_legacy=True
+                run_root, experiment_id=experiment_id
             ),
             episode_memory_repository=EpisodeMemoryRepository(
                 run_root / "episode-memory.sqlite3", experiment_id=experiment_id

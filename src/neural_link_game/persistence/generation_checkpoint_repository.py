@@ -29,6 +29,13 @@ class FileGenerationCheckpointRepository:
         experiment_id: str | None = None,
         allow_legacy: bool = False,
     ) -> None:
+        # allow_legacy=True é um escape hatch de RECUPERAÇÃO EXPLÍCITA
+        # (módulo 34): com ele, load()/load_latest() aceitam checkpoints sem
+        # experiment_id — incluindo populações de outro experimento. A
+        # produção (CoreService) usa o padrão False; a recuperação de um
+        # arquivo legado deve passar por adopt_legacy_checkpoint(), que
+        # carimba a adoção. Manter o parâmetro preserva o caminho explícito
+        # para ferramentas de operador que já o usam com conhecimento.
         self.directory = Path(project_root).expanduser().resolve() / "generations"
         self.experiment_id = experiment_id
         self.allow_legacy = allow_legacy
@@ -148,6 +155,57 @@ class FileGenerationCheckpointRepository:
         checkpoint_id: str,
         phase: PhaseDocument,
     ) -> tuple[Population, dict[str, Any]]:
+        document = self._read_checkpoint_document(checkpoint_id, phase)
+        self._validate_experiment(document.get("experiment_id"))
+        return self._population_from_document(document, phase)
+
+    def adopt_legacy_checkpoint(
+        self,
+        checkpoint_id: str,
+        phase: PhaseDocument,
+    ) -> tuple[Population, dict[str, Any]]:
+        """Adota explicitamente um checkpoint legado sem experiment_id (módulo 34).
+
+        O caminho de produção (`load()`/`load_latest()`) recusa legados
+        quando ``allow_legacy`` é False — a adoção silenciosa de uma
+        população de outro experimento (N1) não acontece mais por acidente.
+        A recuperação de um arquivo legado exige este passo explícito do
+        operador: o documento devolvido carrega o carimbo da adoção
+        (``adopted_from_legacy`` + ``adopted_experiment_id`` + proveniência)
+        e a população reconstruída já nasce vinculada a ``self.experiment_id``;
+        o próximo ``save()`` grava o vínculo. O arquivo em disco NÃO é
+        reescrito (nada histórico é destruído nem alterado) — a adoção é
+        um acto de leitura auditável, não uma migração destrutiva.
+        Recusa checkpoints que já têm experiment_id (esses usam ``load()``)
+        e repositórios sem experiment_id (não há para onde adotar).
+        """
+        document = self._read_checkpoint_document(checkpoint_id, phase)
+        if document.get("experiment_id") is not None:
+            raise PersistenceError(
+                "Checkpoint já tem experiment_id; use load() em vez de "
+                "adopt_legacy_checkpoint()."
+            )
+        if self.experiment_id is None:
+            raise PersistenceError(
+                "Repositório sem experiment_id não pode adotar um checkpoint "
+                "legado; construa o repositório com o experiment_id de destino."
+            )
+        adopted = dict(document)
+        adopted["experiment_id"] = self.experiment_id
+        adopted["adopted_from_legacy"] = True
+        adopted["adopted_experiment_id"] = self.experiment_id
+        provenance = dict(document.get("provenance") or {})
+        provenance["adopted_from_legacy"] = True
+        provenance["adopted_into_experiment"] = self.experiment_id
+        adopted["provenance"] = provenance
+        return self._population_from_document(adopted, phase)
+
+    def _read_checkpoint_document(
+        self,
+        checkpoint_id: str,
+        phase: PhaseDocument,
+    ) -> dict[str, Any]:
+        """Lê e valida o envelope de um checkpoint (sem o vínculo de experimento)."""
         self._validate_id(checkpoint_id)
         source = self.directory / f"{checkpoint_id}.json"
         try:
@@ -175,8 +233,14 @@ class FileGenerationCheckpointRepository:
             or document.get("phase_revision") != phase.revision
         ):
             raise PersistenceError("O checkpoint pertence a outra fase ou revisão.")
-        self._validate_experiment(document.get("experiment_id"))
+        return document
 
+    def _population_from_document(
+        self,
+        document: dict[str, Any],
+        phase: PhaseDocument,
+    ) -> tuple[Population, dict[str, Any]]:
+        """Reconstrói a população de um documento já validado (envelope+fase)."""
         try:
             members_data = document["members"]
             if not isinstance(members_data, list) or not members_data:
@@ -290,7 +354,13 @@ class FileGenerationCheckpointRepository:
                     "experiment_id": document.get("experiment_id"),
                     "provenance": document.get("provenance"),
                 })
-            except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            except (OSError, ValueError, TypeError, json.JSONDecodeError, PersistenceError) as exc:
+                # Módulo 34: PersistenceError é a recusa de vínculo
+                # (_validate_experiment) — um arquivo legado ou de outro
+                # experimento é listado como inválido, não derruba a
+                # listagem inteira (antes, com allow_legacy=False, um único
+                # arquivo legado quebrava list_checkpoints() e, por ele,
+                # latest_checkpoint_id() e restore_interrupted_run()).
                 item["error"] = str(exc)
             results.append(item)
         return tuple(sorted(
