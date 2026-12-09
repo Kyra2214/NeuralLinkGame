@@ -84,7 +84,7 @@ def test_query_collective_memory_without_memory_is_empty():
 
 
 def test_query_collective_memory_is_scoped_to_context(tmp_path):
-    memory = CollectiveMemory(tmp_path / "c.sqlite3")
+    memory = CollectiveMemory(tmp_path / "c.sqlite3", allow_unscoped=True)
     runner = _runner()
     runner.collective_memory = memory
     _validate(memory, runner, "ctx-a")
@@ -97,7 +97,7 @@ def test_query_collective_memory_is_scoped_to_context(tmp_path):
 
 
 def test_query_collective_memory_applies_retention_policy(tmp_path):
-    memory = CollectiveMemory(tmp_path / "c.sqlite3")
+    memory = CollectiveMemory(tmp_path / "c.sqlite3", allow_unscoped=True)
     runner = _runner()
     runner.collective_memory = memory
     _validate(memory, runner, "ctx-a")

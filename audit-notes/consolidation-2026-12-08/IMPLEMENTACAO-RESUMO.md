@@ -4,7 +4,7 @@
 **Branch de trabalho:** `fix/musa-comparative-findings-2026-12-08`
 **Base:** `004c4e9a` (HEAD da branch do Manus `fix/key-door-chat-stall-audit-2026-12-07` no início do trabalho; sem avanço verificado até o push final)
 **Relatório comparativo:** `RELATORIO-FINAL-AUDITORIA-COMPARATIVA.md` (nesta pasta)
-**Relatórios por módulo (na branch):** `audit-notes/musa-comparative-findings-2026-12-08/module-01-*.md` … `module-29-*.md`
+**Relatórios por módulo (na branch):** `audit-notes/musa-comparative-findings-2026-12-08/module-01-*.md` … `module-38-*.md`
 
 ## Commits (13 — pushes únicos finais nos módulos 01–13, conforme mudança de plano do usuário; a partir do módulo 14, push por módulo, conforme a missão de fechamento integral; módulos 21–29, push por módulo, conforme a missão de consolidação)
 
@@ -32,6 +32,12 @@
 | `12e9799abe510587e13d40d3e754c4ad11574652` | Módulo 27 — vínculo de persistência e recuperação a experimento/mapa (snapshot com carimbo, journal vinculado ao bus, repositórios sem escopo falham fechados, recipient_id no envelope) |
 | `71cc15f81b0bace1fa9c5115d9262f1f820bb52a` | Módulo 28 — portão de interface no replay episódico (assinatura carimbada no registro e na coluna, decide() alimenta o portão) |
 | `ad538b5ef4d343f18f51dab71a228e65ccdfd4c3` | Módulo 29 — World.snapshot() redigido por padrão (snapshot_for integral só para o avaliador) e retenção em memória delimitada (C3/C4) |
+| `f020cf924df9aec549b539f7e4bd4cfc43cd4d05` | Módulo 33 — CollectiveMemory.search()/export_json() brutos exigem a capability do avaliador (C-NV1 CONFIRMADO e corrigido; `knowledge_version` continua só-hash; laboratório apresenta a sua capability) |
+| `217e01805739169b4b3653838421f8a71bc528b5` | Módulo 34 — checkpoint legado sem experiment_id recusado em produção; adoção explícita com carimbo (N1 CONFIRMADO e corrigido; list_checkpoints() já não quebra com legados) |
+| `754beca990e760f016614d76def9df4dce37357e` | Módulo 30 — A-NV1 REFUTADO (cérebro real não aprende o codebook de peso constante sem B na entrada); correção do falso positivo do gate do módulo 22 (senders=) |
+| `213e56c2114696579e6e5844b451a70eba0cf673` | Módulo 31 — B-NV1 REFUTADO (agregados neutros, sem gradiente para B) |
+| `2be612584f66ba1928a6a4f95f02a4edaafac4c1` | Módulo 32 — B-NV2 REFUTADO como ameaça mediada (canal existe como capacidade, produtor honesto não o usa) |
+| `a preencher no push final` | Módulos 35–38 — N2 CONFIRMADO e corrigido (experiência de episódios vencidos redigida na leitura); N3 CONFIRMADO (latente, sem escopo) e corrigido (escopo obrigatório na CollectiveMemory); N4 REFUTADO (sem gradiente para B no mapa 400×400); módulo 38 (teto do registo de descartes + migração não destrutiva de legados + residuais documentados) — UM ÚNICO push final com tudo (mudança de plano do usuário, 2026-12-08) |
 | `b7dc9c601f551f3cfb953aa9a0d355dab07f0856` | Preenchimento dos SHAs nos relatórios dos módulos 21–29 (push complementar único, só documentação) |
 
 O plano original era um push por módulo. O usuário mudou o plano em
@@ -74,8 +80,21 @@ alterada; a branch do Manus não foi alterada.
 | 27 | `World.restore` repunha o mundo de outro mapa/experimento sem vínculo; journal do EventBus restaurado noutro experimento re-entregava evento PUBLIC a handler de mesmo `__qualname__`; repositórios sem `experiment_id` não validavam namespace; INDIVIDUAL no EventBus sem `recipient_id` nem cheque de destinatário | Snapshots carimbados (world_id, experimento/episódio/fase/revisão, digest sha256) com restauro cruzado recusado e journal de restores; journal carimbado com `bus_id` (restauro noutro bus recusado; carimbo de experimento usa a visão redigida); repositórios sem escopo falham fechados; `recipient_id` no envelope + regra owner==recipient na entrega (auditor = capability sem recipient); retry regista descarte também pela classe declarada | 20 |
 | 28 | Portão de interface do módulo 07 vazio no caminho episódico: `decide()` não passava `interface_signature=` na chamada episódica, episódios nunca carregavam a assinatura no nível superior, nenhum teste cobria `EpisodicReplayPolicy` com assinatura — e o coordenador deixa o replay ligado por padrão | Assinatura fiada no caminho episódico: `EpisodeRecorder.finish()` carimba o envelope, `EpisodeResult` carrega o campo, `decide()` passa a assinatura; repositório com coluna `interface_signature` (esquema v2 → v3, migração incluída) e `search()` devolve-a no nível superior; import aceita exports {1, 2, 3} e preserva o carimbo | 16 |
 | 29 | `World.snapshot()` integral continha B em (137, 211) verbatim (segunda porta do módulo 20); `bus._queue`, `bus._failures[0].event` e `world._recent_events` guardam o evento integral | `snapshot()` padrão devolve a visão redigida (entidades de objetivo excluídas, `redacted=True`, não restaurável); `snapshot_for(authorization)` integral só para o avaliador; chamadores legítimos fixados (`SimulationRunner`, `ManualPhaseSession`); retenção em memória delimitada com os seus limites observáveis testados (fila drena, tuplo por tick, falha secreta sai após 3 tentativas) — fronteira do processo documentada, não declarada fechada | 11 |
+| 33 (C-NV1) | `CollectiveMemory.search()`/`export_json()` devolviam o acervo integral (payload com state/action/consequence — células e ticks do caminho —, evidência, histórico, claims) sem nenhuma autorização; a sonda leu 86 registros brutos `candidate` enquanto `query_for_agent()` devolvia 0 — a separação operador/indivíduo do módulo 20 era só convenção | Gate por capability selada do avaliador (módulo 23) em `search()`/`export_json()`; `knowledge_version` continua aberta (só o hash, 20 hex); `ExperimentRepository` detém a sua capability e apresenta-a no snapshot de conhecimento; testes migrados (2 sítios `search()`, 9 `export_json()`, stub do repositório exige `authorization`) | 5 |
+| 34 (N1) | `CoreService` construía o repositório de checkpoints com `allow_legacy=True`: um checkpoint legado (v1, sem experiment_id, população de exp-A) era aceite por um repositório de exp-B e `load_latest()` escolhia-o como o mais recente (geração 5 > 0); bónus: `list_checkpoints()` não capturava `PersistenceError` e um único legado quebrava a listagem, `latest_checkpoint_id()` e `restore_interrupted_run()` no modo estrito | Produção com `allow_legacy=False`; adoção explícita `adopt_legacy_checkpoint()` com carimbo (`adopted_from_legacy`, `adopted_experiment_id`, proveniência) e vínculo para a frente (o próximo `save()` já nasce vinculado); arquivo em disco não reescrito; `list_checkpoints()` lista legados como inválidos com erro | 7 |
+| 30 (A-NV1) | Cérebro real aprenderia o codebook de peso constante do módulo 22 por treino/evolução? | REFUTADO: com B observável, backprop/Adam (16,12) decodifica 8/8 (MSE 0,0834); com entrada só local, MSE fica no piso teórico 0,8056 e a saída não varia com B (spread 0,0); evolução end-to-end (pop 6, 4 gerações) não supera o controlo silenciado (+0,007). Correção lateral: o gate do módulo 22 tinha um falso positivo (spread agregava emissores) — `senders=` calcula a dispersão por (emissor, tick) | 5 |
+| 31 (B-NV1) | Agregados/estatísticas revelariam B por correlação ao longo de um episódio? | REFUTADO: o produtor concreto (transition-evidence → context_aggregates) emite só linhas neutras (11.924 mensagens, recompensas só 0,0); a assinatura dominante ocorre em 299 células e em 361/361 posições; features() plano (mean_reward 0,000). Razão estrutural: discovery.new exige is_new E validação independente — mutuamente exclusivos | 4 |
+| 32 (B-NV2) | Produtor mediado por World codificaria B na escolha de quando publicar? | REFUTADO como ameaça mediada: o produtor honesto produz o mesmo padrão temporal nas 8 posições de B; o adversário com B injectado decodifica 8/8 (o canal existe como capacidade, 1 bit/tick, mas é inutilizável sem B nas entradas). Vista sanitizada de objective-completion sem tick confirmada | 3 |
+| 35 (N2) | Replay do episódio vencido ensinaria B ao herdeiro? | CONFIRMADO e corrigido: o herdeiro do mesmo indivíduo, cérebro fresco, vencia 3/3 com 2981/2981 decisões replayadas (controlo sem replay 0/3; outro indivíduo 0 replays). Leitura do repositório episódico redige as observações da experiência de episódios vencidos (módulo 25, estendido) — herança sem trajetória vencedora; bytes armazenados intactos; replay do operador intacto. Migração intencional de 1 teste do módulo 28 (episódio semeado "success" → "failure") | 7 |
+| 36 (N3) | Mistura de dados entre experimentos via CollectiveMemory? | REFUTADO com escopo (reabertura cruzada, leitor sem escopo, marcação retroativa e import cruzado recusados — isolamento por ficheiro + carimbo); CONFIRMADO (latente) sem escopo: dois leitores sem escopo no mesmo ficheiro misturavam. Construtor exige experiment_id ou allow_unscoped=True explícito; 59 construções de teste migradas; docs atualizados | 6 |
+| 37 (N4) | Eliminação útil no mapa de produção (400×400)? | REFUTADO: features de forma idênticas a partir de ~1,5u de B (alcance 1,6u, quantizadas); a contagem difere em 1/16M sem gradiente; episódios COM buraco vs. SEM buraco bit-idênticos por semente (0/12 vitórias em ambos); mapa 3×3 continua com 1 vector | 4 |
+| 38 (residuais) | Fronteira do processo e ficheiros legados em disco | DELIMITADO + FERRAMENTA: limites do módulo 29 re-verificados; registo de descartes sem teto → anel de 1000 (vivo e restauro); migração não destrutiva de legados (original no arquivo restrito 0o600/0o700 + cópia redigida + manifesto); residuais confirmados e documentados (pares x1/x2 PUBLIC, escalar 307 PUBLIC, penúltimo ponto a 1,60u de B). Propostas pendentes: apagar originais arquivados; reescrever linhas legadas do SQLite | 11 |
 
-**Total de testes novos: 420 (284 dos módulos 01–20 + 21 do módulo 21 + 14 do módulo 22 + 18 do módulo 23 + 10 do módulo 24 + 13 do módulo 25 + 13 do módulo 26 + 20 do módulo 27 + 16 do módulo 28 + 11 do módulo 29).**
+**Total de testes novos: 472 (284 dos módulos 01–20 + 21 do módulo 21 + 14 do módulo 22 + 18 do módulo 23 + 10 do módulo 24 + 13 do módulo 25 + 13 do módulo 26 + 20 do módulo 27 + 16 do módulo 28 + 11 do módulo 29 + 5 do módulo 30 + 4 do módulo 31 + 3 do módulo 32 + 5 do módulo 33 + 7 do módulo 34 + 7 do módulo 35 + 6 do módulo 36 + 4 do módulo 37 + 11 do módulo 38).**
+
+> Nota: os módulos 30–32 foram publicados após os módulos 33–34 (a ordem dos
+> commits na branch é 33, 34, 30, 31, 32 — cada commit é autocontido e os
+> SHAs estão na tabela acima).
 
 ## Testes executados
 
@@ -83,6 +102,10 @@ alterada; a branch do Manus não foi alterada.
 cd ~/workspace/nlg-musa-worktree
 PYTHONPATH=src /home/hatch/workspace/nlg-musa-venv/bin/python -m pytest -q
 # 2755 passed, 68 subtests passed, 0 falhas (após o módulo 29; verificado pelo implementador)
+# 2807 passed, 68 subtests passed, 0 falhas (após os módulos 35–38, 2026-12-09:
+# base 2779 + 28 testes novos dos módulos 35–38; uma falha intermédia
+# — test_code_docs_separation, marcadores "EXP1/EXP2" no teste do módulo 36
+# — corrigida renomeando os marcadores; suíte re-rodada e verde)
 ```
 
 Balanço: base da branch de correção 2.342 passed (auditoria

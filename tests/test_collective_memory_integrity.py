@@ -11,7 +11,7 @@ class CollectiveMemoryIntegrityTests(unittest.TestCase):
     def test_auditor_accepts_empty_initialized_database(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "knowledge.sqlite"
-            CollectiveMemory(database)
+            CollectiveMemory(database, allow_unscoped=True)
             report = CollectiveMemoryIntegrityAuditor(database).audit()
             self.assertTrue(report.is_valid)
             self.assertEqual(report.discoveries_checked, 0)
@@ -19,7 +19,7 @@ class CollectiveMemoryIntegrityTests(unittest.TestCase):
     def test_auditor_checks_discovery_and_evidence_hashes(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "knowledge.sqlite"
-            memory = CollectiveMemory(database)
+            memory = CollectiveMemory(database, allow_unscoped=True)
             memory.classify_and_record(
                 "navigation-route",
                 phase_id="phase-a",

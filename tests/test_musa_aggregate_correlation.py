@@ -57,7 +57,7 @@ def test_discovery_new_never_fires_for_spatial_cells(tmp_path):
     validada; a segunda valida mas já não é nova. A conjunção nunca vale
     — por isso discovery.new nunca dispara aqui e o +2 nunca vira
     recompensa de transição (fica só como claim pendente, módulo 02)."""
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     is_new_a = _record(memory, "agent-a", "life-a")
     validated_a = memory.is_validated(
         "spatial-cell:5:5", phase_id="phase-a", phase_revision=1,

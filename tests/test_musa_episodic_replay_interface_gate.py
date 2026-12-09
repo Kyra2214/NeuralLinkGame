@@ -121,13 +121,13 @@ class TestEpisodeRecordCarriesSignature:
 # ------------------------------------------------------- repositório (coluna)
 
 
-def _fake_result(*, interface_signature="missing", steps=None):
+def _fake_result(*, interface_signature="missing", steps=None, status="success"):
     result = SimpleNamespace(
-        status="success", score=10, final_tick=7, metrics={},
+        status=status, score=10, final_tick=7, metrics={},
         experience={"steps": steps or []},
         record_json=json.dumps({
             "kind": "episode_record", "schema_version": 2,
-            "events": [], "trajectory": [], "outcome": "success",
+            "events": [], "trajectory": [], "outcome": status,
             "final_tick": 7,
             "individual_state": {"initial": None, "final": None},
             "metadata": {}, "observations": [], "actions": [],
@@ -230,10 +230,20 @@ def _seeded_runner(tmp_path, *, signature="missing"):
         "action": [1.0, 0.0], "reward": 1.0, "tick": 7,
     }
     repo = EpisodeMemoryRepository(tmp_path / "exp.sqlite3")
+    # Módulo 35 (N2), mudança intencional: o episódio semeado era "success"
+    # e o teste consagrava o replay da trajetória vencedora — que é o
+    # vazamento N2 (a experiência do episódio vencido é a rota até B). A
+    # leitura do repositório agora redige as observações dos episódios
+    # vencidos, por isso o episódio semeado é "failure" (passo com
+    # recompensa não negativa, replayável) e a política passa a aceitar
+    # episódios não vencidos; o que o teste prova — o portão de interface —
+    # não muda.
     repo.save_episode(
         episode_id="ep-seed", individual_id="agent-a", generation=0,
         phase_id=phase.phase_id, phase_revision=phase.revision,
-        result=_fake_result(interface_signature=signature, steps=[step]),
+        result=_fake_result(
+            interface_signature=signature, steps=[step], status="failure"
+        ),
     )
     runner2 = EpisodeRunner(
         phase, SimulationConfig(seed=5, max_steps_per_episode=6),
@@ -241,7 +251,9 @@ def _seeded_runner(tmp_path, *, signature="missing"):
     )
     runner2.agent.brain = StubBrain()
     runner2.episode_memory_repository = repo
-    runner2.episodic_replay_policy = EpisodicReplayPolicy(0.0)
+    runner2.episodic_replay_policy = EpisodicReplayPolicy(
+        0.0, successful_episodes_only=False
+    )
     return runner2, obs
 
 

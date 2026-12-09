@@ -140,7 +140,7 @@ def test_real_episode_score_events_carry_no_discovery_content(tmp_path):
     """Episódio real com descobertas: nenhum evento de score guarda
     metadata, célula, consequência, estado ou ação da descoberta."""
     population_memory = PopulationMemoryManager(tmp_path / "memory")
-    collective_memory = CollectiveMemory(population_memory.heritage_path)
+    collective_memory = CollectiveMemory(population_memory.heritage_path, allow_unscoped=True)
     world_knowledge = WorldKnowledgeMemory(
         population_memory.heritage_path,
         chat_database_path=population_memory.chat_path,

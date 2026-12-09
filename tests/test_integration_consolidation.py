@@ -35,7 +35,7 @@ class _Env:
     def __init__(self, root, *, phase=PHASE):
         self.phase = phase
         self.population_memory = PopulationMemoryManager(root / "memory")
-        self.collective_memory = CollectiveMemory(self.population_memory.heritage_path)
+        self.collective_memory = CollectiveMemory(self.population_memory.heritage_path, allow_unscoped=True)
         self.world_knowledge = WorldKnowledgeMemory(
             self.population_memory.heritage_path,
             chat_database_path=self.population_memory.chat_path,

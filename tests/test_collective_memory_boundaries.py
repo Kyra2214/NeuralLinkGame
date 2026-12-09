@@ -96,7 +96,7 @@ def test_legacy_area_discovery_is_rejected_for_new_publications(tmp_path):
 
 
 def test_collective_agent_query_exposes_results_not_actions_or_coordinates(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     discovery = "safe-door-interaction"
     first_evidence = {
         "state": {"x": 12, "y": 8, "sensor": [0.1, 0.2]},

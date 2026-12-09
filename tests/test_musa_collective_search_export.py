@@ -52,7 +52,7 @@ def _path_record(memory, individual_id, episode_id, tick, *, validated=False):
 
 
 def test_search_requires_evaluator_authorization(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _path_record(memory, "agent-a", "life-a", 1)
 
     for bad in (None, frozenset(), object(), "evaluator"):
@@ -68,7 +68,7 @@ def test_search_requires_evaluator_authorization(tmp_path):
 
 
 def test_export_json_requires_evaluator_authorization(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _path_record(memory, "agent-a", "life-a", 1)
 
     for bad in (None, frozenset(), object()):
@@ -81,7 +81,7 @@ def test_export_json_requires_evaluator_authorization(tmp_path):
 
 
 def test_knowledge_version_stays_open_and_is_only_a_fingerprint(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _path_record(memory, "agent-a", "life-a", 1)
 
     # Só o hash viaja — nenhum conteúdo — por isso a propriedade continua
@@ -95,7 +95,7 @@ def test_knowledge_version_stays_open_and_is_only_a_fingerprint(tmp_path):
 
 def test_raw_surface_exposed_what_the_authorised_view_hides(tmp_path):
     """Reprodução rápida da sonda do módulo 33 (sem episódio completo)."""
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     # Candidatos não validados (uma só fonte confirmadora): a visão
     # autorizada não vê nada...
     for tick in (1, 2, 3):
@@ -134,7 +134,7 @@ def test_raw_surface_exposed_what_the_authorised_view_hides(tmp_path):
 def test_lab_snapshot_keeps_working_with_its_own_authorization(tmp_path):
     """O laboratório apresenta a capability dele em export_json()."""
     repo = ExperimentRepository(tmp_path)
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _path_record(memory, "agent-a", "life-a", 1, validated=True)
     _path_record(memory, "agent-b", "life-b", 1, validated=True)
 

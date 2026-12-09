@@ -1,7 +1,7 @@
 # Módulo 32 — Canal temporal end-to-end via produtor mediado por World
 
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** `a preencher`
+**Commit:** `2be612584f66ba1928a6a4f95f02a4edaafac4c1`
 **Data:** 2026-12-09
 **Problemas:** B-NV2 (`consolidacao-04-adversarial-abc.md`)
 **Status:** REFUTADO como ameaça de produtor mediado — sem correção (o

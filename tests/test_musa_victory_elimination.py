@@ -29,7 +29,7 @@ def _tmp_path():
 
 
 def _validated_memory(tmp_path, *, metadata):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     for who, life, tick in (("agent-a", "life-a", 10), ("agent-b", "life-b", 12)):
         memory.classify_and_record(
             "phase-solution:single-individual-a-to-b-400:1",
@@ -82,7 +82,7 @@ class VictorySignalTests(unittest.TestCase):
         self.assertNotIn("tick", _all_keys(payload))
 
     def test_consequence_tick_rule_is_generic_not_phase_specific(self) -> None:
-        memory = CollectiveMemory(_tmp_path() / "c.sqlite3")
+        memory = CollectiveMemory(_tmp_path() / "c.sqlite3", allow_unscoped=True)
         metadata = {
             "state": {"sensor": [0.1]},
             "action": {"move": [1.0]},

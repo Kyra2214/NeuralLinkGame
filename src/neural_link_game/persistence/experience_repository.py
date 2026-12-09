@@ -56,6 +56,64 @@ def _redacted_final_state(state: Any, outcome: Any) -> Any:
     return state
 
 
+def _redacted_experience(experience: Any, outcome: Any) -> Any:
+    """Redige as observações da experiência de um episódio vencido (módulo 35, N2).
+
+    A redação do módulo 25 cobriu a trajetória (último ponto removido) e a
+    posição final — mas não a ``experience``: cada ``ExperienceStep`` guarda
+    a observação (local, sem B em claro) e a ação. Como o mundo é
+    determinístico, a sequência observação → ação do episódio vencido É a
+    rota até B: o ``EpisodicReplayPolicy`` (distância exata 0,0) re-executa
+    a ação gravada sempre que a observação do herdeiro é igual — e ela é,
+    porque o herdeiro parte do mesmo início e segue as mesmas ações. A
+    sonda do módulo 35 mediu 3/3 vitórias do herdeiro (cérebro fresco
+    aleatório) com 2981/2981 decisões replayadas, contra 0/3 do controlo
+    sem replay.
+
+    Por isso a leitura devolve, para episódios vencidos (ou de resultado
+    desconhecido — a mesma falha fechada de :func:`_redacted_final_state`),
+    os passos sem ``observation``/``next_observation`` (marcador
+    ``{"redacted": True}``) e a marca ``observations_redacted``: sem a
+    observação o replay por igualdade exata não casa nenhum passo — a
+    herança fica sem a trajetória vencedora — e o resto do passo (tick,
+    ação, recompensa, contexto) continua legível para auditoria. Os bytes
+    armazenados nunca mudam (o arquivo de auditoria e o replay do operador
+    em ``lab/replay.py`` continuam com as ações); só a visão devolvida é
+    redigida, como no módulo 25. Formas de experiência sem ``"steps"``
+    (legados opacos) passam intactas, e a releitura de uma visão já
+    redigida é idempotente.
+    """
+    if not isinstance(experience, dict):
+        return experience
+    steps = experience.get("steps")
+    if not isinstance(steps, list):
+        return experience
+    if not (
+        outcome == "success"
+        or outcome is None
+        or (isinstance(outcome, str) and not outcome.strip())
+    ):
+        return experience
+    redacted_any = False
+    new_steps: list[Any] = []
+    for step in steps:
+        if not isinstance(step, dict):
+            new_steps.append(step)
+            continue
+        new_step = dict(step)
+        for key in ("observation", "next_observation"):
+            if key in new_step and new_step[key] != {"redacted": True}:
+                new_step[key] = {"redacted": True}
+                redacted_any = True
+        new_steps.append(new_step)
+    if not redacted_any:
+        return experience
+    view = dict(experience)
+    view["steps"] = new_steps
+    view["observations_redacted"] = True
+    return view
+
+
 _SCHEMA_VERSION = 3  # Módulo 28 (G-1): + coluna interface_signature
 # Versões do formato de exportação aceites no import: 1 = legado, 2 = com
 # experiment_id, 3 = com interface_signature (módulo 28). A versão do
@@ -401,6 +459,11 @@ class EpisodeMemoryRepository:
             item["final_state"] = _redacted_final_state(
                 item.get("final_state"), item.get("outcome")
             )
+            # Módulo 35 (N2): a experiência de um episódio vencido é a
+            # rota até B (observação → ação) — as observações não viajam.
+            item["experience"] = _redacted_experience(
+                item.get("experience"), item.get("outcome")
+            )
             results.append(item)
         return tuple(results)
 
@@ -457,6 +520,12 @@ class EpisodeMemoryRepository:
             item["record_json"] = _redacted_record_json(item.get("record_json"))
             item["final_state"] = _redacted_final_state(
                 item.get("final_state"), item.get("outcome")
+            )
+            # Módulo 35 (N2): como em search() — a experiência do episódio
+            # vencido viaja sem as observações (sem elas não há replay da
+            # trajetória vencedora).
+            item["experience"] = _redacted_experience(
+                item.get("experience"), item.get("outcome")
             )
             records.append(item)
         return _encode(

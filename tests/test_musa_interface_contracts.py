@@ -188,7 +188,7 @@ def test_replay_policy_matches_interface_signature_not_dimension():
 
 def _env(root):
     population_memory = PopulationMemoryManager(root / "memory")
-    collective_memory = CollectiveMemory(population_memory.heritage_path)
+    collective_memory = CollectiveMemory(population_memory.heritage_path, allow_unscoped=True)
     world_knowledge = WorldKnowledgeMemory(
         population_memory.heritage_path,
         chat_database_path=population_memory.chat_path,

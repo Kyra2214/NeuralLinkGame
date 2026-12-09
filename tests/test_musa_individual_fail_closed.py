@@ -293,7 +293,7 @@ def test_legacy_row_with_unknown_envelope_class_is_hidden(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_collective_query_blocks_individual_marked_payload(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _insert_discovery(
         memory,
         {"access_class": "individual", "lesson": "x", "result": "ok"},
@@ -304,7 +304,7 @@ def test_collective_query_blocks_individual_marked_payload(tmp_path):
 
 
 def test_collective_query_keeps_public_part_of_mixed_payload(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _insert_discovery(
         memory,
         {

@@ -225,7 +225,7 @@ def test_population_executor_wires_inherited_memory_into_real_child_life(tmp_pat
     world_knowledge = WorldKnowledgeMemory(
         manager.heritage_path, chat_database_path=manager.chat_path
     )
-    collective = CollectiveMemory(tmp_path / "collective.sqlite3")
+    collective = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     try:
         phase = create_single_goal_400_phase()
         parent = _make_life(

@@ -1,7 +1,7 @@
 # Módulo 31 — Agregados revelam B por correlação ao longo de um episódio?
 
 **Branch:** `fix/musa-comparative-findings-2026-12-08`
-**Commit:** `a preencher`
+**Commit:** `213e56c2114696579e6e5844b451a70eba0cf673`
 **Data:** 2026-12-09
 **Problemas:** B-NV1 (`consolidacao-04-adversarial-abc.md`)
 **Status:** REFUTADO — sem correção (não há produtor que convirja para B)

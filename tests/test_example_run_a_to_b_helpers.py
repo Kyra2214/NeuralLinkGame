@@ -193,7 +193,7 @@ def _claim(memory, name, author, author_episode, context="sector-a", tick=10):
 
 
 def _memory(tmp_path):
-    return CollectiveMemory(tmp_path / "collective.sqlite3")
+    return CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
 
 
 def _active(episode_id, individual_id):

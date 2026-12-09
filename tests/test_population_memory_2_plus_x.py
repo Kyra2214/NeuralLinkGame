@@ -10,7 +10,7 @@ import pytest
 def test_two_core_databases_plus_experiment_scoped_collective_store(tmp_path):
     manager = PopulationMemoryManager(tmp_path)
     collective_path = tmp_path / "collective.sqlite3"
-    collective = CollectiveMemory(collective_path)
+    collective = CollectiveMemory(collective_path, allow_unscoped=True)
     world = WorldKnowledgeMemory(
         manager.heritage_path,
         chat_database_path=manager.chat_path,
@@ -92,12 +92,12 @@ def test_collective_memory_and_deposit_share_experiment_namespace(tmp_path):
     with pytest.raises(ValueError, match="outro experimento"):
         CollectiveExperienceDeposit(path, experiment_id="experiment-b")
     with pytest.raises(ValueError, match="outro experimento"):
-        CollectiveMemory(path)
+        CollectiveMemory(path, allow_unscoped=True)
 
 
 def test_legacy_collective_history_cannot_be_marked_with_experiment_id(tmp_path):
     path = tmp_path / "collective.sqlite3"
-    memory = CollectiveMemory(path)
+    memory = CollectiveMemory(path, allow_unscoped=True)
     memory.classify_and_record(
         "finding",
         phase_id="phase-a",

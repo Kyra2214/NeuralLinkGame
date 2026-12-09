@@ -133,10 +133,40 @@ class CollectiveMemory:
     """Registra descobertas independentemente do score ou vida do autor."""
 
     def __init__(
-        self, database_path: str | Path, *, experiment_id: str | None = None
+        self,
+        database_path: str | Path,
+        *,
+        experiment_id: str | None = None,
+        allow_unscoped: bool = False,
     ) -> None:
+        """Memória coletiva de UM experimento.
+
+        Módulo 36 (N3): o isolamento entre experimentos era só por ficheiro
+        + carimbo de namespace na abertura — e só valia quando pelo menos um
+        dos lados declarava ``experiment_id``. Dois leitores sem escopo no
+        mesmo ficheiro misturavam livremente (a sonda mediu a descoberta
+        validada e o claim +2 de um "experimento" no ``query_for_agent`` /
+        ``pending_rewards`` do outro): sem identidade não há o que filtrar —
+        as tabelas nem têm coluna de experimento. Por isso o construtor
+        exige agora ``experiment_id`` ou a declaração explícita
+        ``allow_unscoped=True`` (ferramenta de operador / teste que assume
+        o ficheiro como seu e aceita a mistura). A produção (CoreService e
+        o exemplo de população) já passa sempre ``experiment_id``; nada de
+        produção muda. Bancos legados sem escopo continuam a abrir-se com
+        o flag — o que não volta é a abertura sem escopo por omissão.
+        """
+        if not isinstance(allow_unscoped, bool):
+            raise TypeError("allow_unscoped deve ser booleano.")
+        if experiment_id is None and not allow_unscoped:
+            raise ValueError(
+                "CollectiveMemory exige experiment_id; sem escopo de "
+                "experimento, dois leitores no mesmo ficheiro misturam "
+                "dados. Passe experiment_id ou declare allow_unscoped=True "
+                "para uma ferramenta de operador que assume o ficheiro."
+            )
         validate_experiment_id(experiment_id)
         self.experiment_id = experiment_id
+        self.allow_unscoped = allow_unscoped
         self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         # A instância é compartilhada pelos workers da população; serializar a

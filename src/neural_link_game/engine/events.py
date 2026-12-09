@@ -173,6 +173,16 @@ REDACTED_IDENTIFIER = "[redacted]"
 # continuar funcionando.
 _MAX_SECRET_FAILURE_ATTEMPTS = 3
 
+# Módulo 38 (a): teto do registo de descartes de falhas secretas. Cada
+# descarte appenda um SecretFailureDrop (só metadados — sem segredo), e a
+# lista crescia sem teto ao longo da vida do bus: um registo morto não
+# precisa de ser guardado para sempre. O teto é um anel de retenção
+# (mantêm-se os 1000 descartes mais recentes); o retry não depende dele
+# (a falha já saiu de ``_failures``) e o snapshot/restauração respeitam o
+# mesmo teto. Falhas PUBLIC retidas em ``_failures`` continuam sem teto
+# de contagem (módulo 29): são retryáveis por desenho.
+_MAX_DROPPED_SECRET_FAILURES = 1000
+
 # Motivos de descarte de falha secreta (módulo 15): handler ausente no
 # retry, autorização perdida entre a falha e o retry, tentativas
 # esgotadas. "unknown" é o valor sanitizado para registros artesanais.
@@ -1507,13 +1517,19 @@ class EventBus:
 
         O registro (:class:`SecretFailureDrop`) não tem campo de evento:
         o descarte é observável (o que foi descartado, por quê, após
-        quantas tentativas) sem ressuscitar o segredo.
+        quantas tentativas) sem ressuscitar o segredo. Módulo 38 (a): o
+        registo é um anel com teto (``_MAX_DROPPED_SECRET_FAILURES``) —
+        os descartes mais antigos saem quando o teto é atingido.
         """
         self._dropped_secret_failures.append(SecretFailureDrop(
             event_name=event_name, sequence=sequence, tick=tick,
             handler_name=handler_name, content_class=content_class.value,
             reason=reason, attempts=attempts,
         ))
+        if len(self._dropped_secret_failures) > _MAX_DROPPED_SECRET_FAILURES:
+            del self._dropped_secret_failures[
+                : len(self._dropped_secret_failures) - _MAX_DROPPED_SECRET_FAILURES
+            ]
 
     @property
     def failures(self) -> tuple[DispatchFailure, ...]:
@@ -1804,6 +1820,11 @@ class EventBus:
         for item in data.get("dropped_secret_failures", ()):
             restored_drops.append(SecretFailureDrop.from_dict(item))
         self._dropped_secret_failures.extend(restored_drops)
+        # Módulo 38 (a): o restauro respeita o mesmo teto do registo vivo.
+        if len(self._dropped_secret_failures) > _MAX_DROPPED_SECRET_FAILURES:
+            del self._dropped_secret_failures[
+                : len(self._dropped_secret_failures) - _MAX_DROPPED_SECRET_FAILURES
+            ]
 
     def clear_pending(self) -> None:
         self._queue.clear()

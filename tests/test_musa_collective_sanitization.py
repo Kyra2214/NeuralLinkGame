@@ -105,7 +105,7 @@ KNOWN_ALIASES = (
 
 
 def test_query_for_agent_strips_known_goal_aliases(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _validate_discovery(memory, {
         "state": {"x": 12, "y": 8, "sensor": [0.1, 0.2]},
         "action": {"move": [0.0, 1.0]},
@@ -139,7 +139,7 @@ def test_query_for_agent_strips_known_goal_aliases(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_query_for_agent_strips_unknown_coordinate_dicts_and_vectors(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _validate_discovery(memory, {
         "state": {"sensor": [0.1]},
         "action": {"move": [0.0, 1.0]},
@@ -168,7 +168,7 @@ def test_query_for_agent_strips_unknown_coordinate_dicts_and_vectors(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_query_for_agent_strips_nested_structures_and_numeric_lists(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _validate_discovery(memory, {
         "state": {"sensor": [0.1]},
         "action": {"move": [0.0, 1.0]},
@@ -196,7 +196,7 @@ def test_query_for_agent_strips_nested_structures_and_numeric_lists(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_phase_solution_next_observation_does_not_cross_collective_path(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     # Mesma forma registrada por engine/episode.py ao vencer a fase.
     _validate_discovery(
         memory,
@@ -228,7 +228,7 @@ def test_phase_solution_next_observation_does_not_cross_collective_path(tmp_path
 # ---------------------------------------------------------------------------
 
 def test_public_knowledge_survives_collective_query(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _validate_discovery(memory, {
         "state": {"sensor": [0.1]},
         "action": {"move": [0.0, 1.0]},
@@ -254,7 +254,7 @@ def test_single_number_list_is_not_a_vector(tmp_path):
     # Fronteira documentada: uma lista de um único número não codifica par de
     # coordenadas nem direção e sobrevive como escalar. (Um teste de cache
     # existente publica {"items": [1]} como payload legítimo.)
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _validate_discovery(memory, {
         "state": {"sensor": [0.1]},
         "action": {"move": [0.0, 1.0]},
@@ -322,7 +322,7 @@ def test_chat_and_collective_paths_agree_end_to_end(tmp_path, payload):
     chat = WorldKnowledgeMemory(tmp_path / "world.sqlite3")
     chat_payload = _chat_payload(chat, payload)
 
-    collective = CollectiveMemory(tmp_path / "collective.sqlite3")
+    collective = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     _validate_discovery(collective, {
         "state": {"sensor": [0.1]},
         "action": {"move": [0.0, 1.0]},
@@ -378,7 +378,7 @@ def test_legacy_unclassified_chat_row_is_sanitized_when_read(tmp_path):
 
 
 def test_legacy_unclassified_collective_row_is_sanitized_when_queried(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     legacy_payload = {
         "state": {"x": 12, "y": 8},
         "action": {"move": [0.0, 1.0]},

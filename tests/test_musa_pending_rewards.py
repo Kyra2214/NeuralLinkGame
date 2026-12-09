@@ -55,7 +55,7 @@ def _victory_metadata():
 
 
 def _validated_memory(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     assert _report(memory, "agent-a", "life-a", 10, metadata=_victory_metadata())
     # O segundo registro é a confirmação independente: classify_and_record
     # retorna False para ele por desenho (só o primeiro retorna True), mas
@@ -97,7 +97,7 @@ def test_pending_rewards_keeps_public_knowledge(tmp_path):
 
 
 def test_pending_rewards_sanitizes_unknown_coordinate_fields(tmp_path):
-    memory = CollectiveMemory(tmp_path / "collective.sqlite3")
+    memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     metadata = {
         "state": {"sensor": [0.1]},
         "action": {"move": [1.0]},

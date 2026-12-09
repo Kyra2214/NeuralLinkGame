@@ -35,7 +35,7 @@ MEMORY_SENSORS = (SemanticMemorySensor, LearnedSkillSensor, CollectiveSemanticSe
 class Env:
     def __init__(self, root):
         self.root = root
-        self.collective = CollectiveMemory(root / "collective.sqlite3")
+        self.collective = CollectiveMemory(root / "collective.sqlite3", allow_unscoped=True)
         self.world = WorldKnowledgeMemory(root / "heritage.sqlite3", chat_database_path=root / "chat.sqlite3")
         self.semantic = SemanticMemory(root / "ind.sqlite3")
         self.learning = LearningMemoryRepository(root / "ind.sqlite3")
