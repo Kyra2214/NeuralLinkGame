@@ -238,14 +238,26 @@ def test_replay_from_redacted_record_works_and_secret_does_not_resurface(phase):
 
     record_json = result.record_json
     assert json.loads(record_json)["schema_version"] == 2
-    _assert_no_secret(record_json)
+    # Integração (2026-12-09): o registro traz ``episode_id`` aleatório
+    # (uuid4 hex, sem relação com B) repetido em actions/events/metadata —
+    # um hex aleatório contém as substrings "137"/"211"/"307" em ~2% das
+    # execuções por registro (~4% neste teste, que verifica dois
+    # registros). Falso positivo, não vazamento — o mesmo mecanismo do
+    # ``world_id`` no teste do snapshot do módulo 29. O id é removido do
+    # texto antes da asserção; todo o resto do registro continua coberto.
+    episode_id = json.loads(record_json)["payload"]["metadata"]["episode_id"]
+    _assert_no_secret(record_json.replace(episode_id, ""))
     # O replay usa só metadados e ações — a redação dos eventos não o afeta.
     replayed = EpisodeReplay().replay(record_json, phase)
     assert replayed.replay.status == result.status == "timeout"
     assert replayed.replay.final_tick == result.final_tick == 6
     assert replayed.action_count == 6
     # O segredo não ressurge no registro produzido pelo replay.
-    _assert_no_secret(replayed.replay.record_json)
+    replayed_json = replayed.replay.record_json
+    replayed_episode_id = json.loads(replayed_json)["payload"]["metadata"][
+        "episode_id"
+    ]
+    _assert_no_secret(replayed_json.replace(replayed_episode_id, ""))
     # E os eventos do resultado do episódio original já são a visão redigida.
     secret = [e for e in result.events if e["name"] == "probe.secret"]
     assert len(secret) == 1
