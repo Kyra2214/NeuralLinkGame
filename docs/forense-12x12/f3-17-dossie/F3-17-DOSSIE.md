@@ -891,3 +891,118 @@ exactamente como documentados. As correcções apertam o âmbito (create
 incluído) e o inventário de testes (5.º teste encontrado); não alteram
 nenhuma outra conclusão deste dossiê.
 
+## 10. Estado pós-correção — Fases C–G (2026-12-09)
+
+**Âmbito desta secção:** estado do dossiê após a correcção definitiva da
+F3.17, registado na Fase G
+(`docs/forense-12x12/f3-17-correcao/fase-G-regressao.md`). As secções §1–§9
+descrevem o estado **anterior** à correcção (o bypass aberto, a premissa
+corrigida na Fase B) e são preservadas como registo histórico; esta secção
+é o estado actual. Base de verificação da Fase G: branch
+`fix/forense-12x12-implementacao-2026-12-09`, HEAD `bd987208`.
+
+### 10.1 Correcção aplicada
+
+| Fase | Commit | Conteúdo |
+|---|---|---|
+| C | `3e32b162` | Remoção do bypass: parâmetro `allow_legacy_namespace_adoption` removido do `WorldKnowledgeMemory` por completo (assinatura, validações, guarda de arquivo único, atributo, condição de decisão — a rejeição passou a ser incondicional, `if has_history: raise ValueError(...)`); `CoreService._new_session` deixou de passar o flag. Regra oficial registada em `REGRAS_DO_PROJETO.md` §7. Mensagem de erro com prefixo estável + remediação (mover o banco para fora de `runs/<id>/` ou apagá-lo para começar limpo). |
+| D | `3658c07a` | Inversão de T1 (PINNED → `test_f317_legacy_namespace_adoption_is_rejected`), T2 e T3 (reescrito: `TypeError` para o kwarg removido + rejeição incondicional); 7 testes novos do grupo A (matriz de namespace). |
+| E | `af78feca` | Inversão de T4 (regressão do módulo 00-26 → `test_managed_world_knowledge_refuses_legacy_history_and_does_not_adopt_it`); 8 testes novos do grupo B (B.8–B.15: create/resume via `CoreService`, incluindo B.12 resume directo sobre legado e B.15 ausência de opção de adoção no fluxo gerenciado). |
+| F | `bd987208` | 3 testes do grupo C (forma negativa: nenhum mecanismo de migração/adoção existe; a cópia não lava a proveniência) e 4 testes do grupo D (contaminação: isolamento de leitura, de disponibilidade e comportamental observável); D-5 pulado por definição (ver §10.3). |
+
+**Provas de ausência de bypass (Fase G, re-executadas):**
+`grep -rn "allow_legacy_namespace_adoption" src/` → **0 ocorrências**;
+`grep -rn "WorldKnowledgeMemory(" src/` → exactamente **3 construções**
+(`service/core_service.py:981`, `examples/run_a_to_b_population.py:589`,
+`lab/storage_benchmark.py:52`), nenhuma com opção de adoção; único ponto
+de escrita de `experiment_id` em `world_knowledge_metadata` continua a ser
+o `INSERT` canónico (`world_knowledge.py:218`), que só executa sem
+histórico. Nenhum outro banco de memória ganhou excepção equivalente
+(ver §10.2). Nenhuma assinatura pública oferece opção oculta de reactivação
+(B.15; ver §10.2).
+
+### 10.2 O que a Fase G re-verificou (regressão, itens 23–28)
+
+- **23 — PINNED invertido:** `test_f317_legacy_namespace_adoption_is_rejected`
+  (`tests/test_fase_g_validacao_integrada.py:1062`) substitui o PINNED; a
+  única menção restante a `PINNED` é a sua docstring, como registo
+  histórico. Executado: **1 passed**.
+- **24 — caminho `experiments.create`:** T4 invertido + B.8, B.9, B.10
+  (create: banco novo, legado com histórico, outro experimento).
+  Executados: **9 passed** (`-k "f317 or managed_world_knowledge"`,
+  T4 + B.8–B.15).
+- **25 — caminho `experiments.resume`:** B.11, B.12, B.13 (retomada
+  legítima sem perda de dados; resume directo sobre legado; resume sobre
+  banco alheio). Executados no mesmo conjunto: **9 passed**.
+- **26 — outros bancos sem excepção equivalente:** inspeccionados todos os
+  ficheiros de `src/neural_link_game/memory/` — `CollectiveMemory` usa o
+  helper partilhado sem válvula (`ensure_experiment_namespace`, `:776`); o
+  seu `allow_unscoped` só permite abrir **sem** `experiment_id`, nunca
+  carimbar um banco legado com histórico; `PopulationMemoryManager`
+  rejeita incondicionalmente com histórico (`population_memory.py:710-724`);
+  `CollectiveExperienceDeposit` usa o helper partilhado (`:71`);
+  `WorldKnowledgeMemory` fechado na Fase C; `learning_memory`,
+  `semantic_memory`, `semantic_knowledge`, `integrity`, `decision` e
+  `access_policy` não tratam `experiment_id` — não há onde esconder uma
+  excepção. Testes de isolamento desses bancos rodados no conjunto dos
+  módulos afectados (ver §10.4).
+- **27 — chamadores de `WorldKnowledgeMemory`:** grep exaustivo confirma
+  as mesmas 3 construções de produção da Fase B, nenhuma com opção de
+  adoção; nenhum novo chamador de produção surgiu. As construções em
+  `tests/` são todas sobre `tmp_path`, sem o kwarg removido (as únicas
+  ocorrências do nome em testes são docstrings, o teste de `TypeError` do
+  T3 e asserções de ausência do B.15/C-neg-1).
+- **28 — sem opção oculta de reactivação:** assinaturas públicas
+  inspeccionadas — `CoreService.handle`/`handle_json`,
+  `_experiments_create`, `_experiments_resume`, `_new_session` e
+  `WorldKnowledgeMemory.__init__` não têm parâmetro de adoção, nem
+  `**kwargs` em `service/` ou `memory/`, nem leitura de variável de
+  ambiente (`getenv`/`environ` ausentes nos dois módulos). O `handle` não
+  rejeita parâmetros desconhecidos de nível superior: uma opção
+  `"allow_legacy_namespace_adoption": True` passada ao create é
+  silenciosamente **ignorada** (B.15) — ineficaz sobre banco legado
+  (recusa mantida) e inócua sobre banco novo. B.15 executado: **passed**.
+
+### 10.3 O que foi delimitado (não provado)
+
+- **D-5 não testável:** não existe migração explícita implementada
+  (decisão D-B3); não há ferramenta, função ou comando cuja conservação da
+  origem se possa testar. O teste fica como `unittest.skip` em
+  `tests/test_f317_migration_contamination.py` para que a lacuna apareça em
+  cada execução da suíte. O contrato da migração futura (§6 da Fase F)
+  continua a ser especificação não implementada.
+- **Contaminação comportamental delimitada:** o D-4 compara 1 geração
+  curta (`max_steps_per_episode=10`, população 2, semente fixa) num só mapa
+  e num só regime (execução rápida, sem decisão por chat coletivo).
+  Gerações longas, outros mapas/fases, populações maiores, execuções ao
+  vivo (`experiments.live_*`) e o caminho de decisão por chat não foram
+  comparados contra controle. A igualdade observada é forte para o regime
+  testado, não é prova de ausência de influência em regimes não testados.
+- **Contaminação histórica (antes do fecho):** o fecho impede adoções
+  futuras; não desfaz adoções já ocorridas nem prova que nenhuma ocorreu em
+  runs anteriores — não há log do caminho.
+- **Outros bancos:** a Fase F cobre o `WorldKnowledgeMemory`; os
+  bancos-irmãos já falhavam fechado antes do fecho e não foram re-testados
+  para contaminação.
+- **Leitura sem identidade:** a recusa não impede a leitura directa do
+  banco legado sem `experiment_id` (política aditiva do módulo 00-05):
+  um operador com acesso ao arquivo pode sempre lê-lo por SQLite. Provado
+  é que nenhum experimento novo o recebe como seu — não que o arquivo seja
+  ilegível.
+- **F2-13 continua PARCIAL** e **"Invariante 3" continua sem definição
+  localizada** — o fecho da F3.17 não fecha esses itens por si só.
+- **Divergência D5 / decisão D-1: resolvidas pelo fecho** — módulo 00-26 e
+  MASTER-PLAN §568 anotados com adendo datado na Fase G (o texto original
+  é preservado; a correcção é o adendo). Os relatórios de consolidação de
+  2026-12-08 permanecem como registos históricos do estado pré-correcção;
+  não foram reescritos.
+
+### 10.4 Testes dos módulos afectados (Fase G)
+
+Ambiente: `~/workspace/nlg-musa-venv/bin/pytest` (pytest 9.2.0, Python
+3.12.3), `PYTHONPATH=src`. 23 ficheiros (namespace, world_knowledge,
+core_service, collective memory, cross-experiment memory, fase G,
+migração/contaminação, population memory, experience deposit, evolução de
+persistência): **316 passed, 1 skipped (D-5, por definição), 0 failed,
+em 18,25 s**. A suíte completa é a Fase H — não rodada aqui.
+

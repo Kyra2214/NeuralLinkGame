@@ -178,6 +178,8 @@ de semântica.
 
 ## 5. Cenários de regressão (§4 do escopo)
 
+> **Adendo — correção definitiva da F3.17 (2026-12-09, Fase G):** o estado "F3.17 — regressão aberta" descrito nesta secção (§5) e nas pendências do §9 era o estado **na data desta validação integrada (pré-correção)**. O bypass foi removido na Fase C da missão de correção definitiva (commit `3e32b162`); o teste PINNED citado abaixo foi substituído pelo teste permanente `test_f317_legacy_namespace_adoption_is_rejected` (Fase D); o fecho foi regressado na Fase G (`docs/forense-12x12/f3-17-correcao/fase-G-regressao.md`). O texto original desta secção é preservado como registo histórico da revalidação que motivou a correção.
+
 Rodados com foco antes da suíte completa (mesma branch, mesmo venv):
 
 - `test_curriculum_phase16_regressions.py` +

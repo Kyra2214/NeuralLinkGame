@@ -571,6 +571,8 @@ Evidência: `audit-notes/module-00-26-managed-world-knowledge-experiment-namespa
 
 **Etapa concluída:** `WorldKnowledgeMemory` do fluxo gerenciado agora valida o namespace canônico sem sacrificar os dados de serviço legados isolados por pasta. A Fase 0 permanece aberta.
 
+> **Adendo — correção definitiva da F3.17 (2026-12-09, Fase G):** o "opt-in restrito de adoção do legado" descrito acima foi **rejeitado e removido**. A investigação da Fase B (`docs/forense-12x12/f3-17-correcao/fase-B-investigacao.md` §6.2) provou que a restrição alegada não era verificada pelo código — qualquer banco legado sem marcador colocado em `runs/<experiment_id>/world-knowledge.sqlite3` era adotado, e o seu histórico passava a ser servido como conhecimento do novo experimento. O bypass foi removido na Fase C (commit `3e32b162`): o parâmetro `allow_legacy_namespace_adoption` deixou de existir no `WorldKnowledgeMemory` e no `CoreService`, e a rejeição de banco legado com histórico é agora incondicional. Prevalece a regra sem exceção (módulos 00-05, 00-06 e 36), registada em `REGRAS_DO_PROJETO.md` §7. A divergência D5 e a decisão D-1 ficam resolvidas pelo fecho. O teste de regressão do módulo 0.26 foi invertido na Fase E como teste permanente do fecho. Regressão documentada em `docs/forense-12x12/f3-17-correcao/fase-G-regressao.md`. O texto original deste parágrafo é preservado como registo histórico.
+
 **Próxima unidade:** auditar `EpisodeMemoryRepository.export_json()` contra registros carregados com identidade ausente ou divergente; corrigir somente a validação/exportação vinculada, preservando caminhos legacy/standalone explicitamente autorizados.
 
 

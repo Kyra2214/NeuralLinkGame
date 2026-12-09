@@ -33,3 +33,14 @@ A aplicação simples do construtor vinculado não seria compatível com todos o
 ## Limites e próxima lacuna
 
 A correção fecha a falta de namespace no fluxo gerenciado de `WorldKnowledgeMemory`; não demonstra que todos os consumidores downstream aplicam classes de acesso, nem resolve importação universal de envelopes. Permanece aberto no achado integrado de isolamento: `EpisodeMemoryRepository.export_json()` não valida cada linha carregada antes de exportar, apesar de as consultas e gravações vinculadas validarem identidade. Essa será a próxima unidade, com foco em exportação somente de leitura, mismatch e compatibilidade explícita de registros legados. **A Fase 0 permanece aberta.**
+
+---
+
+## Adendo — correção definitiva da F3.17 (2026-12-09, Fase G da missão de correção definitiva)
+
+**Este adendo corrige o presente documento; o texto original acima é preservado como registo histórico e não foi reescrito.**
+
+- A alegação de "migração confiável e restrita" feita neste módulo — "a correção precisou distinguir essa migração confiável e aditiva dos usos standalone ou externos que não têm o mesmo contexto canônico" e "A chamada gerenciada ativa `allow_legacy_namespace_adoption=True` apenas para o banco único em `runs/<experiment_id>/world-knowledge.sqlite3`" — foi **rejeitada** pela investigação da Fase B (`docs/forense-12x12/f3-17-correcao/fase-B-investigacao.md` §6.2): a restrição alegada **não é verificada pelo código**. `_ensure_experiment_namespace` não distingue um banco criado por uma versão anterior do `CoreService` de qualquer outro banco legado sem marcador colocado nesse caminho; a única barreira era o caminho do diretório, que é um facto de colocação de arquivo, não uma prova de proveniência. Um banco copiado de outro experimento para esse caminho era adotado da mesma forma, e o histórico antigo passava a ser servido como conhecimento do novo experimento.
+- O bypass foi **removido** na Fase C da mesma missão (commit `3e32b162`): o parâmetro `allow_legacy_namespace_adoption` foi removido do `WorldKnowledgeMemory` por completo e o `CoreService._new_session` deixou de o passar; a rejeição de banco legado com histórico passou a ser incondicional. Prevalece a regra sem exceção dos módulos 00-05, 00-06 e 36: "Não é permitido anexar uma identidade retroativamente a um banco legado que já tenha histórico."
+- O teste de regressão deste módulo (`tests/test_core_service.py`, `test_managed_world_knowledge_adopts_legacy_history_and_reopens_in_namespace`) foi **invertido** na Fase E como teste permanente do fecho (`test_managed_world_knowledge_refuses_legacy_history_and_does_not_adopt_it`): `experiments.create` sobre banco legado pré-semeado é recusado, sem sessão e sem carimbo.
+- A divergência D5 e a decisão D-1 (MASTER-PLAN §568) ficam **resolvidas pelo fecho**. A regra oficial vive agora em `REGRAS_DO_PROJETO.md` §7. A regressão da correção está documentada em `docs/forense-12x12/f3-17-correcao/fase-G-regressao.md`.
