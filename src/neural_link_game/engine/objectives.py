@@ -36,6 +36,18 @@ from neural_link_game.engine.world import World
 _EVALUATOR_ACCESS = frozenset(AccessClass)
 
 
+# Tolerância numérica do toque (Fase A, forense 12×12 módulo 04): a física
+# separa agente e item até exatamente ``r1 + r2`` em float64, e o resíduo
+# (±2 ULP — ex.: 0.7000000000000002 para 0,5 + 0,2) decidia a coleta pela
+# direção de aproximação (ortogonal falhava 2.000/2.000; diagonal 45°
+# coletava). 1e-9 cobre o erro de arredondamento com folga (~5.000×) e
+# continua ordens de magnitude abaixo de qualquer distância de jogo
+# (passo 0,1/tick, parede >= 1,0 unidade): não permite coleta através de
+# obstáculo, fora do alcance real, através de parede nem de objeto
+# inacessível — só absorve o ruído float64 do limite exato.
+_TOUCH_EPSILON = 1e-9
+
+
 class ObjectiveSystem:
     def __init__(
         self, graph: ObjectiveGraph, agent_entity_id: str, *,
@@ -187,6 +199,36 @@ class ObjectiveSystem:
             )
         elif self._graph_impossible():
             self._fail(world, "objectives_unreachable")
+
+    def finalize_pending_death(self, world: World) -> bool:
+        """Finaliza no mesmo tick uma morte do agente emitida neste tick.
+
+        Fase A (forense 12×12, módulo 06 §3.8 — corrida de 1 tick): o
+        ``entity.died`` é emitido pelo cenário durante ``scenario.update``
+        e só fica visível em ``world.recent_events`` após ``finish_step``
+        — ou seja, DEPOIS de ``update`` já ter rodado no tick. Sem esta
+        finalização, o episódio fica ``"running"`` para sempre: o membro
+        sai de ``active_members`` no mesmo tick (``metrics.deaths > 0``),
+        nenhum tick N+1 acontece pelo fluxo oficial e ``complete_generation``
+        levanta ``RuntimeError``. O chamador (``EpisodeRunner.step`` /
+        ``ManualPhaseSession.step``) invoca isto logo após ``finish_step``.
+
+        A morte é processada uma única vez: depois de ``_fail``,
+        ``phase_state`` deixa de ser ``"running"`` e chamadas seguintes
+        são não-op. Se a fase já foi vencida no mesmo tick (vitória
+        decidida por ``update`` antes da morte ficar visível), a vitória
+        é preservada e nada é finalizado aqui.
+        """
+        if self.phase_state != "running":
+            return False
+        if any(
+            event.name == "entity.died"
+            and event.payload.get("entity_id") == self.agent_entity_id
+            for event in world.recent_events_for(_EVALUATOR_ACCESS, authorization=self._authorization)
+        ):
+            self._fail(world, "agent_died")
+            return True
+        return False
 
     def attach_shared_board(
         self, board: SharedObjectiveBoard, *, member_id: str | None = None
@@ -399,7 +441,7 @@ class ObjectiveSystem:
         first_radius = first_collider.world_radius(first.transform) if first_collider else 0.35
         second_radius = second_collider.world_radius(second.transform) if second_collider else 0.35
         offset = second.transform.position - first.transform.position
-        return hypot(offset.x, offset.y) <= first_radius + second_radius
+        return hypot(offset.x, offset.y) <= first_radius + second_radius + _TOUCH_EPSILON
 
     @staticmethod
     def _get_entity(world: World, entity_id: str | None):
@@ -513,6 +555,9 @@ class ManualPhaseSession:
                 self.physics_system.update(self.world, self.fixed_delta_seconds)
             self.objectives.update(self.world, self.fixed_delta_seconds)
             self.world.finish_step()
+            # Fase A: mesma corrida de 1 tick do EpisodeRunner — a morte
+            # emitida neste tick só fica visível após finish_step.
+            self.objectives.finalize_pending_death(self.world)
 
     def restart(self) -> None:
         self.world.restore(self._initial_snapshot)

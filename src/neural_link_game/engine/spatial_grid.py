@@ -15,6 +15,26 @@ def world_to_cell(x: float, y: float) -> tuple[int, int]:
     )
 
 
+def world_to_grid_cell(x: float, y: float) -> tuple[int, int]:
+    """Converte posição física do mundo para a célula semântica 1×1 que a contém.
+
+    A célula semântica é a unidade de identidade das descobertas espaciais
+    (Fase A, forense 12×12 módulos 01/07): a recompensa é por área do mundo,
+    não por subdivisão da grade fina — uma mesma área não pode gerar
+    recompensas artificiais por ser atravessada em minicélulas diferentes.
+    A minicélula continua sendo a unidade de movimento e do mapa individual.
+    """
+    return (floor(float(x)), floor(float(y)))
+
+
+def minicell_to_grid_cell(cell: tuple[int, int]) -> tuple[int, int]:
+    """Converte uma minicélula (grade fina) para a célula semântica que a contém."""
+    return (
+        cell[0] // MINI_GRID_SUBDIVISIONS,
+        cell[1] // MINI_GRID_SUBDIVISIONS,
+    )
+
+
 def cell_center_world(cell: tuple[int, int]) -> tuple[float, float]:
     """Retorna o centro físico de uma célula da mini-grade."""
     half = 0.5 / MINI_GRID_SUBDIVISIONS

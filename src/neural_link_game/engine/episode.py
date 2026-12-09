@@ -28,6 +28,7 @@ from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
     cell_center_world,
+    minicell_to_grid_cell,
     world_to_cell,
 )
 from neural_link_game.engine.individual_map import (
@@ -473,6 +474,18 @@ class EpisodeRunner:
         )
         self._stationary_steps = 0
         self._stationary_penalty_applied = False
+        # Estagnação observável (Fase A, diagnóstico — sem punição, sem
+        # exigir deslocamento): contadores por tick para o sinal de
+        # estagnação. ``_consecutive_collision_ticks`` conta ticks seguidos
+        # com colisão do agente; ``_ticks_in_current_grid_cell`` conta
+        # ticks seguidos na mesma célula semântica 1×1; a interação
+        # relevante do último tick distingue ação sem deslocamento de
+        # parada. Só leitura externa via ``stagnation_signal``.
+        self._consecutive_collision_ticks = 0
+        self._current_grid_cell: tuple[int, int] | None = None
+        self._ticks_in_current_grid_cell = 0
+        self._last_tick_relevant_interaction = False
+        self._last_tick_collided = False
         # Última ação física e deslocamento: diagnóstico leve do ciclo decisão→movimento.
         self.last_observation_norm: float | None = None
         self.last_neural_action: tuple[float, ...] | None = None
@@ -822,6 +835,21 @@ class EpisodeRunner:
             self._secret_cells_cache = cached
         return cached
 
+    def _secret_semantic_cells(self) -> frozenset[tuple[int, int]]:
+        """Células semânticas 1×1 que contêm uma célula secreta de objetivo.
+
+        Fase A: a identidade da descoberta espacial é a célula semântica,
+        por isso o portão de segredo também é semântico — publicar a
+        célula semântica de B revelaria B na granularidade da descoberta.
+        Toda a célula semântica que contém um alvo de objetivo é secreta
+        para descobertas; a visita em si continua na experiência do
+        próprio indivíduo (ExperienceStep/learning_memory), que não passa
+        por aqui.
+        """
+        return frozenset(
+            minicell_to_grid_cell(cell) for cell in self._secret_cells()
+        )
+
     def _ensure_individual_map_seeded(self) -> None:
         """Carrega herança, memória própria e chat aceito uma única vez; depois é incremental."""
         if self._individual_map_seeded:
@@ -944,6 +972,26 @@ class EpisodeRunner:
             source=action_source,
         )
         self.world.finish_step()
+        # Fase A (corrida de 1 tick na morte, forense 12×12 módulo 06 §3.8):
+        # o ``entity.died`` emitido neste tick só fica visível após
+        # ``finish_step`` — finalizá-lo aqui, no mesmo tick, evita que o
+        # episódio fique "running" para sempre (o membro sai de
+        # ``active_members`` no mesmo tick, pois ``metrics.deaths > 0``, e
+        # o tick N+1 nunca chega pelo fluxo oficial). Se houve morte, o
+        # evento ``phase.failed`` emitido pela finalização é despachado no
+        # mesmo tick, como nos ramos de timeout abaixo.
+        if self.objectives.finalize_pending_death(self.world):
+            # Despacha o ``phase.failed`` emitido pela finalização para que
+            # ele entre no registro do tick (o gravador é assinante do
+            # barramento). NÃO consumir aqui: ``ScoreTracker.consume``
+            # deduz por sequência, e consumir o evento posterior primeiro
+            # faria o ``entity.died`` (de sequência menor) ser ignorado
+            # pelo consumo principal abaixo — a morte perderia o −1 e o
+            # ``metrics.deaths``. O consumo principal vem logo depois.
+            self.world.dispatch_reported_events(
+                allowed_access=_EVALUATOR_ACCESS,
+                authorization=self._evaluator_authorization,
+            )
         self.score_tracker.consume(self._evaluator_events(), self.world)
         previous_cell = world_to_cell(previous_position.x, previous_position.y)
         current_position = self.agent.transform.position
@@ -954,6 +1002,16 @@ class EpisodeRunner:
             and not self.individual_map.knows(current_cell)
         )
         planning_novel_cell = self.contextual_planning_enabled and individual_cell_was_unknown
+        # Estagnação observável (Fase A): ticks seguidos na mesma célula
+        # semântica 1×1. Atravessar uma célula a 0,1 unidade/tick leva no
+        # máximo ~15 ticks (diagonal); o sinal usa 20 como limite
+        # conservador (ver ``stagnation_signal``).
+        semantic_cell = minicell_to_grid_cell(current_cell)
+        if semantic_cell == self._current_grid_cell:
+            self._ticks_in_current_grid_cell += 1
+        else:
+            self._current_grid_cell = semantic_cell
+            self._ticks_in_current_grid_cell = 1
         if current_cell != previous_cell:
             visit_count = self._cell_entry_counts.get(current_cell, 0) + 1
             self._cell_entry_counts[current_cell] = visit_count
@@ -961,12 +1019,21 @@ class EpisodeRunner:
             # Uma célula nova para a população rende +2 somente ao primeiro descobridor.
             # A célula-objetivo não é descoberta coletiva: entrar em B não
             # pode publicar a célula de B na memória coletiva (módulo 04).
+            # Fase A: a IDENTIDADE da descoberta é a célula semântica 1×1,
+            # não a minicélula — a minicélula continua sendo a unidade de
+            # movimento e do mapa individual, mas uma mesma área não pode
+            # gerar recompensas artificiais por subdivisão (no experimento
+            # 12×12, 106 descobertas em 12 células fizeram o score 142).
+            # O portão de segredo é semântico pelo mesmo motivo: publicar
+            # a célula semântica de B revelaria B na granularidade da
+            # descoberta.
+            previous_semantic_cell = minicell_to_grid_cell(previous_cell)
             if (
                 self.discovery_classifier is not None
                 and decision_context_id
-                and current_cell not in self._secret_cells()
+                and semantic_cell not in self._secret_semantic_cells()
             ):
-                cell_x, cell_y = current_cell
+                cell_x, cell_y = semantic_cell
                 self.report_discovery(
                     f"spatial-cell:{cell_x}:{cell_y}",
                     context_id=decision_context_id,
@@ -976,7 +1043,7 @@ class EpisodeRunner:
                         "consequence": {
                             "event": "spatial-cell-entered",
                             "cell": {"x": cell_x, "y": cell_y},
-                            "previous_cell": {"x": previous_cell[0], "y": previous_cell[1]},
+                            "previous_cell": {"x": previous_semantic_cell[0], "y": previous_semantic_cell[1]},
                             "tick": self.world.tick,
                         },
                     },
@@ -1094,6 +1161,19 @@ class EpisodeRunner:
             )
             for event in self._evaluator_events()
         )
+        # Estagnação observável (Fase A): contadores só de leitura, sem
+        # efeito em score, observação ou ação. A colisão é lida dos eventos
+        # do tick (mesma fonte do ContactSensor).
+        self._last_tick_relevant_interaction = relevant_interaction
+        self._last_tick_collided = any(
+            event.name == "collision.resolved"
+            and self.agent_id in {event.payload.get("entity_a"), event.payload.get("entity_b")}
+            for event in self._evaluator_events()
+        )
+        if self._last_tick_collided:
+            self._consecutive_collision_ticks += 1
+        else:
+            self._consecutive_collision_ticks = 0
         if distance < 1e-4 and not relevant_interaction:
             self._stationary_steps += 1
         else:
@@ -1475,6 +1555,82 @@ class EpisodeRunner:
             "pending_map_offers": len(self._pending_collective_map_messages),
             "penalties_by_kind": penalties,
             "penalty_regime": self._penalty_regime,
+            "planning": self.planning_summary,
+            "stagnation": self.stagnation_signal,
+        }
+
+    @property
+    def stagnation_signal(self) -> dict[str, Any]:
+        """Sinal observável de estagnação desta vida (somente leitura).
+
+        Fase A (diagnóstico da forense 12×12, módulos 03/06 — sem punição,
+        sem exigir deslocamento e sem entrar na observação neural): distingue
+        o que é observável no último tick e no histórico curto da vida, para
+        servir de base a uma decisão futura (Fase C). A intenção NÃO é
+        observável de fora: espera intencional, observação, planejamento e
+        ausência de decisão útil produzem o mesmo fato externo quando não há
+        ação de espera nem plano declarado — o sinal registra o fato, com os
+        contadores brutos, e não infere intenção.
+
+        ``kind``:
+        - ``"moving"``: deslocou-se neste tick e trocou de célula semântica
+          recentemente;
+        - ``"moving_without_progress"``: desloca-se mas está há >= 20 ticks
+          na mesma célula 1×1 (oscilação ou deslize sem progresso líquido —
+          atravessar uma célula a 0,1 unidade/tick leva no máximo ~15 ticks
+          na diagonal; 20 é o limite conservador);
+        - ``"interacting"``: sem deslocamento, mas com interação relevante
+          no último tick (item/porta/entidade/objetivo) — ação sem
+          deslocamento, não parada;
+        - ``"pushing_obstacle"``: ação não-nula, sem deslocamento, com
+          colisão em ticks seguidos (pressiona parede, limite ou inimigo);
+        - ``"idle"``: ação nula e sem deslocamento (espera, observação ou
+          ausência de decisão útil — indistinguíveis de fora);
+        - ``"stationary"``: ação não-nula, sem deslocamento e sem colisão
+          registrada (nenhum contato explica a parada).
+
+        Nada aqui altera score, observação ou ação. Antes do primeiro passo,
+        o sinal descreve o nascimento (``"idle"``, contadores zerados).
+        """
+        displacement = self.last_displacement or (0.0, 0.0)
+        distance = hypot(displacement[0], displacement[1])
+        action = self.last_action or (0.0, 0.0)
+        action_magnitude = (
+            hypot(float(action[0]), float(action[1])) if len(action) >= 2 else 0.0
+        )
+        if self._last_tick_relevant_interaction:
+            kind = "interacting"
+        elif distance >= 1e-4:
+            kind = (
+                "moving_without_progress"
+                if self._ticks_in_current_grid_cell >= 20
+                else "moving"
+            )
+        elif action_magnitude <= 1e-12:
+            kind = "idle"
+        elif self._consecutive_collision_ticks > 0:
+            kind = "pushing_obstacle"
+        else:
+            kind = "stationary"
+        aimless_repetitions = sum(
+            1
+            for event in self.score_tracker.events
+            if event.kind == "aimless_repetition"
+        )
+        return {
+            "kind": kind,
+            "stationary_steps": self._stationary_steps,
+            "ticks_in_current_cell": self._ticks_in_current_grid_cell,
+            "consecutive_collision_ticks": self._consecutive_collision_ticks,
+            "entries_in_current_cell": self._cell_entry_counts.get(
+                self._agent_cell(), 0
+            ),
+            "last_displacement": (float(displacement[0]), float(displacement[1])),
+            "last_action": tuple(float(value) for value in action),
+            "collided_last_tick": self._last_tick_collided,
+            "relevant_interaction_last_tick": self._last_tick_relevant_interaction,
+            "aimless_repetition_penalties": aimless_repetitions,
+            "planning_enabled": self.contextual_planning_enabled,
             "planning": self.planning_summary,
         }
 
