@@ -5,12 +5,17 @@
 
 Grupo C — migração na forma NEGATIVA (decisão D-B3 da Fase B: não construir
 migração explícita agora; apenas rejeição com erro claro + instrução).
-Estes testes provam que não existe nenhum caminho de migração/adoção:
+Estes testes provam que não existe nenhum caminho de migração/adoção
+AUTOMÁTICO:
 
-- C-neg-1: nenhum mecanismo (função, ferramenta, flag, parâmetro, script ou
-  endpoint) é capaz de reetiquetar um banco legado com um namespace novo —
-  provado por enumeração exaustiva (grep do flag em ``src/``, escritas em
-  ``world_knowledge_metadata`` e pontos de abertura de banco).
+- C-neg-1: nenhum mecanismo automático (flag, parâmetro, script ou
+  endpoint do fluxo gerenciado) é capaz de reetiquetar um banco legado com
+  um namespace novo — provado por enumeração exaustiva (grep do flag em
+  ``src/``, escritas em ``world_knowledge_metadata`` e pontos de abertura
+  de banco). Desde a Fase I (D-5) existe UM caminho explícito e sancionado
+  — a ferramenta de operador ``lab/migrate_world_knowledge.py`` — e a
+  enumeração passa a admiti-lo como a única excepção, distinguível pela
+  marca de adoção; tudo o resto continua proibido.
 - C-neg-2: copiar manualmente um banco legado com histórico para um diretório
   isolado de outro experimento NÃO "lava" a proveniência — a abertura
   continua recusada (a proveniência viaja com o arquivo, não com o diretório).
@@ -36,10 +41,11 @@ tem asserção própria:
 - D-4: a tentativa de reutilização NÃO altera pontuação, seleção,
   comportamento ou decisões do experimento legítimo (comparado contra um
   controle sem o banco legado presente).
-- D-5: NÃO testável agora — não existe migração explícita implementada; fica
-  como requisito do contrato futuro (Fase B §8.3). Ver o teste pulado
-  ``test_f317_explicit_migration_preserves_origin_NOT_TESTABLE`` e o
-  relatório da fase: este item NÃO é declarado como provado.
+- D-5: PROVADO desde a Fase I — a migração explícita existe
+  (``neural_link_game.lab.migrate_world_knowledge``) e conserva a origem
+  dos registos: ver ``test_f317_explicit_migration_preserves_origin`` e
+  ``tests/test_f317_explicit_migration.py``. O teste pulado da Fase F foi
+  substituído pelo teste permanente; a lacuna está fechada.
 
 Delimitação: estes testes provam isolamento de LEITURA e de DISPONIBILIDADE
 (o histórico legado nunca chega às memórias, às decisões registadas nem aos
@@ -61,8 +67,12 @@ from pathlib import Path
 
 from neural_link_game.engine.spatial_grid import MINI_GRID_SUBDIVISIONS
 from neural_link_game.examples.reference_maps import create_simple_route_phase
+from neural_link_game.lab.migrate_world_knowledge import (
+    migrate_world_knowledge,
+)
 from neural_link_game.memory import world_knowledge as world_knowledge_module
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
+from neural_link_game.persistence.backup import ProjectBackup
 from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.service import CoreService
 from neural_link_game.service import core_service as core_service_module
@@ -221,16 +231,18 @@ class MigrationContaminationTests(unittest.TestCase):
     # -- grupo C (negativo): não existe migração ----------------------------
 
     def test_f317_no_migration_mechanism_exists(self):
-        """C-neg-1 — não existe nenhum mecanismo capaz de reetiquetar um
-        banco legado com um namespace novo.
+        """C-neg-1 — não existe nenhum mecanismo AUTOMÁTICO capaz de
+        reetiquetar um banco legado com um namespace novo.
 
         Enumeração exaustiva: (1) o nome do flag removido não ocorre em
         ``src/``; (2) o construtor não aceita nenhum parâmetro de
-        adoção/migração/legado; (3) a única escrita de ``experiment_id`` em
-        ``world_knowledge_metadata`` em todo o ``src/`` é o INSERT canónico
-        (caso sem histórico); (4) nenhum ficheiro de migração/CLI toca em
-        conhecimento do mundo; (5) nenhuma variável de ambiente é lida nos
-        dois módulos da porta de namespace.
+        adoção/migração/legado; (3) as únicas escritas de ``experiment_id``
+        em ``world_knowledge_metadata`` em todo o ``src/`` são o INSERT
+        canónico (caso sem histórico) e o INSERT da ferramenta de operador
+        (sempre acompanhado da marca de adoção, nunca no fluxo gerenciado);
+        (4) nenhum ficheiro de migração/CLI toca em conhecimento do mundo,
+        excepto a ferramenta de operador sancionada; (5) nenhuma variável
+        de ambiente é lida nos dois módulos da porta de namespace.
         """
         repo_root = Path(__file__).resolve().parent.parent
         src_root = repo_root / "src"
@@ -252,7 +264,14 @@ class MigrationContaminationTests(unittest.TestCase):
         ]
         self.assertEqual(adoption_like, [])
 
-        # (3) Única escrita de experiment_id em world_knowledge_metadata.
+        # (3) Escritas de experiment_id em world_knowledge_metadata: desde
+        # a Fase I (D-5) são exactamente DUAS — o INSERT canónico (só
+        # executa quando não há histórico: a guarda de
+        # _ensure_experiment_namespace recusa antes, com histórico) e o
+        # INSERT da ferramenta de operador, que só executa na mesma
+        # transação que grava a marca de adoção, sobre um ficheiro novo, e
+        # nunca é chamado pelo fluxo gerenciado. Qualquer terceira escrita
+        # é um novo caminho de adoção e faz este teste falhar.
         # O INSERT canónico ocupa duas linhas de string (a segunda traz o
         # ON CONFLICT); por isso cada ocorrência regista a linha e a seguinte.
         writes = []
@@ -272,24 +291,47 @@ class MigrationContaminationTests(unittest.TestCase):
                         str(path.relative_to(repo_root)),
                         line.strip() + " " + following.strip(),
                     ))
-        self.assertEqual(len(writes), 1, writes)
-        write_path, write_line = writes[0]
+        self.assertEqual(len(writes), 2, writes)
+        by_path = {path: line for path, line in writes}
         self.assertEqual(
-            write_path, "src/neural_link_game/memory/world_knowledge.py"
+            sorted(by_path),
+            [
+                "src/neural_link_game/lab/migrate_world_knowledge.py",
+                "src/neural_link_game/memory/world_knowledge.py",
+            ],
         )
-        self.assertIn("INSERT INTO world_knowledge_metadata", write_line)
-        self.assertIn("ON CONFLICT", write_line)
-        # E esse INSERT só executa quando não há histórico (a guarda de
-        # _ensure_experiment_namespace recusa antes, com histórico).
+        self.assertIn(
+            "INSERT INTO world_knowledge_metadata",
+            by_path["src/neural_link_game/memory/world_knowledge.py"],
+        )
+        self.assertIn(
+            "ON CONFLICT",
+            by_path["src/neural_link_game/memory/world_knowledge.py"],
+        )
+        self.assertIn(
+            "INSERT INTO world_knowledge_metadata",
+            by_path["src/neural_link_game/lab/migrate_world_knowledge.py"],
+        )
+        # A ferramenta de operador grava sempre a marca de adoção junto com
+        # o carimbo — nunca um carimbo isolado.
+        operator_text = (
+            repo_root
+            / "src/neural_link_game/lab/migrate_world_knowledge.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("namespace_adoption", operator_text)
+        self.assertIn('"source": "operator-migration"', operator_text)
 
-        # (4) Nenhum caminho de migração toca em conhecimento do mundo: nenhum
-        # ficheiro que menciona migração abre, constrói ou escreve num banco
-        # de conhecimento do mundo (ficheiro, tabela de metadata ou
-        # construção de WorldKnowledgeMemory). As 4 menções restantes a
-        # ``WorldKnowledgeMemory`` em ``collective_memory.py`` (:31, :176,
-        # :237, :307) são comentários/docstrings que o citam como comparação
-        # de desenho — verificadas por inspeção, não são código que toque
-        # num banco de conhecimento do mundo.
+        # (4) Nenhum caminho de migração toca em conhecimento do mundo,
+        # excepto a ferramenta de operador sancionada: nenhum ficheiro que
+        # menciona migração abre, constrói ou escreve num banco de
+        # conhecimento do mundo (ficheiro, tabela de metadata ou construção
+        # de WorldKnowledgeMemory), com a única excepção da ferramenta de
+        # operador (que é o caminho explícito do D-5, fora do fluxo
+        # gerenciado). As 4 menções restantes a ``WorldKnowledgeMemory`` em
+        # ``collective_memory.py`` (:31, :176, :237, :307) são
+        # comentários/docstrings que o citam como comparação de desenho —
+        # verificadas por inspeção, não são código que toque num banco de
+        # conhecimento do mundo.
         migration_files = [
             path for path in python_files
             if "migrat" in path.read_text(encoding="utf-8").lower()
@@ -304,7 +346,10 @@ class MigrationContaminationTests(unittest.TestCase):
                 or "WorldKnowledgeMemory(" in text
             ):
                 touching_world_knowledge.append(str(path.relative_to(repo_root)))
-        self.assertEqual(touching_world_knowledge, [])
+        self.assertEqual(
+            touching_world_knowledge,
+            ["src/neural_link_game/lab/migrate_world_knowledge.py"],
+        )
         scripts = sorted((repo_root / "scripts").glob("*.py"))
         for path in scripts:
             text = path.read_text(encoding="utf-8")
@@ -669,19 +714,132 @@ class MigrationContaminationTests(unittest.TestCase):
         self.assertEqual(treatment["history"], control["history"])
         self.assertEqual(treatment["individuals"], control["individuals"])
 
-    @unittest.skip(
-        "D-5 NÃO é testável agora: não existe migração explícita "
-        "implementada (decisão D-B3 da Fase B). A conservação da origem dos "
-        "registos por uma migração explícita válida fica como requisito do "
-        "contrato futuro (Fase B §8.3: ferramenta de operador, cópia "
-        "validada, marca de adoção em metadata, idempotente, com log). "
-        "Este item NÃO é declarado como provado."
-    )
-    def test_f317_explicit_migration_preserves_origin_NOT_TESTABLE(self):
-        """D-5 — reservado: quando (e se) existir uma migração explícita,
-        ela deve conservar a origem dos registros. Sem implementação, não
-        há o que testar; o teste fica pulado como registo da lacuna."""
-        raise AssertionError("unreachable: teste pulado por definição")
+    def test_f317_explicit_migration_preserves_origin(self):
+        """D-5 — a migração explícita válida conserva a origem dos registos.
+
+        Fase I: a migração explícita existe
+        (``neural_link_game.lab.migrate_world_knowledge``) e o seu teste de
+        contaminação associado prova que a origem é conservada — lendo os
+        registos migrados (mensagem e células, incluindo a armadilha de
+        mesmo mapa) e a marca de proveniência. Substitui o teste pulado da
+        Fase F (``..._NOT_TESTABLE``): a lacuna está fechada.
+        """
+        source_path = self.root / "legado-original.sqlite3"
+        message_id = self._seed_legacy_world_knowledge(source_path)
+        source_sha = self._sha256(source_path)
+        snapshot_sha = hashlib.sha256(
+            ProjectBackup._read_consistent_bytes(source_path)
+        ).hexdigest()
+        with sqlite3.connect(source_path) as connection:
+            source_counts = {
+                row[0]: connection.execute(
+                    f"SELECT COUNT(*) FROM \"{row[0]}\""
+                ).fetchone()[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                )
+            }
+        self.assertIsNone(self._stamp_of(source_path))
+
+        destination = (
+            self.root / "runs" / "exp-migrado" / "world-knowledge.sqlite3"
+        )
+        result = migrate_world_knowledge(
+            source_path, destination,
+            target_experiment_id="exp-migrado",
+            source_experiment_id="exp-antigo",
+            operator="operador-teste",
+            operator_note="preservar run antiga",
+        )
+        self.assertFalse(result.already_migrated)
+        self.assertEqual(result.sha256_before, snapshot_sha)
+
+        # A origem fica intacta e o destino ganha só carimbo + marca.
+        self.assertEqual(self._sha256(source_path), source_sha)
+        self.assertIsNone(self._stamp_of(source_path))
+        self.assertEqual(self._stamp_of(destination), "exp-migrado")
+        with sqlite3.connect(destination) as connection:
+            destination_counts = {
+                row[0]: connection.execute(
+                    f"SELECT COUNT(*) FROM \"{row[0]}\""
+                ).fetchone()[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                )
+            }
+            metadata = {
+                str(row[0]): str(row[1])
+                for row in connection.execute(
+                    "SELECT key, value FROM world_knowledge_metadata"
+                )
+            }
+        for table, count in source_counts.items():
+            if table == "world_knowledge_metadata":
+                self.assertEqual(destination_counts[table], count + 2)
+            else:
+                self.assertEqual(destination_counts[table], count, table)
+
+        # A marca de proveniência: origem declarada, hashes, operador.
+        mark = json.loads(metadata["namespace_adoption"])
+        self.assertEqual(mark["source"], "operator-migration")
+        self.assertEqual(mark["source_experiment_id"], "exp-antigo")
+        self.assertEqual(mark["target_experiment_id"], "exp-migrado")
+        self.assertEqual(mark["sha256_before"], snapshot_sha)
+        self.assertEqual(mark["operator"], "operador-teste")
+
+        # Os registos migrados conservam a origem: mesma mensagem, mesmo
+        # remetente, mesmo marcador, mesma célula — incluindo a armadilha
+        # de mesmo mapa.
+        migrated = WorldKnowledgeMemory(
+            destination, experiment_id="exp-migrado"
+        )
+        try:
+            messages = migrated.read_messages(
+                map_id=LEGACY_MAP, reader_id="reader"
+            )
+            self.assertEqual(
+                [message["message_id"] for message in messages],
+                [message_id],
+            )
+            self.assertEqual(messages[0]["sender_id"], LEGACY_AGENT)
+            self.assertEqual(
+                messages[0]["payload"], {"finding": LEGACY_MARKER}
+            )
+            cell = migrated.get_cell_knowledge(
+                map_id=LEGACY_MAP, cell_x=LEGACY_CELL[0],
+                cell_y=LEGACY_CELL[1],
+            )
+            self.assertIsNotNone(cell)
+            self.assertEqual(cell["attributes"]["color"]["value"], "green")
+            same_map_messages = migrated.read_messages(
+                map_id=self.phase_map_id, reader_id="reader"
+            )
+            self.assertEqual(
+                [message for message in same_map_messages
+                 if message["sender_id"] == LEGACY_AGENT],
+                [message for message in same_map_messages
+                 if LEGACY_MARKER in json.dumps(message["payload"])],
+            )
+            self.assertGreater(len(same_map_messages), 0)
+        finally:
+            migrated.close()
+
+        # O banco migrado é aceite pelo fluxo gerenciado como banco
+        # legítimo do experimento de destino.
+        created = self.service.handle("experiments.create", {
+            "experiment_id": "exp-migrado",
+            "phase_id": self.phase.phase_id,
+            "population_size": 2,
+            "seed": 7,
+            "max_steps_per_episode": 10,
+        })
+        self.assertTrue(created["ok"], created)
+        ran = self.service.handle("experiments.run_generation", {
+            "experiment_id": "exp-migrado",
+        })
+        self.assertTrue(ran["ok"], ran)
 
 
 if __name__ == "__main__":
