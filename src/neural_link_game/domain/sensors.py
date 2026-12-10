@@ -242,6 +242,29 @@ class ContactSensor:
         return (0.0,)
 
 
+class TeleportedSensor:
+    """1 bit: o observador foi teletransportado no passo anterior (Fase E).
+
+    Sensor próprio, separado do ``ContactSensor``: teleporte não é
+    contato nem morte — é deslocamento. Confundir os três num só bit
+    ensinaria ao cérebro uma equivalência falsa (teleportar = bater).
+    O bit diz SÓ que o teleporte aconteceu; origem, destino e relação
+    são aprendidos pela memória (evento ``entity.teleported`` como
+    consequência) e pela descoberta da ligação na memória coletiva —
+    o sensor não carrega coordenadas nem direção.
+    """
+
+    @property
+    def descriptor(self) -> SensorDescriptor:
+        return SensorDescriptor("teleported", 1, "Indica teleporte no passo anterior.")
+
+    def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
+        for event in world.recent_events_for(_CONTACT_SENSOR_ACCESS):
+            if event.name == "entity.teleported" and event.payload.get("entity_id") == observer_id:
+                return (1.0,)
+        return (0.0,)
+
+
 def _is_goal_entity(entity) -> bool:
     """Reconhece GOAL pela semântica da zona, não apenas pelo tipo textual.
 
@@ -311,7 +334,7 @@ class ProximitySensor:
         if distance > self.max_distance:
             return (1.0, 0.0)
         code = _entity_category_code(target.entity_type)
-        return (distance / max(self.max_distance, 1e-9), code / 6.0)
+        return (distance / max(self.max_distance, 1e-9), code / _CATEGORY_SCALE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -392,7 +415,7 @@ class RaySensor:
         for hit in self.trace(world, observer_id):
             outputs.extend((
                 max(0.0, min(1.0, hit.distance / self.max_distance)),
-                hit.category / 6.0,
+                hit.category / _CATEGORY_SCALE,
             ))
         return tuple(outputs)
 
@@ -685,6 +708,8 @@ def build_sensors_from_config(
             sensors.append(WorldBoundarySensor(world_bounds, max_distance=max_distance))
         elif sensor_type == "contact":
             sensors.append(ContactSensor())
+        elif sensor_type == "teleported":
+            sensors.append(TeleportedSensor())
         elif sensor_type == "body_dimensions":
             maximum_dimension = item.get("maximum_dimension", 4.0)
             if isinstance(maximum_dimension, bool) or not isinstance(maximum_dimension, (int, float)) or not isfinite(maximum_dimension) or maximum_dimension <= 0:
@@ -717,16 +742,24 @@ def default_agent_sensor_config() -> list[dict]:
         {"type": "self_state"},
         {"type": "rays", "ray_count": 8, "max_distance": 6.0, "field_of_view_degrees": 360.0},
         {"type": "contact"},
-        {"type": "proximity", "target_types": ["enemy", "key", "door", "trap"], "max_distance": 8.0},
+        {"type": "teleported"},
+        {"type": "proximity", "target_types": ["enemy", "key", "door", "trap", "teleporter"], "max_distance": 8.0},
     ]
 
 
 def default_agent_sensors() -> tuple[Sensor, ...]:
+    # Fase E: 24 entradas (era 23). O TeleportedSensor (1 bit) e a
+    # categoria própria do teleporte nos raios/proximidade dão ao
+    # teleporte representação aprendível; a interface histórica de 23
+    # entradas muda junto com a escala de categorias (6 → 7) — ver
+    # _CATEGORY_SCALE. O tamanho do cérebro é derivado da suíte
+    # (population.py), então nada no núcleo fixa 23.
     return (
         SelfStateSensor(),
         RaySensor(ray_count=8, max_distance=6.0, field_of_view_degrees=360.0),
         ContactSensor(),
-        ProximitySensor(("enemy", "key", "door", "trap"), max_distance=8.0),
+        TeleportedSensor(),
+        ProximitySensor(("enemy", "key", "door", "trap", "teleporter"), max_distance=8.0),
     )
 
 
@@ -742,5 +775,19 @@ def _entity_category_code(entity_type: str) -> int:
         "key": 4,
         "trap": 5,
         "damage_zone": 5,
+        # Fase E: o teleporte tem categoria própria (7) — antes caía em
+        # "outro" (6) e era indistinguível de qualquer entidade sem
+        # categoria; sem ela, o agente não podia aprender que existe um
+        # teleporte, nem onde ele está.
+        "teleporter": 7,
     }
     return categories.get(entity_type, 6)
+
+
+# Escala de normalização das categorias (Fase E): o maior código é 7
+# (teleporter), então a categoria é dividida por 7 — "outro" passa de
+# 6/6 = 1,0 para 6/7 e a armadilha de 5/6 para 5/7. A codificação muda
+# junto com a interface de observação (23 → 24 entradas, ver
+# ``default_agent_sensors``); cérebros treinados sob a escala antiga
+# não são reutilizáveis sem retratamento.
+_CATEGORY_SCALE = 7.0

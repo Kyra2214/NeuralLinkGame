@@ -30,6 +30,8 @@ Aplicar **-50** quando o indivíduo completar **10 passos consecutivos sem se mo
 
 Movimento válido ou ação relevante interrompe a sequência. Não confundir espera necessária, interação ou execução de uma ação com inatividade improdutiva.
 
+**Definição de "se movimentar" (Fase C, missão pós-forense 12×12):** progresso líquido — deslocamento líquido de pelo menos **0,3 unidades de mundo nos últimos 10 passos**, ou ação relevante no passo. Deslocamento bruto por passo NÃO conta: empurrar a parede em linha reta (0,0), oscilar sem sair do lugar e deslizar raso ao longo de uma parede (líquido ≤ 0,2 em 10 passos) são inatividade; andar, deslizar na diagonal ao longo de uma parede (0,707 em 10 passos) e circular são movimento. O que se corrige é a MEDIÇÃO (o sinal de estagnação chega ao cérebro para que ele aprenda) e a distinção entre progresso e ruído de movimento — não uma exigência de deslocamento: observar, esperar, planejar ou interagir continuam sendo comportamentos legítimos, e a interação relevante (coletar, abrir, ativar, concluir) interrompe a contagem.
+
 ### 2.3 Repetição improdutiva contextual (D9): -1
 
 Aplicar **-1 após 10 repetições improdutivas consecutivas comprovadas**, conforme a avaliação contextual do planejamento e do histórico recente.
@@ -55,11 +57,21 @@ O indivíduo nasce com o conhecimento espacial herdado. Portanto, visitar uma á
 
 ## 3. Bônus
 
-### 3.1 Primeira descoberta global: +2
+### 3.1 Primeira descoberta global: tabela oficial de pontuação
 
-Conceder **+2** ao indivíduo responsável pela primeira descoberta global válida de uma informação ou célula ainda não registrada pela memória coletiva.
+Conceder ao indivíduo responsável pela primeira descoberta global válida
+de uma informação ou célula ainda não registrada pela memória coletiva o
+valor da **tabela oficial de pontuação** (``src/neural_link_game/domain/
+scoring_table.py``; documentada em ``docs/forense-12x12/fase-B-
+pontuacao-selecao.md``): descobrir áreas +1; descobrir mecanismos +2;
+descobrir inimigos +2; descobrir como derrotar um inimigo +10; descobrir
+itens +2; descobrir como usar um item +3; achar o ponto final B +50;
+descobrir como passar/concluir o final +100. Nenhum outro valor pode ser
+inventado: um tipo de descoberta sem valor oficial não gera pontos.
 
-A recompensa pertence ao primeiro descobridor reconhecido pela classificação global.
+A recompensa pertence ao primeiro descobridor reconhecido pela
+classificação global, e é paga uma única vez por descoberta global
+(verificada por identidade do registro).
 
 ### 3.2 Descoberta já conhecida: 0
 
@@ -67,7 +79,9 @@ Uma informação que já existe na memória coletiva concede **0** pontos de des
 
 ### 3.3 Conclusão da missão
 
-Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado nas métricas e no resultado do episódio. Não inventar uma quantidade adicional de pontos por conclusão: qualquer bônus numérico específico de conclusão precisa ser definido expressamente e documentado antes de ser implementado.
+Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado nas métricas e no resultado do episódio. Os valores numéricos da conclusão estão definidos expressamente na tabela oficial de pontuação (ver §3.1): **achar o ponto final B vale +50** (B_FOUND — a descoberta da localização) e **concluir efetivamente o final vale +100** (B_ENTERED — a solução da fase). Encontrar B não é concluir a missão: os dois eventos são separados, e +100 só é devido após a conclusão efetiva do evento final. Concluir é entrar efetivamente em B (satisfazer o objetivo final), não aproximar-se dele. A pontuação de conclusão é contabilidade do avaliador: ela **não** decide a seleção (ver §4) — nenhum bônus de vitória pode esconder os demais problemas da avaliação.
+
+**Esclarecimento (Fase E, missão pós-forense 12×12):** o objetivo REACH tem dois modos (`reach_mode`): `"radius"` (legado — centro do agente dentro de raio_do_alvo + raio_do_agente) e `"cell"` (o centro do agente dentro da célula semântica 1×1 do alvo). A conclusão da missão usa o modo `"cell"` — a vitória por raio, sem pisar na célula de B, colidia com a métrica de cobertura e com esta regra. O modo `"radius"` continua disponível para objetivos de aproximação que o cenário declare explicitamente como tal.
 
 ## 4. Prioridade: exploração como processo central; missão como objetivo final
 
@@ -77,7 +91,13 @@ Concluir a missão deve ser reconhecido como sucesso do objetivo e registrado na
 - A exploração pode ser válida mesmo quando não gera imediatamente uma descoberta global ou não aproxima o indivíduo de uma conclusão observável da missão.
 - Como os indivíduos nascem com o mapa e o conhecimento espacial herdados, a avaliação deve considerar o que fazem com esse conhecimento e se suas ações constituem investigação, descoberta, teste ou contribuição exploratória. Não presumir que toda área visitada é nova, nem que a falta de descoberta imediata significa andar a esmo.
 - O conhecimento produzido pela exploração deve ampliar a memória coletiva e estar disponível conforme as regras de herança e memória do projeto.
+- **Herança (Fase D, missão pós-forense 12×12):** o descendente herda o conhecimento *validado* do ancestral — mapa espacial conhecido e habilidades validadas (como contexto da decisão, nunca como sequência de movimentos nem como decisão substituída) e habilidades refutadas (como evidência negativa) — com a proveniência preservada (o herdado distingue-se do observado diretamente e não vira experiência pessoal nem competência própria do herdeiro). **Não** se herdam pontuação acumulada, rota pronta até B, sequência fixa de movimentos, solução automática nem recompensas já recebidas pelo ancestral. A célula de B e de qualquer alvo de objetivo nunca viajam na herança.
+- **Compartilhamento de B (Fase E, missão pós-forense 12×12):** quando a descoberta de B é validada por duas fontes individuais distintas, a célula de B passa a ser conhecimento espacial da POPULAÇÃO — o episódio a semeia no mapa individual (origem `"memory"`), e os nascimentos seguintes já a conhecem. A partilha é só a célula: sem rota, sequência de movimentos, direção, vetor ou teleporte automático; e nunca chega ao indivíduo por sensor ou memória individual antes da descoberta legítima.
 - Uma tentativa legítima de exploração nunca pode ser penalizada apenas porque não encontrou B. Comportamento improdutivo exige evidência própria e contextual, independente do sucesso da missão.
+
+### Critério oficial de seleção (missão-primeiro, estável)
+
+A seleção evolutiva usa o ranking **estável missão-primeiro** (``ranking_mode="stable"``, o padrão oficial): conclusão da missão > marcos da missão concluídos (chave > porta > exploração) > competências validadas (sucessos comprovados e repetidos, nunca tentativas) > descobertas individuais por identidade > células distintas visitadas > sobrevivência, mortes, caminhos errados, passos e novidade genética como desempates. O score bruto — incluindo as recompensas de descoberta e o +100 da conclusão — é registrado para auditoria, mas **não** decide a seleção: recompensas não-estacionárias e esgotáveis não podem ordenar a população, e um clone não herda a recompensa de novidade da geração anterior. A exploração continua sendo pontuada e reconhecida; o que o critério impede é que acumular novidades (sobretudo numa região pequena) domine a seleção acima da missão.
 
 ## 5. Regra de obediência permanente
 
@@ -89,6 +109,23 @@ As quatro regras anteriores são obrigatórias em todo o projeto:
 4. Exploração como processo central, mantendo a missão principal como objetivo final sem usá-la para julgar a exploração.
 
 Toda implementação, refatoração, experimento, teste, documentação e decisão técnica deve respeitar essas regras. Se o código atual, um teste ou uma proposta entrar em conflito com elas, o conflito deve ser registrado e corrigido. Não alterar silenciosamente as regras para acomodar uma implementação.
+
+## 6. Persistência durável dos artefatos (Fase F, missão pós-forense 12×12)
+
+- **Nenhum dado de experimento vive em armazenamento temporário.** Memória coletiva, genealogia, trajetórias, eventos, genomas, claims e estado temporal (diário de recuperação) são persistidos num diretório durável único por experimento (ver `persistence/experiment_artifacts.py`): `memory/collective.sqlite3`, `generations/` (checkpoints com genomas + `parent_ids` + genealogia), `episodes/episode-memory.sqlite3` (trajetórias e eventos) e `run_logs/` (diário). Um diretório em tmpfs/ramfs (`/tmp`) é recusado por padrão — foi assim que o SQLite da memória coletiva e o run.log do experimento 12×12 se perderam, e os dados perdidos não têm fonte de recuperação.
+- **A recusa de tmpfs só é contornada por declaração explícita do operador** (`allow_ephemeral=True` / `--allow-ephemeral-memory-dir`), que aceita a perda. Testes usam-na porque o `tmp_path` do pytest vive em tmpfs; produção nunca a usa por omissão.
+- **A rodada termina com checkpoint do WAL e manifesto** (`manifest.json`: SHA-256 e tamanhos dos ficheiros, contagens por tabela, `knowledge_version`): sem checkpoint, copiar o `.sqlite3` copia um banco incompleto, porque o conteúdo confirmado vive no ficheiro `-wal`.
+- **Desempenho sem perda de consistência:** as gravações da memória coletiva são loteadas por rodada (1 transação por tick) sobre uma conexão persistente, e a versão do conhecimento é incremental (O(1)); o `synchronous` continua FULL e cada operação fora de uma rodada continua confirmada na hora. Nenhuma informação é removida para poupar memória ou tempo.
+
+## 7. Isolamento entre experimentos (namespace)
+
+O isolamento entre experimentos é uma **invariante arquitetural**: o conhecimento, o histórico e as mensagens de um experimento nunca podem ser servidos como conhecimento de outro experimento, nem por abertura direta nem pelo fluxo gerenciado (`CoreService`).
+
+- **Banco legado com histórico não pode receber experiment_id retroativamente; use um banco isolado.**
+- Um banco já carimbado com um `experiment_id` só pode ser aberto por esse mesmo experimento; abrir com outro `experiment_id` é recusado.
+- Um banco legado **sem histórico** (tabelas vazias) pode receber o carimbo do experimento na abertura — a política aditiva: usar bancos legados sem identidade continua permitido, só é proibido anexar-lhes uma identidade retroativamente quando já têm histórico.
+- **Não existe exceção automática de adoção legada.** Nenhum parâmetro, flag, configuração ou variável de ambiente no fluxo gerenciado dispensa esta regra. Se um banco legado com histórico precisar de ser reutilizado, isso só pode acontecer por uma migração explícita futura — ferramenta de operador separada, fora do fluxo gerenciado, com proveniência declarada e registo — nunca por adoção silenciosa na abertura.
+- A rejeição não destrói dados: o arquivo original fica intacto; o operador pode movê-lo para fora do diretório do experimento ou apagá-lo para começar limpo.
 
 ## Como usar este documento
 

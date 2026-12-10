@@ -24,7 +24,18 @@ class Collectible:
 class DoorState:
     is_open: bool = False
     required_key_id: str = ""
+    # Fase E (semântica chave/porta): destrancar ≠ abrir. ``None`` deriva
+    # no ``__post_init__`` — porta sem chave exigida nasce destrancada;
+    # porta com chave nasce trancada (mesmo que fechada); porta aberta
+    # nasce destrancada. Um valor explícito (p.ex. restaurado de um
+    # snapshot) é respeitado: destrancada + fechada é um estado legítimo
+    # (a chave já foi usada, a porta ainda não foi aberta).
+    is_unlocked: bool | None = None
     entity_id: EntityId | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        if self.is_unlocked is None:
+            self.is_unlocked = self.is_open or not self.required_key_id
 
     def on_attach(self, entity_id: EntityId) -> None:
         self.entity_id = entity_id

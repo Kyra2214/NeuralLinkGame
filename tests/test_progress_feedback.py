@@ -82,13 +82,14 @@ def test_new_life_cannot_query_episode_saved_by_another_individual(tmp_path):
 
 
 
-def test_first_global_spatial_discovery_awards_two_points():
+def test_first_global_spatial_discovery_awards_one_point():
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="cell-explorer")
     episode.discovery_classifier = lambda *args, **kwargs: True
 
     episode.step((1.0, 0.0))
 
-    assert episode.score_tracker.score == 2
+    # Fase B: a área vale +1 na tabela oficial (antes, +2).
+    assert episode.score_tracker.score == 1
     assert any(
         event.kind == "discovery.new" for event in episode.score_tracker.events
     )
@@ -257,6 +258,11 @@ def test_ten_consecutive_idle_steps_apply_fifty_point_inactivity_penalty():
     # do mapa no primeiro tick. Posiciona o agente em área livre para isolar
     # exatamente dez passos sem movimento, sem contar essa correção de borda.
     episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
+    # Fase C: o teleporte não é movimento — a janela de progresso (10 ticks)
+    # recomeça na posição nova, senão o salto do nascimento conta como
+    # progresso e atrasa o -50 em 10 ticks.
+    episode._recent_positions.clear()
+    episode._recent_positions.append(Vector2(1.0, 200.0))
     body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)

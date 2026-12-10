@@ -26,6 +26,11 @@ AUTH = issue_evaluator_authorization()
 
 
 def _validated(memory, marker, *, prefix, context_id):
+    # Fase B (2026-12-09): a descoberta usa o tipo "item-collected" (+2
+    # na tabela oficial). O id sintético anterior ("note-...") não tem
+    # valor oficial e, pela regra 10, não gera claim — estes testes
+    # verificam o isolamento entre experimentos, não o valor.
+    discovery_id = f"item-collected:phase-a:1:note-{marker}"
     meta = {
         "state": {"sensor": [0.1]},
         "action": {"move": [1.0, 0.0]},
@@ -33,7 +38,7 @@ def _validated(memory, marker, *, prefix, context_id):
     }
     for who in ("a", "b"):
         memory.classify_and_record(
-            f"note-{marker}",
+            discovery_id,
             phase_id="phase-a",
             phase_revision=1,
             individual_id=f"{prefix}-{who}",
@@ -45,7 +50,7 @@ def _validated(memory, marker, *, prefix, context_id):
             validated=True,
         )
     assert memory.is_validated(
-        f"note-{marker}", phase_id="phase-a", phase_revision=1, context_id=context_id
+        discovery_id, phase_id="phase-a", phase_revision=1, context_id=context_id
     )
 
 

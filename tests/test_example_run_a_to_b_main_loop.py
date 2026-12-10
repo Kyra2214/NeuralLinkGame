@@ -282,6 +282,9 @@ def launch(tmp_path, *, population=2, steps=1, extra=()):
     out = tmp_path / "run" / "result.json"
     mem = tmp_path / "run" / "memory"
     argv = ["--output", str(out), "--memory-dir", str(mem),
+            # Fase F: os testes correm em tmpfs (pytest tmp_path) e aceitam
+            # explicitamente a perda; a produção recusa-a.
+            "--allow-ephemeral-memory-dir",
             "--population-size", str(population), "--max-population-steps", str(steps), *extra]
     code = mod.main(argv)
     return code, out
@@ -699,6 +702,7 @@ def test_scope_receives_the_exception_and_the_error_propagates(tmp_path, env, mo
     out = tmp_path / "run" / "result.json"
     with pytest.raises(RuntimeError, match="falha"):
         mod.main(["--output", str(out), "--memory-dir", str(tmp_path / "run" / "memory"),
+                  "--allow-ephemeral-memory-dir",
                   "--population-size", "1", "--max-population-steps", "5"])
     assert not out.exists()
     assert log[0] == "enter" and log[-1][0] == "exit"
@@ -763,6 +767,9 @@ def test_nonempty_memory_directory_is_refused_without_modification(tmp_path):
             "--experiment-id", "second-experiment", "--population-size", "1",
             "--max-population-steps", "1", "--output", str(output),
             "--memory-dir", str(memory),
+            # Fase F: sem isto, a recusa seria por tmpfs e não pelo
+            # diretório não vazio — o que este teste quer provar.
+            "--allow-ephemeral-memory-dir",
         ])
     assert error.value.code == 2
     assert sentinel.read_text(encoding="utf-8") == "existing experiment data"

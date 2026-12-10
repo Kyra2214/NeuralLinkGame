@@ -176,10 +176,18 @@ def test_lineage_returns_a_tuple_and_ignores_unrelated_entries():
 
 # --------------------------------------------------- _apply_pending_discovery_rewards
 def _claim(memory, name, author, author_episode, context="sector-a", tick=10):
-    """Cria uma recompensa pendente (autor + confirmação independente)."""
+    """Cria uma recompensa pendente (autor + confirmação independente).
+
+    Fase B (2026-12-09): a descoberta usa o tipo "item-collected" (+2 na
+    tabela oficial). O nome sintético anterior ("route-1") não tem valor
+    oficial e, pela regra 10, não gera claim — estes testes verificam o
+    mecanismo de aplicação, não o valor.
+    """
+    discovery_id = f"item-collected:phase-a:1:{name}"
+
     def report(individual, episode, at):
         return memory.classify_and_record(
-            name, phase_id="phase-a", phase_revision=1, individual_id=individual,
+            discovery_id, phase_id="phase-a", phase_revision=1, individual_id=individual,
             generation=0, episode_id=episode, tick=at, context_id=context,
             metadata={
                 "state": {"sensor": [0.1, 0.2], "sample": at},

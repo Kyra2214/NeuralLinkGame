@@ -1,4 +1,6 @@
 """Armazenamento da memória coletiva: conexão persistente, transação por rodada e contadores."""
+import gc
+import hashlib
 import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -310,7 +312,15 @@ def test_world_knowledge_namespace_is_enforced_on_reopen(tmp_path):
         WorldKnowledgeMemory(path)
 
 
-def test_legacy_world_knowledge_history_requires_explicit_adoption(tmp_path):
+def test_legacy_world_knowledge_history_rejects_retroactive_namespace(tmp_path):
+    """F3.17 — fecho definitivo (fase D; inversão do teste anterior).
+
+    Antes, a adoção com o flag era o comportamento afirmado; agora a
+    abertura de um banco legado com histórico e um ``experiment_id`` novo é
+    recusada incondicionalmente (o parâmetro de adoção foi removido na
+    fase C) e o banco fica sem carimbo. O histórico continua legível sem
+    identidade (política aditiva do módulo 00-05).
+    """
     path = tmp_path / "legacy-world.sqlite3"
     legacy = WorldKnowledgeMemory(path)
     message_id = legacy.publish_message(
@@ -322,36 +332,190 @@ def test_legacy_world_knowledge_history_requires_explicit_adoption(tmp_path):
 
     with pytest.raises(ValueError, match="não pode receber experiment_id retroativamente"):
         WorldKnowledgeMemory(path, experiment_id="exp-a")
-
-    adopted = WorldKnowledgeMemory(
-        path, experiment_id="exp-a", allow_legacy_namespace_adoption=True
-    )
-    messages = adopted.read_messages(map_id=MAP_ID, reader_id="reader")
-    assert [message["message_id"] for message in messages] == [message_id]
-    assert messages[0]["payload"] == {"finding": "kept"}
-    adopted.close()
+    # Nem a tentativa falhada nem outra identidade carimbam o banco.
+    with pytest.raises(ValueError, match="não pode receber experiment_id retroativamente"):
+        WorldKnowledgeMemory(path, experiment_id="exp-b")
 
     with sqlite3.connect(path) as connection:
         assert connection.execute(
             "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
-        ).fetchone() == ("exp-a",)
+        ).fetchone() is None
         assert connection.execute(
             "SELECT COUNT(*) FROM collective_messages"
         ).fetchone() == (1,)
 
+    # Sem identidade, o histórico continua legível.
+    reopened = WorldKnowledgeMemory(path)
+    messages = reopened.read_messages(map_id=MAP_ID, reader_id="reader")
+    assert [message["message_id"] for message in messages] == [message_id]
+    assert messages[0]["payload"] == {"finding": "kept"}
+    reopened.close()
+
+
+def test_legacy_adoption_flag_removed_and_rejection_unconditional(tmp_path):
+    """F3.17 — fecho definitivo (fase D; reescrita do teste das guardas do flag).
+
+    As validações testadas antes (o flag exige ``experiment_id`` explícito;
+    a adoção exige um único arquivo) eram do parâmetro
+    ``allow_legacy_namespace_adoption``, removido na fase C — por isso já
+    não são testadas. O que este teste afirma agora:
+
+    1. o construtor já não aceita o kwarg (``TypeError`` — a superfície de
+       bypass deixou de existir em vez de ficar adormecida com default
+       ``False``);
+    2. a rejeição é incondicional: um banco legado com histórico é recusado
+       com ``experiment_id`` novo mesmo com ``chat_database_path`` distinto
+       (a antiga guarda de arquivo único também desapareceu, mas a recusa
+       não depende dela).
+    """
+    with pytest.raises(TypeError, match="allow_legacy_namespace_adoption"):
+        WorldKnowledgeMemory(
+            tmp_path / "world.sqlite3",
+            experiment_id="exp-a",
+            allow_legacy_namespace_adoption=True,
+        )
+
+    path = tmp_path / "legacy-chat.sqlite3"
+    legacy = WorldKnowledgeMemory(path)
+    legacy.record_cell_observation(
+        map_id=MAP_ID, cell_x=2, cell_y=0, attributes={"observed": True},
+        individual_id="legacy-agent", generation=0,
+        episode_id="legacy-episode", tick=1,
+    )
+    legacy.close()
+    with pytest.raises(ValueError, match="retroativamente"):
+        WorldKnowledgeMemory(
+            path,
+            chat_database_path=tmp_path / "chat.sqlite3",
+            experiment_id="exp-a",
+        )
+
+
+# ------------------------------------------------- F3.17 — fecho definitivo (fase D)
+# Matriz de namespace do grupo A: cada teste prova um caso da matriz da
+# fase B §8.2 / fase C §3, com bancos temporários (nunca bancos reais).
+
+
+def _legacy_with_history(path):
+    """Banco legado (sem experiment_id) com histórico: uma mensagem e uma observação."""
+    legacy = WorldKnowledgeMemory(path)
+    message_id = legacy.publish_message(
+        map_id=MAP_ID, sender_id="legacy-agent", generation=0,
+        episode_id="legacy-episode", tick=3, message_type="observation",
+        payload={"finding": "kept"},
+    )
+    legacy.record_cell_observation(
+        map_id=MAP_ID, cell_x=3, cell_y=4, attributes={"color": "green"},
+        individual_id="legacy-agent", generation=0,
+        episode_id="legacy-episode", tick=3,
+    )
+    legacy.close()
+    return message_id
+
+
+def test_f317_namespace_new_database_is_stamped_with_experiment(tmp_path):
+    """Grupo A.1 — banco novo recebe o namespace correto."""
+    path = tmp_path / "world.sqlite3"
+    memory = WorldKnowledgeMemory(path, experiment_id="exp-a")
+    memory.close()
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+        ).fetchone() == ("exp-a",)
+
+
+def test_f317_namespace_same_experiment_database_reopens(tmp_path):
+    """Grupo A.2 — banco do mesmo experimento pode ser reaberto (retomada legítima)."""
+    path = tmp_path / "world.sqlite3"
+    first = WorldKnowledgeMemory(path, experiment_id="exp-a")
+    _observe(first, 1)
+    first.close()
+    second = WorldKnowledgeMemory(path, experiment_id="exp-a")
+    assert _count(path, "cell_observations") == 1
+    second.close()
+
+
+def test_f317_namespace_other_experiment_database_is_refused(tmp_path):
+    """Grupo A.3 — banco de outro experimento é recusado."""
+    path = tmp_path / "world.sqlite3"
+    first = WorldKnowledgeMemory(path, experiment_id="exp-a")
+    first.close()
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path, experiment_id="exp-b")
+    with pytest.raises(ValueError, match="outro experimento"):
+        WorldKnowledgeMemory(path)
+
+
+def test_f317_namespace_legacy_database_without_history_is_stamped(tmp_path):
+    """Grupo A.4 — banco legado sem namespace e sem histórico segue o contrato: carimba.
+
+    Política aditiva do módulo 00-05, preservada pelo fecho: tabelas vazias
+    não são histórico, por isso a abertura com ``experiment_id`` carimba o
+    banco — e, depois de carimbado, outro experimento passa a ser recusado.
+    """
+    path = tmp_path / "legacy.sqlite3"
+    legacy = WorldKnowledgeMemory(path)  # tabelas criadas, sem histórico
+    legacy.close()
+    adopted = WorldKnowledgeMemory(path, experiment_id="exp-a")
+    adopted.close()
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+        ).fetchone() == ("exp-a",)
     with pytest.raises(ValueError, match="outro experimento"):
         WorldKnowledgeMemory(path, experiment_id="exp-b")
 
 
-def test_legacy_namespace_adoption_requires_explicit_single_database_context(tmp_path):
-    with pytest.raises(ValueError, match="experiment_id explícito"):
-        WorldKnowledgeMemory(
-            tmp_path / "world.sqlite3", allow_legacy_namespace_adoption=True
-        )
-    with pytest.raises(ValueError, match="um único arquivo"):
-        WorldKnowledgeMemory(
-            tmp_path / "world.sqlite3",
-            chat_database_path=tmp_path / "chat.sqlite3",
-            experiment_id="exp-a",
-            allow_legacy_namespace_adoption=True,
-        )
+def test_f317_namespace_legacy_database_with_history_is_refused(tmp_path):
+    """Grupo A.5 — banco legado sem namespace e com histórico é recusado."""
+    path = tmp_path / "legacy.sqlite3"
+    _legacy_with_history(path)
+    with pytest.raises(ValueError, match="retroativamente"):
+        WorldKnowledgeMemory(path, experiment_id="exp-a")
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+        ).fetchone() is None
+
+
+def test_f317_namespace_refusal_leaves_database_bytes_unchanged(tmp_path):
+    """Grupo A.6 — a recusa não altera o banco original (bytes/hash antes e depois)."""
+    path = tmp_path / "legacy.sqlite3"
+    _legacy_with_history(path)
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="retroativamente"):
+        WorldKnowledgeMemory(path, experiment_id="exp-a")
+    gc.collect()  # finaliza as conexões da abertura recusada
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+    assert not (tmp_path / "legacy.sqlite3-wal").exists()
+
+
+def test_f317_namespace_refusal_preserves_original_records(tmp_path):
+    """Grupo A.7 — conteúdo e registos originais permanecem íntegros após a recusa."""
+    path = tmp_path / "legacy.sqlite3"
+    message_id = _legacy_with_history(path)
+    with pytest.raises(ValueError, match="retroativamente"):
+        WorldKnowledgeMemory(path, experiment_id="exp-a")
+    gc.collect()  # finaliza as conexões da abertura recusada
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM collective_messages"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM cell_observations"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT value FROM world_knowledge_metadata WHERE key='experiment_id'"
+        ).fetchone() is None
+        payload_json = connection.execute(
+            "SELECT payload_json FROM collective_messages WHERE message_id=?",
+            (message_id,),
+        ).fetchone()[0]
+    assert json.loads(payload_json) == {"finding": "kept"}
+    # O banco continua utilizável sem identidade, com o histórico legível.
+    reopened = WorldKnowledgeMemory(path)
+    messages = reopened.read_messages(map_id=MAP_ID, reader_id="reader")
+    assert [message["message_id"] for message in messages] == [message_id]
+    cell = reopened.get_cell_knowledge(map_id=MAP_ID, cell_x=3, cell_y=4)
+    assert cell["attributes"]["color"]["value"] == "green"
+    reopened.close()

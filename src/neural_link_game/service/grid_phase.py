@@ -16,7 +16,7 @@ import unicodedata
 from math import ceil, cos, isfinite, radians, sin
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.objectives import ObjectiveDefinition, ObjectiveGraph, ObjectiveKind
@@ -500,6 +500,79 @@ def path_exists(cols: int, rows: int, start: GridCell, goal: GridCell, blocks: I
     return False
 
 
+def _rule_conditions(condition: Any) -> Iterator[dict[str, Any]]:
+    """Condição e subcondições aninhadas (``all``), para validação."""
+    if not isinstance(condition, dict):
+        return
+    yield condition
+    if condition.get("type") == "all":
+        for subcondition in condition.get("conditions") or []:
+            yield from _rule_conditions(subcondition)
+
+
+def _validate_key_door_links(blocks: list[GridBlock]) -> None:
+    """Valida pares chave/porta (Fase E, forense módulo 04).
+
+    Uma porta com ``key_id`` precisa de exatamente uma chave com o mesmo
+    id (par ambíguo ou inválido é erro de configuração, não mecânica de
+    jogo); nenhum ``key_id`` pode se repetir entre chaves. As regras da
+    própria porta não podem citar outra chave nem mirar outra porta:
+    ``has_item`` deve nomear o ``key_id`` da porta e ``open_door`` /
+    ``unlock_door`` devem mirar a própria porta. Portas sem ``key_id``
+    não exigem chave e não entram nesta validação.
+    """
+    keys_by_id: dict[str, list[int]] = {}
+    doors: list[tuple[int, GridBlock]] = []
+    for index, block in enumerate(blocks, start=1):
+        if block.block_type == "key":
+            keys_by_id.setdefault(str(block.properties["key_id"]), []).append(index)
+        elif block.block_type == "door":
+            doors.append((index, block))
+    for key_id, indices in keys_by_id.items():
+        if len(indices) > 1:
+            raise GridPhaseError(
+                f"key_id {key_id!r} repetido entre chaves (blocos "
+                + ", ".join(str(i) for i in indices)
+                + "); cada chave precisa de um id único."
+            )
+    for index, block in doors:
+        key_id = str(block.properties.get("key_id", ""))
+        if not key_id:
+            continue
+        if key_id not in keys_by_id:
+            raise GridPhaseError(
+                f"Porta block-{index:04d} exige a chave {key_id!r}, "
+                "mas nenhuma chave com esse id existe na fase."
+            )
+        own_id = f"block-{index:04d}"
+        for rule_index, rule in enumerate(block.properties.get("rules", [])):
+            if not isinstance(rule, dict):
+                continue
+            for condition in _rule_conditions(rule.get("condition")):
+                if (
+                    condition.get("type") == "has_item"
+                    and condition.get("item_id") != key_id
+                ):
+                    raise GridPhaseError(
+                        f"Regra {rule_index} da porta block-{index:04d} "
+                        f"cita a chave {condition.get('item_id')!r}, mas a "
+                        f"porta exige {key_id!r}."
+                    )
+            actions = rule.get("actions")
+            if not isinstance(actions, list):
+                continue
+            for action in actions:
+                if (
+                    isinstance(action, dict)
+                    and action.get("type") in {"open_door", "unlock_door"}
+                    and action.get("door_entity_id") != own_id
+                ):
+                    raise GridPhaseError(
+                        f"Regra {rule_index} da porta block-{index:04d} "
+                        f"mira a porta {action.get('door_entity_id')!r}."
+                    )
+
+
 def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) -> tuple[PhaseDocument, bool]:
     """Converte o rascunho da grade em ``PhaseDocument``. Devolve ``(fase, ha_caminho_entre_A_e_B)``."""
     name = params.get("name")
@@ -598,6 +671,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             for other_index, other in enumerate(blocks[:index]):
                 if _blocks_overlap(block, other):
                     raise GridPhaseError(f"Blocos {other_index + 1} e {index + 1} se sobrepõem.")
+    _validate_key_door_links(blocks)
 
     requested_id = params.get("phase_id")
     phase_id = requested_id if isinstance(requested_id, str) and requested_id else unique_phase_id(

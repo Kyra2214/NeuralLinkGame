@@ -83,7 +83,8 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
             legacy["body"].pop(key, None)
         restored = IndividualSnapshot.from_dict(legacy).instantiate()
         self.assertEqual(restored.body_id, "circle_v1")
-        self.assertEqual(restored.body_profile.observation_size, 23)
+        # Fase E: a interface padrão passa de 23 para 24 entradas.
+        self.assertEqual(restored.body_profile.observation_size, 24)
 
 
     def test_skill_transfer_registry_checks_source_and_target_interfaces(self):

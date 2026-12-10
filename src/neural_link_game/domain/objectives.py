@@ -46,6 +46,13 @@ class ObjectiveDefinition:
     postconditions: tuple[ObjectiveCondition, ...] = ()
     precondition_mode: str = "all"
     postcondition_mode: str = "all"
+    # Fase E (decisão P2-3, REGRAS §3.3): como um objetivo REACH é
+    # satisfeito. "radius" (padrão, legado) aceita o centro do agente
+    # dentro de raio_do_alvo + raio_do_agente; "cell" exige o centro do
+    # agente dentro da célula semântica 1×1 do alvo — concluir passa a
+    # implicar entrar efetivamente na célula de B, sem colidir com a
+    # métrica de cobertura. Só REACH usa este campo.
+    reach_mode: str = "radius"
 
 
 @dataclass(slots=True)
@@ -75,6 +82,8 @@ class ObjectiveGraph:
                 raise ValueError("precondition_mode deve ser all ou any.")
             if objective.postcondition_mode not in {"all", "any"}:
                 raise ValueError("postcondition_mode deve ser all ou any.")
+            if objective.reach_mode not in {"radius", "cell"}:
+                raise ValueError("reach_mode deve ser radius ou cell.")
             if len(objective.prerequisites) != len(set(objective.prerequisites)):
                 raise ValueError(f"Pré-requisitos duplicados no objetivo {objective.objective_id}.")
             missing = set(objective.prerequisites) - known
@@ -108,6 +117,7 @@ class ObjectiveGraph:
                     "prerequisites": list(item.prerequisites),
                     "precondition_mode": item.precondition_mode,
                     "postcondition_mode": item.postcondition_mode,
+                    "reach_mode": item.reach_mode,
                     "preconditions": [condition_to_dict(c) for c in item.preconditions],
                     "postconditions": [condition_to_dict(c) for c in item.postconditions],
                 }
@@ -140,6 +150,7 @@ class ObjectiveGraph:
                 postconditions=tuple(condition_from_dict(c) for c in item.get("postconditions", ())),
                 precondition_mode=item.get("precondition_mode", "all"),
                 postcondition_mode=item.get("postcondition_mode", "all"),
+                reach_mode=item.get("reach_mode", "radius"),
             )
             for item in data.get("objectives", [])
         ]

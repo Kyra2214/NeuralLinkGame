@@ -165,7 +165,7 @@ def test_late_independent_validation_resets_pressure_without_duplicate_bonus(tmp
     payload = rewards[0]["payload"]
     assert "state" not in payload and "action" not in payload
     assert "cell" not in json.dumps(payload)
-    assert rewards[0]["amount"] == 2
+    assert rewards[0]["amount"] == 1  # área na tabela oficial (Fase B)
 
 
 # 4 ----------------------------------------------------------------------------------------------
@@ -367,6 +367,9 @@ def test_runner_smoke_with_three_individuals_and_hundred_rounds(tmp_path):
         "--experiment-id", "integration-check",
         "--penalty-regime", "contextual",
         "--output", str(output), "--memory-dir", str(tmp_path / "mem"),
+        # Fase F: o diretório de teste vive em tmpfs (pytest tmp_path) —
+        # o smoke aceita explicitamente a perda; a produção recusa-a.
+        "--allow-ephemeral-memory-dir",
     ])
     assert code in (0, 1)  # 0: alguém venceu; 1: sem vencedor nas rodadas do smoke
     assert output.exists()

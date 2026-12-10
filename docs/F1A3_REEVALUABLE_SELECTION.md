@@ -3,6 +3,15 @@
 **Estado:** concluído e integrado na `main`; a métrica não usa distância até B.
 **Escopo:** chave de seleção do modo `ranking_mode="stable"`
 
+> **Atualização — Fase B (2026-12-09):** a chave reavaliável ganhou dois
+> componentes, antes da contagem de descobertas — marcos da missão
+> concluídos e competências validadas — e o modo `"stable"` passou a ser
+> o padrão oficial (decisão P0-1 da forense 12×12; detalhes e justificativa
+> em `docs/forense-12x12/fase-B-pontuacao-selecao.md`). A ordem passou a
+> ser: conclusão > marcos > competências > descobertas > células distintas
+> > sobrevivência/mortes/caminhos/passos/novidade genética. O restante do
+> contrato (sem distância até B, score bruto só para auditoria) não mudou.
+
 ## Objetivo
 
 Impedir que a seleção evolutiva use recompensas cujo valor depende do estado global compartilhado entre gerações. O score bruto continua sendo preservado para auditoria, relatórios e compatibilidade histórica, mas não decide a seleção no modo estável.

@@ -152,13 +152,29 @@ def test_reevaluable_key_uses_discovery_identity_not_global_reward_kind():
     assert first_item.fitness_key == first_item.reevaluable_fitness
 
 
-def test_default_mode_keeps_historical_key_shape():
+def test_historical_score_mode_keeps_key_shape():
+    """O modo legado "score" mantém o formato histórico da chave.
+
+    Fase B: o padrão do avaliador passou a ser "stable"; o modo "score"
+    é legado e precisa ser pedido explicitamente.
+    """
+    population = _population()
+    for member in population.members:
+        _finish(member, events=[("discovery.new", 4)], cells=1)
+    result = PopulationEvaluator(ranking_mode="score").evaluate(population)
+    assert len(result.best.fitness_key) == 7
+    assert result.best.fitness_key[0] == 4
+
+
+def test_default_mode_is_stable_mission_first():
+    """O padrão oficial é o ranking estável missão-primeiro (Fase B, P0-1)."""
     population = _population()
     for member in population.members:
         _finish(member, events=[("discovery.new", 4)], cells=1)
     result = PopulationEvaluator().evaluate(population)
-    assert len(result.best.fitness_key) == 7
-    assert result.best.fitness_key[0] == 4
+    assert result.best.fitness_key == result.best.reevaluable_fitness
+    assert result.best.fitness_key[0] == 0  # ninguém concluiu
+    assert result.best.fitness_key[1] == 0.0
 
 
 def test_invalid_ranking_mode_is_rejected():

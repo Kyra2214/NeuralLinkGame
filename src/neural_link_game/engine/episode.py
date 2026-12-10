@@ -1,5 +1,6 @@
 """Execução headless de episódios de referência."""
 
+from collections import deque
 from dataclasses import dataclass
 from math import hypot
 from typing import TYPE_CHECKING
@@ -24,11 +25,14 @@ from neural_link_game.domain.objectives import (
 )
 from neural_link_game.contracts import BrainPort
 from neural_link_game.engine.events import AccessClass, issue_evaluator_authorization
+from neural_link_game.engine.entity import is_goal_entity
 from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
     cell_center_world,
+    minicell_to_grid_cell,
     world_to_cell,
+    world_to_grid_cell,
 )
 from neural_link_game.engine.individual_map import (
     MAP_FEATURE_COUNT,
@@ -83,6 +87,36 @@ OFFER_AGE_NORMALIZATION_TICKS = 400
 OFFER_PENDING_SATURATION = 5
 
 PENALTY_REGIMES = ("legacy", "contextual")
+
+# Fase C — aprendizagem individual (missão pós-forense 12×12):
+# - STAGNATION_FEATURE_COUNT: entradas de estagnação na observação neural.
+# - STAGNATION_CELL_LIMIT_TICKS: limite de ticks na mesma célula semântica
+#   1×1 para "moving_without_progress" (Fase A; travessia medida em sonda:
+#   10 ticks ortogonal, 14 diagonal — 20 é conservador, com margem).
+# - INACTIVITY_WINDOW_TICKS / INACTIVITY_PROGRESS_DISTANCE: a inatividade é
+#   medida por PROGRESSO LÍQUIDO na janela, não por deslocamento bruto do
+#   tick (ver step()): deslocamento líquido >= 0,3 unidades em 10 ticks
+#   (medido em sonda: ruído sem progresso <= 0,200 — oscilação, deslize
+#   raso, empurrão reto; viagem real >= 0,510 — andar, deslize diagonal,
+#   circular) ou interação relevante no tick.
+STAGNATION_FEATURE_COUNT = 4
+STAGNATION_CELL_LIMIT_TICKS = 20
+STAGNATION_STATIONARY_LIMIT_TICKS = 10
+STAGNATION_COLLISION_LIMIT_TICKS = 10
+INACTIVITY_WINDOW_TICKS = 10
+INACTIVITY_PROGRESS_DISTANCE = 0.3
+
+# Fase E — mundo e interações (missão pós-forense 12×12):
+# - ENEMY_FOUND_DISTANCE: um inimigo a esta distância do agente é
+#   "descoberto" (primeira vez por vida/inimigo) — o envelope de
+#   percepção do sensor de proximidade (max_distance 8,0).
+# - FINAL_POINT_RECHECK_TICKS: a célula de B validada é re-verificada
+#   no máximo 1× a cada N ticks (o custo é uma consulta indexada).
+# - TELEPORT_HARM_WINDOW_TICKS: janela para atribuir dano/morte a um
+#   teleporte recente (correlação, não causalidade provada).
+ENEMY_FOUND_DISTANCE = 8.0
+FINAL_POINT_RECHECK_TICKS = 25
+TELEPORT_HARM_WINDOW_TICKS = 10
 
 
 # Chaves que denotam a identidade espacial de um registro — a célula de que
@@ -473,6 +507,26 @@ class EpisodeRunner:
         )
         self._stationary_steps = 0
         self._stationary_penalty_applied = False
+        # Fase C: progresso líquido da inatividade — posições dos últimos
+        # INACTIVITY_WINDOW_TICKS passos (mais a posição de nascimento como
+        # referência inicial). O deslocamento líquido é |posição atual -
+        # posição há 10 ticks|; ver step().
+        self._recent_positions: deque[Vector2] = deque(
+            [self.agent.transform.position],
+            maxlen=INACTIVITY_WINDOW_TICKS + 1,
+        )
+        # Estagnação observável (Fase A, diagnóstico — sem punição, sem
+        # exigir deslocamento): contadores por tick para o sinal de
+        # estagnação. ``_consecutive_collision_ticks`` conta ticks seguidos
+        # com colisão do agente; ``_ticks_in_current_grid_cell`` conta
+        # ticks seguidos na mesma célula semântica 1×1; a interação
+        # relevante do último tick distingue ação sem deslocamento de
+        # parada. Só leitura externa via ``stagnation_signal``.
+        self._consecutive_collision_ticks = 0
+        self._current_grid_cell: tuple[int, int] | None = None
+        self._ticks_in_current_grid_cell = 0
+        self._last_tick_relevant_interaction = False
+        self._last_tick_collided = False
         # Última ação física e deslocamento: diagnóstico leve do ciclo decisão→movimento.
         self.last_observation_norm: float | None = None
         self.last_neural_action: tuple[float, ...] | None = None
@@ -534,6 +588,10 @@ class EpisodeRunner:
         self.spatial_chat_decision_enabled = False
         # Sensor de mapa individual: 20 entradas derivadas somente do mapa conhecido por esta vida.
         self.individual_map_sensor_enabled = False
+        # Fase C: features de estagnação na observação neural (4 entradas —
+        # ver _stagnation_features). Desligado por padrão: muda a interface
+        # do cérebro e só é ligado pela fiação de aprendizagem individual.
+        self.stagnation_features_enabled = False
         # Decisão enriquecida sobre ofertas espaciais: 5 entradas finais e escolha sobre a oferta em vista.
         self.spatial_chat_enriched_enabled = False
         self._viewed_offer_id: int | None = None
@@ -548,6 +606,51 @@ class EpisodeRunner:
         # contenha o alvo de um objetivo é secreta, qualquer que seja a
         # missão — não há regra específica para A→B nem para uma fase.
         self._secret_cells_cache: frozenset[tuple[int, int]] | None = None
+        # Fase B (B_FOUND): células semânticas que contêm o ponto final B
+        # (alvo de objetivo REACH que é entidade de chegada), calculadas
+        # sob demanda e cacheadas em _goal_semantic_cells_cache; e se esta
+        # vida já relatou ter encontrado B (uma única vez por vida).
+        self._goal_semantic_cells_cache: frozenset[tuple[int, int]] | None = None
+        self._goal_found_reported = False
+        # Fase E — funil da missão e métricas de teleporte (diagnóstico,
+        # não seleção): ticks do primeiro marco de cada estado — chave
+        # coletada, porta destrancada, porta aberta, chegada à porta,
+        # travessia da porta, B_FOUND, B_ENTERED. None = o marco ainda
+        # não aconteceu nesta vida. Uso ≠ útil ≠ seguro: os contadores
+        # de teleporte separam usos, usos para região desconhecida e
+        # danos/mortes até 10 ticks após um teleporte (correlação, não
+        # causalidade provada — ver o relatório da fase).
+        self._mission_funnel: dict[str, int | None] = {
+            "key_collected_tick": None,
+            "door_unlocked_tick": None,
+            "door_opened_tick": None,
+            "door_approached_tick": None,
+            "door_crossed_tick": None,
+            "goal_found_tick": None,
+            "goal_entered_tick": None,
+        }
+        self._key_entity_ids = frozenset(
+            entity.entity_id for entity in self.phase.entities
+            if entity.entity_type == "key"
+        )
+        self._door_entity_ids = frozenset(
+            entity.entity_id for entity in self.phase.entities
+            if entity.entity_type == "door"
+        )
+        self._door_cells = frozenset(
+            world_to_grid_cell(
+                entity.transform.position.x, entity.transform.position.y
+            )
+            for entity in self.phase.entities
+            if entity.entity_type == "door"
+        )
+        self._enemies_seen: set[str] = set()
+        self._items_used_reported: set[str] = set()
+        self._teleport_uses = 0
+        self._teleport_uses_to_unknown_region = 0
+        self._teleport_harm_within_10_ticks = 0
+        self._last_teleport_tick: int | None = None
+        self._final_point_check_tick = 0
         # Planejamento contextual (D8/D9): saída neural plan_mode, janela de 10 passos e penalidade por repetição.
         self.contextual_planning_enabled = False
         self.planning_penalty = -1
@@ -689,6 +792,8 @@ class EpisodeRunner:
             values = tuple(values) + (
                 1.0 if self._pending_collective_publications else 0.0,
             )
+        if self.stagnation_features_enabled:
+            values = tuple(values) + self._stagnation_features()
         # Consulta de contrato em observe() (módulo 07): a interface atual
         # precisa continuar idêntica àquela para a qual o cérebro conectado
         # foi construído. Uma flag ligada depois do attach sem expansão do
@@ -726,6 +831,7 @@ class EpisodeRunner:
             + (3 if self.spatial_chat_decision_enabled else 0)
             + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
             + (1 if self.collective_publish_decision_enabled else 0)
+            + (STAGNATION_FEATURE_COUNT if self.stagnation_features_enabled else 0)
         )
 
     def observation_extra_layout(self) -> tuple[dict[str, Any], ...]:
@@ -743,6 +849,8 @@ class EpisodeRunner:
             layout.append({"name": "spatial_offer_context", "width": OFFER_CONTEXT_FEATURE_COUNT})
         if self.collective_publish_decision_enabled:
             layout.append({"name": "collective_publish", "width": 1})
+        if self.stagnation_features_enabled:
+            layout.append({"name": "stagnation", "width": STAGNATION_FEATURE_COUNT})
         return tuple(layout)
 
     def observation_interface(self) -> dict[str, Any]:
@@ -778,6 +886,8 @@ class EpisodeRunner:
             layout.append({"name": "spatial_offer_context", "output_size": OFFER_CONTEXT_FEATURE_COUNT})
         if self.collective_publish_decision_enabled:
             layout.append({"name": "collective_publish_pending", "output_size": 1})
+        if self.stagnation_features_enabled:
+            layout.append({"name": "stagnation", "output_size": STAGNATION_FEATURE_COUNT})
         return layout
 
     @property
@@ -822,6 +932,148 @@ class EpisodeRunner:
             self._secret_cells_cache = cached
         return cached
 
+    def _secret_semantic_cells(self) -> frozenset[tuple[int, int]]:
+        """Células semânticas 1×1 que contêm uma célula secreta de objetivo.
+
+        Fase A: a identidade da descoberta espacial é a célula semântica,
+        por isso o portão de segredo também é semântico — publicar a
+        célula semântica de B revelaria B na granularidade da descoberta.
+        Toda a célula semântica que contém um alvo de objetivo é secreta
+        para descobertas; a visita em si continua na experiência do
+        próprio indivíduo (ExperienceStep/learning_memory), que não passa
+        por aqui.
+        """
+        return frozenset(
+            minicell_to_grid_cell(cell) for cell in self._secret_cells()
+        )
+
+    def _goal_semantic_cells(self) -> frozenset[tuple[int, int]]:
+        """Células semânticas 1×1 que contêm o ponto final B (Fase B).
+
+        Só os alvos de objetivos REACH que são entidades de chegada
+        (``is_goal_entity``) contam: a chave e a porta têm células
+        secretas, mas não são B. O conjunto é usado só para detectar o
+        evento B_FOUND — entrar na célula de B — e nunca é publicado:
+        a célula vai na consequência do registro ``final-point-found``
+        na memória coletiva (Fase E), nunca no bus nem na visão do
+        agente, e o portão de segredo espacial continua bloqueando a
+        publicação da célula em si como descoberta espacial.
+        """
+        cached = self._goal_semantic_cells_cache
+        if cached is None:
+            entities = {entity.entity_id: entity for entity in self.phase.entities}
+            cells: set[tuple[int, int]] = set()
+            for objective in self.phase.objectives.objectives:
+                if objective.kind != ObjectiveKind.REACH:
+                    continue
+                target = entities.get(objective.target_entity_id)
+                if target is None or not is_goal_entity(target):
+                    continue
+                cells.add(
+                    minicell_to_grid_cell(
+                        world_to_cell(
+                            target.transform.position.x,
+                            target.transform.position.y,
+                        )
+                    )
+                )
+            cached = frozenset(cells)
+            self._goal_semantic_cells_cache = cached
+        return cached
+
+    def _report_goal_found(self, decision_context_id: str, *, observation: Any, action: Any) -> None:
+        """Relata B_FOUND uma única vez por vida (Fase B, +50 na tabela).
+
+        Encontrar ≠ concluir (regra 7): entrar na célula semântica de B
+        registra a descoberta da localização; a conclusão (B_ENTERED,
+        +100) é outro evento — a ``phase-solution`` na vitória. Os dois
+        podem acontecer no mesmo tick (entrar em B com os pré-requisitos
+        cumpridos vence no mesmo passo) e continuam sendo dois registros
+        distintos. A descoberta não carrega coordenadas em nenhuma parte
+        pública: o id é ``final-point-found:<fase>:<revisão>`` (o token
+        "goal" é segredo de missão e não pode viajar no id) e a observação
+        é a do agente — os sensores ignoram a entidade de chegada, então
+        ela não revela B. A célula viaja como parâmetro dedicado
+        (Fase E) até a coluna ``spatial_cell_json`` da memória coletiva —
+        nunca na consequência, no payload, no bus ou na memória
+        individual — e só o episódio (avaliador) a lê de volta por
+        ``validated_final_point`` para semear o mapa da população.
+        """
+        if self._goal_found_reported:
+            return
+        # Fase G: o funil é diagnóstico do episódio, não da memória
+        # coletiva — entrar na célula de B é o marco, com ou sem
+        # classificador ligado. Só o RELATO continua a exigi-lo.
+        if self._mission_funnel["goal_found_tick"] is None:
+            self._mission_funnel["goal_found_tick"] = self.world.tick
+        if self.discovery_classifier is None or not decision_context_id:
+            return
+        self._goal_found_reported = True
+        position = self.agent.transform.position
+        cell = minicell_to_grid_cell(world_to_cell(position.x, position.y))
+        self.report_discovery(
+            f"final-point-found:{self.phase.phase_id}:{self.phase.revision}",
+            context_id=decision_context_id,
+            metadata={
+                "state": list(observation),
+                "action": list(action),
+                "consequence": {
+                    "event": "final-point-found",
+                    "tick": self.world.tick,
+                },
+            },
+            spatial_cell=cell,
+        )
+        # Se este relato foi a segunda fonte, o registro acabou de
+        # validar — a semeadura imediata entrega a célula ao próprio
+        # descobridor pelo mesmo canal coletivo dos demais.
+        self._seed_validated_final_point()
+
+    def _seed_validated_final_point(self) -> bool:
+        """Semeia a célula de B no mapa individual a partir do registro validado (Fase E).
+
+        Retorna True quando a célula passou a ser conhecida (ou já era).
+        Só o episódio (avaliador) lê a célula bruta, pela capability do
+        avaliador; o mapa recebe só a célula, com origem ``"memory"`` —
+        conhecimento espacial, não rota, direção ou vetor. O mapa do
+        descobridor continua sem a célula por visita (o portão do módulo
+        04 é mantido em ``_record_spatial_visit``); a partilha é o canal
+        coletivo, após validação por duas fontes.
+
+        Granularidade: o mapa individual é de MINICÉLULAS (10× por
+        célula semântica) — a célula semântica de B é semeada como as
+        suas 100 minicélulas. Semear a coordenada semântica diretamente
+        marcaria o lugar errado (a minicélula (7, 0) é o mundo (0,7;
+        0,0), não a célula (7, 0)).
+        """
+        collective_memory = getattr(self, "collective_memory", None)
+        seed = getattr(collective_memory, "validated_final_point", None)
+        if seed is None:
+            return False
+        try:
+            point = seed(
+                phase_id=self.phase.phase_id,
+                phase_revision=self.phase.revision,
+                authorization=self._evaluator_authorization,
+            )
+        except (ValueError, KeyError):
+            return False
+        if point is None:
+            return False
+        cells = (
+            (mx, my)
+            for mx in range(
+                point[0] * MINI_GRID_SUBDIVISIONS,
+                (point[0] + 1) * MINI_GRID_SUBDIVISIONS,
+            )
+            for my in range(
+                point[1] * MINI_GRID_SUBDIVISIONS,
+                (point[1] + 1) * MINI_GRID_SUBDIVISIONS,
+            )
+        )
+        self._individual_map.add_known_many(cells, origin="memory")
+        return True
+
     def _ensure_individual_map_seeded(self) -> None:
         """Carrega herança, memória própria e chat aceito uma única vez; depois é incremental."""
         if self._individual_map_seeded:
@@ -841,13 +1093,45 @@ class EpisodeRunner:
             # {"x", "y"} semeava, e o conhecimento legítimo se perdia.
             for cell in _extract_cell_coordinates(payload):
                 self._individual_map.add_known(cell)
+        # Fase E: a célula de B, quando já validada pela população, é
+        # semeada aqui também (origem "memory") — o nascimento seguinte
+        # já conhece B sem precisar redescobri-lo.
+        self._final_point_check_tick = self.world.tick
+        self._seed_validated_final_point()
 
     def _individual_map_features(self) -> tuple[float, ...]:
         self._ensure_individual_map_seeded()
+        # Fase E: a célula de B validada durante esta vida é re-verificada
+        # no máximo 1× a cada FINAL_POINT_RECHECK_TICKS ticks — dentro da
+        # mesma geração, só quem ainda relata descobertas a recebe em
+        # vida; os demais a recebem no nascimento seguinte.
+        if self.world.tick - self._final_point_check_tick >= FINAL_POINT_RECHECK_TICKS:
+            self._final_point_check_tick = self.world.tick
+            self._seed_validated_final_point()
         position = self.agent.transform.position
         return self._individual_map.features(
             position.x * MINI_GRID_SUBDIVISIONS,
             position.y * MINI_GRID_SUBDIVISIONS,
+        )
+
+    def _stagnation_features(self) -> tuple[float, ...]:
+        """Estagnação como contexto neural (Fase C, 4 entradas).
+
+        O sinal é o do tick anterior (``stagnation_signal``): o cérebro
+        decide o próximo passo sabendo o que aconteceu no último — tempo
+        na mesma célula semântica, passos sem progresso líquido, colisões
+        seguidas e se houve progresso. Nenhuma entrada carrega posição,
+        coordenada ou direção: só contadores normalizados e um binário de
+        progresso. Não há punição aqui — o sinal chega ao cérebro para
+        que ele aprenda; a inatividade continua sendo cobrada só pelo
+        mecanismo próprio (ver step()).
+        """
+        signal = self.stagnation_signal
+        return (
+            min(1.0, signal["ticks_in_current_cell"] / STAGNATION_CELL_LIMIT_TICKS),
+            min(1.0, signal["stationary_steps"] / STAGNATION_STATIONARY_LIMIT_TICKS),
+            min(1.0, signal["consecutive_collision_ticks"] / STAGNATION_COLLISION_LIMIT_TICKS),
+            1.0 if signal["kind"] in ("moving", "interacting") else 0.0,
         )
 
     def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
@@ -944,6 +1228,26 @@ class EpisodeRunner:
             source=action_source,
         )
         self.world.finish_step()
+        # Fase A (corrida de 1 tick na morte, forense 12×12 módulo 06 §3.8):
+        # o ``entity.died`` emitido neste tick só fica visível após
+        # ``finish_step`` — finalizá-lo aqui, no mesmo tick, evita que o
+        # episódio fique "running" para sempre (o membro sai de
+        # ``active_members`` no mesmo tick, pois ``metrics.deaths > 0``, e
+        # o tick N+1 nunca chega pelo fluxo oficial). Se houve morte, o
+        # evento ``phase.failed`` emitido pela finalização é despachado no
+        # mesmo tick, como nos ramos de timeout abaixo.
+        if self.objectives.finalize_pending_death(self.world):
+            # Despacha o ``phase.failed`` emitido pela finalização para que
+            # ele entre no registro do tick (o gravador é assinante do
+            # barramento). NÃO consumir aqui: ``ScoreTracker.consume``
+            # deduz por sequência, e consumir o evento posterior primeiro
+            # faria o ``entity.died`` (de sequência menor) ser ignorado
+            # pelo consumo principal abaixo — a morte perderia o −1 e o
+            # ``metrics.deaths``. O consumo principal vem logo depois.
+            self.world.dispatch_reported_events(
+                allowed_access=_EVALUATOR_ACCESS,
+                authorization=self._evaluator_authorization,
+            )
         self.score_tracker.consume(self._evaluator_events(), self.world)
         previous_cell = world_to_cell(previous_position.x, previous_position.y)
         current_position = self.agent.transform.position
@@ -954,6 +1258,16 @@ class EpisodeRunner:
             and not self.individual_map.knows(current_cell)
         )
         planning_novel_cell = self.contextual_planning_enabled and individual_cell_was_unknown
+        # Estagnação observável (Fase A): ticks seguidos na mesma célula
+        # semântica 1×1. Atravessar uma célula a 0,1 unidade/tick leva no
+        # máximo ~15 ticks (diagonal); o sinal usa 20 como limite
+        # conservador (ver ``stagnation_signal``).
+        semantic_cell = minicell_to_grid_cell(current_cell)
+        if semantic_cell == self._current_grid_cell:
+            self._ticks_in_current_grid_cell += 1
+        else:
+            self._current_grid_cell = semantic_cell
+            self._ticks_in_current_grid_cell = 1
         if current_cell != previous_cell:
             visit_count = self._cell_entry_counts.get(current_cell, 0) + 1
             self._cell_entry_counts[current_cell] = visit_count
@@ -961,12 +1275,21 @@ class EpisodeRunner:
             # Uma célula nova para a população rende +2 somente ao primeiro descobridor.
             # A célula-objetivo não é descoberta coletiva: entrar em B não
             # pode publicar a célula de B na memória coletiva (módulo 04).
+            # Fase A: a IDENTIDADE da descoberta é a célula semântica 1×1,
+            # não a minicélula — a minicélula continua sendo a unidade de
+            # movimento e do mapa individual, mas uma mesma área não pode
+            # gerar recompensas artificiais por subdivisão (no experimento
+            # 12×12, 106 descobertas em 12 células fizeram o score 142).
+            # O portão de segredo é semântico pelo mesmo motivo: publicar
+            # a célula semântica de B revelaria B na granularidade da
+            # descoberta.
+            previous_semantic_cell = minicell_to_grid_cell(previous_cell)
             if (
                 self.discovery_classifier is not None
                 and decision_context_id
-                and current_cell not in self._secret_cells()
+                and semantic_cell not in self._secret_semantic_cells()
             ):
-                cell_x, cell_y = current_cell
+                cell_x, cell_y = semantic_cell
                 self.report_discovery(
                     f"spatial-cell:{cell_x}:{cell_y}",
                     context_id=decision_context_id,
@@ -976,7 +1299,7 @@ class EpisodeRunner:
                         "consequence": {
                             "event": "spatial-cell-entered",
                             "cell": {"x": cell_x, "y": cell_y},
-                            "previous_cell": {"x": previous_cell[0], "y": previous_cell[1]},
+                            "previous_cell": {"x": previous_semantic_cell[0], "y": previous_semantic_cell[1]},
                             "tick": self.world.tick,
                         },
                     },
@@ -984,56 +1307,145 @@ class EpisodeRunner:
             # Uma terceira entrada não prova repetição improdutiva. A
             # penalidade de -30 permanece suspensa; a repetição contextual
             # comprovada é avaliada exclusivamente pela D9.
+        # Fase B (B_FOUND): entrar na célula semântica de B é achar o
+        # ponto final — evento distinto da conclusão. Não depende de a
+        # fase já estar vencida: com os pré-requisitos por cumprir, o
+        # agente pode entrar na célula de B sem vencer (encontrou, não
+        # concluiu); com eles cumpridos, a vitória é decidida no mesmo
+        # passo e os dois eventos são registrados juntos, separados.
+        if (
+            not self._goal_found_reported
+            and semantic_cell in self._goal_semantic_cells()
+        ):
+            self._report_goal_found(
+                decision_context_id, observation=observation, action=action
+            )
+        # Fase E (enemy-found): um inimigo a <= ENEMY_FOUND_DISTANCE do
+        # agente é descoberto — primeira vez por vida e por inimigo
+        # (+2 na tabela, uma única vez por descoberta global). Sem dano
+        # por contato: é o comportamento atual, não um bug — a descoberta
+        # registra a existência do inimigo, não o combate.
+        if self.discovery_classifier is not None and decision_context_id:
+            agent_position = self.agent.transform.position
+            for enemy in self.world.entities:
+                if not enemy.enabled or enemy.entity_type != "enemy":
+                    continue
+                if enemy.entity_id in self._enemies_seen:
+                    continue
+                offset = enemy.transform.position - agent_position
+                if hypot(offset.x, offset.y) > ENEMY_FOUND_DISTANCE:
+                    continue
+                self._enemies_seen.add(enemy.entity_id)
+                self.report_discovery(
+                    f"enemy-found:{self.phase.phase_id}:{self.phase.revision}:{enemy.entity_id}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "enemy-found",
+                            "enemy_id": enemy.entity_id,
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
+        # Fase E (funil da missão): chegada à porta é a célula
+        # semanticamente vizinha à porta (vizinhança-8, incluindo as
+        # diagonais — o agente pode chegar na diagonal e abrir a porta
+        # a 1,5 de distância sem nunca ocupar uma célula ortogonal) com
+        # a porta destrancada; travessia é a célula do agente == célula
+        # da porta com a porta aberta. Coletou ≠ abriu ≠ chegou ≠
+        # atravessou.
+        if self._door_cells:
+            if (
+                self._mission_funnel["door_approached_tick"] is None
+                and self._mission_funnel["door_unlocked_tick"] is not None
+                and any(
+                    max(
+                        abs(door_cell[0] - semantic_cell[0]),
+                        abs(door_cell[1] - semantic_cell[1]),
+                    ) == 1
+                    for door_cell in self._door_cells
+                )
+            ):
+                self._mission_funnel["door_approached_tick"] = self.world.tick
+            if (
+                self._mission_funnel["door_crossed_tick"] is None
+                and self._mission_funnel["door_opened_tick"] is not None
+                and semantic_cell in self._door_cells
+            ):
+                self._mission_funnel["door_crossed_tick"] = self.world.tick
         if self.contextual_planning_enabled:
             self._assess_planning(
                 action, previous_cell, current_cell, planning_novel_cell
             )
         # Interações bem-sucedidas com itens são descobertas semânticas próprias:
         # não dependem da conclusão da fase nem da sobrevivência posterior do agente.
-        if self.discovery_classifier is not None and decision_context_id:
-            for event in self._evaluator_events():
-                if (
-                    event.name != "item.collected"
-                    or event.payload.get("agent_id") != self.agent_id
-                ):
-                    continue
-                item_id = str(event.payload.get("item_id") or "unknown-item")
-                item_key = str(event.payload.get("key_id") or item_id)
-                self.report_discovery(
-                    f"item-collected:{self.phase.phase_id}:{self.phase.revision}:{item_key}",
-                    context_id=decision_context_id,
-                    metadata={
-                        "state": list(observation),
-                        "action": list(action),
-                        "consequence": {
-                            "event": "item.collected",
-                            "item_id": item_id,
-                            "item_key": item_key,
-                            "tick": self.world.tick,
-                        },
+        # Fase G: o funil é diagnóstico do episódio, não da memória
+        # coletiva — os marcos são registrados mesmo sem classificador
+        # ligado; só o RELATO da descoberta continua a exigi-lo. Sem
+        # isto, uma corrida sem memória coletiva relatava "nada
+        # aconteceu" apesar de a missão progredir (itens coletados,
+        # porta aberta). O laço é único: o marco é incondicional e o
+        # relato é o que é condicionado.
+        for event in self._evaluator_events():
+            if (
+                event.name != "item.collected"
+                or event.payload.get("agent_id") != self.agent_id
+            ):
+                continue
+            item_id = str(event.payload.get("item_id") or "unknown-item")
+            item_key = str(event.payload.get("key_id") or item_id)
+            # Fase E (funil): a chave coletada é o primeiro marco —
+            # só conta quando o item é uma chave da fase.
+            if (
+                self._mission_funnel["key_collected_tick"] is None
+                and item_id in self._key_entity_ids
+            ):
+                self._mission_funnel["key_collected_tick"] = self.world.tick
+            if self.discovery_classifier is None or not decision_context_id:
+                continue
+            self.report_discovery(
+                f"item-collected:{self.phase.phase_id}:{self.phase.revision}:{item_key}",
+                context_id=decision_context_id,
+                metadata={
+                    "state": list(observation),
+                    "action": list(action),
+                    "consequence": {
+                        "event": "item.collected",
+                        "item_id": item_id,
+                        "item_key": item_key,
+                        "tick": self.world.tick,
                     },
-                )
-        if self.discovery_classifier is not None and decision_context_id:
-            for event in self._evaluator_events():
-                if (
-                    event.name != "door.opened"
-                    or event.payload.get("actor_entity_id") != self.agent_id
-                ):
-                    continue
-                door_id = str(event.payload.get("entity_id") or "unknown-door")
-                self.report_discovery(
-                    f"door-opened:{self.phase.phase_id}:{self.phase.revision}:{door_id}",
-                    context_id=decision_context_id,
-                    metadata={
-                        "state": list(observation),
-                        "action": list(action),
-                        "consequence": {
-                            "event": "door.opened",
-                            "door_id": door_id,
-                            "tick": self.world.tick,
-                        },
+                },
+            )
+        for event in self._evaluator_events():
+            if (
+                event.name != "door.opened"
+                or event.payload.get("actor_entity_id") != self.agent_id
+            ):
+                continue
+            door_id = str(event.payload.get("entity_id") or "unknown-door")
+            # Fase E (funil): a porta aberta é outro marco — distinto
+            # de destrancada, de chegada e de travessia. Fase G: o marco
+            # é diagnóstico e não depende da memória coletiva.
+            if self._mission_funnel["door_opened_tick"] is None:
+                self._mission_funnel["door_opened_tick"] = self.world.tick
+            if self.discovery_classifier is None or not decision_context_id:
+                continue
+            self.report_discovery(
+                f"door-opened:{self.phase.phase_id}:{self.phase.revision}:{door_id}",
+                context_id=decision_context_id,
+                metadata={
+                    "state": list(observation),
+                    "action": list(action),
+                    "consequence": {
+                        "event": "door.opened",
+                        "door_id": door_id,
+                        "tick": self.world.tick,
                     },
-                )
+                },
+            )
         if self.discovery_classifier is not None and decision_context_id:
             for event in self._evaluator_events():
                 if (
@@ -1051,6 +1463,76 @@ class EpisodeRunner:
                         "consequence": {
                             "event": "entity.activated",
                             "entity_id": target_id,
+                            "tick": self.world.tick,
+                        },
+                    },
+                )
+        # Fase E (item-used): destrancar a porta com a chave é USAR o
+        # item (+3 na tabela, uma única vez por chave e por vida). O
+        # produtor é o evento door.unlocked — a transição própria do
+        # destrancar, distinta da abertura. Fase G: o marco do funil é
+        # diagnóstico e não depende da memória coletiva; só o relato é
+        # condicionado (e a dedup por chave continua a valer para ele).
+        for event in self._evaluator_events():
+            if (
+                event.name != "door.unlocked"
+                or event.payload.get("actor_entity_id") != self.agent_id
+            ):
+                continue
+            key_id = str(event.payload.get("key_id") or "unknown-key")
+            if self._mission_funnel["door_unlocked_tick"] is None:
+                self._mission_funnel["door_unlocked_tick"] = self.world.tick
+            if self.discovery_classifier is None or not decision_context_id:
+                continue
+            if key_id in self._items_used_reported:
+                continue
+            self._items_used_reported.add(key_id)
+            self.report_discovery(
+                f"item-used:{self.phase.phase_id}:{self.phase.revision}:{key_id}",
+                context_id=decision_context_id,
+                metadata={
+                    "state": list(observation),
+                    "action": list(action),
+                    "consequence": {
+                        "event": "door.unlocked",
+                        "key_id": key_id,
+                        "door_id": str(event.payload.get("entity_id") or "unknown-door"),
+                        "tick": self.world.tick,
+                    },
+                },
+            )
+        # Fase E (teleporter-link): a ligação é UMA descoberta por par
+        # de pads (ids ordenados — as duas direções são o mesmo registro),
+        # sem valor na tabela: só conhecimento, sem claim. A consequência
+        # carrega origem/destino/tick — a relação aprendida, não a rota.
+        if self.discovery_classifier is not None and decision_context_id:
+            for event in self._evaluator_events():
+                if (
+                    event.name != "entity.teleported"
+                    or event.payload.get("entity_id") != self.agent_id
+                ):
+                    continue
+                source = str(event.payload.get("source_entity_id") or "unknown-source")
+                destination = str(event.payload.get("destination_entity_id") or "unknown-destination")
+                link_id = "-".join(sorted((source, destination)))
+                # Métricas de teleporte (uso ≠ útil ≠ seguro): o uso é
+                # contado aqui; "para região desconhecida" usa o fato de
+                # a célula de destino ser nova para o indivíduo NESTE
+                # tick (medido antes do registro da visita).
+                self._teleport_uses += 1
+                if individual_cell_was_unknown:
+                    self._teleport_uses_to_unknown_region += 1
+                self._last_teleport_tick = self.world.tick
+                self.report_discovery(
+                    f"teleporter-link:{self.phase.phase_id}:{self.phase.revision}:{link_id}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "entity.teleported",
+                            "source": source,
+                            "destination": destination,
                             "tick": self.world.tick,
                         },
                     },
@@ -1094,11 +1576,50 @@ class EpisodeRunner:
             )
             for event in self._evaluator_events()
         )
-        if distance < 1e-4 and not relevant_interaction:
-            self._stationary_steps += 1
+        # Estagnação observável (Fase A): contadores só de leitura, sem
+        # efeito em score, observação ou ação. A colisão é lida dos eventos
+        # do tick (mesma fonte do ContactSensor).
+        self._last_tick_relevant_interaction = relevant_interaction
+        self._last_tick_collided = any(
+            event.name == "collision.resolved"
+            and self.agent_id in {event.payload.get("entity_a"), event.payload.get("entity_b")}
+            for event in self._evaluator_events()
+        )
+        if self._last_tick_collided:
+            self._consecutive_collision_ticks += 1
         else:
+            self._consecutive_collision_ticks = 0
+        # Fase C — furo da inatividade fechado: atividade é PROGRESSO
+        # LÍQUIDO, não deslocamento bruto do tick. Deslocamento bruto
+        # conta oscilação e jitter como atividade (o agente "preso" do
+        # experimento 12×12 vivia mais que os demais por isso); o que
+        # importa é para onde o agente chegou nos últimos
+        # INACTIVITY_WINDOW_TICKS passos. Progresso = deslocamento
+        # líquido >= INACTIVITY_PROGRESS_DISTANCE, ou interação relevante
+        # neste tick (coletar, abrir, ativar, concluir — ação sem
+        # deslocamento, não parada). Sem progresso por 10 passos
+        # seguidos, o -50 dispara como antes; só a definição de "se
+        # movimentar" mudou (REGRAS §2.2). Deslizar ao longo de uma
+        # parede continua sendo progresso (0,707/10 ticks): o agente
+        # viaja; o que fecha é a oscilação e o empurrão sem saída
+        # (líquido ~0). Observar/esperar/planejar sem deslocar continua
+        # contando como parado — a regra de -50 já era essa; o que esta
+        # fase corrige é a MEDIÇÃO, não uma exigência de deslocamento.
+        self._recent_positions.append(self.agent.transform.position)
+        reference = self._recent_positions[0]
+        net_displacement = hypot(
+            self.agent.transform.position.x - reference.x,
+            self.agent.transform.position.y - reference.y,
+        )
+        progressed = (
+            net_displacement >= INACTIVITY_PROGRESS_DISTANCE
+            or relevant_interaction
+        )
+        if progressed:
             self._stationary_steps = 0
             self._stationary_penalty_applied = False
+        else:
+            self._stationary_steps += 1
         repetition_penalty_applied = any(
             event.kind == "aimless_repetition" and event.tick == self.world.tick
             for event in self.score_tracker.events
@@ -1172,7 +1693,31 @@ class EpisodeRunner:
             self.status = "success"
             self.reason = "objectives_completed"
             self.score_tracker.mark_completed()
+            # Fase G: B_ENTERED é entrar na célula de B, não concluir —
+            # no modo "radius" a vitória pode acontecer fora da célula e
+            # o funil não pode afirmar a entrada. O marco é diagnóstico
+            # e não depende da memória coletiva.
+            if (
+                self._mission_funnel["goal_entered_tick"] is None
+                and self._current_grid_cell is not None
+                and self._current_grid_cell in self._goal_semantic_cells()
+            ):
+                self._mission_funnel["goal_entered_tick"] = self.world.tick
             if self.discovery_classifier is not None and decision_context_id:
+                # Fase B: quem vence estando na célula de B encontrou B —
+                # o movimento do passo já relatou B_FOUND no caso comum;
+                # este é só o fallback para a vitória sem troca de célula
+                # no passo (ex.: spawn sobre B). B_FOUND e B_ENTERED
+                # continuam sendo dois registros distintos; aqui só se
+                # garante que o primeiro não se perca no caso degenerado.
+                if (
+                    not self._goal_found_reported
+                    and self._current_grid_cell is not None
+                    and self._current_grid_cell in self._goal_semantic_cells()
+                ):
+                    self._report_goal_found(
+                        decision_context_id, observation=observation, action=action
+                    )
                 # A consequência registra só o fato da vitória (phase_state
                 # + tick). A observação posterior à vitória NÃO é guardada
                 # aqui: ela é a impressão digital sensorial do local de B
@@ -1182,6 +1727,17 @@ class EpisodeRunner:
                 # learning_memory (observação → ação → recompensa), onde a
                 # observação seguinte pertence à experiência do próprio
                 # indivíduo — não à evidência coletiva.
+                # Fase B (B_ENTERED): a phase-solution é o evento de
+                # conclusão efetiva do final (+100 na tabela oficial).
+                # Encontrar B (+50, B_FOUND) não conclui; concluir sem
+                # entrar na célula de B (vitória pelo raio do REACH)
+                # registra só a conclusão.
+                # Fase E (funil): com o modo "cell", entrar na célula de
+                # B e concluir acontecem no mesmo tick; com o modo
+                # "radius", a conclusão pode anteceder a entrada — o
+                # funil registra os dois marcos separadamente (o marco
+                # de entrada é marcado acima, só quando o agente está
+                # de fato na célula de B).
                 self.report_discovery(
                     f"phase-solution:{self.phase.phase_id}:{self.phase.revision}",
                     context_id=decision_context_id,
@@ -1252,8 +1808,33 @@ class EpisodeRunner:
                     "collision.resolved", "discovery.new", "discovery.known",
                     "item.collected", "door.opened", "entity.activated",
                     "inactivity.penalty", "exploration.pressure", "objective.completed",
+                    # Fase E: teleporte e armadilha são consequências
+                    # reais da ação — o teleporte como positiva (a ação
+                    # produziu o deslocamento) e a armadilha como
+                    # negativa (a ação levou ao dano).
+                    "entity.teleported", "trap.triggered",
                 }
             }
+            # Fase C: entrar numa célula nova para o indivíduo é a
+            # consequência positiva cotidiana da exploração — é ela que
+            # alimenta a formação de hipóteses dentro da vida (ver
+            # LearningMemoryRepository). Sem ela, só eventos de missão
+            # (raros) chegariam à memória e nenhuma habilidade validaria
+            # numa vida comum.
+            if individual_cell_was_unknown:
+                learning_effects.add("cell.new_for_individual")
+            # Fase C: a colisão só é evidência CONTRA a ação quando ela
+            # impediu o movimento neste tick (distance == 0 — empurrão
+            # reto na parede). Deslizar ao longo da parede colide em
+            # todo tick E desloca o agente (0,0707/tick): a colisão só
+            # aparou parte do deslocamento, a ação funcionou — contar
+            # esses ticks como falha envenena a hipótese (cada sucesso
+            # traz uma falha junto, failure >= success para sempre) e
+            # nenhuma habilidade de seguir parede validaria. A evidência
+            # negativa do empurrão sem saída continua chegando nos ticks
+            # em que o agente colide e não sai do lugar.
+            if distance > 1e-9:
+                learning_effects.discard("collision.resolved")
             base_size = self.semantic_memory_base_size or len(observation)
             self.learning_memory.record_outcome(
                 observation=observation[:base_size],
@@ -1262,17 +1843,41 @@ class EpisodeRunner:
                 individual_id=self.agent_id,
                 consequences=learning_effects,
             )
+        # Fase E (métrica de teleporte): dano/morte até
+        # TELEPORT_HARM_WINDOW_TICKS ticks após um teleporte contam como
+        # "associados ao teleporte" — correlação, não causalidade provada:
+        # a armadilha pode ter sido pisada por outro caminho, e o
+        # teleporte pode ter sido só o transporte até ela. Não presumir
+        # que toda morte ligada ao teleporte foi causada pelos pads.
+        if self._last_teleport_tick is not None and (
+            self.world.tick - self._last_teleport_tick <= TELEPORT_HARM_WINDOW_TICKS
+        ):
+            for event in self._evaluator_events():
+                if event.name == "trap.triggered" and event.payload.get("agent_id") == self.agent_id:
+                    self._teleport_harm_within_10_ticks += 1
+                    break
+                if event.name == "entity.died" and event.payload.get("entity_id") == self.agent_id:
+                    self._teleport_harm_within_10_ticks += 1
+                    break
         if self.collective_publish_enabled and self.world_knowledge_memory is not None:
             # Compartilha resultados sem coordenadas, comandos ou trajetórias.
             relevant_events = {
                 "collision.resolved", "discovery.new", "item.collected",
-                "door.opened", "entity.activated",
+                "door.opened", "door.unlocked", "entity.activated",
+                "entity.teleported", "trap.triggered",
             }
             relevant_events |= {"discovery.known", "inactivity.penalty", "exploration.pressure"}
             consequence_kinds = sorted({
                 event.name for event in self._evaluator_events()
                 if event.name in relevant_events
             })
+            # Fase E (pendência da Fase C): o mesmo filtro de deslocamento
+            # da memória individual vale aqui — deslizar ao longo da
+            # parede colide em todo tick E desloca o agente; publicar
+            # esses ticks como falha envenena a evidência coletiva com o
+            # mesmo viés.
+            if distance > 1e-9 and "collision.resolved" in consequence_kinds:
+                consequence_kinds.remove("collision.resolved")
             if reward != 0.0 or consequence_kinds:
                 base_size = self.semantic_memory_base_size or len(observation)
                 context_signature = (
@@ -1475,6 +2080,102 @@ class EpisodeRunner:
             "pending_map_offers": len(self._pending_collective_map_messages),
             "penalties_by_kind": penalties,
             "penalty_regime": self._penalty_regime,
+            "planning": self.planning_summary,
+            "stagnation": self.stagnation_signal,
+            # Fase E (funil da missão e métricas de teleporte): ticks do
+            # primeiro marco de cada estado e contadores brutos — coletou
+            # ≠ abriu ≠ chegou ≠ atravessou ≠ alcançou B; uso ≠ útil ≠
+            # seguro. Diagnóstico, não seleção.
+            "mission_funnel": dict(self._mission_funnel),
+            "teleport_metrics": {
+                "uses": self._teleport_uses,
+                "uses_to_unknown_region": self._teleport_uses_to_unknown_region,
+                "harm_within_10_ticks_after_teleport": self._teleport_harm_within_10_ticks,
+            },
+        }
+
+    @property
+    def stagnation_signal(self) -> dict[str, Any]:
+        """Sinal observável de estagnação desta vida (somente leitura).
+
+        Fase A (diagnóstico da forense 12×12, módulos 03/06 — sem punição,
+        sem exigir deslocamento e sem entrar na observação neural): distingue
+        o que é observável no último tick e no histórico curto da vida, para
+        servir de base a uma decisão futura (Fase C). A intenção NÃO é
+        observável de fora: espera intencional, observação, planejamento e
+        ausência de decisão útil produzem o mesmo fato externo quando não há
+        ação de espera nem plano declarado — o sinal registra o fato, com os
+        contadores brutos, e não infere intenção.
+
+        ``kind``:
+        - ``"moving"``: deslocou-se neste tick e trocou de célula semântica
+          recentemente;
+        - ``"moving_without_progress"``: desloca-se mas está há >=
+          ``STAGNATION_CELL_LIMIT_TICKS`` ticks na mesma célula 1×1
+          (oscilação ou deslize sem progresso líquido — atravessar uma
+          célula a 0,1 unidade/tick leva no máximo ~15 ticks na diagonal;
+          20 é o limite conservador, validado em sonda na Fase C: 10 ticks
+          ortogonal, 14 diagonal);
+        - ``"interacting"``: sem deslocamento, mas com interação relevante
+          no último tick (item/porta/entidade/objetivo) — ação sem
+          deslocamento, não parada;
+        - ``"pushing_obstacle"``: ação não-nula, sem deslocamento, com
+          colisão em ticks seguidos (pressiona parede, limite ou inimigo);
+        - ``"idle"``: ação nula e sem deslocamento (espera, observação ou
+          ausência de decisão útil — indistinguíveis de fora);
+        - ``"stationary"``: ação não-nula, sem deslocamento e sem colisão
+          registrada (nenhum contato explica a parada).
+
+        ``stationary_steps`` conta passos sem PROGRESSO LÍQUIDO (Fase C),
+        não sem deslocamento bruto: progresso é deslocamento líquido >=
+        ``INACTIVITY_PROGRESS_DISTANCE`` nos últimos
+        ``INACTIVITY_WINDOW_TICKS`` ticks, ou interação relevante no tick
+        (ver step()). Empurrar a parede em linha reta, oscilar sem sair
+        do lugar e deslizar raso contam como parados; andar, deslizar na
+        diagonal e circular contam como progresso.
+
+        Nada aqui altera score, observação ou ação. Antes do primeiro passo,
+        o sinal descreve o nascimento (``"idle"``, contadores zerados).
+        """
+        displacement = self.last_displacement or (0.0, 0.0)
+        distance = hypot(displacement[0], displacement[1])
+        action = self.last_action or (0.0, 0.0)
+        action_magnitude = (
+            hypot(float(action[0]), float(action[1])) if len(action) >= 2 else 0.0
+        )
+        if self._last_tick_relevant_interaction:
+            kind = "interacting"
+        elif distance >= 1e-4:
+            kind = (
+                "moving_without_progress"
+                if self._ticks_in_current_grid_cell >= STAGNATION_CELL_LIMIT_TICKS
+                else "moving"
+            )
+        elif action_magnitude <= 1e-12:
+            kind = "idle"
+        elif self._consecutive_collision_ticks > 0:
+            kind = "pushing_obstacle"
+        else:
+            kind = "stationary"
+        aimless_repetitions = sum(
+            1
+            for event in self.score_tracker.events
+            if event.kind == "aimless_repetition"
+        )
+        return {
+            "kind": kind,
+            "stationary_steps": self._stationary_steps,
+            "ticks_in_current_cell": self._ticks_in_current_grid_cell,
+            "consecutive_collision_ticks": self._consecutive_collision_ticks,
+            "entries_in_current_cell": self._cell_entry_counts.get(
+                self._agent_cell(), 0
+            ),
+            "last_displacement": (float(displacement[0]), float(displacement[1])),
+            "last_action": tuple(float(value) for value in action),
+            "collided_last_tick": self._last_tick_collided,
+            "relevant_interaction_last_tick": self._last_tick_relevant_interaction,
+            "aimless_repetition_penalties": aimless_repetitions,
+            "planning_enabled": self.contextual_planning_enabled,
             "planning": self.planning_summary,
         }
 
@@ -2569,8 +3270,17 @@ class EpisodeRunner:
         is_new: bool | None = None,
         context_id: str,
         metadata: dict[str, Any],
+        spatial_cell: tuple[int, int] | None = None,
     ) -> None:
-        """Registra descoberta e pontua após classificação contextual, quando conectada."""
+        """Registra descoberta e pontua após classificação contextual, quando conectada.
+
+        spatial_cell (Fase E): célula semântica de B, só para
+        ``final-point-found``. É repassada ao classificador como parâmetro
+        dedicado — nunca entra em ``metadata`` (que vira payload da
+        memória coletiva, memória individual e evidência) nem no evento
+        do bus. Classificadores que não a aceitam (lambdas de teste, por
+        exemplo) não a recebem: o parâmetro só é repassado quando dado.
+        """
         if self._finished:
             raise RuntimeError("Não é possível reportar descoberta após o encerramento do episódio.")
         if not isinstance(discovery_id, str) or not discovery_id.strip():
@@ -2633,6 +3343,7 @@ class EpisodeRunner:
                 tick=self.world.tick,
                 context_id=context_id,
                 metadata=details,
+                **({"spatial_cell": spatial_cell} if spatial_cell is not None else {}),
             )
             if self.discovery_validation_checker is not None:
                 independently_validated = self.discovery_validation_checker(
@@ -2874,6 +3585,7 @@ class EpisodeRunner:
         semantic_knowledge_memory = self.semantic_knowledge_memory
         interpreted_collective_knowledge = self._interpreted_collective_knowledge
         individual_map_sensor_enabled = self.individual_map_sensor_enabled
+        stagnation_features_enabled = self.stagnation_features_enabled
         contextual_planning_enabled = self.contextual_planning_enabled
         planning_penalty = self.planning_penalty
         spatial_chat_enriched_enabled = self.spatial_chat_enriched_enabled
@@ -2889,7 +3601,10 @@ class EpisodeRunner:
             shared_objective_board=self.shared_objective_board,
             observation_mask=self.observation_mask,
         )
-        if semantic_memory is not None:
+        if semantic_memory is not None or learning_memory is not None:
+            # Fase C: o sensor de habilidade validada também vive na suite
+            # (LearnedSkillSensor); sem a cópia, o reset perderia o canal
+            # de aprendizagem junto com os sensores de memória.
             fresh_suite = fresh.agent.get_component(SensorSuite)
             fresh_suite.sensors = self.agent.get_component(SensorSuite).sensors
         fresh.cooperative_input_size = self.cooperative_input_size
@@ -2897,6 +3612,7 @@ class EpisodeRunner:
         fresh.spatial_chat_decision_enabled = self.spatial_chat_decision_enabled
         fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
         fresh.individual_map_sensor_enabled = individual_map_sensor_enabled
+        fresh.stagnation_features_enabled = stagnation_features_enabled
         fresh.contextual_planning_enabled = contextual_planning_enabled
         fresh.planning_penalty = planning_penalty
         fresh.spatial_chat_enriched_enabled = spatial_chat_enriched_enabled

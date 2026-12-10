@@ -54,10 +54,51 @@ def individual_progress(phase: Any, trajectory: Iterable[Any], completed: bool) 
     return 1.0 if completed else 0.0
 
 
+def mission_milestones_completed(episode: Any) -> int:
+    """Objetivos concluídos pelo próprio indivíduo (Fase B).
+
+    Evidência local e reavaliável: o estado dos objetivos do episódio
+    não depende da memória global nem de outros indivíduos. É o
+    "chave > porta > exploração" do ranking missão-primeiro — um
+    indivíduo que coletou a chave e abriu a porta está mais perto da
+    missão que um fazendeiro de novidades, mesmo com menos descobertas.
+    Episódios sem sistema de objetivos (duplos de teste) somam 0.
+    """
+    objectives = getattr(episode, "objectives", None)
+    statuses = getattr(objectives, "statuses", None)
+    if not isinstance(statuses, dict):
+        return 0
+    return sum(
+        1
+        for status in statuses.values()
+        if str(getattr(status, "value", status)) == "completed"
+    )
+
+
+def validated_skills_count(episode: Any, individual_id: str) -> int:
+    """Habilidades validadas do indivíduo, pelo contrato existente (Fase B).
+
+    Lê ``episode.learning_memory`` (``LearningMemoryRepository``) quando
+    presente: só habilidades com status ``validated`` — 3 sucessos e
+    mais sucessos que falhas — e com o indivíduo entre os contribuidores.
+    Sem memória de aprendizagem ligada, 0. Tentativa não conta: um
+    candidato sem sucesso comprovado soma 0 aqui.
+    """
+    repository = getattr(episode, "learning_memory", None)
+    if repository is None:
+        return 0
+    counter = getattr(repository, "validated_skill_count", None)
+    if counter is None:
+        return 0
+    return int(counter(individual_id))
+
+
 def reevaluable_fitness_key(
     *,
     progress: float,
     completed: bool,
+    mission_milestones: int = 0,
+    validated_skills: int = 0,
     discoveries: int,
     distinct_cells: int,
     survived: bool,
@@ -66,10 +107,34 @@ def reevaluable_fitness_key(
     steps: int,
     genetic_novelty: float,
 ) -> tuple[float, ...]:
-    """Chave de seleção baseada apenas em evidências locais reavaliáveis."""
+    """Chave de seleção baseada apenas em evidências locais reavaliáveis.
+
+    Ordem oficial (Fase B, decisão P0-1 da forense 12×12 — ver
+    ``docs/forense-12x12/fase-B-pontuacao-selecao.md``):
+
+    1. conclusão da missão (vitória);
+    2. resultado binário de conclusão, sem distância, direção ou
+       progresso até o alvo;
+    3. marcos da missão concluídos (chave > porta > exploração);
+    4. competências validadas (sucessos comprovados e repetidos);
+    5. descobertas individuais por identidade (novas OU conhecidas —
+       o que conta é o que o indivíduo observou, não a recompensa
+       global esgotável);
+    6. células distintas visitadas;
+    7. sobrevivência, mortes, caminhos errados, passos e novidade
+       genética como desempates locais.
+
+    O score bruto (e o +100 da vitória na tabela oficial) NÃO entra na
+    chave: o bônus de conclusão é contabilidade/auditoria, não um
+    atalho que esconda os demais problemas. A recompensa tardia de
+    descoberta também não entra — por isso um clone da elite não herda
+    a recompensa de novidade da geração anterior.
+    """
     return (
         int(completed),
         progress,
+        mission_milestones,
+        validated_skills,
         discoveries,
         distinct_cells,
         int(survived),
@@ -99,6 +164,8 @@ class IndividualEvaluation:
     distinct_cells: int = 0
     progress: float = 0.0
     discovery_count: int = 0
+    mission_milestones: int = 0
+    validated_skills: int = 0
     reevaluable_fitness: tuple[float, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
@@ -120,6 +187,8 @@ class IndividualEvaluation:
             "distinct_cells": self.distinct_cells,
             "progress": self.progress,
             "discovery_count": self.discovery_count,
+            "mission_milestones": self.mission_milestones,
+            "validated_skills": self.validated_skills,
             "reevaluable_fitness": list(self.reevaluable_fitness),
         }
 
@@ -186,13 +255,19 @@ class GeneralizationResult:
 class PopulationEvaluator:
     """Ranking da população.
 
-    ``ranking_mode="score"`` (padrão histórico): score primário; métricas só desempatam.
-    ``ranking_mode="stable"``: usa uma chave reavaliável derivada da conclusão,
-    descobertas individuais, exploração e custos locais. O score bruto e
-    o ``stable_score`` continuam registrados, mas não decidem a seleção.
+    ``ranking_mode="stable"`` (padrão oficial desde a Fase B, 2026-12-09):
+    chave reavaliável missão-primeiro — conclusão, marcos da missão,
+    competências validadas, descobertas individuais, exploração e custos
+    locais. O score bruto e o ``stable_score`` continuam registrados,
+    mas não decidem a seleção. É a decisão P0-1 da forense 12×12: o modo
+    ``score`` premiava novidade não-herdável e não-estacionária (a elite
+    foi um fazendeiro de descobertas com 142, não o vencedor com 38).
+    ``ranking_mode="score"`` (legado histórico): score primário; métricas
+    só desempatam. Mantido para compatibilidade e auditoria — não é mais
+    o padrão.
     """
 
-    def __init__(self, ranking_mode: str = "score") -> None:
+    def __init__(self, ranking_mode: str = "stable") -> None:
         if ranking_mode not in RANKING_MODES:
             raise ValueError(f"ranking_mode deve ser um de {RANKING_MODES}.")
         self.ranking_mode = ranking_mode
@@ -223,6 +298,8 @@ class PopulationEvaluator:
             stable = stable_score(episode.score_tracker)
             cells = distinct_cells_visited(episode.trajectory)
             discoveries = individual_discovery_count(episode.score_tracker)
+            milestones = mission_milestones_completed(episode)
+            skills = validated_skills_count(episode, member.member_id)
             progress = individual_progress(episode.phase, episode.trajectory, completed)
             tail = (
                 int(completed),
@@ -235,6 +312,8 @@ class PopulationEvaluator:
             reevaluable = reevaluable_fitness_key(
                 progress=progress,
                 completed=completed,
+                mission_milestones=milestones,
+                validated_skills=skills,
                 discoveries=discoveries,
                 distinct_cells=cells,
                 survived=survived,
@@ -267,6 +346,8 @@ class PopulationEvaluator:
                     distinct_cells=cells,
                     progress=progress,
                     discovery_count=discoveries,
+                    mission_milestones=milestones,
+                    validated_skills=skills,
                     reevaluable_fitness=reevaluable,
                 )
             )

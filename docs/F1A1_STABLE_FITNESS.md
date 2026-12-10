@@ -3,6 +3,12 @@
 **Estado:** concluído e integrado na `main` (`ae49119`).
 **Escopo:** estacionariedade da chave de seleção entre gerações
 
+> **Atualização — Fase B (2026-12-09):** o modo `"stable"` passou a ser o
+> padrão oficial de seleção (`PopulationEvaluator` e `EvolutionCoordinator`;
+> decisão P0-1 da forense 12×12 — ver
+> `docs/forense-12x12/fase-B-pontuacao-selecao.md`). O modo `"score"`
+> continua existindo como legado histórico, sem alteração de comportamento.
+
 ## Objetivo
 
 Garantir que o mesmo genoma, na mesma fase, com a mesma seed e a mesma trajetória individual mantenha a mesma chave de seleção quando somente o estado global muda entre gerações. O score bruto pode variar, porque recompensas de descoberta e pressão de exploração dependem do conhecimento global; essa variação não deve, por si só, mudar o fitness estável.

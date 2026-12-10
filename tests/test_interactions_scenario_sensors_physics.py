@@ -18,7 +18,8 @@ from neural_link_game.domain.scenario_components import (
 )
 from neural_link_game.domain.sensors import (
     BodyDimensionsSensor, ContactSensor, GoalVectorSensor, ProximitySensor, RayHit, RaySensor,
-    SelfStateSensor, build_sensors_from_config, default_agent_sensor_config, default_agent_sensors,
+    SelfStateSensor, TeleportedSensor, build_sensors_from_config, default_agent_sensor_config,
+    default_agent_sensors,
 )
 from neural_link_game.engine.entity import WorldEntity
 from neural_link_game.engine.events import (
@@ -326,7 +327,7 @@ def test_default_sensor_config_builds_the_default_sensors():
     assert [type(s) for s in built] == [type(s) for s in default_agent_sensors()]
     assert [s.descriptor.output_size for s in built] == [s.descriptor.output_size for s in default_agent_sensors()]
     assert [type(s) for s in build_sensors_from_config(None)] == [
-        SelfStateSensor, RaySensor, ContactSensor, ProximitySensor]
+        SelfStateSensor, RaySensor, ContactSensor, TeleportedSensor, ProximitySensor]
 
 
 def test_body_dimensions_sensor_reads_visual_then_collider_then_zero():

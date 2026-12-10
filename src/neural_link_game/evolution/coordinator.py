@@ -95,7 +95,10 @@ class EvolutionCoordinator:
         shared_objective_board: SharedObjectiveBoard | None = None,
         cooperative_role_vocabulary: tuple[str, ...] = (),
         life_policy: IndividualLifePolicy | None = None,
-        ranking_mode: str = "score",
+        # Fase B (2026-12-09): o padrão oficial é o ranking estável
+        # missão-primeiro. O modo "score" (legado) continua disponível
+        # para auditoria/compatibilidade, explicitamente.
+        ranking_mode: str = "stable",
     ) -> None:
         if life_policy is not None and not isinstance(life_policy, IndividualLifePolicy):
             raise TypeError("life_policy deve ser IndividualLifePolicy.")
@@ -150,6 +153,12 @@ class EvolutionCoordinator:
         self.memory_replay_maximum_state_distance = memory_replay_maximum_state_distance
         # A memória coletiva fornece fatos e evidências, nunca ações para reproduzir.
         # memory_replay_enabled continua controlando somente o replay episódico privado.
+        # Fase C: o replay coletivo continua desligado por desenho — ele
+        # SUBSTITUI a ação neural por uma ação gravada, e a missão exige
+        # que a memória seja CONTEXTO, não substituição. O canal
+        # conhecimento→decisão da Fase C é sensorial (mapa individual,
+        # habilidade validada, estagnação) e é ligado na criação da
+        # população (PopulationFactory, individual_learning=True), não aqui.
         self.memory_decision_policy = None
         self.memory_context_resolver = memory_context_resolver
         if memory_retention_policy is not None and not isinstance(
@@ -162,6 +171,11 @@ class EvolutionCoordinator:
         self.history = EvolutionHistory()
         self.genealogy = GenealogyGraph()
         self._checkpointed_generation: int | None = None
+        # Fase B: record_ids dos claims órfãos baixados sem pagamento na
+        # última chamada a ``apply_pending_discovery_rewards`` (diagnóstico;
+        # o detalhe auditável vive em
+        # ``CollectiveMemory.orphaned_rewards()``).
+        self.last_orphaned_rewards: tuple[str, ...] = ()
 
     def start_experiment(
         self,
@@ -208,11 +222,26 @@ class EvolutionCoordinator:
         self,
         population: Population,
     ) -> tuple[str, ...]:
-        """Aplica recompensas tardias aos autores e aos registros episódicos."""
+        """Aplica recompensas tardias aos autores e aos registros episódicos.
+
+        Fase B — claims órfãos: um claim cujo primeiro observador não
+        existe na população atual (validação entre gerações) e que não
+        pode ser creditado ao registro episódico (sem
+        ``episode_memory`` ou sem linha para o episódio) NÃO fica
+        pendente para sempre: é baixado como órfão, com auditoria em
+        ``CollectiveMemory.orphaned_rewards()``. O conhecimento validado
+        permanece na memória coletiva; só o pagamento individual caduca.
+        A recompensa pertence ao primeiro descobridor — pagar o valor a
+        outro indivíduo/linhagem seria atribuir-lhe um feito alheio.
+        Como o ranking oficial (``stable``) não usa o score, a recompensa
+        tardia também não distorce mais o ranking, paga ou não.
+        """
         if self.collective_memory is None:
+            self.last_orphaned_rewards = ()
             return ()
         members = {member.member_id: member for member in population.members}
         applied_records: list[str] = []
+        orphaned_records: list[str] = []
         for reward in self.collective_memory.pending_rewards():
             record_id = reward["record_id"]
             individual_id = reward["individual_id"]
@@ -249,8 +278,27 @@ class EvolutionCoordinator:
                     tick=tick,
                 ) or applied
             if applied:
-                self.collective_memory.mark_reward_applied(record_id)
+                # Fase F: a marcação é loteada no fim do ciclo (uma só
+                # transação para todos os claims aplicados) em vez de uma
+                # conexão/commit por claim. O crédito já feito é
+                # idempotente (histórico, ScoreTracker e memória episódica
+                # deduzem por record_id), por isso um erro a meio do ciclo
+                # deixa os claims pendentes para a próxima tentativa sem
+                # duplo crédito.
                 applied_records.append(record_id)
+            else:
+                resolved = self.collective_memory.resolve_orphaned_reward(
+                    record_id,
+                    individual_id=individual_id,
+                    episode_id=episode_id,
+                    amount=amount,
+                    reason="author-not-in-population",
+                )
+                if resolved:
+                    orphaned_records.append(record_id)
+        if applied_records:
+            self.collective_memory.mark_rewards_applied(applied_records)
+        self.last_orphaned_rewards = tuple(orphaned_records)
         return tuple(applied_records)
 
     def run_generation(
@@ -709,6 +757,8 @@ class EvolutionCoordinator:
                 )
         # A memória coletiva fornece fatos e evidências, nunca ações para reproduzir.
         # memory_replay_enabled continua controlando somente o replay episódico privado.
+        # (Fase C: o replay coletivo continua desligado por desenho; o canal
+        # conhecimento→decisão é sensorial e vive na população, não aqui.)
         self.memory_decision_policy = None
         genealogy_data = document.get("genealogy")
         if genealogy_data is not None:

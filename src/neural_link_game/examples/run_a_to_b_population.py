@@ -39,6 +39,9 @@ from neural_link_game.memory.semantic_knowledge import SemanticKnowledgeMemory
 from neural_link_game.memory.experience_deposit import CollectiveExperienceDeposit
 from neural_link_game.evolution.brain_upgrade import expand_brain
 from neural_link_game.memory.population_memory import PopulationMemoryManager
+from neural_link_game.persistence.experiment_artifacts import (
+    resolve_durable_directory,
+)
 
 
 GOAL = Vector2(300.0, 200.0)
@@ -232,7 +235,7 @@ def _apply_pending_discovery_rewards(
             # aqui: o log não é entrega ao cérebro, mas é um artefato que
             # sobrevive ao episódio e poderia realimentar gerações futuras.
             # O discovery_id também não viaja (módulo 26, E2): o log não
-            # pode preservar a ligação legível entre o +2 e a descoberta
+            # pode preservar a ligação legível entre o +100 e a descoberta
             # de fase que o claim já não carrega.
             with log_path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({
@@ -500,6 +503,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         default=None,
     )
+    parser.add_argument(
+        "--allow-ephemeral-memory-dir",
+        action="store_true",
+        help="Aceita explicitamente um diretório de memória em tmpfs/ramfs. "
+        "Sem este flag, um --memory-dir efémero é recusado (Fase F): foi "
+        "assim que o SQLite da memória coletiva e o run.log do experimento "
+        "12x12 se perderam.",
+    )
     args = parser.parse_args(argv)
     if args.seed is None:
         args.seed = 7
@@ -531,6 +542,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.memory_dir = Path(default_root) / "memory"
     if args.max_population_steps is not None and args.max_population_steps < 1:
         parser.error("--max-population-steps deve ser positivo.")
+    # Fase F: o diretório de memória tem de ser durável. O default já é
+    # (``artifacts/<experimento>/memory``); um --memory-dir em /tmp é
+    # recusado, a menos que o operador declare que aceita a perda. Só
+    # valida aqui (sem criar): os erros de uso acima continuam a ser
+    # reportados primeiro e uma execução recusada não deixa dados — o
+    # diretório é criado mais abaixo, depois de todas as recusas.
+    try:
+        args.memory_dir = resolve_durable_directory(
+            args.memory_dir,
+            allow_ephemeral=args.allow_ephemeral_memory_dir,
+            create=False,
+        )
+        resolve_durable_directory(
+            args.output.parent,
+            allow_ephemeral=args.allow_ephemeral_memory_dir,
+            create=False,
+        )
+    except Exception as exc:
+        parser.error(str(exc))
 
     log_path = args.output.parent / "individual-logs.jsonl"
     if args.output.exists():
@@ -1078,6 +1108,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "actions_reused": sum(item.collective_communication_stats["actions_reused"] for item in active),
             },
             "publication_queue_active_lives": _aggregate_publication_reports(active),
+            # Fase F: fecho durável da memória coletiva — checkpoint do
+            # WAL (sem ele, o .sqlite3 sozinho está incompleto), contagens
+            # por tabela e versão incremental do conhecimento, para que o
+            # pacote do experimento seja verificável depois da rodada.
+            "collective": {
+                "path": str(args.memory_dir / "collective.sqlite3"),
+                "knowledge_version": collective_memory.knowledge_version,
+                "table_counts": collective_memory.table_counts(),
+                "database_size_bytes": collective_memory.database_size_bytes(),
+                "wal_checkpoint": collective_memory.checkpoint(),
+                "stats": collective_memory.stats(),
+            },
         },
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -1088,6 +1130,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Vidas encerradas antes da vitória: {lives_ended_count}")
     print(f"Registro: {args.output}")
     print(f"Encerramento: {stop_reason}")
+    collective_memory.close()
     memory_lock.close()
     return 0 if winner is not None else 1
 

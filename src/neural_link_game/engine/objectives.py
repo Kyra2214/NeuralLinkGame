@@ -20,6 +20,7 @@ from neural_link_game.cooperation.team import SharedObjectiveBoard
 from neural_link_game.engine.carry import CarrySystem
 from neural_link_game.engine.physics import PhysicsSystem
 from neural_link_game.engine.scenario import ScenarioSystem
+from neural_link_game.engine.spatial_grid import world_to_grid_cell
 from neural_link_game.engine.events import AccessClass, EvaluatorAuthorization
 from neural_link_game.engine.world import World
 
@@ -34,6 +35,18 @@ from neural_link_game.engine.world import World
 # evento. Autorização completa declarada em cada ponto de leitura —
 # o mesmo padrão do runner (``episode.py``) e do recorder (módulo 16).
 _EVALUATOR_ACCESS = frozenset(AccessClass)
+
+
+# Tolerância numérica do toque (Fase A, forense 12×12 módulo 04): a física
+# separa agente e item até exatamente ``r1 + r2`` em float64, e o resíduo
+# (±2 ULP — ex.: 0.7000000000000002 para 0,5 + 0,2) decidia a coleta pela
+# direção de aproximação (ortogonal falhava 2.000/2.000; diagonal 45°
+# coletava). 1e-9 cobre o erro de arredondamento com folga (~5.000×) e
+# continua ordens de magnitude abaixo de qualquer distância de jogo
+# (passo 0,1/tick, parede >= 1,0 unidade): não permite coleta através de
+# obstáculo, fora do alcance real, através de parede nem de objeto
+# inacessível — só absorve o ruído float64 do limite exato.
+_TOUCH_EPSILON = 1e-9
 
 
 class ObjectiveSystem:
@@ -188,6 +201,36 @@ class ObjectiveSystem:
         elif self._graph_impossible():
             self._fail(world, "objectives_unreachable")
 
+    def finalize_pending_death(self, world: World) -> bool:
+        """Finaliza no mesmo tick uma morte do agente emitida neste tick.
+
+        Fase A (forense 12×12, módulo 06 §3.8 — corrida de 1 tick): o
+        ``entity.died`` é emitido pelo cenário durante ``scenario.update``
+        e só fica visível em ``world.recent_events`` após ``finish_step``
+        — ou seja, DEPOIS de ``update`` já ter rodado no tick. Sem esta
+        finalização, o episódio fica ``"running"`` para sempre: o membro
+        sai de ``active_members`` no mesmo tick (``metrics.deaths > 0``),
+        nenhum tick N+1 acontece pelo fluxo oficial e ``complete_generation``
+        levanta ``RuntimeError``. O chamador (``EpisodeRunner.step`` /
+        ``ManualPhaseSession.step``) invoca isto logo após ``finish_step``.
+
+        A morte é processada uma única vez: depois de ``_fail``,
+        ``phase_state`` deixa de ser ``"running"`` e chamadas seguintes
+        são não-op. Se a fase já foi vencida no mesmo tick (vitória
+        decidida por ``update`` antes da morte ficar visível), a vitória
+        é preservada e nada é finalizado aqui.
+        """
+        if self.phase_state != "running":
+            return False
+        if any(
+            event.name == "entity.died"
+            and event.payload.get("entity_id") == self.agent_entity_id
+            for event in world.recent_events_for(_EVALUATOR_ACCESS, authorization=self._authorization)
+        ):
+            self._fail(world, "agent_died")
+            return True
+        return False
+
     def attach_shared_board(
         self, board: SharedObjectiveBoard, *, member_id: str | None = None
     ) -> None:
@@ -240,7 +283,7 @@ class ObjectiveSystem:
             target = self._get_entity(world, objective.target_entity_id)
             if target is None:
                 return False
-            return True if self._within_target(world, agent, target.entity_id) else None
+            return True if self._within_reach(world, agent, objective, target) else None
         if kind == ObjectiveKind.COLLECT:
             target = self._get_entity(world, objective.target_entity_id)
             if target is None:
@@ -331,7 +374,9 @@ class ObjectiveSystem:
             if target is None:
                 return False
             offset = target.transform.position - agent.transform.position
-            return hypot(offset.x, offset.y) <= float(condition.radius)
+            # Mesma classe de defeito da coleta (Fase A): o limite exato
+            # em float64 decidia pela direção de aproximação.
+            return hypot(offset.x, offset.y) <= float(condition.radius) + _TOUCH_EPSILON
         if condition_type == "event":
             return any(
                 event.name == condition.event_name
@@ -369,6 +414,27 @@ class ObjectiveSystem:
             )
         return False
 
+    def _within_reach(self, world: World, entity, objective: ObjectiveDefinition, target) -> bool:
+        """Satisfação de um objetivo REACH, conforme ``objective.reach_mode``.
+
+        Fase E (decisão P2-3, REGRAS §3.3 — "concluir é entrar efetivamente
+        em B, não aproximar-se dele"): o modo ``"cell"`` exige o centro do
+        agente dentro da célula semântica 1×1 do alvo — a mesma célula que
+        o episódio usa para B_FOUND — de modo que vencer implica ter
+        entrado na célula de B e a vitória deixa de colidir com a métrica
+        de cobertura. O modo ``"radius"`` (padrão) preserva a semântica
+        legada: centro dentro de raio_do_alvo + raio_do_agente.
+        """
+        if objective.reach_mode == "cell":
+            target_cell = world_to_grid_cell(
+                target.transform.position.x, target.transform.position.y
+            )
+            entity_cell = world_to_grid_cell(
+                entity.transform.position.x, entity.transform.position.y
+            )
+            return entity_cell == target_cell
+        return self._within_target(world, entity, target.entity_id)
+
     def _within_target(self, world: World, entity, target_id: str | None) -> bool:
         target = self._get_entity(world, target_id)
         if target is None:
@@ -390,7 +456,8 @@ class ObjectiveSystem:
         offset = target.transform.position - entity.transform.position
         entity_collider = entity.components.try_get(CircleCollider)
         entity_radius = entity_collider.world_radius(entity.transform) if entity_collider else 0.0
-        return hypot(offset.x, offset.y) <= target_radius + entity_radius
+        # Fase E: mesma tolerância 1e-9 da coleta (Fase A) no limite exato.
+        return hypot(offset.x, offset.y) <= target_radius + entity_radius + _TOUCH_EPSILON
 
     @staticmethod
     def _entities_touch(first, second) -> bool:
@@ -399,7 +466,7 @@ class ObjectiveSystem:
         first_radius = first_collider.world_radius(first.transform) if first_collider else 0.35
         second_radius = second_collider.world_radius(second.transform) if second_collider else 0.35
         offset = second.transform.position - first.transform.position
-        return hypot(offset.x, offset.y) <= first_radius + second_radius
+        return hypot(offset.x, offset.y) <= first_radius + second_radius + _TOUCH_EPSILON
 
     @staticmethod
     def _get_entity(world: World, entity_id: str | None):
@@ -513,6 +580,9 @@ class ManualPhaseSession:
                 self.physics_system.update(self.world, self.fixed_delta_seconds)
             self.objectives.update(self.world, self.fixed_delta_seconds)
             self.world.finish_step()
+            # Fase A: mesma corrida de 1 tick do EpisodeRunner — a morte
+            # emitida neste tick só fica visível após finish_step.
+            self.objectives.finalize_pending_death(self.world)
 
     def restart(self) -> None:
         self.world.restore(self._initial_snapshot)

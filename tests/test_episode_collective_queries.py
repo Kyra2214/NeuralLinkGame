@@ -158,6 +158,11 @@ def test_trace_observation_and_experience_share_decision_input_after_publication
         def publish_message(self, **kwargs):
             return 1
 
+        # Fase E: o passo registra a célula visitada na memória do mundo;
+        # o stub precisa espelhar a interface real (WorldKnowledgeMemory).
+        def record_cell_observation(self, **kwargs):
+            return 1
+
     runner = _runner(max_steps_per_episode=1)
     runner.collective_publish_enabled = True
     runner.collective_publish_decision_enabled = True

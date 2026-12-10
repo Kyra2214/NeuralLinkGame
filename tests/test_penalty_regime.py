@@ -78,6 +78,11 @@ def test_contextual_regime_applies_inactivity_penalty():
     episode.penalty_regime = "contextual"
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
     episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
+    # Fase C: o teleporte não é movimento — a janela de progresso (10 ticks)
+    # recomeça na posição nova, senão o salto do nascimento conta como
+    # progresso e atrasa o -50 em 10 ticks.
+    episode._recent_positions.clear()
+    episode._recent_positions.append(Vector2(1.0, 200.0))
     body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)
@@ -101,6 +106,10 @@ def test_stationary_nonzero_command_does_not_prevent_inactivity_penalty(monkeypa
     episode.penalty_regime = penalty_regime
     episode.life_policy = IndividualLifePolicy(max_steps=1_000, minimum_score=-30)
     episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
+    # Fase C: o teleporte não é movimento — a janela de progresso (10 ticks)
+    # recomeça na posição nova (ver test_contextual_regime_applies_...).
+    episode._recent_positions.clear()
+    episode._recent_positions.append(Vector2(1.0, 200.0))
     body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)
@@ -116,6 +125,10 @@ def test_stationary_nonzero_command_does_not_prevent_inactivity_penalty(monkeypa
 def test_relevant_interaction_resets_inactivity_counter(monkeypatch):
     episode = EpisodeRunner(create_single_goal_400_phase(), individual_id="interaction-idle")
     episode.agent.transform = Transform2D(position=Vector2(1.0, 200.0))
+    # Fase C: o teleporte não é movimento — a janela de progresso (10 ticks)
+    # recomeça na posição nova (ver test_contextual_regime_applies_...).
+    episode._recent_positions.clear()
+    episode._recent_positions.append(Vector2(1.0, 200.0))
     body = episode.agent.get_component(PhysicsBody)
     body.velocity = Vector2(0.0, 0.0)
     body.acceleration = Vector2(0.0, 0.0)

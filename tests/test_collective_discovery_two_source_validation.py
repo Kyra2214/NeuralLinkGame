@@ -9,10 +9,15 @@ from neural_link_game.memory.collective_memory import CollectiveMemory
 # Capability do avaliador (módulo 33): search() bruta só com ela.
 AUTH = issue_evaluator_authorization()
 
+# Fase B (2026-12-09): as descobertas destes testes usam o tipo
+# "item-collected" (+2 na tabela oficial). O tipo sintético anterior
+# ("safe-route") não tem valor oficial e, pela regra 10, não gera claim
+# — os testes aqui verificam o mecanismo de claim, não o valor.
+
 
 def _report(memory, individual_id, episode_id, tick):
     return memory.classify_and_record(
-        "safe-route",
+        "item-collected:phase-a:1:safe-route-item",
         phase_id="phase-a",
         phase_revision=1,
         individual_id=individual_id,
@@ -34,7 +39,7 @@ def test_two_distinct_individuals_are_required_for_validation_and_reward(tmp_pat
 
     assert _report(memory, "agent-a", "life-a", 10) is True
     assert memory.is_validated(
-        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        "item-collected:phase-a:1:safe-route-item", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     ) is False
     assert memory.query_for_agent(
         phase_id="phase-a", phase_revision=1, context_id="sector-a"
@@ -43,13 +48,13 @@ def test_two_distinct_individuals_are_required_for_validation_and_reward(tmp_pat
     # Uma segunda observação da mesma vida não é uma fonte independente.
     assert _report(memory, "agent-a", "life-a", 11) is False
     assert memory.is_validated(
-        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        "item-collected:phase-a:1:safe-route-item", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     ) is False
 
     # Um segundo indivíduo confirma e promove a descoberta.
     assert _report(memory, "agent-b", "life-b", 12) is False
     assert memory.is_validated(
-        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        "item-collected:phase-a:1:safe-route-item", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     ) is True
     visible = memory.query_for_agent(
         phase_id="phase-a", phase_revision=1, context_id="sector-a"
@@ -64,7 +69,7 @@ def test_two_distinct_individuals_are_required_for_validation_and_reward(tmp_pat
 def test_promotion_uses_first_complete_independent_evidence_payload(tmp_path):
     memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     memory.classify_and_record(
-        "safe-route",
+        "item-collected:phase-a:1:safe-route-item",
         phase_id="phase-a",
         phase_revision=1,
         individual_id="agent-unverified",
@@ -80,7 +85,7 @@ def test_promotion_uses_first_complete_independent_evidence_payload(tmp_path):
         ("agent-c", "life-c", 3),
     ):
         memory.classify_and_record(
-            "safe-route",
+            "item-collected:phase-a:1:safe-route-item",
             phase_id="phase-a",
             phase_revision=1,
             individual_id=individual_id,
@@ -98,7 +103,7 @@ def test_promotion_uses_first_complete_independent_evidence_payload(tmp_path):
         )
 
     assert memory.is_validated(
-        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        "item-collected:phase-a:1:safe-route-item", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     )
     visible = memory.query_for_agent(
         phase_id="phase-a", phase_revision=1, context_id="sector-a"
@@ -157,7 +162,7 @@ def test_manual_validation_cannot_bypass_two_independent_sources(tmp_path):
 def test_non_eligible_candidate_does_not_count_as_confirmation(tmp_path):
     memory = CollectiveMemory(tmp_path / "collective.sqlite3", allow_unscoped=True)
     memory.classify_and_record(
-        "safe-route",
+        "item-collected:phase-a:1:safe-route-item",
         phase_id="phase-a",
         phase_revision=1,
         individual_id="agent-a",
@@ -171,7 +176,7 @@ def test_non_eligible_candidate_does_not_count_as_confirmation(tmp_path):
     _report(memory, "agent-b", "life-b", 12)
 
     assert memory.is_validated(
-        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        "item-collected:phase-a:1:safe-route-item", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     ) is False
 
 
@@ -193,21 +198,21 @@ def test_duplicate_evidence_can_be_promoted_to_independent_confirmation(tmp_path
         "metadata": evidence,
     }
 
-    memory.classify_and_record("safe-route", **params, validated=False)
-    memory.classify_and_record("safe-route", **params, validated=True)
+    memory.classify_and_record("item-collected:phase-a:1:safe-route-item", **params, validated=False)
+    memory.classify_and_record("item-collected:phase-a:1:safe-route-item", **params, validated=True)
 
     # A promoção da mesma evidência não substitui a segunda fonte independente.
     assert memory.is_validated(
-        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        "item-collected:phase-a:1:safe-route-item", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     ) is False
 
     memory.classify_and_record(
-        "safe-route",
+        "item-collected:phase-a:1:safe-route-item",
         **{**params, "individual_id": "agent-b", "episode_id": "life-b", "tick": 11},
         validated=True,
     )
     assert memory.is_validated(
-        "safe-route", phase_id="phase-a", phase_revision=1, context_id="sector-a"
+        "item-collected:phase-a:1:safe-route-item", phase_id="phase-a", phase_revision=1, context_id="sector-a"
     ) is True
     rewards = memory.pending_rewards()
     assert len(rewards) == 1

@@ -116,7 +116,10 @@ def test_score_tracker_never_stores_individual_payload():
         _event(2, ScoreEventKind.DEATH.value, AccessClass.RESTRICTED,
                entity_id="me", cause="danger_zone", zone_id="z9"),
     )
-    assert tracker.consume(events, world=None) == 2 - 1
+    # Fase B: a célula espacial vale +1 na tabela oficial (antes, +2) —
+    # e a morte continua −1. O invariante do teste (nenhum payload
+    # individual no score) não muda.
+    assert tracker.consume(events, world=None) == 1 - 1
     discovery = tracker.events[0]
     assert discovery.details == {
         "individual_id": "me", "discovery_id": "spatial-cell:3:7",
@@ -167,6 +170,10 @@ def test_real_episode_score_events_carry_no_discovery_content(tmp_path):
         assert "metadata" not in event.details
         assert "cell" not in event.details
         assert "consequence" not in event.details
+        # Fase B: "discovery_kind" é o rótulo coarse do tipo de descoberta
+        # (o mesmo que já viaja no campo do bus) — não é conteúdo: não há
+        # célula, coordenada, estado, ação ou consequência nele.
         assert set(event.details) <= {
-            "individual_id", "discovery_id", "context_id", "globally_validated",
+            "individual_id", "discovery_id", "discovery_kind", "context_id",
+            "globally_validated",
         }
