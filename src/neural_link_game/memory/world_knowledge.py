@@ -210,9 +210,9 @@ class WorldKnowledgeMemory:
                         "retroativamente; use um banco isolado. Arquivo: "
                         f"{self._kind_path(kind)}. Para começar limpo, mova este "
                         "banco para fora do diretório do experimento ou apague-o; "
-                        "não há migração automática de bancos legados — uma "
-                        "migração explícita futura, se existir, será uma ferramenta "
-                        "de operador separada, fora do fluxo gerenciado."
+                        "não há migração automática de bancos legados — a "
+                        "reutilização exige uma migração explícita de operador, "
+                        "fora do fluxo gerenciado (ver REGRAS_DO_PROJETO.md §7)."
                     )
                 connection.execute(
                     "INSERT INTO world_knowledge_metadata(key,value) VALUES('experiment_id',?) "
