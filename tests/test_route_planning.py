@@ -221,7 +221,6 @@ def _route_runner(*, validated_b: bool = False) -> EpisodeRunner:
     phase, _info = build_phase()
     runner = EpisodeRunner(phase, SimulationConfig())
     runner.individual_map_sensor_enabled = True
-    runner.route_planning_enabled = True
     if validated_b:
         runner.collective_memory = SimpleNamespace(
             validated_final_point=lambda *, phase_id, phase_revision, authorization: (11, 0)
@@ -234,13 +233,13 @@ def _route_block(runner: EpisodeRunner) -> tuple[float, ...]:
 
 
 def test_route_flag_adds_twelve_inputs_at_the_end():
-    # Desde 2026-12-11 o planejamento de rota é SEMPRE ligado (decisão
-    # de Alexandre — não existe desativar): todo episódio já nasce com
-    # o bloco de rota ao final da observação.
+    # Desde 2026-12-11 o planejamento de rota é parte PERMANENTE da
+    # interface (decisão de Alexandre — não existe flag nem opção de
+    # desligar): todo episódio já nasce com o bloco de rota ao final
+    # da observação.
     phase, _info = build_phase()
     runner = EpisodeRunner(phase, SimulationConfig())
     runner.individual_map_sensor_enabled = True
-    assert runner.route_planning_enabled is True
     layout = runner.observation_extra_layout()
     assert layout[-1] == {"name": "route_planning", "width": ROUTE_FEATURE_COUNT}
     assert runner.sensor_layout()[-1] == {
@@ -352,19 +351,20 @@ def test_planning_summary_has_route_without_coordinates():
     assert "(11, 0)" not in str(route_info)
 
 
-def test_reset_preserves_route_flag_and_map():
+def test_reset_preserves_route_and_map():
     runner = _route_runner(validated_b=True)
     runner.observe()  # semeia B
     runner.reset()
-    assert runner.route_planning_enabled
     assert runner.individual_map.landmark_kind((11, 0)) == LANDMARK_GOAL
 
 
 # ------------------------------------------------------------------- factory
-def test_factory_route_flag_cannot_be_disabled(tmp_path):
-    # Desde 2026-12-11: route_planning é sempre ligado; False é rejeitado.
+def test_factory_has_no_route_planning_option(tmp_path):
+    # Desde 2026-12-11 não existe mais a opção ``route_planning``: o
+    # planejamento de rota é parte permanente da interface (decisão de
+    # Alexandre). Passar o kwarg tem que falhar — não há como desligar.
     phase, _info = build_phase()
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         PopulationFactory().create(
             phase, population_size=1, seed=7, route_planning=False
         )
@@ -377,7 +377,6 @@ def test_factory_route_on_without_individual_learning(tmp_path):
     phase, _info = build_phase()
     pop = PopulationFactory().create(phase, population_size=1, seed=7)
     episode = pop.members[0].episode
-    assert episode.route_planning_enabled is True
     assert len(episode.observe()) == 36
     assert pop.metadata["neural_interface"]["route_planning"] is True
 
@@ -387,26 +386,20 @@ def test_factory_route_flag_grows_interface_by_twelve(tmp_path):
     pop = PopulationFactory().create(
         phase, population_size=1, seed=7,
         individual_learning=True, spatial_chat_decision=True,
-        route_planning=True, learning_memory_dir=str(tmp_path),
+        learning_memory_dir=str(tmp_path),
     )
     episode = pop.members[0].episode
     assert len(episode.observe()) == 66  # 54 com canal ligado + 12 da rota
     assert pop.metadata["neural_interface"]["route_planning"] is True
 
 
-def test_enable_route_planning_retrofit(tmp_path):
-    # Desde 2026-12-11 a fábrica já cria a população com a rota ligada:
-    # ``enable_route_planning`` é legado e devolve False (já estava ligada).
-    from neural_link_game.evolution.population import enable_route_planning
+def test_enable_route_planning_removed():
+    # Desde 2026-12-11 não existe mais ``enable_route_planning``: a
+    # rota é parte permanente da interface, sem função de ligar nem
+    # opção de desligar (decisão de Alexandre).
+    import neural_link_game.evolution.population as population_mod
 
-    phase, _info = build_phase()
-    pop = PopulationFactory().create(
-        phase, population_size=2, seed=7,
-        individual_learning=True, spatial_chat_decision=True,
-        learning_memory_dir=str(tmp_path),
-    )
-    assert len(pop.members[0].episode.observe()) == 66
-    assert enable_route_planning(pop) is False  # já ligada; nada a expandir
+    assert not hasattr(population_mod, "enable_route_planning")
 
 
 # --------------------------------------------------------------------- smoke
@@ -422,7 +415,7 @@ def test_smoke_east_push_infers_wall_and_route_appears_with_validated_b(tmp_path
     pop = PopulationFactory().create(
         phase, population_size=1, seed=7,
         individual_learning=True, spatial_chat_decision=True,
-        route_planning=True, learning_memory_dir=str(tmp_path),
+        learning_memory_dir=str(tmp_path),
     )
     episode = pop.members[0].episode
     episode.agent.brain = _EastBrain()

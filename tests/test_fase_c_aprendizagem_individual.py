@@ -217,7 +217,6 @@ def test_factory_default_keeps_historical_interface():
     member = population.members[0]
     assert member.brain.config.input_size == 36  # 24 sensores + 12 rota
     assert member.brain.config.output_size == 2
-    assert member.episode.route_planning_enabled is True
     assert population.metadata["neural_interface"]["route_planning"] is True
     assert member.episode.learning_memory is None
     assert member.episode.individual_map_sensor_enabled is False

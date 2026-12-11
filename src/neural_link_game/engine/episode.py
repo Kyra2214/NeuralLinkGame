@@ -606,13 +606,13 @@ class EpisodeRunner:
         # Planejamento próprio de rota (mudança de desenho 2026-12-10):
         # 12 entradas ao final da observação — 8 direcionais de marcos
         # com identidade + 4 da rota proposta pelo próprio agente.
-        # SEMPRE LIGADO por decisão de Alexandre (2026-12-11): não
-        # existe desativar — a rota é parte permanente da interface do
-        # cérebro. O mapa navegável existe em todo episódio e é populado
-        # por marcos de experiência própria e por locais compartilhados
-        # validados, independentemente da aprendizagem individual (as
-        # features de rota leem o MAPA, não o sensor de mapa).
-        self.route_planning_enabled = True
+        # Parte PERMANENTE da interface do cérebro por decisão de
+        # Alexandre (2026-12-11): não existe flag nem opção de desligar
+        # — o bloco de rota sempre entra na observação. O mapa
+        # navegável existe em todo episódio e é populado por marcos de
+        # experiência própria e por locais compartilhados validados,
+        # independentemente da aprendizagem individual (as features de
+        # rota leem o MAPA, não o sensor de mapa).
         self._route_cache_tick: int | None = None
         self._route_cache: Route | None = None
         # Fase C: features de estagnação na observação neural (4 entradas —
@@ -827,8 +827,9 @@ class EpisodeRunner:
             )
         if self.stagnation_features_enabled:
             values = tuple(values) + self._stagnation_features()
-        if self.route_planning_enabled:
-            values = tuple(values) + self._route_features()
+        # Bloco de rota: sempre presente — não existe opção de desligar
+        # (decisão de Alexandre, 2026-12-11).
+        values = tuple(values) + self._route_features()
         # Consulta de contrato em observe() (módulo 07): a interface atual
         # precisa continuar idêntica àquela para a qual o cérebro conectado
         # foi construído. Uma flag ligada depois do attach sem expansão do
@@ -867,7 +868,7 @@ class EpisodeRunner:
             + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
             + (1 if self.collective_publish_decision_enabled else 0)
             + (STAGNATION_FEATURE_COUNT if self.stagnation_features_enabled else 0)
-            + (ROUTE_FEATURE_COUNT if self.route_planning_enabled else 0)
+            + ROUTE_FEATURE_COUNT
         )
 
     def observation_extra_layout(self) -> tuple[dict[str, Any], ...]:
@@ -887,8 +888,7 @@ class EpisodeRunner:
             layout.append({"name": "collective_publish", "width": 1})
         if self.stagnation_features_enabled:
             layout.append({"name": "stagnation", "width": STAGNATION_FEATURE_COUNT})
-        if self.route_planning_enabled:
-            layout.append({"name": "route_planning", "width": ROUTE_FEATURE_COUNT})
+        layout.append({"name": "route_planning", "width": ROUTE_FEATURE_COUNT})
         return tuple(layout)
 
     def observation_interface(self) -> dict[str, Any]:
@@ -926,8 +926,7 @@ class EpisodeRunner:
             layout.append({"name": "collective_publish_pending", "output_size": 1})
         if self.stagnation_features_enabled:
             layout.append({"name": "stagnation", "output_size": STAGNATION_FEATURE_COUNT})
-        if self.route_planning_enabled:
-            layout.append({"name": "route_planning", "output_size": ROUTE_FEATURE_COUNT})
+        layout.append({"name": "route_planning", "output_size": ROUTE_FEATURE_COUNT})
         return layout
 
     @property
@@ -1396,8 +1395,6 @@ class EpisodeRunner:
 
     def _current_route(self) -> Route | None:
         """Rota própria vigente neste tick (cache por tick; None sem rota)."""
-        if not self.route_planning_enabled:
-            return None
         tick = self.world.tick
         if self._route_cache_tick == tick:
             return self._route_cache
@@ -2087,10 +2084,10 @@ class EpisodeRunner:
             self._consecutive_collision_ticks = 0
         # Mapa navegável: colisão com comando é parede inferida por ESTE
         # indivíduo — a única fonte de obstáculos do mapa próprio. Sem
-        # comando, ou sem eixo bloqueado, não há inferência.
-        if self._last_tick_collided and (
-            self.individual_map_sensor_enabled or self.route_planning_enabled
-        ):
+        # comando, ou sem eixo bloqueado, não há inferência. O mapa
+        # navegável (e a rota) existe em todo episódio, por isso a
+        # inferência não depende de nenhuma flag.
+        if self._last_tick_collided:
             wall = self._infer_wall_from_blocked_move(
                 tuple(action),
                 (float(displacement.x), float(displacement.y)),
@@ -2520,7 +2517,7 @@ class EpisodeRunner:
         """Declara (ou mantém) o plano da próxima ação, usando só o mapa individual."""
         cell = self._agent_cell()
         route_waypoint: tuple[int, int] | None = None
-        if mode == PLAN_MODE_FOLLOW_KNOWN and self.route_planning_enabled:
+        if mode == PLAN_MODE_FOLLOW_KNOWN:
             route = self._current_route()
             if route is not None:
                 route_waypoint = route.next_waypoint
@@ -2699,16 +2696,15 @@ class EpisodeRunner:
         if not self.contextual_planning_enabled:
             return None
         summary = self._planner_for(self._agent_cell()).summary()
-        if self.route_planning_enabled:
-            route = self._current_route()
-            # Diagnóstico sem coordenadas: só o tipo do alvo e o tamanho
-            # da rota — a célula de B nunca viaja em resumo.
-            summary["route"] = {
-                "enabled": True,
-                "has_route": route is not None,
-                "target_kind": route.target_kind if route is not None else None,
-                "waypoints_remaining": len(route) if route is not None else 0,
-            }
+        route = self._current_route()
+        # Diagnóstico sem coordenadas: só o tipo do alvo e o tamanho
+        # da rota — a célula de B nunca viaja em resumo.
+        summary["route"] = {
+            "enabled": True,
+            "has_route": route is not None,
+            "target_kind": route.target_kind if route is not None else None,
+            "waypoints_remaining": len(route) if route is not None else 0,
+        }
         return summary
 
     def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]:
@@ -4188,7 +4184,6 @@ class EpisodeRunner:
         individual_map_sensor_enabled = self.individual_map_sensor_enabled
         stagnation_features_enabled = self.stagnation_features_enabled
         contextual_planning_enabled = self.contextual_planning_enabled
-        route_planning_enabled = self.route_planning_enabled
         planning_penalty = self.planning_penalty
         spatial_chat_enriched_enabled = self.spatial_chat_enriched_enabled
         individual_map = self._individual_map
@@ -4216,7 +4211,6 @@ class EpisodeRunner:
         fresh.individual_map_sensor_enabled = individual_map_sensor_enabled
         fresh.stagnation_features_enabled = stagnation_features_enabled
         fresh.contextual_planning_enabled = contextual_planning_enabled
-        fresh.route_planning_enabled = route_planning_enabled
         fresh.planning_penalty = planning_penalty
         fresh.spatial_chat_enriched_enabled = spatial_chat_enriched_enabled
         fresh._individual_map = individual_map

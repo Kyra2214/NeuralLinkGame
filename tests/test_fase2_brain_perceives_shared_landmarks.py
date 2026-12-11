@@ -10,8 +10,8 @@ tipado ligado nunca é exercitado (o teste "nada força" usava observação de
 Estes testes fecham o percurso exigido por Alexandre: conhecimento
 coletivo → leitura → sensor tipado → percepção pelo cérebro. O marco
 compartilhado só chega ao cérebro pelo bloco de rota (``landmark_features``
-só é lido por ``_route_features``, que só entra na observação com
-``route_planning_enabled``), por isso todos os testes aqui ligam a rota.
+só é lido por ``_route_features``), bloco que é parte permanente da
+observação desde 2026-12-11 (não existe flag nem opção de desligar).
 
 A prova de utilização é causal e isolada: o episódio COM o marco e o
 episódio controle têm o MESMO cérebro (mesma seed), as MESMAS células
@@ -63,13 +63,13 @@ def _validate_two_sources(collective, discovery_id, **kwargs):
 
 
 def _member(tmp_path, seed, *, collective=None):
-    """Membro da factory com rota ligada (sensor tipado no cérebro)."""
+    """Membro da factory (bloco de rota sempre presente no cérebro)."""
     phase, _info = build_phase()
     population = PopulationFactory().create(
         phase, population_size=1, seed=seed, experiment_id=EXPERIMENT_ID,
         simulation_config=SimulationConfig(seed=7, max_steps_per_episode=550),
         individual_learning=True, spatial_chat_decision=True,
-        route_planning=True, learning_memory_dir=tmp_path / f"learning-{seed}",
+        learning_memory_dir=tmp_path / f"learning-{seed}",
     )
     episode = population.members[0].episode
     if collective is not None:

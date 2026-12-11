@@ -226,25 +226,6 @@ def enable_individual_learning(
     return True
 
 
-def enable_route_planning(population: Population, *, seed: int = 0) -> bool:
-    """Liga o planejamento próprio de rota numa população existente.
-
-    LEGADO desde 2026-12-11: o planejamento de rota é SEMPRE ligado
-    (decisão de Alexandre — não existe desativar). Todo episódio já
-    nasce com ``route_planning_enabled=True`` e toda população criada
-    pela fábrica já o tem, por isso esta função sempre devolve
-    ``False`` (já estava ligada) e não expande nenhum cérebro. Mantida
-    por compatibilidade com chamadores antigos; prefira não chamá-la.
-    """
-    if not all(member.episode.route_planning_enabled for member in population.members):
-        raise ValueError(
-            "População sem planejamento de rota — estado impossível desde "
-            "2026-12-11 (route_planning é sempre ligado)."
-        )
-    population.metadata.setdefault("neural_interface", {})["route_planning"] = True
-    return False
-
-
 def _wire_individual_learning(
     episode: EpisodeRunner, learning_memory: LearningMemoryRepository,
 ) -> int:
@@ -328,14 +309,13 @@ class PopulationFactory:
         # existentes mantêm a interface histórica. Um runner liga com uma flag.
         individual_learning: bool = False,
         # Mapa navegável + planejamento próprio de rota (mudança de desenho
-        # 2026-12-10; SEMPRE LIGADO por decisão de Alexandre 2026-12-11 —
-        # não existe desativar): +12 entradas ao final (8 de marcos com
-        # identidade + 4 da rota proposta), nenhuma saída nova. O parâmetro
-        # só existe por compatibilidade: ``False`` é rejeitado. A rota lê
-        # o mapa navegável do episódio (que existe sempre), não o sensor
-        # de mapa da aprendizagem individual — por isso NÃO exige mais
+        # 2026-12-10; parte PERMANENTE da interface por decisão de
+        # Alexandre 2026-12-11 — não existe flag nem opção de desligar):
+        # +12 entradas ao final (8 de marcos com identidade + 4 da rota
+        # proposta), nenhuma saída nova. A rota lê o mapa navegável do
+        # episódio (que existe sempre), não o sensor de mapa da
+        # aprendizagem individual — por isso NÃO exige
         # ``individual_learning``.
-        route_planning: bool = True,
         learning_memory_dir: str | Path | None = None,
         # Fase 1 (chat dos vivos): memória de conhecimento do mundo
         # (``WorldKnowledgeMemory``) compartilhada pela população — o chat
@@ -350,13 +330,6 @@ class PopulationFactory:
             raise ValueError("spatial_chat_decision deve ser booleano.")
         if not isinstance(individual_learning, bool):
             raise ValueError("individual_learning deve ser booleano.")
-        if not isinstance(route_planning, bool):
-            raise ValueError("route_planning deve ser booleano.")
-        if not route_planning:
-            raise ValueError(
-                "route_planning é sempre ligado (decisão de Alexandre "
-                "2026-12-11); não existe desativar."
-            )
         if learning_memory_dir is not None and not isinstance(
             learning_memory_dir, (str, Path)
         ):
@@ -448,8 +421,6 @@ class PopulationFactory:
                     resolved_learning_dir / f"{member_id}.sqlite3"
                 )
                 _wire_individual_learning(episode, learning_memory)
-            if route_planning:
-                episode.route_planning_enabled = True
             sensor_suite = episode.agent.get_component(SensorSuite)
             if resolved_brain_config is None:
                 resolved_brain_config = NeuralNetworkConfig(
@@ -529,7 +500,7 @@ class PopulationFactory:
                     "chat_decision": spatial_chat_decision,
                     "individual_learning": individual_learning,
                     "world_knowledge_chat": world_knowledge_memory is not None,
-                    "route_planning": route_planning,
+                    "route_planning": True,
                 },
                 "learning_memory_dir": (
                     str(resolved_learning_dir)
