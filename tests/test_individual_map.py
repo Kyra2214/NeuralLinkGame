@@ -58,12 +58,13 @@ def _runner(sensor: bool) -> EpisodeRunner:
 def test_observation_size_follows_extra_input_size():
     base = len(_runner(False).observe())
     runner = _runner(True)
-    assert runner.extra_input_size == 20
+    assert runner.extra_input_size == 32  # 20 do mapa + 12 da rota (sempre ligada)
     assert len(runner.observe()) == base + 20
 
 
-def test_sensor_disabled_keeps_legacy_observation():
-    assert _runner(False).extra_input_size == 0
+def test_sensor_disabled_keeps_only_route_block():
+    # Sem o sensor de mapa, só resta o bloco de rota (sempre ligado).
+    assert _runner(False).extra_input_size == 12
 
 
 def test_own_visit_updates_map_without_sql():

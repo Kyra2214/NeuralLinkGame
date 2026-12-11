@@ -190,14 +190,14 @@ def test_factory_individual_learning_wires_all_channels(tmp_path):
     )
     member = population.members[0]
     episode = member.episode
-    assert member.brain.config.input_size == 51  # 24 sensores + 3 habilidade + 20 mapa + 4 estagnação (Fase E: 23 -> 24)
+    assert member.brain.config.input_size == 63  # 24 sensores + 3 habilidade + 20 mapa + 4 estagnação + 12 rota (sempre ligada desde 2026-12-11; Fase E: 23 -> 24)
     assert member.brain.config.output_size == 3  # ação 2 + plan_mode
     assert episode.individual_map_sensor_enabled is True
     assert episode.stagnation_features_enabled is True
     assert episode.contextual_planning_enabled is True
     assert episode.learning_memory is not None
     assert episode.semantic_memory_base_size == 24
-    assert len(episode.observe()) == 51
+    assert len(episode.observe()) == 63
     assert population.metadata["neural_interface"]["individual_learning"] is True
     assert population.metadata["learning_memory_dir"] == str(tmp_path / "learning")
     assert (tmp_path / "learning" / f"{member.member_id}.sqlite3").exists()
@@ -206,14 +206,19 @@ def test_factory_individual_learning_wires_all_channels(tmp_path):
 
 
 def test_factory_default_keeps_historical_interface():
-    """Sem a flag, nada muda: a interface histórica (24/2) é preservada."""
+    """Sem a flag de aprendizagem, nada mais muda — EXCETO a rota: desde
+    2026-12-11 o planejamento de rota é sempre ligado (decisão de
+    Alexandre), por isso a interface padrão é 36/2 (24 sensores + 12 da
+    rota), não mais a histórica 24/2."""
     population = PopulationFactory().create(
         _open_phase(), population_size=2, seed=7,
         simulation_config=SimulationConfig(seed=7, max_steps_per_episode=60),
     )
     member = population.members[0]
-    assert member.brain.config.input_size == 24
+    assert member.brain.config.input_size == 36  # 24 sensores + 12 rota
     assert member.brain.config.output_size == 2
+    assert member.episode.route_planning_enabled is True
+    assert population.metadata["neural_interface"]["route_planning"] is True
     assert member.episode.learning_memory is None
     assert member.episode.individual_map_sensor_enabled is False
     assert member.episode.stagnation_features_enabled is False
@@ -234,7 +239,7 @@ def test_enable_individual_learning_retrofits_existing_population(tmp_path):
         population, learning_memory_dir=tmp_path / "learning", seed=3,
     ) is True
     assert enable_individual_learning(population, seed=3) is False  # idempotente
-    assert population.members[0].brain.config.input_size == 51  # Fase E: 24 + 3 + 20 + 4
+    assert population.members[0].brain.config.input_size == 63  # Fase E: 24 + 3 + 20 + 4 + 12 rota
     assert population.members[0].brain.config.output_size == 3
     after = episode.decide(episode.observe())
     assert after[:2] == before  # entradas novas com peso zero: mesma ação
@@ -278,7 +283,7 @@ def test_reset_keeps_learning_channel(tmp_path):
         isinstance(sensor, LearnedSkillSensor)
         for sensor in episode.agent.get_component(SensorSuite).sensors
     )
-    assert len(episode.observe()) == 51  # Fase E
+    assert len(episode.observe()) == 63  # Fase E + rota sempre ligada
 
 
 # ------------------------------------------- 2. aprendizagem por consequência
@@ -452,18 +457,20 @@ def test_stagnation_features_in_observation(tmp_path):
         individual_learning=True, learning_memory_dir=tmp_path / "learning",
     )
     episode = population.members[0].episode
-    assert episode.observe()[-4:] == (0.0, 0.0, 0.0, 0.0)  # nascimento
+    # O bloco de estagnação (4) NÃO é mais o final da observação: o bloco
+    # de rota (12, sempre ligado desde 2026-12-11) vem depois dele.
+    assert episode.observe()[-16:-12] == (0.0, 0.0, 0.0, 0.0)  # nascimento
     _place(episode, Vector2(4.5, 4.5))
     for _ in range(5):
         episode.step((0.0, 0.0))
-    features = episode.observe()[-4:]
+    features = episode.observe()[-16:-12]
     assert features[0] == 5 / 20  # ticks na célula / 20
     assert features[1] == 5 / 10  # passos sem progresso / 10
     assert features[2] == 0.0
     assert features[3] == 0.0  # sem progresso
     for _ in range(5):
         episode.step((1.0, 0.0))
-    features = episode.observe()[-4:]
+    features = episode.observe()[-16:-12]
     assert features[3] == 1.0  # andando: progresso
     assert features[1] == 0.0  # passos sem progresso zerados
 
@@ -739,7 +746,7 @@ def test_learning_population_runs_two_generations(tmp_path):
     assert children.generation == 1
     assert children.metadata["neural_interface"]["individual_learning"] is True
     for child in children.members:
-        assert child.brain.config.input_size == 51  # Fase E: 24 + 3 + 20 + 4
+        assert child.brain.config.input_size == 63  # Fase E: 24 + 3 + 20 + 4 + 12 rota
         assert child.brain.config.output_size == 3
         assert child.episode.learning_memory is not None
         # Fase D: o filho já NÃO nasce com o repositório vazio — nasce

@@ -64,7 +64,8 @@ def test_factory_builds_brains_with_cooperative_dimensions(phase, payload, messa
     for member in population.members:
         sensors = _sensors(member)
         inputs = (messages * (1 + payload) if payload else 0) + roles
-        assert member.brain.input_size == sensors + inputs
+        # +12 do bloco de rota (sempre ligado desde 2026-12-11).
+        assert member.brain.input_size == sensors + inputs + 12
         assert member.brain.output_size == member.episode.agent.action_size + payload
         assert member.episode.cooperative_input_size == inputs
         assert member.episode.cooperative_output_size == payload
@@ -76,7 +77,8 @@ def test_factory_without_cooperation_declares_no_extra_dimensions(phase):
     for member in population.members:
         assert member.episode.cooperative_input_size == 0
         assert member.episode.cooperative_output_size == 0
-        assert member.brain.input_size == _sensors(member)
+        # Sem cooperação, só o bloco de rota (12, sempre ligado).
+        assert member.brain.input_size == _sensors(member) + 12
 
 
 def test_episode_starts_without_cooperative_dimensions(phase):
@@ -90,13 +92,16 @@ def test_episode_starts_without_cooperative_dimensions(phase):
 def test_extra_sizes_do_not_include_cooperative_dimensions(phase):
     population = _create(phase, cooperative_message_payload_size=1)
 
-    assert population.members[0].episode.extra_input_size == 0
+    # Só o bloco de rota (12, sempre ligado desde 2026-12-11); as
+    # dimensões cooperativas não entram em extra_*.
+    assert population.members[0].episode.extra_input_size == 12
     assert population.members[0].episode.extra_output_size == 0
 
 
 def test_explicit_matching_brain_config_is_accepted(phase):
     sensors = _sensors(_create(phase).members[0])
-    config = NeuralNetworkConfig(input_size=sensors + 8, hidden_layers=(5,), output_size=3)
+    # 8 da cooperação (4 msgs × (1 + 1 payload)) + 12 da rota (sempre ligada).
+    config = NeuralNetworkConfig(input_size=sensors + 8 + 12, hidden_layers=(5,), output_size=3)
 
     population = _create(phase, brain_config=config, cooperative_message_payload_size=1)
 

@@ -139,6 +139,7 @@ def test_official_table_has_exactly_the_mission_values():
         "enemy-defeated": 10,
         "item-collected": 2,
         "item-used": 3,
+        "trap-found": 2,
         "final-point-found": 50,
         "phase-solution": 100,
     }

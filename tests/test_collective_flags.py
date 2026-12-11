@@ -47,18 +47,19 @@ def test_reset_preserves_flags():
 def test_voluntary_publication_is_opt_in_and_preserved_by_reset():
     runner = _runner()
     assert runner.collective_publish_decision_enabled is False
-    assert runner.extra_input_size == 0
+    # Só o bloco de rota (12, sempre ligado desde 2026-12-11).
+    assert runner.extra_input_size == 12
     assert runner.extra_output_size == 0
 
     runner.collective_publish_enabled = True
     runner.collective_publish_decision_enabled = True
-    assert runner.extra_input_size == 1
+    assert runner.extra_input_size == 13
     assert runner.extra_output_size == 1
 
     runner.reset()
     assert runner.collective_publish_enabled is True
     assert runner.collective_publish_decision_enabled is True
-    assert runner.extra_input_size == 1
+    assert runner.extra_input_size == 13
     assert runner.extra_output_size == 1
 
 
@@ -80,7 +81,7 @@ def test_neural_publication_choice_publishes_or_withholds_pending_experience():
     runner._queue_collective_publication(
         "experience-note", {"lesson": "safe passage"}, deferred=False
     )
-    assert runner._compute_observation()[-1] == 1.0
+    assert runner._compute_observation()[-13] == 1.0  # bloco de publicação (1) antes do bloco de rota (12, sempre ligado)
     runner._resolve_collective_publication_choice(0.8)
     assert len(memory.sent) == 1
     assert memory.sent[0]["message_type"] == "experience-note"

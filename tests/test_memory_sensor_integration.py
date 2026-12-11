@@ -66,7 +66,8 @@ def test_semantic_and_validated_skill_memory_reach_the_neural_observation(tmp_pa
     assert semantic_values[1] == 0.5
     assert semantic_values[2] == 1.0
     assert skill_values == (1.0, 0.25, -0.5)
-    assert len(observation) == len(base_context) + 6
+    # +6 dos sensores de memória +12 do bloco de rota (sempre ligado desde 2026-12-11).
+    assert len(observation) == len(base_context) + 6 + 12
 
 
 def test_memory_context_is_not_used_as_a_prescribed_action(tmp_path):
@@ -302,9 +303,9 @@ def test_population_executor_wires_inherited_memory_into_real_child_life(tmp_pat
         assert child.spatial_chat_decision_enabled is True
         assert child.spatial_chat_enriched_enabled is True
         assert child.contextual_planning_enabled is True
-        assert child.extra_input_size == 29  # mapa (20) + chat (3) + oferta (5) + publicação (1)
+        assert child.extra_input_size == 41  # mapa (20) + chat (3) + oferta (5) + publicação (1) + rota (12, sempre ligada)
         assert child.extra_output_size == 3  # decisão de chat + publicação + modo de planejamento
-        assert child.agent.brain.config.input_size == child.agent.get_component(SensorSuite).input_size + 29
+        assert child.agent.brain.config.input_size == child.agent.get_component(SensorSuite).input_size + 41
         child_suite = child.agent.get_component(SensorSuite)
         child_base_sensors = tuple(
             sensor for sensor in child_suite.sensors
