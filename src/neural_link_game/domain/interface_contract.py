@@ -105,8 +105,9 @@ def build_interface(
     """Monta a interface observável de um indivíduo: sensores + ação + extras.
 
     Os blocos extras (mapa individual, decisão de chat, codec cooperativo)
-    entram na ordem em que aparecem na observação; entradas novas ficam
-    sempre ao final, para que a expansão preserve o significado das antigas.
+    entram na ordem em que aparecem na observação. A expansão preserva o
+    significado das entradas antigas mesmo quando um bloco novo é inserido
+    antes de um bloco antigo (remapeamento de pesos — ver ``expand_brain``).
     """
     return {
         "sensor_contracts": [contract.to_dict() for contract in sensor_contracts],

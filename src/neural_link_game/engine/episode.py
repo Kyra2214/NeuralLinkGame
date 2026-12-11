@@ -40,9 +40,24 @@ from neural_link_game.engine.individual_map import (
     IndividualSpatialMap,
 )
 from neural_link_game.engine.individual_planning import (
+    PLAN_MODE_FOLLOW_KNOWN,
     IndividualPlanner,
     decode_plan_mode,
+    has_movement_command,
     produced_information,
+)
+from neural_link_game.engine.route_planning import (
+    LANDMARK_DOOR,
+    LANDMARK_ENEMY,
+    LANDMARK_GOAL,
+    LANDMARK_KEY,
+    LANDMARK_TELEPORT,
+    LANDMARK_TRAP,
+    ROUTE_FEATURE_COUNT,
+    ROUTE_TARGET_PRIORITY,
+    Route,
+    plan_route,
+    waypoint_direction,
 )
 from neural_link_game.engine.objectives import ObjectiveSystem
 from neural_link_game.engine.phase_loader import PhaseLoader
@@ -588,6 +603,18 @@ class EpisodeRunner:
         self.spatial_chat_decision_enabled = False
         # Sensor de mapa individual: 20 entradas derivadas somente do mapa conhecido por esta vida.
         self.individual_map_sensor_enabled = False
+        # Planejamento próprio de rota (mudança de desenho 2026-12-10):
+        # 12 entradas ao final da observação — 8 direcionais de marcos
+        # com identidade + 4 da rota proposta pelo próprio agente.
+        # SEMPRE LIGADO por decisão de Alexandre (2026-12-11): não
+        # existe desativar — a rota é parte permanente da interface do
+        # cérebro. O mapa navegável existe em todo episódio e é populado
+        # por marcos de experiência própria e por locais compartilhados
+        # validados, independentemente da aprendizagem individual (as
+        # features de rota leem o MAPA, não o sensor de mapa).
+        self.route_planning_enabled = True
+        self._route_cache_tick: int | None = None
+        self._route_cache: Route | None = None
         # Fase C: features de estagnação na observação neural (4 entradas —
         # ver _stagnation_features). Desligado por padrão: muda a interface
         # do cérebro e só é ligado pela fiação de aprendizagem individual.
@@ -645,12 +672,18 @@ class EpisodeRunner:
             if entity.entity_type == "door"
         )
         self._enemies_seen: set[str] = set()
+        self._traps_seen: set[str] = set()
         self._items_used_reported: set[str] = set()
         self._teleport_uses = 0
         self._teleport_uses_to_unknown_region = 0
         self._teleport_harm_within_10_ticks = 0
         self._last_teleport_tick: int | None = None
         self._final_point_check_tick = 0
+        # Fase 1 (chat dos vivos): ofertas de mapa validadas são puxadas no
+        # máximo 1× a cada FINAL_POINT_RECHECK_TICKS ticks, como a
+        # semeadura de B. O valor inicial negativo faz a primeira ingestão
+        # puxar de imediato, em vez de esperar o primeiro intervalo.
+        self._map_offer_check_tick = -FINAL_POINT_RECHECK_TICKS
         # Planejamento contextual (D8/D9): saída neural plan_mode, janela de 10 passos e penalidade por repetição.
         self.contextual_planning_enabled = False
         self.planning_penalty = -1
@@ -794,6 +827,8 @@ class EpisodeRunner:
             )
         if self.stagnation_features_enabled:
             values = tuple(values) + self._stagnation_features()
+        if self.route_planning_enabled:
+            values = tuple(values) + self._route_features()
         # Consulta de contrato em observe() (módulo 07): a interface atual
         # precisa continuar idêntica àquela para a qual o cérebro conectado
         # foi construído. Uma flag ligada depois do attach sem expansão do
@@ -832,6 +867,7 @@ class EpisodeRunner:
             + (OFFER_CONTEXT_FEATURE_COUNT if self._enriched_offer_enabled else 0)
             + (1 if self.collective_publish_decision_enabled else 0)
             + (STAGNATION_FEATURE_COUNT if self.stagnation_features_enabled else 0)
+            + (ROUTE_FEATURE_COUNT if self.route_planning_enabled else 0)
         )
 
     def observation_extra_layout(self) -> tuple[dict[str, Any], ...]:
@@ -851,6 +887,8 @@ class EpisodeRunner:
             layout.append({"name": "collective_publish", "width": 1})
         if self.stagnation_features_enabled:
             layout.append({"name": "stagnation", "width": STAGNATION_FEATURE_COUNT})
+        if self.route_planning_enabled:
+            layout.append({"name": "route_planning", "width": ROUTE_FEATURE_COUNT})
         return tuple(layout)
 
     def observation_interface(self) -> dict[str, Any]:
@@ -888,6 +926,8 @@ class EpisodeRunner:
             layout.append({"name": "collective_publish_pending", "output_size": 1})
         if self.stagnation_features_enabled:
             layout.append({"name": "stagnation", "output_size": STAGNATION_FEATURE_COUNT})
+        if self.route_planning_enabled:
+            layout.append({"name": "route_planning", "output_size": ROUTE_FEATURE_COUNT})
         return layout
 
     @property
@@ -1006,11 +1046,16 @@ class EpisodeRunner:
         # classificador ligado. Só o RELATO continua a exigi-lo.
         if self._mission_funnel["goal_found_tick"] is None:
             self._mission_funnel["goal_found_tick"] = self.world.tick
+        # Experiência própria: o indivíduo ESTÁ em B — o marco é dele,
+        # sem depender do classificador nem do coletivo. A célula nunca
+        # entra como visita (portão do módulo 04), mas a identidade do
+        # marco é conhecimento próprio legítimo.
+        position = self.agent.transform.position
+        cell = minicell_to_grid_cell(world_to_cell(position.x, position.y))
+        self._individual_map.add_landmark(cell, LANDMARK_GOAL)
         if self.discovery_classifier is None or not decision_context_id:
             return
         self._goal_found_reported = True
-        position = self.agent.transform.position
-        cell = minicell_to_grid_cell(world_to_cell(position.x, position.y))
         self.report_discovery(
             f"final-point-found:{self.phase.phase_id}:{self.phase.revision}",
             context_id=decision_context_id,
@@ -1060,6 +1105,36 @@ class EpisodeRunner:
             return False
         if point is None:
             return False
+        # Defesa: o contrato é ``tuple[int, int] | None``. Um valor de
+        # outro formato (ex.: mock em teste) não semeia nada — nem
+        # célula, nem marco — em vez de falhar dentro do ``range`` ou
+        # registrar identidade sobre lixo.
+        if (
+            not isinstance(point, tuple)
+            or len(point) != 2
+            or any(
+                isinstance(value, bool) or not isinstance(value, int)
+                for value in point
+            )
+        ):
+            return False
+        if not self._seed_semantic_cell(point):
+            return False
+        # A célula semeada ganha IDENTIDADE: B validado é um marco, não
+        # "conhecido genérico" — é o que permite planejar uma rota até
+        # ele. Só existe aqui porque o registro foi validado por duas
+        # fontes; antes disso, nenhum marco de B existe em lugar nenhum.
+        self.register_validated_landmark(LANDMARK_GOAL, point)
+        return True
+
+    def _seed_semantic_cell(self, point: tuple[int, int]) -> bool:
+        """Semeia uma célula semântica (as suas 100 minicélulas) no mapa individual.
+
+        Granularidade: o mapa individual é de MINICÉLULAS (10× por
+        célula semântica). Semear a coordenada semântica diretamente
+        marcaria o lugar errado (a minicélula (7, 0) é o mundo (0,7;
+        0,0), não a célula (7, 0)).
+        """
         cells = (
             (mx, my)
             for mx in range(
@@ -1073,6 +1148,135 @@ class EpisodeRunner:
         )
         self._individual_map.add_known_many(cells, origin="memory")
         return True
+
+    def _shared_location_discovery_ids(self) -> tuple[str, ...]:
+        """IDs das descobertas de localização compartilhada desta fase.
+
+        Chave (``item-collected`` do item-chave), inimigos
+        (``enemy-found``) e armadilhas (``trap-found``) — um registro
+        por entidade. B (``final-point-found``) e teleporte
+        (``teleporter-link``) têm leitores próprios e não entram aqui.
+
+        A PORTA não entra aqui — deliberadamente (Fase 2): nenhuma
+        descoberta de porta (``door-opened``) carrega célula validada
+        no coletivo, e a porta é a única entrada do quartinho de B —
+        semear a sua localização compartilhada revelaria B por
+        adjacência. O marco de porta continua só por experiência
+        própria (quem está ao lado dela / quem a abriu), como no
+        mapa-branch.
+        """
+        phase_id = self.phase.phase_id
+        revision = self.phase.revision
+        discovery_ids: list[str] = []
+        for entity in self.phase.entities:
+            if entity.entity_type == "key":
+                item_key = str(entity.properties.get("key_id") or entity.entity_id)
+                discovery_ids.append(
+                    f"item-collected:{phase_id}:{revision}:{item_key}"
+                )
+            elif entity.entity_type == "enemy":
+                discovery_ids.append(
+                    f"enemy-found:{phase_id}:{revision}:{entity.entity_id}"
+                )
+            elif entity.entity_type == "trap":
+                discovery_ids.append(
+                    f"trap-found:{phase_id}:{revision}:{entity.entity_id}"
+                )
+        return tuple(discovery_ids)
+
+    @staticmethod
+    def _landmark_kind_for_discovery_id(discovery_id: str) -> str | None:
+        """Tipo do marco de uma descoberta de localização compartilhada.
+
+        Chave → KEY, inimigo → ENEMY, armadilha → TRAP. B e teleporte
+        têm caminhos próprios (GOAL via ``_seed_validated_final_point``,
+        TELEPORT via ``validated_teleporter_links``) e não passam aqui.
+        A porta não tem tipo aqui: não existe descoberta validada de
+        porta com localização (ver ``_shared_location_discovery_ids``).
+        """
+        if discovery_id.startswith("item-collected:"):
+            return LANDMARK_KEY
+        if discovery_id.startswith("enemy-found:"):
+            return LANDMARK_ENEMY
+        if discovery_id.startswith("trap-found:"):
+            return LANDMARK_TRAP
+        return None
+
+    def _seed_validated_shared_locations(self) -> bool:
+        """Semeia no mapa individual TODAS as localizações validadas no coletivo.
+
+        Decisão do usuário (2026-12-10): todo o aprendizado é
+        compartilhado — B, chave, inimigos, armadilhas e teleporte.
+        Cada localização validada por duas fontes entra no mapa como
+        célula conhecida (origem ``"memory"``): só a localização, sem
+        rota, direção, vetor ou comando — o cérebro recebe a informação
+        e decide o que fazer com ela.
+
+        Fase 2 (sensor tipado): a célula semeada ganha também a
+        IDENTIDADE do marco, via ``register_validated_landmark`` —
+        chave→KEY, inimigo→ENEMY, armadilha→TRAP, pads de
+        teleporte→TELEPORT, B→GOAL (este último já vinha por
+        ``_seed_validated_final_point``). É a fiação que faltava: o
+        tipo da célula compartilhada passa a chegar à decisão pelas
+        features de marcos/rota do mapa individual. Sem validação,
+        nenhum marco existe — o gancho só é chamado com a célula que
+        o leitor coletivo devolveu como validada.
+
+        Inimigos se movem: a célula semeada é a ÚLTIMA localização
+        conhecida validada — células antigas permanecem conhecidas (o
+        mapa nunca esquece), e a nova é acrescentada. A re-verificação
+        periódica (ver ``_individual_map_features``) mantém o mapa
+        atualizado durante a vida. O marco antigo do inimigo permanece
+        no mapa (o mapa nunca esquece); a última localização é a que
+        ganha o marco novo.
+        """
+        collective_memory = getattr(self, "collective_memory", None)
+        if collective_memory is None:
+            return False
+        seeded = self._seed_validated_final_point()
+        location_reader = getattr(
+            collective_memory, "validated_discovery_location", None
+        )
+        if location_reader is not None:
+            for discovery_id in self._shared_location_discovery_ids():
+                try:
+                    point = location_reader(
+                        discovery_id=discovery_id,
+                        phase_id=self.phase.phase_id,
+                        phase_revision=self.phase.revision,
+                        authorization=self._evaluator_authorization,
+                    )
+                except (ValueError, KeyError):
+                    continue
+                if point is None:
+                    continue
+                if self._seed_semantic_cell(point):
+                    seeded = True
+                    kind = self._landmark_kind_for_discovery_id(discovery_id)
+                    if kind is not None:
+                        self.register_validated_landmark(kind, point)
+        links_reader = getattr(
+            collective_memory, "validated_teleporter_links", None
+        )
+        if links_reader is not None:
+            try:
+                links = links_reader(
+                    phase_id=self.phase.phase_id,
+                    phase_revision=self.phase.revision,
+                    authorization=self._evaluator_authorization,
+                )
+            except (ValueError, KeyError):
+                links = ()
+            for source_cell, destination_cell in links or ():
+                if self._seed_semantic_cell(source_cell):
+                    seeded = True
+                    self.register_validated_landmark(LANDMARK_TELEPORT, source_cell)
+                if self._seed_semantic_cell(destination_cell):
+                    seeded = True
+                    self.register_validated_landmark(
+                        LANDMARK_TELEPORT, destination_cell
+                    )
+        return seeded
 
     def _ensure_individual_map_seeded(self) -> None:
         """Carrega herança, memória própria e chat aceito uma única vez; depois é incremental."""
@@ -1095,19 +1299,24 @@ class EpisodeRunner:
                 self._individual_map.add_known(cell)
         # Fase E: a célula de B, quando já validada pela população, é
         # semeada aqui também (origem "memory") — o nascimento seguinte
-        # já conhece B sem precisar redescobri-lo.
+        # já conhece B sem precisar redescobri-lo. O mesmo vale para
+        # todas as localizações compartilhadas (chave, inimigos,
+        # armadilhas, teleporte): ver _seed_validated_shared_locations.
         self._final_point_check_tick = self.world.tick
-        self._seed_validated_final_point()
+        self._seed_validated_shared_locations()
 
     def _individual_map_features(self) -> tuple[float, ...]:
         self._ensure_individual_map_seeded()
         # Fase E: a célula de B validada durante esta vida é re-verificada
         # no máximo 1× a cada FINAL_POINT_RECHECK_TICKS ticks — dentro da
         # mesma geração, só quem ainda relata descobertas a recebe em
-        # vida; os demais a recebem no nascimento seguinte.
+        # vida; os demais a recebem no nascimento seguinte. O mesmo vale
+        # para as demais localizações compartilhadas (chave, inimigos,
+        # armadilhas, teleporte) — em particular a do inimigo, que se
+        # move e cuja última localização conhecida é re-semeada.
         if self.world.tick - self._final_point_check_tick >= FINAL_POINT_RECHECK_TICKS:
             self._final_point_check_tick = self.world.tick
-            self._seed_validated_final_point()
+            self._seed_validated_shared_locations()
         position = self.agent.transform.position
         return self._individual_map.features(
             position.x * MINI_GRID_SUBDIVISIONS,
@@ -1133,6 +1342,134 @@ class EpisodeRunner:
             min(1.0, signal["consecutive_collision_ticks"] / STAGNATION_COLLISION_LIMIT_TICKS),
             1.0 if signal["kind"] in ("moving", "interacting") else 0.0,
         )
+
+    # ------------------------------------------------------- mapa navegável
+    def register_validated_landmark(
+        self, kind: str, cell: tuple[int, int]
+    ) -> bool:
+        """Registra um marco de conhecimento VALIDADO compartilhado.
+
+        Gancho para a semeadura coletiva: quem chama já validou (duas
+        fontes) — aqui só se registra a identidade no mapa DESTE
+        indivíduo. Nunca é chamado antes da validação: B só chega por
+        ``_seed_validated_final_point``; chave/inimigo/armadilha/
+        teleporte, pela semeadura de localizações validadas
+        (``_seed_validated_shared_locations``, Fase 2). Devolve se era novo.
+        """
+        cols = max(int(self.phase.world_width), 1)
+        rows = max(int(self.phase.world_height), 1)
+        if not (0 <= cell[0] < cols and 0 <= cell[1] < rows):
+            raise ValueError(f"Marco validado fora da grade: {cell!r}.")
+        return self._individual_map.add_landmark(cell, kind)
+
+    def _semantic_cell_of_entity(self, entity_id: str) -> tuple[int, int] | None:
+        """Célula semântica (quadro do motor) de uma entidade da fase, ou None."""
+        for entity in self.phase.entities:
+            if entity.entity_id != entity_id:
+                continue
+            return minicell_to_grid_cell(
+                world_to_cell(
+                    entity.transform.position.x, entity.transform.position.y
+                )
+            )
+        return None
+
+    def _route_candidates(self) -> tuple[tuple[str, tuple[int, int]], ...]:
+        """Alvos da rota própria, em ordem de prioridade, do mapa DESTE indivíduo.
+
+        B primeiro; a porta como passagem quando B é inalcançável; a
+        chave quando ainda não foi coletada nesta vida (com a chave no
+        bolso, voltar até ela não faz sentido). Só marcos legítimos
+        entram aqui — sem marco de B, não há rota para B.
+        """
+        spatial = self.individual_map
+        candidates: list[tuple[str, tuple[int, int]]] = []
+        for kind in ROUTE_TARGET_PRIORITY:
+            if (
+                kind == LANDMARK_KEY
+                and self._mission_funnel["key_collected_tick"] is not None
+            ):
+                continue
+            for cell in sorted(spatial.landmark_cells(kind)):
+                candidates.append((kind, cell))
+        return tuple(candidates)
+
+    def _current_route(self) -> Route | None:
+        """Rota própria vigente neste tick (cache por tick; None sem rota)."""
+        if not self.route_planning_enabled:
+            return None
+        tick = self.world.tick
+        if self._route_cache_tick == tick:
+            return self._route_cache
+        self._route_cache_tick = tick
+        start = minicell_to_grid_cell(self._agent_cell())
+        cols = max(int(self.phase.world_width), 1)
+        rows = max(int(self.phase.world_height), 1)
+        self._route_cache = plan_route(
+            start=start,
+            candidates=self._route_candidates(),
+            walls=self.individual_map.walls(),
+            cols=cols,
+            rows=rows,
+        )
+        return self._route_cache
+
+    def _route_features(self) -> tuple[float, ...]:
+        """12 entradas ao final da observação: 8 de marcos + 4 da rota própria.
+
+        Os marcos são só os que este indivíduo conhece de forma legítima;
+        sem marco, o bloco direcional é zero — nenhuma direção
+        privilegiada vaza. A rota é a busca DESTE agente sobre o SEU mapa
+        (paredes inferidas por ele, desconhecido otimista); o cérebro
+        recebe a proposta (existe? direção do próximo waypoint? quanto
+        falta?) e decide a cada passo se a segue.
+        """
+        self._ensure_individual_map_seeded()
+        semantic_cell = minicell_to_grid_cell(self._agent_cell())
+        landmark_values = self._individual_map.landmark_features(semantic_cell)
+        route = self._current_route()
+        if route is None:
+            return landmark_values + (0.0, 0.0, 0.0, 0.0)
+        waypoint = route.next_waypoint
+        if waypoint is None:
+            return landmark_values + (1.0, 0.0, 0.0, 0.0)
+        dx, dy = waypoint_direction(current=semantic_cell, waypoint=waypoint)
+        cols = max(int(self.phase.world_width), 1)
+        rows = max(int(self.phase.world_height), 1)
+        remaining = min(len(route) / max(cols + rows, 1), 1.0)
+        return landmark_values + (1.0, dx, dy, remaining)
+
+    def _infer_wall_from_blocked_move(
+        self, action: tuple[float, ...], displacement: tuple[float, float]
+    ) -> tuple[int, int] | None:
+        """Célula semântica bloqueada, inferida de uma colisão com comando.
+
+        Um eixo conta como bloqueado quando o comando é forte (|ação| >=
+        0,3) e o deslocamento nele é ~nulo (< 0,02). Sem comando de
+        movimento, ou sem eixo bloqueado, não há inferência (a colisão
+        pode ser outra entidade empurrando este indivíduo). A célula é a
+        vizinha na direção do comando, nos eixos bloqueados — provisória:
+        entrar nela depois desmarca a parede. Fora da grade, não há o que
+        marcar (borda do mundo).
+        """
+        if not has_movement_command(action):
+            return None
+        ax, ay = float(action[0]), float(action[1])
+        dx, dy = float(displacement[0]), float(displacement[1])
+        blocked_x = abs(ax) >= 0.3 and abs(dx) < 0.02
+        blocked_y = abs(ay) >= 0.3 and abs(dy) < 0.02
+        if not blocked_x and not blocked_y:
+            return None
+        cell = minicell_to_grid_cell(self._agent_cell())
+        wall = (
+            cell[0] + (1 if ax > 0 else -1 if ax < 0 else 0) if blocked_x else cell[0],
+            cell[1] + (1 if ay > 0 else -1 if ay < 0 else 0) if blocked_y else cell[1],
+        )
+        cols = max(int(self.phase.world_width), 1)
+        rows = max(int(self.phase.world_height), 1)
+        if not (0 <= wall[0] < cols and 0 <= wall[1] < rows):
+            return None
+        return wall
 
     def attach_cooperative_codec(self, codec: "CooperativeDecisionCodec") -> None:
         if codec.member_id != self.agent_id:
@@ -1303,6 +1640,12 @@ class EpisodeRunner:
                             "tick": self.world.tick,
                         },
                     },
+                    # Fase 1 (chat dos vivos): a célula viaja como parâmetro
+                    # dedicado até a coluna spatial_cell_json da memória
+                    # coletiva — nunca no payload — para que a descoberta,
+                    # depois de validada por duas fontes, vire oferta de
+                    # mapa aos vivos. Células secretas nem chegam aqui.
+                    spatial_cell=semantic_cell,
                 )
             # Uma terceira entrada não prova repetição improdutiva. A
             # penalidade de -30 permanece suspensa; a repetição contextual
@@ -1336,6 +1679,11 @@ class EpisodeRunner:
                 if hypot(offset.x, offset.y) > ENEMY_FOUND_DISTANCE:
                     continue
                 self._enemies_seen.add(enemy.entity_id)
+                # Localização compartilhada (decisão 2026-12-10): a célula
+                # do inimigo é a ÚLTIMA localização conhecida — inimigos
+                # se movem; o registro guarda a observação mais recente
+                # (o instante/geração vive na evidência). Só a célula,
+                # sem rota, direção ou vetor.
                 self.report_discovery(
                     f"enemy-found:{self.phase.phase_id}:{self.phase.revision}:{enemy.entity_id}",
                     context_id=decision_context_id,
@@ -1348,7 +1696,33 @@ class EpisodeRunner:
                             "tick": self.world.tick,
                         },
                     },
+                    spatial_cell=minicell_to_grid_cell(
+                        world_to_cell(
+                            enemy.transform.position.x, enemy.transform.position.y
+                        )
+                    ),
                 )
+                # Se este relato foi a segunda fonte, o registro acabou
+                # de validar — a semeadura imediata entrega a célula ao
+                # próprio descobridor pelo mesmo canal coletivo dos demais.
+                self._seed_validated_shared_locations()
+        # Marcos de inimigo por experiência própria (padrão Fase G: o
+        # marco é diagnóstico, só o RELATO depende do classificador):
+        # um inimigo ao alcance de visão é um marco na última localização
+        # conhecida dele. Inimigos se movem — o marco pode desatualizar.
+        agent_position = self.agent.transform.position
+        for enemy in self.world.entities:
+            if not enemy.enabled or enemy.entity_type != "enemy":
+                continue
+            offset = enemy.transform.position - agent_position
+            if hypot(offset.x, offset.y) > ENEMY_FOUND_DISTANCE:
+                continue
+            enemy_cell = minicell_to_grid_cell(
+                world_to_cell(
+                    enemy.transform.position.x, enemy.transform.position.y
+                )
+            )
+            self._individual_map.add_landmark(enemy_cell, LANDMARK_ENEMY)
         # Fase E (funil da missão): chegada à porta é a célula
         # semanticamente vizinha à porta (vizinhança-8, incluindo as
         # diagonais — o agente pode chegar na diagonal e abrir a porta
@@ -1369,6 +1743,18 @@ class EpisodeRunner:
                 )
             ):
                 self._mission_funnel["door_approached_tick"] = self.world.tick
+                # Experiência própria: estou ao lado da porta — o marco é
+                # meu (só as células adjacentes a mim, não "a porta" em
+                # abstrato).
+                for door_cell in self._door_cells:
+                    if (
+                        max(
+                            abs(door_cell[0] - semantic_cell[0]),
+                            abs(door_cell[1] - semantic_cell[1]),
+                        )
+                        == 1
+                    ):
+                        self._individual_map.add_landmark(door_cell, LANDMARK_DOOR)
             if (
                 self._mission_funnel["door_crossed_tick"] is None
                 and self._mission_funnel["door_opened_tick"] is not None
@@ -1403,8 +1789,23 @@ class EpisodeRunner:
                 and item_id in self._key_entity_ids
             ):
                 self._mission_funnel["key_collected_tick"] = self.world.tick
+                # Experiência própria: peguei a chave AQUI — o marco é
+                # meu, sem depender do classificador nem do coletivo.
+                key_cell = self._semantic_cell_of_entity(item_id)
+                if key_cell is not None:
+                    self._individual_map.add_landmark(key_cell, LANDMARK_KEY)
             if self.discovery_classifier is None or not decision_context_id:
                 continue
+            # Localização compartilhada (decisão 2026-12-10): quando a
+            # chave é descoberta, a sua localização entra no conhecimento
+            # compartilhado como a de B — "tal local tem tal item". Só a
+            # célula (a da entidade-chave, não a do agente), sem rota,
+            # direção, vetor ou comando: cada um decide se vai buscá-la.
+            key_cell = (
+                self._semantic_cell_of_entity(item_id)
+                if item_id in self._key_entity_ids
+                else None
+            )
             self.report_discovery(
                 f"item-collected:{self.phase.phase_id}:{self.phase.revision}:{item_key}",
                 context_id=decision_context_id,
@@ -1418,7 +1819,48 @@ class EpisodeRunner:
                         "tick": self.world.tick,
                     },
                 },
+                spatial_cell=key_cell,
             )
+            # Se este relato foi a segunda fonte, o registro acabou de
+            # validar — a semeadura imediata entrega a célula ao próprio
+            # descobridor pelo mesmo canal coletivo dos demais.
+            if key_cell is not None:
+                self._seed_validated_shared_locations()
+        # Localização compartilhada (decisão 2026-12-10): uma armadilha
+        # é descoberta quando o agente a dispara (contato) — primeira
+        # vez por vida e por armadilha. Armadilhas são fixas: a primeira
+        # célula relatada vence. Só a célula, sem rota, direção ou vetor.
+        if self.discovery_classifier is not None and decision_context_id:
+            for event in self._evaluator_events():
+                if (
+                    event.name != "trap.triggered"
+                    or event.payload.get("agent_id") != self.agent_id
+                ):
+                    continue
+                trap_id = str(event.payload.get("entity_id") or "unknown-trap")
+                if trap_id in self._traps_seen:
+                    continue
+                self._traps_seen.add(trap_id)
+                trap_cell = self._semantic_cell_of_entity(trap_id)
+                self.report_discovery(
+                    f"trap-found:{self.phase.phase_id}:{self.phase.revision}:{trap_id}",
+                    context_id=decision_context_id,
+                    metadata={
+                        "state": list(observation),
+                        "action": list(action),
+                        "consequence": {
+                            "event": "trap-found",
+                            "trap_id": trap_id,
+                            "tick": self.world.tick,
+                        },
+                    },
+                    spatial_cell=trap_cell,
+                )
+                # Se este relato foi a segunda fonte, o registro acabou
+                # de validar — a semeadura imediata entrega a célula ao
+                # próprio descobridor pelo mesmo canal coletivo dos demais.
+                if trap_cell is not None:
+                    self._seed_validated_shared_locations()
         for event in self._evaluator_events():
             if (
                 event.name != "door.opened"
@@ -1431,6 +1873,10 @@ class EpisodeRunner:
             # é diagnóstico e não depende da memória coletiva.
             if self._mission_funnel["door_opened_tick"] is None:
                 self._mission_funnel["door_opened_tick"] = self.world.tick
+                # Experiência própria: EU abri esta porta — o marco é meu.
+                door_cell = self._semantic_cell_of_entity(door_id)
+                if door_cell is not None:
+                    self._individual_map.add_landmark(door_cell, LANDMARK_DOOR)
             if self.discovery_classifier is None or not decision_context_id:
                 continue
             self.report_discovery(
@@ -1523,6 +1969,17 @@ class EpisodeRunner:
                 if individual_cell_was_unknown:
                     self._teleport_uses_to_unknown_region += 1
                 self._last_teleport_tick = self.world.tick
+                # Localização compartilhada (decisão 2026-12-10): a
+                # LIGAÇÃO entre os dois pads é o aprendizado — as duas
+                # células viajam juntas (spatial_link), sem rota,
+                # direção, vetor ou comando.
+                source_cell = self._semantic_cell_of_entity(source)
+                destination_cell = self._semantic_cell_of_entity(destination)
+                spatial_link = (
+                    (source_cell, destination_cell)
+                    if source_cell is not None and destination_cell is not None
+                    else None
+                )
                 self.report_discovery(
                     f"teleporter-link:{self.phase.phase_id}:{self.phase.revision}:{link_id}",
                     context_id=decision_context_id,
@@ -1536,7 +1993,46 @@ class EpisodeRunner:
                             "tick": self.world.tick,
                         },
                     },
+                    spatial_link=spatial_link,
                 )
+                # Se este relato foi a segunda fonte, o registro acabou
+                # de validar — a semeadura imediata entrega os dois pads
+                # ao próprio descobridor pelo mesmo canal dos demais.
+                if spatial_link is not None:
+                    self._seed_validated_shared_locations()
+        # Marcos de teleporte e de armadilha por experiência própria
+        # (padrão Fase G: o marco é diagnóstico, só o RELATO depende do
+        # classificador). O indivíduo USOU a ligação — os dois pads são
+        # marcos dele. A armadilha que ele DISPAROU é um marco na célula
+        # dela. Nenhum dos dois relata descoberta aqui: sem mudança de
+        # pontuação, só identidade no mapa próprio.
+        for event in self._evaluator_events():
+            if (
+                event.name != "entity.teleported"
+                or event.payload.get("entity_id") != self.agent_id
+            ):
+                continue
+            for entity_id in (
+                str(event.payload.get("source_entity_id") or ""),
+                str(event.payload.get("destination_entity_id") or ""),
+            ):
+                pad_cell = (
+                    self._semantic_cell_of_entity(entity_id) if entity_id else None
+                )
+                if pad_cell is not None:
+                    self._individual_map.add_landmark(pad_cell, LANDMARK_TELEPORT)
+        for event in self._evaluator_events():
+            if (
+                event.name != "trap.triggered"
+                or event.payload.get("agent_id") != self.agent_id
+            ):
+                continue
+            trap_id = str(event.payload.get("entity_id") or "")
+            trap_cell = (
+                self._semantic_cell_of_entity(trap_id) if trap_id else None
+            )
+            if trap_cell is not None:
+                self._individual_map.add_landmark(trap_cell, LANDMARK_TRAP)
         if self.discovery_classifier is not None and decision_context_id and self.objectives.phase_state != "won":
             for event in self._evaluator_events():
                 if (
@@ -1589,6 +2085,18 @@ class EpisodeRunner:
             self._consecutive_collision_ticks += 1
         else:
             self._consecutive_collision_ticks = 0
+        # Mapa navegável: colisão com comando é parede inferida por ESTE
+        # indivíduo — a única fonte de obstáculos do mapa próprio. Sem
+        # comando, ou sem eixo bloqueado, não há inferência.
+        if self._last_tick_collided and (
+            self.individual_map_sensor_enabled or self.route_planning_enabled
+        ):
+            wall = self._infer_wall_from_blocked_move(
+                tuple(action),
+                (float(displacement.x), float(displacement.y)),
+            )
+            if wall is not None:
+                self._individual_map.add_wall(wall)
         # Fase C — furo da inatividade fechado: atividade é PROGRESSO
         # LÍQUIDO, não deslocamento bruto do tick. Deslocamento bruto
         # conta oscilação e jitter como atividade (o agente "preso" do
@@ -2011,12 +2519,18 @@ class EpisodeRunner:
     def _declare_plan(self, mode: str, action: tuple[float, ...]) -> None:
         """Declara (ou mantém) o plano da próxima ação, usando só o mapa individual."""
         cell = self._agent_cell()
+        route_waypoint: tuple[int, int] | None = None
+        if mode == PLAN_MODE_FOLLOW_KNOWN and self.route_planning_enabled:
+            route = self._current_route()
+            if route is not None:
+                route_waypoint = route.next_waypoint
         self._planner_for(cell).declare(
             tick_before=self.world.tick,
             cell=cell,
             action=action,
             mode=mode,
             individual_map=self.individual_map,
+            route_waypoint=route_waypoint,
         )
 
     def _assess_planning(
@@ -2184,7 +2698,18 @@ class EpisodeRunner:
         """Resumo do planejamento desta vida; ``None`` se o recurso está desligado."""
         if not self.contextual_planning_enabled:
             return None
-        return self._planner_for(self._agent_cell()).summary()
+        summary = self._planner_for(self._agent_cell()).summary()
+        if self.route_planning_enabled:
+            route = self._current_route()
+            # Diagnóstico sem coordenadas: só o tipo do alvo e o tamanho
+            # da rota — a célula de B nunca viaja em resumo.
+            summary["route"] = {
+                "enabled": True,
+                "has_route": route is not None,
+                "target_kind": route.target_kind if route is not None else None,
+                "waypoints_remaining": len(route) if route is not None else 0,
+            }
+        return summary
 
     def decide(self, observation: tuple[float, ...]) -> tuple[float, ...]:
         """Consulta memória validada e episódica antes de recorrer ao cérebro."""
@@ -2880,8 +3405,79 @@ class EpisodeRunner:
                 **interpreted,
             })
 
+    def _pull_validated_map_offers(self) -> None:
+        """Puxa ofertas de mapa de descobertas validadas para este indivíduo vivo.
+
+        Substituto do produtor "area-discovery" (descontinuado em
+        ``c851b47c``): em vez de publicar coordenadas no chat semântico —
+        o que o sanitizador proíbe por desenho — a oferta nasce do registro
+        validado na memória coletiva. Só descobertas com DUAS fontes
+        independentes viram oferta; antes da validação, nada é oferecido.
+        B nunca entra aqui (é semeado por ``_seed_validated_final_point``,
+        nunca via chat) e células secretas são excluídas em defesa em
+        profundidade — o consumidor confirma de novo antes de aceitar.
+
+        A oferta usa o formato legado de ``_pending_collective_map_messages``
+        (o mesmo que os testes de decisão por chat já exercem): a célula
+        viaja em ``payload["area"]`` com a proveniência do primeiro
+        descobridor (``sender_id``/``generation``/``episode_id``/``tick``).
+        O ``message_id`` deriva do ``record_id`` da descoberta — estável
+        entre puxadas e entre episódios, para a deduplicação por
+        ``_resolved_collective_map_message_ids`` funcionar. O indivíduo
+        nunca recebe oferta de si mesmo; o cérebro decide aceitar ou
+        ignorar, como antes — a oferta é informação, nunca comando.
+        """
+        collective_memory = getattr(self, "collective_memory", None)
+        if collective_memory is None:
+            return
+        if self.world.tick - self._map_offer_check_tick < FINAL_POINT_RECHECK_TICKS:
+            return
+        self._map_offer_check_tick = self.world.tick
+        reader = getattr(collective_memory, "validated_spatial_offers", None)
+        if reader is None:
+            return
+        try:
+            offers = reader(
+                phase_id=self.phase.phase_id,
+                phase_revision=self.phase.revision,
+                authorization=self._evaluator_authorization,
+            )
+        except (ValueError, KeyError):
+            return
+        secret_cells = self._secret_cells()
+        for offer in offers:
+            cell = offer["cell"]
+            if cell in secret_cells:
+                continue
+            if offer["sender_id"] == self.agent_id:
+                continue
+            message_id = int(offer["record_id"][:12], 16)
+            if (
+                message_id in self._pending_collective_map_messages
+                or message_id in self._resolved_collective_map_message_ids
+            ):
+                continue
+            self._pending_collective_map_messages[message_id] = {
+                "message_id": message_id,
+                "sender_id": offer["sender_id"],
+                "generation": offer["generation"],
+                "episode_id": offer["episode_id"],
+                "tick": offer["tick"],
+                "message_type": "map-offer",
+                "payload": {
+                    "area": {"x": cell[0], "y": cell[1]},
+                    "classification": "green",
+                    "discovery_id": offer["discovery_id"],
+                },
+            }
+            self.collective_communication_stats["messages_received"] += 1
+
     def _ingest_collective_messages(self) -> None:
         """Recebe mensagens novas e transforma experiências em evidência local de decisão."""
+        # Ofertas de mapa não dependem da memória semântica do chat: o
+        # canal vive na memória coletiva validada, e o puxão acontece
+        # mesmo quando o chat semântico não está ligado.
+        self._pull_validated_map_offers()
         if self.world_knowledge_memory is None:
             return
         messages = self.read_collective_messages(
@@ -3271,15 +3867,19 @@ class EpisodeRunner:
         context_id: str,
         metadata: dict[str, Any],
         spatial_cell: tuple[int, int] | None = None,
+        spatial_link: tuple[tuple[int, int], tuple[int, int]] | None = None,
     ) -> None:
         """Registra descoberta e pontua após classificação contextual, quando conectada.
 
-        spatial_cell (Fase E): célula semântica de B, só para
-        ``final-point-found``. É repassada ao classificador como parâmetro
-        dedicado — nunca entra em ``metadata`` (que vira payload da
-        memória coletiva, memória individual e evidência) nem no evento
-        do bus. Classificadores que não a aceitam (lambdas de teste, por
-        exemplo) não a recebem: o parâmetro só é repassado quando dado.
+        spatial_cell (Fase E, generalizado na Fase 1): célula semântica de
+        uma descoberta com localização — B (``final-point-found``) ou uma
+        célula explorada (``spatial-cell:<x>:<y>``). É repassada ao
+        classificador como parâmetro dedicado — nunca entra em ``metadata``
+        (que vira payload da memória coletiva, memória individual e
+        evidência) nem no evento do bus. Classificadores que não a aceitam
+        (lambdas de teste, por exemplo) não a recebem: o parâmetro só é
+        repassado quando dado. O mesmo vale para ``spatial_link`` (par de
+        células de uma ligação de teleporte).
         """
         if self._finished:
             raise RuntimeError("Não é possível reportar descoberta após o encerramento do episódio.")
@@ -3344,6 +3944,7 @@ class EpisodeRunner:
                 context_id=context_id,
                 metadata=details,
                 **({"spatial_cell": spatial_cell} if spatial_cell is not None else {}),
+                **({"spatial_link": spatial_link} if spatial_link is not None else {}),
             )
             if self.discovery_validation_checker is not None:
                 independently_validated = self.discovery_validation_checker(
@@ -3587,6 +4188,7 @@ class EpisodeRunner:
         individual_map_sensor_enabled = self.individual_map_sensor_enabled
         stagnation_features_enabled = self.stagnation_features_enabled
         contextual_planning_enabled = self.contextual_planning_enabled
+        route_planning_enabled = self.route_planning_enabled
         planning_penalty = self.planning_penalty
         spatial_chat_enriched_enabled = self.spatial_chat_enriched_enabled
         individual_map = self._individual_map
@@ -3614,6 +4216,7 @@ class EpisodeRunner:
         fresh.individual_map_sensor_enabled = individual_map_sensor_enabled
         fresh.stagnation_features_enabled = stagnation_features_enabled
         fresh.contextual_planning_enabled = contextual_planning_enabled
+        fresh.route_planning_enabled = route_planning_enabled
         fresh.planning_penalty = planning_penalty
         fresh.spatial_chat_enriched_enabled = spatial_chat_enriched_enabled
         fresh._individual_map = individual_map

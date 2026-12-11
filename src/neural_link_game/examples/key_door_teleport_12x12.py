@@ -311,11 +311,10 @@ def build_phase() -> tuple[PhaseDocument, dict[str, Any]]:
     }
     return phase, info
 
-
-def world_to_grid_cell(x: float, y: float) -> tuple[int, int]:
-    """Posição do mundo (x right, y up) -> célula (col, row) 12×12."""
-    from math import floor
-
-    col = min(COLS - 1, max(0, floor(x)))
-    row = min(ROWS - 1, max(0, ROWS - 1 - floor(y)))
-    return (col, row)
+# Nota (2026-12-10): havia aqui uma segunda ``world_to_grid_cell`` com a
+# convenção INVERTIDA (row = ROWS-1-floor(y)), homônima da de
+# ``engine/spatial_grid.py`` (sem inversão) — armadilha latente apontada
+# na investigação do B compartilhado. Ela não tinha nenhum chamador em
+# todo o repositório (só a definição) e foi REMOVIDA. A conversão de
+# relatório (quadro do motor -> quadro da grade) vive no runner do
+# experimento, não aqui; a canônica para código é a de ``spatial_grid``.

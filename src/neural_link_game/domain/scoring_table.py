@@ -67,6 +67,10 @@ OFFICIAL_DISCOVERY_REWARDS: dict[str, int] = {
     "enemy-defeated": 10,
     "item-collected": 2,
     "item-used": 3,
+    # trap-found (compartilhamento 2026-12-10): descobrir uma armadilha
+    # vale +2 para o PRIMEIRO descobridor, como enemy-found/item-collected;
+    # os demais ganham a informação (a localização), não pontos.
+    "trap-found": 2,
     "final-point-found": 50,
     "phase-solution": 100,
 }

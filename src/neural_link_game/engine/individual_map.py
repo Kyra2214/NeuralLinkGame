@@ -9,6 +9,15 @@ from __future__ import annotations
 from math import atan2, floor, pi
 from typing import Iterable
 
+from neural_link_game.engine.route_planning import (
+    LANDMARK_FEATURE_WEIGHTS,
+    LANDMARK_KINDS,
+)
+from neural_link_game.engine.spatial_grid import (
+    MINI_GRID_SUBDIVISIONS,
+    minicell_to_grid_cell,
+)
+
 Cell = tuple[int, int]
 
 # Ordem fixa das 8 direções (E, NE, N, NO, O, SO, S, SE) em coordenadas (dx, dy).
@@ -68,6 +77,14 @@ class IndividualSpatialMap:
         self._known: set[Cell] = set()
         self._visits: dict[Cell, int] = {}
         self._origins: dict[Cell, str] = {}
+        # Mapa navegável (mudança de desenho 2026-12-10): paredes inferidas
+        # pelo PRÓPRIO indivíduo (células semânticas) e marcos com
+        # identidade (B/chave/porta/inimigo/armadilha/teleporte, por
+        # célula semântica). Nada aqui vem do mapa global nem do avaliador:
+        # paredes nascem de colisão própria; marcos, de experiência
+        # própria ou de conhecimento validado compartilhado.
+        self._walls: set[Cell] = set()
+        self._landmarks: dict[Cell, str] = {}
 
     def __len__(self) -> int:
         return len(self._known)
@@ -125,11 +142,100 @@ class IndividualSpatialMap:
             self._known.add(cell)
             self._origins[cell] = ORIGIN_OWN
         self._visits[cell] = self._visits.get(cell, 0) + 1
+        # Entrou na célula: ela não é parede. A inferência de parede é
+        # provisória por desenho — a porta fechada, por exemplo, é parede
+        # até abrir; ao atravessá-la, a marca some.
+        self._walls.discard(minicell_to_grid_cell(cell))
 
     def clear(self) -> None:
         self._known.clear()
         self._visits.clear()
         self._origins.clear()
+        self._walls.clear()
+        self._landmarks.clear()
+
+    # ------------------------------------------------------- paredes e marcos
+    def add_wall(self, cell: Cell) -> bool:
+        """Marca uma célula semântica como parede inferida. Devolve se era nova."""
+        if cell in self._walls:
+            return False
+        self._walls.add(cell)
+        return True
+
+    def remove_wall(self, cell: Cell) -> bool:
+        """Desmarca uma parede inferida. Devolve se existia."""
+        if cell not in self._walls:
+            return False
+        self._walls.discard(cell)
+        return True
+
+    def is_wall(self, cell: Cell) -> bool:
+        return cell in self._walls
+
+    def walls(self) -> frozenset[Cell]:
+        """Paredes inferidas por este indivíduo (células semânticas)."""
+        return frozenset(self._walls)
+
+    def add_landmark(self, cell: Cell, kind: str) -> bool:
+        """Registra a identidade de um marco numa célula semântica conhecida.
+
+        ``kind`` é um de ``LANDMARK_KINDS``. A PRIMEIRA identidade vence:
+        um marco já registrado não muda de tipo (a célula da chave não
+        vira "B" depois). Devolve se era novo.
+        """
+        if kind not in LANDMARK_KINDS:
+            raise ValueError(f"tipo de marco inválido: {kind!r}.")
+        if cell in self._landmarks:
+            return False
+        self._landmarks[cell] = kind
+        return True
+
+    def landmark_kind(self, cell: Cell) -> str | None:
+        """Identidade do marco na célula semântica, ou ``None``."""
+        return self._landmarks.get(cell)
+
+    def landmark_cells(self, kind: str) -> frozenset[Cell]:
+        """Células semânticas com um marco de um tipo (vazio se não houver)."""
+        if kind not in LANDMARK_KINDS:
+            raise ValueError(f"tipo de marco inválido: {kind!r}.")
+        return frozenset(cell for cell, name in self._landmarks.items() if name == kind)
+
+    def landmarks(self) -> dict[Cell, str]:
+        """Cópia dos marcos (célula semântica → tipo)."""
+        return dict(self._landmarks)
+
+    def landmark_features(self, cell: Cell) -> tuple[float, ...]:
+        """8 valores em [-1, 1]: o marco conhecido mais próximo por direção.
+
+        Uma por direção (E, NE, N, NO, O, SO, S, SE), na mesma ordem de
+        ``DIRECTIONS``. O valor é o peso da identidade
+        (B +1,0; chave +0,6; porta +0,3; teleporte +0,15; armadilha -0,6;
+        inimigo -1,0) atenuado pela distância — 0 sem marco nessa direção.
+        Um marco SOB o agente não tem direção e não entra aqui (a rota
+        própria já diz que se está no alvo). Sem nenhum marco, tudo é 0:
+        o cérebro não recebe direção privilegiada de nada que ele não
+        conheça de forma legítima.
+        """
+        sector_width = 2.0 * pi / 8.0
+        cols = max(self.world_width / MINI_GRID_SUBDIVISIONS, 1.0)
+        rows = max(self.world_height / MINI_GRID_SUBDIVISIONS, 1.0)
+        max_dist = (cols * cols + rows * rows) ** 0.5
+        best: list[tuple[float, float] | None] = [None] * 8
+        for landmark_cell in sorted(self._landmarks):
+            dx = landmark_cell[0] - cell[0]
+            dy = landmark_cell[1] - cell[1]
+            dist = (dx * dx + dy * dy) ** 0.5
+            if dist < 1e-9:
+                continue
+            sector = int(
+                ((atan2(dy, dx) + sector_width / 2.0) % (2.0 * pi)) // sector_width
+            ) % 8
+            current = best[sector]
+            if current is not None and current[0] <= dist:
+                continue
+            weight = LANDMARK_FEATURE_WEIGHTS[self._landmarks[landmark_cell]]
+            best[sector] = (dist, weight * (1.0 - dist / max_dist))
+        return tuple(item[1] if item is not None else 0.0 for item in best)
 
     # ------------------------------------------------------------------ sensor
     def features(self, x: float, y: float) -> tuple[float, ...]:

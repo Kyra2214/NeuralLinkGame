@@ -17,6 +17,7 @@ from math import hypot
 from typing import Any
 
 from neural_link_game.engine.individual_map import IndividualSpatialMap
+from neural_link_game.engine.spatial_grid import MINI_GRID_SUBDIVISIONS
 from neural_link_game.evolution.planning import (
     ContextualPlanning,
     PlanEvaluation,
@@ -131,11 +132,18 @@ class IndividualPlanner:
         action: tuple[float, ...],
         mode: str,
         individual_map: IndividualSpatialMap,
+        route_waypoint: Cell | None = None,
     ) -> bool:
         """Declara um plano se for preciso; devolve se um novo plano foi declarado.
 
         Replanejar é livre: novo plano quando a janela acabou, o modo mudou ou
         o alvo foi alcançado. Fora disso, mantém o plano vigente.
+
+        ``route_waypoint`` é a célula semântica do próximo waypoint da rota
+        PRÓPRIA do agente (``route_planning``): em modo seguir-conhecido,
+        o alvo do plano passa a ser ele — o centro da célula, em
+        minicélulas — em vez dos 3 passos à frente na direção da ação.
+        Sem rota, vale o alvo heurístico de antes.
         """
         if mode not in PLAN_MODES:
             raise ValueError(f"modo de plano inválido: {mode!r}.")
@@ -146,7 +154,13 @@ class IndividualPlanner:
         )
         if keep:
             return False
-        target = target_cell(cell, action) if mode != PLAN_MODE_FREE else None
+        if route_waypoint is not None:
+            target = (
+                route_waypoint[0] * MINI_GRID_SUBDIVISIONS + MINI_GRID_SUBDIVISIONS // 2,
+                route_waypoint[1] * MINI_GRID_SUBDIVISIONS + MINI_GRID_SUBDIVISIONS // 2,
+            )
+        else:
+            target = target_cell(cell, action) if mode != PLAN_MODE_FREE else None
         if target is None:
             intent = PlanIntent(purpose=mode, declared_at_step=tick_before)
         else:

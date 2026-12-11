@@ -130,8 +130,10 @@ def enable_spatial_chat_decision(population: Population, *, seed: int = 0) -> bo
         episode = member.episode
         old_brain = member.brain
         # A interface de origem é a atual (sem a decisão de chat); a de
-        # destino é a mesma mais o bloco de 3 entradas ao final. A origem é
+        # destino é a mesma mais o bloco de 3 entradas do chat — que entra
+        # ANTES do bloco de rota (sempre ligado, último). A origem é
         # identificada pelo episódio — não pelo cérebro, que pode ser legado.
+        # ``expand_brain`` remapeia os pesos da rota para a nova posição.
         source_interface = episode.observation_interface()
         episode.spatial_chat_decision_enabled = True
         target_interface = episode.observation_interface()
@@ -176,8 +178,9 @@ def enable_individual_learning(
 
     Ordem com o chat: se a decisão por chat também for ligada a
     posteriori, ligue-a ANTES desta função — os blocos extras têm ordem
-    fixa (chat primeiro) e a expansão exige que a origem seja prefixo
-    do destino.
+    fixa (chat primeiro, rota por último) e a expansão preserva as
+    entradas antigas por remapeamento, mas a ordem canônica é chat
+    antes da aprendizagem.
     """
     from neural_link_game.evolution.brain_upgrade import expand_brain
 
@@ -221,6 +224,25 @@ def enable_individual_learning(
     population.metadata["neural_interface"] = interface
     population.metadata["learning_memory_dir"] = str(resolved_dir)
     return True
+
+
+def enable_route_planning(population: Population, *, seed: int = 0) -> bool:
+    """Liga o planejamento próprio de rota numa população existente.
+
+    LEGADO desde 2026-12-11: o planejamento de rota é SEMPRE ligado
+    (decisão de Alexandre — não existe desativar). Todo episódio já
+    nasce com ``route_planning_enabled=True`` e toda população criada
+    pela fábrica já o tem, por isso esta função sempre devolve
+    ``False`` (já estava ligada) e não expande nenhum cérebro. Mantida
+    por compatibilidade com chamadores antigos; prefira não chamá-la.
+    """
+    if not all(member.episode.route_planning_enabled for member in population.members):
+        raise ValueError(
+            "População sem planejamento de rota — estado impossível desde "
+            "2026-12-11 (route_planning é sempre ligado)."
+        )
+    population.metadata.setdefault("neural_interface", {})["route_planning"] = True
+    return False
 
 
 def _wire_individual_learning(
@@ -299,16 +321,42 @@ class PopulationFactory:
         spatial_chat_decision: bool = False,
         # Fase C: aprendizagem individual durante a vida (mapa + habilidade
         # validada + estagnação como contexto, D9). Opt-in: ligar muda a
-        # interface do cérebro (23 -> 50 entradas, 2 -> 3 saídas) e por
-        # isso não é o padrão — cérebros e checkpoints existentes mantêm
-        # a interface histórica. Um runner liga com uma flag.
+        # interface do cérebro (24 -> 63 entradas com aprendizagem, 66 com
+        # a decisão por chat — o planejamento de rota, sempre ligado desde
+        # 2026-12-11, soma 12 entradas; 2 -> 3 saídas com aprendizagem, 4
+        # com chat) e por isso não é o padrão — cérebros e checkpoints
+        # existentes mantêm a interface histórica. Um runner liga com uma flag.
         individual_learning: bool = False,
+        # Mapa navegável + planejamento próprio de rota (mudança de desenho
+        # 2026-12-10; SEMPRE LIGADO por decisão de Alexandre 2026-12-11 —
+        # não existe desativar): +12 entradas ao final (8 de marcos com
+        # identidade + 4 da rota proposta), nenhuma saída nova. O parâmetro
+        # só existe por compatibilidade: ``False`` é rejeitado. A rota lê
+        # o mapa navegável do episódio (que existe sempre), não o sensor
+        # de mapa da aprendizagem individual — por isso NÃO exige mais
+        # ``individual_learning``.
+        route_planning: bool = True,
         learning_memory_dir: str | Path | None = None,
+        # Fase 1 (chat dos vivos): memória de conhecimento do mundo
+        # (``WorldKnowledgeMemory``) compartilhada pela população — o chat
+        # semântico durante a vida. Opt-in como as demais flags: sem ela,
+        # ``world_knowledge_memory`` continua ``None`` e nenhuma mensagem
+        # é publicada nem ingerida durante a vida (o defeito do re-run
+        # 12×12 com flags ligadas). Quando fornecida, a comunicação
+        # coletiva é ligada em modo contínuo em todos os membros.
+        world_knowledge_memory: Any | None = None,
     ) -> Population:
         if not isinstance(spatial_chat_decision, bool):
             raise ValueError("spatial_chat_decision deve ser booleano.")
         if not isinstance(individual_learning, bool):
             raise ValueError("individual_learning deve ser booleano.")
+        if not isinstance(route_planning, bool):
+            raise ValueError("route_planning deve ser booleano.")
+        if not route_planning:
+            raise ValueError(
+                "route_planning é sempre ligado (decisão de Alexandre "
+                "2026-12-11); não existe desativar."
+            )
         if learning_memory_dir is not None and not isinstance(
             learning_memory_dir, (str, Path)
         ):
@@ -388,12 +436,20 @@ class PopulationFactory:
                 )
             # Decisão do chat: +3 entradas e +1 saída, sempre ao final (ver EpisodeRunner.extra_*).
             episode.spatial_chat_decision_enabled = spatial_chat_decision
+            if world_knowledge_memory is not None:
+                # Fase 1 (chat dos vivos): sem esta fiação o chat semântico
+                # nunca é publicado nem ingerido durante a vida, mesmo com
+                # spatial_chat_decision ligado — o defeito do re-run 12×12.
+                episode.world_knowledge_memory = world_knowledge_memory
+                episode.collective_communication_enabled = True
             if individual_learning:
                 assert resolved_learning_dir is not None
                 learning_memory = LearningMemoryRepository(
                     resolved_learning_dir / f"{member_id}.sqlite3"
                 )
                 _wire_individual_learning(episode, learning_memory)
+            if route_planning:
+                episode.route_planning_enabled = True
             sensor_suite = episode.agent.get_component(SensorSuite)
             if resolved_brain_config is None:
                 resolved_brain_config = NeuralNetworkConfig(
@@ -472,6 +528,8 @@ class PopulationFactory:
                     "action_schema": episode.agent.action_schema,
                     "chat_decision": spatial_chat_decision,
                     "individual_learning": individual_learning,
+                    "world_knowledge_chat": world_knowledge_memory is not None,
+                    "route_planning": route_planning,
                 },
                 "learning_memory_dir": (
                     str(resolved_learning_dir)

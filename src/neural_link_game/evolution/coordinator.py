@@ -78,6 +78,13 @@ class EvolutionCoordinator:
         checkpoint_repository: FileGenerationCheckpointRepository | None = None,
         stagnation_patience: int = 10,
         collective_memory: CollectiveMemory | None = None,
+        # Fase 1 (chat dos vivos): memória de conhecimento do mundo
+        # (``WorldKnowledgeMemory``) compartilhada pela população — o chat
+        # semântico durante a vida. Sem ela, ``world_knowledge_memory``
+        # continua ``None`` nos episódios e nenhuma mensagem é publicada
+        # nem ingerida durante a vida. É ligada em ``begin_generation``
+        # para todos os membros, inclusive os nascidos por reprodução.
+        world_knowledge_memory: Any | None = None,
         episode_memory_repository: EpisodeMemoryRepository | None = None,
         diversity_policy: DiversityPolicy | None = None,
         memory_replay_enabled: bool = True,
@@ -147,6 +154,7 @@ class EvolutionCoordinator:
             raise ValueError("cooperative_role_vocabulary inválido.")
         self.cooperative_role_vocabulary = tuple(cooperative_role_vocabulary)
         self.collective_memory = collective_memory
+        self.world_knowledge_memory = world_knowledge_memory
         if not isinstance(memory_replay_enabled, bool):
             raise TypeError("memory_replay_enabled deve ser booleano.")
         self.memory_replay_enabled = memory_replay_enabled
@@ -456,6 +464,12 @@ class EvolutionCoordinator:
                 member.episode.discovery_classifier = self.collective_memory.classify_and_record
                 member.episode.discovery_validation_checker = self.collective_memory.is_validated
                 member.episode.collective_memory = self.collective_memory
+            if self.world_knowledge_memory is not None:
+                # Fase 1 (chat dos vivos): liga o chat semântico durante a
+                # vida em todos os membros — sem isto, _ingest_collective_messages
+                # retorna de imediato e os vivos nunca aprendem uns com os outros.
+                member.episode.world_knowledge_memory = self.world_knowledge_memory
+                member.episode.collective_communication_enabled = True
             member.episode.memory_decision_policy = None
             member.episode.memory_context_resolver = self.memory_context_resolver
             member.episode.memory_retention_policy = self.memory_retention_policy

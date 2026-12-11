@@ -1,7 +1,13 @@
-"""Expansão compatível de cérebros: entradas novas ao final com peso zero, saídas novas sorteadas."""
+"""Expansão compatível de cérebros: entradas novas com peso zero, saídas novas sorteadas.
+
+Entradas novas entram com peso zero onde quer que a interface de destino
+as coloque (ao final ou inseridas antes de blocos antigos — ver
+``expand_brain``); a decisão do cérebro antigo fica idêntica até a mutação
+começar a usá-las."""
 
 from __future__ import annotations
 
+import json
 import random
 from typing import Any
 
@@ -21,6 +27,57 @@ def _contracts_prefix(
     )
 
 
+def _extra_block_layout(interface: dict[str, Any]) -> list[tuple[str, int]]:
+    """[(identidade, largura)] dos blocos extras da interface, na ordem.
+
+    Os blocos extras são dicionários simples (``{"name": ..., "width":
+    ...}``), não contratos completos: a identidade é o conteúdo
+    canônico do dicionário.
+    """
+    layout = []
+    for block in interface.get("extra_inputs", []):
+        identity = json.dumps(dict(block), ensure_ascii=False, sort_keys=True)
+        layout.append((identity, int(block["width"])))
+    return layout
+
+
+def _extra_subsequence_mapping(
+    source_extra: list[dict[str, Any]], target_extra: list[dict[str, Any]]
+) -> list[int] | None:
+    """Mapeia cada posição de entrada extra de origem para a de destino.
+
+    Os blocos extras de origem precisam aparecer nos de destino, na
+    mesma ordem e com o mesmo contrato (nome, largura, semântica) —
+    SUBSEQUÊNCIA, não prefixo: um bloco novo pode ser inserido ANTES de
+    um bloco antigo (o caso do ``route_planning`` sempre ligado, que é
+    o ÚLTIMO bloco: ligar o chat depois dele insere o bloco de chat
+    antes da rota). Devolve a lista ``nova_posição`` por posição de
+    origem, ou ``None`` se a origem não é subsequência do destino.
+
+    A garantia do módulo 07 é preservada: cada entrada antiga mantém
+    exatamente os seus pesos e o seu significado relativo às demais
+    entradas antigas; as entradas novas recebem peso zero.
+    """
+    source_layout = _extra_block_layout({"extra_inputs": source_extra})
+    target_layout = _extra_block_layout({"extra_inputs": target_extra})
+    mapping: list[int] = []
+    target_index = 0
+    target_offset = 0
+    for source_signature, source_width in source_layout:
+        while target_index < len(target_layout):
+            target_signature, target_width = target_layout[target_index]
+            if (target_signature, target_width) == (source_signature, source_width):
+                mapping.extend(target_offset + i for i in range(source_width))
+                target_offset += target_width
+                target_index += 1
+                break
+            target_offset += target_width
+            target_index += 1
+        else:
+            return None
+    return mapping
+
+
 def expand_brain(
     brain: NeuralNetwork, target_input_size: int, *,
     target_output_size: int | None = None, seed: int = 0,
@@ -34,17 +91,26 @@ def expand_brain(
     mutação começar a usá-las. Saídas novas recebem pesos Xavier determinísticos pela seed.
 
     Compatibilidade semântica (módulo 07): com as duas interfaces declaradas,
-    a origem precisa ser prefixo do destino — mesmos contratos de sensores na
-    mesma ordem, mesmo contrato de ação (a largura pode crescer só pelas
-    saídas novas), mesmos blocos extras na mesma ordem. Entradas novas só ao
-    final. Sem as interfaces, a expansão é legado não identificado e exige
-    ``allow_legacy_interface=True`` explícito.
+    os contratos de sensores de origem precisam ser prefixo dos de destino —
+    mesmos contratos na mesma ordem —, o contrato de ação não pode mudar de
+    significado nem encolher, e os blocos extras de origem precisam aparecer
+    nos de destino, na mesma ordem e com o mesmo conteúdo (SUBSEQUÊNCIA,
+    não prefixo: um bloco novo pode ser inserido ANTES de um bloco antigo —
+    o caso do ``route_planning`` sempre ligado, que é o ÚLTIMO bloco).
+    Quando a expansão insere um bloco no meio, os pesos da primeira camada
+    são REMAPEADOS: cada entrada antiga cai na sua nova posição, com os
+    mesmos pesos; só as entradas novas recebem peso zero. Sem as interfaces,
+    a expansão é legado não identificado e exige ``allow_legacy_interface=True``
+    explícito.
     """
     output_size = target_output_size or brain.output_size
     if brain.input_size > target_input_size or brain.output_size > output_size:
         raise ValueError("Cérebro herdado possui dimensões maiores que as exigidas pelo experimento.")
     if (source_interface is None) != (target_interface is None):
         raise ValueError("Expansão com interface exige origem e destino declarados.")
+    extra_mapping: list[int] | None = None
+    sensor_width = 0
+    target_sensor_width = 0
     if source_interface is None and target_interface is None:
         if not allow_legacy_interface:
             raise ValueError(
@@ -75,16 +141,51 @@ def expand_brain(
             raise ValueError("Expansão recusada: o contrato de ação encolheu.")
         source_extra = source_interface.get("extra_inputs", [])
         target_extra = target_interface.get("extra_inputs", [])
-        if len(source_extra) > len(target_extra) or source_extra != target_extra[:len(source_extra)]:
+        extra_mapping = _extra_subsequence_mapping(source_extra, target_extra)
+        if extra_mapping is None:
             raise ValueError(
-                "Expansão recusada: os blocos extras de origem não são prefixo dos de destino."
+                "Expansão recusada: os blocos extras de origem não aparecem "
+                "nos de destino, na mesma ordem."
+            )
+        sensor_width = sum(
+            int(InterfaceContract.from_dict(c).width)
+            for c in source_interface.get("sensor_contracts", [])
+        )
+        target_sensor_width = sum(
+            int(InterfaceContract.from_dict(c).width)
+            for c in target_interface.get("sensor_contracts", [])
+        )
+        target_width = (
+            target_sensor_width
+            + sum(int(block["width"]) for block in target_extra)
+        )
+        if target_input_size != target_width:
+            raise ValueError(
+                "Expansão recusada: target_input_size não corresponde à "
+                "largura da interface de destino."
             )
     weights = [[list(neuron) for neuron in layer] for layer in brain.weights]
     biases = [list(layer) for layer in brain.biases]
     extra_inputs = target_input_size - brain.input_size
     if extra_inputs:
-        for neuron_weights in weights[0]:
-            neuron_weights.extend([0.0] * extra_inputs)
+        if extra_mapping is None:
+            # Legado sem interfaces: entradas novas só ao final.
+            for neuron_weights in weights[0]:
+                neuron_weights.extend([0.0] * extra_inputs)
+        else:
+            # Remapeamento: cada entrada antiga cai na sua nova posição;
+            # as novas recebem peso zero onde quer que estejam. Os sensores
+            # de origem são prefixo dos de destino, por isso as entradas
+            # de sensor mantêm a posição; os extras são deslocados pelo
+            # total de sensores de destino.
+            assert sensor_width + len(extra_mapping) == brain.input_size
+            for neuron_weights in weights[0]:
+                old_row = list(neuron_weights)
+                new_row = [0.0] * target_input_size
+                new_row[:sensor_width] = old_row[:sensor_width]
+                for old_pos, new_pos in enumerate(extra_mapping):
+                    new_row[target_sensor_width + new_pos] = old_row[sensor_width + old_pos]
+                neuron_weights[:] = new_row
     extra_outputs = output_size - brain.output_size
     if extra_outputs:
         rng = random.Random(seed)
