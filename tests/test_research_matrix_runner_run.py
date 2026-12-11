@@ -894,7 +894,8 @@ def test_cooperative_variant_creates_real_populations(stub_coordinator, hidden_l
     population = stub_coordinator[0]
     for member in population.members:
         sensors = member.episode.agent.get_component(SensorSuite).input_size
-        assert member.brain.input_size == sensors + 3 * 2 + 2
+        # cooperação (3 msgs × (1 + 1 payload)) + papéis (2) + rota (12, sempre ligada)
+        assert member.brain.input_size == sensors + 3 * 2 + 2 + 12
         assert member.brain.output_size == member.episode.agent.action_size + 1
         assert tuple(member.brain.config.hidden_layers) == hidden_layers
     assert result.runs[0].topology_signatures == (hidden_layers,)

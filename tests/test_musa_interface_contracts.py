@@ -9,8 +9,11 @@ observação. Este módulo a consulta em:
 2. `observe()`: a observação do tick é verificada contra a interface do
    cérebro conectado — uma flag ligada depois do attach sem expansão falha
    alto em vez de reinterpretar pesos.
-3. `expand_brain`: a origem precisa ser prefixo do destino, contrato por
-   contrato; o resultado carrega a interface de destino.
+3. `expand_brain`: os sensores de origem precisam ser prefixo dos de destino,
+   contrato por contrato, e os blocos extras de origem precisam aparecer nos
+   de destino, na mesma ordem (subsequência — um bloco novo pode ser inserido
+   antes de um bloco antigo, com os pesos remapeados); o resultado carrega a
+   interface de destino.
 4. Snapshots: já validados antes do módulo; aqui, a restauração verifica o
    cérebro carregado contra o snapshot e registra os blocos extras.
 5. Transferência (replay): o registro guarda `interface_signature` e a
@@ -130,6 +133,62 @@ def test_expand_brain_requires_prefix_and_stamps_target():
     )
     assert bigger.interface == target
     assert bigger.input_size == brain.input_size + 20
+
+
+def test_expand_brain_inserts_block_before_route_and_preserves_decision():
+    """Inserção no meio (2026-12-11): o bloco de rota é sempre ligado e é o
+    ÚLTIMO extra — ligar o chat depois dele insere o bloco de chat ANTES
+    da rota. A expansão remapeia os pesos da rota para a nova posição e a
+    decisão antiga fica idêntica (entradas novas com peso zero)."""
+    individual = ModularIndividual.create_circle("a")
+    suite = individual.get_component(SensorSuite)
+    route = ({"name": "route_planning", "width": 12},)
+    chat_first = (
+        {"name": "spatial_chat_decision", "width": 3},
+        {"name": "route_planning", "width": 12},
+    )
+    source = individual.observation_interface(extra_inputs=route)
+    target = individual.observation_interface(extra_inputs=chat_first)
+    brain = NeuralNetwork(
+        NeuralNetworkConfig(input_size=suite.input_size + 12, hidden_layers=(8,), output_size=2),
+        seed=7,
+        interface=source,
+    )
+    bigger = expand_brain(
+        brain, suite.input_size + 15,
+        source_interface=source, target_interface=target, seed=5,
+    )
+    assert bigger.interface == target
+    assert bigger.input_size == brain.input_size + 3
+    obs = tuple(0.1 * ((i % 7) - 3) for i in range(suite.input_size + 12))
+    new_obs = obs[:suite.input_size] + (0.0, 0.0, 0.0) + obs[suite.input_size:]
+    assert bigger.decide(new_obs) == brain.decide(obs)
+
+
+def test_expand_brain_refuses_extra_block_missing_from_target():
+    """Subsequência, não qualquer ordem: um bloco de origem que não aparece
+    no destino (ou aparece com outro conteúdo) é recusado."""
+    individual = ModularIndividual.create_circle("a")
+    suite = individual.get_component(SensorSuite)
+    source = individual.observation_interface(
+        extra_inputs=({"name": "route_planning", "width": 12},)
+    )
+    target = individual.observation_interface(
+        extra_inputs=(
+            {"name": "spatial_chat_decision", "width": 3},
+            {"name": "individual_map", "width": 20},
+        )
+    )
+    brain = NeuralNetwork(
+        NeuralNetworkConfig(input_size=suite.input_size + 12, hidden_layers=(8,), output_size=2),
+        seed=7,
+        interface=source,
+    )
+    with pytest.raises(ValueError, match="não aparecem"):
+        expand_brain(
+            brain, suite.input_size + 23,
+            source_interface=source, target_interface=target, seed=5,
+        )
 
 
 def test_expand_brain_refuses_semantic_change_and_unidentified():
