@@ -7,6 +7,7 @@ from typing import Any, Protocol
 from neural_link_game.contracts import EntityId, WorldPort
 from neural_link_game.core.coordinates import Vector2
 from neural_link_game.domain.collider import CircleCollider
+from neural_link_game.domain.interactions import DoorState
 from neural_link_game.domain.physics_body import PhysicsBody
 from neural_link_game.domain.movement import DirectionalMovement
 from neural_link_game.domain.rectangle_collider import RectangleCollider
@@ -298,10 +299,39 @@ class ProximitySensor:
 
     @property
     def descriptor(self) -> SensorDescriptor:
+        # Onda 2 (D5.4, v2): UM CANAL POR TIPO, na ordem configurada —
+        # 2 saídas por tipo (distância normalizada, presença). Antes (v1)
+        # o sensor via só UM alvo: o mais próximo entre todos os tipos,
+        # e chave e porta nunca eram sentidas simultaneamente. A categoria
+        # por canal é redundante (o tipo é a posição do canal) e dá lugar
+        # à presença (1,0) / ausência (0,0); ``nearest_target`` (um só
+        # alvo, o mais próximo de todos os tipos) continua a existir como
+        # diagnóstico/compatibilidade.
         return SensorDescriptor(
             "proximity_" + "_".join(self.target_types),
-            2,
-            "Distância normalizada e categoria do alvo mais próximo.",
+            2 * len(self.target_types),
+            "Por tipo de alvo: distância normalizada ao mais próximo do tipo e presença.",
+            semantic_version=2,
+        )
+
+    def nearest_target_of_type(self, world: WorldPort, observer_id: EntityId, target_type: str):
+        """Alvo mais próximo de UM tipo, ignorando o alcance."""
+        observer = world.get_entity(observer_id)
+        candidates = [
+            entity for entity in world.entities
+            if entity.enabled
+            and entity.entity_id != observer_id
+            and entity.entity_type == target_type
+            and not _is_goal_entity(entity)
+        ]
+        if not candidates:
+            return None
+        return min(
+            candidates,
+            key=lambda entity: hypot(
+                entity.transform.position.x - observer.transform.position.x,
+                entity.transform.position.y - observer.transform.position.y,
+            ),
         )
 
     def nearest_target(self, world: WorldPort, observer_id: EntityId):
@@ -326,15 +356,19 @@ class ProximitySensor:
 
     def read(self, world: WorldPort, observer_id: EntityId) -> tuple[float, ...]:
         observer = world.get_entity(observer_id)
-        target = self.nearest_target(world, observer_id)
-        if target is None:
-            return (1.0, 0.0)
-        delta = target.transform.position - observer.transform.position
-        distance = hypot(delta.x, delta.y)
-        if distance > self.max_distance:
-            return (1.0, 0.0)
-        code = _entity_category_code(target.entity_type)
-        return (distance / max(self.max_distance, 1e-9), code / _CATEGORY_SCALE)
+        values: list[float] = []
+        for target_type in self.target_types:
+            target = self.nearest_target_of_type(world, observer_id, target_type)
+            if target is None:
+                values.extend((1.0, 0.0))
+                continue
+            delta = target.transform.position - observer.transform.position
+            distance = hypot(delta.x, delta.y)
+            if distance > self.max_distance:
+                values.extend((1.0, 0.0))
+                continue
+            values.extend((distance / max(self.max_distance, 1e-9), 1.0))
+        return tuple(values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -459,6 +493,14 @@ class RaySensor:
                     offset.x * offset.x + offset.y * offset.y - radius * radius,
                 ))
             elif rectangle is not None:
+                # D6: a física exclui portas ABERTAS da colisão
+                # (``engine/physics.py``) — os raios aplicam a MESMA
+                # condição: o retângulo de uma porta aberta não é alvo.
+                # Porta fechada continua a ser vista (categoria própria,
+                # D5.5). Sem o ``DoorState``, o retângulo é parede/obstáculo.
+                door = entity.components.try_get(DoorState)
+                if door is not None and door.is_open:
+                    continue
                 targets.append(_RayTarget(
                     "rectangle",
                     entity.transform,
@@ -748,12 +790,14 @@ def default_agent_sensor_config() -> list[dict]:
 
 
 def default_agent_sensors() -> tuple[Sensor, ...]:
-    # Fase E: 24 entradas (era 23). O TeleportedSensor (1 bit) e a
-    # categoria própria do teleporte nos raios/proximidade dão ao
-    # teleporte representação aprendível; a interface histórica de 23
-    # entradas muda junto com a escala de categorias (6 → 7) — ver
-    # _CATEGORY_SCALE. O tamanho do cérebro é derivado da suíte
-    # (population.py), então nada no núcleo fixa 23.
+    # Onda 2 (D5.4): 32 entradas (era 24). O ProximitySensor passa de
+    # 2 saídas (só o alvo mais próximo) para 2 por tipo (5 tipos → 10):
+    # chave e porta passam a ser sentidas simultaneamente. A escala de
+    # categorias também muda (7 → 8, porta = 8, D5.5). O tamanho do
+    # cérebro é derivado da suíte (population.py), então nada no núcleo
+    # fixa 32 — mas os testes de interface que fixavam 24 foram
+    # atualizados junto (ver test_fase_e_mundo_interacoes.py e
+    # test_fase2_brain_perceives_shared_landmarks.py).
     return (
         SelfStateSensor(),
         RaySensor(ray_count=8, max_distance=6.0, field_of_view_degrees=360.0),
@@ -769,7 +813,10 @@ def _entity_category_code(entity_type: str) -> int:
         "obstacle": 1,
         "moving_obstacle": 1,
         "platform": 1,
-        "door": 1,
+        # Onda 2 (D5.5): a porta tem categoria PRÓPRIA (8) — antes caía
+        # em "parede/obstáculo" (1) e era indistinguível de uma parede.
+        # A porta não é B: a categoria é da porta, não do objetivo.
+        "door": 8,
         "enemy": 2,
         "goal": 3,
         "key": 4,
@@ -784,10 +831,10 @@ def _entity_category_code(entity_type: str) -> int:
     return categories.get(entity_type, 6)
 
 
-# Escala de normalização das categorias (Fase E): o maior código é 7
-# (teleporter), então a categoria é dividida por 7 — "outro" passa de
-# 6/6 = 1,0 para 6/7 e a armadilha de 5/6 para 5/7. A codificação muda
-# junto com a interface de observação (23 → 24 entradas, ver
-# ``default_agent_sensors``); cérebros treinados sob a escala antiga
+# Escala de normalização das categorias (Onda 2): o maior código é 8
+# (porta), então a categoria é dividida por 8 — o teleporte passa de
+# 7/7 = 1,0 para 7/8, "outro" de 6/7 para 6/8 e a armadilha de 5/7 para
+# 5/8 (mesmo precedente da Fase E, 6 → 7). A codificação muda junto
+# com a interface de observação; cérebros treinados sob a escala antiga
 # não são reutilizáveis sem retratamento.
-_CATEGORY_SCALE = 7.0
+_CATEGORY_SCALE = 8.0

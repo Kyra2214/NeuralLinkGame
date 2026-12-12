@@ -154,11 +154,24 @@ def _build(
     runners: list[EpisodeRunner] = []
     for index in range(individuals):
         runner = EpisodeRunner(phase, config, individual_id=f"bench-{index:04d}")
+        # Contrato de entradas do episódio (o mesmo que
+        # EpisodeRunner.attach_brain verifica): sensores + blocos extras — o
+        # bloco de rota (12) é sempre ligado — + entradas cooperativas.
+        # Dimensionar só pelos sensores (32) subdimensiona o cérebro (44)
+        # e o attach recusa.
         network = NeuralNetwork(
             NeuralNetworkConfig(
-                input_size=runner.agent.get_component(SensorSuite).input_size,
+                input_size=(
+                    runner.agent.get_component(SensorSuite).input_size
+                    + runner.extra_input_size
+                    + runner.cooperative_input_size
+                ),
                 hidden_layers=hidden,
-                output_size=runner.agent.action_size,
+                output_size=(
+                    runner.agent.action_size
+                    + runner.extra_output_size
+                    + runner.cooperative_output_size
+                ),
             ),
             seed=seed + index,
             interface=runner.observation_interface(),
@@ -184,7 +197,12 @@ def _run(runners: list[EpisodeRunner], steps: int) -> dict[str, float | int]:
                 resets += 1
                 continue
             started = perf_counter()
-            observation = runner.agent.observe(runner.world)
+            # Observação completa do episódio (sensores + blocos extras,
+            # incluindo a rota, sempre ligada) — como EpisodeRunner.run_brain.
+            # ``agent.observe`` devolve só os sensores (32) e o cérebro
+            # espera o contrato completo (44); alimentar o cérebro com a
+            # observação parcial falha em ``brain.decide``.
+            observation = runner.observe()
             action = runner.decide(observation)
             runner.step(action)
             tick_seconds += perf_counter() - started

@@ -252,6 +252,107 @@ def test_small_inherited_brain_is_expanded_to_the_current_sizes(tmp_path):
     assert config.output_size == reference.config.output_size
 
 
+def test_legacy_expansion_places_old_weights_first_and_stamps_destination_interface(tmp_path):
+    """Grupo C (A1): expansão legada — os 5 pesos antigos nas 5 primeiras
+    entradas, resto zero, ANTES da mutação; interface de destino carimbada."""
+    env = Env(tmp_path)
+    reference = _parent(env)
+    target = reference.interface
+    assert target is not None
+    small = NeuralNetwork(NeuralNetworkConfig(input_size=5, hidden_layers=(16, 12), output_size=1), seed=3)
+    before = [[list(n) for n in layer] for layer in small.weights]
+    first = mod._expand_brain_inputs(
+        small, reference.config.input_size,
+        target_output_size=reference.config.output_size, seed=11,
+        allow_legacy_interface=True, stamp_interface=target,
+    )
+    second = mod._expand_brain_inputs(
+        small, reference.config.input_size,
+        target_output_size=reference.config.output_size, seed=11,
+        allow_legacy_interface=True, stamp_interface=target,
+    )
+    assert first.config.input_size == reference.config.input_size == 83
+    assert first.config.output_size == reference.config.output_size == 5
+    # Determinismo: duas expansões com a mesma seed são idênticas.
+    assert first.weights == second.weights and first.biases == second.biases
+    # Colocação exata: pesos antigos nas 5 primeiras posições da primeira
+    # camada, resto zero; camadas seguintes intactas (só a última ganha as
+    # 4 saídas novas, com bias zero).
+    for neuron_new, neuron_old in zip(first.weights[0], before[0]):
+        assert neuron_new[:5] == neuron_old
+        assert neuron_new[5:] == [0.0] * (83 - 5)
+    assert first.weights[1] == before[1]
+    assert first.weights[2][:1] == before[2]
+    assert first.biases[0] == small.biases[0] and first.biases[1] == small.biases[1]
+    assert first.biases[2][:1] == small.biases[2] and first.biases[2][1:] == [0.0] * 4
+    # A1: a interface de destino fica carimbada no cérebro expandido.
+    assert first.interface == target
+    # O cérebro original não é tocado.
+    assert small.weights == before and small.interface is None
+
+
+def test_make_life_with_legacy_brain_attaches_stamped_brain_and_marks_provenance(tmp_path):
+    """Grupo C (A1): _make_life com cérebro sem interface devolve vida
+    anexada válida, com a interface de destino carimbada e o marcador
+    `legacy_expansion` nos metadados do nascimento."""
+    env = Env(tmp_path)
+    reference = _parent(env)
+    small = NeuralNetwork(NeuralNetworkConfig(input_size=5, hidden_layers=(16, 12), output_size=1), seed=3)
+    serial = _serial_with_topology(7, False)
+    child = env.plus_x(serial=serial, inherited_brain=small)
+    config = child.agent.brain.config
+    assert config.input_size == reference.config.input_size == 83
+    assert config.output_size == reference.config.output_size == 5
+    assert child.agent.brain.interface == child.observation_interface()
+    assert meta(child)["legacy_expansion"] is True
+    # Nascimento normal (sem herança legada) não carrega o marcador.
+    assert meta(env.plus_x(serial=serial + 1))["legacy_expansion"] is False
+
+
+def test_legacy_expansion_round_trips_through_behavior_archive(tmp_path, monkeypatch):
+    """Grupo C (A1): cérebro nascido por expansão legada vai ao arquivo,
+    é sorteado como pai e renasce por _make_life — o ciclo não morre e, com
+    a interface carimbada, o neto preserva exatamente os pesos do filho
+    (remapeamento identidade). A mutação é fixada no teste para isolar a
+    expansão; a asserção de forma do teste original não é enfraquecida."""
+    from neural_link_game.evolution.behavior_archive import BehaviorArchive
+    from neural_link_game.evolution.mutation import MutationResult
+
+    class _IdentityParameterMutation:
+        def __init__(self, config=None):
+            pass
+
+        def mutate(self, network, seed):
+            return MutationResult(
+                network=network, mutated_parameters=0,
+                total_parameters=len(list(network.flatten_parameters())), seed=seed,
+            )
+
+    monkeypatch.setattr(mod, "ParameterMutation", _IdentityParameterMutation)
+    env = Env(tmp_path)
+    small = NeuralNetwork(NeuralNetworkConfig(input_size=5, hidden_layers=(16, 12), output_size=1), seed=3)
+    serials = [
+        serial for serial in range(1, 500)
+        if random.Random(7 + serial + 1_000_003).random() >= 0.10
+    ][:2]
+    child = env.plus_x(serial=serials[0], inherited_brain=small)
+    assert meta(child)["legacy_expansion"] is True
+    child_brain = child.agent.brain
+    archive = BehaviorArchive(tmp_path / "behavior-archive.json")
+    assert archive.record(
+        brain=child_brain, individual_id=child.agent_id,
+        position_x=0.0, position_y=200.0, score=5, discoveries=1,
+        generation=0, curiosity_score=1.0,
+    )
+    sampled, _info = archive.sample_parent(seed=7)
+    assert sampled.interface is not None  # A1: o arquivo guarda o cérebro identificado
+    grandchild = env.plus_x(serial=serials[1], inherited_brain=sampled, generation=1)
+    assert meta(grandchild)["legacy_expansion"] is False
+    assert grandchild.agent.brain.weights == child_brain.weights
+    assert grandchild.agent.brain.biases == child_brain.biases
+    assert grandchild.agent.brain.interface == child_brain.interface
+
+
 def test_mutation_strength_has_a_floor_for_the_noise(tmp_path, monkeypatch):
     seen = []
     real = mod.MutationConfig

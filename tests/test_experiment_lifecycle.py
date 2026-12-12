@@ -13,26 +13,35 @@ def test_primeiro_nascimento_no_tick_zero_e_demais_a_cada_cinco():
 
 def test_morte_agenda_reposicao_e_preserva_linhagem():
     scheduler = BirthScheduler.initial(1); scheduler.release(tick=0); scheduler.record_death("1", "1", tick=0)
-    assert scheduler.release(tick=0) == ({"member_id": "1.1", "lineage_root": "1", "parent_id": "1", "birth_sequence": 2, "birth_tick": 0, "temporal_generation": 1},)
+    # G5 (cadência fixa, REGRAS §8.3): com a fila vazia, a reposição espera um
+    # intervalo inteiro — nasce no tick 5, não no tick da morte (antes, o
+    # atraso efetivo era de 1 tick).
+    assert scheduler.release(tick=0) == ()
+    assert scheduler.release(tick=5) == ({"member_id": "1.1", "lineage_root": "1", "parent_id": "1", "birth_sequence": 2, "birth_tick": 5, "temporal_generation": 1},)
 
 
 def test_mortes_simultaneas_sao_fifo_e_nao_somem_quando_populacao_fica_vazia():
     scheduler = BirthScheduler.initial(2); scheduler.release(tick=0); scheduler.advance(5)
     scheduler.record_death("1", "1", tick=0); scheduler.record_death("2", "2", tick=0)
-    assert scheduler.release(tick=0)[0]["lineage_root"] == "1"
+    # G5 (cadência fixa, REGRAS §8.3): as duas reposições ficam a 5 ticks uma
+    # da outra (ticks 10 e 15), em FIFO — nenhuma nasce no tick da morte.
+    assert scheduler.release(tick=0) == ()
+    assert scheduler.advance(5)[0]["lineage_root"] == "1"
     assert len(scheduler.pending) == 1
     assert scheduler.advance(5)[0]["lineage_root"] == "2"
 
 
 def test_geracao_temporal_muda_so_depois_de_esvaziar_coorte():
     scheduler = BirthScheduler.initial(1); scheduler.release(tick=0); scheduler.record_death("1", "1", tick=0)
-    assert scheduler.release(tick=0)[0]["temporal_generation"] == 1
+    # G5: a reposição da coorte seguinte nasce no tick 5, não no tick da morte.
+    assert scheduler.release(tick=5)[0]["temporal_generation"] == 1
 
 
 def test_ids_de_linhagem_sao_deterministicamente_hierarquicos():
     scheduler = BirthScheduler.initial(1); scheduler.release(tick=0)
     for parent in ("1", "1.1"):
-        scheduler.record_death("1", parent, tick=scheduler.global_tick); scheduler.release(tick=scheduler.global_tick)
+        # G5: cada reposição espera um intervalo inteiro de cadência.
+        scheduler.record_death("1", parent, tick=scheduler.global_tick); scheduler.advance(5)
     assert [item["member_id"] for item in scheduler.born] == ["1", "1.1", "1.2"]
 
 
@@ -69,7 +78,8 @@ def test_limite_de_geracoes_conta_coortes_completas_1_2_e_3():
         scheduler = BirthScheduler.initial(1); scheduler.release(tick=0); parent = "1"
         for generation in range(limit):
             scheduler.record_death("1", parent, tick=scheduler.global_tick)
-            event = scheduler.release(tick=scheduler.global_tick)[0]
+            # G5: a reposição de cada coorte espera um intervalo inteiro.
+            event = scheduler.advance(5)[0]
             assert event["temporal_generation"] == generation + 1
             assert scheduler.completed_generations == list(range(generation + 1))
             parent = event["member_id"]
@@ -134,7 +144,9 @@ def test_limite_de_geracoes_preserva_nascimento_pendente():
     assert scheduler.completed_generations == [0]
     assert len(scheduler.pending) == 1
     assert scheduler.pending[0].temporal_generation == 1
-    assert scheduler.pending[0].scheduled_tick == 0
+    # G5: a reposição espera um intervalo inteiro de cadência (antes, caía no
+    # tick da morte quando a fila estava vazia).
+    assert scheduler.pending[0].scheduled_tick == 5
 
 
 def _run_scheduler_to_tick(scheduler: BirthScheduler, end_tick: int) -> None:
@@ -219,7 +231,13 @@ def test_limite_de_geracoes_aguarda_nascimento_pendente_antes_de_encerrar():
     )
 
     assert temporal._should_finish() is False
-    assert temporal.step() == ()
+    # Onda 2 (G7): o membro inicial nasceu antes da construção do runner (o
+    # scheduler já o tinha liberado) — o runner sincroniza-o como vivo, e o
+    # step() anda-o. Antes, o slot nunca era registado, o membro ficava
+    # ``eliminated`` e o step() não fazia nada até a reposição nascer.
+    stepped = temporal.step()
+    assert len(stepped) == 1
+    assert stepped[0]["member_id"] == population.members[0].member_id
     assert temporal.completed is False
     assert len(temporal.scheduler.pending) == 1
 

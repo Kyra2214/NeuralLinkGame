@@ -211,9 +211,25 @@ def test_accept_enters_the_map_and_ignore_leaves_it_intact(tmp_path):
     before = receiver.individual_map.origin_counts()
     assert receiver.ignore_collective_map_message(12) is True
     assert receiver.individual_map.origin_counts() == before
-    assert not receiver.individual_map.knows((8, 8))
+    # A oferta ignorada (8, 8) não entra no mapa: nenhuma das suas
+    # 100 minicélulas é conhecida.
+    assert not any(
+        receiver.individual_map.knows((mx, my))
+        for mx in range(80, 90) for my in range(80, 90)
+    )
     assert receiver.accept_collective_map_message(11) is True
-    assert receiver.individual_map.knows((9, 9))
+    # A oferta aceita (9, 9) entra no mapa NA POSIÇÃO REAL (H-G1):
+    # as 100 minicélulas da célula semântica, origem "chat" — e não
+    # a minicélula (9, 9), que era o registro deslocado.
+    assert all(
+        receiver.individual_map.knows((mx, my))
+        for mx in range(90, 100) for my in range(90, 100)
+    )
+    assert all(
+        receiver.individual_map.origin((mx, my)) == "chat"
+        for mx in range(90, 100) for my in range(90, 100)
+    )
+    assert not receiver.individual_map.knows((9, 9))
     assert any(
         record["payload"]["cell"] == {"x": 9, "y": 9} for record in receiver.spatial_map_knowledge
     )

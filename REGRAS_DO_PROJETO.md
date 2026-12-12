@@ -127,6 +127,62 @@ O isolamento entre experimentos é uma **invariante arquitetural**: o conhecimen
 - **Não existe exceção automática de adoção legada.** Nenhum parâmetro, flag, configuração ou variável de ambiente no fluxo gerenciado dispensa esta regra. Se um banco legado com histórico precisar de ser reutilizado, isso só pode acontecer por uma migração explícita futura — ferramenta de operador separada, fora do fluxo gerenciado, com proveniência declarada e registo — nunca por adoção silenciosa na abertura.
 - A rejeição não destrói dados: o arquivo original fica intacto; o operador pode movê-lo para fora do diretório do experimento ou apagá-lo para começar limpo.
 
+## 8. Arquitetura de bancos "2db+x", cadência de nascimento e padrões fixos (decisões de Alexandre, 2026-12-11)
+
+### 8.1 Dois bancos fixos + um por indivíduo ("2db+x")
+
+- Existem **2 bancos de dados fixos + 1 banco por indivíduo**.
+- **Banco de herança (fixo):** consultado **uma única vez, no nascimento** do indivíduo. Depois disso, não é consultado novamente durante a vida.
+- **Banco de chat (fixo):** é onde os indivíduos **vivos** recebem as atualizações.
+- **Banco individual (+1 por indivíduo):** as atualizações recebidas pelo chat são salvas no banco individual; **quando o indivíduo morre, o conteúdo do seu banco vai para o banco de herança**.
+- A fonte de verdade são os bancos fixos; o banco individual é a cópia de trabalho do indivíduo.
+
+### 8.2 Sem consulta por tick ao banco geral, sem fila
+
+- Nenhum caminho do sistema pode consultar o banco geral **a cada tick**.
+- Não há fila de mensagens: a atualização do chat chega ao indivíduo vivo sem polling por tick e sem enfileiramento.
+- É por isso que os experimentos ficam mais rápidos: o custo por tick não inclui consulta ao banco geral nem gestão de fila.
+
+### 8.3 Nascimento a cada 5 ticks, cadência fixa
+
+- O nascimento ocorre a **cada 5 ticks**, com cadência fixa e constante, independentemente do estado da fila de nascimentos (vazia ou cheia).
+- O intervalo é **configurável** (`birth_interval`, padrão 5), mas, uma vez configurado, o espaçamento é respeitado em todos os casos — inclusive reposições após mortes simultâneas.
+- A cadência fixa existe para **não gerar fila na herança**: nascimentos aglomerados geram mortes aglomeradas e escritas aglomeradas na herança.
+- *(Estado em 2026-12-11: o código respeita esta regra desde a onda de correção G5 (2026-12-11): o relógio de cadência `next_birth_tick` reserva um slot por nascimento — `scheduled = max(earliest, next_birth_tick)`, `next_birth_tick = scheduled + birth_interval` — e `birth_interval` é configurável em `experiments.create` (padrão 5, mínimo 1). Antes, a reposição usava o tick da morte quando a fila estava vazia e o último agendado + 5 quando estava cheia.)*
+
+### 8.4 Padrões fixos sem opção
+
+- **`route_planning` sempre ligado, sem opção de desligar.** Não existe parâmetro, flag ou função para desativá-lo; o bloco de rota faz sempre parte da observação.
+- **Seed do experimento fixa em 7, sem opção de trocar.** Não existe opção `--seed` nem parâmetro de seed no runner do experimento 12×12; tudo usa a constante única `SEED = 7`. As seeds variadas dentro dos testes não são opção de experimento e permanecem intocadas.
+
+## 9. Contrato chave/porta no editor e na validação (D1/D2, decisões de 2026-12-11)
+
+- No editor por toque, uma chave só existe como chave de porta: fase salva pelo editor com chave sem porta é rejeitada.
+- Para cada par chave/porta validado, o editor gera a cadeia de objetivos COLLECT (chave) → ACTIVATE (porta) → REACH (B) e as duas regras da porta (destrancar automático por posse da chave; abrir automático por proximidade de 1,5). Regras parciais do autor são completadas, nunca duplicadas.
+- A chave recebe `Carryable(auto_pickup=False)` no carregamento: a ação `pickup` de cenário a pega, mas o `CarrySystem` não a agarra sozinho (com `auto_pickup=True` ela ficaria fora do toque do COLLECT e nunca entraria no inventário).
+- A validação de fases salvas exige: chave com COLLECT; porta fechada com `key_id` não vazio, com ao menos uma regra `unlock_door`/`open_door` mirando a si mesma, e com ACTIVATE; regra da própria porta citando a chave da porta e mirando a própria porta. Porta já aberta sem chave é passagem, não cadeado. Chave avulsa COM COLLECT continua válida em documento montado à mão (coletável genérico).
+- A checagem porta→chave existe uma única vez (sem duplicata).
+- Regras autoradas não podem furar a cadeia: `neutralize` ou `activate_entity(enabled=False)` mirando uma porta é erro de validação (D10.2).
+
+## 10. Decisões aprovadas por Alexandre em 2026-12-11 — Grupo C (A1+B) e D3 (marco DOOR)
+
+### 10.1 Grupo C — cérebro herdado sem interface: expansão legada com interface de destino carimbada (Opção A1 + Opção B)
+
+- Um cérebro herdado **sem interface identificada** (`interface=None`) NÃO é recusado no nascimento: ele é expandido pelo **caminho legado** — os pesos antigos ficam nas primeiras entradas, as entradas novas entram com peso zero, a forma é preservada.
+- A **semântica é declarada como arbitrária**: preserva-se a forma, não o significado. Os pesos antigos passam a pesar as primeiras entradas do destino (`self_state` (4) + 1º raio), seja lá o que pesavam antes. Isto fica documentado no código, não implícito.
+- A interface de **destino é CARIMBADA** no cérebro expandido (variante A1): o recém-nascido fica identificado e todo o resto do ciclo (anexo, `reset()`, arquivo) funciona sem mais alterações. O carimbo é feito por parâmetro em `expand_brain`, nunca por atribuição direta que contorne a validação do construtor.
+- A proveniência é registada nos metadados do nascimento com o marcador **`legacy_expansion`**, para um cérebro carimbado-legado nunca ser indistinguível de um genuinamente conforme.
+- Em `expand_brain`, o `assert` nu da pré-condição dimensional é substituído por **`ValueError` explícito com os valores** (`brain.input_size`, largura dos sensores de origem, número de extras, larguras das interfaces de origem e destino), validado **antes** de qualquer mutação de pesos (Opção B). Um cérebro **declarado** mas não-conforme (interface presente, largura errada, sensores não-prefixo, extras fora de subsequência) continua a ser recusado com diagnóstico — o ramo legado só se aplica a cérebros **sem interface**.
+- A Opção C (recusa explícita de cérebros sem interface) foi **REJEITADA**: sem fallback no chamador, ela mataria o ciclo no primeiro nascimento que sorteasse um pai legado do arquivo.
+- O mesmo ramo legado aplica-se a `enable_spatial_chat_decision` / `enable_individual_learning` quando o membro tem cérebro sem interface **e** largura diferente da interface do episódio (o defeito é o mesmo).
+
+### 10.2 D3 — marco DOOR só por contato sensorial próprio
+
+- Uma porta só se torna marco (landmark) quando o agente **a encontra com os seus próprios sensores**.
+- A localização da porta **NUNCA** é partilhada como conhecimento coletivo validado: a porta é adjacente ao quartinho de B, e partilhá-la poderia vazar B.
+
+**Revalidação (Etapa 2 — B1, 2026-12-11, branch `fix/chat-vivos-2026-12-10`):** o código já estava conforme D3 — nenhuma alteração funcional de DOOR foi necessária. Verificação com evidência: `add_landmark(..., LANDMARK_DOOR)` existe só em dois sítios, ambos de experiência própria (`engine/episode.py:1978` — agente adjacente à porta; `:2100` — porta aberta pelo próprio agente, evento `door.opened` com `actor_entity_id == agent_id`); `register_validated_landmark` nunca é chamado com DOOR (`:1293` GOAL, `:1428` só KEY/ENEMY/TRAP via `_landmark_kind_for_discovery_id`, `:1444/:1447` TELEPORT); `_shared_location_discovery_ids` não inclui nenhuma descoberta de porta e `_landmark_kind_for_discovery_id` não tem tipo DOOR; o relato `door-opened` (`:2104`) é feito sem `spatial_cell`, por isso nenhuma localização validada de porta existe no coletivo; o aceite de oferta de mapa só semeia a célula como conhecida, nunca regista marco. Teste 1 revalidado com o cérebro de 45 entradas: o padrão do produtor honesto continua idêntico entre as 4 posições de B, e as 12 features de rota de um agente fresco são `(0.0,)×12` em todas as posições (teste negativo com controlo positivo em `tests/test_musa_mediated_temporal_channel.py`).
+
 ## Como usar este documento
 
 Este arquivo é a referência normativa das regras fundamentais do NeuralLinkGame. Consulte-o antes de alterar pontuação, punições, bônus, planejamento, exploração, percepção, memória herdada, seleção ou avaliação dos indivíduos.

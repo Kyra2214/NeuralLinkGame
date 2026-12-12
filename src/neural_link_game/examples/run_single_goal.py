@@ -48,11 +48,23 @@ def main() -> int:
         config,
         individual_id="single-agent-a-to-b",
     )
+    # Contrato de entradas do episódio (o mesmo que EpisodeRunner.attach_brain
+    # verifica): sensores + blocos extras — o bloco de rota (12) é sempre
+    # ligado — + entradas cooperativas. Dimensionar só pelos sensores (32)
+    # subdimensiona o cérebro (44) e o attach recusa.
     network = NeuralNetwork(
         NeuralNetworkConfig(
-            input_size=runner.agent.get_component(SensorSuite).input_size,
+            input_size=(
+                runner.agent.get_component(SensorSuite).input_size
+                + runner.extra_input_size
+                + runner.cooperative_input_size
+            ),
             hidden_layers=(16, 12),
-            output_size=runner.agent.action_size,
+            output_size=(
+                runner.agent.action_size
+                + runner.extra_output_size
+                + runner.cooperative_output_size
+            ),
         ),
         seed=args.seed,
         interface=runner.observation_interface(),

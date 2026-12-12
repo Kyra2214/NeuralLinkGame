@@ -16,7 +16,7 @@ import pytest
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Transform2D, Vector2
-from neural_link_game.engine.spatial_grid import world_to_cell
+from neural_link_game.engine.spatial_grid import minicell_to_grid_cell, world_to_cell
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import _make_life
 from neural_link_game.engine.events import issue_evaluator_authorization
@@ -166,20 +166,32 @@ def test_record_world_observation_refuses_the_goal_cell(tmp_path):
 def test_chat_offer_of_the_goal_cell_cannot_be_accepted(tmp_path):
     env = _Env(tmp_path)
     life = env.life(0)
+    # A oferta carrega a célula SEMÂNTICA de B (H-G8): é ela que a
+    # guarda compara — a minicélula (300, 2000) nunca casava.
+    goal_semantic = minicell_to_grid_cell(GOAL_CELL)
     life._pending_collective_map_messages[11] = {
         "message_id": 11, "sender_id": "outro", "generation": 0,
         "episode_id": "e", "tick": 3,
         "message_type": "area-discovery",
-        "payload": {"area": {"x": GOAL_CELL[0], "y": GOAL_CELL[1]}},
+        "payload": {"area": {"x": goal_semantic[0], "y": goal_semantic[1]}},
     }
     assert life.accept_collective_map_message(11) is False
+    assert 11 in life._pending_collective_map_messages
+    assert not any(
+        life.individual_map.knows((mx, my))
+        for mx in range(goal_semantic[0] * 10, (goal_semantic[0] + 1) * 10)
+        for my in range(goal_semantic[1] * 10, (goal_semantic[1] + 1) * 10)
+    )
     assert not life.individual_map.knows(GOAL_CELL)
-    # Uma oferta legítima continua aceitável.
+    # Uma oferta legítima continua aceitável — com a célula SEMÂNTICA
+    # (10, 200), cuja minicélula de canto (100, 2000) passa a ser
+    # conhecida (H-G1: o aceite semeia as 100 minicélulas da célula).
     life._pending_collective_map_messages[12] = {
         "message_id": 12, "sender_id": "outro", "generation": 0,
         "episode_id": "e", "tick": 3,
         "message_type": "area-discovery",
-        "payload": {"area": {"x": 100, "y": 2000}},
+        "payload": {"area": {"x": 10, "y": 200}},
     }
     assert life.accept_collective_map_message(12) is True
     assert life.individual_map.knows((100, 2000))
+    assert life.individual_map.origin((100, 2000)) == "chat"

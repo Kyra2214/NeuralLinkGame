@@ -84,6 +84,7 @@ def expand_brain(
     source_interface: dict[str, Any] | None = None,
     target_interface: dict[str, Any] | None = None,
     allow_legacy_interface: bool = False,
+    stamp_interface: dict[str, Any] | None = None,
 ) -> NeuralNetwork:
     """Amplia entradas/saídas preservando todos os parâmetros existentes.
 
@@ -102,12 +103,34 @@ def expand_brain(
     mesmos pesos; só as entradas novas recebem peso zero. Sem as interfaces,
     a expansão é legado não identificado e exige ``allow_legacy_interface=True``
     explícito.
+
+    Caminho legado com carimbo (Grupo C, Opção A1, REGRAS §10.1): quando o
+    cérebro não tem interface identificada, a expansão legada preserva a
+    FORMA, não o significado — os pesos antigos ficam nas primeiras
+    entradas, as novas entram com peso zero. A semântica é declarada como
+    arbitrária: nada garante que os pesos antigos pesassem as entradas que
+    agora ocupam. ``stamp_interface`` carimba a interface de destino no
+    cérebro expandido (validada pelo construtor, nunca por atribuição
+    direta), para o recém-nascido ficar identificado e o anexo o aceitar;
+    a proveniência legada regista-se nos metadados do nascimento
+    (``legacy_expansion``), não no carimbo.
     """
     output_size = target_output_size or brain.output_size
     if brain.input_size > target_input_size or brain.output_size > output_size:
         raise ValueError("Cérebro herdado possui dimensões maiores que as exigidas pelo experimento.")
     if (source_interface is None) != (target_interface is None):
         raise ValueError("Expansão com interface exige origem e destino declarados.")
+    if stamp_interface is not None and (
+        source_interface is not None or target_interface is not None
+    ):
+        raise ValueError(
+            "Carimbo de interface só se aplica ao caminho legado "
+            "(sem source_interface/target_interface)."
+        )
+    if stamp_interface is not None and not allow_legacy_interface:
+        raise ValueError(
+            "Carimbo de interface exige allow_legacy_interface=True explícito."
+        )
     extra_mapping: list[int] | None = None
     sensor_width = 0
     target_sensor_width = 0
@@ -164,6 +187,19 @@ def expand_brain(
                 "Expansão recusada: target_input_size não corresponde à "
                 "largura da interface de destino."
             )
+        # Pré-condição do remapeamento (Grupo C, Opção B): brain.input_size
+        # tem de ser exatamente a largura da interface de origem — validada
+        # ANTES de qualquer cópia/mutação de pesos, com os valores no erro
+        # (nunca um assert nu, que desaparece sob `python -O`).
+        source_width = sensor_width + len(extra_mapping)
+        if source_width != brain.input_size:
+            raise ValueError(
+                "Expansão recusada: brain.input_size "
+                f"({brain.input_size}) não corresponde à largura da "
+                f"interface de origem (sensores {sensor_width} + extras "
+                f"{len(extra_mapping)} = {source_width}); interface de "
+                f"destino: {target_width} entradas."
+            )
     weights = [[list(neuron) for neuron in layer] for layer in brain.weights]
     biases = [list(layer) for layer in brain.biases]
     extra_inputs = target_input_size - brain.input_size
@@ -178,7 +214,6 @@ def expand_brain(
             # de origem são prefixo dos de destino, por isso as entradas
             # de sensor mantêm a posição; os extras são deslocados pelo
             # total de sensores de destino.
-            assert sensor_width + len(extra_mapping) == brain.input_size
             for neuron_weights in weights[0]:
                 old_row = list(neuron_weights)
                 new_row = [0.0] * target_input_size
@@ -201,5 +236,8 @@ def expand_brain(
     )
     return NeuralNetwork(
         config, seed=seed or brain.seed, weights=weights, biases=biases,
-        interface=target_interface,
+        # Caminho com interfaces: a interface de destino. Caminho legado:
+        # None sem carimbo (o cérebro continua não identificado) ou a
+        # interface carimbada via `stamp_interface` (Grupo C, Opção A1).
+        interface=target_interface if target_interface is not None else stamp_interface,
     )

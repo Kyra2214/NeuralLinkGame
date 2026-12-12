@@ -24,6 +24,10 @@ import pytest
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.engine.episode import EpisodeRunner
 from neural_link_game.engine.events import issue_evaluator_authorization
+from neural_link_game.engine.spatial_grid import (
+    MINI_GRID_SUBDIVISIONS,
+    semantic_cell_center_world,
+)
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.evolution.coordinator import EvolutionCoordinator
 from neural_link_game.evolution.population import PopulationFactory
@@ -85,6 +89,58 @@ def _wait_for_offers(a, b, collective, phase, max_steps=400):
         if offers:
             return offers
     return _offers(collective, phase)
+
+
+# ---- Endurecimento H-G1: afirmar a posição REAL, não só knows(cell) ---------
+# O mapa individual é de MINICÉLULAS (10× por célula semântica). Antes
+# desta onda, ``knows(célula_semântica)`` e ``origin == "chat"`` eram
+# afirmados sobre a coordenada semântica tratada como minicélula — o
+# teste passava com o conhecimento ~10× deslocado, perto do spawn.
+# Agora a prova é a posição real: as 100 minicélulas da célula
+# semântica, todas com origem "chat", e a direção para o centro
+# semântico (6.5, 5.5), não (0.65, 0.55).
+
+def _semantic_minicells(cell):
+    """As 100 minicélulas da célula semântica."""
+    return [
+        (mx, my)
+        for mx in range(cell[0] * MINI_GRID_SUBDIVISIONS, (cell[0] + 1) * MINI_GRID_SUBDIVISIONS)
+        for my in range(cell[1] * MINI_GRID_SUBDIVISIONS, (cell[1] + 1) * MINI_GRID_SUBDIVISIONS)
+    ]
+
+
+def _assert_semantic_cell_known(episode, cell, *, origin="chat"):
+    """A célula semântica está no mapa NA POSIÇÃO REAL: as 100 minicélulas, com a origem dada."""
+    minicells = _semantic_minicells(cell)
+    assert len(minicells) == 100
+    assert all(episode.individual_map.knows(mc) for mc in minicells)
+    assert all(episode.individual_map.origin(mc) == origin for mc in minicells)
+
+
+def _assert_semantic_cell_unknown(episode, cell):
+    assert not any(episode.individual_map.knows(mc) for mc in _semantic_minicells(cell))
+
+
+def _semantic_cell_accepted(episode, cell):
+    """A célula semântica foi aceita via chat: 100 minicélulas, origem "chat"."""
+    minicells = _semantic_minicells(cell)
+    return all(
+        episode.individual_map.knows(mc)
+        and episode.individual_map.origin(mc) == "chat"
+        for mc in minicells
+    )
+
+
+def _assert_offer_direction(episode, cell):
+    """As features de decisão apontam para o centro SEMÂNTICO da oferta."""
+    present, dx, dy = episode._spatial_chat_decision_features()
+    assert present == 1.0
+    position = episode.agent.transform.position
+    width = float(episode.phase.world_width)
+    height = float(episode.phase.world_height)
+    target_x, target_y = semantic_cell_center_world(cell)
+    assert dx == pytest.approx((target_x - position.x) / width)
+    assert dy == pytest.approx((target_y - position.y) / height)
 
 
 # ---- Leitor: validação + proveniência --------------------------------------
@@ -173,7 +229,7 @@ def test_live_individual_receives_validated_offer_and_uses_it(tmp_path):
         phase, collective, world_knowledge, "individual-C",
         chat=True, individual_memory=memory_c,
     )
-    assert not c.individual_map.knows(offers[0]["cell"])
+    _assert_semantic_cell_unknown(c, offers[0]["cell"])
 
     c.observe()  # ingestão: o puxão de ofertas roda aqui, em vida.
     pending = c.pending_collective_map_messages()
@@ -188,8 +244,9 @@ def test_live_individual_receives_validated_offer_and_uses_it(tmp_path):
     assert offer["payload"]["discovery_id"] == f"spatial-cell:{cell[0]}:{cell[1]}"
     assert any(item["cell"] == cell for item in offers)
 
-    # O cérebro VÊ a oferta: a primeira entrada de decisão por chat acende.
-    assert c._spatial_chat_decision_features()[0] == 1.0
+    # O cérebro VÊ a oferta: a primeira entrada de decisão por chat acende,
+    # e a direção aponta para o centro SEMÂNTICO da célula (H-G1).
+    _assert_offer_direction(c, cell)
 
     # Aceite pelo caminho real da decisão (saída neural > 0 aceita).
     c._resolve_spatial_chat_choice(1.0)
@@ -198,10 +255,13 @@ def test_live_individual_receives_validated_offer_and_uses_it(tmp_path):
     assert offer["message_id"] not in {
         item["message_id"] for item in c.pending_collective_map_messages()
     }
-    assert c.individual_map.knows(cell)
-    assert c.individual_map.origin(cell) == "chat"
+    # Posição REAL (H-G1): as 100 minicélulas da célula semântica, origem
+    # "chat" — e NÃO a minicélula (x, y), que era o registro deslocado.
+    _assert_semantic_cell_known(c, cell, origin="chat")
+    assert not c.individual_map.knows(cell)
 
-    # Proveniência preservada no registro de aceite.
+    # Proveniência preservada no registro de aceite, com a chave no
+    # namespace semântico (H-G1: não colide com visitas em minicélulas).
     evidence = memory_c.query_local_evidence(kind="spatial-cell")
     accepted = [item for item in evidence if item["outcome"] == "accepted_from_chat"]
     assert len(accepted) == 1
@@ -214,6 +274,10 @@ def test_live_individual_receives_validated_offer_and_uses_it(tmp_path):
     ]
     assert len(accepted_knowledge) == 1
     assert accepted_knowledge[0]["payload"]["shared_by"] == "individual-A"
+    assert accepted_knowledge[0]["knowledge_key"].endswith(
+        f":semantic:{cell[0]}:{cell[1]}"
+    )
+    assert accepted_knowledge[0]["payload"].get("frame") == "semantic"
 
     # A oferta aceita não volta: o puxão seguinte a ignora (resolvida).
     # Outras ofertas validadas podem continuar pendentes — o que não
@@ -354,16 +418,19 @@ def test_live_acceptance_without_individual_memory(tmp_path):
     c.observe()  # ingestão: o puxão de ofertas roda aqui, em vida.
     assert len(c.pending_collective_map_messages()) >= 1
     cell, offer = _viewed_cell(c)
-    assert not c.individual_map.knows(cell)
+    _assert_semantic_cell_unknown(c, cell)
     assert offer["sender_id"] == "individual-A"
 
-    # O cérebro VÊ a oferta: a primeira entrada de decisão por chat acende.
-    assert c._spatial_chat_decision_features()[0] == 1.0
+    # O cérebro VÊ a oferta: a primeira entrada de decisão por chat acende,
+    # e a direção aponta para o centro SEMÂNTICO da célula (H-G1).
+    _assert_offer_direction(c, cell)
 
     # Aceite pelo caminho real da decisão (saída neural > 0 aceita).
     c._resolve_spatial_chat_choice(1.0)
-    assert c.individual_map.knows(cell)
-    assert c.individual_map.origin(cell) == "chat"
+    # Posição REAL (H-G1): as 100 minicélulas da célula semântica, origem
+    # "chat" — e NÃO a minicélula (x, y), que era o registro deslocado.
+    _assert_semantic_cell_known(c, cell, origin="chat")
+    assert not c.individual_map.knows(cell)
     # O aceite existe no mapa em memória — e em nenhum outro lugar:
     # sem individual_memory não há registro accepted_from_chat nem
     # célula consultável via spatial_map_knowledge (auditoria §4.3).
@@ -417,11 +484,11 @@ def test_live_acceptance_through_real_brain_decide(tmp_path):
         observation = c.observe()
         assert len(c.pending_collective_map_messages()) >= 1
         cell, offer = _viewed_cell(c)
-        assert not c.individual_map.knows(cell)
-        assert c._spatial_chat_decision_features()[0] == 1.0
+        _assert_semantic_cell_unknown(c, cell)
+        _assert_offer_direction(c, cell)
 
         c.decide(observation)  # só o cérebro decide: aceitar ou ignorar.
-        if c.individual_map.knows(cell) and c.individual_map.origin(cell) == "chat":
+        if _semantic_cell_accepted(c, cell):
             accepted_seed = seed
             accepted_cell = cell
             accepted_offer = offer
@@ -475,16 +542,18 @@ def test_newborn_pulls_validated_collective_knowledge_in_life(tmp_path):
         phase, collective, world_knowledge, "individual-newborn",
         chat=True, individual_memory=memory_newborn,
     )
-    assert not any(newborn.individual_map.knows(item["cell"]) for item in offers)
+    for item in offers:
+        _assert_semantic_cell_unknown(newborn, item["cell"])
 
     newborn.observe()  # o puxão de ofertas roda aqui, em vida.
     assert len(newborn.pending_collective_map_messages()) >= 1
     cell, offer = _viewed_cell(newborn)
-    assert newborn._spatial_chat_decision_features()[0] == 1.0
+    _assert_offer_direction(newborn, cell)
 
     newborn._resolve_spatial_chat_choice(1.0)
-    assert newborn.individual_map.knows(cell)
-    assert newborn.individual_map.origin(cell) == "chat"
+    # Posição REAL (H-G1): as 100 minicélulas da célula semântica, origem "chat".
+    _assert_semantic_cell_known(newborn, cell, origin="chat")
+    assert not newborn.individual_map.knows(cell)
     # Consultável: a célula aceita aparece no conhecimento do mundo
     # desta vida, com a proveniência do primeiro descobridor.
     consulted = newborn.query_world_cell_knowledge(cell_x=cell[0], cell_y=cell[1])

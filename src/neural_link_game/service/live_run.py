@@ -555,10 +555,15 @@ class TemporalLiveRun(LiveRun):
         seed: int,
         duration: ExperimentDuration,
         state_path: str | None = None,
+        # G5: cadência fixa de nascimento (REGRAS_DO_PROJETO.md §8.3).
+        # Só vale para um scheduler novo; na retomada, o scheduler salvo
+        # (que já carrega o birth_interval) tem precedência.
+        birth_interval: int = 5,
     ) -> None:
         self.coordinator = coordinator
         self.population = population
         self.seed = seed
+        self.birth_interval = birth_interval
         self.generation = population.generation
         self.ticks = 0
         self.finished = False
@@ -582,7 +587,7 @@ class TemporalLiveRun(LiveRun):
         coordinator.begin_generation(population, seed=seed)
         wire_chat(population, memory)
         self.runner = coordinator.create_runner(population)
-        scheduler = BirthScheduler.from_dict(saved_state["scheduler"]) if saved_state and "scheduler" in saved_state else BirthScheduler.initial(population.size)
+        scheduler = BirthScheduler.from_dict(saved_state["scheduler"]) if saved_state and "scheduler" in saved_state else BirthScheduler.initial(population.size, birth_interval=birth_interval)
         self.lifecycle = TemporalPopulationRunner(
             population,
             scheduler=scheduler,

@@ -47,6 +47,31 @@ def test_factory_sizes_with_and_without_chat():
     assert plain.metadata["neural_interface"]["chat_decision"] is False
 
 
+def test_enable_spatial_chat_decision_upgrades_legacy_member():
+    """Grupo C (A1): membro legado (sem interface, largura diferente) não
+    derruba a retoma — expande pelo ramo legado, com carimbo do destino."""
+    phase = create_simple_route_phase()
+    population = PopulationFactory().create(phase, population_size=2, seed=1)
+    member = population.members[0]
+    other = population.members[1]
+    before_other = other.episode.decide(other.episode.observe())
+    legacy = NeuralNetwork(
+        NeuralNetworkConfig(input_size=4, hidden_layers=(5,), output_size=2), seed=3)
+    member.episode.agent.brain = legacy
+    assert enable_spatial_chat_decision(population, seed=1) is True
+    upgraded = population.members[0].brain
+    assert upgraded.input_size == other.brain.input_size
+    assert upgraded.output_size == other.brain.output_size
+    assert upgraded.interface == member.episode.observation_interface()
+    # O cérebro expandido decide sobre a observação completa (47 entradas,
+    # 3 saídas); `episode.decide()` devolve só a ação (2 valores).
+    assert len(upgraded.decide(member.episode.observe())) == 3
+    assert len(member.episode.decide(member.episode.observe())) == 2
+    # O membro conforme continua pelo caminho conforme, sem alterar a decisão.
+    after_other = other.episode.decide(other.episode.observe())
+    assert after_other[:len(before_other)] == before_other
+
+
 def test_upgrade_old_population_is_idempotent_and_preserves_movement():
     phase = create_simple_route_phase()
     population = PopulationFactory().create(phase, population_size=2, seed=1)

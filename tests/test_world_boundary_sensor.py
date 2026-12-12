@@ -27,7 +27,7 @@ class WorldBoundarySensorTests(unittest.TestCase):
     def test_default_circle_sensor_contract_has_no_goal_vector(self):
         loaded = PhaseLoader().load(create_simple_route_phase(), spawn_individual=True)
         agent = loaded.world.get_entity(loaded.agent_entity_id)
-        self.assertEqual(agent.get_component(SensorSuite).input_size, 24)  # Fase E
+        self.assertEqual(agent.get_component(SensorSuite).input_size, 32)  # Onda 2, D5.4
 
     def test_goal_guidance_is_rejected_even_with_explicit_authorization(self):
         with self.assertRaises(ValueError):

@@ -5,7 +5,7 @@ localização validada é semeada no mapa do recém-nascido, mas para no
 ``individual_map.knows()``: nenhuma asserção sobre o TIPO do marco, nenhuma
 sobre o bloco de 12 features de rota, e o ``decide()`` real com o sensor
 tipado ligado nunca é exercitado (o teste "nada força" usava observação de
-54 entradas, antes de ``route_planning`` ser sempre ligado em 2026-12-11).
+62 entradas, antes de ``route_planning`` ser sempre ligado em 2026-12-11).
 
 Estes testes fecham o percurso exigido por Alexandre: conhecimento
 coletivo → leitura → sensor tipado → percepção pelo cérebro. O marco
@@ -17,7 +17,7 @@ A prova de utilização é causal e isolada: o episódio COM o marco e o
 episódio controle têm o MESMO cérebro (mesma seed), as MESMAS células
 conhecidas (a célula é semeada nos dois — num, com o marco tipado; no
 outro, só conhecida) e a observação difere SOMENTE dentro do bloco de
-rota (índices 54–65). Se o ``decide()`` real muda, a única causa possível
+rota (índices 62–73). Se o ``decide()`` real muda, a única causa possível
 é o sensor tipado.
 """
 
@@ -81,7 +81,7 @@ def _member(tmp_path, seed, *, collective=None):
 
 def _route_block(episode):
     observation = episode.observe()
-    assert len(observation) == 66  # 54 base + 12 de rota
+    assert len(observation) == 74  # 62 base + 12 de rota
     return observation, tuple(observation[-ROUTE_FEATURE_COUNT:])
 
 
@@ -179,9 +179,9 @@ def test_real_brain_decide_uses_shared_key_landmark(tmp_path):
             i for i, (a, b) in enumerate(zip(observation, control_observation))
             if abs(a - b) > 1e-9
         ]
-        # A única diferença está no bloco de rota (índices 54–65).
+        # A única diferença está no bloco de rota (índices 62–73).
         assert diff, f"seed {seed}: o marco não chegou à observação"
-        assert all(54 <= i < 66 for i in diff), f"seed {seed}: diff fora do bloco de rota: {diff}"
+        assert all(62 <= i < 74 for i in diff), f"seed {seed}: diff fora do bloco de rota: {diff}"
 
         action_with = with_landmark.decide(observation)
         action_without = control.decide(control_observation)
@@ -238,7 +238,7 @@ def test_shared_enemy_landmark_is_perceived_as_threat(tmp_path):
         i for i, (a, b) in enumerate(zip(observation, control_observation))
         if abs(a - b) > 1e-9
     ]
-    assert diff and all(54 <= i < 66 for i in diff)
+    assert diff and all(62 <= i < 74 for i in diff)
     assert episode.decide(observation) != control.decide(control_observation)
 
 
@@ -311,5 +311,5 @@ def test_shared_trap_and_teleport_landmarks_are_typed(tmp_path):
         i for i, (a, b) in enumerate(zip(observation, control_observation))
         if abs(a - b) > 1e-9
     ]
-    assert diff and all(54 <= i < 66 for i in diff)
+    assert diff and all(62 <= i < 74 for i in diff)
     assert episode.decide(observation) != control.decide(control_observation)

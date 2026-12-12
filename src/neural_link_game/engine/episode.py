@@ -29,14 +29,15 @@ from neural_link_game.engine.entity import is_goal_entity
 from neural_link_game.engine.controllers import Controller
 from neural_link_game.engine.spatial_grid import (
     MINI_GRID_SUBDIVISIONS,
-    cell_center_world,
     minicell_to_grid_cell,
+    semantic_cell_center_world,
     world_to_cell,
     world_to_grid_cell,
 )
 from neural_link_game.engine.individual_map import (
     MAP_FEATURE_COUNT,
     ORIGIN_CHAT,
+    ORIGIN_MEMORY,
     IndividualSpatialMap,
 )
 from neural_link_game.engine.individual_planning import (
@@ -96,6 +97,22 @@ _EVALUATOR_ACCESS = frozenset(AccessClass)
 
 # Entradas finais de contexto da oferta espacial: distância, célula já conhecida, fração de vizinhos
 # desconhecidos, idade da oferta e quantidade de ofertas pendentes.
+# Prioridade das famílias na fila de publicação voluntária (C-B6):
+# a transition-evidence é a mais valiosa — é o único registo que
+# carrega teleporte/armadilha — e por isso é a ÚLTIMA a cair no
+# descarte por teto e a PRIMEIRA a ser despachada pelo voto neural.
+# Tipos desconhecidos ficam no fim (prioridade 3).
+_COLLECTIVE_PUBLICATION_FAMILY_PRIORITY = {
+    "transition-evidence": 0,
+    "interaction-result": 1,
+    "experience-note": 2,
+}
+
+
+def _collective_publication_priority(message_type: str) -> int:
+    return _COLLECTIVE_PUBLICATION_FAMILY_PRIORITY.get(str(message_type), 3)
+
+
 COLLECTIVE_RECEIVE_MODES = ("off", "continuous", "batch")
 OFFER_CONTEXT_FEATURE_COUNT = 5
 OFFER_AGE_NORMALIZATION_TICKS = 400
@@ -327,6 +344,79 @@ def _parse_spatial_value(value: Any) -> tuple[int, int] | None:
     return None
 
 
+# Marcador do quadro semântico no namespace de ``knowledge_key``.
+# Registros de visita usam minicélulas — ``spatial-cell:<mapa>:default:<x>:<y>``
+# — e registros de aceite via chat usam células semânticas 1×1 —
+# ``spatial-cell:<mapa>:default:semantic:<x>:<y>``. Sem o marcador, a
+# mesma chave misturava os dois quadros: a célula semântica (6, 5) de
+# um aceite colidia com a minicélula (6, 5) de uma visita (H-G1).
+SEMANTIC_FRAME_MARKER = ":semantic:"
+
+
+def _record_frame(*, knowledge_key: str | None = None, payload: Any = None) -> str:
+    """Quadro de coordenadas de um registro espacial: ``"semantic"`` ou ``"minicell"``.
+
+    O quadro é declarado pelo marcador no ``knowledge_key`` ou pelo
+    campo ``"frame": "semantic"`` no payload. Registros sem marcador
+    (legado) são minicélula, por convenção — é o quadro das visitas.
+    """
+    if isinstance(knowledge_key, str) and SEMANTIC_FRAME_MARKER in knowledge_key:
+        return "semantic"
+    if isinstance(payload, dict) and payload.get("frame") == "semantic":
+        return "semantic"
+    return "minicell"
+
+
+def _cell_is_secret(
+    cell: tuple[int, int],
+    *,
+    secret_semantic_cells: frozenset[tuple[int, int]],
+    frame: str = "minicell",
+) -> bool:
+    """Diz se uma coordenada é secreta, no quadro em que ela está escrita.
+
+    O portão de segredo é SEMÂNTICO (H-G2/D7): a célula secreta tem
+    100 minicélulas, e bloquear só a minicélula central deixava as
+    outras 99 herdarem a forma do quartinho de B/chave/porta. Uma
+    coordenada em quadro semântico é secreta se É a célula semântica
+    do alvo; em quadro minicélula, se a sua célula semântica é.
+    """
+    if frame == "semantic":
+        return cell in secret_semantic_cells
+    return minicell_to_grid_cell(cell) in secret_semantic_cells
+
+
+# Tipo de registro de herança para paredes inferidas (H-G10).
+INFERRED_WALL_KIND = "inferred-wall"
+
+
+def _wall_is_secret_or_adjacent(
+    cell: tuple[int, int],
+    *,
+    secret_semantic_cells: frozenset[tuple[int, int]],
+) -> bool:
+    """Diz se uma parede inferida pode revelar um alvo de objetivo (H-G10).
+
+    Além da própria célula secreta (a porta fechada É a célula secreta
+    da porta), QUALQUER vizinha dela — ortogonal ou diagonal (distância
+    de Chebyshev ≤ 1) — é excluída da herança. O motivo é a triangulação:
+    no 12×12, B (11, 0) tem como vizinhas a porta (10, 0) e a parede do
+    quartinho (11, 1); herdar as duas permitiria identificar B como a
+    única célula ortogonalmente adjacente a ambas, sem nenhuma validação
+    coletiva. O filtro é conservador de propósito: uma parede legítima
+    vizinha da chave também não viaja (custo pequeno — no 12×12, só 1
+    das 11 paredes reais cai na zona de exclusão — contra o risco de
+    vazar a forma do quartinho). Marcos continuam fora da herança
+    (D8, decisão 3 pendente); só paredes viajam aqui.
+    """
+    if cell in secret_semantic_cells:
+        return True
+    return any(
+        max(abs(cell[0] - secret_x), abs(cell[1] - secret_y)) <= 1
+        for secret_x, secret_y in secret_semantic_cells
+    )
+
+
 def _payload_cell_is_secret(
     payload: dict[str, Any] | None,
     secret_cells: frozenset[tuple[int, int]],
@@ -346,13 +436,58 @@ def _payload_cell_is_secret(
     coordenadas em subdicionário). ``knowledge_key`` é a chave do próprio
     registro na visão espacial — que nem sempre está dentro do payload — e
     é conferida junto quando fornecida.
+
+    O portão é semântico (H-G2/D7) e respeita o quadro do registro
+    (H-G1): coordenadas em quadro minicélula são convertidas para a
+    célula semântica que as contém; coordenadas em quadro semântico
+    (aceites via chat, chave ``...:semantic:<x>:<y>``) são comparadas
+    diretamente. Assim, nenhuma das 100 minicélulas do quartinho de
+    B/chave/porta passa — nem como visita, nem como aceite.
     """
     if not secret_cells:
         return False
     coordinates = _extract_cell_coordinates(payload)
     if knowledge_key is not None:
         coordinates = coordinates | _extract_cell_coordinates(knowledge_key)
-    return bool(coordinates & secret_cells)
+    if not coordinates:
+        return False
+    secret_semantic = frozenset(
+        minicell_to_grid_cell(cell) for cell in secret_cells
+    )
+    frame = _record_frame(knowledge_key=knowledge_key, payload=payload)
+    return any(
+        _cell_is_secret(cell, secret_semantic_cells=secret_semantic, frame=frame)
+        for cell in coordinates
+    )
+
+
+_COLLECTIVE_SUCCESS_OUTCOMES = frozenset({
+    "success", "successful", "opened", "destroyed", "killed", "true",
+})
+_COLLECTIVE_FAILURE_OUTCOMES = frozenset({
+    "failure", "failed", "no_effect", "false",
+})
+_COLLECTIVE_PARTIAL_OUTCOMES = frozenset({
+    "partial", "wounded", "partially_successful",
+})
+
+
+def _normalize_collective_outcome(value: Any) -> str:
+    """Normaliza o desfecho de uma mensagem recebida (C-B3).
+
+    Mesmos conjuntos de ``SemanticKnowledgeMemory``: o efeito deriva do
+    campo ``result``/``outcome`` do payload, nunca de uma lista fixa de
+    nomes de evento — por isso falhas e vitórias recebidas contam como
+    tal mesmo sem estarem na lista do publicador automático.
+    """
+    text = str(value).strip().lower() if value is not None else ""
+    if text in _COLLECTIVE_SUCCESS_OUTCOMES:
+        return "success"
+    if text in _COLLECTIVE_FAILURE_OUTCOMES:
+        return "failure"
+    if text in _COLLECTIVE_PARTIAL_OUTCOMES:
+        return "partial"
+    return "unknown" if not text else text
 
 
 @dataclass(frozen=True, slots=True)
@@ -560,10 +695,24 @@ class EpisodeRunner:
         self.collective_query_stats = {"executed": 0, "reused": 0}
         # Idade máxima (em ticks lógicos) de uma oportunidade de partilha pendente;
         # None desativa a expiração. Evidência antiga demais deixa de ser oferecida.
+        # LIMITE (C-B6): a expiração é por idade, não por relevância — uma
+        # transition-evidence ainda relevante (ex.: teleporte) é descartada
+        # aos 256 ticks se o dreno de 1/decide() não a alcançou. A perda é
+        # contabilizada por família (discards_by_type["expired"]) e o
+        # evento collective_publication.expired carrega o tipo; mudar o
+        # desenho (sem-fila) é decisão posterior ligada à decisão 5.
         self.collective_publication_max_age_ticks: int | None = 256
         self.collective_publication_stats = {
             "queued": 0, "published": 0, "withheld": 0, "expired": 0,
             "overflow_dropped": 0, "max_queue_length": 0, "wait_ticks_total": 0,
+        }
+        # C-B6: descarte contabilizado POR FAMÍLIA — "overflow"/"expired"/
+        # "reset" → {família: n}. Ao contrário das métricas acima (por
+        # episódio), estes contadores são ACUMULADOS entre resets: o
+        # reset() leva-os para o episódio novo, para o descarte no reset
+        # não desaparecer junto com a fila descartada.
+        self.collective_publication_discards_by_type: dict[str, dict[str, int]] = {
+            "overflow": {}, "expired": {}, "reset": {},
         }
         self._neural_decision_for_next_step = False
         self._decision_sequence = 0
@@ -572,8 +721,11 @@ class EpisodeRunner:
             int, tuple[float, ...], str | None, str, str
         ] | None = None
         self.collective_receive_mode = "off"
-        # 2+X: a evidência recebida vira sobreposição somente leitura, qualquer que seja o modo
-        # de recebimento (o modo ``batch`` já tinha esse efeito).
+        # 2+X (Onda 2, C-B4): a evidência recebida vira sobreposição
+        # somente leitura em QUALQUER modo de recebimento — o modo
+        # ``batch`` já tinha esse efeito, e o ``continuous`` (o do
+        # experimento) passa a tê-lo também. O flag abaixo continua
+        # aceito por compatibilidade, mas não é mais necessário.
         self.collective_evidence_overlay = False
         # Linha de base do depósito durável carregada no nascimento (agregados e eventos, sem a própria linhagem).
         self.collective_baseline: dict[str, Any] | None = None
@@ -581,6 +733,15 @@ class EpisodeRunner:
         self.collective_excluded_senders: tuple[str, ...] = ()
         self._penalty_regime = "legacy"
         self._collective_message_cursor = 0
+        # C-B5: dedup da evidência de transição por message_id — sem ele,
+        # a re-ingestão (ex.: após reset(), com o cursor perdido) dobrava
+        # os agregados. Herdado pelo substituto e preservado no reset(),
+        # como o cursor.
+        self._collective_transition_evidence_message_ids: set[int] = set()
+        # C-B3: aceite genérico — message_id → aceito/recusado + efeito
+        # aplicado. É o registro que faltava: antes, o interaction-result
+        # recebido parava numa lista sem consumidor.
+        self._collective_interaction_acceptance: dict[int, dict[str, Any]] = {}
         # Controle de custo por tick: uma leitura do chat e uma observação reaproveitada por tick.
         self._chat_ingested_tick: int | None = None
         self._observation_cache: tuple[Any, tuple[float, ...]] | None = None
@@ -698,8 +859,14 @@ class EpisodeRunner:
         self._interpreted_collective_knowledge: list[dict[str, Any]] = []
         self.collective_communication_stats = {
             "messages_sent": 0, "messages_received": 0, "unknown_messages": 0,
-            "actions_reused": 0
+            "actions_reused": 0,
+            # C-B8(iii): evidências de transição inválidas descartadas na
+            # ingestão (o cursor já avançou — nunca são relidas).
+            "transition_evidence_invalid": 0,
         }
+        # C-B8(iii): rasto limitado das evidências inválidas descartadas
+        # (message_id + motivo), para diagnóstico — no máximo 32 entradas.
+        self._invalid_transition_evidence: list[dict[str, Any]] = []
 
     def _evaluator_events(self) -> tuple[Any, ...]:
         """Eventos recentes com a autorização do avaliador (módulo 23).
@@ -1126,13 +1293,18 @@ class EpisodeRunner:
         self.register_validated_landmark(LANDMARK_GOAL, point)
         return True
 
-    def _seed_semantic_cell(self, point: tuple[int, int]) -> bool:
+    def _seed_semantic_cell(self, point: tuple[int, int], *, origin: str = ORIGIN_MEMORY) -> bool:
         """Semeia uma célula semântica (as suas 100 minicélulas) no mapa individual.
 
         Granularidade: o mapa individual é de MINICÉLULAS (10× por
         célula semântica). Semear a coordenada semântica diretamente
         marcaria o lugar errado (a minicélula (7, 0) é o mundo (0,7;
         0,0), não a célula (7, 0)).
+
+        A origem é a da primeira informação sobre cada minicélula:
+        ``"memory"`` para semeadura coletiva validada, ``"chat"`` para
+        aceite de oferta (H-G1 — o aceite semeia a célula semântica
+        certa, com origem "chat", e não uma única minicélula deslocada).
         """
         cells = (
             (mx, my)
@@ -1145,7 +1317,7 @@ class EpisodeRunner:
                 (point[1] + 1) * MINI_GRID_SUBDIVISIONS,
             )
         )
-        self._individual_map.add_known_many(cells, origin="memory")
+        self._individual_map.add_known_many(cells, origin=origin)
         return True
 
     def _shared_location_discovery_ids(self) -> tuple[str, ...]:
@@ -1224,7 +1396,7 @@ class EpisodeRunner:
         Inimigos se movem: a célula semeada é a ÚLTIMA localização
         conhecida validada — células antigas permanecem conhecidas (o
         mapa nunca esquece), e a nova é acrescentada. A re-verificação
-        periódica (ver ``_individual_map_features``) mantém o mapa
+        periódica (ver ``_route_features``) mantém o mapa
         atualizado durante a vida. O marco antigo do inimigo permanece
         no mapa (o mapa nunca esquece); a última localização é a que
         ganha o marco novo.
@@ -1294,8 +1466,37 @@ class EpisodeRunner:
             # herdadas em formatos alternativos (block_id "x:y", cell como
             # lista/string, knowledge_key) — antes só o dicionário
             # {"x", "y"} semeava, e o conhecimento legítimo se perdia.
+            # O quadro do registro decide a semeadura (H-G1): um registro
+            # semântico (aceite via chat) expande nas 100 minicélulas da
+            # célula; um registro minicélula (visita) semeia a minicélula.
             for cell in _extract_cell_coordinates(payload):
-                self._individual_map.add_known(cell)
+                if _record_frame(
+                    knowledge_key=record.get("knowledge_key"), payload=payload
+                ) == "semantic":
+                    self._seed_semantic_cell(cell)
+                else:
+                    self._individual_map.add_known(cell)
+        # H-G10: paredes inferidas herdadas (registros "inferred-wall")
+        # semeiam o mapa do filho no nascimento, com o mesmo filtro de
+        # segredo (célula secreta ou adjacente a ela) aplicado de novo
+        # aqui, em profundidade. ``add_wall`` é idempotente: a
+        # transferência já as aplicou no ``breed``; este caminho cobre
+        # heranças montadas sem ``transfer_inheritance``.
+        secret_semantic = self._secret_semantic_cells()
+        for inherited in getattr(self, "inherited_knowledge", ()):
+            if getattr(inherited, "kind", None) != INFERRED_WALL_KIND:
+                continue
+            payload = (
+                inherited.payload
+                if isinstance(getattr(inherited, "payload", None), dict)
+                else None
+            )
+            for cell in _extract_cell_coordinates(payload):
+                if _wall_is_secret_or_adjacent(
+                    cell, secret_semantic_cells=secret_semantic
+                ):
+                    continue
+                self._individual_map.add_wall(cell)
         # Fase E: a célula de B, quando já validada pela população, é
         # semeada aqui também (origem "memory") — o nascimento seguinte
         # já conhece B sem precisar redescobri-lo. O mesmo vale para
@@ -1304,18 +1505,31 @@ class EpisodeRunner:
         self._final_point_check_tick = self.world.tick
         self._seed_validated_shared_locations()
 
-    def _individual_map_features(self) -> tuple[float, ...]:
-        self._ensure_individual_map_seeded()
-        # Fase E: a célula de B validada durante esta vida é re-verificada
-        # no máximo 1× a cada FINAL_POINT_RECHECK_TICKS ticks — dentro da
-        # mesma geração, só quem ainda relata descobertas a recebe em
-        # vida; os demais a recebem no nascimento seguinte. O mesmo vale
-        # para as demais localizações compartilhadas (chave, inimigos,
-        # armadilhas, teleporte) — em particular a do inimigo, que se
-        # move e cuja última localização conhecida é re-semeada.
+    def _recheck_validated_locations(self) -> None:
+        """Re-verifica as localizações validadas no coletivo, no máximo
+        1× a cada FINAL_POINT_RECHECK_TICKS ticks (H-G4).
+
+        Fase E: a célula de B validada durante esta vida é re-verificada
+        — dentro da mesma geração, só quem ainda relata descobertas a
+        recebe em vida; os demais a recebem no nascimento seguinte. O
+        mesmo vale para as demais localizações compartilhadas (chave,
+        inimigos, armadilhas, teleporte) — em particular a do inimigo,
+        que se move e cuja última localização conhecida é re-semeada.
+
+        H-G4: esta re-verificação vivia em ``_individual_map_features``,
+        chamada só com o sensor de mapa ligado (aprendizagem individual).
+        Vive agora aqui, chamada por ``_route_features`` — bloco sempre
+        ligado — de modo que o vivo recebe localizações validadas em vida
+        independentemente da flag de aprendizagem individual. Frequência
+        (25 ticks) e conteúdo semeado não mudam; o portão em memória
+        garante que fora da janela não há consulta ao coletivo.
+        """
         if self.world.tick - self._final_point_check_tick >= FINAL_POINT_RECHECK_TICKS:
             self._final_point_check_tick = self.world.tick
             self._seed_validated_shared_locations()
+
+    def _individual_map_features(self) -> tuple[float, ...]:
+        self._ensure_individual_map_seeded()
         position = self.agent.transform.position
         return self._individual_map.features(
             position.x * MINI_GRID_SUBDIVISIONS,
@@ -1420,8 +1634,15 @@ class EpisodeRunner:
         (paredes inferidas por ele, desconhecido otimista); o cérebro
         recebe a proposta (existe? direção do próximo waypoint? quanto
         falta?) e decide a cada passo se a segue.
+
+        H-G4: a re-verificação periódica das localizações validadas
+        (``_recheck_validated_locations``, 1× a cada 25 ticks) vive
+        aqui — este bloco é sempre ligado, por isso o vivo recebe em
+        vida um B validado por outros mesmo com a aprendizagem
+        individual desligada.
         """
         self._ensure_individual_map_seeded()
+        self._recheck_validated_locations()
         semantic_cell = minicell_to_grid_cell(self._agent_cell())
         landmark_values = self._individual_map.landmark_features(semantic_cell)
         route = self._current_route()
@@ -1500,7 +1721,10 @@ class EpisodeRunner:
 
     @property
     def collective_receive_mode(self) -> str:
-        """Recebimento do chat: ``off``, ``continuous`` (a cada decisão) ou ``batch`` (só no fechamento do ciclo)."""
+        """Recebimento do chat: ``off`` (nunca ingere em vida), ``continuous``
+        (ingere antes de cada observação/decisão) ou ``batch`` (ingere em
+        lote 1× por tick, no fechamento do ciclo — fim do step() — para a
+        PRÓXIMA decisão; ver C-B8(i))."""
         return self._collective_receive_mode
 
     @collective_receive_mode.setter
@@ -2142,7 +2366,10 @@ class EpisodeRunner:
                 details={"stationary_steps": self._stationary_steps, "reason": "no_motion_and_no_relevant_action"},
             )
             self._stationary_penalty_applied = True
-            if self.world_knowledge_memory is not None:
+            # C-B7: o aviso também respeita o portão collective_publish_enabled
+            # (antes publicava sempre que havia memória de chat ligada,
+            # furando o portão que o bloco principal respeita).
+            if self.collective_publish_enabled and self.world_knowledge_memory is not None:
                 self._record_own_publication(
                     knowledge_key=f"inactivity-warning:{self.episode_id}",
                     kind="inactivity-warning",
@@ -2450,7 +2677,9 @@ class EpisodeRunner:
                     or "unknown-target"
                 )
                 local_record = {
-                    "knowledge_key": f"interaction-result:{target_id}:{event.name}",
+                    "knowledge_key": self._interaction_result_knowledge_key(
+                        str(target_id), event.name
+                    ),
                     "kind": "interaction-result",
                     "payload": {"target_id": str(target_id), "interaction": event.name,
                                 "result": "success"},
@@ -2489,6 +2718,21 @@ class EpisodeRunner:
             )
         self._neural_decision_for_next_step = False
         done = self.status != "running"
+        # C-B8(i): modo batch ingere no fechamento do ciclo (fim do step).
+        # Antes, batch nunca ingeria em vida: _observe e decide só ingere
+        # em "continuous", e o ramo batch dentro de _ingest (o overlay)
+        # era inalcançável — a C-B4 removeu-o. Em batch, as mensagens
+        # acumuladas no tick são consumidas em lote 1×, para a PRÓXIMA
+        # decisão — o cérebro nunca decide sobre mensagens chegadas a
+        # meio-tick. Não é consulta nova por tick: em batch, o observe/
+        # decide NÃO ingere; a ingestão só muda de ponto no ciclo.
+        if (
+            not done
+            and self.collective_receive_mode == "batch"
+            and self._chat_ingested_tick != self.world.tick
+        ):
+            self._chat_ingested_tick = self.world.tick
+            self._ingest_collective_messages()
         self.experience.append(
             ExperienceStep(
                 tick=self.world.tick,
@@ -2735,13 +2979,22 @@ class EpisodeRunner:
             neural_outputs = trace.outputs
         else:
             neural_outputs = self.agent.brain.decide(decision_observation)
+        # Saídas cooperativas (payload) ficam entre a ação e as decisões
+        # extras na ordem da fábrica (ação + payload + extras). Sem codec
+        # anexado não há quem consuma o payload: preserva-se o comportamento
+        # antigo (só a ação) para run_brain()/experimento unitário.
+        cooperative_outputs = (
+            self.cooperative_output_size if self.cooperative_codec is not None else 0
+        )
         if self.extra_output_size:
-            if len(neural_outputs) != self.agent.action_size + self.extra_output_size:
+            if len(neural_outputs) != (
+                self.agent.action_size + cooperative_outputs + self.extra_output_size
+            ):
                 raise RuntimeError(
                     "Cérebro precisa de uma saída extra para cada decisão adicional "
                     "(aceite do chat, publicação voluntária e modo de plano)."
                 )
-            extra = self.agent.action_size
+            extra = self.agent.action_size + cooperative_outputs
             if self.spatial_chat_decision_enabled:
                 self._resolve_spatial_chat_choice(
                     neural_outputs[extra], decision_id=decision_id
@@ -2752,7 +3005,9 @@ class EpisodeRunner:
                     neural_outputs[extra], decision_id=decision_id
                 )
                 extra += 1
-            neural_action = tuple(neural_outputs[:self.agent.action_size])
+            neural_action = tuple(
+                neural_outputs[: self.agent.action_size + cooperative_outputs]
+            )
             if self.contextual_planning_enabled:
                 self._declare_plan(decode_plan_mode(neural_outputs[extra]), neural_action)
         else:
@@ -2931,9 +3186,11 @@ class EpisodeRunner:
 
         A célula-objetivo é recusada com erro (módulo 04): uma chamada
         explícita para compartilhar a célula de B é um erro do chamador,
-        não um dado a registrar silenciosamente.
+        não um dado a registrar silenciosamente. O portão é semântico
+        (H-G2/D7): qualquer minicélula da célula de B/chave/porta é
+        recusada, não só a minicélula central do alvo.
         """
-        if (cell_x, cell_y) in self._secret_cells():
+        if minicell_to_grid_cell((cell_x, cell_y)) in self._secret_semantic_cells():
             raise ValueError(
                 "A célula-objetivo é secreta e não pode ser compartilhada "
                 "como observação do mundo."
@@ -3045,9 +3302,15 @@ class EpisodeRunner:
         individual, nem na memória coletiva do mundo, nem na memória
         individual (módulo 04). A visita em si continua na experiência do
         próprio indivíduo (ExperienceStep/learning_memory) — o que não se
-        registra é o alfinete no mapa compartilhável/herdável.
+        registra é o alfinete no mapa compartilhável/herdável. O portão
+        é semântico (H-G2/D7): TODAS as 100 minicélulas da célula de
+        B/chave/porta são secretas — bloquear só a minicélula central
+        deixava as outras 99 herdarem a forma do quartinho. Como a
+        visita é registrada antes da checagem de B_FOUND no step(), o
+        portão semântico aqui é o que impede o vazamento, em qualquer
+        ordem.
         """
-        if current_cell in self._secret_cells():
+        if minicell_to_grid_cell(current_cell) in self._secret_semantic_cells():
             return
         x, y = current_cell
         self._individual_map.record_visit(current_cell)
@@ -3109,17 +3372,41 @@ class EpisodeRunner:
         O módulo 04 recusou a *aceitação* de célula secreta, mas as features
         alimentavam o cérebro com a direção da oferta apenas pendente. Uma
         oferta de célula secreta nunca vira entrada neural — nem direção
-        (aqui) nem distância (``_spatial_offer_context_features``).
+        (aqui) nem distância (``_spatial_offer_context_features``). A
+        comparação é semântica (H-G8): a oferta carrega a célula
+        semântica, e compará-la com as minicélulas de ``_secret_cells()``
+        nunca casava — a defesa estava morta.
         """
-        secret_cells = self._secret_cells()
+        secret_cells = self._secret_semantic_cells()
         for message in self.pending_collective_map_messages():
             cell = self._offer_cell(message)
             if cell is None or cell not in secret_cells:
                 return message
         return None
 
+    def _semantic_cell_known(self, cell: tuple[int, int]) -> bool:
+        """Se alguma minicélula da célula semântica é conhecida por esta vida.
+
+        A célula semântica é conhecida quando o indivíduo já esteve em
+        (ou aceitou/semeou) alguma parte dela; depois de um aceite via
+        chat, as 100 minicélulas são conhecidas (H-G1).
+        """
+        base_x = cell[0] * MINI_GRID_SUBDIVISIONS
+        base_y = cell[1] * MINI_GRID_SUBDIVISIONS
+        known = self._individual_map.knows
+        return any(
+            known((mx, my))
+            for mx in range(base_x, base_x + MINI_GRID_SUBDIVISIONS)
+            for my in range(base_y, base_y + MINI_GRID_SUBDIVISIONS)
+        )
+
     def _spatial_chat_decision_features(self) -> tuple[float, float, float]:
-        """Codifica somente a primeira mensagem espacial pendente para a decisão neural."""
+        """Codifica somente a primeira mensagem espacial pendente para a decisão neural.
+
+        A oferta carrega a célula SEMÂNTICA: a direção aponta para o
+        centro semântico (×1, não /10) — a oferta (6, 5) vira alvo
+        (6.5, 5.5), não (0.65, 0.55) (H-G1).
+        """
         offer = self._first_offer_without_secret()
         if offer is None:
             self._viewed_offer_id = None
@@ -3131,7 +3418,7 @@ class EpisodeRunner:
         position = self.agent.transform.position
         width = max(float(self.phase.world_width), 1.0)
         height = max(float(self.phase.world_height), 1.0)
-        target_x, target_y = cell_center_world(cell)
+        target_x, target_y = semantic_cell_center_world(cell)
         return (
             1.0,
             (target_x - position.x) / width,
@@ -3139,7 +3426,12 @@ class EpisodeRunner:
         )
 
     def _spatial_offer_context_features(self) -> tuple[float, ...]:
-        """Contexto da oferta em vista, só com o mapa individual (nunca o mapa global)."""
+        """Contexto da oferta em vista, só com o mapa individual (nunca o mapa global).
+
+        A oferta carrega a célula SEMÂNTICA: a distância é até o centro
+        semântico, "conhecida" é ter alguma minicélula dela no mapa, e
+        os vizinhos são as 8 células semânticas adjacentes (H-G1).
+        """
         pending = self._pending_collective_map_messages
         offer = pending.get(self._viewed_offer_id) if self._viewed_offer_id is not None else None
         pending_count = min(len(pending), OFFER_PENDING_SATURATION) / OFFER_PENDING_SATURATION
@@ -3149,7 +3441,8 @@ class EpisodeRunner:
         # Módulo 08: a oferta em vista nunca é de célula secreta (a seleção
         # em _spatial_chat_decision_features já a exclui); a guarda aqui é
         # defesa em profundidade — distância até B não vira entrada neural.
-        if cell is not None and cell in self._secret_cells():
+        # Comparação semântica (H-G8): a célula da oferta é semântica.
+        if cell is not None and cell in self._secret_semantic_cells():
             return (0.0, 0.0, 0.0, 0.0, pending_count)
         age = min(
             max(self.world.tick - int(offer.get("tick", self.world.tick)), 0)
@@ -3160,17 +3453,18 @@ class EpisodeRunner:
             return (0.0, 0.0, 0.0, age, pending_count)
         position = self.agent.transform.position
         diagonal = max(hypot(float(self.phase.world_width), float(self.phase.world_height)), 1.0)
-        target_x, target_y = cell_center_world(cell)
+        target_x, target_y = semantic_cell_center_world(cell)
         distance = min(hypot(target_x - position.x, target_y - position.y) / diagonal, 1.0)
-        individual_map = self.individual_map
         neighbors = [
             (cell[0] + dx, cell[1] + dy)
             for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)
         ]
-        unknown = sum(1 for neighbor in neighbors if not individual_map.knows(neighbor)) / len(neighbors)
+        unknown = sum(
+            1 for neighbor in neighbors if not self._semantic_cell_known(neighbor)
+        ) / len(neighbors)
         return (
             distance,
-            1.0 if individual_map.knows(cell) else 0.0,
+            1.0 if self._semantic_cell_known(cell) else 0.0,
             unknown,
             age,
             pending_count,
@@ -3232,18 +3526,27 @@ class EpisodeRunner:
         # Uma oferta da célula-objetivo não pode ser aceita (módulo 04):
         # a decisão explícita do indivíduo não legitima incorporar B ao
         # mapa. A oferta fica pendente e pode ser descartada com ignore_*.
-        if (x, y) in self._secret_cells():
+        # Comparação semântica (H-G8): a oferta carrega a célula
+        # semântica, e compará-la com as minicélulas de
+        # ``_secret_cells()`` nunca casava — com a semeadura semântica
+        # do aceite (H-G1), esta guarda é o que impede o vazamento vivo.
+        if (x, y) in self._secret_semantic_cells():
             return False
         memory = getattr(self, "individual_memory", None)
         # Sem memória individual (serviço), a aceitação vale só para o mapa desta vida.
         map_id = getattr(self, "spatial_map_id", f"{self.phase.phase_id}:revision:{self.phase.revision}")
         if memory is not None:
             memory.record_knowledge(
-                knowledge_key=f"spatial-cell:{map_id}:default:{x}:{y}",
+                # Namespace por quadro (H-G1): a chave do aceite carrega
+                # o marcador ``:semantic:`` — a mesma chave sem ele é
+                # uma visita em minicélulas, e os dois quadros não podem
+                # colidir (a semântica (6, 5) não é a minicélula (6, 5)).
+                knowledge_key=f"spatial-cell:{map_id}:default:semantic:{x}:{y}",
                 kind="spatial-cell",
                 payload={
                     "map_id": map_id,
                     "layer_id": "default",
+                    "frame": "semantic",
                     "block_id": f"{x}:{y}",
                     "cell": {"x": x, "y": y},
                     "last_entry_from": dict(area.get("previous_cell", {})) if isinstance(area.get("previous_cell"), dict) else None,
@@ -3269,7 +3572,11 @@ class EpisodeRunner:
         self._collective_chat_knowledge.append(message)
         self._resolved_collective_map_message_ids.add(message_id)
         del self._pending_collective_map_messages[message_id]
-        self._individual_map.add_known((x, y), ORIGIN_CHAT)
+        # H-G1: a oferta carrega a célula SEMÂNTICA — semeá-la como
+        # minicélula marcava o lugar errado (~10× deslocado, perto do
+        # spawn). A semeadura expande nas 100 minicélulas, com origem
+        # "chat" em todas elas.
+        self._seed_semantic_cell((x, y), origin=ORIGIN_CHAT)
         self._touch_observation()
         return True
 
@@ -3348,6 +3655,11 @@ class EpisodeRunner:
         """Retorna mensagens estruturadas já publicadas, inclusive de vidas encerradas."""
         messages = self.recent_collective_messages(limit=limit)
         allowed = {
+            # C-B9: green-discovery fica AQUI, só como leitura de
+            # auditoria — mensagens legadas desse tipo (produtor
+            # area-discovery, descontinuado) continuam visíveis no
+            # histórico, mas já não são aceites nem interpretadas
+            # (fora das allowlists de ingestão e de efeito).
             "green-discovery", "interaction-result", "object-property",
             "npc-dialogue", "experience-note",
         }
@@ -3401,6 +3713,156 @@ class EpisodeRunner:
                 **interpreted,
             })
 
+    # ---- Aceite genérico de mensagens semânticas (C-B3) ---------------------
+    # O que chega como interaction-result / experience-note /
+    # object-property / npc-dialogue é INFORMAÇÃO, nunca
+    # comando — por isso receber é aceitar: o aceite é registrado
+    # (message_id → aceito/recusado + efeito aplicado) e o efeito é
+    # roteado por família num interpretador único. Só a incorporação
+    # ESPACIAL (oferta de mapa) continua exigindo decisão neural
+    # explícita: posição muda navegação; um fato semântico só alimenta o
+    # sensor coletivo (CollectiveSemanticSensor) e o banco individual.
+    # NÃO é o projetor genérico de desfechos (decisão 5, pendente): a
+    # lista fixa de 3 nomes do publicador automático não foi ampliada —
+    # o que mudou é o lado receptor, que já era genérico por família.
+
+    @property
+    def collective_interaction_acceptances(self) -> tuple[dict[str, Any], ...]:
+        """Aceites genéricos registrados: message_id → aceito/recusado + efeito."""
+        return tuple(dict(item) for item in self._collective_interaction_acceptance.values())
+
+    def accept_collective_interaction_message(self, message_id: int) -> bool:
+        """Aceita explicitamente uma mensagem semântica recebida.
+
+        Idempotente: aceitar duas vezes não duplica o registro nem a
+        interpretação. Devolve False para id desconhecido, mensagem
+        própria ou tipo sem interpretador conhecido.
+        """
+        if isinstance(message_id, bool) or not isinstance(message_id, int):
+            raise ValueError("message_id deve ser inteiro.")
+        message = self._collective_chat_messages.get(message_id)
+        if message is None or message["sender_id"] == self.agent_id:
+            return False
+        if message_id in self._collective_interaction_acceptance:
+            return True
+        effect = self._apply_collective_interaction_effect(message)
+        if effect is None:
+            return False
+        self._record_collective_interaction_acceptance(
+            message, effect, outcome="accepted",
+        )
+        return True
+
+    def ignore_collective_interaction_message(self, message_id: int) -> bool:
+        """Recusa explicitamente uma mensagem semântica recebida.
+
+        Registra a recusa (nada é interpretado nem aplicado). Uma
+        mensagem já aceita não pode ser recusada depois — a informação já
+        foi incorporada.
+        """
+        if isinstance(message_id, bool) or not isinstance(message_id, int):
+            raise ValueError("message_id deve ser inteiro.")
+        message = self._collective_chat_messages.get(message_id)
+        if message is None or message["sender_id"] == self.agent_id:
+            return False
+        if message_id in self._collective_interaction_acceptance:
+            return False
+        effect = {"family": str(message["message_type"]), "applied": False}
+        self._record_collective_interaction_acceptance(
+            message, effect, outcome="refused",
+        )
+        return True
+
+    def _apply_collective_interaction_effect(
+        self, message: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Interpretador único: roteia o efeito por família (C-B3).
+
+        O efeito deriva dos campos do payload (``interaction``/``result``/
+        ``outcome``), nunca de uma lista fixa de nomes — por isso falhas
+        (entity.died, objective.failed) e vitórias (objective.completed,
+        phase.won) recebidas contam como tal. A interpretação semântica
+        (``semantic_knowledge_memory``) é o caminho do cérebro: sem ela
+        ligada, o efeito é só o registro — o sensor coletivo não tem o
+        que ler. O aceite NUNCA escreve no mapa individual (portão de
+        segredo: sem coordenadas no payload, sem posição no efeito).
+        """
+        message_id = int(message["message_id"])
+        message_type = str(message["message_type"])
+        payload = message["payload"] if isinstance(message.get("payload"), dict) else {}
+        if message_type == "interaction-result":
+            effect: dict[str, Any] = {
+                "family": "interaction-result",
+                "interaction": payload.get("interaction"),
+                "target_id": payload.get("target_id"),
+                "result": payload.get("result"),
+                "outcome": _normalize_collective_outcome(
+                    payload.get("result", payload.get("outcome"))
+                ),
+            }
+        elif message_type in {
+            "experience-note", "object-property", "npc-dialogue",
+        }:
+            # C-B9: green-discovery SAIU desta família — não tem produtor
+            # (nem o envio manual o aceita) e nunca chega aqui. Fica o
+            # ramo genérico para os tipos com canal manual vivo
+            # (object-property, npc-dialogue) e o experience-note.
+            effect = {
+                "family": message_type,
+                "result": payload.get("result", payload.get("outcome")),
+                "outcome": _normalize_collective_outcome(
+                    payload.get("result", payload.get("outcome"))
+                ),
+            }
+        else:
+            return None
+        # Interpretação semântica: revive o caminho morto em produção —
+        # antes, ``accept_collective_semantic_message`` não tinha chamador
+        # e isto só acontecia com aceite explícito manual.
+        self._accepted_collective_semantic_message_ids.add(message_id)
+        self._interpret_collective_semantic_message(message)
+        return effect
+
+    def _record_collective_interaction_acceptance(
+        self, message: dict[str, Any], effect: dict[str, Any], *, outcome: str,
+    ) -> None:
+        """Regista o aceite/recusa em memória e, quando ligado, no banco individual (2db+x)."""
+        message_id = int(message["message_id"])
+        record = {
+            "message_id": message_id,
+            "message_type": str(message["message_type"]),
+            "sender_id": message["sender_id"],
+            "outcome": outcome,
+            "effect": dict(effect),
+        }
+        self._collective_interaction_acceptance[message_id] = record
+        memory = getattr(self, "individual_memory", None)
+        if memory is not None:
+            memory.record_knowledge(
+                knowledge_key=f"collective-interaction-acceptance:{message_id}",
+                kind="collective-interaction-acceptance",
+                payload={
+                    "message_id": message_id,
+                    "message_type": record["message_type"],
+                    "effect": dict(effect),
+                },
+                individual_id=self.agent_id,
+                generation=self.generation,
+                episode_id=self.episode_id,
+                tick=self.world.tick,
+                outcome="accepted_from_chat" if outcome == "accepted" else "refused",
+                evidence={
+                    "message_id": message_id,
+                    "sender_id": message["sender_id"],
+                    "sender_generation": message["generation"],
+                    "sender_episode_id": message["episode_id"],
+                    "sender_tick": message["tick"],
+                    "payload": dict(message["payload"])
+                    if isinstance(message.get("payload"), dict) else message.get("payload"),
+                },
+            )
+        self._touch_observation()
+
     def _pull_validated_map_offers(self) -> None:
         """Puxa ofertas de mapa de descobertas validadas para este indivíduo vivo.
 
@@ -3440,7 +3902,7 @@ class EpisodeRunner:
             )
         except (ValueError, KeyError):
             return
-        secret_cells = self._secret_cells()
+        secret_cells = self._secret_semantic_cells()
         for offer in offers:
             cell = offer["cell"]
             if cell in secret_cells:
@@ -3468,6 +3930,19 @@ class EpisodeRunner:
             }
             self.collective_communication_stats["messages_received"] += 1
 
+    def _drop_invalid_transition_evidence(self, message_id: int, reason: str) -> None:
+        """C-B8(iii): regista a evidência inválida antes de a perder.
+
+        O cursor já avançou no topo do laço — a mensagem nunca é relida.
+        Sem registo, a perda era silenciosa; com o contador (e o rasto
+        limitado a 32 entradas), a perda é observável.
+        """
+        self.collective_communication_stats["transition_evidence_invalid"] += 1
+        dropped = self._invalid_transition_evidence
+        dropped.append({"message_id": int(message_id), "reason": reason})
+        if len(dropped) > 32:
+            del dropped[: len(dropped) - 32]
+
     def _ingest_collective_messages(self) -> None:
         """Recebe mensagens novas e transforma experiências em evidência local de decisão."""
         # Ofertas de mapa não dependem da memória semântica do chat: o
@@ -3487,7 +3962,16 @@ class EpisodeRunner:
             payload = message["payload"]
             message_type = message["message_type"]
             chat_types = {
-                "green-discovery", "interaction-result", "object-property",
+                # C-B9: green-discovery SAIU da allowlist — não tem
+                # produtor em src/ (nem o envio manual o aceita: não está
+                # na allowlist de send_collective_chat). Uma mensagem
+                # legada desse tipo cai em _unhandled_collective_messages
+                # (preservada, sem aceite nem interpretação). Os outros
+                # tipos sem produtor AUTOMÁTICO (object-property,
+                # npc-dialogue) FICAM: têm canal manual vivo
+                # (send_collective_chat + entrega endereçada, testada em
+                # test_collective_chat.py) — são manuais, não mortos.
+                "interaction-result", "object-property",
                 "npc-dialogue", "experience-note",
             }
             if message_type in chat_types:
@@ -3505,11 +3989,45 @@ class EpisodeRunner:
                             "payload": payload,
                         })
                         self._collective_chat_messages[message_id] = dict(message)
-                        self._interpret_collective_semantic_message(message)
+                        # C-B3: receber é aceitar COMO INFORMAÇÃO (nunca
+                        # comando). O aceite genérico é registrado e o
+                        # efeito roteado pelo interpretador único — antes,
+                        # a mensagem parava nesta lista sem consumidor.
+                        self.accept_collective_interaction_message(message_id)
                         self.collective_communication_stats["messages_received"] += 1
                 continue
             if message_type == "inactivity-warning":
-                self.collective_communication_stats["messages_received"] += 1
+                # C-B8(ii): antes, só contava — o conteúdo era descartado.
+                # O aviso é informação (parado sem acção = eliminação):
+                # fica guardado no banco individual com proveniência, como
+                # o repeated-cell-warning. Sem banco individual, continua
+                # sendo só estatística. O próprio remetente não re-ingere
+                # o seu aviso (auto-eco, cf. C-B4).
+                if message["sender_id"] != self.agent_id:
+                    individual_memory = getattr(self, "individual_memory", None)
+                    if individual_memory is not None:
+                        individual_memory.record_knowledge(
+                            knowledge_key=f"inactivity-warning:{int(message['message_id'])}",
+                            kind="inactivity-warning",
+                            payload={
+                                "penalty": payload.get("penalty"),
+                                "stationary_steps": payload.get("stationary_steps"),
+                                "lesson": payload.get("lesson"),
+                            },
+                            individual_id=self.agent_id,
+                            generation=self.generation,
+                            episode_id=self.episode_id,
+                            tick=self.world.tick,
+                            outcome="warning",
+                            evidence={
+                                "sender_id": message["sender_id"],
+                                "sender_generation": message["generation"],
+                                "sender_episode_id": message["episode_id"],
+                                "sender_tick": message["tick"],
+                                "message_payload": payload,
+                            },
+                        )
+                    self.collective_communication_stats["messages_received"] += 1
                 continue
             if message["message_type"] == "repeated-cell-warning":
                 cell_ref = payload.get("cell_ref")
@@ -3542,17 +4060,33 @@ class EpisodeRunner:
                     self.collective_communication_stats["unknown_messages"] += 1
                     self.collective_communication_stats["messages_received"] += 1
                 continue
+            # C-B4: sem auto-eco — o próprio remetente NÃO re-ingere a
+            # evidência que publicou como se fosse coletiva (ao contrário
+            # do ramo de chat acima, este ramo não excluía o remetente).
+            if message["sender_id"] == self.agent_id:
+                continue
+            message_id = int(message["message_id"])
             context_signature = payload.get("context_signature")
             reward = payload.get("reward")
             consequences = payload.get("consequences", [])
             if not isinstance(context_signature, str) or not context_signature:
+                self._drop_invalid_transition_evidence(message_id, "missing_context_signature")
                 continue
             if isinstance(reward, bool) or not isinstance(reward, (int, float)):
+                self._drop_invalid_transition_evidence(message_id, "invalid_reward")
                 continue
             if not isinstance(consequences, list) or any(
                 not isinstance(item, str) for item in consequences
             ):
+                self._drop_invalid_transition_evidence(message_id, "invalid_consequences")
                 continue
+            # C-B5: dedup por message_id — a re-ingestão (ex.: após
+            # reset() com o cursor perdido) não pode dobrar os agregados
+            # nem o registro no banco individual. Mesmo padrão dos tipos
+            # de chat (``_collective_chat_message_ids``).
+            if message_id in self._collective_transition_evidence_message_ids:
+                continue
+            self._collective_transition_evidence_message_ids.add(message_id)
             # Evidência agregada por contexto; nenhuma ação é armazenada ou reproduzida.
             evidence = self._collective_context_evidence.setdefault(
                 context_signature, {"reward_sum": 0.0, "count": 0, "consequences": {}}
@@ -3563,21 +4097,25 @@ class EpisodeRunner:
                 evidence["consequences"][consequence] = (
                     evidence["consequences"].get(consequence, 0) + 1
                 )
-            if (
-                (self.collective_receive_mode == "batch" or self.collective_evidence_overlay)
-                and self.semantic_memory is not None
-            ):
-                # 2+X: evidência recebida vira sobreposição somente leitura (sem gravar na memória
-                # individual); a própria experiência e a da linhagem já estão contadas.
+            # C-B4: a evidência coletiva alimenta o cérebro em QUALQUER
+            # modo de recepção (``continuous`` incluído — o do
+            # experimento), via overlay somente-leitura na memória
+            # semântica, lido pelo SemanticMemorySensor. Antes, o
+            # overlay só acontecia em ``batch`` ou com o flag ligado.
+            # 2+X: a sobreposição é somente leitura (sem gravar na
+            # memória individual); a própria experiência e a da linhagem
+            # já estão contadas. O registro persistido segue abaixo.
+            if self.semantic_memory is not None:
                 sender = message["sender_id"]
-                if sender != self.agent_id and sender not in self.collective_excluded_senders:
+                if sender not in self.collective_excluded_senders:
                     self.semantic_memory.add_collective_overlay(
                         context_signature, count=1, reward_sum=float(reward),
                         positive_count=1 if float(reward) > 0 else 0,
                         negative_count=1 if float(reward) < 0 else 0,
                     )
-                self.collective_communication_stats["messages_received"] += 1
-                continue
+            # 2db+x: o efeito é registrado no banco individual (quando
+            # ligado); sem ele, o agregado vive só nesta vida — o efeito
+            # no cérebro (overlay acima) não depende dele.
             individual_memory = getattr(self, "individual_memory", None)
             if individual_memory is not None:
                 individual_memory.record_knowledge(
@@ -3595,6 +4133,7 @@ class EpisodeRunner:
                     tick=self.world.tick,
                     outcome="positive" if float(reward) > 0 else "negative" if float(reward) < 0 else "neutral",
                     evidence={
+                        "message_id": message_id,
                         "sender_id": message["sender_id"],
                         "sender_generation": message["generation"],
                         "sender_episode_id": message["episode_id"],
@@ -3604,6 +4143,16 @@ class EpisodeRunner:
                     },
                 )
             self.collective_communication_stats["messages_received"] += 1
+
+    def _interaction_result_knowledge_key(self, target_id: str, event_name: str) -> str:
+        """Chave do registo próprio de um interaction-result — inclui o tick.
+
+        C-B10(ii): sem o tick, interacções repetidas com o mesmo alvo
+        sobrescreviam a mesma linha (upsert por knowledge_key: duas
+        recolhas da mesma chave em ticks diferentes deixavam 1 linha).
+        A transition-evidence já incluía o tick; esta passa a incluir.
+        """
+        return f"interaction-result:{target_id}:{event_name}:{self.world.tick}"
 
     def _record_own_publication(
         self, *, knowledge_key: str, kind: str, payload: dict[str, Any], outcome: str,
@@ -3664,7 +4213,13 @@ class EpisodeRunner:
         local_record: dict[str, Any] | None = None,
         deferred: bool = True,
     ) -> None:
-        """Guarda uma oportunidade de partilha; o cérebro decide no próximo tick."""
+        """Guarda uma oportunidade de partilha; o cérebro decide no próximo tick.
+
+        C-B10(i): o registo próprio acontece aqui, UMA só vez — o item
+        enfileirado guarda ``local_record=None`` para que o despacho
+        posterior não volte a registar. A recusa afecta somente o
+        compartilhamento: o autor conserva a sua evidência.
+        """
         if local_record is not None:
             # A recusa afeta somente o compartilhamento: o autor conserva sua evidência.
             self._record_own_publication(
@@ -3676,8 +4231,23 @@ class EpisodeRunner:
             )
         stats = self.collective_publication_stats
         if len(self._pending_collective_publications) >= 32:
-            self._pending_collective_publications.pop(0)
+            # C-B6: o descarte por teto NÃO leva o mais antigo — leva o
+            # mais antigo da família de MENOR prioridade. A
+            # transition-evidence só cai quando a fila é só dela.
+            victim_index = min(
+                range(len(self._pending_collective_publications)),
+                key=lambda index: (
+                    -_collective_publication_priority(
+                        self._pending_collective_publications[index]["message_type"]
+                    ),
+                    int(self._pending_collective_publications[index].get("queued_tick", 0)),
+                ),
+            )
+            victim = self._pending_collective_publications.pop(victim_index)
             stats["overflow_dropped"] += 1
+            dropped = self.collective_publication_discards_by_type["overflow"]
+            victim_type = str(victim["message_type"])
+            dropped[victim_type] = dropped.get(victim_type, 0) + 1
         self._pending_collective_publications.append({
             "message_type": message_type,
             "payload": dict(payload),
@@ -3706,6 +4276,11 @@ class EpisodeRunner:
             return 0
         self._pending_collective_publications = kept
         self.collective_publication_stats["expired"] += len(expired)
+        # C-B6: a expiração também é contabilizada por família.
+        expired_by_type = self.collective_publication_discards_by_type["expired"]
+        for item in expired:
+            family = str(item["message_type"])
+            expired_by_type[family] = expired_by_type.get(family, 0) + 1
         for item in expired:
             self.world.emit_event(
                 "collective_publication.expired",
@@ -3721,16 +4296,33 @@ class EpisodeRunner:
         return len(expired)
 
     def collective_publication_report(self) -> dict[str, Any]:
-        """Métricas de saturação, descarte e latência da fila de partilha voluntária."""
+        """Métricas de saturação, descarte e latência da fila de partilha voluntária.
+
+        ``discarded_by_type``/``reset_discarded`` são ACUMULADOS entre
+        resets (C-B6); as demais métricas são por episódio.
+        """
         stats = dict(self.collective_publication_stats)
         decided = stats["published"] + stats["withheld"]
         stats["pending"] = len(self._pending_collective_publications)
         stats["publish_rate"] = stats["published"] / decided if decided else 0.0
         stats["mean_wait_ticks"] = stats["wait_ticks_total"] / decided if decided else 0.0
+        stats["discarded_by_type"] = {
+            kind: dict(counts)
+            for kind, counts in self.collective_publication_discards_by_type.items()
+        }
+        stats["reset_discarded"] = sum(
+            stats["discarded_by_type"].get("reset", {}).values()
+        )
         return stats
 
     def _dispatch_collective_publication(self, candidate: dict[str, Any]) -> int:
-        """Publica somente após decisão afirmativa do próprio indivíduo."""
+        """Publica somente após decisão afirmativa do próprio indivíduo.
+
+        C-B10(i): o registo próprio acontece aqui SÓ para candidatos
+        directos (sem fila) — os enfileirados já foram registados em
+        ``_queue_collective_publication`` e chegam com
+        ``local_record=None``. Uma publicação, um registo.
+        """
         local_record = candidate.get("local_record")
         if isinstance(local_record, dict):
             self._record_own_publication(
@@ -3751,11 +4343,27 @@ class EpisodeRunner:
     def _resolve_collective_publication_choice(
         self, choice_value: float, *, decision_id: str | None = None
     ) -> None:
-        """Saída neural: valor positivo compartilha a evidência pendente; zero/negativo descarta."""
+        """Saída neural: valor positivo compartilha a evidência pendente; zero/negativo descarta.
+
+        C-B6: o voto aplica-se ao item de MAIOR prioridade da fila
+        (transition-evidence primeiro, depois interaction-result) — e
+        não ao mais antigo. Em ticks densos, a evidência de teleporte/
+        armadilha não fica atrás de 30 interaction-results à espera de
+        30 decides.
+        """
         self._expire_collective_publications()
         if not self._pending_collective_publications:
             return
-        candidate = self._pending_collective_publications.pop(0)
+        candidate_index = min(
+            range(len(self._pending_collective_publications)),
+            key=lambda index: (
+                _collective_publication_priority(
+                    self._pending_collective_publications[index]["message_type"]
+                ),
+                int(self._pending_collective_publications[index].get("queued_tick", self.world.tick)),
+            ),
+        )
+        candidate = self._pending_collective_publications.pop(candidate_index)
         stats = self.collective_publication_stats
         stats["wait_ticks_total"] += max(
             0, int(self.world.tick) - int(candidate.get("queued_tick", self.world.tick))
@@ -4043,11 +4651,20 @@ class EpisodeRunner:
                     tick=max(1, self.world.tick),
                     cell=(x, y),
                     distance_from_origin=hypot(
-                        cell_center_world((x, y))[0] - self.spawn_position.x,
-                        cell_center_world((x, y))[1] - self.spawn_position.y,
+                        # A célula da descoberta é SEMÂNTICA: o centro é
+                        # (x+0.5, y+0.5) — cell_center_world (minicélula)
+                        # media ~10× menos (mesmo erro de quadro do H-G1).
+                        semantic_cell_center_world((x, y))[0] - self.spawn_position.x,
+                        semantic_cell_center_world((x, y))[1] - self.spawn_position.y,
                     ),
                 )
-                if self.world_knowledge_memory is not None:
+                # C-B7: o experience-note também respeita o portão
+                # collective_publish_enabled (antes publicava sempre que
+                # havia memória de chat ligada). O voto neural continua a
+                # aplicar-se pelo ramo da fila quando a decisão neural está
+                # ligada; sem ela, o envio directo é a decisão explícita
+                # do controlador — mas só com o portão ligado.
+                if self.collective_publish_enabled and self.world_knowledge_memory is not None:
                     previous_cell = details.get("consequence", {}).get("previous_cell", {})
                     message_payload = {
                         "subject": "spatial-cell-discovery",
@@ -4161,6 +4778,9 @@ class EpisodeRunner:
         world_knowledge_memory = self.world_knowledge_memory
         collective_publish_enabled = self.collective_publish_enabled
         collective_publication_max_age_ticks = self.collective_publication_max_age_ticks
+        # C-B6: os contadores de descarte por família viajam para o episódio
+        # novo (acumulados); as métricas por episódio recomeçam por desenho.
+        collective_publication_discards_by_type = self.collective_publication_discards_by_type
         collective_query_interval_ticks = self.collective_query_interval_ticks
         collective_receive_mode = self.collective_receive_mode
         collective_evidence_overlay = self.collective_evidence_overlay
@@ -4171,6 +4791,16 @@ class EpisodeRunner:
         collective_chat_knowledge = self._collective_chat_knowledge
         collective_chat_message_ids = self._collective_chat_message_ids
         collective_chat_messages = self._collective_chat_messages
+        # C-B5: o cursor do chat sobrevive ao reset — sem ele, todo o
+        # histórico era relido e a evidência de transição (sem dedup)
+        # dobrava os agregados a cada geração. O conjunto de dedup e o
+        # registro de aceites viajam junto, como as demais listas de
+        # mensagens já faziam.
+        collective_message_cursor = self._collective_message_cursor
+        collective_transition_evidence_message_ids = (
+            self._collective_transition_evidence_message_ids
+        )
+        collective_interaction_acceptance = self._collective_interaction_acceptance
         unhandled_collective_messages = self._unhandled_collective_messages
         accepted_collective_semantic_message_ids = self._accepted_collective_semantic_message_ids
         interpreted_collective_message_ids = self._interpreted_collective_message_ids
@@ -4241,6 +4871,15 @@ class EpisodeRunner:
         fresh.world_knowledge_memory = world_knowledge_memory
         fresh.collective_publish_enabled = collective_publish_enabled
         fresh.collective_publish_decision_enabled = self.collective_publish_decision_enabled
+        # C-B6: as pendências são descartadas no reset — mas CONTABILIZADAS
+        # por família antes de sumir (antes, sumiam sem nenhum registo).
+        # O registo próprio do autor já foi feito no enfileiramento, por
+        # isso só a oportunidade de partilha se perde, não a evidência.
+        for item in self._pending_collective_publications:
+            family = str(item["message_type"])
+            reset_discards = collective_publication_discards_by_type["reset"]
+            reset_discards[family] = reset_discards.get(family, 0) + 1
+        fresh.collective_publication_discards_by_type = collective_publication_discards_by_type
         fresh._pending_collective_publications = []
         fresh.collective_publication_max_age_ticks = collective_publication_max_age_ticks
         fresh.collective_query_interval_ticks = collective_query_interval_ticks
@@ -4254,6 +4893,11 @@ class EpisodeRunner:
         fresh._collective_chat_knowledge = collective_chat_knowledge
         fresh._collective_chat_message_ids = collective_chat_message_ids
         fresh._collective_chat_messages = collective_chat_messages
+        fresh._collective_message_cursor = collective_message_cursor
+        fresh._collective_transition_evidence_message_ids = (
+            collective_transition_evidence_message_ids
+        )
+        fresh._collective_interaction_acceptance = collective_interaction_acceptance
         fresh._unhandled_collective_messages = unhandled_collective_messages
         fresh._accepted_collective_semantic_message_ids = accepted_collective_semantic_message_ids
         fresh._interpreted_collective_message_ids = interpreted_collective_message_ids

@@ -229,6 +229,7 @@ class PopulationBreeder:
         brain_id: str,
         generation: int,
         seed: int,
+        temporal_generation: int = 0,
     ) -> PopulationMember:
         """Cria um único descendente sem substituir a coorte temporal.
 
@@ -253,6 +254,39 @@ class PopulationBreeder:
         episode.contextual_planning_enabled = parent.episode.contextual_planning_enabled
         episode.planning_penalty = parent.episode.planning_penalty
         episode.spatial_chat_enriched_enabled = parent.episode.spatial_chat_enriched_enabled
+        # P-G1 (2026-12-11, auditoria §1 G1): o substituto nasce com a
+        # mesma fiação de ``begin_generation`` + ``wire_chat`` que o pai —
+        # memória coletiva, classificador/validador de descobertas, chat
+        # semântico (banco de chat), modo de recepção, publicação e
+        # política de vida. Sem isto o substituto nascia desconectado:
+        # suas descobertas nunca validavam/pontuavam, nunca recebia
+        # ofertas nem chat, e vivia até ``max_steps_per_episode`` em vez
+        # do limite da política. A fiação é herdada do pai (a referência
+        # viva da linhagem), nunca recriada: os bancos fixos são os
+        # mesmos objetos — nenhuma consulta nova por tick ao banco geral
+        # e nenhuma fila nova (REGRAS_DO_PROJETO.md §8.2).
+        # Cursor do chat: o substituto continua a conversa da linhagem a
+        # partir da posição de leitura do pai (decisão provisória; a
+        # semântica de recém-nascido é a decisão 8 da auditoria, ainda
+        # aberta — ver ARQUITETURA-2DB-PLUS-X.md).
+        episode.collective_memory = parent.episode.collective_memory
+        episode.discovery_classifier = parent.episode.discovery_classifier
+        episode.discovery_validation_checker = parent.episode.discovery_validation_checker
+        episode.world_knowledge_memory = parent.episode.world_knowledge_memory
+        episode.collective_receive_mode = parent.episode.collective_receive_mode
+        episode.collective_publish_enabled = parent.episode.collective_publish_enabled
+        episode.life_policy = parent.episode.life_policy
+        episode.spatial_map_id = parent.episode.spatial_map_id
+        episode._collective_message_cursor = parent.episode._collective_message_cursor
+        # Onda 2 (C-B5/C-B3): o substituto continua a leitura do pai sem
+        # reler o histórico (dedup de evidência) nem re-aceitar o que o
+        # pai já aceitou — mesmas referências, como o cursor acima.
+        episode._collective_transition_evidence_message_ids = (
+            parent.episode._collective_transition_evidence_message_ids
+        )
+        episode._collective_interaction_acceptance = (
+            parent.episode._collective_interaction_acceptance
+        )
         # Fase C: o filho temporal nasce com o canal de aprendizagem
         # ligado (mesma interface do pai) e um repositório próprio, no
         # mesmo diretório do pai — nunca com o repositório do pai.
@@ -281,6 +315,7 @@ class PopulationBreeder:
             brain_id=brain_id,
             episode=episode,
             generation=generation,
+            temporal_generation=temporal_generation,
             parent_ids=(parent.member_id,),
             role_id=parent.role_id,
         )
@@ -292,6 +327,7 @@ class PopulationBreeder:
             "event": "born",
             "parent_ids": [parent.member_id],
             "generation": generation,
+            "temporal_generation": temporal_generation,
             "elite": False,
             "mutated_parameters": mutation.mutated_parameters,
             "mutation_seed": seed,

@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from enum import Enum
 from math import cos, isfinite, sin
 import re
-from typing import Any
+from typing import Any, Iterator
 
+from neural_link_game.domain.objectives import ObjectiveKind
 from neural_link_game.domain.phase import PhaseDocument, PhaseEntity
 from neural_link_game.domain.elements import ElementCatalog, ElementDefinition
 
@@ -34,6 +35,16 @@ class PhaseValidationResult:
     @property
     def errors(self) -> tuple[PhaseValidationIssue, ...]:
         return tuple(issue for issue in self.issues if issue.severity == IssueSeverity.ERROR)
+
+
+def _iter_rule_conditions(condition: Any) -> Iterator[dict[str, Any]]:
+    """Condição e subcondições aninhadas (``all``), para validação."""
+    if not isinstance(condition, dict):
+        return
+    yield condition
+    if condition.get("type") == "all":
+        for subcondition in condition.get("conditions") or []:
+            yield from _iter_rule_conditions(subcondition)
 
 
 class PhaseValidator:
@@ -68,6 +79,8 @@ class PhaseValidator:
             issues.extend(self._validate_properties(entity, definition, phase))
             issues.extend(self._validate_references(entity, by_id))
             issues.extend(self._validate_rules(entity, by_id))
+
+        issues.extend(self._validate_key_door_links(phase, by_id))
 
         if counts.get("start", 0) == 0:
             issues.append(PhaseValidationIssue("phase.no_start", IssueSeverity.WARNING, "A fase não possui ponto inicial."))
@@ -285,25 +298,125 @@ class PhaseValidator:
                             entity.entity_id,
                         )
                     )
-        if entity.entity_type == "door":
-            key_id = entity.properties.get("key_id", "")
-            if key_id:
-                matching_keys = [
-                    item for item in by_id.values()
-                    if item.entity_type == "key" and item.properties.get("key_id") == key_id
-                ]
-                if not matching_keys:
-                    issues.append(
-                        PhaseValidationIssue(
-                            "reference.door_key",
-                            IssueSeverity.ERROR,
-                            f"A porta referencia uma chave inexistente: {key_id}",
-                            entity.entity_id,
-                        )
-                    )
         return issues
 
+    def _validate_key_door_links(
+        self,
+        phase: PhaseDocument,
+        by_id: dict[str, PhaseEntity],
+    ) -> list[PhaseValidationIssue]:
+        """Consistência chave/porta no documento salvo (D1/D2) — as mesmas
+        checagens do caminho do editor (``service/grid_phase.py``),
+        aplicadas aqui para fases salvas via ``_phases_save``.
 
+        - chave sem COLLECT: sem ele a chave nunca entra no inventário
+          (a coleta só existe dentro do ObjectiveSystem COLLECT) e nenhuma
+          porta abre;
+        - porta fechada sem ``key_id``: nasceria destrancada mas fechada e
+          sem regra para abrir — parede permanente validada como fase OK;
+        - porta fechada sem regra ``unlock_door``/``open_door`` mirando a
+          si mesma: sem como abrir;
+        - porta fechada sem ACTIVATE: a cadeia de vitória não inclui a
+          abertura;
+        - regra da própria porta citando outra chave ou mirando outra
+          porta: inconsistência de par.
+
+        Fora da cadeia: chave avulsa COM COLLECT é coletável legítimo
+        (ex.: fragmento de mapa) e porta JÁ ABERTA não precisa de chave,
+        regra nem ACTIVATE — ela não pode bloquear a vitória.
+        """
+        issues: list[PhaseValidationIssue] = []
+        collect_targets = {
+            objective.target_entity_id
+            for objective in phase.objectives.objectives
+            if objective.kind == ObjectiveKind.COLLECT
+        }
+        activate_targets = {
+            objective.target_entity_id
+            for objective in phase.objectives.objectives
+            if objective.kind == ObjectiveKind.ACTIVATE
+        }
+        for entity in by_id.values():
+            if entity.entity_type != "key":
+                continue
+            key_id = str(entity.properties.get("key_id", "main-key"))
+            if entity.entity_id not in collect_targets:
+                issues.append(PhaseValidationIssue(
+                    "key.without_collect_objective",
+                    IssueSeverity.ERROR,
+                    f"A chave {key_id!r} não é alvo de nenhum objetivo COLLECT: "
+                    "sem ele a chave nunca entra no inventário e nenhuma porta abre.",
+                    entity.entity_id,
+                ))
+        for door in by_id.values():
+            if door.entity_type != "door":
+                continue
+            key_id = str(door.properties.get("key_id", ""))
+            is_open = bool(door.properties.get("is_open", False))
+            if not key_id:
+                if not is_open:
+                    issues.append(PhaseValidationIssue(
+                        "door.missing_key",
+                        IssueSeverity.ERROR,
+                        "A porta precisa declarar key_id: uma porta fechada sem "
+                        "chave nasce destrancada mas fechada e sem como abrir.",
+                        door.entity_id,
+                    ))
+                continue
+            rules = door.properties.get("rules", [])
+            has_door_action = False
+            if isinstance(rules, list):
+                for rule in rules:
+                    if not isinstance(rule, dict):
+                        continue
+                    for condition in _iter_rule_conditions(rule.get("condition")):
+                        if (
+                            condition.get("type") == "has_item"
+                            and condition.get("item_id") != key_id
+                        ):
+                            issues.append(PhaseValidationIssue(
+                                "rule.door_key_mismatch",
+                                IssueSeverity.ERROR,
+                                f"Regra da porta cita a chave {condition.get('item_id')!r}, "
+                                f"mas a porta exige {key_id!r}.",
+                                door.entity_id,
+                            ))
+                    actions = rule.get("actions")
+                    if not isinstance(actions, list):
+                        continue
+                    for action in actions:
+                        if not isinstance(action, dict):
+                            continue
+                        if action.get("type") in {"open_door", "unlock_door"}:
+                            if action.get("door_entity_id") != door.entity_id:
+                                issues.append(PhaseValidationIssue(
+                                    "rule.door_target",
+                                    IssueSeverity.ERROR,
+                                    "Regra da porta mira a porta "
+                                    f"{action.get('door_entity_id')!r}, não a si mesma.",
+                                    door.entity_id,
+                                ))
+                            else:
+                                has_door_action = True
+            if is_open:
+                continue
+            if not has_door_action:
+                issues.append(PhaseValidationIssue(
+                    "door.without_door_rule",
+                    IssueSeverity.ERROR,
+                    "A porta não tem nenhuma regra unlock_door/open_door: "
+                    "não há como abri-la.",
+                    door.entity_id,
+                ))
+            if door.entity_id not in activate_targets:
+                issues.append(PhaseValidationIssue(
+                    "door.without_activate_objective",
+                    IssueSeverity.ERROR,
+                    "A porta não é alvo de nenhum objetivo ACTIVATE: "
+                    "a abertura não faz parte da cadeia de vitória.",
+                    door.entity_id,
+                ))
+        return issues
 
     def _validate_objectives(
         self,
@@ -566,6 +679,21 @@ class PhaseValidator:
                             f"Ação {action_index}: entidade referenciada inexistente.",
                             entity.entity_id,
                         ))
+                    # D10.2: desativar uma porta por regra autorada remove a
+                    # porta (e o colisor) sem chave — atalho que furaria a
+                    # cadeia chave/porta. Reativar (enabled=True) não furaria
+                    # nada: a porta volta fechada e trancada.
+                    elif (
+                        action.get("enabled", True) is False
+                        and by_id[target_id].entity_type == "door"
+                    ):
+                        issues.append(PhaseValidationIssue(
+                            "rule.door_bypass",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: desativar uma porta por regra "
+                            "remove a porta sem a chave.",
+                            entity.entity_id,
+                        ))
                 elif action_type in {"pickup", "drop_carried"}:
                     pass
                 elif action_type in {"push", "neutralize"}:
@@ -575,6 +703,19 @@ class PhaseValidator:
                             "rule.interaction_reference",
                             IssueSeverity.ERROR,
                             f"Ação {action_index}: alvo de interação inexistente.",
+                            entity.entity_id,
+                        ))
+                    # D10.2: neutralizar uma porta remove a porta (e o
+                    # colisor) sem chave — mesmo atalho do activate_entity.
+                    elif (
+                        action_type == "neutralize"
+                        and by_id[target_id].entity_type == "door"
+                    ):
+                        issues.append(PhaseValidationIssue(
+                            "rule.door_bypass",
+                            IssueSeverity.ERROR,
+                            f"Ação {action_index}: neutralizar uma porta "
+                            "remove a porta sem a chave.",
                             entity.entity_id,
                         ))
                     if action_type == "push":
