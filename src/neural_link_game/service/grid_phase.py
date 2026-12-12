@@ -511,15 +511,17 @@ def _rule_conditions(condition: Any) -> Iterator[dict[str, Any]]:
 
 
 def _validate_key_door_links(blocks: list[GridBlock]) -> None:
-    """Valida pares chave/porta (Fase E, forense módulo 04).
+    """Valida pares chave/porta (Fase E, forense módulo 04; D1/D2, 2026-12-11).
 
-    Uma porta com ``key_id`` precisa de exatamente uma chave com o mesmo
-    id (par ambíguo ou inválido é erro de configuração, não mecânica de
-    jogo); nenhum ``key_id`` pode se repetir entre chaves. As regras da
-    própria porta não podem citar outra chave nem mirar outra porta:
+    Uma porta FECHADA com ``key_id`` precisa de exatamente uma chave com o
+    mesmo id (par ambíguo ou inválido é erro de configuração, não mecânica
+    de jogo); nenhum ``key_id`` pode se repetir entre chaves. Porta fechada
+    sem ``key_id`` é erro: ela nasceria destrancada mas fechada e sem como
+    abrir — parede permanente validada como fase OK. (Porta já aberta sem
+    chave é passagem, não cadeado, e não entra nesta validação.) As regras
+    da própria porta não podem citar outra chave nem mirar outra porta:
     ``has_item`` deve nomear o ``key_id`` da porta e ``open_door`` /
-    ``unlock_door`` devem mirar a própria porta. Portas sem ``key_id``
-    não exigem chave e não entram nesta validação.
+    ``unlock_door`` devem mirar a própria porta.
     """
     keys_by_id: dict[str, list[int]] = {}
     doors: list[tuple[int, GridBlock]] = []
@@ -538,7 +540,12 @@ def _validate_key_door_links(blocks: list[GridBlock]) -> None:
     for index, block in doors:
         key_id = str(block.properties.get("key_id", ""))
         if not key_id:
-            continue
+            if block.properties.get("is_open", False):
+                continue
+            raise GridPhaseError(
+                f"Porta block-{index:04d} sem key_id: uma porta fechada "
+                "precisa declarar a chave que a abre."
+            )
         if key_id not in keys_by_id:
             raise GridPhaseError(
                 f"Porta block-{index:04d} exige a chave {key_id!r}, "
@@ -573,8 +580,146 @@ def _validate_key_door_links(blocks: list[GridBlock]) -> None:
                     )
 
 
+def _key_door_pairs(blocks: list[GridBlock]) -> list[tuple[int, str, str, int, str]]:
+    """Pares chave/porta validados: ``(índice da chave, id da entidade
+    chave, key_id, índice da porta, id da entidade porta)``.
+
+    Chama-se depois de ``_validate_key_door_links``: toda porta fechada
+    com ``key_id`` tem exatamente uma chave correspondente. Portas já
+    abertas sem chave não formam par.
+    """
+    keys_by_id: dict[str, tuple[int, str]] = {}
+    for index, block in enumerate(blocks, start=1):
+        if block.block_type == "key":
+            keys_by_id[str(block.properties["key_id"])] = (index, f"block-{index:04d}")
+    pairs: list[tuple[int, str, str, int, str]] = []
+    for index, block in enumerate(blocks, start=1):
+        if block.block_type != "door":
+            continue
+        key_id = str(block.properties.get("key_id", ""))
+        if not key_id:
+            continue
+        key_index, key_entity_id = keys_by_id[key_id]
+        pairs.append((key_index, key_entity_id, key_id, index, f"block-{index:04d}"))
+    return pairs
+
+
+def _door_key_rules(door_entity_id: str, key_id: str) -> list[dict[str, Any]]:
+    """As duas regras da porta (Fase E, espelhando o 12×12): destrancar
+    automático por posse da chave e abertura automática por proximidade
+    (raio 1,5 cobre os 8 vizinhos da porta). O objetivo ACTIVATE conclui
+    por ``is_open``. Mecanismos genéricos de cenário — nenhuma regra fixa
+    por objeto no motor."""
+    return [
+        {
+            "condition": {"type": "has_item", "item_id": key_id},
+            "actions": [{"type": "unlock_door", "door_entity_id": door_entity_id}],
+            "once": True,
+        },
+        {
+            "condition": {
+                "type": "all",
+                "conditions": [
+                    {"type": "has_item", "item_id": key_id},
+                    {"type": "proximity", "target_entity_id": "$agent", "radius": 1.5},
+                ],
+            },
+            "actions": [{"type": "open_door", "door_entity_id": door_entity_id, "proximity_radius": 1.5}],
+            "once": True,
+        },
+    ]
+
+
+def _complete_door_rules(blocks: list[GridBlock], pairs: list[tuple[int, str, str, int, str]]) -> None:
+    """Completa as regras de cada porta do par (D1): sem regras, as duas
+    regras padrão; com regras parciais do autor, só a que falta. As regras
+    do autor são preservadas — e já foram validadas por
+    ``_validate_key_door_links`` — então uma porta do editor nunca nasce
+    sem como destrancar nem sem como abrir. A mutação fica no rascunho
+    canônico (``metadata.grid_editor.blocks``), logo reabrir a fase no
+    editor mostra as regras que vão rodar, sem duplicar no rebuild."""
+    for _, _, key_id, door_index, door_entity_id in pairs:
+        block = blocks[door_index - 1]
+        rules = block.properties.get("rules") or []
+        present = {
+            action.get("type")
+            for rule in rules
+            if isinstance(rule, dict)
+            for action in (rule.get("actions") or [])
+            if isinstance(action, dict)
+            and action.get("door_entity_id") == door_entity_id
+        }
+        standard = _door_key_rules(door_entity_id, key_id)
+        completed = list(rules)
+        if "unlock_door" not in present:
+            completed.append(standard[0])
+        if "open_door" not in present:
+            completed.append(standard[1])
+        if len(completed) != len(rules):
+            block.properties["rules"] = completed
+
+
+def _key_door_objectives(pairs: list[tuple[int, str, str, int, str]]) -> ObjectiveGraph:
+    """Objetivos encadeados por par validado (D1): COLLECT da chave →
+    ACTIVATE da porta → REACH de B. Sem par, só o REACH (legado)."""
+    definitions: list[ObjectiveDefinition] = []
+    activate_ids: list[str] = []
+    for _, key_entity_id, key_id, _, door_entity_id in pairs:
+        collect_id = f"collect-{key_id}"
+        open_id = f"open-{door_entity_id}"
+        definitions.append(ObjectiveDefinition(
+            objective_id=collect_id, kind=ObjectiveKind.COLLECT,
+            target_entity_id=key_entity_id,
+            description=f"Coletar a chave {key_id}.",
+        ))
+        definitions.append(ObjectiveDefinition(
+            objective_id=open_id, kind=ObjectiveKind.ACTIVATE,
+            target_entity_id=door_entity_id,
+            prerequisites=(collect_id,),
+            description=f"Abrir a porta com a chave {key_id}.",
+        ))
+        activate_ids.append(open_id)
+    definitions.append(ObjectiveDefinition(
+        objective_id="reach-point-b", kind=ObjectiveKind.REACH, target_entity_id="goal",
+        prerequisites=tuple(activate_ids),
+        description="Saia do ponto A e chegue ao ponto B.",
+    ))
+    return ObjectiveGraph(objectives=definitions)
+
+
+def validate_editor_key_door_pairs(phase: PhaseDocument) -> None:
+    """Fronteira do editor por toque (D2): uma chave só existe como chave
+    de porta — chave sem porta não pode ser salva pelo editor. Documentos
+    montados à mão podem ter chave avulsa como coletável, desde que
+    declarem o COLLECT explicitamente (o ``PhaseValidator`` exige isso);
+    por isso a checagem vive aqui, no caminho do editor, e não no
+    ``build_grid_phase`` (que também é o primitivo de construção dos
+    testes e do exemplo 12×12)."""
+    doors_by_key = {
+        str(entity.properties.get("key_id", ""))
+        for entity in phase.entities
+        if entity.entity_type == "door"
+        and str(entity.properties.get("key_id", ""))
+    }
+    for entity in phase.entities:
+        if entity.entity_type != "key":
+            continue
+        key_id = str(entity.properties.get("key_id", "main-key"))
+        if key_id not in doors_by_key:
+            raise GridPhaseError(
+                f"A chave {key_id!r} não abre nenhuma porta nesta fase: "
+                "no editor, toda chave precisa de uma porta com o mesmo key_id."
+            )
+
+
 def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) -> tuple[PhaseDocument, bool]:
-    """Converte o rascunho da grade em ``PhaseDocument``. Devolve ``(fase, ha_caminho_entre_A_e_B)``."""
+    """Converte o rascunho da grade em ``PhaseDocument``. Devolve ``(fase, ha_caminho_entre_A_e_B)``.
+
+    Para cada par chave/porta validado (D1), gera a cadeia de objetivos
+    COLLECT → ACTIVATE → REACH e completa as duas regras da porta
+    (destrancar por posse da chave, abrir por proximidade); sem par, só o
+    REACH de B, como antes.
+    """
     name = params.get("name")
     if not isinstance(name, str) or not name.strip():
         raise GridPhaseError("Dê um nome à fase.")
@@ -672,6 +817,11 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
                 if _blocks_overlap(block, other):
                     raise GridPhaseError(f"Blocos {other_index + 1} e {index + 1} se sobrepõem.")
     _validate_key_door_links(blocks)
+    # D1: para cada par validado, a cadeia COLLECT → ACTIVATE → REACH e as
+    # duas regras da porta são geradas (ou completadas) aqui — a fase do
+    # editor nasce vencível, sem montar nada à mão.
+    pairs = _key_door_pairs(blocks)
+    _complete_door_rules(blocks, pairs)
 
     requested_id = params.get("phase_id")
     phase_id = requested_id if isinstance(requested_id, str) and requested_id else unique_phase_id(
@@ -746,12 +896,7 @@ def build_grid_phase(params: dict[str, Any], existing_phase_ids: Iterable[str]) 
             layer_id=block.layer_id, properties=properties, group_id=block.group_id,
         ))
 
-    objectives = ObjectiveGraph(objectives=[
-        ObjectiveDefinition(
-            objective_id="reach-point-b", kind=ObjectiveKind.REACH, target_entity_id="goal",
-            description="Saia do ponto A e chegue ao ponto B.",
-        )
-    ])
+    objectives = _key_door_objectives(pairs)
     phase = PhaseDocument(
         phase_id=phase_id, name=name.strip(), width_cells=cols, height_cells=rows,
         cell_width=1.0, cell_height=1.0,

@@ -246,8 +246,8 @@ def test_route_flag_adds_twelve_inputs_at_the_end():
         "name": "route_planning", "output_size": ROUTE_FEATURE_COUNT,
     }
     assert runner.extra_input_size == ROUTE_FEATURE_COUNT + MAP_FEATURE_COUNT
-    # 24 sensores base + 20 do mapa individual + 12 da rota (sempre ligada).
-    assert len(runner.observe()) == 56
+    # 32 sensores base + 20 do mapa individual + 12 da rota (sempre ligada).
+    assert len(runner.observe()) == 64
 
 
 def test_no_landmark_means_no_route_and_no_leak():
@@ -373,11 +373,11 @@ def test_factory_has_no_route_planning_option(tmp_path):
 def test_factory_route_on_without_individual_learning(tmp_path):
     # A rota lê o mapa navegável do episódio (que existe sempre), não o
     # sensor de mapa da aprendizagem individual: não exige mais
-    # individual_learning. 24 sensores base + 12 da rota.
+    # individual_learning. 32 sensores base + 12 da rota.
     phase, _info = build_phase()
     pop = PopulationFactory().create(phase, population_size=1, seed=7)
     episode = pop.members[0].episode
-    assert len(episode.observe()) == 36
+    assert len(episode.observe()) == 44
     assert pop.metadata["neural_interface"]["route_planning"] is True
 
 
@@ -389,7 +389,7 @@ def test_factory_route_flag_grows_interface_by_twelve(tmp_path):
         learning_memory_dir=str(tmp_path),
     )
     episode = pop.members[0].episode
-    assert len(episode.observe()) == 66  # 54 com canal ligado + 12 da rota
+    assert len(episode.observe()) == 74  # 62 com canal ligado + 12 da rota
     assert pop.metadata["neural_interface"]["route_planning"] is True
 
 

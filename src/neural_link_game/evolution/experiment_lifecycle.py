@@ -4,6 +4,15 @@ A geração temporal deste módulo não é a geração genética usada pelo bree
 marca a coorte que está viva no relógio global: enquanto houver um membro dessa
 coorte vivo, seus substitutos permanecem nela; o nascimento seguinte ao seu último
 membro inaugura a coorte temporal seguinte.
+
+Cadência fixa de nascimento (REGRAS_DO_PROJETO.md §8.3, bug G5): o relógio de
+cadência ``next_birth_tick`` é o tick mais cedo em que o próximo nascimento pode
+ser agendado. Cada enfileiramento reserva um slot — ``scheduled =
+max(earliest, next_birth_tick)`` e o relógio avança para ``scheduled +
+birth_interval`` — de modo que dois nascimentos consecutivos nunca ficam a
+menos de ``birth_interval`` ticks um do outro, seja a fila vazia ou cheia, e
+nunca há aglomeração. O nascimento inicial ``i`` pede ``(i-1)*birth_interval``;
+a reposição de uma morte no tick ``t`` pede ``t + birth_interval``.
 """
 
 from __future__ import annotations
@@ -131,6 +140,27 @@ class BirthScheduler:
             raise ValueError("population_size deve ser inteiro positivo.")
         if isinstance(self.birth_interval, bool) or not isinstance(self.birth_interval, int) or self.birth_interval < 1:
             raise ValueError("birth_interval deve ser inteiro positivo.")
+        # Estados restaurados/antigos podem trazer o relógio de cadência atrás
+        # da fila (ex.: next_birth_tick=0 com pendentes até o tick 20): o
+        # relógio nunca pode ficar atrás do último nascimento agendado, senão
+        # a próxima reposição aglomeraria com a fila existente.
+        if self.pending:
+            latest = max(item.scheduled_tick for item in self.pending)
+            self.next_birth_tick = max(self.next_birth_tick, latest + self.birth_interval)
+
+    def _reserve_slot(self, earliest: int) -> int:
+        """Reserva o próximo slot da cadência fixa e devolve o tick agendado.
+
+        Semântica única (G5): o nascimento acontece no primeiro tick da
+        cadência que não seja anterior a ``earliest``; o relógio avança para
+        o slot seguinte (``scheduled + birth_interval``). Como o relógio só
+        anda para a frente, os ticks agendados são estritamente crescentes:
+        dois nascimentos consecutivos ficam sempre a ``birth_interval``
+        ticks, sem aglomeração, qualquer que seja o estado da fila.
+        """
+        scheduled = max(int(earliest), self.next_birth_tick)
+        self.next_birth_tick = scheduled + self.birth_interval
+        return scheduled
 
     @classmethod
     def initial(cls, population_size: int, *, birth_interval: int = 5) -> "BirthScheduler":
@@ -147,10 +177,9 @@ class BirthScheduler:
             lineage_root=lineage_root,
             parent_id="",
             requested_tick=0,
-            scheduled_tick=scheduled_tick,
+            scheduled_tick=self._reserve_slot(scheduled_tick),
             temporal_generation=0,
         ))
-        self.next_birth_tick = max(self.next_birth_tick, scheduled_tick + self.birth_interval)
 
     def record_birth(self, lineage_root: str, *, tick: int) -> str:
         """Consome o próximo nascimento elegível e devolve o ID hierárquico."""
@@ -220,11 +249,7 @@ class BirthScheduler:
             if generation not in self.completed_generations:
                 self.completed_generations.append(generation)
                 self.completed_generations.sort()
-        scheduled = (
-            tick
-            if not self.pending
-            else max(tick, self.pending[-1].scheduled_tick) + self.birth_interval
-        )
+        scheduled = self._reserve_slot(tick + self.birth_interval)
         request = BirthRequest(
             sequence=self.next_sequence,
             lineage_root=lineage_root,
@@ -321,6 +346,26 @@ class TemporalPopulationRunner:
         }
         self.completed = bool((restored_state or {}).get("completed", False))
         self.paused = False
+        self._terminal_status_by_member: dict[str, str] = {}
+        # Sincroniza nascimentos iniciais já liberados pelo scheduler antes da
+        # construção do runner (ex.: scheduler pré-avançado sem restored_state):
+        # cada nascimento inicial corresponde a um slot da população-protótipo,
+        # na ordem. Sem isto a linhagem do membro inicial nunca é registada e
+        # a sua reposição falha com "pai desconhecido" (G7) — era o caso que o
+        # antigo fallback silencioso para ``members[0]`` mascarava.
+        for event in self.scheduler.born:
+            if event.get("parent_id") is not None:
+                continue
+            if event["lineage_root"] in self._parent_by_lineage:
+                continue
+            if not self._initial_slots:
+                break
+            slot = self._initial_slots.pop(0)
+            slot.eliminated = False
+            slot.temporal_generation = event["temporal_generation"]
+            self._lineage_by_member[slot.member_id] = event["lineage_root"]
+            self._generation_by_member[slot.member_id] = event["temporal_generation"]
+            self._parent_by_lineage[event["lineage_root"]] = slot
         self._release_current_tick()
 
     def _release_current_tick(
@@ -332,30 +377,61 @@ class TemporalPopulationRunner:
             released = self.scheduler.release(tick=self.scheduler.global_tick)
         for event in released:
             if event["member_id"] in self._lineage_by_member:
-                continue
-            parent = self._parent_by_lineage.get(event["lineage_root"])
-            slot = self._initial_slots.pop(0) if self._initial_slots else None
-            if parent is None and slot is not None:
+                # G7: o scheduler já consumiu este nascimento — descartá-lo com
+                # ``continue`` faria o indivíduo sumir sem erro, log ou
+                # re-enfileiramento. Erro alto, nunca perda silenciosa.
+                raise ValueError(
+                    f"Nascimento duplicado: {event['member_id']} já está registado "
+                    f"na linhagem {event['lineage_root']}."
+                )
+            if event["parent_id"] is None:
+                # Nascimento inicial: usa um slot da população-protótipo. O slot
+                # só é consumido aqui — nunca por uma reposição (G7: o código
+                # antigo fazia ``pop(0)`` antes de saber se havia pai e
+                # descartava o slot em silêncio quando o pai existia).
+                if not self._initial_slots:
+                    raise ValueError(
+                        f"Nascimento inicial {event['member_id']} sem slot "
+                        "inicial disponível."
+                    )
+                slot = self._initial_slots.pop(0)
                 slot.eliminated = False
+                # G4: o nascido inicial leva a coorte do evento; a geração
+                # genética continua 0 (a da factory).
+                slot.temporal_generation = event["temporal_generation"]
                 self._lineage_by_member[slot.member_id] = event["lineage_root"]
                 self._generation_by_member[slot.member_id] = event["temporal_generation"]
                 self._parent_by_lineage[event["lineage_root"]] = slot
                 continue
-            parent = parent or self.population.members[0]
+            parent = self._parent_by_lineage.get(event["lineage_root"])
+            if parent is None:
+                # G7: sem pai conhecido, gerar do membro 0 seria cruzar
+                # linhagens em silêncio. Erro alto, nunca pai substituto mudo.
+                raise ValueError(
+                    f"Pai desconhecido para a reposição {event['member_id']} "
+                    f"(linhagem {event['lineage_root']})."
+                )
+            # G4: dois campos explícitos — a geração genética do substituto é a
+            # do pai + 1 (a genealogia exige progenitor de geração anterior) e
+            # a coorte temporal é a do evento. A geração genética da população
+            # (``population.generation``) não avança no fluxo temporal; a
+            # coorte vive em ``member.temporal_generation`` e em
+            # ``population.temporal_generation`` (ver ``summary()``).
             member = self.breeder.breed_replacement(
                 parent,
                 member_id=event["member_id"],
                 brain_id=f"{self.population.population_id}-brain-{event['member_id'].replace('.', '-')}",
-                generation=self.population.generation,
+                generation=parent.generation + 1,
+                temporal_generation=event["temporal_generation"],
                 seed=self.seed + event["birth_sequence"],
             )
-            if event["parent_id"] is None:
-                member.parent_ids = ()
-                member.history[-1]["parent_ids"] = []
             self.runner.add_member(member)
             self._lineage_by_member[member.member_id] = event["lineage_root"]
             self._generation_by_member[member.member_id] = event["temporal_generation"]
             self._parent_by_lineage[event["lineage_root"]] = member
+        self.population.temporal_generation = max(
+            self.population.temporal_generation, self.scheduler.temporal_generation
+        )
         return released
 
     def _duration_reached(self) -> bool:
@@ -381,6 +457,12 @@ class TemporalPopulationRunner:
             if member.status in {"dead", "failure", "timeout"} and not member.eliminated:
                 lineage = self._lineage_by_member[member.member_id]
                 self._parent_by_lineage[lineage] = member
+                # O status terminal é capturado aqui: depois de
+                # ``eliminated=True``, ``member.status`` passa a "eliminated" e
+                # ``episode.status`` nunca é "dead" (a morte só vive em
+                # ``score_tracker.metrics.deaths``). A poda (G6) usa este
+                # registro para o arquivo do membro.
+                self._terminal_status_by_member[member.member_id] = member.status
                 self.scheduler.record_death(
                     lineage,
                     member.member_id,
@@ -388,6 +470,84 @@ class TemporalPopulationRunner:
                     birth_generation=self._generation_by_member.get(member.member_id),
                 )
                 member.eliminated = True
+
+    def _prune_terminated(self) -> tuple[dict[str, Any], ...]:
+        """Poda da população os membros terminados que não são mais necessários (G6).
+
+        Um membro terminado só é podado quando a sua linhagem já tem um sucessor
+        — isto é, quando ``_parent_by_lineage`` já aponta para outro membro.
+        Enquanto a reposição está pendente, o morto continua na população: ele
+        é o pai de ``breed_replacement`` e a sua remoção quebraria a retomada
+        de um estado salvo nesse intervalo. O histórico não se perde: cada
+        membro podado vira um registro leve em ``population.archived_members``
+        (identidade, linhagem, gerações, placar final e ticks de nascimento e
+        morte) — o objeto pesado (episódio, cérebro, trajetória) é descartado,
+        e é ele que fazia o pickle por passo crescer sem limite. Membros com
+        ``status == "success"`` nunca são podados aqui: o sucesso no temporal
+        não agenda reposição (G3, segurado aguardando a decisão 1), então não
+        há sucessor que assuma a linhagem.
+        """
+        pruned: list[dict[str, Any]] = []
+        for member in list(self.population.members):
+            if not member.eliminated:
+                continue
+            lineage = self._lineage_by_member.get(member.member_id)
+            if lineage is None:
+                continue  # slot inicial ainda não nascido
+            if self._parent_by_lineage.get(lineage) is member:
+                continue  # reposição pendente: o morto ainda é o pai
+            # O registro de nascimento do membro inicial usa o ID hierárquico
+            # da linhagem ("1"), não o ID de fábrica do slot — a busca é por
+            # member_id primeiro e, só para o inicial, pela linhagem.
+            birth_record = next(
+                (
+                    item
+                    for item in self.scheduler.born
+                    if item["member_id"] == member.member_id
+                ),
+                None,
+            )
+            if birth_record is None:
+                birth_record = next(
+                    (
+                        item
+                        for item in self.scheduler.born
+                        if item["lineage_root"] == lineage
+                        and item["parent_id"] is None
+                    ),
+                    None,
+                )
+            birth_tick = (
+                birth_record["birth_tick"] if birth_record is not None else None
+            )
+            death_tick = next(
+                (
+                    item["tick"]
+                    for item in reversed(self.scheduler.deaths)
+                    if item["parent_id"] == member.member_id
+                ),
+                self.scheduler.global_tick,
+            )
+            record = {
+                "member_id": member.member_id,
+                "lineage_root": lineage,
+                "generation": member.generation,
+                "temporal_generation": member.temporal_generation,
+                "parent_ids": list(member.parent_ids),
+                "birth_tick": birth_tick,
+                "death_tick": death_tick,
+                "status": self._terminal_status_by_member.get(
+                    member.member_id, member.episode.status
+                ),
+                "score": member.episode.score_tracker.score,
+            }
+            self.population.archived_members.append(record)
+            self.population.members.remove(member)
+            codecs = getattr(self.runner, "cooperative_codecs", None)
+            if codecs is not None:
+                codecs.pop(member.member_id, None)
+            pruned.append(record)
+        return tuple(pruned)
 
     def step(self, *, parallel: bool = False) -> tuple[dict[str, Any], ...]:
         if self.completed:
@@ -400,6 +560,7 @@ class TemporalPopulationRunner:
         results = self.runner.step_all(parallel=parallel) if self.population.active_members else ()
         self._observe_finished()
         self._release_current_tick(self.scheduler.advance(1))
+        self._prune_terminated()
         if self._should_finish():
             self.completed = True
         return results
@@ -435,4 +596,5 @@ class TemporalPopulationRunner:
             "seed": self.seed,
             "member_lineages": dict(self._lineage_by_member),
             "member_generations": dict(self._generation_by_member),
+            "archived_members": list(self.population.archived_members),
         }

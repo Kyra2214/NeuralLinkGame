@@ -191,6 +191,55 @@ def test_expand_brain_refuses_extra_block_missing_from_target():
         )
 
 
+def test_expand_brain_rejects_brain_smaller_than_declared_source_interface():
+    """Grupo C, Opção B: cérebro declarado não-conforme (menor que a
+    interface de origem) é recusado com ValueError com os valores — nunca
+    AssertionError nu (que desaparece sob `python -O`)."""
+    individual = ModularIndividual.create_circle("a")
+    suite = individual.get_component(SensorSuite)
+    source = individual.observation_interface(
+        extra_inputs=({"name": "route_planning", "width": 12},)
+    )
+    target = individual.observation_interface(
+        extra_inputs=(
+            {"name": "spatial_chat_decision", "width": 3},
+            {"name": "route_planning", "width": 12},
+        )
+    )
+    small = NeuralNetwork(
+        NeuralNetworkConfig(input_size=4, hidden_layers=(4,), output_size=2), seed=1)
+    with pytest.raises(ValueError, match="não corresponde") as excinfo:
+        expand_brain(
+            small, suite.input_size + 15,
+            source_interface=source, target_interface=target, seed=5,
+        )
+    message = str(excinfo.value)
+    assert "(4)" in message  # brain.input_size
+    assert f"= {suite.input_size + 12}" in message  # largura da origem
+
+
+def test_expand_brain_stamp_only_applies_to_the_legacy_path():
+    """Grupo C (A1): o carimbo da interface de destino só existe no caminho
+    legado — com interfaces declaradas, ou sem a permissão legada explícita,
+    é recusado."""
+    individual = ModularIndividual.create_circle("a")
+    source = individual.observation_interface()
+    brain = _stamped_brain(individual)
+    with pytest.raises(ValueError, match="caminho legado"):
+        expand_brain(
+            brain, brain.input_size + 1,
+            source_interface=source, target_interface=source,
+            stamp_interface=source,
+        )
+    legacy = NeuralNetwork(
+        NeuralNetworkConfig(input_size=4, hidden_layers=(4,), output_size=2), seed=1)
+    with pytest.raises(ValueError, match="allow_legacy_interface"):
+        expand_brain(legacy, 5, stamp_interface=source)
+    stamped = expand_brain(
+        legacy, 5, allow_legacy_interface=True, stamp_interface=source)
+    assert stamped.interface == source
+
+
 def test_expand_brain_refuses_semantic_change_and_unidentified():
     individual = ModularIndividual.create_circle("a")
     source = individual.observation_interface()

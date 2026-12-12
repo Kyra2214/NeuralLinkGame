@@ -42,3 +42,14 @@ def cell_center_world(cell: tuple[int, int]) -> tuple[float, float]:
         cell[0] / MINI_GRID_SUBDIVISIONS + half,
         cell[1] / MINI_GRID_SUBDIVISIONS + half,
     )
+
+
+def semantic_cell_center_world(cell: tuple[int, int]) -> tuple[float, float]:
+    """Retorna o centro físico de uma célula semântica 1×1.
+
+    Não confundir com :func:`cell_center_world`: a célula semântica
+    (6, 5) tem centro (6.5, 5.5) — tratá-la como minicélula daria
+    (0.65, 0.55), ~10× deslocado. Usar sempre que a coordenada for
+    semântica (ofertas de chat, descobertas espaciais).
+    """
+    return (cell[0] + 0.5, cell[1] + 0.5)

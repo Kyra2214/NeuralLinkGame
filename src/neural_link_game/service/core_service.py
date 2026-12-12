@@ -66,7 +66,7 @@ from neural_link_game.persistence.phase_repository import FilePhaseRepository
 from neural_link_game.persistence.prefab_repository import FilePrefabRepository
 from neural_link_game.persistence.run_recovery import RunRecoveryJournal
 from neural_link_game.persistence.lifecycle_state_repository import LifecycleStateRepository
-from neural_link_game.service.grid_phase import GridPhaseError, _block, _blocks_overlap, build_grid_phase
+from neural_link_game.service.grid_phase import GridPhaseError, _block, _blocks_overlap, build_grid_phase, validate_editor_key_door_pairs
 from neural_link_game.service.live_run import LiveRun, TemporalLiveRun
 
 API_VERSION = 1
@@ -105,6 +105,8 @@ class _Session:
     live: LiveRun | None = None
     duration: ExperimentDuration = ExperimentDuration()
     temporal: bool = False
+    # G5: cadência fixa de nascimento do modo temporal (REGRAS §8.3).
+    birth_interval: int = 5
 
 
 class CoreService:
@@ -305,6 +307,8 @@ class CoreService:
         """
         existing = self._phases.list_phase_ids()
         phase, reachable = build_grid_phase(params, existing)
+        # D2: no editor, chave sem porta não pode ser salva.
+        validate_editor_key_door_pairs(phase)
         result = PhaseValidator().validate(phase)
         if not result.is_valid:
             raise ServiceError("Fase inválida: " + "; ".join(issue.message for issue in result.errors))
@@ -331,6 +335,8 @@ class CoreService:
             if not isinstance(draft, dict):
                 raise ServiceError("draft precisa ser um objeto.")
             phase, _ = build_grid_phase(draft, [])
+            # D2: o mesmo contrato do editor vale no playtest do rascunho.
+            validate_editor_key_door_pairs(phase)
         else:
             phase = self._phases.load(_required_str(params, "phase_id"))
         loaded = PhaseLoader().load(
@@ -592,6 +598,10 @@ class CoreService:
         population_size = _optional_int(params, "population_size", 10, minimum=1)
         seed = _optional_int(params, "seed", 0)
         max_steps = _optional_int(params, "max_steps_per_episode", 10_000, minimum=1)
+        # G5: cadência fixa de nascimento, configurável (padrão 5, REGRAS §8.3).
+        # Só tem efeito no modo temporal (com "duration"); sem ele, o valor é
+        # guardado e devolvido no status, sem uso.
+        birth_interval = _optional_int(params, "birth_interval", 5, minimum=1)
         duration = ExperimentDuration.from_dict(params.get("duration"))
         phase = self._phases.load(phase_id)
         coordinator = self._build_coordinator(
@@ -610,10 +620,14 @@ class CoreService:
         coordinator.start_experiment(
             self._experiments, experiment_id, name, population, notes=notes
         )
-        self._experiments.update_metadata(experiment_id, {"duration": duration.to_dict()})
+        self._experiments.update_metadata(experiment_id, {
+            "duration": duration.to_dict(),
+            "birth_interval": birth_interval,
+        })
         session = self._new_session(
             experiment_id, phase_id, seed, population, coordinator,
             duration=duration, temporal="duration" in params,
+            birth_interval=birth_interval,
         )
         self._sessions[experiment_id] = session
         return self._describe(session)
@@ -655,6 +669,7 @@ class CoreService:
             }
             if session.temporal:
                 live_kwargs["duration"] = session.duration
+                live_kwargs["birth_interval"] = session.birth_interval
                 live_kwargs["state_path"] = str(
                     self.project_root / "runs" / session.experiment_id / "lifecycle-state.json"
                 )
@@ -906,10 +921,18 @@ class CoreService:
         if wants_chat:
             enable_spatial_chat_decision(population, seed=seed)
         duration = ExperimentDuration.from_dict(metadata.get("duration"))
+        saved_interval = metadata.get("birth_interval", 5)
+        birth_interval = (
+            saved_interval
+            if isinstance(saved_interval, int) and not isinstance(saved_interval, bool)
+            and saved_interval >= 1
+            else 5
+        )
         session = self._new_session(
             experiment_id, phase_id, seed, population, coordinator,
             duration=duration,
             temporal=isinstance(metadata.get("duration"), dict),
+            birth_interval=birth_interval,
         )
         self._sessions[experiment_id] = session
         return self._describe(session)
@@ -975,6 +998,7 @@ class CoreService:
         self, experiment_id: str, phase_id: str, seed: int,
         population: Population, coordinator: EvolutionCoordinator,
         *, duration: ExperimentDuration | None = None, temporal: bool = False,
+        birth_interval: int = 5,
     ) -> _Session:
         run_root = self.project_root / "runs" / experiment_id
         run_root.mkdir(parents=True, exist_ok=True)
@@ -997,6 +1021,7 @@ class CoreService:
             world_knowledge=world_knowledge,
             duration=duration or ExperimentDuration(),
             temporal=temporal,
+            birth_interval=birth_interval,
         )
 
     def _recover_population(self, session: _Session, cause: BaseException | None) -> None:
@@ -1054,6 +1079,7 @@ class CoreService:
             ),
             "life_policy": _life_policy_to_dict(session.coordinator.life_policy),
             "duration": session.duration.to_dict(),
+            "birth_interval": session.birth_interval,
             "population_size": session.population.size,
             "last_cycle": session.last_cycle,
             "population": {key: summary[key] for key in (

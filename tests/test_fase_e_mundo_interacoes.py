@@ -92,6 +92,17 @@ def _build_phase(blocks, *, goal=(7, 7), with_key_objective=True,
             "collect-gold-key", ObjectiveKind.COLLECT,
             target_entity_id=key_entity_id, description="Coletar a chave.",
         ))
+    # D1/D2 (2026-12-11): porta sem ACTIVATE é rejeitada pelo validador —
+    # a cadeia de vitória inclui a abertura, como o editor gera. O REACH
+    # mantém os pré-requisitos de antes; só a existência do ACTIVATE muda.
+    for index, block in enumerate(blocks, start=1):
+        if isinstance(block, dict) and block.get("type") == "door":
+            objectives.append(ObjectiveDefinition(
+                f"open-block-{index:04d}", ObjectiveKind.ACTIVATE,
+                target_entity_id=f"block-{index:04d}",
+                prerequisites=("collect-gold-key",) if with_key_objective else (),
+                description="Abrir a porta com a chave.",
+            ))
     objectives.append(ObjectiveDefinition(
         "reach-point-b", ObjectiveKind.REACH, target_entity_id="goal",
         prerequisites=("collect-gold-key",) if with_key_objective else (),
@@ -503,12 +514,13 @@ def test_teleporter_has_own_ray_category():
     world.add_entity(pad)
     distance, category = RaySensor(ray_count=1, max_distance=6.0).read(world, "agent")
     assert distance == pytest.approx(2.6 / 6.0)
-    assert category == pytest.approx(7 / 7.0)
+    assert category == pytest.approx(7 / 8.0)
 
 
 def test_other_entity_category_uses_new_scale():
     """Mudança de codificação documentada: "outro" passa de 6/6 = 1,0
-    para 6/7; a armadilha, de 5/6 para 5/7."""
+    para 6/7; a armadilha, de 5/6 para 5/7. Onda 2 (D5.5): a escala
+    passa de 7 para 8 (porta = 8) — "outro" 6/8, armadilha 5/8."""
     world = World()
     agent = ModularIndividual.create_circle(
         "agent", transform=Transform2D(position=Vector2(0.0, 0.0))
@@ -518,7 +530,7 @@ def test_other_entity_category_uses_new_scale():
     crate.add_component(CircleCollider(0.5))
     world.add_entity(crate)
     _, category = RaySensor(ray_count=1, max_distance=6.0).read(world, "agent")
-    assert category == pytest.approx(6 / 7.0)
+    assert category == pytest.approx(6 / 8.0)
     trap_world = World()
     trap_world.add_entity(ModularIndividual.create_circle(
         "agent", transform=Transform2D(position=Vector2(0.0, 0.0))
@@ -528,7 +540,7 @@ def test_other_entity_category_uses_new_scale():
     trap_world.add_entity(trap)
     distance, category = RaySensor(ray_count=1, max_distance=6.0).read(trap_world, "agent")
     assert distance == pytest.approx(2.5 / 6.0)
-    assert category == pytest.approx(5 / 7.0)
+    assert category == pytest.approx(5 / 8.0)
 
 
 def test_proximity_includes_teleporter_by_default():
@@ -543,9 +555,15 @@ def test_proximity_includes_teleporter_by_default():
     world.add_entity(pad)
     sensor = ProximitySensor(("enemy", "key", "door", "trap", "teleporter"), max_distance=8.0)
     assert sensor.nearest_target(world, "agent").entity_id == "tp-1"
-    distance, category = sensor.read(world, "agent")
-    assert distance == pytest.approx(3.0 / 8.0)
-    assert category == pytest.approx(7 / 7.0)
+    # Onda 2 (D5.4): um canal por tipo — só o teleporte está presente.
+    values = sensor.read(world, "agent")
+    assert values == pytest.approx((
+        1.0, 0.0,  # enemy ausente
+        1.0, 0.0,  # key ausente
+        1.0, 0.0,  # door ausente
+        1.0, 0.0,  # trap ausente
+        3.0 / 8.0, 1.0,  # teleporter presente a 3
+    ))
 
 
 def test_teleported_sensor_bit_and_no_conflation_with_contact():
@@ -571,16 +589,16 @@ def test_teleported_sensor_bit_and_no_conflation_with_contact():
     assert ContactSensor().read(world, "agent") == (0.0,)
 
 
-def test_default_sensor_suite_has_24_inputs_and_round_trips():
-    """A interface de observação passa de 23 para 24 entradas (o bit de
-    teleporte); o tamanho do cérebro é derivado da suíte, e o snapshot
-    serializa o novo sensor."""
+def test_default_sensor_suite_has_32_inputs_and_round_trips():
+    """A interface de observação passa de 24 para 32 entradas (o
+    ProximitySensor por tipo, D5.4, +8); o tamanho do cérebro é derivado
+    da suíte, e o snapshot serializa o novo sensor."""
     sensors = default_agent_sensors()
     assert [type(s).__name__ for s in sensors] == [
         "SelfStateSensor", "RaySensor", "ContactSensor", "TeleportedSensor",
         "ProximitySensor",
     ]
-    assert sum(s.descriptor.output_size for s in sensors) == 24
+    assert sum(s.descriptor.output_size for s in sensors) == 32
     assert [type(s) for s in build_sensors_from_config(default_agent_sensor_config())] == [
         type(s) for s in sensors
     ]
@@ -600,7 +618,7 @@ def test_learning_vocabulary_teleport_positive_trap_negative(tmp_path):
     armadilha, negativa — e uma falha isolada de armadilha não cria
     linha (só corrige habilidade existente)."""
     repo = LearningMemoryRepository(tmp_path / "learning.sqlite3")
-    observation = (0.1,) * 24
+    observation = (0.1,) * 32  # observação-base sintética (Onda 2, D5.4: 32 entradas)
     assert repo.record_outcome(
         observation=observation, action=(0.5, 0.0), reward=0.0,
         individual_id="a", consequences=("entity.teleported",),

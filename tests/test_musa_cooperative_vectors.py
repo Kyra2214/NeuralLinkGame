@@ -30,7 +30,7 @@ from neural_link_game.cooperation import TeamCommunicationBus
 from neural_link_game.cooperation.codec import CooperativeDecisionCodec
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Transform2D, Vector2
-from neural_link_game.engine.spatial_grid import world_to_cell
+from neural_link_game.engine.spatial_grid import minicell_to_grid_cell, world_to_cell
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.examples.run_a_to_b_population import _make_life
 from neural_link_game.memory.access_policy import label_denotes_secret
@@ -47,8 +47,10 @@ CLOSE_PHASE = replace(
         replace(PHASE.entities[1], transform=Transform2D(position=Vector2(30.0, 200.0))),
     ],
 )
-GOAL_CELL = world_to_cell(30.0, 200.0)  # (300, 2000)
-LEGIT_CELL = (100, 2000)  # célula atravessada no caminho até B
+GOAL_CELL = world_to_cell(30.0, 200.0)  # (300, 2000) — minicélula de B
+GOAL_SEMANTIC = minicell_to_grid_cell(GOAL_CELL)  # (30, 200) — a célula da oferta
+LEGIT_CELL = (100, 2000)  # minicélula atravessada no caminho até B
+LEGIT_SEMANTIC = minicell_to_grid_cell(LEGIT_CELL)  # (10, 200)
 
 
 def _codec(bus, **overrides):
@@ -197,7 +199,9 @@ def _offer(message_id: int, x: int, y: int, tick: int = 0) -> dict:
 def test_secret_cell_offer_never_becomes_neural_input(tmp_path):
     env = _Env(tmp_path)
     life = env.life(0)
-    life._pending_collective_map_messages[1] = _offer(1, GOAL_CELL[0], GOAL_CELL[1])
+    # A oferta carrega a célula SEMÂNTICA de B (H-G8): é ela que a
+    # guarda compara — a minicélula (300, 2000) nunca casava.
+    life._pending_collective_map_messages[1] = _offer(1, GOAL_SEMANTIC[0], GOAL_SEMANTIC[1])
     # Só a oferta secreta pendente: nenhuma direção nem distância para B.
     assert life._spatial_chat_decision_features() == (0.0, 0.0, 0.0)
     distance, *_rest = life._spatial_offer_context_features()
@@ -208,8 +212,8 @@ def test_legitimate_offer_still_reaches_neural_features(tmp_path):
     env = _Env(tmp_path)
     life = env.life(0)
     # A oferta secreta está pendente junto, mas as features usam a legítima.
-    life._pending_collective_map_messages[1] = _offer(1, GOAL_CELL[0], GOAL_CELL[1])
-    life._pending_collective_map_messages[2] = _offer(2, LEGIT_CELL[0], LEGIT_CELL[1])
+    life._pending_collective_map_messages[1] = _offer(1, GOAL_SEMANTIC[0], GOAL_SEMANTIC[1])
+    life._pending_collective_map_messages[2] = _offer(2, LEGIT_SEMANTIC[0], LEGIT_SEMANTIC[1])
     present, dx, _dy = life._spatial_chat_decision_features()
     assert present == 1.0
     assert dx != 0.0  # direção para a célula legítima, não para B

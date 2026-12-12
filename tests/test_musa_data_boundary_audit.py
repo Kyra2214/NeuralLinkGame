@@ -290,7 +290,8 @@ class EntityAccessTests(unittest.TestCase):
         distance, category = RaySensor(ray_count=1, max_distance=6.0).read(trap_world, "agent")
         assert distance == pytest.approx(2.5 / 6.0)
         # Fase E: a escala de categorias passa de 6 para 7 (teleporte = 7).
-        assert category == pytest.approx(5 / 7.0)
+        # Onda 2 (D5.5): a escala passa de 7 para 8 (porta = 8).
+        assert category == pytest.approx(5 / 8.0)
 
     def test_world_still_satisfies_the_world_port(self) -> None:
         assert isinstance(_world_with_goal(), WorldPort)

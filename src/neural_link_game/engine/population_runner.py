@@ -40,13 +40,43 @@ class PopulationRunner:
                 raise ValueError("Codec cooperativo espera dimensão sensorial local diferente.")
             if codec.action_size != member.episode.agent.action_size:
                 raise ValueError("Codec cooperativo espera dimensão de ação incompatível.")
-            if getattr(member.brain, "input_size", codec.input_size) != codec.input_size:
-                raise ValueError("Rede neural não foi configurada para input_size cooperativo.")
-            if getattr(member.brain, "output_size", codec.output_size) != codec.output_size:
-                raise ValueError("Rede neural não foi configurada para output_size cooperativo.")
+            self._check_cooperative_dimensions(member, codec)
             member.episode.attach_cooperative_codec(codec)
         self.max_workers = min(max_workers or min(population.size, 4), population.size)
         self._executor: ThreadPoolExecutor | None = None
+
+    @staticmethod
+    def _check_cooperative_dimensions(
+        member: PopulationMember, codec: CooperativeDecisionCodec
+    ) -> None:
+        """Valida o cérebro contra a entrada/saída completa do episódio.
+
+        ``codec.input_size`` é a largura do vetor intermédio que sai do
+        codec (sensores + slots cooperativos); o cérebro recebe esse vetor
+        com os blocos extras anexados depois (rota, sempre ligada, e
+        demais blocos — ver ``EpisodeRunner.extra_input_size``). A guarda
+        antiga comparava as duas larguras como se fossem a mesma coisa e
+        recusava qualquer cérebro real desde que a rota ficou sempre
+        ligada (diferença exata de ``ROUTE_FEATURE_COUNT`` = 12).
+        """
+        extra_inputs = getattr(member.episode, "extra_input_size", 0) or 0
+        extra_outputs = getattr(member.episode, "extra_output_size", 0) or 0
+        expected_input = codec.input_size + extra_inputs
+        expected_output = codec.output_size + extra_outputs
+        brain_input = getattr(member.brain, "input_size", expected_input)
+        if brain_input != expected_input:
+            raise ValueError(
+                "Rede neural não foi configurada para input_size cooperativo: "
+                f"cérebro tem {brain_input} entradas, mas a entrada completa exige "
+                f"{expected_input} (codec {codec.input_size} + extras {extra_inputs})."
+            )
+        brain_output = getattr(member.brain, "output_size", expected_output)
+        if brain_output != expected_output:
+            raise ValueError(
+                "Rede neural não foi configurada para output_size cooperativo: "
+                f"cérebro tem {brain_output} saídas, mas a saída completa exige "
+                f"{expected_output} (codec {codec.output_size} + extras {extra_outputs})."
+            )
 
     def _round_memories(self) -> tuple[Any, ...]:
         """Memórias compartilhadas que agrupam as gravações da rodada numa transação.
@@ -82,6 +112,7 @@ class PopulationRunner:
                 raise ValueError("Codec cooperativo espera dimensão sensorial local diferente.")
             if cooperative_codec.action_size != member.episode.agent.action_size:
                 raise ValueError("Codec cooperativo espera dimensão de ação incompatível.")
+            self._check_cooperative_dimensions(member, cooperative_codec)
             member.episode.attach_cooperative_codec(cooperative_codec)
             self.cooperative_codecs[member.member_id] = cooperative_codec
         self.population.members.append(member)

@@ -254,6 +254,12 @@ class PhaseLoader:
             entity.add_component(CircleVisual(radius, color))
             entity.add_component(CircleCollider(radius))
             entity.add_component(Collectible(str(properties.get("key_id", "main-key"))))
+            # D1: a chave é carregável para a ação ``pickup`` de cenário.
+            # ``auto_pickup=False`` é obrigatório: com True, o CarrySystem
+            # a agarraria a 1,0 de distância e a seguraria a 0,8 do agente
+            # — fora do alcance de toque do COLLECT (0,5 + 0,2 = 0,7) — e
+            # a chave nunca entraria no inventário nem abriria a porta.
+            entity.add_component(Carryable(auto_pickup=False))
 
         elif entity_type == "enemy":
             radius = float(properties.get("radius", 0.4))

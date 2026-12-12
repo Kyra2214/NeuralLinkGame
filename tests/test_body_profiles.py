@@ -21,7 +21,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
         self.assertEqual(profile.body_id, "rectangle_differential_v1")
         self.assertEqual(profile.action_schema, "differential_drive_v1")
         self.assertEqual(profile.observation_size, individual.get_component(SensorSuite).input_size)
-        self.assertEqual(profile.observation_size, 25)
+        self.assertEqual(profile.observation_size, 31)  # Onda 2, D5.4: retângulo 25 -> 31 (proximidade 2 -> 8)
         self.assertEqual(profile.action_size, 2)
 
     def test_brain_dimensions_are_derived_from_body_profile(self):
@@ -37,7 +37,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
             interface=individual.observation_interface(),
         )
         individual.attach_brain(brain)
-        self.assertEqual(individual.brain.input_size, 25)
+        self.assertEqual(individual.brain.input_size, 31)  # Onda 2, D5.4
         self.assertEqual(individual.brain.output_size, 2)
 
     def test_differential_action_uses_two_wheel_commands(self):
@@ -56,7 +56,7 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
         snapshot = IndividualSnapshot.capture(individual)
         restored = IndividualSnapshot.from_dict(snapshot.to_dict()).instantiate()
         self.assertEqual(restored.body_id, individual.body_id)
-        self.assertEqual(restored.body_profile.observation_size, 25)
+        self.assertEqual(restored.body_profile.observation_size, 31)  # Onda 2, D5.4
         restored_snapshot = IndividualSnapshot.capture(restored)
         self.assertAlmostEqual(restored_snapshot.visual_width, 1.2)
         self.assertAlmostEqual(restored_snapshot.wheel_base, 0.85)
@@ -83,8 +83,8 @@ class BodyProfileCompatibilityTests(unittest.TestCase):
             legacy["body"].pop(key, None)
         restored = IndividualSnapshot.from_dict(legacy).instantiate()
         self.assertEqual(restored.body_id, "circle_v1")
-        # Fase E: a interface padrão passa de 23 para 24 entradas.
-        self.assertEqual(restored.body_profile.observation_size, 24)
+        # Onda 2 (D5.4): a interface padrão passa de 24 para 32 entradas.
+        self.assertEqual(restored.body_profile.observation_size, 32)
 
 
     def test_skill_transfer_registry_checks_source_and_target_interfaces(self):

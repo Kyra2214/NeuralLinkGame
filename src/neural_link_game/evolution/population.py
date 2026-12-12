@@ -21,6 +21,11 @@ class PopulationMember:
     brain_id: str
     episode: EpisodeRunner
     generation: int = 0
+    # Coorte temporal (G4): no modo temporal a geração genética do substituto é
+    # a do pai + 1, e a coorte em que ele nasceu vai aqui — os dois campos são
+    # explícitos e nunca se confundem (a genealogia exige pai de geração
+    # genética anterior; a coorte pode ser igual à do pai).
+    temporal_generation: int = 0
     parent_ids: tuple[str, ...] = ()
     history: list[dict[str, Any]] = field(default_factory=list)
     episode_recorded: bool = False
@@ -33,6 +38,14 @@ class PopulationMember:
         if not isinstance(brain, NeuralNetwork):
             raise TypeError("Membro da população sem NeuralNetwork conectada.")
         return brain
+
+    def __getattr__(self, name: str) -> Any:
+        # Compatibilidade de retomada: estados salvos (pickle) antes da onda 2
+        # não têm ``temporal_generation``; o default é 0 em vez de AttributeError.
+        if name == "temporal_generation":
+            object.__setattr__(self, name, 0)
+            return 0
+        raise AttributeError(name)
 
     @property
     def status(self) -> str:
@@ -48,6 +61,15 @@ class Population:
     population_id: str
     members: list[PopulationMember]
     generation: int = 0
+    # Coorte temporal mais alta já vista no modo temporal (G4). A geração
+    # genética (``generation``) não avança no fluxo temporal — a coorte vive
+    # aqui e no ``summary()``.
+    temporal_generation: int = 0
+    # Histórico leve dos membros terminados e podados (G6): registros com
+    # identidade, linhagem, gerações, placar final e ticks de nascimento e
+    # morte. O objeto pesado (episódio, cérebro, trajetória) é descartado na
+    # poda; o registro fica para auditoria e sobrevive ao pickle/resume.
+    archived_members: list[dict[str, Any]] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -55,8 +77,24 @@ class Population:
             raise ValueError("population_id não pode ser vazio.")
         if self.generation < 0:
             raise ValueError("generation não pode ser negativa.")
+        if self.temporal_generation < 0:
+            raise ValueError("temporal_generation não pode ser negativa.")
         if not self.members:
             raise ValueError("A população precisa conter ao menos um indivíduo.")
+
+    def __getattr__(self, name: str) -> Any:
+        # Compatibilidade de retomada: estados salvos (pickle) antes da onda 2
+        # não têm ``temporal_generation`` nem ``archived_members``. O valor é
+        # fixado no objeto no primeiro acesso para o ``append`` da poda não
+        # se perder numa lista descartável.
+        if name == "temporal_generation":
+            object.__setattr__(self, name, 0)
+            return 0
+        if name == "archived_members":
+            value: list[dict[str, Any]] = []
+            object.__setattr__(self, name, value)
+            return value
+        raise AttributeError(name)
         member_ids = [member.member_id for member in self.members]
         brain_ids = [member.brain_id for member in self.members]
         if len(member_ids) != len(set(member_ids)):
@@ -88,7 +126,9 @@ class Population:
         return {
             "population_id": self.population_id,
             "generation": self.generation,
+            "temporal_generation": self.temporal_generation,
             "size": self.size,
+            "archived": len(self.archived_members),
             "active": len(self.active_members),
             "completed": len(self.completed_members),
             "failed": len(self.failed_members),
@@ -100,6 +140,7 @@ class Population:
                     "member_id": member.member_id,
                     "brain_id": member.brain_id,
                     "generation": member.generation,
+                    "temporal_generation": member.temporal_generation,
                     "parent_ids": list(member.parent_ids),
                     "history_count": len(member.history),
                     "status": member.status,
@@ -109,6 +150,18 @@ class Population:
                 for member in self.members
             ],
         }
+
+
+def _interface_width(interface: dict[str, Any]) -> int:
+    """Largura total de uma interface (sensores + blocos extras)."""
+    from neural_link_game.domain.interface_contract import InterfaceContract
+
+    sensors = sum(
+        int(InterfaceContract.from_dict(c).width)
+        for c in interface.get("sensor_contracts", [])
+    )
+    extras = sum(int(block["width"]) for block in interface.get("extra_inputs", []))
+    return sensors + extras
 
 
 def enable_spatial_chat_decision(population: Population, *, seed: int = 0) -> bool:
@@ -134,18 +187,36 @@ def enable_spatial_chat_decision(population: Population, *, seed: int = 0) -> bo
         # ANTES do bloco de rota (sempre ligado, último). A origem é
         # identificada pelo episódio — não pelo cérebro, que pode ser legado.
         # ``expand_brain`` remapeia os pesos da rota para a nova posição.
+        # Grupo C (A1, REGRAS §10.1): membro legado (sem interface) de
+        # largura diferente da interface do episódio segue o mesmo ramo
+        # legado de `_make_life` — expansão com carimbo do destino — em vez
+        # de crashar na pré-condição do remapeamento. Um legado cuja largura
+        # coincide com a origem usa o caminho conforme (remapeamento correto
+        # dos pesos da rota); o defeito só existe quando a largura difere.
         source_interface = episode.observation_interface()
         episode.spatial_chat_decision_enabled = True
         target_interface = episode.observation_interface()
         sensors = episode.agent.get_component(SensorSuite)
-        upgraded = expand_brain(
-            old_brain,
-            sensors.input_size + episode.extra_input_size,
-            target_output_size=episode.agent.action_size + episode.extra_output_size,
-            seed=seed + index + 1,
-            source_interface=source_interface,
-            target_interface=target_interface,
-        )
+        if old_brain.interface is None and old_brain.input_size != _interface_width(
+            source_interface
+        ):
+            upgraded = expand_brain(
+                old_brain,
+                sensors.input_size + episode.extra_input_size,
+                target_output_size=episode.agent.action_size + episode.extra_output_size,
+                seed=seed + index + 1,
+                allow_legacy_interface=True,
+                stamp_interface=target_interface,
+            )
+        else:
+            upgraded = expand_brain(
+                old_brain,
+                sensors.input_size + episode.extra_input_size,
+                target_output_size=episode.agent.action_size + episode.extra_output_size,
+                seed=seed + index + 1,
+                source_interface=source_interface,
+                target_interface=target_interface,
+            )
         episode.attach_brain(upgraded, brain_id=member.brain_id, generation=member.generation)
     interface = dict(population.metadata.get("neural_interface") or {})
     interface["chat_decision"] = True
@@ -203,6 +274,11 @@ def enable_individual_learning(
         # A interface de origem é a atual (sem aprendizagem); a de
         # destino é a mesma mais o sensor de habilidade e os blocos
         # extras ao final. A origem é identificada pelo episódio.
+        # Grupo C (A1, REGRAS §10.1): como em
+        # ``enable_spatial_chat_decision``, um membro legado (sem interface)
+        # de largura diferente da interface do episódio segue o ramo legado
+        # (expansão com carimbo do destino); com largura igual, o caminho
+        # conforme remapeia corretamente.
         source_interface = episode.observation_interface()
         learning_memory = LearningMemoryRepository(
             resolved_dir / f"{member.member_id}.sqlite3"
@@ -210,14 +286,26 @@ def enable_individual_learning(
         _wire_individual_learning(episode, learning_memory)
         target_interface = episode.observation_interface()
         sensors = episode.agent.get_component(SensorSuite)
-        upgraded = expand_brain(
-            old_brain,
-            sensors.input_size + episode.extra_input_size,
-            target_output_size=episode.agent.action_size + episode.extra_output_size,
-            seed=seed + index + 1,
-            source_interface=source_interface,
-            target_interface=target_interface,
-        )
+        if old_brain.interface is None and old_brain.input_size != _interface_width(
+            source_interface
+        ):
+            upgraded = expand_brain(
+                old_brain,
+                sensors.input_size + episode.extra_input_size,
+                target_output_size=episode.agent.action_size + episode.extra_output_size,
+                seed=seed + index + 1,
+                allow_legacy_interface=True,
+                stamp_interface=target_interface,
+            )
+        else:
+            upgraded = expand_brain(
+                old_brain,
+                sensors.input_size + episode.extra_input_size,
+                target_output_size=episode.agent.action_size + episode.extra_output_size,
+                seed=seed + index + 1,
+                source_interface=source_interface,
+                target_interface=target_interface,
+            )
         episode.attach_brain(upgraded, brain_id=member.brain_id, generation=member.generation)
     interface = dict(population.metadata.get("neural_interface") or {})
     interface["individual_learning"] = True

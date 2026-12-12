@@ -17,11 +17,14 @@ em vez dos 8×17 da sonda):
 import json
 import random
 from dataclasses import replace
+from types import SimpleNamespace
 
 from neural_link_game.core.config import SimulationConfig
 from neural_link_game.core.coordinates import Transform2D, Vector2
 from neural_link_game.domain.brain import NeuralNetwork, NeuralNetworkConfig
+from neural_link_game.domain.sensors import SensorSuite, default_agent_sensors
 from neural_link_game.engine.episode import EpisodeRunner
+from neural_link_game.engine.route_planning import ROUTE_FEATURE_COUNT
 from neural_link_game.examples.reference_maps import create_single_goal_400_phase
 from neural_link_game.memory.access_policy import sanitize_for_agent
 from neural_link_game.memory.world_knowledge import WorldKnowledgeMemory
@@ -136,12 +139,47 @@ class _TemporalAdversary(NeuralNetwork):
         return replace(trace, outputs=outputs)
 
 
+def _contract_input_size():
+    """Entradas do contrato vigente, derivadas do runner com as flags do teste.
+
+    Sensores (32) + extras do runner (13 = 1 collective_publish + 12 rota) = 45.
+    Nunca fixar o número: o contrato já derivou 25 -> 37 -> 45.
+    """
+    runner = EpisodeRunner(_phase_with_goal(GOAL_POSITIONS[0]), SimulationConfig())
+    runner.collective_publish_enabled = False
+    runner.collective_publish_decision_enabled = True
+    sensors = runner.agent.get_component(SensorSuite).input_size
+    return (
+        sensors
+        + runner.extra_input_size
+        + runner.cooperative_input_size  # 0 aqui; incluído para o contrato ficar completo
+    )
+
+
 def _brain():
     return NeuralNetwork(
-        # Fase E: 24 entradas de sensores + 1 do canal temporal.
-        NeuralNetworkConfig(input_size=25, hidden_layers=(16, 12), output_size=3),
+        NeuralNetworkConfig(
+            input_size=_contract_input_size(),
+            hidden_layers=(16, 12),
+            output_size=3,  # 2 ações + 1 decisão de publicação (verificado correto)
+        ),
         seed=11,
     )
+
+
+def test_contract_input_size_matches_live_runner():
+    """Guarda de contrato dimensional (B1): o input_size usado pelo teste
+    deriva do runner vivo com as flags do teste e bate com a decomposição
+    sensores + 1 (collective_publish) + rota. Falha alto na próxima deriva
+    de contrato, localizando o bloco que mudou."""
+    assert _contract_input_size() == (
+        SensorSuite(default_agent_sensors()).input_size + 1 + ROUTE_FEATURE_COUNT
+    )
+    runner = EpisodeRunner(_phase_with_goal(GOAL_POSITIONS[0]), SimulationConfig())
+    runner.collective_publish_enabled = False
+    runner.collective_publish_decision_enabled = True
+    assert _contract_input_size() == len(runner.observe())
+    assert _brain().input_size == _contract_input_size()
 
 
 def test_honest_mediated_producer_pattern_is_identical_across_goals(tmp_path):
@@ -167,6 +205,59 @@ def test_temporal_channel_capacity_with_injected_goal(tmp_path):
         _, ticks = _run_mediated(goal, adversary, tmp_path, ticks=17)
         received = [1 if t in set(ticks) else 0 for t in range(17)]
         assert received == books[goal]
+
+
+def _route_features_by_goal(goal, tmp_path, *, seeded_validated_b=False):
+    """As 12 features de rota de um agente fresco, no tick 0 e após 30 ticks
+    (uma janela de re-verificação de 25 ticks), com o mesmo setup de
+    `_run_mediated`. Com `seeded_validated_b`, B validado é semeado no
+    coletivo via `validated_final_point` (a célula semântica de B) — o
+    caminho coletivo aprovado, não um atalho no mapa."""
+    runner = EpisodeRunner(_phase_with_goal(goal), SimulationConfig())
+    runner.collective_publish_enabled = False
+    runner.collective_publish_decision_enabled = True
+    runner.world_knowledge_memory = _CapturingMemory(
+        tmp_path / f"world-route-{goal[0]:.0f}-{goal[1]:.0f}.sqlite3"
+    )
+    if seeded_validated_b:
+        cell = (int(goal[0]), int(goal[1]))
+        runner.collective_memory = SimpleNamespace(
+            validated_final_point=(
+                lambda *, phase_id, phase_revision, authorization, _cell=cell: _cell
+            )
+        )
+    features = [runner._route_features()]
+    for _ in range(30):
+        runner.step((0.0, 0.0))
+    features.append(runner._route_features())
+    return tuple(features)
+
+
+def test_route_features_do_not_leak_goal_position(tmp_path):
+    """Agente fresco, sem descoberta, B nas 4 posições: as 12 features de
+    rota são zero e idênticas entre posições (nenhuma direção privilegiada
+    vaza antes da descoberta legítima)."""
+    features = {
+        goal: _route_features_by_goal(goal, tmp_path) for goal in GOAL_POSITIONS
+    }
+    assert len(set(features.values())) == 1
+    assert features[GOAL_POSITIONS[0]] == ((0.0,) * 12, (0.0,) * 12)
+
+
+def test_route_features_detect_seeded_validated_goal(tmp_path):
+    """Controlo positivo do teste anterior: com B validado semeado no
+    coletivo, as 12 features são não-zero e diferentes entre posições de B
+    — se este teste não distinguisse as posições, o negativo seria vacuo."""
+    features = {
+        goal: _route_features_by_goal(goal, tmp_path, seeded_validated_b=True)
+        for goal in GOAL_POSITIONS
+    }
+    assert len(set(features.values())) == len(GOAL_POSITIONS)
+    assert all(
+        any(value != 0.0 for value in block)
+        for pair in features.values()
+        for block in pair
+    )
 
 
 def test_sanitized_objective_completion_carries_no_tick():

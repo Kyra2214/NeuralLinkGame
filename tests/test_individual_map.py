@@ -105,11 +105,21 @@ def test_enriched_offer_adds_five_inputs_at_the_end():
 
 def test_offer_context_uses_only_individual_map():
     runner = _chat_runner(True)
+    # A oferta carrega a célula SEMÂNTICA (4, 4); o contexto usa o
+    # centro semântico (4.5, 4.5) e as vizinhas semânticas (H-G1).
     runner._pending_collective_map_messages[7] = _offer(7, 4, 4)
     runner.observe()
     distance, known, unknown, age, pending = runner._spatial_offer_context_features()
     assert known == 0.0 and unknown == 1.0 and pending == pytest.approx(1 / 5)
-    runner.individual_map.add_known((4, 4))
+    position = runner.agent.transform.position
+    assert distance == pytest.approx(
+        ((4.5 - position.x) ** 2 + (4.5 - position.y) ** 2) ** 0.5
+        / (400.0**2 + 400.0**2) ** 0.5
+    )
+    # Conhecer a célula semântica é conhecer alguma das suas
+    # minicélulas: (44, 44) é minicélula de (4, 4); a minicélula
+    # (4, 4) seria da célula semântica (0, 0) — o erro antigo.
+    runner.individual_map.add_known((44, 44))
     assert runner._spatial_offer_context_features()[1] == 1.0
     assert 0.0 <= distance <= 1.0 and age == 0.0
 

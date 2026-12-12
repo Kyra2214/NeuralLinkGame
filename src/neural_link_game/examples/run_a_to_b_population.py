@@ -105,13 +105,14 @@ SEMANTIC_FEATURE_COUNT = SemanticMemory.FEATURE_COUNT
 def _expand_brain_inputs(
     brain: NeuralNetwork, target_size: int, *, target_output_size: int | None = None,
     seed: int = 0, source_interface=None, target_interface=None,
-    allow_legacy_interface: bool = False,
+    allow_legacy_interface: bool = False, stamp_interface=None,
 ) -> NeuralNetwork:
     """Amplia entradas/saídas preservando os parâmetros herdados existentes."""
     return expand_brain(
         brain, target_size, target_output_size=target_output_size, seed=seed,
         source_interface=source_interface, target_interface=target_interface,
         allow_legacy_interface=allow_legacy_interface,
+        stamp_interface=stamp_interface,
     )
 
 
@@ -337,19 +338,35 @@ def _make_life(
     neural_output_size = episode.agent.action_size + episode.extra_output_size
     topology_operation = None
     mutated_parameters = 0
+    legacy_expansion = False
     if inherited_brain is not None:
         # A interface de destino é a deste episódio (sensores já sanitizados
         # + blocos extras); a de origem é a do cérebro herdado, quando ele a
-        # carrega, ou a mesma interface sem os blocos que o pai não tinha.
-        # Sem identificação, a expansão é recusada — o pai legado precisa ser
-        # identificado explicitamente pela interface do episódio.
-        compatible_parent = _expand_brain_inputs(
-            inherited_brain, neural_input_size,
-            target_output_size=neural_output_size, seed=seed + serial,
-            source_interface=getattr(inherited_brain, "interface", None)
-            or episode.observation_interface(),
-            target_interface=episode.observation_interface(),
-        )
+        # carrega. Um cérebro sem interface é legado (Grupo C, Opção A1,
+        # REGRAS §10.1): NÃO se fabrica uma interface de origem — a expansão
+        # legada preserva a forma (os pesos antigos ficam nas primeiras
+        # entradas, as novas entram com peso zero) e carimba a interface de
+        # destino no cérebro expandido, para o anexo o aceitar como
+        # identificado. Semântica declarada como arbitrária: os pesos antigos
+        # passam a pesar self_state (4) + 1º raio, seja lá o que pesavam
+        # antes; a proveniência regista-se em `legacy_expansion`.
+        target_interface = episode.observation_interface()
+        inherited_interface = getattr(inherited_brain, "interface", None)
+        if inherited_interface is None:
+            legacy_expansion = True
+            compatible_parent = _expand_brain_inputs(
+                inherited_brain, neural_input_size,
+                target_output_size=neural_output_size, seed=seed + serial,
+                allow_legacy_interface=True,
+                stamp_interface=target_interface,
+            )
+        else:
+            compatible_parent = _expand_brain_inputs(
+                inherited_brain, neural_input_size,
+                target_output_size=neural_output_size, seed=seed + serial,
+                source_interface=inherited_interface,
+                target_interface=target_interface,
+            )
         parameter_result = ParameterMutation(
             MutationConfig(
                 parameter_probability=0.08,
@@ -389,6 +406,7 @@ def _make_life(
     episode.attach_brain(brain, brain_id=brain_id, generation=generation)
     episode.recorder.set_metadata("alpha_parent_id", alpha_parent_id)
     episode.recorder.set_metadata("lineage_inheritance", "mutated_brain" if alpha_parent_id else "new_random_lineage")
+    episode.recorder.set_metadata("legacy_expansion", legacy_expansion)
     episode.recorder.set_metadata("birth_reason", birth_reason)
     episode.recorder.set_metadata("parent_score_at_birth", parent_score)
     episode.recorder.set_metadata("mutation_strength", mutation_strength if inherited_brain is not None else 0.0)

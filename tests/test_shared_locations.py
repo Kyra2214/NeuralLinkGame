@@ -397,7 +397,7 @@ def test_shared_locations_do_not_force_behavior(tmp_path):
     _wire_collective(episode, collective)
     assert episode.memory_decision_policy is None  # sem replay/substituição
     observation = episode.observe()
-    assert len(observation) == 66  # 54 com canal ligado + 12 da rota (sempre ligada)
+    assert len(observation) == 74  # 62 com canal ligado + 12 da rota (sempre ligada)
     # A interface não tem vetor, alvo ou comando: só sensores,
     # decisão de chat (3), mapa (20) e estagnação (4) — mais o bloco
     # ``route_planning`` (12), que é a rota PROPOSTA pelo próprio agente

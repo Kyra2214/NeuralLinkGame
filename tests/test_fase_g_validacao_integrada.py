@@ -80,6 +80,17 @@ def _build_phase(blocks, *, key_entity_id="block-0001", with_key_objective=True,
             "collect-gold-key", ObjectiveKind.COLLECT,
             target_entity_id=key_entity_id, description="Coletar a chave.",
         ))
+    # D1/D2 (2026-12-11): porta sem ACTIVATE é rejeitada pelo validador —
+    # a cadeia de vitória inclui a abertura, como o editor gera. O REACH
+    # mantém os pré-requisitos de antes; só a existência do ACTIVATE muda.
+    for index, block in enumerate(blocks, start=1):
+        if isinstance(block, dict) and block.get("type") == "door":
+            objectives.append(ObjectiveDefinition(
+                f"open-block-{index:04d}", ObjectiveKind.ACTIVATE,
+                target_entity_id=f"block-{index:04d}",
+                prerequisites=("collect-gold-key",) if with_key_objective else (),
+                description="Abrir a porta com a chave.",
+            ))
     objectives.append(ObjectiveDefinition(
         "reach-point-b", ObjectiveKind.REACH, target_entity_id="goal",
         prerequisites=("collect-gold-key",) if with_key_objective else (),
@@ -362,7 +373,7 @@ def test_agent_learns_to_use_teleporter(tmp_path):
     assert repo.stats()["candidate"] + repo.stats()["validated"] >= 1
     # O cérebro fixo, na mesma observação, decide (0, 0) sem a habilidade.
     observation = episode.observe()
-    assert observation[24:27] == (0.0, 0.0, 0.0)
+    assert observation[32:35] == (0.0, 0.0, 0.0)
     assert episode.decide(observation)[:2] == (0.0, 0.0)
     # Validar a habilidade no contexto real do teleporte (3 sucessos).
     base = _base_observation(episode)
@@ -373,7 +384,7 @@ def test_agent_learns_to_use_teleporter(tmp_path):
             consequences=("entity.teleported",),
         )
     assert repo.stats()["validated"] >= 1
-    assert episode.observe()[24:27][0] > 0.0  # o sensor sugere a habilidade
+    assert episode.observe()[32:35][0] > 0.0  # o sensor sugere a habilidade
     assert episode.decide(episode.observe())[0] > 0.0  # o cérebro segue-a
     assert episode.last_memory_decision is None  # contexto, não substituição
 
@@ -592,7 +603,7 @@ def test_descendant_uses_inherited_without_ready_route(tmp_path):
         _skill_brain(child.episode), brain_id=child.brain_id, generation=1,
     )
     observation = child.episode.observe()
-    assert observation[24:27][0] > 0.0  # há habilidade herdada a sugerir
+    assert observation[32:35][0] > 0.0  # há habilidade herdada a sugerir
     assert child.episode.decide(observation)[0] > 0.0
     assert child.episode.last_memory_decision is None
     assert child.episode.score_tracker.score == 0  # sem herança de resultado
@@ -741,7 +752,7 @@ def test_three_generation_skill_chain_changes_decision(tmp_path):
         brain_id=grandchild.brain_id, generation=2,
     )
     observation = grandchild.episode.observe()
-    assert observation[24:27][0] > 0.0  # a habilidade do avô é sugerida
+    assert observation[32:35][0] > 0.0  # a habilidade do avô é sugerida
     assert grandchild.episode.decide(observation)[0] > 0.0
     assert grandchild.episode.last_memory_decision is None
     # Controlo: o mesmo cérebro, o mesmo nascimento, sem herança.
@@ -755,7 +766,7 @@ def test_three_generation_skill_chain_changes_decision(tmp_path):
         _skill_brain(control.episode), brain_id=control.brain_id, generation=0,
     )
     control_observation = control.episode.observe()
-    assert control_observation[24:27] == (0.0, 0.0, 0.0)
+    assert control_observation[32:35] == (0.0, 0.0, 0.0)
     assert control.episode.decide(control_observation)[:2] == (0.0, 0.0)
 
 
@@ -786,7 +797,7 @@ def test_negative_evidence_persists_to_grandchild(tmp_path):
     )
     assert grandchild.episode.learning_memory.stats()["refuted"] == 1
     base = _base_observation(grandchild.episode)
-    assert grandchild.episode.observe()[24:27] == (0.0, 0.0, 0.0)
+    assert grandchild.episode.observe()[32:35] == (0.0, 0.0, 0.0)
     repo = grandchild.episode.learning_memory
     # Falha isolada do neto acumula sobre a linha herdada (ela já existe):
     # o saldo vai a (1 sucesso, 6 falhas) — validar exige sucessos > falhas.
