@@ -24,9 +24,9 @@ A terceira entrada na mesma célula pode gerar a penalidade de **-30**, desde qu
 
 **Proteção obrigatória:** não aplicar essa punição quando a repetição fizer parte de uma missão, plano coerente, tentativa legítima, desvio necessário, interação ou outra ação com finalidade identificável. A contagem de visitas, sozinha, não prova que o indivíduo está andando a esmo.
 
-### 2.2 Inatividade: -50
+### 2.2 Inatividade: -20
 
-Aplicar **-50** quando o indivíduo completar **10 passos consecutivos sem se movimentar e sem executar uma ação relevante**.
+Aplicar **-20** quando o indivíduo completar **10 passos consecutivos sem se movimentar e sem executar uma ação relevante**.
 
 Movimento válido ou ação relevante interrompe a sequência. Não confundir espera necessária, interação ou execução de uma ação com inatividade improdutiva.
 
@@ -45,7 +45,7 @@ Aplicar **-1 após 10 repetições improdutivas consecutivas comprovadas**, conf
 
 A pressão de exploração aplica **-10 por intervalo configurado sem uma nova descoberta global válida**, respeitando a janela inicial de tolerância definida pelo mecanismo.
 
-O indivíduo nasce com o conhecimento espacial herdado. Portanto, visitar uma área já conhecida pela memória coletiva não é uma descoberta global nova. A pressão serve para estimular novas descobertas para a população, sem revelar ao indivíduo onde elas estão.
+O indivíduo nasce com o conhecimento espacial herdado. Portanto, visitar uma área já conhecida pela memória coletiva não é uma descoberta global nova. A pressão serve para estimular novas descobertas para a população, sem revelar ao indivíduo onde elas estão. **Exceção D9-A (2026-12-12):** progresso em direção a um marco conhecido ou seguir uma rota vigente conta como exploração válida — atravessar território conhecido com destino não é punido pela pressão.
 
 ### 2.5 Limites das punições
 
@@ -67,7 +67,7 @@ pontuacao-selecao.md``): descobrir áreas +1; descobrir mecanismos +2;
 descobrir inimigos +2; descobrir como derrotar um inimigo +10; descobrir
 itens +2; descobrir como usar um item +3; achar o ponto final B +50;
 descobrir como passar/concluir o final +100. Nenhum outro valor pode ser
-inventado: um tipo de descoberta sem valor oficial não gera pontos.
+inventado: um tipo de descoberta sem valor oficial não gera pontos — incluindo qualquer fallback legado (o fallback `new_discovery=2` que pagava +2 a tipos sem valor oficial, ex.: `teleporter-link`, é eliminado/alinhado a esta regra na onda de 2026-12-12; ver §11.3).
 
 A recompensa pertence ao primeiro descobridor reconhecido pela
 classificação global, e é paga uma única vez por descoberta global
@@ -182,6 +182,57 @@ O isolamento entre experimentos é uma **invariante arquitetural**: o conhecimen
 - A localização da porta **NUNCA** é partilhada como conhecimento coletivo validado: a porta é adjacente ao quartinho de B, e partilhá-la poderia vazar B.
 
 **Revalidação (Etapa 2 — B1, 2026-12-11, branch `fix/chat-vivos-2026-12-10`):** o código já estava conforme D3 — nenhuma alteração funcional de DOOR foi necessária. Verificação com evidência: `add_landmark(..., LANDMARK_DOOR)` existe só em dois sítios, ambos de experiência própria (`engine/episode.py:1978` — agente adjacente à porta; `:2100` — porta aberta pelo próprio agente, evento `door.opened` com `actor_entity_id == agent_id`); `register_validated_landmark` nunca é chamado com DOOR (`:1293` GOAL, `:1428` só KEY/ENEMY/TRAP via `_landmark_kind_for_discovery_id`, `:1444/:1447` TELEPORT); `_shared_location_discovery_ids` não inclui nenhuma descoberta de porta e `_landmark_kind_for_discovery_id` não tem tipo DOOR; o relato `door-opened` (`:2104`) é feito sem `spatial_cell`, por isso nenhuma localização validada de porta existe no coletivo; o aceite de oferta de mapa só semeia a célula como conhecida, nunca regista marco. Teste 1 revalidado com o cérebro de 45 entradas: o padrão do produtor honesto continua idêntico entre as 4 posições de B, e as 12 features de rota de um agente fresco são `(0.0,)×12` em todas as posições (teste negativo com controlo positivo em `tests/test_musa_mediated_temporal_channel.py`).
+
+## 11. Decisões aprovadas por Alexandre em 2026-12-12 — as nove decisões
+
+Decididas por Alexandre em 2026-12-12 (07:02–07:06), com implementação autorizada às 07:07, push das decisões autorizado às 07:11 e fecho da reconciliação interrompida autorizado às 09:59. Esta secção é a referência normativa; os dossiês em `docs/experiments/chat-vivos-fase1/` guardam as evidências.
+
+### 11.1 Coorte completa — mortes acumuladas (Opção 1)
+
+- A coorte `g` completa quando as mortes de membros **nascidos em `g`** chegam a `pop`; as reposições a partir daí pertencem a `g+1`.
+- O predicado antigo de fecho em `record_death` é **removido**, não mantido em coexistência — coexistir fecharia a geração 1 após uma única morte e congelaria o contador (segundo travamento silencioso).
+- O contador de mortes por geração é serializado em `to_dict`/`from_dict`.
+
+### 11.2 Sucesso e dreno (decisões 1+2)
+
+- **Sucesso ≡ morte** para reposição e para a coorte: o vencedor torna-se pai via `breed_replacement`, o filho é **mutado como hoje** (não clone exato) e o conhecimento viaja por `transfer_inheritance`.
+- **Dreno:** a fila de nascimentos **congela** no limite de duração — drenam-se só os nascimentos já enfileirados; mortes durante o dreno não geram reposição. Custo máximo `pop × 5` ticks.
+
+### 11.3 Valores de pontos e pressão (decisão 7)
+
+- Célula espacial **+1** é o valor oficial confirmado (D10.1); o fallback legado que pagava +2 a tipos sem valor oficial é alinhado à §3.1 (sem valor oficial, sem pontos).
+- Piso de morte por score: **−60** (era −30).
+- Penalidade de inatividade: **−20** (era −50; ver §2.2).
+- **D9-A:** progresso em direção a marco conhecido / rota vigente é exploração válida (ver §2.4).
+
+### 11.4 Teleporte, fitness e habilidades (decisão 6)
+
+- **H-G6:** o teleporte é **aresta do grafo de rotas** — custo do salto 1 tick, bidirecional, só pares validados, com guarda declarada para pad adjacente à sala de B em mapas futuros (a aresta nunca pode revelar a vizinhança de B).
+- **H-G7-B:** o fitness conta só descobertas **novas para o indivíduo**, não re-caminhar território herdado nem só as globalmente novas.
+- **H-G5:** a identidade de habilidade validada **não é afrouxada ainda** — primeiro mede-se o ruído sensorial real; a decisão contexto+ação vem depois, com esse número. Contar habilidade herdada em uso exige um sinal de uso que hoje não existe.
+
+### 11.5 Herança de linhagem (decisão 3, Opção C)
+
+- Marcos **ENEMY, TRAP e TELEPORT viajam na linhagem**, com o portão de segredo+adjacência das paredes (célula secreta e adjacentes, Chebyshev ≤ 1, excluídas); marco validado pelo coletivo tem **precedência** sobre o herdado.
+- **DOOR não viaja** (vazaria B por adjacência; D3 mantém-se), **KEY e GOAL não viajam**, e aceites de chat não são acrescentados à linhagem.
+
+### 11.6 Projetor genérico de desfechos do chat (decisão 5, variante C)
+
+- Um **projetor único restrito** substitui todas as listas fixas de nomes (quatro listas + conjunto vizinho); `produced_information` deriva do mesmo projetor.
+- **Fase 1:** teleporte, armadilha, destrancar e morte-com-causa como desfechos tipados, com `result` derivado do evento/tick. **Nunca** coordenadas, células ou identidade de objetivo; conteúdo espacial continua exclusivo da via validada por 2 fontes.
+- **Fase 2** (só depois da decisão 8): falha/vitória como facto tipado, sem identidade de objetivo.
+
+### 11.7 Cursor do recém-nascido e sensores de marco/rota (decisão 8 + D5)
+
+- **8-C:** o substituto herda o cursor de chat do pai; nascimento sem pai começa em `latest_message_id`. Um helper único serve os três caminhos de nascimento. Chat é para os vivos; herança é para os nascidos depois.
+- **D5 A+B:** bloco por tipo de marco + one-hot do tipo do alvo da rota, **+12 entradas, contrato 45→57**, expansão com peso zero e interface carimbada; marco sob o agente é visível via distância 0 no bloco por tipo.
+
+### 11.8 Rede de segurança no nascimento (V2+V0)
+
+- **Registo durável sanitizado de toda a falha, sempre** — mesmo quando a política é fatal. Sem registo, continuar é silêncio.
+- **Redes estreitas por fase** (morte, nascimento e poda separados; consolidação e nascimento separados no exemplo), com **reconciliação de contadores** no scheduler — nenhum fantasma em `live_by_generation`.
+- **Disjuntor** de três contadores com assinatura da falha (por linhagem, global consecutivo, taxa): abertura global **para alto com registo**, nunca esvazia a população em silêncio. Parâmetros explícitos relativos a `pop`, documentados e assinalados para revisão de Alexandre.
+- Retry 1× respeitando a cadência de 5 ticks só para falha transitória identificada; quarentena por linhagem repetida; fatal-com-registo para corrupção, segredo, bug, inicialização e persistência; **sem retry durante o dreno**; cancelamento nunca é apanhado; limpeza de DB individual órfão/slot ativo no mesmo `except`, por evento, continuando o lote.
 
 ## Como usar este documento
 
